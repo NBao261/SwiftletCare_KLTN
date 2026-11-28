@@ -6,7 +6,7 @@ import { SensorNode, CameraNode, IN_SERVICE } from '@/models/device.model'
 import { emitAlertNew, emitHouseAlertNew } from '@/socket'
 import { dispatchAlertNotification } from '@/services/notification.service'
 import { repeatRecipientIds, rerouteReconfirmedAlert, routeNewAlert } from '@/services/alertRouting.service'
-import { handleNewAlert, openWorkOrderForAlert } from '@/services/workOrder.service'
+import { handleAlertRejected, handleNewAlert, openWorkOrderForAlert } from '@/services/workOrder.service'
 import { notifyExpertDecision } from '@/services/expertActivity.service'
 import {
   assertExpertDecision, assertFarmAccess, assertHouseAccess, assertNodeHouseAccess, assertZoneAccess, listAccessibleFarmIds,
@@ -507,6 +507,7 @@ export async function acknowledgeAlert(
 ) {
   const { alert } = await findAlertWithAccess(alertId, user)
   if (alert.status === 'DISMISSED') throw ConflictError('Cảnh báo này đã bị bác bỏ, không còn hiệu lực')
+  if (alert.status === 'RESOLVED') throw ConflictError('Cảnh báo này đã đóng, không cần xác nhận nữa')
   if (alert.status !== 'ACTIVE') throw ConflictError('Cảnh báo này đã được xác nhận trước đó')
 
   alert.status = 'ACKNOWLEDGED'
@@ -586,6 +587,11 @@ export async function setAlertVerdict(
   }
   // đã có Work Order mở thì không thêm
   if (needsVisit) await openWorkOrderForAlert(alert, 'EXPERT', user._id)
+  // Kết luận đã lưu: lỗi ở phiếu chỉ ghi log
+  if (result === 'REJECTED' && trimmedNote) {
+    await handleAlertRejected(alert._id, user, trimmedNote).catch((err: Error) =>
+      logger.error('Xử lý Work Order của cảnh báo bị bác bỏ thất bại', { alertId: String(alert._id), err }))
+  }
   return presentAlert(alert)
 }
 

@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.2.36 (Review 2, final scope) |
-| Date | 28/11/2026 |
+| Document version | 4.2.38 (Review 2, final scope) |
+| Date | 29/11/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -404,7 +404,7 @@ Where a zone needs flock data it reads the figures of its house: the correlation
 | ENV-FR-016 | Farm Owner, Farm Technician (assigned houses) | Switch one relay (misting, fan, speaker) ON or OFF by hand for a limited duration. While the zone has an open `SENSOR_FAULT`, `RS485_BUS_FAILURE` or `MISTING_INEFFECTIVE`, the application shows these alerts and a pump ON is sent only after the user confirms it. A Farm Technician request on a house not assigned to them is rejected with 403. | The command is applied by the target controller and the relay reports `MANUAL`; a duration outside BR-08 is rejected with 422 (a pump ON of 31 min included); a pump ON request without the confirmation while one of those alerts is open is rejected with 409; a command that reaches the controller later than BR-35 after it was issued is not applied; an Administrator or a Domain Expert request is rejected with 403. | M |
 | ENV-FR-017 | Controller, Backend | Suspend automatic control of an overridden relay and show it clearly; the precedence of BR-19 applies. | While in `MANUAL`, neither the fuzzy output, the misting latch nor the sensor safe state changes that relay, while `MISTING_INEFFECTIVE` and `SENSOR_FAULT` are still raised; the dashboard shows a manual-mode banner for it. | M |
 | ENV-FR-018 | Backend, Controller | End an override automatically when its duration expires, or early on request, and return to automatic control (BR-20). | At its expiry (default 30 min) an overridden relay returns to `AUTO` within one control cycle while the other relays keep their own expiry; an early cancel of one relay, or of all relays of the controller, does the same immediately. | M |
-| ENV-FR-019 | Backend | Log every override and show the history. | Each record holds user, role, relay, state, start, end, end reason (`EXPIRED` or `CANCELLED`) and whether an open alert was confirmed, and is listed in the zone history; the history is shown to the Farm Owners and the Domain Expert of the farm, and an Administrator request is rejected with 403. | M |
+| ENV-FR-019 | Backend | Log every override and show the history. | Each record holds user, role, relay, state, start, end, end reason (`EXPIRED`; `CLEARED_EARLY` when cancelled before its expiry, also when the controller is moved or removed; `REPLACED` when a new override of the same relay takes its place) and whether an open alert was confirmed, and is listed in the zone history; the history is shown to the Farm Owners and the Domain Expert of the farm, and an Administrator request is rejected with 403. | M |
 
 ### 3.5 Self-Protection and Self-Diagnosis (THREAT, ALERT)
 
@@ -593,7 +593,7 @@ Work Orders and maintenance are internal to the owner's organisation: each Work 
 | ID | Actor / component | Requirement | Acceptance criteria | Priority |
 | --- | --- | --- | --- | --- |
 | OPS-FR-001 | Backend, Farm Owner | Open a repair Work Order: automatically for an alert that needs a visit (BR-39) or an inferred alert the expert confirms as needing a visit, or by hand by the Farm Owner; assign it to the Farm Technician of the house. | A `MISTING_INEFFECTIVE` alert opens one Work Order assigned to the house's technician (the Farm Owners when none); a repeated occurrence of the same alert opens no second one; a Farm Technician or Domain Expert request to open one is rejected with 403. | M |
-| OPS-FR-002 | Farm Technician (assigned houses) | Carry out a Work Order: start it, record the work, the cause (ALERT-FR-018) and photos, and mark it done. | A started Work Order is `IN_PROGRESS`; marking it done stores the record and moves it to `VERIFYING`; a request on another house is rejected with 403. | M |
+| OPS-FR-002 | Farm Technician (assigned houses) | Carry out a Work Order: start it, record the work, the cause (ALERT-FR-018) and photos, and mark it done. A technician of the house who starts or completes a Work Order assigned to another technician, or to no one, becomes its assignee, and the previous assignee is notified. | A started Work Order is `IN_PROGRESS`; marking it done stores the record and moves it to `VERIFYING`; a Work Order started by a technician other than its assignee has that technician as assignee; a request on another house is rejected with 403. | M |
 | OPS-FR-003 | Backend | Verify recovery: a done Work Order moves to `AWAITING_APPROVAL` once its condition has stayed recovered for `recovery_verify_min` (BR-41); it returns to `IN_PROGRESS` if the condition comes back; a Work Order whose alert recovers before the work starts closes as self-recovered. | With the humidity back in range for 10 min after "done", the Work Order is `AWAITING_APPROVAL`; a new `MISTING_INEFFECTIVE` during verification reopens it; an alert resolved before the technician starts closes the Work Order with the result "self-recovered". | M |
 | OPS-FR-004 | Farm Owner | Approve (close), reopen or reassign a Work Order. | Approving an `AWAITING_APPROVAL` Work Order closes it and its alert; approving in another state is rejected with 409; a reopened Work Order is `IN_PROGRESS` again with the owner's note. | M |
 | OPS-FR-005 | Farm Owner, Domain Expert (comment) | Define maintenance plans per house and kind of equipment: by run hours or switch count (pump, fan) and by calendar (cleaning sensors and nozzles, calibration), each with its checklist. | A plan with a positive interval and a checklist is stored and its first due point computed; an interval of zero or less is rejected with 422; a Farm Technician request is rejected with 403. | M |
@@ -1016,15 +1016,16 @@ The state is derived from the day's stored ratings and its date; it is not a sep
 | From | To | Trigger | FR |
 | --- | --- | --- | --- |
 | (new) | `OPEN` | An alert that needs a visit (BR-39), a confirmed inferred alert, a due maintenance plan, an accepted recommendation, a checklist defect, or the Farm Owner by hand; assigned to the house's technician | OPS-FR-001, 006, 007, EXPERT-FR-018 |
-| `OPEN` | `IN_PROGRESS` | The Farm Technician starts it | OPS-FR-002 |
-| `OPEN` | `CLOSED` | Its alert recovers and stays recovered for `recovery_verify_min` before the work starts; result "self-recovered" | OPS-FR-003 |
-| `IN_PROGRESS` | `VERIFYING` | The technician marks it done with the work, cause and photos | OPS-FR-002, ALERT-FR-018 |
-| `VERIFYING` | `AWAITING_APPROVAL` | The condition stays recovered for `recovery_verify_min`, or no data can show the recovery and the Work Order is marked as not verified (BR-41) | OPS-FR-003 |
+| `OPEN` | `IN_PROGRESS` | The Farm Technician starts it; a technician who is not its assignee, or one who starts a Work Order assigned to no one, becomes the assignee and the previous assignee is notified | OPS-FR-002 |
+| `OPEN` | `CLOSED` | Its alert recovers and stays recovered for `recovery_verify_min` before the work starts; result "self-recovered". Not when its device was removed, replaced or moved while it was open: the alert was closed by that, not by the data | OPS-FR-003, FARM-FR-007b, 008 |
+| `IN_PROGRESS` | `VERIFYING` | The technician marks it done with the work, cause and photos; a technician who is not its assignee becomes the assignee | OPS-FR-002, ALERT-FR-018 |
+| `VERIFYING` | `AWAITING_APPROVAL` | The condition stays recovered for `recovery_verify_min`, or no data can show the recovery (also when its device was removed, replaced or moved) and the Work Order is marked as not verified (BR-41) | OPS-FR-003 |
 | `VERIFYING` | `IN_PROGRESS` | The condition comes back during verification; the technician is notified | OPS-FR-003 |
 | `AWAITING_APPROVAL` | `CLOSED` | The Farm Owner approves; its alert is resolved; MTTR recorded | OPS-FR-004, 009 |
 | `AWAITING_APPROVAL` | `IN_PROGRESS` | The Farm Owner reopens it with a note | OPS-FR-004 |
 | `AWAITING_APPROVAL` | `IN_PROGRESS` | The incident comes back before approval; the technician and the Farm Owners are notified | OPS-FR-003 |
 | `OPEN`, `IN_PROGRESS`, `VERIFYING` | `CANCELLED` | The Farm Owner cancels it with a reason (from `VERIFYING` when the condition cannot recover in a way the system measures); a preventive Work Order is not cancelled on its own: retiring its plan cancels it (Section 6.20) | OPS-FR-004, 005 |
+| `OPEN`, `IN_PROGRESS`, `VERIFYING` | `CANCELLED` | The inferred alert whose "needs a visit" verdict opened it is rejected (by the Domain Expert, or the Farm Owner on a farm without one); the holder is notified. A Work Order of that alert opened otherwise (on-site check, by hand) or awaiting approval stays open with the rejection in its history, and its holder and the Farm Owners are notified | EXPERT-FR-003, OPS-FR-001 |
 | `OPEN`, `IN_PROGRESS`, `VERIFYING`, `AWAITING_APPROVAL` | `CANCELLED` | Its house or zone is deleted: there is no place left to work, verify or approve; the assignee is notified | FARM-FR-002 |
 | `OPEN` | same | Not started within `escalation_min` of its assignment: escalated to the Farm Owners once (BR-40) | OPS-FR-004, 006 |
 | `OPEN`, `IN_PROGRESS` | same | Reassigned by the Farm Owner; a technician removed from the house or the farm leaves it to the Farm Owners (AUTH-FR-005) | OPS-FR-004, AUTH-FR-005 |
@@ -1189,6 +1190,8 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.2.38 | 29/11/2026 | ENV-FR-019 names the end reasons the system stores (`EXPIRED`, `CLEARED_EARLY`, `REPLACED`) instead of `CANCELLED` |
+| 4.2.37 | 29/11/2026 | Section 6.19: a Work Order whose device is removed, replaced or moved while open no longer closes as self-recovered and is verified on site; rejecting an inferred alert cancels the Work Order its "needs a visit" verdict opened; a technician who starts or completes another's or an unassigned Work Order becomes its assignee (OPS-FR-002) (PR #301) |
 | 4.2.36 | 28/11/2026 | FARM-FR-005, 006: the Farm Technician of the assigned houses is an actor, as the permission row of Section 2.4 already says; FARM-FR-015 (new): each device shows its open device alerts and Work Orders and what to do for its state, and a restart that cannot be sent says why instead of disappearing; SF-02 and the registration traceability follow (plan `docs/reports/todo-device-pages-by-role-1128.md`, gap G-36) |
 | 4.2.34 | 28/11/2026 | VISION-FR-014: the counting rings are no longer drawn on the published stream, only the boxes with track IDs and the day's total; the rings keep counting and can be shown on the local preview |
 | 4.2.33 | 28/11/2026 | EXPERT-FR-009, 010: a save that changes no value (a reset while the values are the defaults, a save of the same values) is not recorded, sent, notified or reviewed |
