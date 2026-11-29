@@ -112,13 +112,19 @@ export function useSendNodeCommand() {
   })
 }
 
-// Đang ONLINE thì gửi force sau khi người dùng xác nhận
+// Gỡ bộ điều khiển hoặc camera đếm chim; đang ONLINE thì gửi force sau khi người dùng xác nhận
 export function useDecommissionDevice() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ nodeId, reason, force }: { nodeId: string; reason: string; force: boolean }) =>
-      deviceApi.decommissionSensorNode(nodeId, reason, force),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['sensor-nodes'] }),
+    mutationFn: async ({ kind, nodeId, reason, force }: { kind: 'sensor' | 'camera'; nodeId: string; reason: string; force: boolean }) => {
+      if (kind === 'camera') await deviceApi.decommissionCameraNode(nodeId, reason, force)
+      else await deviceApi.decommissionSensorNode(nodeId, reason, force)
+    },
+    // ['sensor-nodes'] gồm cả danh sách "Đã gỡ trong 24 giờ" (bộ điều khiển và camera)
+    onSuccess: (_data, { kind }) => {
+      void queryClient.invalidateQueries({ queryKey: ['sensor-nodes'] })
+      if (kind === 'camera') void queryClient.invalidateQueries({ queryKey: ['camera-nodes'] })
+    },
   })
 }
 

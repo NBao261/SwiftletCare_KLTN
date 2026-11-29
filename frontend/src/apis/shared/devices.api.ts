@@ -60,8 +60,8 @@ export const deviceApi = {
   // Lý do bắt buộc; thiết bị ONLINE phải gửi force (409 nếu thiếu)
   decommissionSensorNode: (id: string, reason: string, force = false) =>
     api.post<ApiResponse<SensorNode>>(`/devices/sensor-nodes/${id}/decommission`, force ? { reason, force: true } : { reason }),
-  decommissionCameraNode: (id: string, reason: string) =>
-    api.post<ApiResponse<CameraNode>>(`/devices/camera-nodes/${id}/decommission`, { reason }),
+  decommissionCameraNode: (id: string, reason: string, force = false) =>
+    api.post<ApiResponse<CameraNode>>(`/devices/camera-nodes/${id}/decommission`, force ? { reason, force: true } : { reason }),
   // BE tạo node mới TRƯỚC rồi mới gỡ node cũ; sai secret_key thì node cũ giữ nguyên
   replaceSensorNode: (id: string, input: ReplaceSensorNodeInput) =>
     api.post<ApiResponse<{ oldNode: SensorNode; newNode: SensorNode }>>(`/devices/sensor-nodes/${id}/replace`, input),

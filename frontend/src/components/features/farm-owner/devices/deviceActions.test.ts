@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canManageController, canManageLullabyTracks, canRestartController } from '@/components/features/farm-owner/devices/deviceActions'
+import { canManageController, canManageLullabyTracks, canRemoveDevice, canRestartController } from '@/components/features/farm-owner/devices/deviceActions'
 
 describe('nút thao tác thiết bị của Farm Owner (todo-audit-1118 W-04, W-12)', () => {
   it('chỉ Farm Owner quản lý bài loa ru (ENV-FR-013c)', () => {
@@ -21,5 +21,11 @@ describe('nút thao tác thiết bị của Farm Owner (todo-audit-1118 W-04, W-
     expect(canManageController('FARM_TECHNICIAN', { type: 'sensor' })).toBe(true)
     expect(canManageController('FARM_TECHNICIAN', { type: 'camera' })).toBe(false)
     for (const role of ['DOMAIN_EXPERT', 'ADMIN'] as const) expect(canManageController(role, { type: 'sensor' })).toBe(false)
+  })
+
+  it('Farm Owner và Farm Technician gỡ được thiết bị, kể cả camera đếm chim; chuyên gia và Admin thì không (FARM-FR-008)', () => {
+    expect(canRemoveDevice('FARM_OWNER')).toBe(true)
+    expect(canRemoveDevice('FARM_TECHNICIAN')).toBe(true)
+    for (const role of ['DOMAIN_EXPERT', 'ADMIN', undefined] as const) expect(canRemoveDevice(role)).toBe(false)
   })
 })
