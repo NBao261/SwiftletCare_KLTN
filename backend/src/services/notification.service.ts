@@ -264,3 +264,14 @@ export async function markAllNotificationsRead(user: CurrentUser): Promise<{ mod
   const { modifiedCount } = await Notification.updateMany({ user_id: user._id, read_at: null }, { read_at: new Date() })
   return { modified: modifiedCount }
 }
+
+// Chưa đọc thì giữ: người dùng chưa thấy nội dung. Id của người khác bị bỏ qua, không báo lỗi để không lộ id có thật
+export async function deleteReadNotifications(user: CurrentUser, ids: string[]): Promise<{ deleted: number }> {
+  const { deletedCount } = await Notification.deleteMany({ _id: { $in: ids }, user_id: user._id, read_at: { $ne: null } })
+  return { deleted: deletedCount }
+}
+
+export async function deleteAllReadNotifications(user: CurrentUser): Promise<{ deleted: number }> {
+  const { deletedCount } = await Notification.deleteMany({ user_id: user._id, read_at: { $ne: null } })
+  return { deleted: deletedCount }
+}

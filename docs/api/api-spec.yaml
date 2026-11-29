@@ -6990,6 +6990,55 @@ paths:
                           total: { type: integer }
                           unreadCount: { type: integer, description: "Số chưa đọc của người gọi (không phụ thuộc bộ lọc `unread`)" }
         "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [Notifications]
+      summary: "Xoá các thông báo đã chọn (1 hoặc nhiều) trong hộp của người gọi — chỉ xoá cái đã đọc"
+      description: |
+        Mọi role đã đăng nhập. Chỉ xoá thông báo của chính người gọi và đã đọc (`read_at` khác null).
+        Id chưa đọc, của người khác hoặc không có thật bị bỏ qua, không báo lỗi (không lộ id có thật);
+        `deleted` là số đã xoá thật. Thông báo chưa đọc không bị xoá nên `unreadCount` không đổi.
+        Xoá tất cả cái đã đọc: `DELETE /notifications/read`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids]
+              properties:
+                ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items: { type: string, description: "ObjectId của thông báo" }
+                  description: "1–100 id, bằng một trang danh sách thông báo"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { type: object, properties: { deleted: { type: integer } } }
+        "422": { $ref: "#/components/responses/ValidationError" }   # thiếu ids, rỗng, quá 100, id sai định dạng
+
+  /notifications/read:
+    delete:
+      tags: [Notifications]
+      summary: "Xoá tất cả thông báo đã đọc trong hộp của người gọi"
+      description: "Mọi role đã đăng nhập. Thông báo chưa đọc giữ nguyên; thông báo của người khác không bị động tới."
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { type: object, properties: { deleted: { type: integer } } }
 
   /notifications/read-all:
     put:
