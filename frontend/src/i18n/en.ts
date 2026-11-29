@@ -599,6 +599,7 @@ const en: Record<string, string> = {
   'In nhãn': 'Print label',
   'Mật khẩu kết nối': 'Broker secret',
   'Sao chép': 'Copy',
+  'Bước tiếp theo: mở menu của dòng camera này trong bảng, chọn Mã cài đặt camera đếm chim rồi nhập mã đó trên máy chạy phần mềm đếm chim.': 'Next step: open the menu of this camera\'s row in the table, choose AI node setup code and enter that code on the machine running the bird-counting software.',
   'Chỉ cần khi nạp bằng firmware/tools/flash_identity.py: thêm bộ điều khiển qua USB thì trang tự cấp mật khẩu mới. Không in lên nhãn.': 'Needed only to flash with firmware/tools/flash_identity.py: adding a controller over USB issues a new password itself. Never print it on the label.',
   'Cắm bộ điều khiển vào máy tính bằng cáp USB: firmware mới nhất được nạp cùng mã thiết bị, rồi in nhãn.': 'Plug the controller into this computer with a USB cable: the latest firmware is flashed with the device ID, then you print the label.',
   'Không có cáp USB? Thêm bằng mã': 'No USB cable? Add by ID',
