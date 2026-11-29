@@ -65,7 +65,14 @@ export default function IssuedSecretsModal({ issued, onClose }: { issued: Issued
           </section>
         )}
 
-        {issued.broker_secret && (
+        {/* Máy đếm chim nhận mật khẩu mới khi nhập mã cài đặt: mật khẩu này không dùng tới */}
+        {issued.kind === 'CAMERA' && (
+          <p className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm text-charcoal">
+            {t('Bước tiếp theo: mở menu của dòng camera này trong bảng, chọn Mã cài đặt camera đếm chim rồi nhập mã đó trên máy chạy phần mềm đếm chim.')}
+          </p>
+        )}
+
+        {issued.broker_secret && issued.kind !== 'CAMERA' && (
           <section className="flex flex-col gap-3">
             <h3 className="text-body font-semibold text-charcoal">{t('Mật khẩu kết nối')}</h3>
             <div className="flex items-center gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4">
@@ -73,7 +80,7 @@ export default function IssuedSecretsModal({ issued, onClose }: { issued: Issued
               <Button variant="secondary" size="sm" onClick={() => copy(issued.broker_secret!)}>Sao chép</Button>
             </div>
             <p className="text-xs text-warmGray">
-              {t('Nạp vào thiết bị cùng mã thiết bị bằng nút Nạp qua USB (nạp lại) hoặc firmware/tools/flash_identity.py. Không in lên nhãn.')}
+              {t('Chỉ cần khi nạp bằng firmware/tools/flash_identity.py: thêm bộ điều khiển qua USB thì trang tự cấp mật khẩu mới. Không in lên nhãn.')}
             </p>
           </section>
         )}

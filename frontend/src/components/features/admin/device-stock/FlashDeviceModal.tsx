@@ -1,24 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
-import { CheckCircleIcon, CpuIcon, UsbIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { CheckCircleIcon, UsbIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button, Input, Modal, ModalHeader } from '@/components/ui'
 import { useAddStockDevice, useFindStockDevice, useRotateBrokerSecret } from '@/hooks/admin/useDeviceStock'
 import { useDownloadFirmwareImage, useFirmwareImages } from '@/hooks/admin/useFirmwareImages'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
-import {
-  CHIP_ERROR_TEXT, DeviceSerial, SerialError, isWebSerialSupported, nextDeviceId, suggestDeviceId, type ChipInfo,
-} from '@/lib/deviceSerial'
-import { compareVersions, flashFactoryImage } from '@/lib/firmwareFlasher'
+import { isWebSerialSupported, nextDeviceId, requestSerialPort, suggestDeviceId } from '@/lib/deviceSerial'
+import { buildIdentityNvs, openFlashSession, withIdentity, type FlashSession } from '@/lib/firmwareFlasher'
 import { deviceLabelCode, printQrLabels, qrDataUrl } from '@/lib/qrCode'
 import { t } from '@/i18n'
 import type { ProvisionedDevice } from '@/types'
 
 // Cùng mẫu backend và firmware: mã là username và một đoạn topic trên broker
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/
-// Bo có firmware SwiftletCare thường trả lời trong vài giây; quá mốc này thì gợi ý nạp firmware (vẫn chờ tiếp)
-const SLOW_ANSWER_MS = 6_000
 
-type Step = 'start' | 'reading' | 'firmware' | 'ready' | 'writing' | 'done'
+type Step = 'start' | 'connecting' | 'ready' | 'writing' | 'done'
 
 interface Flashed {
   deviceId: string
@@ -46,7 +42,8 @@ function isLocalError(err: unknown): err is Error {
   return err instanceof Error && !isAxiosError(err)
 }
 
-// Trạm nạp ở xưởng: cắm ESP32 qua USB, nạp firmware nếu cần, thêm vào kho và ghi mã + mật khẩu broker vào chip, in nhãn
+// Trạm nạp ở xưởng: cắm ESP32 qua USB, một lần ghi firmware mới nhất của kho cùng mã và mật khẩu broker, in nhãn.
+// Wi-Fi không nạp ở đây: Chủ nhà yến cài khi lắp đặt
 export default function FlashDeviceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const add = useAddStockDevice()
   const findStock = useFindStockDevice()
@@ -54,19 +51,16 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
   const { data: firmwareImages } = useFirmwareImages()
   const downloadFirmware = useDownloadFirmwareImage()
   const apiErrorMessage = useApiErrorMessage()
-  const serialRef = useRef<DeviceSerial | null>(null)
-  const waitRef = useRef<AbortController | null>(null)
+  const boardRef = useRef<FlashSession | null>(null)
 
   const [step, setStep] = useState<Step>('start')
   const [error, setError] = useState<string | null>(null)
-  const [isSlow, setIsSlow] = useState(false)
   const [progress, setProgress] = useState(0)
-  const [chip, setChip] = useState<ChipInfo | null>(null)
+  const [mac, setMac] = useState<string | null>(null)
   const [stockEntry, setStockEntry] = useState<ProvisionedDevice | null>(null)
-  // Mã cũ của bo này đã bị thu hồi: nhắc Administrator vì sao mã đề xuất khác mã trên chip
+  // Mã cũ của bo này đã bị thu hồi: nhắc Administrator vì sao mã đề xuất khác mã cũ
   const [revokedId, setRevokedId] = useState<string | null>(null)
   const [deviceId, setDeviceId] = useState('')
-  const [confirmOverwrite, setConfirmOverwrite] = useState(false)
   // Đã thêm vào kho nhưng ghi chip lỗi: nạp lại dùng đúng mục kho đó, không thêm lần nữa
   const [pending, setPending] = useState<Flashed | null>(null)
   const [last, setLast] = useState<Flashed | null>(null)
@@ -77,16 +71,18 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
   // Backend trả mới nhất trước theo số phiên bản
   const latestFirmware = firmwareImages?.[0]
 
-  async function closePort(): Promise<void> {
-    waitRef.current?.abort()
-    await serialRef.current?.close()
-    serialRef.current = null
+  async function closeBoard(): Promise<void> {
+    const board = boardRef.current
+    boardRef.current = null
+    await board?.close()
   }
 
   useEffect(() => {
     if (open) return
-    void closePort()
-    setStep('start'); setError(null); setChip(null); setStockEntry(null); setRevokedId(null); setPending(null); setLast(null); setSession([])
+    void closeBoard()
+    // `pending` giữ qua lần đóng: mã kích hoạt chỉ trả một lần, cắm lại đúng bo vẫn in được nhãn (tải lại trang thì mất,
+    // khi đó cấp lại mã kích hoạt ở menu của dòng kho)
+    setStep('start'); setError(null); setMac(null); setStockEntry(null); setRevokedId(null); setLast(null); setSession([])
   }, [open])
 
   useEffect(() => {
@@ -94,132 +90,87 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
     if (last?.secretKey) void qrDataUrl(deviceLabelCode(last.deviceId, last.secretKey)).then(setQr)
   }, [last])
 
-  // Hỏi chip rồi tìm mục kho: theo mã đang có, hoặc theo MAC khi chip mất mã (đã nạp lại toàn bộ)
-  async function readChip(serial: DeviceSerial): Promise<void> {
-    setStep('reading')
-    setIsSlow(false)
-    const wait = new AbortController()
-    waitRef.current = wait
-    const slowTimer = setTimeout(() => setIsSlow(true), SLOW_ANSWER_MS)
+  // Đưa bo vào chế độ nạp, đọc MAC rồi tìm mục kho của chip này (bo đã nạp trước đây giữ mã cũ)
+  async function connect(): Promise<void> {
+    setError(null); setMac(null); setStockEntry(null); setRevokedId(null); setLast(null)
+    await closeBoard()
+    setStep('connecting')
+    let board: FlashSession | null = null
     try {
-      const info = await serial.info(undefined, wait.signal)
-      const found = await findStock.mutateAsync(info.deviceId ? { deviceId: info.deviceId } : { chipMac: info.mac })
+      board = await openFlashSession(await requestSerialPort())
+      const found = await findStock.mutateAsync({ chipMac: board.mac })
       // Mục đã thu hồi không nạp lại được: coi như bo mới, thêm vào kho với mã kế tiếp vì mã cũ vẫn nằm trong kho
       // (backend nhả MAC của mục cũ)
       const entry = found?.revoked_at ? null : found
-      setChip(info)
+      boardRef.current = board
+      setMac(board.mac)
       setStockEntry(entry)
       setRevokedId(found?.revoked_at ? found.device_id : null)
-      setDeviceId(found?.revoked_at ? nextDeviceId(found.device_id) : info.deviceId ?? entry?.device_id ?? suggestDeviceId(info.mac))
+      setDeviceId(found?.revoked_at ? nextDeviceId(found.device_id) : entry?.device_id ?? suggestDeviceId(board.mac))
       setStep('ready')
-    } finally {
-      clearTimeout(slowTimer)
-    }
-  }
-
-  async function connect(): Promise<void> {
-    setError(null); setChip(null); setStockEntry(null); setRevokedId(null); setConfirmOverwrite(false); setLast(null)
-    await closePort()
-    const serial = new DeviceSerial()
-    try {
-      await serial.connect()
-      serialRef.current = serial
-      await readChip(serial)
     } catch (err) {
-      // Admin bấm nạp firmware khi đang chờ: bước nạp firmware lo tiếp
-      if (err instanceof SerialError && err.code === 'ABORTED') return
-      await serial.close()
+      await board?.close()
       setStep('start')
       setError(isLocalError(err) ? t(err.message) : apiErrorMessage(err, t('Không kết nối được bo mạch')))
-    }
-  }
-
-  // Ghi ảnh cài đặt mới nhất của kho (giữ vùng NVS), rồi đọc lại chip trên đúng cổng đó
-  async function flashFirmware(): Promise<void> {
-    const serial = serialRef.current
-    if (!serial || !latestFirmware) return
-    waitRef.current?.abort()
-    setError(null)
-    setProgress(0)
-    setStep('firmware')
-    try {
-      const image = await downloadFirmware.mutateAsync(latestFirmware)
-      const port = await serial.detach()
-      if (!port) throw new SerialError('DISCONNECTED', 'Mất kết nối với bo mạch. Cắm lại rồi kết nối lại.')
-      // Lỗi của esptool-js là câu tiếng Anh của thư viện: báo câu chung, thường do bo không tự vào chế độ nạp
-      await flashFactoryImage(port, image, setProgress).catch(() => {
-        throw new Error('Không ghi được firmware vào bo. Giữ nút BOOT trên bo, cắm lại cáp rồi thử lại.')
-      })
-      const next = new DeviceSerial()
-      await next.connect(port)
-      serialRef.current = next
-      setChip(null)
-      await readChip(next)
-    } catch (err) {
-      await closePort()
-      setStep('start')
-      setError(isLocalError(err) ? t(err.message) : apiErrorMessage(err, t('Không tải được firmware')))
     }
   }
 
   const trimmedId = deviceId.trim()
   const idError = trimmedId && !DEVICE_ID_PATTERN.test(trimmedId) ? t('Mã thiết bị chỉ gồm chữ, số, "_", "-", tối đa 40 ký tự') : undefined
   const isReflash = stockEntry !== null && stockEntry.device_id === trimmedId
-  const needsOverwrite = Boolean(chip?.deviceId)
-  const canFlash = step === 'ready' && trimmedId !== '' && !idError && (!needsOverwrite || confirmOverwrite)
-  const firmwareIsOld = Boolean(chip && latestFirmware && compareVersions(chip.fw, latestFirmware.version) < 0)
+  const canFlash = step === 'ready' && trimmedId !== '' && !idError
 
   async function flash(): Promise<void> {
-    const serial = serialRef.current
-    if (!serial || !chip || !canFlash) return
+    const board = boardRef.current
+    if (!board || !mac || !latestFirmware || !canFlash) return
     setError(null)
+    setProgress(0)
     setStep('writing')
     try {
+      // Tải firmware trước: tải lỗi thì chưa thêm gì vào kho
+      const image = await downloadFirmware.mutateAsync(latestFirmware)
       // Mục kho có sẵn (nạp lại hoặc lần trước ghi lỗi): cấp mật khẩu broker mới; chưa có thì thêm vào kho kèm MAC
       let flashed: Flashed
       let secret: { broker_secret?: string; broker_host?: string | null }
       const retry = pending?.deviceId === trimmedId ? pending : null
-      if (isReflash || retry) {
-        const entry = isReflash ? stockEntry : await findStock.mutateAsync({ deviceId: trimmedId })
-        if (!entry) throw new Error(t('Không tìm thấy {{id}} trong kho', { id: trimmedId }))
+      // Mã gõ vào đã có trong kho (thêm bằng mã khi không có cáp, hoặc lần trước ghi lỗi): dùng lại mục đó
+      const found = isReflash ? stockEntry : await findStock.mutateAsync({ deviceId: trimmedId })
+      const entry = found && !found.revoked_at ? found : null
+      if (entry?.chip_mac && entry.chip_mac !== mac) throw new Error(t('Mã {{id}} đã gắn với một bo mạch khác', { id: trimmedId }))
+      if (entry) {
         secret = await rotateBroker.mutateAsync(entry._id)
-        flashed = { deviceId: trimmedId, mac: chip.mac, secretKey: retry?.secretKey }
+        flashed = { deviceId: trimmedId, mac, secretKey: retry?.secretKey }
       } else {
-        const issued = await add.mutateAsync({ device_id: trimmedId, kind: 'SENSOR', chip_mac: chip.mac })
+        const issued = await add.mutateAsync({ device_id: trimmedId, kind: 'SENSOR', chip_mac: mac })
         secret = issued
-        flashed = { deviceId: trimmedId, mac: chip.mac, secretKey: issued.secret_key }
+        flashed = { deviceId: trimmedId, mac, secretKey: issued.secret_key }
         setPending(flashed)
       }
       if (!secret.broker_secret) throw new Error(t('Máy chủ không trả mật khẩu kết nối'))
-      const reply = await serial.writeIdentity({
-        deviceId: trimmedId, brokerSecret: secret.broker_secret, broker: secret.broker_host, force: needsOverwrite,
-      })
-      if (!reply.ok) throw new Error(t(CHIP_ERROR_TEXT[reply.error ?? ''] ?? 'Bo mạch từ chối nạp ({{code}})', { code: reply.error ?? '' }))
+      const nvs = buildIdentityNvs({ deviceId: trimmedId, brokerSecret: secret.broker_secret, broker: secret.broker_host })
+      await board.write(withIdentity(image, nvs), setProgress)
       setPending(null)
       setLast(flashed)
       setSession(previous => [flashed, ...previous.filter(item => item.deviceId !== flashed.deviceId)])
       setStep('done')
-      // Bo mạch tự khởi động lại để dùng mã mới; cổng đóng để cắm bo tiếp theo
-      await closePort()
+      // Bo mạch đã khởi động lại với firmware và mã mới; cổng đóng để cắm bo tiếp theo
+      await closeBoard()
     } catch (err) {
-      setStep('ready')
+      // Phiên nạp có thể đã hỏng giữa chừng: kết nối lại từ đầu, mục kho vừa thêm được tìm lại theo MAC
+      await closeBoard()
+      setStep('start')
       setError(isLocalError(err) ? t(err.message) : apiErrorMessage(err, t('Nạp thất bại')))
     }
   }
 
-  const firmwareButton = latestFirmware && (
-    <Button variant="secondary" onClick={() => void flashFirmware()}>
-      <CpuIcon size={16} aria-hidden />{t('Nạp firmware {{version}}', { version: latestFirmware.version })}
-    </Button>
-  )
-
-  const title = t('Nạp thiết bị qua USB')
+  const title = t('Thêm bộ điều khiển qua USB')
+  // Không đóng giữa lúc kết nối hay nạp: connect()/flash() chạy tiếp sẽ để lại cổng USB đang mở
   return (
-    <Modal open={open} onClose={step === 'firmware' ? () => undefined : onClose} size="lg" ariaLabel={title}>
+    <Modal open={open} onClose={step === 'connecting' || step === 'writing' ? () => undefined : onClose} size="lg" ariaLabel={title}>
       <div className="flex flex-col gap-5">
         <ModalHeader
           title={title}
-          description="Cắm bộ điều khiển vào máy tính bằng cáp USB. Mã thiết bị và mật khẩu kết nối được ghi thẳng vào chip, rồi in nhãn dán lên bo mạch."
+          description="Cắm bộ điều khiển vào máy tính bằng cáp USB. Firmware mới nhất được nạp cùng mã thiết bị và mật khẩu kết nối, rồi in nhãn dán lên bo mạch. Wi-Fi do Chủ nhà yến cài khi lắp đặt."
         />
 
         {!supported && (
@@ -229,56 +180,28 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
           </p>
         )}
 
-        {supported && (step === 'start' || step === 'reading') && (
+        {supported && (step === 'start' || step === 'connecting') && (
           <section className="flex flex-col items-start gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4">
-            <p className="text-sm text-charcoal">
-              {step === 'reading'
-                ? t('Đang chờ bo mạch khởi động và trả lời…')
-                : t('Cắm bo mạch rồi bấm Kết nối, chọn cổng của nó (thường là CP210x hoặc CH340).')}
-            </p>
-            <Button onClick={() => void connect()} loading={step === 'reading'}>
+            {latestFirmware ? (
+              <p className="text-sm text-charcoal">{t('Cắm bo mạch rồi bấm Kết nối, chọn cổng của nó (thường là CP210x hoặc CH340).')}</p>
+            ) : (
+              <p className="text-sm text-charcoal">{t('Tải firmware lên ở trang Cập nhật firmware để nạp được từ đây.')}</p>
+            )}
+            <Button onClick={() => void connect()} loading={step === 'connecting'} disabled={!latestFirmware}>
               <UsbIcon size={16} aria-hidden />{t('Kết nối bo mạch')}
             </Button>
-            {step === 'reading' && isSlow && (
-              <div className="flex flex-col items-start gap-2 border-t border-gray-200 pt-3">
-                <p className="text-sm text-charcoal">{t('Bo chưa trả lời: có thể chưa có firmware SwiftletCare hoặc firmware quá cũ.')}</p>
-                {firmwareButton ?? <p className="text-xs text-warmGray">{t('Tải firmware lên ở trang Cập nhật firmware để nạp được từ đây.')}</p>}
-              </div>
-            )}
             <p className="text-xs text-warmGray">{t('Không thấy cổng: cài driver CP210x hoặc CH340, và dùng cáp USB có truyền dữ liệu.')}</p>
           </section>
         )}
 
-        {step === 'firmware' && (
-          <section className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4" aria-live="polite">
-            <p className="text-sm font-semibold text-charcoal">
-              {downloadFirmware.isPending
-                ? t('Đang tải firmware {{version}}…', { version: latestFirmware?.version ?? '' })
-                : t('Đang nạp firmware {{version}}: {{percent}} %', { version: latestFirmware?.version ?? '', percent: progress })}
-            </p>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-              <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
-            </div>
-            <p className="text-xs text-warmGray">{t('Đừng rút cáp. Mã và Wi-Fi đã có trên bo được giữ nguyên.')}</p>
-          </section>
-        )}
-
-        {chip && (step === 'ready' || step === 'writing') && (
+        {mac && step === 'ready' && (
           <section className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-gray-50 p-4">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
               <dt className="text-warmGray">{t('MAC của chip')}</dt>
-              <dt className="text-warmGray">{t('Firmware')}</dt>
-              <dt className="hidden text-warmGray sm:block">{t('Mã đang có')}</dt>
-              <dd className="font-mono font-semibold text-charcoal">{chip.mac}</dd>
-              <dd className="font-mono font-semibold text-charcoal">{chip.fw}</dd>
-              <dd className="hidden font-mono font-semibold text-charcoal sm:block">{chip.deviceId ?? t('Chưa có')}</dd>
+              <dt className="text-warmGray">{t('Firmware sẽ nạp')}</dt>
+              <dd className="font-mono font-semibold text-charcoal">{mac}</dd>
+              <dd className="font-mono font-semibold text-charcoal">{latestFirmware?.version}</dd>
             </dl>
-            {firmwareIsOld && step === 'ready' && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-3">
-                <p className="text-sm text-charcoal">{t('Kho có firmware mới hơn ({{version}}).', { version: latestFirmware?.version ?? '' })}</p>
-                {firmwareButton}
-              </div>
-            )}
             <Input
               label="Mã thiết bị"
               required
@@ -286,7 +209,6 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
               value={deviceId}
               onChange={event => setDeviceId(event.target.value)}
               error={idError}
-              disabled={step === 'writing'}
             />
             {revokedId && (
               <p className="text-xs text-warmGray">
@@ -298,24 +220,27 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
                 {t('Mã này đã có trong kho: nạp lại sẽ cấp mật khẩu kết nối mới cho bo mạch. Nhãn cũ trên bo vẫn dùng được.')}
               </p>
             )}
-            {needsOverwrite && (
-              <label className="flex items-start gap-2 text-sm text-charcoal">
-                <input
-                  type="checkbox"
-                  className="mt-0.5"
-                  checked={confirmOverwrite}
-                  onChange={event => setConfirmOverwrite(event.target.checked)}
-                  disabled={step === 'writing'}
-                />
-                {t('Bo mạch đang mang mã {{id}}. Tôi muốn ghi đè.', { id: chip.deviceId ?? '' })}
-              </label>
-            )}
+            <p className="text-xs text-warmGray">{t('Mọi thứ đang có trên bo bị ghi đè, kể cả Wi-Fi và cài đặt cũ.')}</p>
             <div className="flex flex-wrap justify-end gap-2">
-              <Button variant="secondary" onClick={() => void connect()} disabled={step === 'writing'}>{t('Kết nối bo khác')}</Button>
-              <Button onClick={() => void flash()} disabled={!canFlash} loading={step === 'writing'}>
+              <Button variant="secondary" onClick={() => void connect()}>{t('Kết nối bo khác')}</Button>
+              <Button onClick={() => void flash()} disabled={!canFlash}>
                 {isReflash ? t('Nạp lại') : t('Thêm vào kho và nạp')}
               </Button>
             </div>
+          </section>
+        )}
+
+        {step === 'writing' && (
+          <section className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-gray-50 p-4" aria-live="polite">
+            <p className="text-sm font-semibold text-charcoal">
+              {downloadFirmware.isPending
+                ? t('Đang tải firmware {{version}}…', { version: latestFirmware?.version ?? '' })
+                : t('Đang nạp firmware {{version}}: {{percent}} %', { version: latestFirmware?.version ?? '', percent: progress })}
+            </p>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
+            </div>
+            <p className="text-xs text-warmGray">{t('Đừng rút cáp cho tới khi nạp xong.')}</p>
           </section>
         )}
 

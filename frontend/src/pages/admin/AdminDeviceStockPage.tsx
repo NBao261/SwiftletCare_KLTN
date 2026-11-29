@@ -1,6 +1,6 @@
 // Kho thiết bị: mã kích hoạt và mật khẩu broker chỉ hiện 1 lần
 import { useMemo, useState } from 'react'
-import { PlusIcon, UsbIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { PlusIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import {
   Badge, Button, ClearFiltersButton, ConfirmModal, DataTable, EmptyState, NoteActionModal, Pagination, SearchInput,
   SectionCard, SelectMenu, SortChips,
@@ -145,8 +145,7 @@ export default function AdminDeviceStockPage() {
           <div className="min-w-[200px] flex-1">
             <SearchInput placeholder="Tìm mã thiết bị..." value={search} onChange={withReset(setSearch)} />
           </div>
-          <Button variant="secondary" onClick={() => setAdding(true)}><PlusIcon size={14} weight="bold" aria-hidden />Thêm thiết bị</Button>
-          <Button onClick={() => setFlashing(true)}><UsbIcon size={14} weight="bold" aria-hidden />Nạp qua USB</Button>
+          <Button onClick={() => setAdding(true)}><PlusIcon size={14} weight="bold" aria-hidden />Thêm thiết bị</Button>
         </div>
 
         {/* Hàng 2: bộ lọc + sắp xếp */}
@@ -192,7 +191,12 @@ export default function AdminDeviceStockPage() {
 
       <FlashDeviceModal open={flashing} onClose={() => setFlashing(false)} />
       <AiNodeSetupModal device={setupDevice} onClose={() => setSetupDevice(null)} />
-      <AddStockDeviceModal open={adding} onClose={() => setAdding(false)} onAdded={result => { setAdding(false); setIssued(result) }} />
+      <AddStockDeviceModal
+        open={adding}
+        onClose={() => setAdding(false)}
+        onAdded={result => { setAdding(false); setIssued(result) }}
+        onFlash={() => { setAdding(false); setFlashing(true) }}
+      />
       <IssuedSecretsModal issued={issued} onClose={() => setIssued(null)} />
 
       <ConfirmModal
