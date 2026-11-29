@@ -66,8 +66,10 @@ export default function AdminDeviceStockPage() {
   const [adding, setAdding] = useState(false)
   // Trạm nạp: cắm ESP32 qua USB, thêm vào kho và ghi mã thẳng vào chip
   const [flashing, setFlashing] = useState(false)
+  // Nạp lại đúng một bộ điều khiển của kho (menu của dòng)
+  const [reflashDevice, setReflashDevice] = useState<ProvisionedDevice | null>(null)
   const [issued, setIssued] = useState<IssuedDeviceSecrets | null>(null)
-  const [pending, setPending] = useState<{ action: Exclude<StockAction, 'setup-code'>; device: ProvisionedDevice } | null>(null)
+  const [pending, setPending] = useState<{ action: Exclude<StockAction, 'setup-code' | 'reflash'>; device: ProvisionedDevice } | null>(null)
   // Mã cài đặt nút AI mở cửa sổ riêng, không qua hộp xác nhận
   const [setupDevice, setSetupDevice] = useState<ProvisionedDevice | null>(null)
 
@@ -135,7 +137,11 @@ export default function AdminDeviceStockPage() {
   }
 
   const rotateText = pending && pending.action !== 'revoke' ? ROTATE_TEXT[pending.action] : null
-  const columns = buildStockColumns((action, device) => (action === 'setup-code' ? setSetupDevice(device) : setPending({ action, device })))
+  const columns = buildStockColumns((action, device) => {
+    if (action === 'setup-code') setSetupDevice(device)
+    else if (action === 'reflash') setReflashDevice(device)
+    else setPending({ action, device })
+  })
 
   return (
     <div className="flex flex-col gap-5">
@@ -189,7 +195,11 @@ export default function AdminDeviceStockPage() {
 
       <FirmwareImagesCard />
 
-      <FlashDeviceModal open={flashing} onClose={() => setFlashing(false)} />
+      <FlashDeviceModal
+        open={flashing || reflashDevice !== null}
+        target={reflashDevice}
+        onClose={() => { setFlashing(false); setReflashDevice(null) }}
+      />
       <AiNodeSetupModal device={setupDevice} onClose={() => setSetupDevice(null)} />
       <AddStockDeviceModal
         open={adding}

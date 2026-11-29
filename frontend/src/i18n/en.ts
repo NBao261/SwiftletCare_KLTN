@@ -606,6 +606,10 @@ const en: Record<string, string> = {
   'Kết nối qua USB': 'Connect over USB',
   // Thêm bộ điều khiển qua USB (màn Kho thiết bị)
   'Thêm bộ điều khiển qua USB': 'Add a controller over USB',
+  'Nạp lại qua USB': 'Re-flash over USB',
+  'Nạp lại {{id}} qua USB': 'Re-flash {{id}} over USB',
+  'Bo đang cắm không phải {{id}}. Cắm đúng bo của dòng này rồi kết nối lại.': 'The board plugged in is not {{id}}. Plug in the board of this row and connect again.',
+  'Thiết bị này đang dùng ở một nhà yến: nạp lại xoá Wi-Fi, thiết bị mất kết nối tới khi Chủ nhà yến cài lại Wi-Fi.': 'This device is in service at a swiftlet house: re-flashing erases its Wi-Fi, and it stays offline until the Farm Owner sets the Wi-Fi again.',
   'Mã {{id}} đã gắn với một bo mạch khác': '{{id}} is already tied to another board',
   'Cắm bộ điều khiển vào máy tính bằng cáp USB. Firmware mới nhất được nạp cùng mã thiết bị và mật khẩu kết nối, rồi in nhãn dán lên bo mạch. Wi-Fi do Chủ nhà yến cài khi lắp đặt.': 'Plug the controller into this computer with a USB cable. The latest firmware is flashed together with the device ID and connection password, then you print the label for the board. The Farm Owner sets up Wi-Fi at installation.',
   'Trình duyệt này không kết nối được USB. Dùng Chrome hoặc Edge trên máy tính.': 'This browser cannot reach USB devices. Use Chrome or Edge on a computer.',

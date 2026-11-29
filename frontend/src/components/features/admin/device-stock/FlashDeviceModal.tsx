@@ -44,7 +44,10 @@ function isLocalError(err: unknown): err is Error {
 
 // Trạm nạp ở xưởng: cắm ESP32 qua USB, một lần ghi firmware mới nhất của kho cùng mã và mật khẩu broker, in nhãn.
 // Wi-Fi không nạp ở đây: Chủ nhà yến cài khi lắp đặt
-export default function FlashDeviceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+// `target`: nạp lại đúng mục kho này (menu của dòng); mã khoá theo mục, bo đang cắm phải là bo của mục đó
+export default function FlashDeviceModal({ open, onClose, target = null }: {
+  open: boolean; onClose: () => void; target?: ProvisionedDevice | null
+}) {
   const add = useAddStockDevice()
   const findStock = useFindStockDevice()
   const rotateBroker = useRotateBrokerSecret()
@@ -102,11 +105,15 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
       // Mục đã thu hồi không nạp lại được: coi như bo mới, thêm vào kho với mã kế tiếp vì mã cũ vẫn nằm trong kho
       // (backend nhả MAC của mục cũ)
       const entry = found?.revoked_at ? null : found
+      // Chip đã thuộc mục khác, hoặc mục cần nạp đã gắn một chip khác: không ghi mã của mục này lên nhầm bo
+      if (target && (entry ? entry._id !== target._id : !!target.chip_mac)) {
+        throw new Error(t('Bo đang cắm không phải {{id}}. Cắm đúng bo của dòng này rồi kết nối lại.', { id: target.device_id }))
+      }
       boardRef.current = board
       setMac(board.mac)
-      setStockEntry(entry)
-      setRevokedId(found?.revoked_at ? found.device_id : null)
-      setDeviceId(found?.revoked_at ? nextDeviceId(found.device_id) : entry?.device_id ?? suggestDeviceId(board.mac))
+      setStockEntry(target ?? entry)
+      setRevokedId(!target && found?.revoked_at ? found.device_id : null)
+      setDeviceId(target?.device_id ?? (found?.revoked_at ? nextDeviceId(found.device_id) : entry?.device_id ?? suggestDeviceId(board.mac)))
       setStep('ready')
     } catch (err) {
       await board?.close()
@@ -163,7 +170,7 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
     }
   }
 
-  const title = t('Thêm bộ điều khiển qua USB')
+  const title = target ? t('Nạp lại {{id}} qua USB', { id: target.device_id }) : t('Thêm bộ điều khiển qua USB')
   // Không đóng giữa lúc kết nối hay nạp: connect()/flash() chạy tiếp sẽ để lại cổng USB đang mở
   return (
     <Modal open={open} onClose={step === 'connecting' || step === 'writing' ? () => undefined : onClose} size="lg" ariaLabel={title}>
@@ -209,7 +216,14 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
               value={deviceId}
               onChange={event => setDeviceId(event.target.value)}
               error={idError}
+              disabled={target !== null}
             />
+            {target?.stock_status === 'IN_SERVICE' && (
+              <p className="flex items-start gap-2 rounded-xl bg-orange-50 p-3 text-sm text-orange-700">
+                <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
+                {t('Thiết bị này đang dùng ở một nhà yến: nạp lại xoá Wi-Fi, thiết bị mất kết nối tới khi Chủ nhà yến cài lại Wi-Fi.')}
+              </p>
+            )}
             {revokedId && (
               <p className="text-xs text-warmGray">
                 {t('Mã cũ {{id}} của bo này đã bị thu hồi. Bo được thêm vào kho với mã mới và nhãn mới.', { id: revokedId })}
