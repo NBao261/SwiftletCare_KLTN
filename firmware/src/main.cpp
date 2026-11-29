@@ -11,7 +11,7 @@
  * Hardware BOM (Components Guide v3.3):
  *   ESP32-WROOM-32D 38 chân + đế mở rộng, UART-RS485 V2 (GPIO16/17),
  *   5 cảm biến RS485 (ES-NOISE-01, ES-CO2-01, ES-NH3-01, ES-ALS-02, ES35-SW),
- *   Relay 4 kênh kích mức CAO (GPIO25/26/27/14), DFPlayer Mini + PAM8403 6W
+ *   Relay 4 kênh kích mức CAO (GPIO25/26/27/23), DFPlayer Mini + PAM8403 6W
  *   (GPIO32/33), 2× Buck LM2596 12V→5V
  */
 
