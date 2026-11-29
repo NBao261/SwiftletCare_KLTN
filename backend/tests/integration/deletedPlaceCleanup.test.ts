@@ -13,6 +13,7 @@ import { getExpertQueue } from '@/services/expertQueue.service'
 import { deleteHouse, deleteZone, softDeleteFarm } from '@/services/farm.service'
 import { createInAppNotification } from '@/services/notification.service'
 import { listWorkOrders } from '@/services/workOrder.service'
+import { migrateDeletedPlaceNotifications } from '@/scripts/migrate-deleted-place-notifications.script'
 import { seedOwnerFarm as seed, useTestDb } from '../helpers/ownerFarm'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
@@ -111,6 +112,17 @@ describe('xoá nhà, Zone, trang trại thì việc liên quan không còn hiệ
     await softDeleteFarm((await Farm.findById(ctx.farm._id).orFail()), ctx.user)
 
     expect(await titles(ctx.owner, ctx.tech, other.owner)).toEqual(['Trại khác', 'Đổi mật khẩu'].sort())
+  })
+
+  it('migrate dọn thông báo của nhà đã xoá trước khi có việc dọn, chạy lại không xoá thêm', async () => {
+    const ctx = await farmWithTwoHouses()
+    // Nhà xoá bằng bản cũ: chỉ đánh dấu, thông báo còn
+    await House.updateOne({ _id: ctx.houseA._id }, { is_deleted: true, deleted_at: new Date() })
+    await Zone.updateOne({ _id: ctx.zone._id }, { is_deleted: true, deleted_at: new Date() })
+
+    expect(await migrateDeletedPlaceNotifications()).toBeGreaterThanOrEqual(5)
+    expect(await titles(ctx.owner, ctx.tech)).toEqual(['Cảnh báo B', 'Phiếu mới B', 'Đổi mật khẩu'].sort())
+    expect(await migrateDeletedPlaceNotifications()).toBe(0)
   })
 
   it('hàng chờ chuyên gia không còn mục duyệt tham số của Zone đã xoá', async () => {
