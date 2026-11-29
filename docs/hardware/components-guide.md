@@ -81,7 +81,7 @@ ESP32 ── Wi-Fi ──> Router 4G ──> Cloud (MQTT)
 | 14 | **Module 4 Relay 5V opto cách ly kích H/L** | Relay **TONGLING JQC-3FF-S-Z**, cuộn dây 5VDC, tiếp điểm **10A/250VAC** (15A/125VAC), chọn mức kích High/Low bằng jumper, ~200mA/relay | — | Đã mua — đúng board trong ảnh thực tế |
 | 15 | **Mạch phun sương siêu âm 108-110KHz** | 5V qua cổng **Micro-USB**, ~300mA (<2W), kèm 1 đĩa siêu âm Ø20/Ø12mm (jack cắm sẵn, không hàn) + 1 bông tạo ẩm 10cm + 2 khung giá đỡ bông | IN1 · GPIO25 | Tăng ẩm — nguồn 5V lấy từ **Buck#1**, cấp vào board qua dây cắt từ cáp Micro-USB |
 | 16 | **Quạt tản nhiệt 12V 5x5cm** | 12V-0.09A (~1.08W), tốc độ 4000±10% RPM, độ ồn 18dB, lưu lượng 18.17-25.97 CFM, 2 dây (Đỏ=12V+/Đen=GND, không có dây tín hiệu) | IN3 · GPIO27 | Giảm nhiệt/xả khí — nguồn **12V lấy trực tiếp từ Domino/Adapter**, KHÔNG qua Buck (quy mô demo KLTN) |
-| 17 | (dự phòng — SRS v2.0.0: không dùng sưởi) | — | IN4 · GPIO14 | Mở rộng — có thể dùng tới 10A/250VAC nếu cần |
+| 17 | (dự phòng — SRS v2.0.0: không dùng sưởi) | — | IN4 · GPIO23 | Mở rộng — có thể dùng tới 10A/250VAC nếu cần |
 
 ### 2.4. Hệ thống âm thanh Loa ru
 
@@ -180,7 +180,7 @@ Bạn đã mua **module 4 relay 5V opto cách ly, kích H/L chọn bằng Jumper
 | IN1 | GPIO25 — phun sương |
 | IN2 | GPIO26 — nguồn amply loa ru |
 | IN3 | GPIO27 — quạt |
-| IN4 | GPIO14 — dự phòng |
+| IN4 | GPIO23 — dự phòng (GPIO14 trước firmware 2.4.1) |
 
 > Đặt Jumper mỗi relay ở **High-level trigger**. Firmware: `digitalWrite(IN, HIGH)` = bật.
 
@@ -363,7 +363,7 @@ Hết giờ (7:00): stop() → ngắt Relay IN2 (GPIO26=LOW) → cắt điện a
 - [ ] Chỉnh Buck #2 ra 5V (đo VOM) → cấp PAM8403 + DFPlayer + relay
 - [ ] Đấu bus RS485: module → 5 cảm biến (ES35-SW cuối bus, DIP Pin5 ON, màu dây riêng)
 - [ ] Đặt Jumper 4 relay ở kích mức CAO (High)
-- [ ] Đấu relay IN1/IN2/IN3/IN4 → GPIO25/26/27/14
+- [ ] Đấu relay IN1/IN2/IN3/IN4 → GPIO25/26/27/23
 - [ ] Đấu tải: IN1→mạch phun sương (nguồn 5V từ Buck#1), IN3→quạt tản nhiệt (nguồn 12V TRỰC TIẾP từ Domino, không qua Buck), IN2→nguồn PAM8403 (5V từ Buck#2)
 - [ ] Chép file MP3 (0001.mp3...) vào thẻ SD, cắm DFPlayer
 - [ ] Đấu DFPlayer: RX←GPIO33 (trở 1kΩ), TX→GPIO32, DAC_L/DAC_R→PAM8403 "L"/"R"
@@ -382,7 +382,7 @@ Hết giờ (7:00): stop() → ngắt Relay IN2 (GPIO26=LOW) → cắt điện a
 - **Hand:** nguồn cấp thẳng cho tải, bỏ qua relay.
 - **Off:** ngắt hẳn tải khi sửa chữa.
 - **Tùy chọn:** nối tiếp điểm phụ về 1 GPIO còn trống để firmware báo "đang bypass tại tủ".
-- **Kênh IN4 (GPIO14):** để dự phòng, không gắn sưởi.
+- **Kênh IN4 (GPIO23):** để dự phòng, không gắn sưởi.
 - ⚠️ Nếu sau này dùng bơm/quạt 220V: ngắt nguồn khi đấu, dùng dây và đầu cốt đúng cỡ, tủ kín vì nhà yến ẩm.
 
 ---

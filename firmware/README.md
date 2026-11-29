@@ -35,6 +35,11 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.1 (chạy trên board rev B2, G-13) — chưa thử trên board.** Board rev B2 dùng MAX3485 (U3) thay module RS485 V2 tự đổi chiều: GPIO4 lên cao trước mỗi lần hỏi Modbus và xuống thấp sau `Serial2.flush()` (`SensorManager`, cả tool `modbus_scan`); relay K4 dời sang GPIO23. Bo dev cũ không nối GPIO4 nên vẫn chạy như 2.4.0. Nguồn board đã đo đạt (TP1 12 V, TP2/TP3 5 V). Còn phải thử trên board rev B2:
+> - log `[Sensors]` đọc đủ 5 cảm biến (ID 1–5, 4800 bps); nếu không đọc được cảm biến nào, chạy `pio run -e modbus_scan -t upload` để quét ID và baudrate;
+> - relay K1–K4 đóng đúng kênh khi bật tay từ web (K4 chỉ đổi mức GPIO23, chưa có chức năng);
+> - log `[CURRENT] ADS1115 OK` và các mục đo dòng của 2.3.0 bên dưới.
+>
 > **2.4.0 (nạp danh tính qua cổng USB từ màn Kho thiết bị, FARM-FR-010, Report 4 D9) — chưa thử trên board.** Đã làm 24/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 108/108 (gồm `test_serial_provisioning`). Firmware đọc dòng serial trong `loop()`: `SC INFO` trả `SC> {"ok":true,"mac":…,"fw":…,"kind":"SENSOR","deviceId":…}`, `SC SET {json}` ghi NVS `identity` (cùng khoá với `flash_identity.py`), đọc lại, trả `SC> {"ok":true,…}` rồi khởi động lại; bo đã có mã thì cần `"force":true`. Giao thức: `docs/reports/todo-device-flashing-1124.md` §2. Còn phải thử trên board:
 > - mở màn Kho thiết bị → "Nạp qua USB" trên Chrome, cắm ESP32 trống danh tính: trang đọc được MAC và phiên bản sau khi bo khởi động lại (DTR), kể cả khi Wi-Fi đã lưu không tới được;
 > - nạp: bo khởi động lại, log in `[Config] Thiết bị <mã> (tài khoản trong NVS)`, nối được EMQX bằng mã mới, backend chuyển `ONLINE` sau khi Farm Owner lắp;
@@ -57,7 +62,7 @@
 > - rút dây bơm khi relay BẬT: sau 30 s BẬT cộng dồn có `ACTUATOR_FAULT` `NO_CURRENT_WHILE_ON` với `load: misting`, gửi lại mỗi 15 phút; cắm lại 30 s thì không gửi nữa và backend tự đóng sau 60 phút;
 > - bật tải bằng dây nối tắt khi relay TẮT: `CURRENT_WHILE_OFF`; lỗi của bơm và quạt cùng lúc là hai cảnh báo;
 > - rút dây SDA khi đang chạy: log không còn số dòng, không có `ACTUATOR_FAULT` sai (đọc kiểm ACK của ADS1115 trước, không ACK thì bỏ qua lần đo);
-> - chân relay K4 trên board rev B2 là GPIO23, firmware vẫn đặt `PIN_RELAY_SPARE` = 14 (relay dự phòng, chưa dùng): đổi khi dùng K4.
+> - chân relay K4 trên board rev B2 là GPIO23: từ 2.4.1 `PIN_RELAY_SPARE` = 23 (relay dự phòng, chưa dùng).
 >
 > Giới hạn đã biết của 2.3.0: mức dòng đã học lưu NVS và chưa có cách học lại (`relearn()` chưa có chỗ gọi). Lần BẬT đầu tiên mà tải đã hỏng (bơm rút dây, chỉ có nhiễu vài mA) vẫn được học thành mức bình thường, và từ đó tải này không bao giờ báo lỗi, kể cả sau khi khởi động lại; chỉ xoá NVS (`pio run -t erase` rồi nạp lại danh tính) mới học lại. Khi thử trên board: lần học đầu phải có tải chạy thật.
 

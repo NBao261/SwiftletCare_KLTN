@@ -3,10 +3,18 @@
 
 #define RS485_TX_PIN 17
 #define RS485_RX_PIN 16
+#define RS485_DE_PIN 4 // board rev B2: DE/RE của MAX3485 (module V2 tự đổi chiều, bỏ qua chân này)
 
 ModbusMaster node;
 
+static void preTransmission() { digitalWrite(RS485_DE_PIN, HIGH); }
+static void postTransmission() { digitalWrite(RS485_DE_PIN, LOW); }
+
 void setup() {
+  pinMode(RS485_DE_PIN, OUTPUT);
+  digitalWrite(RS485_DE_PIN, LOW);
+  node.preTransmission(preTransmission);
+  node.postTransmission(postTransmission);
   Serial.begin(115200);
   delay(2000);
   Serial.println("\n\n========================================");

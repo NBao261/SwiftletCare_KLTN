@@ -1,7 +1,7 @@
 /**
  * PIDController – Closed-loop environmental control + Threat alert flags
  * Phun sương + quạt: logic mờ Sugeno (FuzzyControl.h) + time-proportioning.
- * Kênh relay IN4 (GPIO14) để dự phòng — SRS v2.0.0 bỏ sưởi (ENV-FR-012).
+ * Kênh relay IN4 (GPIO23 từ 2.4.1, đúng relay K4 của board rev B2) để dự phòng — SRS v2.0.0 bỏ sưởi (ENV-FR-012).
  * Hardware: Components Guide v3.3 §8-9 (Relay 4 kênh kích mức CAO)
  * SRS: ENV-FR-010..019, THREAT-FR-006, THREAT-FR-011, THREAT-FR-013
  */
