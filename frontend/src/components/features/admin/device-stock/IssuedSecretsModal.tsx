@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
+import { UsbIcon } from '@phosphor-icons/react'
 import { Button, Modal, ModalHeader } from '@/components/ui'
 import { deviceLabelCode, printQrLabels, qrDataUrl } from '@/lib/qrCode'
 import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
 import type { IssuedDeviceSecrets } from '@/types'
 
-// Mã hiện đúng 1 lần (backend chỉ lưu hash). Mật khẩu broker để flash, không in lên nhãn
-export default function IssuedSecretsModal({ issued, onClose }: { issued: IssuedDeviceSecrets | null; onClose: () => void }) {
+// Mã hiện đúng 1 lần (backend chỉ lưu hash). Mật khẩu broker để flash, không in lên nhãn.
+// `onReflash`: vừa cấp lại mật khẩu cho một bộ điều khiển, mở trạm nạp ghi mật khẩu này ngay
+export default function IssuedSecretsModal({ issued, onClose, onReflash }: {
+  issued: IssuedDeviceSecrets | null; onClose: () => void; onReflash?: () => void
+}) {
   const push = useToastStore(s => s.push)
   const [qr, setQr] = useState<string>()
   const key = issued?.secret_key
@@ -80,13 +84,22 @@ export default function IssuedSecretsModal({ issued, onClose }: { issued: Issued
               <Button variant="secondary" size="sm" onClick={() => copy(issued.broker_secret!)}>Sao chép</Button>
             </div>
             <p className="text-xs text-warmGray">
-              {t('Chỉ cần khi nạp bằng firmware/tools/flash_identity.py: thêm bộ điều khiển qua USB thì trang tự cấp mật khẩu mới. Không in lên nhãn.')}
+              {onReflash
+                ? t('Thiết bị chỉ kết nối lại được sau khi nạp mật khẩu này: bấm Nạp lại qua USB, hoặc dùng firmware/tools/flash_identity.py. Không in lên nhãn.')
+                : t('Chỉ cần khi nạp bằng firmware/tools/flash_identity.py: thêm bộ điều khiển qua USB thì trang tự cấp mật khẩu mới. Không in lên nhãn.')}
             </p>
           </section>
         )}
 
-        <div className="flex justify-end border-t border-gray-200 pt-4">
-          <Button onClick={onClose}>Đã lưu, đóng</Button>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4">
+          {onReflash ? (
+            <>
+              <Button variant="secondary" onClick={onClose}>{t('Để sau')}</Button>
+              <Button onClick={onReflash}><UsbIcon size={16} aria-hidden />{t('Nạp lại qua USB')}</Button>
+            </>
+          ) : (
+            <Button onClick={onClose}>Đã lưu, đóng</Button>
+          )}
         </div>
       </div>
     </Modal>

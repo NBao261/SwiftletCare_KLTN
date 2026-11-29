@@ -607,6 +607,8 @@ const en: Record<string, string> = {
   // Thêm bộ điều khiển qua USB (màn Kho thiết bị)
   'Thêm bộ điều khiển qua USB': 'Add a controller over USB',
   'Nạp lại qua USB': 'Re-flash over USB',
+  'Để sau': 'Later',
+  'Thiết bị chỉ kết nối lại được sau khi nạp mật khẩu này: bấm Nạp lại qua USB, hoặc dùng firmware/tools/flash_identity.py. Không in lên nhãn.': 'The device reconnects only once this password is flashed: press Re-flash over USB, or use firmware/tools/flash_identity.py. Never print it on the label.',
   'Nạp lại {{id}} qua USB': 'Re-flash {{id}} over USB',
   'Bo đang cắm không phải {{id}}. Cắm đúng bo của dòng này rồi kết nối lại.': 'The board plugged in is not {{id}}. Plug in the board of this row and connect again.',
   'Thiết bị này đang dùng ở một nhà yến: nạp lại xoá Wi-Fi, thiết bị mất kết nối tới khi Chủ nhà yến cài lại Wi-Fi.': 'This device is in service at a swiftlet house: re-flashing erases its Wi-Fi, and it stays offline until the Farm Owner sets the Wi-Fi again.',

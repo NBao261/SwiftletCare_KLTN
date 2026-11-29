@@ -9,7 +9,7 @@ import { isWebSerialSupported, nextDeviceId, requestSerialPort, suggestDeviceId 
 import { buildIdentityNvs, openFlashSession, withIdentity, type FlashSession } from '@/lib/firmwareFlasher'
 import { deviceLabelCode, printQrLabels, qrDataUrl } from '@/lib/qrCode'
 import { t } from '@/i18n'
-import type { ProvisionedDevice } from '@/types'
+import type { IssuedDeviceSecrets, ProvisionedDevice } from '@/types'
 
 // Cùng mẫu backend và firmware: mã là username và một đoạn topic trên broker
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]{1,40}$/
@@ -44,9 +44,10 @@ function isLocalError(err: unknown): err is Error {
 
 // Trạm nạp ở xưởng: cắm ESP32 qua USB, một lần ghi firmware mới nhất của kho cùng mã và mật khẩu broker, in nhãn.
 // Wi-Fi không nạp ở đây: Chủ nhà yến cài khi lắp đặt
-// `target`: nạp lại đúng mục kho này (menu của dòng); mã khoá theo mục, bo đang cắm phải là bo của mục đó
-export default function FlashDeviceModal({ open, onClose, target = null }: {
-  open: boolean; onClose: () => void; target?: ProvisionedDevice | null
+// `target`: nạp lại đúng mục kho này (menu của dòng); mã khoá theo mục, bo đang cắm phải là bo của mục đó.
+// `issuedSecret`: mật khẩu Administrator vừa cấp lại cho `target`, ghi đúng mật khẩu đó thay vì cấp thêm
+export default function FlashDeviceModal({ open, onClose, target = null, issuedSecret = null }: {
+  open: boolean; onClose: () => void; target?: ProvisionedDevice | null; issuedSecret?: IssuedDeviceSecrets | null
 }) {
   const add = useAddStockDevice()
   const findStock = useFindStockDevice()
@@ -145,7 +146,7 @@ export default function FlashDeviceModal({ open, onClose, target = null }: {
       const entry = found && !found.revoked_at ? found : null
       if (entry?.chip_mac && entry.chip_mac !== mac) throw new Error(t('Mã {{id}} đã gắn với một bo mạch khác', { id: trimmedId }))
       if (entry) {
-        secret = await rotateBroker.mutateAsync(entry._id)
+        secret = issuedSecret?.broker_secret && entry._id === target?._id ? issuedSecret : await rotateBroker.mutateAsync(entry._id)
         flashed = { deviceId: trimmedId, mac, secretKey: retry?.secretKey }
       } else {
         const issued = await add.mutateAsync({ device_id: trimmedId, kind: 'SENSOR', chip_mac: mac })
