@@ -57,6 +57,8 @@ export interface ISensorNode extends Document {
   }
   // thiếu thì giờ chạy tính theo thời gian relay BẬT
   actuator_baseline?: { misting_a?: number; ventilation_a?: number }
+  // Module DFPlayer và thẻ nhớ trả lời được (heartbeat firmware ≥ 2.4.2); thiếu = firmware cũ, chưa biết
+  speaker_ready?: boolean
 }
 
 export interface IRelayUsage {
@@ -210,6 +212,7 @@ const sensorNodeSchema = new Schema<ISensorNode>(
       misting_a:     { type: Number },
       ventilation_a: { type: Number },
     },
+    speaker_ready: { type: Boolean },
   },
   { timestamps: false }
 )

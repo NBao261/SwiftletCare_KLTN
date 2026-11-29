@@ -19,7 +19,8 @@ static bool playing = false;
 static bool inWindowLastCheck = false;
 // true khi DFPlayer báo có thẻ SD/USB (lúc khởi động hoặc cắm sau đó — xem
 // pollModule()). Chưa sẵn sàng thì mọi lệnh play/stop/volume/loop bị bỏ qua.
-static bool dfReady = false;
+// volatile: mqttTask (Core 0) đọc cho heartbeat, pidTask ghi
+static volatile bool dfReady = false;
 
 // Thư viện chỉ chờ 2s sau reset cho thông báo "online", nhưng thẻ lớn (32GB) có
 // thể cần 3-4s để module đọc xong hệ thống file → chờ thêm trước khi kết luận.
@@ -145,6 +146,8 @@ void setVolume(int volume0to30) {
 }
 
 bool isPlaying() { return playing; }
+
+bool isReady() { return dfReady; }
 
 void requestPlay(int track) {
   if (track > 0) pendingPlayTrack = track;
