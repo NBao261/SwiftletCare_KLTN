@@ -12,6 +12,9 @@ import HouseStageCard from '@/components/features/farm-owner/farms/HouseStageCar
 import { houseReasonText } from '@/components/features/farm-owner/farms/houseHeadline'
 import DeviceListTable from '@/components/features/farm-owner/farms/DeviceListTable'
 import DeviceDetailDrawer from '@/components/features/farm-owner/farms/DeviceDetailDrawer'
+import RemoveDeviceModal from '@/components/features/farm-owner/devices/RemoveDeviceModal'
+import { canRemoveDevice } from '@/components/features/farm-owner/devices/deviceActions'
+import { useAuthStore } from '@/stores/authStore'
 import FarmMembersManager from '@/components/features/farm-owner/farms/FarmMembersManager'
 import AddZoneModal from '@/components/features/farm-owner/farms/AddZoneModal'
 import HouseOpsMetricsCard from '@/components/features/farm-owner/work-orders/HouseOpsMetricsCard'
@@ -54,6 +57,9 @@ export default function FarmOwnerFarmZonesPage() {
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'devices' ? 'devices' : 'overview')
   const [showAddZone, setShowAddZone] = useState(false)
   const [selected, setSelected] = useState<DeviceRow | null>(null)
+  // Gỡ ngay tại tab Thiết bị của nhà, kể cả camera: xoá nhà hay trang trại cần gỡ hết thiết bị trước
+  const canRemove = canRemoveDevice(useAuthStore(state => state.user?.role))
+  const [removing, setRemoving] = useState<DeviceRow | null>(null)
   // Đổi tên / xoá nhà (giao diện dựng sẵn, chờ API backend)
   const [editMode, setEditMode] = useState<'rename' | 'delete' | null>(null)
   // Khung lọc khớp nhà đang xem; đổi lựa chọn thì sang trang đúng cấp
@@ -165,13 +171,14 @@ export default function FarmOwnerFarmZonesPage() {
         <FarmMembersManager farmId={farm._id} houseId={house._id} />
       ) : (
         <FarmFrame title={t('house.devicesTitle', { n: devices.length })} help={t('zone.devicesDesc')}>
-          <DeviceListTable devices={devices} zoneNameById={zoneNameById} onSelect={setSelected} />
+          <DeviceListTable devices={devices} zoneNameById={zoneNameById} onSelect={setSelected} onRemove={canRemove ? setRemoving : undefined} />
         </FarmFrame>
       )}
 
       <AddZoneModal open={showAddZone} onClose={() => setShowAddZone(false)} houseId={house._id} existingNames={node?.zones.map(zoneNode => zoneNode.zone.name)} />
       {editMode && <StructureEditModal kind="house" mode={editMode} id={house._id} onDeleted={() => navigate('/farms')} name={house.name} deviceCount={node.counts.total} existingNames={structure.houses.map(item => item.house.name)} onClose={() => setEditMode(null)} />}
       <DeviceDetailDrawer device={selected} zoneNode={selected ? zoneById.get(selected.zoneId) : undefined} onClose={() => setSelected(null)} />
+      {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}
       {/* Yêu cầu lắp đặt / báo lỗi mở ngay tại trang, gửi xong popup báo kết quả */}
     </div>
   )

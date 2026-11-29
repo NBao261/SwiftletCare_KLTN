@@ -7,6 +7,9 @@ import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
 import ThresholdMetricCard from '@/components/features/farm-owner/farms/ThresholdMetricCard'
 import DeviceListTable from '@/components/features/farm-owner/farms/DeviceListTable'
 import DeviceDetailDrawer from '@/components/features/farm-owner/farms/DeviceDetailDrawer'
+import RemoveDeviceModal from '@/components/features/farm-owner/devices/RemoveDeviceModal'
+import { canRemoveDevice } from '@/components/features/farm-owner/devices/deviceActions'
+import { useAuthStore } from '@/stores/authStore'
 import HealthBadge from '@/components/features/farm-owner/farms/HealthBadge'
 import { useOpenZoneTuning } from '@/hooks/shared/useOpenZoneTuning'
 import DetectionTuningCard from '@/components/features/farm-owner/farms/DetectionTuningCard'
@@ -52,6 +55,9 @@ export default function FarmOwnerFarmZoneDetailPage() {
     if (farmId && houseId && zoneId) setScopePath(farmId, farmName, houseId, zoneId)
   }, [farmId, houseId, zoneId, farmName, setScopePath])
   const [selected, setSelected] = useState<DeviceRow | null>(null)
+  // Gỡ ngay tại Zone: xoá Zone, nhà hay trang trại cần gỡ hết thiết bị trước
+  const canRemove = canRemoveDevice(useAuthStore(state => state.user?.role))
+  const [removing, setRemoving] = useState<DeviceRow | null>(null)
   // Ngưỡng của Zone chỉ sửa ở /domain-expert/tuning
   const openZoneTuning = useOpenZoneTuning()
   // Đổi tên / xoá Zone (giao diện dựng sẵn, chờ API backend)
@@ -181,10 +187,11 @@ export default function FarmOwnerFarmZoneDetailPage() {
           </Button>
         )}
       >
-        <DeviceListTable devices={node.devices} onSelect={setSelected} />
+        <DeviceListTable devices={node.devices} onSelect={setSelected} onRemove={canRemove ? setRemoving : undefined} />
       </FarmFrame>
 
       <DeviceDetailDrawer device={selected} zoneNode={{ ...node, metrics, breaches }} onClose={() => setSelected(null)} />
+      {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}
       {editMode && <StructureEditModal kind="zone" mode={editMode} id={node.zone._id} onDeleted={() => navigate(`/farms/${farmId}/houses/${houseId}`)} name={node.zone.name} deviceCount={node.counts.total} existingNames={structure.houseById.get(node.house._id)?.zones.map(item => item.zone.name) ?? []} onClose={() => setEditMode(null)} />}
     </div>
   )

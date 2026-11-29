@@ -7,7 +7,8 @@ import { useDecommissionDevice } from '@/hooks/shared/useDevices';
 import { useToastStore } from '@/stores/toastStore';
 
 interface RemoveDeviceModalProps {
-  device: DeviceItem;
+  // Thẻ thiết bị (trang Thiết bị) hay hàng bảng của Zone / nhà (trang Trang trại) đều có đủ 4 trường này
+  device: Pick<DeviceItem, 'id' | 'deviceId' | 'type' | 'status'>;
   onClose: () => void;
 }
 
