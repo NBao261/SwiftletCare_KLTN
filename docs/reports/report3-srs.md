@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.2.40 (Review 2, final scope) |
+| Document version | 4.2.43 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -574,7 +574,7 @@ On-site repair is a Work Order of MF-02 for the Farm Technician of the house (OP
 | AUTH-FR-005c | Administrator | Create the Farm Owner's account with a temporary password that must be changed at the first sign-in; there is no public sign-up (Section 1.2). | A new Farm Owner signs in with the temporary password; until it is changed, every request other than changing the password or signing out is rejected with 403 (`PASSWORD_CHANGE_REQUIRED`); a non-Administrator request is rejected with 403; the API has no public sign-up route. | S |
 | AUTH-FR-007 | Backend | Record sign-ins and configuration changes in the audit log. | Every change listed in Sections 3.2, 3.4 and 3.9 produces an audit entry with actor and time. | S |
 | AUTH-FR-009 | All users | Reset a forgotten password with a single-use code valid for 15 minutes. | A code used twice or after 15 min is rejected; after a reset all previous refresh tokens are revoked. | S |
-| AUTH-FR-010 | Invitee | Accept or decline an invitation valid for 7 days (Section 6.4); an invitee without an account creates it from the invitation link, with the invited e-mail address. | After 7 days the invitation is `EXPIRED` and cannot be accepted; an account created from an invitation has the invited e-mail and role and no other farm. | S |
+| AUTH-FR-010 | Invitee | Accept or decline an invitation valid for 7 days (Section 6.4); an invitee without an account creates it from the invitation link, with the invited e-mail address; an invitee who already has an account also receives the invitation as an in-app notification that opens it for accepting or declining. | After 7 days the invitation is `EXPIRED` and cannot be accepted; an account created from an invitation has the invited e-mail and role and no other farm; inviting an e-mail that has an account produces both the e-mail and one in-app notification, which is removed once the invitation is accepted, declined or expired or its farm deleted. | S |
 | AUTH-FR-011 | Administrator | Lock or unlock an account with a mandatory reason. | A locked user's still-valid token is rejected with 401. | S |
 | AUTH-FR-012 | All users, Administrator | Request deletion of one's account and personal data; the Administrator completes or rejects it within 30 days. | The request is due 30 days after it was made: a request still open 23 days after it was made sends one reminder to the Administrator, and none is sent again; on completion, ownership passes to the earliest co-owner, or, if none, the farm's devices are decommissioned and the farm is soft-deleted (FARM-FR-001); a member leaves every farm as when removed by the Farm Owner (off its assigned houses and duty shifts, its open Work Orders back to the Farm Owners); personal data is anonymised; completing or rejecting an account that has no open request is rejected (400). | S |
 | SYSTEM-FR-001 | Administrator | Browse and filter the audit log. | Filtering by actor, action, target and period returns only matching entries. | S |
@@ -1190,6 +1190,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.2.43 | 30/11/2026 | AUTH-FR-010: an invitee who already has an account also receives the invitation as an in-app notification to accept or decline it |
 | 4.2.40 | 30/11/2026 | FARM-FR-010: the stock screen writes the latest firmware and the device identity in one step, erasing what the controller stored (Wi-Fi is entered later in access-point mode); the flashing-station waits leave §4.5 |
 | 4.2.39 | 29/11/2026 | ENV-FR-016: a Farm Technician's manual override and its early end are notified in the app to the Farm Owners, like its other device actions |
 | 4.2.38 | 29/11/2026 | ENV-FR-019 names the end reasons the system stores (`EXPIRED`, `CLEARED_EARLY`, `REPLACED`) instead of `CANCELLED` |
