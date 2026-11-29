@@ -110,6 +110,67 @@ describe('hộp thông báo (REST)', () => {
     await request(app).get('/notifications').expect(401)
   })
 
+  it('xoá thông báo đã chọn: chỉ xoá cái đã đọc của chính mình', async () => {
+    const { owner, expert } = await seed()
+    const [readA, readB, unread] = await Notification.create([
+      { user_id: owner._id, title: 'đọc A', body: 'a', read_at: new Date() },
+      { user_id: owner._id, title: 'đọc B', body: 'b', read_at: new Date() },
+      { user_id: owner._id, title: 'chưa đọc', body: 'c' },
+    ])
+    const others = await Notification.create({ user_id: expert._id, title: 'của chuyên gia', body: 'd', read_at: new Date() })
+    const token = tokenFor(owner._id, 'FARM_OWNER')
+
+    const res = await request(app).delete('/notifications').set('Authorization', `Bearer ${token}`)
+      .send({ ids: [readA._id, readB._id, unread._id, others._id].map(String) }).expect(200)
+    expect(res.body.data).toEqual({ deleted: 2 })
+    expect(await Notification.exists({ _id: { $in: [readA._id, readB._id] } })).toBeNull()
+    // Chưa đọc và của người khác còn nguyên
+    expect(await Notification.exists({ _id: unread._id })).not.toBeNull()
+    expect(await Notification.exists({ _id: others._id })).not.toBeNull()
+    const list = await request(app).get('/notifications').set('Authorization', `Bearer ${token}`).expect(200)
+    expect(list.body.meta).toMatchObject({ total: 1, unreadCount: 1 })
+
+    // Chọn 1 cái cũng dùng route này; id đã xoá thì không còn gì để xoá
+    await request(app).delete('/notifications').set('Authorization', `Bearer ${token}`)
+      .send({ ids: [String(readA._id)] }).expect(200, { success: true, data: { deleted: 0 } })
+  })
+
+  it('xoá tất cả thông báo đã đọc: giữ cái chưa đọc và của người khác', async () => {
+    const { owner, expert } = await seed()
+    await Notification.create([
+      { user_id: owner._id, title: 'đọc 1', body: 'a', read_at: new Date() },
+      { user_id: owner._id, title: 'đọc 2', body: 'b', read_at: new Date() },
+      { user_id: owner._id, title: 'chưa đọc', body: 'c' },
+      { user_id: expert._id, title: 'của chuyên gia', body: 'd', read_at: new Date() },
+    ])
+    const token = tokenFor(owner._id, 'FARM_OWNER')
+
+    const res = await request(app).delete('/notifications/read').set('Authorization', `Bearer ${token}`).expect(200)
+    expect(res.body.data).toEqual({ deleted: 2 })
+    expect((await Notification.find({ user_id: owner._id }).lean()).map(n => n.title)).toEqual(['chưa đọc'])
+    expect(await Notification.countDocuments({ user_id: expert._id })).toBe(1)
+    await request(app).delete('/notifications/read').set('Authorization', `Bearer ${token}`)
+      .expect(200, { success: true, data: { deleted: 0 } })
+  })
+
+  it('xoá thông báo: ids thiếu, rỗng, quá 100 hoặc sai định dạng → 422; chưa đăng nhập → 401', async () => {
+    const { owner } = await seed()
+    await Notification.create({ user_id: owner._id, title: 'đọc', body: 'a', read_at: new Date() })
+    const token = tokenFor(owner._id, 'FARM_OWNER')
+    const del = (body?: object) => request(app).delete('/notifications').set('Authorization', `Bearer ${token}`).send(body)
+
+    await del().expect(422)
+    await del({ ids: [] }).expect(422)
+    await del({ ids: 'abc' }).expect(422)
+    await del({ ids: ['not-an-id'] }).expect(422)
+    await del({ ids: Array.from({ length: 101 }, () => String(new mongoose.Types.ObjectId())) }).expect(422)
+    await del({ ids: [{ $ne: null }] }).expect(422)
+    // Không lỡ xoá gì khi bị từ chối
+    expect(await Notification.countDocuments()).toBe(1)
+    await request(app).delete('/notifications').send({ ids: [String(new mongoose.Types.ObjectId())] }).expect(401)
+    await request(app).delete('/notifications/read').expect(401)
+  })
+
   it('tài khoản bị vô hiệu hoá (emailOnly) không có thông báo trong hộp', async () => {
     const { owner } = await seed()
     await notifyUser(String(owner._id), { title: 'khoá', body: 'x' }, { emailOnly: true })

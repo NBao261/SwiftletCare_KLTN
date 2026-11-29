@@ -23,6 +23,8 @@ export const LIMITS = {
   alertRawBytes: 8 * 1024,
   firmwareVersion: 32,
   modelVersion: 64,
+  // Bằng một trang danh sách thông báo (paginate tối đa 100): chọn hết một trang rồi xoá
+  notificationIdsPerDelete: 100,
 } as const
 
 export const PHONE_PATTERN = /^[0-9 ()+-]{8,20}$/

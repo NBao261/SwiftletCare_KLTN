@@ -22,6 +22,16 @@ export const markAllRead = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data })
 })
 
+export const deleteSelected = asyncHandler(async (req: Request, res: Response) => {
+  const data = await notificationService.deleteReadNotifications(req.user, req.body.ids as string[])
+  res.json({ success: true, data })
+})
+
+export const deleteAllRead = asyncHandler(async (req: Request, res: Response) => {
+  const data = await notificationService.deleteAllReadNotifications(req.user)
+  res.json({ success: true, data })
+})
+
 export const registerPushToken = asyncHandler(async (req: Request, res: Response) => {
   await pushService.registerPushToken(req.user._id, req.body.token as string, req.body.platform)
   res.json({ success: true, data: { registered: true } })
