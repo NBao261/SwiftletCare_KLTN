@@ -10,7 +10,7 @@ import { handleAlertRejected, handleNewAlert, openWorkOrderForAlert } from '@/se
 import { notifyExpertDecision } from '@/services/expertActivity.service'
 import {
   assertExpertDecision, assertFarmAccess, assertHouseAccess, assertNodeHouseAccess, assertZoneAccess, listAccessibleFarmIds,
-  listAccessibleHouseIds, listAccessibleZoneIds,
+  excludeDeletedPlaces, listAccessibleHouseIds, listAccessibleZoneIds,
 } from '@/utils/farmAccess.util'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '@/utils/appError.util'
 import { logAction } from '@/services/auditLog.service'
@@ -443,9 +443,15 @@ async function alertScopeFilter(user: CurrentUser): Promise<Record<string, unkno
     const [houseIds, zoneIds] = await Promise.all([listAccessibleHouseIds(user), listAccessibleZoneIds(user)])
     return { $or: [{ house_id: { $in: houseIds } }, { zone_id: { $in: zoneIds } }] }
   }
-  const filter: Record<string, unknown> = { farm_id: { $in: await listAccessibleFarmIds(user, 'device') } }
+  const farmIds = await listAccessibleFarmIds(user, 'device')
+  const filter: Record<string, unknown> = { farm_id: { $in: farmIds } }
   // $and để giữ bộ lọc type của người gọi
-  if (user.role === 'ADMIN') filter.$and = [{ type: { $in: DEVICE_ALERT_TYPES } }]
+  const and: Record<string, unknown>[] = []
+  if (user.role === 'ADMIN') and.push({ type: { $in: DEVICE_ALERT_TYPES } })
+  // Cảnh báo của nhà, Zone đã xoá không còn mở được nên không hiện
+  const live = await excludeDeletedPlaces(farmIds)
+  if (live) and.push(live)
+  if (and.length) filter.$and = and
   return filter
 }
 

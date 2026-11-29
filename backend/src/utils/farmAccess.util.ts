@@ -219,3 +219,14 @@ export async function listActiveZoneIds() {
   const farmIds = await Farm.find({ is_deleted: false }).distinct('_id')
   return Zone.find({ farm_id: { $in: farmIds } }).distinct('_id')
 }
+
+// Nhà, Zone đã xoá mềm của các trang trại này: danh sách theo trang trại bỏ cảnh báo, phiếu, mục chờ của chúng.
+// Không có gì đã xoá thì trả undefined để không thêm điều kiện thừa
+export async function excludeDeletedPlaces(farmIds: unknown[]): Promise<Record<string, unknown> | undefined> {
+  const [houseIds, zoneIds] = await Promise.all([
+    House.find({ farm_id: { $in: farmIds }, is_deleted: true }).distinct('_id'),
+    Zone.find({ farm_id: { $in: farmIds }, is_deleted: true }).distinct('_id'),
+  ])
+  if (houseIds.length === 0 && zoneIds.length === 0) return undefined
+  return { $nor: [{ house_id: { $in: houseIds } }, { zone_id: { $in: zoneIds } }] }
+}

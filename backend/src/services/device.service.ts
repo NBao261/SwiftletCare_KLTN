@@ -824,6 +824,7 @@ export async function markOtaTimeouts(): Promise<number> {
       void notifyUser(requester, {
         title: 'Cập nhật firmware không thành công',
         body: `Thiết bị ${node.device_id} vẫn chạy ${node.firmware_version} sau 30 phút (mục tiêu ${pending.version}). Có thể thiết bị đã quay về bản cũ, kiểm tra nhật ký thiết bị.`,
+        scope: { zone_id: node.zone_id },
       })
     }
   }
@@ -1032,6 +1033,7 @@ export async function markOverdueActivations(): Promise<number> {
       void notifyUser(String(node.registered_by), {
         title: 'Thiết bị kích hoạt quá hạn',
         body: `Thiết bị ${node.device_id} chưa kết nối sau 15 phút. Kiểm tra lại chế độ phát Wi-Fi của thiết bị và Wi-Fi của trang trại tại nhà yến.`,
+        scope: { zone_id: node.zone_id },
       })
     }
   }
