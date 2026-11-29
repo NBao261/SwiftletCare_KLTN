@@ -36,7 +36,10 @@ import {
 import { assertValidFuzzyTuning, FUZZY_TUNING_KEYS, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
 import { publishZoneConfig } from '@/services/deviceConfig.service'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '@/utils/appError.util'
-import { HOUSE_STAGE_LABEL, ROLE_LABEL } from '@/utils/displayLabel.util'
+import { HOUSE_STAGE_LABEL, ROLE_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
+import { createInAppNotification } from '@/services/notification.service'
+import { Notification } from '@/models/notification.model'
+import logger from '@/utils/logger.util'
 import type { Thresholds, CurrentUser, FarmMemberRole, FuzzyTuning, HouseStage } from '@/types'
 
 const INVITATION_TTL_MS = 7 * 86400_000
@@ -174,7 +177,9 @@ export async function softDeleteFarm(farm: IFarm, user: CurrentUser): Promise<vo
     { status: 'RESOLVED', resolved_at: new Date(), acknowledgement_note: 'Trang trại đã bị xoá' },
   )
   // Để lại thì vẫn tạo được tài khoản từ link cho farm đã xoá
-  await Invitation.updateMany({ farm_id: farm._id, status: 'PENDING' }, { $set: { status: 'EXPIRED' } })
+  const pending = await Invitation.find({ farm_id: farm._id, status: 'PENDING' }).distinct('_id')
+  await Invitation.updateMany({ _id: { $in: pending } }, { $set: { status: 'EXPIRED' } })
+  await dropInvitationNotifications(pending)
 }
 
 export interface InviteMemberInput {
@@ -221,7 +226,38 @@ export async function inviteMember(farmId: string, user: CurrentUser, input: Inv
     to: normalizedEmail, farmName: farm.name, role, roleLabel: ROLE_LABEL[role],
     token: invitation.token, expiresAt: invitation.expires_at,
   }))
+  // Đã có tài khoản: báo thêm trong ứng dụng để bấm vào là chấp nhận hay từ chối, không phải tìm thư
+  if (existingMember) {
+    const inviter = await User.findById(user._id).select('full_name').lean()
+    await createInAppNotification(String(existingMember._id), {
+      title: `Lời mời tham gia trang trại "${farm.name}"`,
+      body: `${inviter?.full_name ?? user.email} mời bạn vào trang trại "${farm.name}" với vai trò ${ROLE_LABEL[role]}. `
+        + `Lời mời hết hạn lúc ${formatVnDateTime(invitation.expires_at)}.`,
+      ref: { kind: 'invitation', id: String(invitation._id) },
+    }).catch((err: Error) => logger.warn('Báo lời mời trong ứng dụng thất bại', { err, invitationId: String(invitation._id) }))
+  }
   return invitation
+}
+
+// Lời mời đã trả lời hay hết hạn: thông báo của nó không còn việc gì để bấm
+export async function dropInvitationNotifications(invitationIds: unknown[]): Promise<void> {
+  if (invitationIds.length) await Notification.deleteMany({ 'ref.kind': 'invitation', 'ref.id': { $in: invitationIds } })
+}
+
+// Lời mời đang chờ gửi tới email của chính người đăng nhập, kèm token để mở trang chấp nhận / từ chối như link trong thư
+export async function listReceivedInvitations(user: CurrentUser) {
+  const invitations = await Invitation.find({
+    invited_email: user.email?.toLowerCase(), status: 'PENDING', expires_at: { $gt: new Date() },
+  }).sort({ created_at: -1 }).lean()
+  // Farm đã xoá không hiện: Farm.find bỏ farm is_deleted
+  const farms = await Farm.find({ _id: { $in: invitations.map(i => i.farm_id) } }).select('name').lean()
+  const farmName = new Map(farms.map(f => [String(f._id), f.name]))
+  return invitations
+    .filter(i => farmName.has(String(i.farm_id)))
+    .map(i => ({
+      _id: String(i._id), token: i.token, invited_role: i.invited_role, expires_at: i.expires_at,
+      farm: { _id: String(i.farm_id), name: farmName.get(String(i.farm_id))! },
+    }))
 }
 
 // Gọi lại trên lời mời đã trả lời thì báo lỗi, không âm thầm thành công
@@ -240,6 +276,7 @@ export async function acceptInvitation(token: string, user: CurrentUser): Promis
   invitation.status = 'ACCEPTED'
   invitation.responded_at = new Date()
   await invitation.save()
+  await dropInvitationNotifications([invitation._id])
 
   if (!farm.members.some(m => String(m.user_id) === user._id)) {
     farm.members.push({
@@ -324,6 +361,7 @@ export async function declineInvitation(token: string): Promise<void> {
   invitation.status = 'DECLINED'
   invitation.responded_at = new Date()
   await invitation.save()
+  await dropInvitationNotifications([invitation._id])
 }
 
 export async function getInvitationByToken(token: string) {
@@ -451,10 +489,10 @@ export async function listInvitations(
 }
 
 export async function expireStaleInvitations(): Promise<number> {
-  const result = await Invitation.updateMany(
-    { status: 'PENDING', expires_at: { $lt: new Date() } },
-    { $set: { status: 'EXPIRED' } },
-  )
+  const stale = { status: 'PENDING', expires_at: { $lt: new Date() } }
+  const ids = await Invitation.find(stale).distinct('_id')
+  const result = await Invitation.updateMany({ _id: { $in: ids }, status: 'PENDING' }, { $set: { status: 'EXPIRED' } })
+  await dropInvitationNotifications(ids)
   return result.modifiedCount
 }
 
