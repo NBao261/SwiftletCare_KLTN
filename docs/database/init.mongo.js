@@ -1662,6 +1662,12 @@ ensureCollection("invitations", {
     "invited_by": {
       "bsonType": "objectId"
     },
+    "house_ids": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "objectId"
+      }
+    },
     "token": {
       "bsonType": "string"
     },

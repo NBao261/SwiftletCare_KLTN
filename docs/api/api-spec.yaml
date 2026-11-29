@@ -1440,8 +1440,11 @@ paths:
         đăng ký xong tự động accept và tài khoản mang đúng `role` được mời.
         - `role` mặc định `FARM_OWNER`. `DOMAIN_EXPERT` là chuyên gia nuôi yến, phạm vi luôn là cả farm
           (SRS v2.0.0 bỏ `zone_ids`).
-        - `FARM_TECHNICIAN`: thợ của chủ farm, sau khi nhận lời mời chưa làm được gì cho tới khi Farm Owner
-          gán vào nhà (`PUT /farms/houses/{houseId}/technicians/{userId}`, AUTH-FR-013).
+        - `FARM_TECHNICIAN`: thợ của chủ farm, chỉ làm việc ở nhà được giao (AUTH-FR-013). `house_ids` (tối đa 50, nhà của
+          farm này, chưa xoá) giao các nhà đó ngay khi lời mời được chấp nhận hay tài khoản được tạo từ link: kỹ thuật viên
+          chính ở nhà chưa có ai làm chính, phụ ở nhà đã có; nhà xoá sau lúc mời thì bỏ qua; ghi `HOUSE_TECHNICIAN_ASSIGNED`
+          theo người mời. Không có `house_ids` thì Farm Owner giao sau (`PUT /farms/houses/{houseId}/technicians/{userId}`).
+          `house_ids` với role khác hoặc có nhà không thuộc farm → 400.
         - 1 email = 1 role: email đã là tài khoản role khác (Admin, hoặc khác role được mời) → 409, cần dùng email khác.
         - Gửi e-mail lời mời tới `email`, kèm link `{APP_PUBLIC_URL}/invitations/{token}` (trang nhận lời mời hoặc tạo
           tài khoản, AUTH-FR-010) và hạn 7 ngày; token không ghi log. Thư không gửi được thì lời mời vẫn được tạo.
@@ -1459,6 +1462,7 @@ paths:
                   {
                     email: { type: string, format: email },
                     role: { type: string, enum: [FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN], default: FARM_OWNER },
+                    house_ids: { type: array, maxItems: 50, items: { type: string }, description: "Chỉ FARM_TECHNICIAN: nhà giao ngay khi chấp nhận" },
                   },
               }
       responses:
@@ -7453,6 +7457,7 @@ components:
         invited_email: { type: string, format: email }
         invited_role: { type: string, enum: [FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN] }
         invited_by: { type: string }
+        house_ids: { type: array, items: { type: string }, description: "Kỹ thuật viên: nhà giao ngay khi chấp nhận" }
         token: { type: string }
         status: { type: string, enum: [PENDING, ACCEPTED, DECLINED, EXPIRED] }
         expires_at: { type: string, format: date-time }
