@@ -66,8 +66,14 @@ export default function AdminDeviceStockPage() {
   const [adding, setAdding] = useState(false)
   // Trạm nạp: cắm ESP32 qua USB, thêm vào kho và ghi mã thẳng vào chip
   const [flashing, setFlashing] = useState(false)
+  // Nạp lại đúng một bộ điều khiển của kho (menu của dòng)
+  const [reflashDevice, setReflashDevice] = useState<ProvisionedDevice | null>(null)
+  // Mật khẩu vừa cấp lại cho bộ điều khiển đó: trạm nạp ghi đúng mật khẩu này, không cấp thêm lần nữa
+  const [reflashSecret, setReflashSecret] = useState<IssuedDeviceSecrets | null>(null)
   const [issued, setIssued] = useState<IssuedDeviceSecrets | null>(null)
-  const [pending, setPending] = useState<{ action: Exclude<StockAction, 'setup-code'>; device: ProvisionedDevice } | null>(null)
+  // Bộ điều khiển vừa được cấp lại mật khẩu: popup mật khẩu có nút nạp lại ngay
+  const [issuedDevice, setIssuedDevice] = useState<ProvisionedDevice | null>(null)
+  const [pending, setPending] = useState<{ action: Exclude<StockAction, 'setup-code' | 'reflash'>; device: ProvisionedDevice } | null>(null)
   // Mã cài đặt nút AI mở cửa sổ riêng, không qua hộp xác nhận
   const [setupDevice, setSetupDevice] = useState<ProvisionedDevice | null>(null)
 
@@ -106,7 +112,11 @@ export default function AdminDeviceStockPage() {
   }
 
   const onError = (err: unknown) => push(apiErrorMessage(err, t('Thao tác thất bại')), 'error')
-  const showIssued = (result: IssuedDeviceSecrets) => { setPending(null); setIssued(result) }
+  const showIssued = (result: IssuedDeviceSecrets) => {
+    setIssuedDevice(pending?.action === 'rotate-broker' && pending.device.kind === 'SENSOR' ? pending.device : null)
+    setPending(null)
+    setIssued(result)
+  }
 
   function confirmRotate() {
     if (!pending) return
@@ -135,7 +145,11 @@ export default function AdminDeviceStockPage() {
   }
 
   const rotateText = pending && pending.action !== 'revoke' ? ROTATE_TEXT[pending.action] : null
-  const columns = buildStockColumns((action, device) => (action === 'setup-code' ? setSetupDevice(device) : setPending({ action, device })))
+  const columns = buildStockColumns((action, device) => {
+    if (action === 'setup-code') setSetupDevice(device)
+    else if (action === 'reflash') setReflashDevice(device)
+    else setPending({ action, device })
+  })
 
   return (
     <div className="flex flex-col gap-5">
@@ -189,7 +203,12 @@ export default function AdminDeviceStockPage() {
 
       <FirmwareImagesCard />
 
-      <FlashDeviceModal open={flashing} onClose={() => setFlashing(false)} />
+      <FlashDeviceModal
+        open={flashing || reflashDevice !== null}
+        target={reflashDevice}
+        issuedSecret={reflashSecret}
+        onClose={() => { setFlashing(false); setReflashDevice(null); setReflashSecret(null) }}
+      />
       <AiNodeSetupModal device={setupDevice} onClose={() => setSetupDevice(null)} />
       <AddStockDeviceModal
         open={adding}
@@ -197,7 +216,13 @@ export default function AdminDeviceStockPage() {
         onAdded={result => { setAdding(false); setIssued(result) }}
         onFlash={() => { setAdding(false); setFlashing(true) }}
       />
-      <IssuedSecretsModal issued={issued} onClose={() => setIssued(null)} />
+      <IssuedSecretsModal
+        issued={issued}
+        onClose={() => { setIssued(null); setIssuedDevice(null) }}
+        onReflash={issuedDevice ? () => {
+          setReflashDevice(issuedDevice); setReflashSecret(issued); setIssued(null); setIssuedDevice(null)
+        } : undefined}
+      />
 
       <ConfirmModal
         open={!!rotateText}
