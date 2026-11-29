@@ -8,6 +8,7 @@ import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { isWebSerialSupported, nextDeviceId, requestSerialPort, suggestDeviceId } from '@/lib/deviceSerial'
 import { buildIdentityNvs, openFlashSession, withIdentity, type FlashSession } from '@/lib/firmwareFlasher'
 import { deviceLabelCode, printQrLabels, qrDataUrl } from '@/lib/qrCode'
+import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
 import type { IssuedDeviceSecrets, ProvisionedDevice } from '@/types'
 
@@ -21,6 +22,8 @@ interface Flashed {
   mac: string
   // Chỉ có khi vừa thêm vào kho (mã kích hoạt trả đúng một lần); nạp lại thì nhãn cũ trên bo vẫn dùng
   secretKey?: string
+  // Mật khẩu vừa nạp vào chip: hiện ở màn xong để lưu lại nếu cần nạp tay
+  brokerSecret?: string
 }
 
 function printLabel(item: Flashed): void {
@@ -55,6 +58,7 @@ export default function FlashDeviceModal({ open, onClose, target = null, issuedS
   const { data: firmwareImages } = useFirmwareImages()
   const downloadFirmware = useDownloadFirmwareImage()
   const apiErrorMessage = useApiErrorMessage()
+  const push = useToastStore(s => s.push)
   const boardRef = useRef<FlashSession | null>(null)
 
   const [step, setStep] = useState<Step>('start')
@@ -154,11 +158,13 @@ export default function FlashDeviceModal({ open, onClose, target = null, issuedS
         flashed = { deviceId: trimmedId, mac, secretKey: issued.secret_key }
         setPending(flashed)
       }
-      if (!secret.broker_secret) throw new Error(t('Máy chủ không trả mật khẩu kết nối'))
-      const nvs = buildIdentityNvs({ deviceId: trimmedId, brokerSecret: secret.broker_secret, broker: secret.broker_host })
+      const brokerSecret = secret.broker_secret
+      if (!brokerSecret) throw new Error(t('Máy chủ không trả mật khẩu kết nối'))
+      const nvs = buildIdentityNvs({ deviceId: trimmedId, brokerSecret, broker: secret.broker_host })
       await board.write(withIdentity(image, nvs), setProgress)
       setPending(null)
-      setLast(flashed)
+      // Danh sách trong phiên không giữ mật khẩu, chỉ màn xong của bo vừa nạp
+      setLast({ ...flashed, brokerSecret })
       setSession(previous => [flashed, ...previous.filter(item => item.deviceId !== flashed.deviceId)])
       setStep('done')
       // Bo mạch đã khởi động lại với firmware và mã mới; cổng đóng để cắm bo tiếp theo
@@ -169,6 +175,13 @@ export default function FlashDeviceModal({ open, onClose, target = null, issuedS
       setStep('start')
       setError(isLocalError(err) ? t(err.message) : apiErrorMessage(err, t('Nạp thất bại')))
     }
+  }
+
+  function copySecret(value: string): void {
+    navigator.clipboard.writeText(value).then(
+      () => push(t('Đã chép mật khẩu kết nối')),
+      () => push(t('Không chép được. Chọn và chép tay.'), 'error'),
+    )
   }
 
   const title = target ? t('Nạp lại {{id}} qua USB', { id: target.device_id }) : t('Thêm bộ điều khiển qua USB')
@@ -276,13 +289,29 @@ export default function FlashDeviceModal({ open, onClose, target = null, issuedS
                 {qr
                   ? <img src={qr} alt={t('Mã QR nhãn thiết bị')} className="h-28 w-28 shrink-0 rounded-lg bg-white" />
                   : <div className="h-28 w-28 shrink-0 animate-pulse rounded-lg bg-gray-200" />}
-                <div className="flex flex-col items-start gap-2">
+                <div className="flex min-w-0 flex-col items-start gap-2">
+                  <dl className="text-sm">
+                    <dt className="text-warmGray">{t('Mã thiết bị')}</dt>
+                    <dd className="break-all font-mono font-bold text-charcoal">{last.deviceId}</dd>
+                    <dt className="mt-1 text-warmGray">{t('Mã kích hoạt')}</dt>
+                    <dd className="break-all font-mono font-bold text-charcoal">{last.secretKey}</dd>
+                  </dl>
                   <p className="text-sm text-charcoal">{t('Dán nhãn lên bo mạch đang cắm.')}</p>
                   <Button variant="secondary" onClick={() => printLabel(last)}>{t('In nhãn')}</Button>
                 </div>
               </div>
             ) : (
               <p className="text-sm text-warmGray">{t('Nhãn cũ trên bo mạch vẫn dùng được.')}</p>
+            )}
+            {last.brokerSecret && (
+              <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-white p-3">
+                <span className="text-sm text-warmGray">{t('Mật khẩu kết nối')}</span>
+                <div className="flex items-center gap-3">
+                  <code className="min-w-0 flex-1 select-all break-all font-mono text-sm font-bold text-charcoal">{last.brokerSecret}</code>
+                  <Button variant="secondary" size="sm" onClick={() => copySecret(last.brokerSecret!)}>{t('Sao chép')}</Button>
+                </div>
+                <p className="text-xs text-warmGray">{t('Đã nạp vào bo. Chỉ hiện một lần, không in lên nhãn.')}</p>
+              </div>
             )}
             <Button className="self-start" onClick={() => void connect()}>
               <UsbIcon size={16} aria-hidden />{t('Nạp bo tiếp theo')}
