@@ -131,9 +131,11 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
       let flashed: Flashed
       let secret: { broker_secret?: string; broker_host?: string | null }
       const retry = pending?.deviceId === trimmedId ? pending : null
-      if (isReflash || retry) {
-        const entry = isReflash ? stockEntry : await findStock.mutateAsync({ deviceId: trimmedId })
-        if (!entry) throw new Error(t('Không tìm thấy {{id}} trong kho', { id: trimmedId }))
+      // Mã gõ vào đã có trong kho (thêm bằng mã khi không có cáp, hoặc lần trước ghi lỗi): dùng lại mục đó
+      const found = isReflash ? stockEntry : await findStock.mutateAsync({ deviceId: trimmedId })
+      const entry = found && !found.revoked_at ? found : null
+      if (entry?.chip_mac && entry.chip_mac !== mac) throw new Error(t('Mã {{id}} đã gắn với một bo mạch khác', { id: trimmedId }))
+      if (entry) {
         secret = await rotateBroker.mutateAsync(entry._id)
         flashed = { deviceId: trimmedId, mac, secretKey: retry?.secretKey }
       } else {
@@ -159,7 +161,7 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
     }
   }
 
-  const title = t('Nạp thiết bị qua USB')
+  const title = t('Thêm bộ điều khiển qua USB')
   return (
     <Modal open={open} onClose={step === 'writing' ? () => undefined : onClose} size="lg" ariaLabel={title}>
       <div className="flex flex-col gap-5">

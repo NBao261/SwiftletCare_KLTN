@@ -32,7 +32,7 @@ export default function FirmwareImagesCard() {
       icon={<CpuIcon size={20} aria-hidden />}
       title="Kho firmware"
       description="Dùng cho trạm nạp USB và cập nhật từ xa. Bản mới nhất được dùng trước"
-      help="Dựng ảnh cài đặt factory.bin theo hướng dẫn trong firmware/README.md rồi tải lên ở trang Cập nhật firmware, phiên bản được đọc sẵn từ file. Nạp qua USB ghi bản mới nhất cùng mã thiết bị."
+      help="Dựng ảnh cài đặt factory.bin theo hướng dẫn trong firmware/README.md rồi tải lên ở trang Cập nhật firmware, phiên bản được đọc sẵn từ file. Thêm bộ điều khiển qua USB ghi bản mới nhất cùng mã thiết bị."
       action={
         <Link to="/ota" className="group inline-flex items-center gap-1 text-small font-semibold text-charcoal hover:underline">
           {t('Tải bản mới lên')}
