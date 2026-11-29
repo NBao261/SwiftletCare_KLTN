@@ -32,7 +32,7 @@ export default function FirmwareImagesCard() {
       icon={<CpuIcon size={20} aria-hidden />}
       title="Kho firmware"
       description="Dùng cho trạm nạp USB và cập nhật từ xa. Bản mới nhất được dùng trước"
-      help="Dựng ảnh cài đặt factory.bin theo hướng dẫn trong firmware/README.md rồi tải lên ở trang Cập nhật firmware, phiên bản được đọc sẵn từ file. Nạp qua USB giữ nguyên mã và Wi-Fi đã có trên bo."
+      help="Dựng ảnh cài đặt factory.bin theo hướng dẫn trong firmware/README.md rồi tải lên ở trang Cập nhật firmware, phiên bản được đọc sẵn từ file. Nạp qua USB ghi bản mới nhất cùng mã thiết bị."
       action={
         <Link to="/ota" className="group inline-flex items-center gap-1 text-small font-semibold text-charcoal hover:underline">
           {t('Tải bản mới lên')}
@@ -68,7 +68,7 @@ export default function FirmwareImagesCard() {
         </ul>
       )}
       {images && images.length === 0 && (
-        <p className="text-sm text-warmGray">{t('Chưa có firmware nào. Tải bản đầu tiên lên ở trang Cập nhật firmware. Khi chưa có, trạm nạp chỉ ghi mã vào bo đã có firmware từ 2.4.0.')}</p>
+        <p className="text-sm text-warmGray">{t('Chưa có firmware nào. Tải bản đầu tiên lên ở trang Cập nhật firmware để trạm nạp USB dùng được.')}</p>
       )}
 
       <ConfirmModal

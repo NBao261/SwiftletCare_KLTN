@@ -1,17 +1,31 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { NVS_END, NVS_START, compareVersions, detectFirmwareVersion, factorySegments } from '@/lib/firmwareFlasher'
+import { NVS_END, NVS_START, buildIdentityNvs, compareVersions, detectFirmwareVersion, withIdentity } from '@/lib/firmwareFlasher'
+
+const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex')
 
 describe('nạp firmware qua cổng USB', () => {
-  it('chia ảnh cài đặt thành hai đoạn, bỏ vùng NVS để giữ mã và Wi-Fi của bo', () => {
+  it('dựng vùng NVS đúng từng byte như esp_idf_nvs_partition_gen 0.4.0 với CSV của flash_identity.py', () => {
+    // Băm của file do công cụ Espressif sinh từ cùng mã, mật khẩu và địa chỉ broker
+    const identity = { deviceId: 'ctl-a1b2c3', brokerSecret: 's3cr3t-Example_0123456789abcdefABCDEF' }
+    const withBroker = buildIdentityNvs({ ...identity, broker: 'mqtt.swiftletcare.io.vn' })
+    expect(withBroker).toHaveLength(NVS_END - NVS_START)
+    expect(sha256(withBroker)).toBe('4c44cfbd4ede269e8a80ca0f6ebec159a52b3f9ffde4dea7546e55670e292370')
+    // Không có địa chỉ broker thì không ghi khoá broker: bo dùng địa chỉ biên dịch sẵn
+    expect(sha256(buildIdentityNvs({ ...identity, broker: null }))).toBe('a3a09954cd91a67fa96c0446d138dc2ec4c067685af299b9119a40d8d9b766e4')
+  })
+
+  it('ghép mã vào ảnh cài đặt: ngoài vùng NVS giữ nguyên ảnh, ảnh ngắn được đệm 0xFF', () => {
     const image = new Uint8Array(0x20000).map((_, i) => i % 251)
-    const [head, tail] = factorySegments(image)
-    expect(head.address).toBe(0)
-    expect(head.data.length).toBe(NVS_START)
-    expect(tail.address).toBe(NVS_END)
-    expect(tail.data.length).toBe(image.length - NVS_END)
-    expect(tail.data[0]).toBe(image[NVS_END])
-    // Ảnh ngắn hơn vùng NVS (không phải ảnh gộp) thì ghi nguyên
-    expect(factorySegments(new Uint8Array(100))).toHaveLength(1)
+    const nvs = buildIdentityNvs({ deviceId: 'n1', brokerSecret: 's' })
+    const flash = withIdentity(image, nvs)
+    expect(flash).toHaveLength(image.length)
+    expect(flash.subarray(0, NVS_START)).toEqual(image.subarray(0, NVS_START))
+    expect(flash.subarray(NVS_START, NVS_END)).toEqual(nvs)
+    expect(flash.subarray(NVS_END)).toEqual(image.subarray(NVS_END))
+    const short = withIdentity(new Uint8Array(100), nvs)
+    expect(short).toHaveLength(NVS_END)
+    expect(short[NVS_START - 1]).toBe(0xff)
   })
 
   it('so phiên bản theo số, không theo chữ', () => {
