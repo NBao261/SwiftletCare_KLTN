@@ -13,6 +13,9 @@
 // UART TTL→RS485 V2 module: ESP32 GPIO17→TXD, GPIO16→RXD
 #define PIN_RS485_RX 16
 #define PIN_RS485_TX 17
+// Board rev B2: U3 MAX3485 chỉ phát ra bus khi DE/RE lên cao (R5 kéo xuống giữ chiều nhận lúc khởi động).
+// Module V2 của bo dev tự đổi chiều và không nối chân này, nên điều khiển nó không ảnh hưởng bo cũ.
+#define PIN_RS485_DE 4
 #define MODBUS_BAUDRATE 4800 // all 5 sensors unified at 4800bps (Guide §3)
 
 // Modbus Slave IDs (Guide §2.1, §4)
@@ -26,7 +29,7 @@
 #define PIN_RELAY_MISTING 25     // IN1 – phun sương
 #define PIN_RELAY_SPEAKER 26     // IN2 – nguồn amply loa ru
 #define PIN_RELAY_VENTILATION 27 // IN3 – quạt thông gió
-#define PIN_RELAY_SPARE 14       // IN4 – dự phòng (SRS v2.0.0 bỏ sưởi)
+#define PIN_RELAY_SPARE 23       // IN4 – dự phòng (SRS v2.0.0 bỏ sưởi); board rev B2 nối K4 ở GPIO23 vì GPIO14 phát xung lúc khởi động
 #define RELAY_ACTIVE_HIGH true   // Jumper đặt ở High-level trigger
 
 // ── DFPlayer Mini (loa ru, Guide §10) ────────────────────────────────────────
@@ -45,7 +48,7 @@
 #define CURRENT_SHUNT_OHM 0.1f
 
 // ── Firmware version (báo lên backend qua heartbeat — FARM-FR-006) ──────────
-#define FIRMWARE_VERSION "2.4.0" // 1.1.0: điều khiển mờ; 1.2.0: lọc đầu vào; 1.3.0: SRS v2 (bỏ khí/sưởi, bơm khô tự ngừng, tham số phát hiện); 1.4.0: RESTART/OTA từ xa + rollback, heartbeat có lý do khởi động lại và IP; 1.5.0: tên cảnh báo SRS 3.1.0 (MISTING_INEFFECTIVE, UNEXPECTED_RESTART kèm lý do), báo cả mất điện; 1.6.0: hạn can thiệp tay riêng từng relay (BR-20), lọc lệnh trùng và lệnh trễ (BR-35); 2.0.0: esp-mqtt, topic và tài khoản riêng từng thiết bị, TLS (G-07), không tương thích backend trước đó; 2.1.0: báo phiên bản cấu hình đang chạy trong heartbeat (ENV-FR-027), bản production không nhận địa chỉ broker ở AP-mode (FARM-FR-003c); 2.1.1: địa chỉ broker nạp lúc flash cùng danh tính (NVS `identity`, `flash_identity.py --broker`) thay mặc định `Secrets.h`, bản production không tìm broker qua mDNS (FARM-FR-003c, BR-27); 2.2.0: bù phun sương theo thời tiết từ topic `compensation` (ENV-FR-029, BR-38); 2.3.0: đo dòng bơm và quạt qua ADS1115 (board rev B2), telemetry `pump_current_a`/`fan_current_a`, cảnh báo `ACTUATOR_FAULT` (THREAT-FR-014, BR-32); 2.3.1: heartbeat có `actuatorBaseline` (dòng bình thường đã học) để backend đếm giờ chạy theo dòng (BR-45); 2.3.2: SPEAKER_FAILURE gửi mức HIGH theo BR-15 (backend tự đặt mức theo loại, G-32); 2.4.0: nhận mã thiết bị và mật khẩu broker qua cổng USB từ màn Kho thiết bị (lệnh `SC INFO`, `SC SET`, FARM-FR-010)
+#define FIRMWARE_VERSION "2.4.1" // 1.1.0: điều khiển mờ; 1.2.0: lọc đầu vào; 1.3.0: SRS v2 (bỏ khí/sưởi, bơm khô tự ngừng, tham số phát hiện); 1.4.0: RESTART/OTA từ xa + rollback, heartbeat có lý do khởi động lại và IP; 1.5.0: tên cảnh báo SRS 3.1.0 (MISTING_INEFFECTIVE, UNEXPECTED_RESTART kèm lý do), báo cả mất điện; 1.6.0: hạn can thiệp tay riêng từng relay (BR-20), lọc lệnh trùng và lệnh trễ (BR-35); 2.0.0: esp-mqtt, topic và tài khoản riêng từng thiết bị, TLS (G-07), không tương thích backend trước đó; 2.1.0: báo phiên bản cấu hình đang chạy trong heartbeat (ENV-FR-027), bản production không nhận địa chỉ broker ở AP-mode (FARM-FR-003c); 2.1.1: địa chỉ broker nạp lúc flash cùng danh tính (NVS `identity`, `flash_identity.py --broker`) thay mặc định `Secrets.h`, bản production không tìm broker qua mDNS (FARM-FR-003c, BR-27); 2.2.0: bù phun sương theo thời tiết từ topic `compensation` (ENV-FR-029, BR-38); 2.3.0: đo dòng bơm và quạt qua ADS1115 (board rev B2), telemetry `pump_current_a`/`fan_current_a`, cảnh báo `ACTUATOR_FAULT` (THREAT-FR-014, BR-32); 2.3.1: heartbeat có `actuatorBaseline` (dòng bình thường đã học) để backend đếm giờ chạy theo dòng (BR-45); 2.3.2: SPEAKER_FAILURE gửi mức HIGH theo BR-15 (backend tự đặt mức theo loại, G-32); 2.4.0: nhận mã thiết bị và mật khẩu broker qua cổng USB từ màn Kho thiết bị (lệnh `SC INFO`, `SC SET`, FARM-FR-010); 2.4.1: chạy trên board rev B2 (GPIO4 điều khiển DE/RE của MAX3485, relay K4 ở GPIO23)
 
 // ── OTA từ xa (TICKET-FR-008, Flow 15) ──────────────────────────────────────
 // Bản vừa OTA phải kết nối được MQTT trong khoảng này, nếu không bootloader quay về
