@@ -80,7 +80,9 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
   useEffect(() => {
     if (open) return
     void closeBoard()
-    setStep('start'); setError(null); setMac(null); setStockEntry(null); setRevokedId(null); setPending(null); setLast(null); setSession([])
+    // `pending` giữ qua lần đóng: mã kích hoạt chỉ trả một lần, cắm lại đúng bo vẫn in được nhãn (tải lại trang thì mất,
+    // khi đó cấp lại mã kích hoạt ở menu của dòng kho)
+    setStep('start'); setError(null); setMac(null); setStockEntry(null); setRevokedId(null); setLast(null); setSession([])
   }, [open])
 
   useEffect(() => {
@@ -162,8 +164,9 @@ export default function FlashDeviceModal({ open, onClose }: { open: boolean; onC
   }
 
   const title = t('Thêm bộ điều khiển qua USB')
+  // Không đóng giữa lúc kết nối hay nạp: connect()/flash() chạy tiếp sẽ để lại cổng USB đang mở
   return (
-    <Modal open={open} onClose={step === 'writing' ? () => undefined : onClose} size="lg" ariaLabel={title}>
+    <Modal open={open} onClose={step === 'connecting' || step === 'writing' ? () => undefined : onClose} size="lg" ariaLabel={title}>
       <div className="flex flex-col gap-5">
         <ModalHeader
           title={title}
