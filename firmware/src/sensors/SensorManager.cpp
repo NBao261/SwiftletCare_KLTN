@@ -31,13 +31,16 @@ static int audioIdx = 0;
 static bool audioBaselineReady = false;
 static float audioBaseline = 0;
 
-static void preTransmission() {
-} // RS485 module V2 is auto-direction (no DE/RE pin)
-static void postTransmission() {}
+// ModbusMaster gọi postTransmission sau Serial2.flush(), tức khi byte cuối đã ra khỏi UART: nhả DE lúc đó
+// thì không cắt cụt khung lệnh và kịp nghe cảm biến trả lời.
+static void preTransmission() { digitalWrite(PIN_RS485_DE, HIGH); }
+static void postTransmission() { digitalWrite(PIN_RS485_DE, LOW); }
 
 namespace SensorManager {
 
 void begin() {
+  pinMode(PIN_RS485_DE, OUTPUT);
+  digitalWrite(PIN_RS485_DE, LOW); // chiều nhận cho tới lần hỏi đầu tiên
   Serial2.begin(MODBUS_BAUDRATE, SERIAL_8N1, PIN_RS485_RX, PIN_RS485_TX);
   modbus.preTransmission(preTransmission);
   modbus.postTransmission(postTransmission);
