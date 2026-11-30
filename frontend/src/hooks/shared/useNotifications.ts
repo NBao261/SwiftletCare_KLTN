@@ -45,6 +45,22 @@ export function useMarkAllNotificationsRead() {
   })
 }
 
+export function useDeleteNotification() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => notificationApi.remove([id]),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+  })
+}
+
+export function useDeleteReadNotifications() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => notificationApi.removeAllRead(),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+  })
+}
+
 // Mount 1 lần trong AppShell
 export function useInAppNotificationListener(): void {
   const queryClient = useQueryClient()

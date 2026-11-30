@@ -869,7 +869,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Thời gian xác nhận trung bình · Thời gian xử lý trung bình | Mean time to acknowledge · Mean time to resolve | MTTA, MTTR, TB | OPS-FR-009; không viết tắt "TB" trên màn |
 | Vị trí (trang trại) · Vĩ độ · Kinh độ | Location · Latitude · Longitude | | Một trang trại là một địa điểm (FARM-FR-001) |
 
-**Tên loại cảnh báo** (`alertTypeDict`, nguồn duy nhất): Vượt ngưỡng môi trường · Thiết bị mất kết nối · Lỗi loa ru · Phun sương không hiệu quả · Tiếng ồn bất thường · Tỷ lệ chim về thấp · Camera đếm chim gặp sự cố · Thiết bị tự khởi động lại · Lỗi cảm biến · Lỗi đường truyền cảm biến · Cảm biến bất thường · Sắp vượt ngưỡng · Đến hạn bảo trì bơm/quạt · Bơm, quạt hoặc loa không chạy · Thiết bị chưa nhận cấu hình mới. Tên viết theo điều người nuôi thấy, không theo tên linh kiện (không "bus RS485", "cơ cấu chấp hành", "suy giảm").
+**Tên loại cảnh báo** (`alertTypeDict`, nguồn duy nhất): Vượt ngưỡng môi trường · Thiết bị mất kết nối · Lỗi loa ru · Phun sương không hiệu quả · Tiếng ồn bất thường · Tỷ lệ chim về thấp · Camera đếm chim gặp sự cố · Thiết bị tự khởi động lại · Lỗi cảm biến · Lỗi đường truyền cảm biến · Cảm biến bất thường · Sắp vượt ngưỡng · Đến hạn bảo trì bơm/quạt · Bơm hoặc quạt không chạy đúng · Thiết bị chưa nhận cấu hình mới. Tên viết theo điều người nuôi thấy, không theo tên linh kiện (không "bus RS485", "cơ cấu chấp hành", "suy giảm").
 
 ### 6.3. Quy ước key i18n
 
@@ -1259,7 +1259,7 @@ frontend/src/
 │                              (severity + severity.i18n — 4 cấp mức độ, 2.4 · enumLabels.i18n · error.i18n)
 │
 ├── stores/                    Zustand: authStore · toastStore
-│                              zoneStore · breadcrumbStore · languageStore · pinnedHouseStore
+│                              zoneStore · breadcrumbStore · languageStore
 │
 ├── lib/                       axios · queryClient · socket · cn
 │                              helpers · navigation · chartTheme · i18n (Hệ 2, mục 6)
@@ -1721,7 +1721,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | Hook hạ tầng | `hooks/common/` | `useTranslation` (Hệ 2: `t` `num` `day` `time` `date` `hourMinute` `dateTime` `ago`) · `usePermission` · `useSocket` · `usePaginatedListQuery` · `useBreadcrumb` (`usePageBreadcrumb`, `usePageBack`) · `useNavigationLabel` · `useScrollToTop` · `useCanScrollDown` · `useSyncedState` |
 | Hook dữ liệu ≥ 2 role | `hooks/shared/` | `useFarms` · `useAlerts` (`usePendingAlertTotal`: số cảnh báo ACTIVE) · `useAlertNotifications` · `useDevices` (`useSensorNode`, `useSystemNodeStatus`) · `useAudioTracks` · `useOpenZoneTuning` (mở trang tuning đúng Zone — nơi duy nhất sửa ngưỡng và hệ số mờ) |
 | API ≥ 2 role | `apis/shared/` | `farms.api` · `alerts.api` · `devices.api` · `audioTracks.api` |
-| Store (Zustand) | `stores/` | `authStore` · `languageStore` · `zoneStore` · `toastStore` · `breadcrumbStore` · `pinnedHouseStore` (số cảnh báo lấy từ query, không có store) |
+| Store (Zustand) | `stores/` | `authStore` · `languageStore` · `zoneStore` · `toastStore` · `breadcrumbStore` (nhà đã ghim lưu trên máy chủ, số cảnh báo lấy từ query, không có store) |
 | Validator | `validations/common/` · `validations/farm-owner/` | `threshold.validation` · `fuzzyTuning.validation` · `speakerSchedule.validation` · `farm.validation` (vị trí farm: vĩ độ −90…90, kinh độ −180…180) |
 
 ### D.5. Dữ liệu giả

@@ -9,4 +9,7 @@ export const notificationApi = {
     }),
   markRead: (id: string) => api.put<ApiResponse<AppNotification>>(`/notifications/${id}/read`),
   markAllRead: () => api.put<ApiResponse<{ modified: number }>>('/notifications/read-all'),
+  // chỉ xoá được thông báo đã đọc; id chưa đọc hay không có thật bị bỏ qua
+  remove: (ids: string[]) => api.delete<ApiResponse<{ deleted: number }>>('/notifications', { data: { ids } }),
+  removeAllRead: () => api.delete<ApiResponse<{ deleted: number }>>('/notifications/read'),
 }

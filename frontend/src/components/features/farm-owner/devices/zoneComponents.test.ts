@@ -145,6 +145,27 @@ describe('buildZoneComponents', () => {
     expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
   });
 
+  it('marks only the load named by an ACTUATOR_FAULT alert as faulty', () => {
+    const both = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: true } });
+    const fanFault = { ...alert('a', 'ACTUATOR_FAULT'), details: { load: 'ventilation' as const, fault: 'NO_CURRENT_WHILE_ON' as const } };
+    const groups = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [fanFault]));
+    expect(statusOf(groups, 'ventilation', 'a')).toMatchObject({ status: 'fault', currentFault: true });
+    expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
+    // Phun sương không hiệu quả là lỗi của bơm nhưng không phải lỗi dòng điện
+    const dry = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [alert('a', 'MISTING_INEFFECTIVE')]));
+    expect(statusOf(dry, 'misting', 'a')).toMatchObject({ status: 'fault' });
+    expect(statusOf(dry, 'misting', 'a')?.currentFault).toBeUndefined();
+  });
+
+  it('shows the measured current of the pump and the fan only while the reading is fresh', () => {
+    const misting = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
+    const fresh = buildZoneComponents([node('a', 'ONLINE')], check([misting], [reading('a', '2026-10-23T10:09:00Z', { pump_current_a: 1.18, fan_current_a: 0 })]));
+    expect(statusOf(fresh, 'misting', 'a')).toMatchObject({ status: 'on', value: 1.18 });
+    expect(statusOf(fresh, 'ventilation', 'a')).toMatchObject({ status: 'off', value: 0 });
+    const old = buildZoneComponents([node('a', 'ONLINE')], check([misting], [reading('a', '2026-10-23T09:00:00Z', { pump_current_a: 1.18 })]));
+    expect(statusOf(old, 'misting', 'a')?.value).toBeUndefined();
+  });
+
   it('returns no group for a zone without sensor nodes', () => {
     expect(buildZoneComponents([])).toEqual([]);
   });

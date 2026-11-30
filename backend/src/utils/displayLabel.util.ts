@@ -74,7 +74,7 @@ export const ALERT_TYPE_LABEL: Record<AlertType, string> = {
   SENSOR_ANOMALY: 'Cảm biến bất thường',
   FORECAST_BREACH: 'Sắp vượt ngưỡng',
   MAINTENANCE_DUE: 'Đến hạn bảo trì bơm/quạt',
-  ACTUATOR_FAULT: 'Bơm, quạt hoặc loa không chạy',
+  ACTUATOR_FAULT: 'Bơm hoặc quạt không chạy đúng',
   CONFIG_MISMATCH: 'Thiết bị chưa nhận cấu hình mới',
 }
 

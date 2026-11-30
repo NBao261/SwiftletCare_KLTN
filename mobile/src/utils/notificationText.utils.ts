@@ -99,6 +99,8 @@ const ALERT_TYPE_BY_BACKEND_LABEL: Record<string, AlertType> = {
   'Cảm biến bất thường': 'SENSOR_ANOMALY',
   'Sắp vượt ngưỡng': 'FORECAST_BREACH',
   'Đến hạn bảo trì bơm/quạt': 'MAINTENANCE_DUE',
+  'Bơm hoặc quạt không chạy đúng': 'ACTUATOR_FAULT',
+  // tên cũ, còn trong thông báo gửi trước 01/12/2026
   'Bơm, quạt hoặc loa không chạy': 'ACTUATOR_FAULT',
   'Thiết bị chưa nhận cấu hình mới': 'CONFIG_MISMATCH',
 }

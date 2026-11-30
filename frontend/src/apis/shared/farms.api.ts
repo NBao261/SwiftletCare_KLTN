@@ -50,4 +50,9 @@ export const farmApi = {
   updateZone: (zoneId: string, input: { name?: string; floor?: number }) =>
     api.put<ApiResponse<Zone>>(`/farms/zones/${zoneId}`, input),
   deleteZone: (zoneId: string) => api.delete<ApiResponse<null>>(`/farms/zones/${zoneId}`),
+
+  // nhà yến đã ghim của tài khoản (web và mobile dùng chung), theo thứ tự ghim
+  listPinnedHouses: () => api.get<ApiResponse<{ house_ids: string[] }>>('/farms/houses/pinned'),
+  pinHouse: (houseId: string) => api.put<ApiResponse<{ house_ids: string[] }>>(`/farms/houses/${houseId}/pin`),
+  unpinHouse: (houseId: string) => api.delete<ApiResponse<{ house_ids: string[] }>>(`/farms/houses/${houseId}/pin`),
 }
