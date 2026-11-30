@@ -378,6 +378,13 @@ static String alertJson(const QueuedAlert &alert) {
     if (alert.normalCurrentA >= 0) doc["normalCurrentA"] = alert.normalCurrentA;
     if (alert.currentA >= 0) doc["currentA"] = alert.currentA;
   }
+  // Backend đọc thành details.sensors (alert.service#sensorFaultDetails)
+  if (alert.sensors[0]) {
+    JsonArray sensors = doc["sensors"].to<JsonArray>();
+    char list[sizeof alert.sensors];
+    copyUtf8(list, sizeof list, alert.sensors);
+    for (char *key = strtok(list, ","); key; key = strtok(nullptr, ",")) sensors.add(key);
+  }
   String payload;
   serializeJson(doc, payload);
   return payload;
@@ -602,7 +609,7 @@ bool publishRelayState(const RelayState &relay) {
 // NFR-06 c — vào hàng đợi NVS rồi mqttTask gửi, xoá khi có PUBACK. Trả true khi đã nhận vào hàng đợi,
 // nên caller coi như đã báo; hàng đợi đầy thì false để caller thử lại.
 bool publishAlert(const char *alertType, const char *severity, const char *payload, const char *resetReason,
-                  const ActuatorDetails *actuator) {
+                  const ActuatorDetails *actuator, const char *sensors) {
   if (!alertMutex) return false; // mqttTask chưa chạy begin()
   QueuedAlert alert;
   snprintf(alert.eventId, sizeof alert.eventId, "%08lx%08lx", (unsigned long)esp_random(), (unsigned long)esp_random());
@@ -616,6 +623,7 @@ bool publishAlert(const char *alertType, const char *severity, const char *paylo
     alert.normalCurrentA = actuator->normalCurrentA;
     alert.currentA = actuator->currentA;
   }
+  if (sensors) copyText(alert.sensors, sizeof alert.sensors, sensors);
 
   if (xSemaphoreTake(alertMutex, pdMS_TO_TICKS(100)) != pdTRUE) return false;
   uint8_t before = alertQueue.size();

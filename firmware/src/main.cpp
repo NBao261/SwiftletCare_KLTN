@@ -22,6 +22,7 @@
 #include "pid/ActuatorCurrentMonitor.h"
 #include "pid/PIDController.h"
 #include "sensors/CurrentSensor.h"
+#include "sensors/FailedSensors.h"
 #include "sensors/NoiseAnomalyDetector.h"
 #include "sensors/SensorManager.h"
 #include "sensors/SignalFilter.h"
@@ -137,14 +138,15 @@ struct AlertReport {
 static void reportOnRise(bool active, AlertReport &state, const char *type,
                          const char *severity, const char *message,
                          unsigned long resendMs = 0,
-                         const MQTTManager::ActuatorDetails *actuator = nullptr) {
+                         const MQTTManager::ActuatorDetails *actuator = nullptr,
+                         const char *sensors = nullptr) {
   // resendMs > 0: gửi lại định kỳ chừng nào sự cố còn tiếp diễn (xem
   // EPISODE_ALERT_RESEND_MS).
   unsigned long now = millis();
   if (!active) {
     state.reported = false;
   } else if (!state.reported || (resendMs > 0 && now - state.sentAt >= resendMs)) {
-    if (MQTTManager::publishAlert(type, severity, message, nullptr, actuator)) {
+    if (MQTTManager::publishAlert(type, severity, message, nullptr, actuator, sensors)) {
       state.reported = true;
       state.sentAt = now;
     }
@@ -543,8 +545,13 @@ void pidTask(void *pvParameters) {
                        : "Phun sương không làm tăng độ ẩm. Đã tự ngừng phun, thử lại sau "
                          SC_STR(PUMP_DRY_RETRY_MIN) " phút. Kiểm tra nước, béc phun, cửa và vị trí cảm biến",
                    EPISODE_ALERT_RESEND_MS);
-      reportOnRise(threats.sensorFault, sensorReported, "SENSOR_FAULT",
-                   "MEDIUM", "Một cảm biến RS485 không phản hồi (timeout/CRC)");
+      // THREAT-FR-013 — nói rõ cảm biến nào không trả lời, để người tới nhà biết kiểm tra dây của cảm biến đó
+      char failedKeys[48], failedNames[96], sensorMessage[160];
+      describeFailedSensors({data.noiseOk, data.co2Ok, data.nh3Ok, data.lightOk, data.tempHumidOk},
+                            failedKeys, sizeof failedKeys, failedNames, sizeof failedNames);
+      snprintf(sensorMessage, sizeof sensorMessage,
+               "Cảm biến không phản hồi: %s. Kiểm tra dây và nguồn của cảm biến đó", failedNames);
+      reportOnRise(threats.sensorFault, sensorReported, "SENSOR_FAULT", "MEDIUM", sensorMessage, 0, nullptr, failedKeys);
       // MEDIUM (không phải HIGH): phát hiện chỉ theo dB, ngưỡng chưa hiệu chỉnh
       // bằng dữ liệu thật — HIGH sẽ bị alertEscalation gửi lại sau 15' (ALERT-FR-015).
       // Tín hiệu tham khảo: backend hiển thị kèm số đếm chim và chờ Domain
@@ -554,9 +561,10 @@ void pidTask(void *pvParameters) {
                    "Mức ồn cao bất thường kéo dài so với mức nền của giờ này "
                    "khi loa không phát",
                    EPISODE_ALERT_RESEND_MS);
-      reportOnRise(threats.busFailure, busReported, "RS485_BUS_FAILURE",
-                   "CRITICAL",
-                   "≥3/5 cảm biến RS485 mất kết nối 3 chu kỳ liên tiếp");
+      char busMessage[160];
+      snprintf(busMessage, sizeof busMessage,
+               "Mất kết nối nhiều cảm biến: %s. Kiểm tra dây RS485 chung và nguồn cảm biến", failedNames);
+      reportOnRise(threats.busFailure, busReported, "RS485_BUS_FAILURE", "CRITICAL", busMessage, 0, nullptr, failedKeys);
 
       // THREAT-FR-014 — tải không theo relay đủ 30 s (BR-32). Gửi lại mỗi EPISODE_ALERT_RESEND_MS chừng nào lỗi còn,
       // để backend tự đóng cảnh báo khi tải chạy đúng trở lại (alert.service#EPISODE_ALERT_TYPES)

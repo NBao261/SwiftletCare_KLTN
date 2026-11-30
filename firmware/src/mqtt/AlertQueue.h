@@ -23,6 +23,8 @@ struct QueuedAlert {
   char fault[20] = "";
   float normalCurrentA = -1;
   float currentA = -1;
+  // SENSOR_FAULT, RS485_BUS_FAILURE (THREAT-FR-013): khoá các cảm biến không trả lời, "co2,nh3"
+  char sensors[48] = "";
 };
 
 /** Chép chuỗi vào ô cố định; dài quá thì cắt ở ranh giới ký tự UTF-8, không cắt đôi chữ có dấu */
