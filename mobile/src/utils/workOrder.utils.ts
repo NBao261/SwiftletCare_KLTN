@@ -1,5 +1,6 @@
-import type { Alert, AlertType, LocalPhoto, OnsiteCheck, SiteCause, WorkOrder, WorkOrderStatus } from '@/types'
-import { t } from '@/utils/i18n.utils'
+import type { Alert, AlertType, LocalPhoto, MaintenanceEquipment, OnsiteCheck, SiteCause, WorkOrder, WorkOrderStatus } from '@/types'
+import { getCurrentLanguage, t } from '@/utils/i18n.utils'
+import { getAlertTypeLabel, getMaintenanceEquipmentLabel } from '@/utils/label.utils'
 
 // Loại cảnh báo thiết bị phải ghi nguyên nhân tại chỗ khi đóng Work Order (ALERT-FR-018, backend 422 nếu thiếu) — cũng là loại
 // hiện ô chọn nguyên nhân khi xác nhận cảnh báo
@@ -137,4 +138,32 @@ export const WORK_ORDER_MAX_PHOTOS = 5
 // Số ảnh còn chụp thêm được khi báo xong: giới hạn tính cho cả Work Order, ảnh của lần báo xong trước (trước khi bị mở lại) vẫn giữ
 export function getRemainingPhotoSlots(workOrder: Pick<WorkOrder, 'photo_urls'>): number {
   return Math.max(0, WORK_ORDER_MAX_PHOTOS - (workOrder.photo_urls?.length ?? 0))
+}
+
+// Từ khoá tên thiết bị trong tiêu đề phiếu phòng ngừa backend ghép (maintenance.service, relayUsage.service: "Đến hạn [bảo trì]
+// {thiết bị} · {nơi}"), xét theo thứ tự này: "vệ sinh cảm biến" phải khớp trước "hiệu chuẩn cảm biến"
+const EQUIPMENT_KEYWORDS: readonly [string, MaintenanceEquipment][] = [
+  ['hiệu chuẩn', 'CALIBRATION'],
+  ['béc phun', 'NOZZLE'],
+  ['cảm biến', 'SENSOR'],
+  ['bơm', 'PUMP'],
+  ['quạt', 'FAN'],
+]
+const REPAIR_PREFIX = 'Sửa chữa: '
+const DUE_PATTERN = /^Đến hạn (?:bảo trì )?(.+?) · (.+)$/
+
+// Tiêu đề phiếu theo ngôn ngữ của app. Backend lưu tiêu đề tiếng Việt ghép sẵn ("Sửa chữa: {tiêu đề cảnh báo}", "Đến hạn
+// {thiết bị} · {nơi}"), nên ở tiếng Anh app dựng lại phần do hệ thống viết từ loại cảnh báo / thiết bị; chữ người dùng gõ (tên
+// nhà, mục checklist, tiêu đề phiếu tự mở hay của luật khuyến nghị) giữ nguyên
+export function getWorkOrderTitle(workOrder: Pick<WorkOrder, 'title' | 'kind' | 'alert_type'>): string {
+  const { title } = workOrder
+  if (getCurrentLanguage() === 'vi') return title
+  if (workOrder.kind === 'REPAIR' && workOrder.alert_type) return t('Sửa chữa: {name}', { name: getAlertTypeLabel(workOrder.alert_type) })
+  if (title.startsWith(REPAIR_PREFIX)) return t('Sửa chữa: {name}', { name: title.slice(REPAIR_PREFIX.length) })
+  const due = DUE_PATTERN.exec(title)
+  if (!due) return title
+  const equipmentText = due[1].toLowerCase()
+  const equipment = EQUIPMENT_KEYWORDS.find(([keyword]) => equipmentText.includes(keyword))?.[1]
+  if (!equipment) return title
+  return t('Đến hạn {equipment} · {place}', { equipment: getMaintenanceEquipmentLabel(equipment), place: due[2] })
 }

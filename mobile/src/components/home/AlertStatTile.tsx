@@ -8,6 +8,7 @@ import { useAlerts } from '@/hooks/alert/useAlerts'
 import { getSeverityLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { RETURN_TO_HOME } from '@/utils/navigation.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
 
 // Cảnh báo đang mở mới nhất cho danh sách chi tiết (cuộn trong khung 5 dòng); còn nhiều hơn thì ghi "Còn N mục khác" và xem ở
 // tab Cảnh báo
@@ -54,7 +55,7 @@ export function AlertStatTile() {
         summary={alertSummary ? getAlertSummary(alertSummary.total, alertSummary.urgent) : '_'}
         items={latestAlerts.map(alert => ({
           key: alert._id,
-          title: alert.title,
+          title: translateNotificationText(alert.title),
           description: getSeverityLabel(alert.severity),
           isProblem: alert.severity === 'CRITICAL' || alert.severity === 'HIGH',
         }))}

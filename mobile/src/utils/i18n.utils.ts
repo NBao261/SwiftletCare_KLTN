@@ -1,7 +1,7 @@
 import { EN_TRANSLATIONS } from '@/constants/i18n.en'
 import { useLanguageStore, type Language } from '@/stores/languageStore'
 
-type TranslationValues = Record<string, string | number>
+export type TranslationValues = Record<string, string | number>
 
 // Dịch một câu theo ngôn ngữ chỉ định. Khoá là chính câu tiếng Việt (giống web): tiếng Việt trả nguyên câu,
 // tiếng Anh tra từ điển, thiếu bản dịch thì vẫn hiện tiếng Việt. Biến viết dạng {name}: translate('{count} nhà yến', 'en', { count: 2 })

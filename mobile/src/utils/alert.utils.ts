@@ -3,6 +3,7 @@ import type { Alert, AlertSeverity, AlertStatus, AlertType } from '@/types'
 import { getMetricLabel, getMetricUnit } from '@/utils/label.utils'
 import type { ThresholdMetric } from '@/utils/threshold.utils'
 import { t } from '@/utils/i18n.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
 
 // Thứ hạng mức độ: số càng lớn càng khẩn
 const SEVERITY_RANK: Record<AlertSeverity, number> = {
@@ -57,7 +58,7 @@ export function readThresholdBreaches(metadata: Alert['metadata']): ThresholdBre
 // Câu chính một dòng: "Nhiệt độ Tầng 1: 36.2°C (Vượt ngưỡng 35°C)"; không có số liệu ngưỡng thì dùng tiêu đề backend
 export function getAlertHeadline(alert: Alert, locationName?: string): string {
   const [firstBreach, ...otherBreaches] = readThresholdBreaches(alert.metadata)
-  if (!firstBreach) return alert.title
+  if (!firstBreach) return translateNotificationText(alert.title)
 
   const unit = getMetricUnit(firstBreach.metric)
   const place = locationName ? ` ${locationName}` : ''

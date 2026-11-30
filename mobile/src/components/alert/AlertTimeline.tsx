@@ -7,6 +7,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { AlertTimelineEntry } from '@/utils/alertDetail.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const DOT_SIZE = 8
 
@@ -38,7 +39,7 @@ export function AlertTimeline({ entries, footer }: AlertTimelineProps) {
             <Text variant="small" color={palette.textSecondary}>
               {formatDateTime(entry.at)}
             </Text>
-            {entry.note ? <Text variant="small">{entry.note}</Text> : null}
+            {entry.note ? <Text variant="small">{translateNotificationText(entry.note)}</Text> : null}
           </View>
         </View>
       ))}

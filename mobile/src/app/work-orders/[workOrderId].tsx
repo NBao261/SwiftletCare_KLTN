@@ -52,8 +52,10 @@ import {
   getDeviceLeftLabel,
   getWorkOrderMilestones,
   isApprovalUnverified,
+  getWorkOrderTitle,
 } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const DETAIL_SKELETON_HEIGHT = 240
 const PHOTO_SIZE = 96
@@ -200,7 +202,7 @@ export default function WorkOrderDetailScreen() {
         <View style={styles.titleBlock}>
           <WorkOrderStatusLabel status={workOrder.status} />
           <Text variant="title" weight="semiBold">
-            {workOrder.title}
+            {getWorkOrderTitle(workOrder)}
           </Text>
           <Text variant="body" color={palette.textSecondary}>
             {getWorkOrderOriginLabel(workOrder.origin)}
@@ -235,7 +237,7 @@ export default function WorkOrderDetailScreen() {
 
         {workOrder.description ? (
           <Card>
-            <Text variant="body">{workOrder.description}</Text>
+            <Text variant="body">{translateNotificationText(workOrder.description)}</Text>
           </Card>
         ) : null}
 
@@ -284,7 +286,7 @@ export default function WorkOrderDetailScreen() {
                 </Text>
                 {entry.note ? (
                   <Text variant="small" color={palette.textSecondary}>
-                    {entry.note}
+                    {translateNotificationText(entry.note)}
                   </Text>
                 ) : null}
               </View>
@@ -424,7 +426,7 @@ export default function WorkOrderDetailScreen() {
       )}
       <ActionMenuSheet
         visible={isMenuOpen}
-        title={workOrder?.title ?? ''}
+        title={workOrder ? getWorkOrderTitle(workOrder) : ''}
         actions={menuActions}
         onClose={() => setMenuOpen(false)}
       />
