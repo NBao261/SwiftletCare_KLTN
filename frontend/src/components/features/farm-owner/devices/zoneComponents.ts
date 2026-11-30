@@ -15,6 +15,8 @@ export interface ComponentItem {
   // Số đo mới nhất của cảm biến (đơn vị theo loại) và thời điểm đo
   value?: number;
   readingAt?: string;
+  // Bơm, quạt: lỗi vì dòng đo không theo relay (ACTUATOR_FAULT), để tô số dòng điện
+  currentFault?: boolean;
   // Bản ghi node lấy lúc kiểm tra: relay, loa, giờ chạy… để hiện mục Thông số
   detail?: SensorNode;
 }
@@ -115,8 +117,9 @@ function componentStatus(kind: ComponentKind, node: DeviceItem, check: DeviceChe
     const current = reading?.[CURRENT_FIELD[kind]];
     const isFresh = reading !== undefined && check.checkedAt - new Date(reading.timestamp).getTime() <= READING_FRESH_MS;
     const measured = typeof current === 'number' && isFresh ? { value: current, readingAt: reading.timestamp } : {};
-    const isFault = alertTypes.has(`ACTUATOR_FAULT:${kind}`) || (kind === 'misting' && alertTypes.has('MISTING_INEFFECTIVE'));
-    if (isFault) return { ...item, ...measured, status: 'fault' };
+    const currentFault = alertTypes.has(`ACTUATOR_FAULT:${kind}`);
+    if (currentFault) return { ...item, ...measured, status: 'fault', currentFault };
+    if (kind === 'misting' && alertTypes.has('MISTING_INEFFECTIVE')) return { ...item, ...measured, status: 'fault' };
     return { ...item, ...measured, status: relays?.[kind] ? 'on' : 'off' };
   }
 

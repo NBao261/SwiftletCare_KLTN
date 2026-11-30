@@ -149,8 +149,12 @@ describe('buildZoneComponents', () => {
     const both = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: true } });
     const fanFault = { ...alert('a', 'ACTUATOR_FAULT'), details: { load: 'ventilation' as const, fault: 'NO_CURRENT_WHILE_ON' as const } };
     const groups = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [fanFault]));
-    expect(statusOf(groups, 'ventilation', 'a')?.status).toBe('fault');
+    expect(statusOf(groups, 'ventilation', 'a')).toMatchObject({ status: 'fault', currentFault: true });
     expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
+    // Phun sương không hiệu quả là lỗi của bơm nhưng không phải lỗi dòng điện
+    const dry = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [alert('a', 'MISTING_INEFFECTIVE')]));
+    expect(statusOf(dry, 'misting', 'a')).toMatchObject({ status: 'fault' });
+    expect(statusOf(dry, 'misting', 'a')?.currentFault).toBeUndefined();
   });
 
   it('shows the measured current of the pump and the fan only while the reading is fresh', () => {

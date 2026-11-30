@@ -233,7 +233,7 @@ function ComponentParams({ kind, item, thresholds }: { kind: ComponentKind; item
     params = [
       { label: t('param.relay'), value: onOff(detail?.relay_states?.[kind]) },
       // Dòng qua tải đo bằng shunt: board không có mạch đo hoặc chưa học thì "_"
-      { label: t('param.current'), value: amps(item.value), isAlert: item.status === 'fault' && item.value !== undefined },
+      { label: t('param.current'), value: amps(item.value), isAlert: item.currentFault === true && item.value !== undefined },
       { label: t('param.normalCurrent'), value: amps(normal) },
       { label: t('param.mode'), value: detail ? t(isManual ? 'param.manual' : 'param.auto') : NO_VALUE },
       { label: t('param.manualUntil'), value: isManual && detail?.override_expiry ? dateTime(detail.override_expiry) : NO_VALUE },
