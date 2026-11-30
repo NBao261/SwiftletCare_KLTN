@@ -145,6 +145,16 @@ describe('Kỹ thuật viên dời, gỡ, thay và khôi phục (FARM-FR-007b, 0
     expect((await SensorNode.findById(node._id))!.decommissioned_at).toBeUndefined()
   })
 
+  it('gỡ camera chưa kết nối ở nhà được giao rồi khôi phục (camera không có relay)', async () => {
+    const { techToken, house } = await seed()
+    const camera = await CameraNode.create({ device_id: 'tech_cam_pending', house_id: house._id, status: 'PENDING' })
+    await request(app).post(`/devices/camera-nodes/${camera._id}/decommission`).set(auth(techToken)).send({ reason: 'Lắp nhầm' }).expect(200)
+    expect((await CameraNode.findById(camera._id))!.decommissioned_at).toBeInstanceOf(Date)
+
+    await request(app).post(`/devices/camera-nodes/${camera._id}/restore`).set(auth(techToken)).send({ reason: 'Gỡ nhầm' }).expect(200)
+    expect((await CameraNode.findById(camera._id))!.decommissioned_at).toBeUndefined()
+  })
+
   it('gỡ camera ở nhà khác → 403; thay controller đăng ký thiết bị mới vào cùng Zone', async () => {
     const { techToken, node, otherHouse } = await seed()
     const foreignCam = await CameraNode.create({ device_id: 'foreign_cam', house_id: otherHouse._id, status: 'OFFLINE' })
