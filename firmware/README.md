@@ -35,9 +35,9 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
-> **2.4.3 (mạng cài đặt thử lại Wi-Fi cũ, FARM-FR-003b) — chưa thử trên board.** Đã làm 30/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 114/114 (gồm `test_wifi_retry`). Trước đây mạng cài đặt mở vì mất Wi-Fi thì thiết bị bỏ Wi-Fi cũ (chế độ chỉ phát), router lên lại cũng không vào nữa. Nay `WiFiProvisioner::tickPortal` (quyết định ở `wifi/WifiRetry`) thử lại Wi-Fi đã lưu mỗi 5 phút, 15 giây mỗi lần, chỉ khi không có điện thoại nào trong mạng cài đặt; vào được Wi-Fi hay broker có lại thì khởi động lại về chế độ thường. Còn phải thử trên board:
+> **2.4.3 (mạng cài đặt thử lại Wi-Fi cũ, FARM-FR-003b) — chưa thử trên board.** Đã làm 30/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 115/115 (gồm `test_wifi_retry`). Trước đây mạng cài đặt mở vì mất Wi-Fi thì thiết bị bỏ Wi-Fi cũ (chế độ chỉ phát), router lên lại cũng không vào nữa. Nay `WiFiProvisioner::tickPortal` (quyết định ở `wifi/WifiRetry`) thử lại Wi-Fi đã lưu mỗi 5 phút, 15 giây mỗi lần, chỉ khi không có điện thoại nào trong mạng cài đặt; vào được Wi-Fi hay broker có lại thì khởi động lại về chế độ thường. Còn phải thử trên board:
 > - tắt bộ phát Wi-Fi, cấp điện bộ điều khiển: sau khoảng 10 giây có mạng `SwiftletCare-Setup-<mã>`; bật bộ phát lại, trong vòng 5 phút log `[WiFi] Thử lại Wi-Fi đã lưu` rồi `[WiFi] Kết nối đã trở lại`, khởi động lại và về `ONLINE`;
-> - đang có điện thoại vào mạng cài đặt thì không thử lại (điện thoại không bị rớt mạng);
+> - đang có điện thoại vào mạng cài đặt thì không thử lại, và điện thoại vào giữa một lần thử thì lần thử dừng ngay (điện thoại không bị rớt mạng);
 > - đổi Wi-Fi thật: tắt Wi-Fi cũ, vào mạng cài đặt nhập Wi-Fi mới, thiết bị khởi động lại và `ONLINE`, mã và Zone giữ nguyên;
 > - Wi-Fi vẫn lên nhưng broker không tới được (mạng cài đặt mở vì broker): broker có lại thì thiết bị tự khởi động lại, không kẹt mạng cài đặt.
 >

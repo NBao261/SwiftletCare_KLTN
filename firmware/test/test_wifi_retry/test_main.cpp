@@ -38,6 +38,16 @@ void test_an_attempt_that_reaches_the_router_restarts_and_one_that_does_not_stop
   ASSERT_STEP(PortalStep::StopAttempt, s);
 }
 
+void test_a_phone_joining_during_an_attempt_stops_it_at_once() {
+  PortalState s = wifiDown(1000);
+  s.attempting = true;
+  s.attemptStartedAt = 1000;
+  s.phonesOnSetupNetwork = 1;
+  ASSERT_STEP(PortalStep::StopAttempt, s);
+  s.wifiConnected = true; // đã vào được Wi-Fi cũ thì vẫn khởi động lại
+  ASSERT_STEP(PortalStep::Restart, s);
+}
+
 void test_the_next_attempt_waits_a_full_interval_after_the_last_one() {
   PortalState s = wifiDown(WIFI_RETRY_INTERVAL_MS + 20000);
   s.lastAttemptAt = WIFI_RETRY_INTERVAL_MS;
@@ -68,6 +78,7 @@ int main(int, char **) {
   RUN_TEST(test_retries_the_saved_wifi_every_interval_when_nobody_is_setting_up);
   RUN_TEST(test_does_not_retry_while_a_phone_is_on_the_setup_network);
   RUN_TEST(test_an_attempt_that_reaches_the_router_restarts_and_one_that_does_not_stops);
+  RUN_TEST(test_a_phone_joining_during_an_attempt_stops_it_at_once);
   RUN_TEST(test_the_next_attempt_waits_a_full_interval_after_the_last_one);
   RUN_TEST(test_opened_for_the_broker_it_only_waits_for_the_broker_then_restarts);
   RUN_TEST(test_millis_wrap_around_keeps_the_interval);
