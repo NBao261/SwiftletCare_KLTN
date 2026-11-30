@@ -8356,6 +8356,9 @@ components:
           properties:
             misting_a: { type: number }
             ventilation_a: { type: number }
+        speaker_ready:
+          type: boolean
+          description: "THREAT-FR-006 — module loa ru (DFPlayer và thẻ nhớ) trả lời được, heartbeat firmware ≥ 2.4.2 báo (`speakerReady`). Thiếu trường = firmware cũ, chưa biết"
         _id: { type: string }
         device_id: { type: string, example: node_001 }
         zone_id: { type: string }

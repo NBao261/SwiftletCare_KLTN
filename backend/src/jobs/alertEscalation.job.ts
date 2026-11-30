@@ -1,7 +1,8 @@
 // Leo thang tới Farm Owner, gửi lại cảnh báo chưa xác nhận; cùng nhịp tự đóng cảnh báo đã hết
 import cron from 'node-cron'
 import {
-  renotifyStaleAlerts, resolveNodeOfflineAlertsOfOnlineNodes, resolveStaleEpisodeAlerts, resolveStaleThresholdAlerts,
+  renotifyStaleAlerts, resolveNodeOfflineAlertsOfOnlineNodes, resolveRecoveredSensorAlerts, resolveStaleEpisodeAlerts,
+  resolveStaleThresholdAlerts,
 } from '@/services/alert.service'
 import { escalateUnacknowledgedAlerts } from '@/services/alertRouting.service'
 import logger from '@/utils/logger.util'
@@ -31,6 +32,11 @@ export function startAlertEscalationJob(): void {
         if (count > 0) logger.info(`Tự đóng ${count} cảnh báo theo đợt (ồn bất thường/bơm khô) không còn tái phát`)
       })
       .catch((err: Error) => logger.error('resolveStaleEpisodeAlerts failed', { err }))
+    resolveRecoveredSensorAlerts()
+      .then(count => {
+        if (count > 0) logger.info(`Tự đóng ${count} cảnh báo cảm biến/bus RS485 đã có số đo trở lại (BR-16)`)
+      })
+      .catch((err: Error) => logger.error('resolveRecoveredSensorAlerts failed', { err }))
     resolveNodeOfflineAlertsOfOnlineNodes()
       .then(count => {
         if (count > 0) logger.info(`Đóng ${count} cảnh báo mất kết nối của thiết bị đã online lại`)

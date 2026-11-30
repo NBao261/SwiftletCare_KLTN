@@ -541,6 +541,7 @@ bool publishHeartbeat() {
   doc["resetReason"] = bootResetReason;
   doc["ip"] = WiFi.localIP().toString();
   doc["appliedConfigVersion"] = Config::configVersion; // ENV-FR-027: backend so với phiên bản của Zone
+  doc["speakerReady"] = AudioManager::isReady();       // THREAT-FR-006: module loa ru có trả lời không
   // BR-45 — chỉ tải đã học; backend giữ mức cũ của tải không có trong tin
   if (actuatorBaselineA[0] > 0) doc["actuatorBaseline"]["misting"] = actuatorBaselineA[0];
   if (actuatorBaselineA[1] > 0) doc["actuatorBaseline"]["ventilation"] = actuatorBaselineA[1];

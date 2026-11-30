@@ -6,7 +6,7 @@ import { SensorNode, CameraNode, IN_SERVICE } from '@/models/device.model'
 import { emitAlertNew, emitHouseAlertNew } from '@/socket'
 import { dispatchAlertNotification } from '@/services/notification.service'
 import { repeatRecipientIds, rerouteReconfirmedAlert, routeNewAlert } from '@/services/alertRouting.service'
-import { handleAlertRejected, handleNewAlert, openWorkOrderForAlert } from '@/services/workOrder.service'
+import { handleAlertRejected, handleNewAlert, openWorkOrderForAlert, sensorReadingsRecovered } from '@/services/workOrder.service'
 import { notifyExpertDecision } from '@/services/expertActivity.service'
 import {
   assertExpertDecision, assertFarmAccess, assertHouseAccess, assertNodeHouseAccess, assertZoneAccess, listAccessibleFarmIds,
@@ -34,6 +34,8 @@ export const THRESHOLD_CLEAR_MS = 5 * 60 * 1000
 export const EPISODE_CLEAR_MS = 60 * 60 * 1000
 // Tự đóng khi tải chạy đúng lại; Work Order của nó không dựa vào việc gửi lại
 export const EPISODE_ALERT_TYPES: AlertType[] = ['NOISE_ANOMALY', 'MISTING_INEFFECTIVE', 'ACTUATOR_FAULT']
+// Firmware chỉ gửi lúc sự cố bắt đầu, không báo hết: tự đóng khi mọi cảm biến có số đo trở lại đủ lâu
+export const SENSOR_RECOVERY_ALERT_TYPES: AlertType[] = ['SENSOR_FAULT', 'RS485_BUS_FAILURE']
 
 export const ACTUATOR_LOADS = ['misting', 'ventilation'] as const
 const ACTUATOR_FAULT_KINDS = ['NO_CURRENT_WHILE_ON', 'CURRENT_WHILE_OFF'] as const
@@ -691,6 +693,32 @@ export async function resolveStaleEpisodeAlerts(now = new Date()): Promise<numbe
     }],
   )
   return modifiedCount
+}
+
+// Lần gặp lại sau khi đóng là cảnh báo mới. Đóng theo từng cảnh báo vì cần đọc telemetry của thiết bị
+export async function resolveRecoveredSensorAlerts(now = new Date()): Promise<number> {
+  const open = await Alert.find({
+    type: { $in: SENSOR_RECOVERY_ALERT_TYPES }, status: { $in: OPEN_STATUSES }, node_id: { $exists: true },
+  }).select('_id node_id last_seen_at created_at').lean()
+  let resolved = 0
+  for (const alert of open) {
+    const from = alert.last_seen_at ?? alert.created_at
+    if (!(await sensorReadingsRecovered(alert.node_id, from))) continue
+    // Điều kiện status: người khác vừa đóng thì không ghi đè. Điều kiện last_seen_at: firmware vừa gửi lại trong lúc
+    // đang đọc số đo thì sự cố đã tái phát, không đóng (firmware không gửi lại lần nữa)
+    const { modifiedCount } = await Alert.updateOne(
+      { _id: alert._id, status: { $in: OPEN_STATUSES }, last_seen_at: alert.last_seen_at ?? null },
+      [{
+        $set: {
+          status: 'RESOLVED',
+          resolved_at: now,
+          acknowledgement_note: { $ifNull: ['$acknowledgement_note', 'Mọi cảm biến đã gửi số đo trở lại'] },
+        },
+      }],
+    )
+    resolved += modifiedCount
+  }
+  return resolved
 }
 
 // gửi lại đúng 1 lần, giữ giờ im lặng. Bỏ qua thiết bị đã gỡ và đã ONLINE lại
