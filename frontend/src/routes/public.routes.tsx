@@ -7,6 +7,7 @@ const LoginPage = lazy(() => import('@/pages/auth/LoginPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
 const ChangePasswordPage = lazy(() => import('@/pages/auth/ChangePasswordPage'))
 const InvitationPage = lazy(() => import('@/pages/auth/InvitationPage'))
+const ReceivedInvitationPage = lazy(() => import('@/pages/auth/ReceivedInvitationPage'))
 const ForbiddenPage = lazy(() => import('@/pages/ForbiddenPage'))
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'))
 
@@ -20,6 +21,7 @@ export const publicRoutes = (
       <Route path="/change-password" element={<ChangePasswordPage />} />
     </Route>
     <Route path="/invitations/:token" element={<InvitationPage />} />
+    <Route path="/invitations/received/:id" element={<ReceivedInvitationPage />} />
     <Route path="/403" element={<ForbiddenPage />} />
     <Route path="/privacy" element={<PrivacyPage />} />
   </>

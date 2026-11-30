@@ -1,7 +1,7 @@
 import { Schema, model, Document, Types } from 'mongoose'
 
 export type NotificationRefKind = 'alert' | 'health_report' | 'health_day' | 'expert_decision' | 'parameter_review' | 'coefficient_proposal' | 'work_order' | 'device_action'
-  | 'weather_rules' | 'config_profile' | 'recommendation_rule' | 'harvest_cycle'
+  | 'weather_rules' | 'config_profile' | 'recommendation_rule' | 'harvest_cycle' | 'invitation'
 
 // lưu để người offline vẫn thấy; realtime qua socket
 export interface INotification extends Document {
@@ -10,6 +10,10 @@ export interface INotification extends Document {
   title: string
   body: string
   ref?: { kind: NotificationRefKind; id: Types.ObjectId }
+  // Nơi thông báo nói tới, cho thông báo không có ref: xoá farm, nhà, Zone thì xoá theo các trường này
+  farm_id?: Types.ObjectId
+  house_id?: Types.ObjectId
+  zone_id?: Types.ObjectId
   read_at?: Date
   created_at: Date
 }
@@ -24,11 +28,14 @@ const notificationSchema = new Schema<INotification>(
     body:    { type: String, required: true },
     ref: {
       type: {
-        kind: { type: String, enum: ['alert', 'health_report', 'health_day', 'expert_decision', 'parameter_review', 'coefficient_proposal', 'work_order', 'device_action', 'weather_rules', 'config_profile', 'recommendation_rule', 'harvest_cycle'] satisfies NotificationRefKind[], required: true },
+        kind: { type: String, enum: ['alert', 'health_report', 'health_day', 'expert_decision', 'parameter_review', 'coefficient_proposal', 'work_order', 'device_action', 'weather_rules', 'config_profile', 'recommendation_rule', 'harvest_cycle', 'invitation'] satisfies NotificationRefKind[], required: true },
         id:   { type: Schema.Types.ObjectId, required: true },
         _id: false,
       },
     },
+    farm_id:    { type: Schema.Types.ObjectId, ref: 'Farm' },
+    house_id:   { type: Schema.Types.ObjectId, ref: 'House' },
+    zone_id:    { type: Schema.Types.ObjectId, ref: 'Zone' },
     read_at:    { type: Date },
     created_at: { type: Date, default: Date.now },
   },

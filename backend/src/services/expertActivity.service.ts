@@ -57,7 +57,7 @@ export async function notifyExpertDecision(
     const title = `Chuyên gia ${expert?.full_name ?? user.email} đã ${message.what}`
     const body = [`${message.place} lúc ${formatVnDateTime(new Date())}`, message.detail].filter(Boolean).join('. ')
     await Promise.all(owners.map(owner => createInAppNotification(String(owner._id), {
-      title, body, ...(auditId && { ref: { kind: 'expert_decision' as const, id: auditId } }),
+      title, body, scope: { farm_id: farmId }, ...(auditId && { ref: { kind: 'expert_decision' as const, id: auditId } }),
     })))
   } catch (err) {
     logger.warn('Báo Farm Owner về quyết định của chuyên gia thất bại', { err, farmId: String(farmId), what: message.what })

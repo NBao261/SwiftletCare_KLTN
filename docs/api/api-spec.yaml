@@ -1415,7 +1415,7 @@ paths:
         Farm chỉ bị ẩn (`is_deleted`), dữ liệu lịch sử giữ nguyên. Kéo theo, như xoá từng nhà:
         nhà và Zone xoá mềm, kế hoạch bảo trì thôi (`RETIRED`), khuyến nghị đang mở hết hạn, phiếu công việc
         đang mở bị huỷ, mọi cảnh báo đang mở được đóng (`RESOLVED`) để không bị gửi lại (ALERT-FR-015),
-        và lời mời còn chờ hết hạn.
+        lời mời còn chờ hết hạn, và thông báo trong ứng dụng nói về farm bị xoá khỏi hộp thông báo của mọi thành viên.
       responses:
         "200":
           {
@@ -1440,8 +1440,11 @@ paths:
         đăng ký xong tự động accept và tài khoản mang đúng `role` được mời.
         - `role` mặc định `FARM_OWNER`. `DOMAIN_EXPERT` là chuyên gia nuôi yến, phạm vi luôn là cả farm
           (SRS v2.0.0 bỏ `zone_ids`).
-        - `FARM_TECHNICIAN`: thợ của chủ farm, sau khi nhận lời mời chưa làm được gì cho tới khi Farm Owner
-          gán vào nhà (`PUT /farms/houses/{houseId}/technicians/{userId}`, AUTH-FR-013).
+        - `FARM_TECHNICIAN`: thợ của chủ farm, chỉ làm việc ở nhà được giao (AUTH-FR-013). `house_ids` (tối đa 50, nhà của
+          farm này, chưa xoá) giao các nhà đó ngay khi lời mời được chấp nhận hay tài khoản được tạo từ link: kỹ thuật viên
+          chính ở nhà chưa có ai làm chính, phụ ở nhà đã có; nhà xoá sau lúc mời thì bỏ qua; ghi `HOUSE_TECHNICIAN_ASSIGNED`
+          theo người mời. Không có `house_ids` thì Farm Owner giao sau (`PUT /farms/houses/{houseId}/technicians/{userId}`).
+          `house_ids` với role khác hoặc có nhà không thuộc farm → 400.
         - 1 email = 1 role: email đã là tài khoản role khác (Admin, hoặc khác role được mời) → 409, cần dùng email khác.
         - Gửi e-mail lời mời tới `email`, kèm link `{APP_PUBLIC_URL}/invitations/{token}` (trang nhận lời mời hoặc tạo
           tài khoản, AUTH-FR-010) và hạn 7 ngày; token không ghi log. Thư không gửi được thì lời mời vẫn được tạo.
@@ -1459,6 +1462,7 @@ paths:
                   {
                     email: { type: string, format: email },
                     role: { type: string, enum: [FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN], default: FARM_OWNER },
+                    house_ids: { type: array, maxItems: 50, items: { type: string }, description: "Chỉ FARM_TECHNICIAN: nhà giao ngay khi chấp nhận" },
                   },
               }
       responses:
@@ -1594,6 +1598,37 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
+
+  /invitations/received:
+    get:
+      tags: [Farms]
+      summary: Lời mời đang chờ gửi tới email của người đăng nhập (AUTH-FR-010) — mở từ thông báo trong ứng dụng `ref.kind = invitation`
+      description: |
+        Mời một email đã có tài khoản (đúng vai trò) thì ngoài thư còn có một thông báo trong ứng dụng trỏ tới lời mời
+        (`ref.id` là `_id` của lời mời). Client tìm lời mời đó ở đây rồi mở trang trả lời bằng `token`, như link trong thư
+        (`POST /invitations/{token}/accept`, `/decline`). Chỉ lời mời `PENDING`, chưa hết hạn, của trang trại còn tồn tại.
+        Lời mời được chấp nhận, bị từ chối, hết hạn, hay trang trại bị xoá thì thông báo của nó bị xoá theo.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - type: object
+                    properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id: { type: string }
+                            token: { type: string }
+                            invited_role: { type: string, enum: [FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN] }
+                            expires_at: { type: string, format: date-time }
+                            farm: { type: object, properties: { _id: { type: string }, name: { type: string } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
 
   /invitations/{token}:
     parameters:
@@ -1978,7 +2013,9 @@ paths:
         (FARM-FR-008). Xoá mềm nhà và các Zone (`is_deleted`): rời mọi danh sách, job, tổng quan và so sánh nhà; cảnh báo
         đang mở → `RESOLVED`; Work Order chưa đóng → `CANCELLED`; kế hoạch bảo trì → `RETIRED`; khuyến nghị đang mở →
         `EXPIRED`; telemetry, lượt đếm, báo cáo và thu hoạch giữ nguyên trong cơ sở dữ liệu. Mã tầng của Zone đã xoá
-        không chọn được Zone nữa (404, FARM-FR-011). Tên của nhà đã xoá dùng lại được.
+        không chọn được Zone nữa (404, FARM-FR-011). Tên của nhà đã xoá dùng lại được. Thông báo trong ứng dụng nói về
+        nhà (cảnh báo, phiếu, báo cáo, thiết bị…) bị xoá khỏi hộp thông báo của mọi người; cảnh báo, phiếu và việc chờ
+        chuyên gia của nhà không còn hiện ở `GET /alerts`, `GET /work-orders`, hàng chờ chuyên gia.
       responses:
         "200": { description: Đã xoá, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2389,6 +2426,7 @@ paths:
       description: |
         Còn bộ điều khiển chưa gỡ → 409 `HAS_ACTIVE_DEVICES`. Xoá mềm: Zone rời mọi danh sách và job, cảnh báo đang
         mở → `RESOLVED`, Work Order chưa đóng → `CANCELLED`; lịch sử giữ nguyên; mã tầng không chọn được Zone nữa (404).
+        Thông báo trong ứng dụng nói về Zone bị xoá; cảnh báo, phiếu và việc chờ chuyên gia của Zone không còn hiện.
       parameters: [{ $ref: "#/components/parameters/ZoneId" }]
       responses:
         "200": { description: Đã xoá, content: { application/json: { schema: { $ref: "#/components/schemas/ApiSuccess" } } } }
@@ -7453,6 +7491,7 @@ components:
         invited_email: { type: string, format: email }
         invited_role: { type: string, enum: [FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN] }
         invited_by: { type: string }
+        house_ids: { type: array, items: { type: string }, description: "Kỹ thuật viên: nhà giao ngay khi chấp nhận" }
         token: { type: string }
         status: { type: string, enum: [PENDING, ACCEPTED, DECLINED, EXPIRED] }
         expires_at: { type: string, format: date-time }
@@ -7980,7 +8019,7 @@ components:
           nullable: true
           description: "Đối tượng để client mở tới"
           properties:
-            kind: { type: string, enum: [alert, health_report, health_day, expert_decision, parameter_review, coefficient_proposal, work_order, device_action, weather_rules, config_profile, recommendation_rule, harvest_cycle], description: "`weather_rules` (`id` là nhà), `config_profile`, `recommendation_rule`: việc Farm Owner gửi chuyên gia duyệt (BR-22); `alert`, `health_report`, `harvest_cycle` cũng dùng cho lời nhắc của Farm Owner (`POST /expert-activity/reminders`); `device_action`: Administrator hoặc Farm Technician vừa thao tác trên thiết bị của farm, `id` là thiết bị; `health_day`: ngày đánh giá mới của nhà yến, mở `GET /health-reports/days/{dayId}` để xem trạng thái và chấm; `expert_decision`: `id` là mục trong lịch sử hoạt động (EXPERT-FR-009); `parameter_review`, `coefficient_proposal`: mục duyệt / đề xuất mới cho chuyên gia (EXPERT-FR-007); `work_order`: Work Order được giao, cần duyệt, bị mở lại (OPS-FR-001…004); `alert` cũng dùng cho yêu cầu kiểm tra tại chỗ (EXPERT-FR-021)" }
+            kind: { type: string, enum: [alert, health_report, health_day, expert_decision, parameter_review, coefficient_proposal, work_order, device_action, weather_rules, config_profile, recommendation_rule, harvest_cycle, invitation], description: "`invitation`: lời mời vào trang trại gửi tới tài khoản đã có, `id` là lời mời, tìm ở `GET /invitations/received` (AUTH-FR-010); `weather_rules` (`id` là nhà), `config_profile`, `recommendation_rule`: việc Farm Owner gửi chuyên gia duyệt (BR-22); `alert`, `health_report`, `harvest_cycle` cũng dùng cho lời nhắc của Farm Owner (`POST /expert-activity/reminders`); `device_action`: Administrator hoặc Farm Technician vừa thao tác trên thiết bị của farm, `id` là thiết bị; `health_day`: ngày đánh giá mới của nhà yến, mở `GET /health-reports/days/{dayId}` để xem trạng thái và chấm; `expert_decision`: `id` là mục trong lịch sử hoạt động (EXPERT-FR-009); `parameter_review`, `coefficient_proposal`: mục duyệt / đề xuất mới cho chuyên gia (EXPERT-FR-007); `work_order`: Work Order được giao, cần duyệt, bị mở lại (OPS-FR-001…004); `alert` cũng dùng cho yêu cầu kiểm tra tại chỗ (EXPERT-FR-021)" }
             id: { type: string }
         read_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -8356,6 +8395,9 @@ components:
           properties:
             misting_a: { type: number }
             ventilation_a: { type: number }
+        speaker_ready:
+          type: boolean
+          description: "THREAT-FR-006 — module loa ru (DFPlayer và thẻ nhớ) trả lời được, heartbeat firmware ≥ 2.4.2 báo (`speakerReady`). Thiếu trường = firmware cũ, chưa biết"
         _id: { type: string }
         device_id: { type: string, example: node_001 }
         zone_id: { type: string }

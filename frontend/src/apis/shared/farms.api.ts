@@ -11,8 +11,9 @@ export const farmApi = {
   remove: (id: string) => api.delete<ApiResponse<{ message: string }>>(`/farms/${id}`),
 
   // mời thành viên qua Invitation (không còn thêm thẳng vào members)
-  inviteMember: (id: string, email: string, role?: FarmMemberRole) =>
-    api.post<ApiResponse<Invitation>>(`/farms/${id}/members`, role ? { email, role } : { email }),
+  // houseIds: kỹ thuật viên được giao các nhà này ngay khi chấp nhận
+  inviteMember: (id: string, email: string, role?: FarmMemberRole, houseIds?: string[]) =>
+    api.post<ApiResponse<Invitation>>(`/farms/${id}/members`, { email, ...(role && { role }), ...(houseIds?.length && { house_ids: houseIds }) }),
   removeMember: (id: string, userId: string) =>
     api.delete<ApiResponse<Farm>>(`/farms/${id}/members/${userId}`),
   // lời mời của farm (chỉ Primary Owner), mặc định những lời mời đang chờ

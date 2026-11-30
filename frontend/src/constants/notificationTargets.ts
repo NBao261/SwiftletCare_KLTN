@@ -40,6 +40,9 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
     target = { path: '/work-orders' }
   } else if (ref.kind === 'device_action') {
     target = { path: '/devices' }
+  } else if (ref.kind === 'invitation') {
+    // tìm lời mời rồi mở trang chấp nhận / từ chối như link trong thư
+    target = { path: `/invitations/received/${ref.id}` }
   }
   // Role không vào được trang đích thì chỉ đánh dấu đã đọc, không đưa về /403
   if (target && !canAccessPath(role, target.path.split('?')[0])) return null

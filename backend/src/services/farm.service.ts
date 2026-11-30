@@ -35,8 +35,12 @@ import {
 } from '@/utils/detectionTuning.util'
 import { assertValidFuzzyTuning, FUZZY_TUNING_KEYS, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
 import { publishZoneConfig } from '@/services/deviceConfig.service'
+import { purgeNotificationsOfPlace } from '@/services/notification.service'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '@/utils/appError.util'
-import { HOUSE_STAGE_LABEL, ROLE_LABEL } from '@/utils/displayLabel.util'
+import { HOUSE_STAGE_LABEL, ROLE_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
+import { createInAppNotification } from '@/services/notification.service'
+import { Notification } from '@/models/notification.model'
+import logger from '@/utils/logger.util'
 import type { Thresholds, CurrentUser, FarmMemberRole, FuzzyTuning, HouseStage } from '@/types'
 
 const INVITATION_TTL_MS = 7 * 86400_000
@@ -166,6 +170,8 @@ export async function softDeleteFarm(farm: IFarm, user: CurrentUser): Promise<vo
   // Từng nhà như xoá nhà: kế hoạch bảo trì, khuyến nghị, phiếu, cảnh báo, rồi nhà và Zone
   const houses = await House.find({ farm_id: farm._id })
   for (const house of houses) await softDeleteHouseCascade(house, user, 'Trang trại đã bị xoá')
+  // Phần chỉ gắn với trang trại: cảnh báo cấp trang trại, hồ sơ cấu hình, luật khuyến nghị, quyết định của chuyên gia
+  await purgeNotificationsOfPlace({ farmId: farm._id, houseIds: [], zoneIds: [] })
   farm.is_deleted = true
   await farm.save()
   // Cảnh báo cấp trang trại còn lại: để thì job gửi lại cho farm không ai mở được
@@ -174,12 +180,16 @@ export async function softDeleteFarm(farm: IFarm, user: CurrentUser): Promise<vo
     { status: 'RESOLVED', resolved_at: new Date(), acknowledgement_note: 'Trang trại đã bị xoá' },
   )
   // Để lại thì vẫn tạo được tài khoản từ link cho farm đã xoá
-  await Invitation.updateMany({ farm_id: farm._id, status: 'PENDING' }, { $set: { status: 'EXPIRED' } })
+  const pending = await Invitation.find({ farm_id: farm._id, status: 'PENDING' }).distinct('_id')
+  await Invitation.updateMany({ _id: { $in: pending } }, { $set: { status: 'EXPIRED' } })
+  await dropInvitationNotifications(pending)
 }
 
 export interface InviteMemberInput {
   email: string
   role?: FarmMemberRole
+  // Chỉ cho kỹ thuật viên: giao các nhà này ngay khi chấp nhận
+  house_ids?: string[]
 }
 
 // Email chưa có tài khoản thì tạo từ link (createAccountFromInvitation). Thợ chưa làm gì được tới khi gán nhà
@@ -204,24 +214,63 @@ export async function inviteMember(farmId: string, user: CurrentUser, input: Inv
   const pending = await Invitation.findOne({ farm_id: farm._id, invited_email: normalizedEmail, status: 'PENDING' })
   if (pending) throw ConflictError('Đã có lời mời đang chờ phản hồi gửi tới email này')
 
+  const houseIds = [...new Set(input.house_ids ?? [])]
+  if (houseIds.length && role !== 'FARM_TECHNICIAN') throw BadRequestError('Chỉ kỹ thuật viên mới được giao nhà khi mời')
+  // House.find bỏ nhà đã xoá: nhà của farm khác hay đã xoá đều bị từ chối
+  if (houseIds.length && await House.countDocuments({ _id: { $in: houseIds }, farm_id: farm._id }) !== houseIds.length) {
+    throw BadRequestError('Có nhà yến không thuộc trang trại này')
+  }
+
   const invitation = await Invitation.create({
     farm_id: farm._id,
     invited_email: normalizedEmail,
     invited_role: role,
     invited_by: user._id,
+    ...(houseIds.length && { house_ids: houseIds }),
     token: crypto.randomBytes(24).toString('hex'),
     status: 'PENDING',
     expires_at: new Date(Date.now() + INVITATION_TTL_MS),
   })
   await logAction(user._id, 'FARM_MEMBER_INVITED', 'farm', String(farm._id), {
-    email: normalizedEmail, role,
+    email: normalizedEmail, role, ...(houseIds.length && { house_ids: houseIds }),
   })
   // Thư lỗi không làm hỏng lời mời
   await sendMail(invitationMail({
     to: normalizedEmail, farmName: farm.name, role, roleLabel: ROLE_LABEL[role],
     token: invitation.token, expiresAt: invitation.expires_at,
   }))
+  // Đã có tài khoản: báo thêm trong ứng dụng để bấm vào là chấp nhận hay từ chối, không phải tìm thư
+  if (existingMember) {
+    const inviter = await User.findById(user._id).select('full_name').lean()
+    await createInAppNotification(String(existingMember._id), {
+      title: `Lời mời tham gia trang trại "${farm.name}"`,
+      body: `${inviter?.full_name ?? user.email} mời bạn vào trang trại "${farm.name}" với vai trò ${ROLE_LABEL[role]}. `
+        + `Lời mời hết hạn lúc ${formatVnDateTime(invitation.expires_at)}.`,
+      ref: { kind: 'invitation', id: String(invitation._id) },
+    }).catch((err: Error) => logger.warn('Báo lời mời trong ứng dụng thất bại', { err, invitationId: String(invitation._id) }))
+  }
   return invitation
+}
+
+// Lời mời đã trả lời hay hết hạn: thông báo của nó không còn việc gì để bấm
+export async function dropInvitationNotifications(invitationIds: unknown[]): Promise<void> {
+  if (invitationIds.length) await Notification.deleteMany({ 'ref.kind': 'invitation', 'ref.id': { $in: invitationIds } })
+}
+
+// Lời mời đang chờ gửi tới email của chính người đăng nhập, kèm token để mở trang chấp nhận / từ chối như link trong thư
+export async function listReceivedInvitations(user: CurrentUser) {
+  const invitations = await Invitation.find({
+    invited_email: user.email?.toLowerCase(), status: 'PENDING', expires_at: { $gt: new Date() },
+  }).sort({ created_at: -1 }).lean()
+  // Farm đã xoá không hiện: Farm.find bỏ farm is_deleted
+  const farms = await Farm.find({ _id: { $in: invitations.map(i => i.farm_id) } }).select('name').lean()
+  const farmName = new Map(farms.map(f => [String(f._id), f.name]))
+  return invitations
+    .filter(i => farmName.has(String(i.farm_id)))
+    .map(i => ({
+      _id: String(i._id), token: i.token, invited_role: i.invited_role, expires_at: i.expires_at,
+      farm: { _id: String(i.farm_id), name: farmName.get(String(i.farm_id))! },
+    }))
 }
 
 // Gọi lại trên lời mời đã trả lời thì báo lỗi, không âm thầm thành công
@@ -240,6 +289,7 @@ export async function acceptInvitation(token: string, user: CurrentUser): Promis
   invitation.status = 'ACCEPTED'
   invitation.responded_at = new Date()
   await invitation.save()
+  await dropInvitationNotifications([invitation._id])
 
   if (!farm.members.some(m => String(m.user_id) === user._id)) {
     farm.members.push({
@@ -248,7 +298,30 @@ export async function acceptInvitation(token: string, user: CurrentUser): Promis
     await farm.save()
     await logMemberJoined(farm, user._id, invitation)
   }
+  await assignInvitedHouses(farm, user._id, invitation)
   return farm
+}
+
+// Lời mời kỹ thuật viên có nhà: giao ngay, là kỹ thuật viên chính ở nhà chưa có ai làm chính.
+// Cập nhật có điều kiện để hai người chấp nhận cùng lúc không cùng thành người chính
+async function assignInvitedHouses(farm: IFarm, userId: string, invitation: IInvitation): Promise<void> {
+  if (invitation.invited_role !== 'FARM_TECHNICIAN' || !invitation.house_ids?.length) return
+  // House.find bỏ nhà đã xoá sau lúc mời
+  const houses = await House.find({ _id: { $in: invitation.house_ids }, farm_id: farm._id }).select('_id').lean()
+  for (const { _id: houseId } of houses) {
+    const notYet = { _id: houseId, 'technicians.user_id': { $ne: userId } }
+    const asPrimary = await House.updateOne(
+      { ...notYet, 'technicians.primary': { $ne: true } }, { $push: { technicians: { user_id: userId, primary: true } } },
+    )
+    const primary = asPrimary.modifiedCount > 0
+    const added = primary
+      || (await House.updateOne(notYet, { $push: { technicians: { user_id: userId, primary: false } } })).modifiedCount > 0
+    // Đã có trong nhà (chấp nhận lại, hay đã được giao tay): không ghi gì thêm
+    if (!added) continue
+    await logAction(String(invitation.invited_by), 'HOUSE_TECHNICIAN_ASSIGNED', 'house', String(houseId), {
+      user_id: userId, primary, invitation_id: String(invitation._id),
+    }, { farmId: String(farm._id) })
+  }
 }
 
 // Đổi thành viên phải có nhật ký như lúc mời và lúc gỡ
@@ -306,6 +379,7 @@ export async function createAccountFromInvitation(token: string, input: CreateAc
     farm_id: String(farm._id), role: invitation.invited_role,
   })
   await logMemberJoined(farm, String(user._id), invitation)
+  await assignInvitedHouses(farm, String(user._id), invitation)
   return user
 }
 
@@ -324,6 +398,7 @@ export async function declineInvitation(token: string): Promise<void> {
   invitation.status = 'DECLINED'
   invitation.responded_at = new Date()
   await invitation.save()
+  await dropInvitationNotifications([invitation._id])
 }
 
 export async function getInvitationByToken(token: string) {
@@ -451,10 +526,10 @@ export async function listInvitations(
 }
 
 export async function expireStaleInvitations(): Promise<number> {
-  const result = await Invitation.updateMany(
-    { status: 'PENDING', expires_at: { $lt: new Date() } },
-    { $set: { status: 'EXPIRED' } },
-  )
+  const stale = { status: 'PENDING', expires_at: { $lt: new Date() } }
+  const ids = await Invitation.find(stale).distinct('_id')
+  const result = await Invitation.updateMany({ _id: { $in: ids }, status: 'PENDING' }, { $set: { status: 'EXPIRED' } })
+  await dropInvitationNotifications(ids)
   return result.modifiedCount
 }
 
@@ -624,10 +699,12 @@ async function softDeleteHouseCascade(house: IHouse, user: CurrentUser, reason: 
   // Mốc chờ của khuyến nghị kế tiếp
   await Recommendation.updateMany({ house_id: house._id, status: 'OPEN' }, { $set: { status: 'EXPIRED', expired_at: new Date() } })
   const closed = await closeOpenWorkOf(user, { houseId: house._id, zoneIds }, reason)
+  // Sau khi huỷ phiếu (bước đó cũng gửi thông báo), trước khi đánh dấu xoá
+  const notifications = await purgeNotificationsOfPlace({ houseIds: [house._id], zoneIds })
   await Zone.updateMany({ _id: { $in: zoneIds } }, { $set: softDeleteFields(user) })
   Object.assign(house, softDeleteFields(user))
   await house.save()
-  return { zones: zoneIds.length, ...closed }
+  return { zones: zoneIds.length, ...closed, notifications }
 }
 
 export async function deleteZone(zoneId: string, user: CurrentUser): Promise<void> {
@@ -636,8 +713,9 @@ export async function deleteZone(zoneId: string, user: CurrentUser): Promise<voi
   const { farm } = await findOwnedHouse(String(zone.house_id), user)
   await assertNoDeviceInService({ zoneIds: [zone._id] })
   const closed = await closeOpenWorkOf(user, { zoneIds: [zone._id] }, 'Zone đã bị xoá')
+  const notifications = await purgeNotificationsOfPlace({ houseIds: [], zoneIds: [zone._id] })
   await Zone.updateOne({ _id: zone._id }, { $set: softDeleteFields(user) })
-  await logAction(user._id, 'ZONE_DELETED', 'zone', String(zone._id), { name: zone.name, ...closed }, { farmId: String(farm._id) })
+  await logAction(user._id, 'ZONE_DELETED', 'zone', String(zone._id), { name: zone.name, ...closed, notifications }, { farmId: String(farm._id) })
 }
 
 export async function getZone(zoneId: string, user: CurrentUser): Promise<IZone> {

@@ -1662,6 +1662,12 @@ ensureCollection("invitations", {
     "invited_by": {
       "bsonType": "objectId"
     },
+    "house_ids": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "objectId"
+      }
+    },
     "token": {
       "bsonType": "string"
     },
@@ -1818,13 +1824,22 @@ ensureCollection("notifications", {
       "properties": {
         "kind": {
           "bsonType": "string",
-          "enum": ["alert", "health_report", "health_day", "expert_decision", "parameter_review", "coefficient_proposal", "work_order", "device_action", "weather_rules", "config_profile", "recommendation_rule", "harvest_cycle"]
+          "enum": ["alert", "health_report", "health_day", "expert_decision", "parameter_review", "coefficient_proposal", "work_order", "device_action", "weather_rules", "config_profile", "recommendation_rule", "harvest_cycle", "invitation"]
         },
         "id": {
           "bsonType": "objectId"
         }
       },
       "required": ["kind", "id"]
+    },
+    "farm_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "house_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "zone_id": {
+      "bsonType": ["objectId", "null"]
     },
     "read_at": {
       "bsonType": ["date", "null"]
@@ -2407,6 +2422,9 @@ ensureCollection("sensornodes", {
           "bsonType": ["number", "null"]
         }
       }
+    },
+    "speaker_ready": {
+      "bsonType": ["bool", "null"]
     },
     "_id": {
       "bsonType": ["objectId", "null"]

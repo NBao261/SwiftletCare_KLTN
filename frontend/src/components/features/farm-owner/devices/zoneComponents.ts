@@ -5,7 +5,8 @@ import type { Alert, SensorNode, TelemetryRecord } from '@/types';
 export type ComponentKind = 'temperature' | 'humidity' | 'light' | 'nh3' | 'co2' | 'sound' | 'speaker' | 'misting' | 'ventilation';
 
 // Trạng thái 1 bộ phận
-export type ComponentStatus = 'ok' | 'on' | 'off' | 'fault' | 'stale' | 'noData' | 'offline' | 'pending' | 'unchecked';
+// missing: bộ điều khiển báo không thấy module (loa ru chưa gắn hoặc hỏng)
+export type ComponentStatus = 'ok' | 'on' | 'off' | 'fault' | 'missing' | 'stale' | 'noData' | 'offline' | 'pending' | 'unchecked';
 
 export interface ComponentItem {
   nodeId: string;
@@ -51,11 +52,12 @@ export const READING_FIELD: Partial<Record<ComponentKind, keyof TelemetryRecord>
   sound: 'sound_db',
 };
 
-// 5 cảm biến đi chung bus RS485: lỗi bus thì cả 5 cùng lỗi
-const RS485_KINDS = new Set<ComponentKind>(['temperature', 'humidity', 'light', 'nh3', 'co2']);
+// 5 module đi chung bus RS485 (ồn, CO2, NH3, ánh sáng, nhiệt độ + độ ẩm): cảm biến không có số đo mới lúc
+// còn cảnh báo bus thì tính lỗi
+const RS485_KINDS = new Set<ComponentKind>(['temperature', 'humidity', 'light', 'nh3', 'co2', 'sound']);
 
 // Trạng thái tính là lỗi khi đếm (cam trên màn)
-export const FAULT_STATUSES = new Set<ComponentStatus>(['fault', 'offline']);
+export const FAULT_STATUSES = new Set<ComponentStatus>(['fault', 'missing', 'offline']);
 
 // Bản ghi telemetry mới nhất của từng node (lịch sử backend trả mới → cũ nhưng vẫn so thời gian cho chắc)
 export function latestReadingByNode(records: TelemetryRecord[]): Map<string, TelemetryRecord> {
@@ -95,6 +97,8 @@ function componentStatus(kind: ComponentKind, node: DeviceItem, check: DeviceChe
   const relays = detail?.relay_states;
   if (kind === 'speaker') {
     if (alertTypes.has('SPEAKER_FAILURE')) return { ...item, status: 'fault' };
+    // Firmware từ 2.4.2 báo module loa có trả lời không; firmware cũ không báo thì giữ cách cũ
+    if (detail?.speaker_ready === false) return { ...item, status: 'missing' };
     return { ...item, status: relays?.speaker && detail?.audio?.playing ? 'on' : 'off' };
   }
   if (kind === 'misting') {
@@ -103,18 +107,19 @@ function componentStatus(kind: ComponentKind, node: DeviceItem, check: DeviceChe
   }
   if (kind === 'ventilation') return { ...item, status: relays?.ventilation ? 'on' : 'off' };
 
-  if (RS485_KINDS.has(kind) && alertTypes.has('RS485_BUS_FAILURE')) return { ...item, status: 'fault' };
   const reading = check.readings.get(node.id);
-  if (!reading) return { ...item, status: 'noData' };
   const field = READING_FIELD[kind];
-  const raw = field ? reading[field] : undefined;
+  const raw = reading && field ? reading[field] : undefined;
   const value = typeof raw === 'number' ? raw : undefined;
-  const isFresh = check.checkedAt - new Date(reading.timestamp).getTime() <= READING_FRESH_MS;
+  const isFresh = reading !== undefined && check.checkedAt - new Date(reading.timestamp).getTime() <= READING_FRESH_MS;
+  // Số đo mới là bằng chứng cảm biến đang chạy: cảnh báo bus cũ (firmware không báo "đã hết") không che được nó
+  if (reading && isFresh && value !== undefined) return { ...item, status: 'ok', value, readingAt: reading.timestamp };
+  if (RS485_KINDS.has(kind) && alertTypes.has('RS485_BUS_FAILURE')) return { ...item, status: 'fault', value, readingAt: reading?.timestamp };
+  if (!reading) return { ...item, status: 'noData' };
   // Số đo đã cũ: vẫn hiện số cuối cùng kèm giờ đo
   if (!isFresh) return { ...item, status: 'stale', value, readingAt: reading.timestamp };
   // Node vẫn gửi số đo nhưng thiếu riêng cảm biến này = cảm biến không phản hồi
-  if (value === undefined) return { ...item, status: 'fault', readingAt: reading.timestamp };
-  return { ...item, status: 'ok', value, readingAt: reading.timestamp };
+  return { ...item, status: 'fault', readingAt: reading.timestamp };
 }
 
 // Gom bộ phận các node trong Zone theo loại; O(node × loại)

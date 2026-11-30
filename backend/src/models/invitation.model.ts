@@ -7,6 +7,8 @@ export interface IInvitation extends Document {
   invited_email: string
   invited_role: FarmMemberRole
   invited_by: Types.ObjectId
+  // Kỹ thuật viên: nhà được giao ngay khi chấp nhận
+  house_ids?: Types.ObjectId[]
   token: string
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'EXPIRED'
   expires_at: Date
@@ -20,6 +22,7 @@ const invitationSchema = new Schema<IInvitation>(
     invited_email: { type: String, required: true, lowercase: true, trim: true },
     invited_role:  { type: String, enum: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'] satisfies FarmMemberRole[], required: true },
     invited_by:    { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    house_ids:     { type: [{ type: Schema.Types.ObjectId, ref: 'House' }], default: undefined },
     token:         { type: String, required: true, unique: true },
     status:        { type: String, enum: ['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED'], default: 'PENDING' },
     expires_at:    { type: Date, required: true },

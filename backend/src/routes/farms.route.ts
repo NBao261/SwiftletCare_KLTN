@@ -37,7 +37,10 @@ router.get   ('/:id',          param('id').isMongoId(), validate, farmController
 router.put   ('/:id',          requireRole('FARM_OWNER'), param('id').isMongoId(), nameRule().optional(), addressRule().optional(), ...coordinates(false), validate, farmController.update)
 router.delete('/:id',          requireRole('FARM_OWNER'), param('id').isMongoId(), validate, farmController.remove)
 router.post  ('/:id/members',  requireRole('FARM_OWNER'), param('id').isMongoId(), emailField(),
-  body('role').optional().isIn(['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN']), validate, farmController.inviteMember)
+  body('role').optional().isString().isIn(['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN']),
+  // Nhà giao cho kỹ thuật viên khi chấp nhận; service kiểm nhà thuộc farm
+  body('house_ids').optional().isArray({ max: 50 }), body('house_ids.*').isString().isMongoId(),
+  validate, farmController.inviteMember)
 router.delete('/:id/members/:userId', requireRole('FARM_OWNER'), param('id').isMongoId(), param('userId').isMongoId(), validate, farmController.removeMember)
 router.get   ('/:id/invitations', requireRole('FARM_OWNER'), param('id').isMongoId(),
   query('status').optional().isString().isIn(['PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED']),

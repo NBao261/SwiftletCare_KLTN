@@ -11,11 +11,23 @@ export function useInvitationPreview(token: string | undefined) {
   })
 }
 
+// Mở từ thông báo trong ứng dụng: chỉ khi đã đăng nhập
+export function useReceivedInvitations(enabled: boolean) {
+  return useQuery({
+    queryKey: ['invitation', 'received'],
+    queryFn: () => invitationApi.received().then(r => r.data.data),
+    enabled,
+  })
+}
+
+// Backend xoá thông báo của lời mời đã trả lời: tải lại hộp thông báo; chấp nhận thì có thêm trang trại
 export function useAcceptInvitation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (token: string) => invitationApi.accept(token),
-    onSuccess: (_data, token) => void queryClient.invalidateQueries({ queryKey: ['invitation', token] }),
+    onSuccess: () => {
+      for (const key of ['invitation', 'notifications', 'farms']) void queryClient.invalidateQueries({ queryKey: [key] })
+    },
   })
 }
 
@@ -31,6 +43,8 @@ export function useDeclineInvitation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (token: string) => invitationApi.decline(token),
-    onSuccess: (_data, token) => void queryClient.invalidateQueries({ queryKey: ['invitation', token] }),
+    onSuccess: () => {
+      for (const key of ['invitation', 'notifications']) void queryClient.invalidateQueries({ queryKey: [key] })
+    },
   })
 }

@@ -37,6 +37,7 @@ export const inviteMember = asyncHandler(async (req: Request, res: Response) => 
   const invitation = await farmService.inviteMember(req.params.id, req.user, {
     email:    req.body.email as string,
     role:     req.body.role,
+    house_ids: req.body.house_ids,
   })
   res.status(201).json({ success: true, data: invitation })
 })
@@ -53,6 +54,11 @@ export const listInvitations = asyncHandler(async (req: Request, res: Response) 
     limit: req.query.limit as string | undefined,
   })
   res.json({ success: true, data: records, meta: { total, page, limit } })
+})
+
+export const listReceivedInvitations = asyncHandler(async (req: Request, res: Response) => {
+  const records = await farmService.listReceivedInvitations(req.user)
+  res.json({ success: true, data: records })
 })
 
 export const getInvitation = asyncHandler(async (req: Request, res: Response) => {

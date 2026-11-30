@@ -101,9 +101,36 @@ describe('buildZoneComponents', () => {
     expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
     expect(statusOf(groups, 'ventilation', 'a')?.status).toBe('off');
     expect(statusOf(groups, 'speaker', 'b')?.status).toBe('fault');
-    // Lỗi bus RS485 kéo cả 5 cảm biến RS485 về lỗi, micro âm thanh vẫn đọc
-    expect(statusOf(groups, 'temperature', 'b')?.status).toBe('fault');
+    // Cảnh báo bus còn mở: cảm biến có số đo mới vẫn hoạt động, cảm biến không có số đo thì lỗi
+    expect(statusOf(groups, 'temperature', 'b')).toMatchObject({ status: 'ok', value: 27 });
     expect(statusOf(groups, 'sound', 'b')).toMatchObject({ status: 'ok', value: 40 });
+    expect(statusOf(groups, 'humidity', 'b')?.status).toBe('fault');
+  });
+
+  it('keeps sensors with fresh readings working while an old RS485 alert is still open', () => {
+    // Đúng ca thử ở nhà: bus lỗi một lúc lúc khởi động, cảnh báo còn mở, số đo đã về đủ
+    const records = [reading('a', '2026-10-23T10:08:00Z', { temperature: 29, humidity: 80, light_lux: 0.1, nh3_ppm: 0, co2_ppm: 600, sound_db: 45 })];
+    const groups = buildZoneComponents([node('a', 'ONLINE')], check([detail('a', 'ONLINE')], records, [alert('a', 'RS485_BUS_FAILURE'), alert('a', 'SENSOR_FAULT')]));
+    for (const kind of ['temperature', 'humidity', 'light', 'nh3', 'co2', 'sound']) expect(statusOf(groups, kind, 'a')?.status).toBe('ok');
+    // NH3 đọc 0 vẫn là số đo
+    expect(statusOf(groups, 'nh3', 'a')?.value).toBe(0);
+  });
+
+  it('marks every RS485 sensor without a fresh reading as faulty while the bus alert is open, the noise sensor included', () => {
+    const stale = [reading('a', '2026-10-23T08:00:00Z', { temperature: 29, sound_db: 45 })];
+    const groups = buildZoneComponents([node('a', 'ONLINE')], check([detail('a', 'ONLINE')], stale, [alert('a', 'RS485_BUS_FAILURE')]));
+    expect(statusOf(groups, 'temperature', 'a')).toMatchObject({ status: 'fault', value: 29 });
+    expect(statusOf(groups, 'sound', 'a')?.status).toBe('fault');
+    // Không còn cảnh báo bus: số đo cũ chỉ là "đã cũ"
+    expect(statusOf(buildZoneComponents([node('a', 'ONLINE')], check([detail('a', 'ONLINE')], stale)), 'temperature', 'a')?.status).toBe('stale');
+  });
+
+  it('marks the speaker missing when the controller reports no speaker module, unknown for older firmware', () => {
+    const groups = (speakerReady?: boolean) => buildZoneComponents([node('a', 'ONLINE')], check([detail('a', 'ONLINE', { speaker_ready: speakerReady })]));
+    expect(statusOf(groups(false), 'speaker', 'a')?.status).toBe('missing');
+    expect(groups(false).find(group => group.kind === 'speaker')?.faulty).toBe(1);
+    expect(statusOf(groups(true), 'speaker', 'a')?.status).toBe('off');
+    expect(statusOf(groups(undefined), 'speaker', 'a')?.status).toBe('off');
   });
 
   it('marks the pump as faulty while a MISTING_INEFFECTIVE alert is open', () => {

@@ -190,7 +190,7 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
       )}
       {!isPrimaryOwner && <p className="text-xs text-warmGray">{t('members.primaryOnly')}</p>}
 
-      {inviteRole && <InviteModal farmId={farmId} defaultRole={inviteRole} onClose={() => setInviteRole(null)} />}
+      {inviteRole && <InviteModal farmId={farmId} houseId={houseId} defaultRole={inviteRole} onClose={() => setInviteRole(null)} />}
       <ConfirmModal
         open={removeTarget !== null}
         title={t('members.removeTitle', { name: removeTarget?.name ?? removeTarget?.email ?? NO_VALUE })}
@@ -251,9 +251,14 @@ function InvitationSection({ top, searchBox, query, invitations, failed }: Invit
 }
 
 // Popup mời thành viên: email + vai trò (chọn sẵn theo mục đang bấm, đổi được); lời mời hiệu lực 7 ngày
-function InviteModal({ farmId, defaultRole, onClose }: { farmId: string; defaultRole: FarmMemberRole; onClose: () => void }) {
+// Mời từ một nhà: kỹ thuật viên được giao nhà đó ngay khi chấp nhận, Chủ nhà yến không phải giao tay
+function InviteModal({ farmId, houseId, defaultRole, onClose }: {
+  farmId: string; houseId?: string; defaultRole: FarmMemberRole; onClose: () => void
+}) {
   const { t } = useTranslation(farmDict)
   const inviteMember = useInviteFarmMember(farmId)
+  const { data: houses } = useHouses(houseId ? farmId : undefined)
+  const houseName = houses?.find(house => house._id === houseId)?.name
   const push = useToastStore(state => state.push)
   const apiErrorMessage = useApiErrorMessage()
   const [email, setEmail] = useState('')
@@ -261,7 +266,8 @@ function InviteModal({ farmId, defaultRole, onClose }: { farmId: string; default
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault()
-    inviteMember.mutate({ email: email.trim(), role }, {
+    const assignHouse = role === 'FARM_TECHNICIAN' && houseId
+    inviteMember.mutate({ email: email.trim(), role, ...(assignHouse && { houseIds: [houseId] }) }, {
       onSuccess: () => {
         push(t('members.invited'))
         onClose()
@@ -284,6 +290,9 @@ function InviteModal({ farmId, defaultRole, onClose }: { farmId: string; default
             options={INVITE_ROLES.map(item => ({ value: item, label: t(ROLE_LABEL[item]) }))}
           />
           <p className="text-xs text-warmGray">{t(INVITE_HINT[role])}</p>
+          {role === 'FARM_TECHNICIAN' && houseId && (
+            <p className="text-xs font-semibold text-charcoal">{t('members.assignOnAccept', { house: houseName ?? '' })}</p>
+          )}
         </div>
         <p className="text-xs text-warmGray">{t('members.inviteHint')}</p>
         <div className="flex justify-end gap-2 border-t border-warmGray/10 pt-4">

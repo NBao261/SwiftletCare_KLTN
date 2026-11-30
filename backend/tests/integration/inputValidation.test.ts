@@ -110,6 +110,15 @@ describe('trang trại, nhà yến', () => {
     const { token, farm } = await seedOwnerFarm()
     await request(app).post(`/farms/${farm._id}/members`).set(bearer(token)).send({ email: ['a@b.vn'] }).expect(422)
   })
+
+  it('mời kỹ thuật viên: house_ids không phải mảng mã, hay role là mảng → 422', async () => {
+    const { token, farm } = await seedOwnerFarm()
+    const invite = (body: object) => request(app).post(`/farms/${farm._id}/members`).set(bearer(token)).send({ email: 't@b.vn', ...body })
+    await invite({ role: 'FARM_TECHNICIAN', house_ids: 'abc' }).expect(422)
+    await invite({ role: 'FARM_TECHNICIAN', house_ids: ['khong-phai-ma'] }).expect(422)
+    await invite({ role: 'FARM_TECHNICIAN', house_ids: [{ $ne: 1 }] }).expect(422)
+    await invite({ role: ['FARM_TECHNICIAN'] }).expect(422)
+  })
 })
 
 describe('thiết bị', () => {
