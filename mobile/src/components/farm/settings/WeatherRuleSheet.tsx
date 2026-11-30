@@ -35,22 +35,39 @@ interface WeatherRuleSheetProps {
   onClose: () => void
 }
 
+// Ba ô số của một chỉ số; mỗi chỉ số giữ bản nháp riêng
+type MetricFields = Omit<WeatherRuleDraft, 'metric'>
+
+// Bản nháp ban đầu của từng chỉ số: chỉ số của luật đang sửa lấy giá trị đã lưu, chỉ số khác bắt đầu trống (thời hạn mặc định)
+function buildInitialFields(initial: WeatherRule | null): Record<WeatherMetric, MetricFields> {
+  const empty: MetricFields = { min: '', offset: '', duration: toInputText(DEFAULT_DURATION_MIN) }
+  const fields = { temperature: { ...empty }, humidity: { ...empty }, rain: { ...empty } }
+  if (initial) {
+    fields[initial.metric] = {
+      min: toInputText(initial.min),
+      offset: toInputText(initial.offset_pct),
+      duration: toInputText(initial.duration_min ?? DEFAULT_DURATION_MIN),
+    }
+  }
+  return fields
+}
+
 // Sheet nhập một luật bù thời tiết (ENV-FR-030, BR-38): chỉ số dự báo, ngưỡng, điểm % cộng vào mức phun (âm là giảm), thời hạn,
-// bật / tắt. "Xong" chỉ đổi bản nháp của mục; lưu cả danh sách ở nút Cập nhật của mục
+// bật / tắt. Mỗi chỉ số (nhiệt độ, độ ẩm, lượng mưa) có ngưỡng, đơn vị và khoảng khác nhau nên giữ bản nháp riêng: đổi chip không
+// mang số của chỉ số trước sang, quay lại chip cũ thì thấy lại số đang gõ dở. "Xong" chỉ đổi bản nháp của mục; lưu cả danh sách ở
+// nút Cập nhật của mục
 export function WeatherRuleSheet({ initial, onSubmit, onDelete, onClose }: WeatherRuleSheetProps) {
   const palette = usePalette()
-  const [draft, setDraft] = useState<WeatherRuleDraft>(() => ({
-    metric: initial?.metric ?? 'temperature',
-    min: toInputText(initial?.min),
-    offset: toInputText(initial?.offset_pct),
-    duration: toInputText(initial?.duration_min ?? DEFAULT_DURATION_MIN),
-  }))
+  const [metric, setMetric] = useState<WeatherMetric>(initial?.metric ?? 'temperature')
+  const [fieldsByMetric, setFieldsByMetric] = useState(() => buildInitialFields(initial))
   const [isActive, setActive] = useState(initial?.active ?? true)
+  const draft: WeatherRuleDraft = { metric, ...fieldsByMetric[metric] }
   const errors = validateWeatherRuleDraft(draft)
   const hasErrors = Object.keys(errors).length > 0
-  const { label: metricLabel, unit } = getWeatherMetricLabel(draft.metric)
+  const { label: metricLabel, unit } = getWeatherMetricLabel(metric)
 
-  const change = (field: keyof WeatherRuleDraft, value: string) => setDraft(current => ({ ...current, [field]: value }))
+  const change = (field: keyof MetricFields, value: string) =>
+    setFieldsByMetric(current => ({ ...current, [metric]: { ...current[metric], [field]: value } }))
 
   const submit = () => {
     if (hasErrors) return
@@ -73,32 +90,38 @@ export function WeatherRuleSheet({ initial, onSubmit, onDelete, onClose }: Weath
         </Text>
         <ChoiceChips
           options={WEATHER_METRICS.map(metric => ({ id: metric, label: getWeatherMetricLabel(metric).label }))}
-          selectedId={draft.metric}
-          onSelect={metric => change('metric', metric)}
+          selectedId={metric}
+          onSelect={setMetric}
           placement="card"
           accessibilityLabel={t('Chọn chỉ số dự báo')}
         />
       </View>
       <TextField
+        isOnSurface
         label={t('{metric} từ ({unit}, {range})', {
           metric: metricLabel,
           unit,
-          range: formatRuleRange(WEATHER_METRIC_RULES[draft.metric]),
+          range: formatRuleRange(WEATHER_METRIC_RULES[metric]),
         })}
+        showsTitle
         value={draft.min}
         onChangeText={value => change('min', value)}
         keyboardType="decimal-pad"
         error={draft.min ? errors.min : null}
       />
       <TextField
+        isOnSurface
         label={t('Điểm % cộng vào mức phun, âm là giảm ({range})', { range: formatRuleRange(WEATHER_OFFSET_RULE) })}
+        showsTitle
         value={draft.offset}
         onChangeText={value => change('offset', value)}
         keyboardType="numbers-and-punctuation"
         error={draft.offset ? errors.offset : null}
       />
       <TextField
+        isOnSurface
         label={t('Thời hạn mỗi lần bù (phút, {range})', { range: formatRuleRange(WEATHER_DURATION_RULE) })}
+        showsTitle
         value={draft.duration}
         onChangeText={value => change('duration', value)}
         keyboardType="number-pad"
