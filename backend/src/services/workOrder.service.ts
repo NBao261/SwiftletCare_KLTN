@@ -17,7 +17,7 @@ import { presignedGetUrl, putObject, removeObject } from '@/config/minio.config'
 import { AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/utils/appError.util'
 import {
   activeHouseTechnicianIds, activeTechnicianOnDuty, assertFarmAccess, assertHouseAccess, assertNodeHouseAccess, listAccessibleFarmIds,
-  listAssignedHouseIds,
+  excludeDeletedPlaces, listAssignedHouseIds,
 } from '@/utils/farmAccess.util'
 import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
@@ -387,9 +387,14 @@ export async function listWorkOrders(user: CurrentUser, query: ListWorkOrdersQue
     const farmIds = await listAccessibleFarmIds(user)
     if (query.farmId && !farmIds.some(id => String(id) === query.farmId)) throw ForbiddenError('Không có quyền trên farm này')
     filter.farm_id = query.farmId ?? { $in: farmIds }
+    // Phiếu của nhà, Zone đã xoá (đã huỷ khi xoá) không còn mở được nên không hiện
+    const live = await excludeDeletedPlaces(farmIds)
+    if (live) filter.$and = [live]
   }
   // Nhà không được giao: 403 như các route theo nhà khác, không phải danh sách rỗng
-  if (query.houseId) filter.$and = [{ house_id: (await assertHouseAccess(query.houseId, user)).house._id }]
+  if (query.houseId) {
+    filter.$and = [...((filter.$and as unknown[] | undefined) ?? []), { house_id: (await assertHouseAccess(query.houseId, user)).house._id }]
+  }
   if (query.nodeId) {
     // Nhà của thiết bị không được giao: 403; thiết bị không có: 404
     await assertNodeHouseAccess(query.nodeId, user)
@@ -744,6 +749,11 @@ async function telemetryStaysRecovered(nodeId: unknown, from: Date, isBad: Recor
   return latest.timestamp.getTime() - recoveredFrom.getTime() >= RECOVERY_VERIFY_MS
 }
 
+// Mọi cảm biến RS485 đã có số đo liền RECOVERY_VERIFY_MS kể từ `from`: dùng cho phiếu công việc và tự đóng cảnh báo
+export function sensorReadingsRecovered(nodeId: unknown, from: Date): Promise<boolean> {
+  return telemetryStaysRecovered(nodeId, from, { $or: RS485_FIELDS.map(field => ({ [field]: { $exists: false } })) })
+}
+
 async function verificationOf(
   wo: IWorkOrder, alert: VerifiedAlert, now: Date,
 ): Promise<'RECOVERED' | 'RECURRED' | 'UNVERIFIABLE' | null> {
@@ -769,8 +779,7 @@ async function verificationOf(
     case 'SENSOR_FAULT':
     case 'RS485_BUS_FAILURE': {
       if (!alert.node_id) return null
-      const missing = { $or: RS485_FIELDS.map(field => ({ [field]: { $exists: false } })) }
-      return await telemetryStaysRecovered(alert.node_id, doneAt, missing) ? 'RECOVERED' : null
+      return await sensorReadingsRecovered(alert.node_id, doneAt) ? 'RECOVERED' : null
     }
     default:
       return null

@@ -68,7 +68,7 @@ describe('resolveApiErrorSentence', () => {
 
   it('mã lỗi đã biết thắng nhóm', () => {
     expect(resolveApiErrorSentence(errorWithStatus(409, 'HAS_ACTIVE_DEVICES'), 'vi'))
-      .toBe('Còn thiết bị đang dùng ở đây. Gỡ thiết bị trước rồi thử lại.');
+      .toBe('Còn thiết bị đang dùng ở đây. Gỡ thiết bị ở tab Thiết bị của từng nhà yến rồi thử lại.');
     expect(resolveApiErrorSentence(errorWithStatus(400, 'INVALID_CURRENT_PASSWORD'), 'en')).toBe('The current password is not correct.');
   });
 

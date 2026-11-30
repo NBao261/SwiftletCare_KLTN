@@ -1,4 +1,5 @@
 import express from 'express'
+import jwt from 'jsonwebtoken'
 import request from 'supertest'
 import mongoose from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
@@ -10,9 +11,12 @@ import { AuditLog } from '@/models/auditLog.model'
 import { Farm } from '@/models/farm.model'
 import { House } from '@/models/houseZone.model'
 import { Invitation } from '@/models/invitation.model'
+import { Notification } from '@/models/notification.model'
 import { User } from '@/models/user.model'
 import { loginUser } from '@/services/auth.service'
-import { acceptInvitation, createAccountFromInvitation, inviteMember } from '@/services/farm.service'
+import {
+  acceptInvitation, createAccountFromInvitation, declineInvitation, expireStaleInvitations, inviteMember, softDeleteFarm,
+} from '@/services/farm.service'
 
 process.env.JWT_ACCESS_SECRET = 'test-access-secret'
 process.env.JWT_REFRESH_SECRET = 'test-refresh-secret'
@@ -36,7 +40,7 @@ afterAll(async () => {
 })
 
 afterEach(async () => {
-  await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({}), House.deleteMany({})])
+  await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({}), House.deleteMany({}), Notification.deleteMany({})])
 })
 
 async function seed(role: 'FARM_OWNER', email = 'invitee@test.vn') {
@@ -221,5 +225,68 @@ describe('mời kỹ thuật viên kèm nhà: chấp nhận là được giao nh
     await expect(inviteMember(String(farm._id), asOwner(owner), { email: 'y@test.vn', role: 'DOMAIN_EXPERT', house_ids: [String(h1._id)] }))
       .rejects.toMatchObject({ statusCode: 400 })
     expect(await Invitation.countDocuments()).toBe(0)
+  })
+})
+
+describe('lời mời tới tài khoản đã có: báo trong ứng dụng để bấm vào trả lời (AUTH-FR-010)', () => {
+  const ownerUser = (owner: { _id: unknown }) => ({ _id: String(owner._id), email: 'owner@test.vn', role: 'FARM_OWNER' }) as never
+  const tokenOf = (user: { _id: unknown; role: string }) => jwt.sign({ sub: String(user._id), role: user.role }, process.env.JWT_ACCESS_SECRET!, { expiresIn: '15m' })
+
+  async function invited() {
+    const owner = await User.create({ email: 'owner@test.vn', password_hash: 'password123', full_name: 'Chủ A', role: 'FARM_OWNER' })
+    const farm = await Farm.create({ name: 'Trại Phước Hậu', address: 'x', owner_id: owner._id, members: [{ user_id: owner._id, is_primary: true }] })
+    const tech = await User.create({ email: 'tech@test.vn', password_hash: 'password123', full_name: 'Thợ B', role: 'FARM_TECHNICIAN' })
+    const invitation = await inviteMember(String(farm._id), ownerUser(owner), { email: 'Tech@Test.vn', role: 'FARM_TECHNICIAN' })
+    return { owner, farm, tech, invitation }
+  }
+
+  it('tài khoản đã có nhận một thông báo trỏ tới lời mời; email chưa có tài khoản thì chỉ có thư', async () => {
+    const { owner, farm, tech, invitation } = await invited()
+    const notices = await Notification.find({ user_id: tech._id }).lean()
+    expect(notices).toHaveLength(1)
+    expect(notices[0].ref).toMatchObject({ kind: 'invitation' })
+    expect(String(notices[0].ref!.id)).toBe(String(invitation._id))
+    expect(notices[0].title).toBe('Lời mời tham gia trang trại "Trại Phước Hậu"')
+    expect(notices[0].body).toContain('Chủ A mời bạn')
+
+    await inviteMember(String(farm._id), ownerUser(owner), { email: 'new@test.vn', role: 'FARM_TECHNICIAN' })
+    expect(await Notification.countDocuments()).toBe(1)
+  })
+
+  it('GET /invitations/received trả lời mời đang chờ của chính người đăng nhập, kèm token để mở trang trả lời', async () => {
+    const { tech, invitation, owner } = await invited()
+    // Lời mời khác: đã hết hạn, và gửi cho email khác
+    await Invitation.create({ farm_id: invitation.farm_id, invited_email: 'tech@test.vn', invited_role: 'FARM_TECHNICIAN', invited_by: owner._id, token: 'old', expires_at: new Date(Date.now() - 1000) })
+
+    const res = await request(app).get('/invitations/received').set('Authorization', `Bearer ${tokenOf(tech)}`)
+    expect(res.status).toBe(200)
+    expect(res.body.data).toEqual([{
+      _id: String(invitation._id), token: invitation.token, invited_role: 'FARM_TECHNICIAN',
+      expires_at: invitation.expires_at.toISOString(), farm: { _id: String(invitation.farm_id), name: 'Trại Phước Hậu' },
+    }])
+    expect((await request(app).get('/invitations/received').set('Authorization', `Bearer ${tokenOf(owner)}`)).body.data).toEqual([])
+    expect((await request(app).get('/invitations/received')).status).toBe(401)
+  })
+
+  it('chấp nhận, từ chối, hết hạn hay xoá trang trại thì thông báo của lời mời mất theo', async () => {
+    const accepted = await invited()
+    await acceptInvitation(accepted.invitation.token, { _id: String(accepted.tech._id), email: 'tech@test.vn', role: 'FARM_TECHNICIAN' } as never)
+    expect(await Notification.countDocuments({ 'ref.kind': 'invitation' })).toBe(0)
+
+    await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({})])
+    const declined = await invited()
+    await declineInvitation(declined.invitation.token)
+    expect(await Notification.countDocuments({ 'ref.kind': 'invitation' })).toBe(0)
+
+    await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({})])
+    const expired = await invited()
+    await Invitation.updateOne({ _id: expired.invitation._id }, { expires_at: new Date(Date.now() - 1000) })
+    expect(await expireStaleInvitations()).toBe(1)
+    expect(await Notification.countDocuments({ 'ref.kind': 'invitation' })).toBe(0)
+
+    await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({})])
+    const deleted = await invited()
+    await softDeleteFarm(deleted.farm, ownerUser(deleted.owner))
+    expect(await Notification.countDocuments({ 'ref.kind': 'invitation' })).toBe(0)
   })
 })

@@ -11,6 +11,11 @@ export function canManageController(role: Role | undefined, device: Pick<DeviceI
   return (role === 'FARM_OWNER' || role === 'FARM_TECHNICIAN') && device.type === 'sensor'
 }
 
+// Farm Owner và Farm Technician (nhà được giao) gỡ thiết bị, cả camera đếm chim (SF-01, FARM-FR-008)
+export function canRemoveDevice(role: Role | undefined): boolean {
+  return role === 'FARM_OWNER' || role === 'FARM_TECHNICIAN'
+}
+
 // Địa chỉ camera IP là việc thiết lập thiết bị của Farm Owner và Farm Technician nhà được giao (SF-01, FARM-FR-004b)
 export function canSetCameraSource(role: Role | undefined, device: Pick<DeviceItem, 'type'>): boolean {
   return (role === 'FARM_OWNER' || role === 'FARM_TECHNICIAN') && device.type === 'camera'

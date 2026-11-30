@@ -299,7 +299,7 @@ Background jobs:
 | --- | --- | --- |
 | `deviceOffline` | every 10 s | Controller silent > 30 s → `OFFLINE` + `NODE_OFFLINE`; AI node silent > 90 s → `OFFLINE` + `EDGE_AI_DEGRADED` |
 | `overrideExpiry` | every 1 min | Expired overrides back to `AUTO` |
-| `alertEscalation` | every 1 min | Escalation to the Farm Owners after `escalation_min` (ALERT-FR-017, BR-40); unacknowledged CRITICAL/HIGH after 15 min, `NODE_OFFLINE` after 1 h → sent once more (ALERT-FR-015); automatic resolution of breaches and episodic alerts (BR-16) |
+| `alertEscalation` | every 1 min | Escalation to the Farm Owners after `escalation_min` (ALERT-FR-017, BR-40); unacknowledged CRITICAL/HIGH after 15 min, `NODE_OFFLINE` after 1 h → sent once more (ALERT-FR-015); automatic resolution of breaches, episodic alerts and sensor or bus faults whose readings came back (BR-16) |
 | `configSync` | every 1 min | Controllers still reporting an old configuration version: republish; 3 heartbeats behind while online → `CONFIG_MISMATCH` (BR-24) |
 | `sensorAnomaly` | every 10 min | Stuck, jumping and drifting sensors → `SENSOR_ANOMALY` |
 | `forecast` | every 10 min | 60-minute forecast → `FORECAST_BREACH` |
@@ -603,6 +603,7 @@ erDiagram
     number applied_config_version
     string config_sync "PENDING | APPLIED | MISMATCH | UNKNOWN"
     object actuator_baseline "learned normal current per load"
+    bool speaker_ready "speaker module answers, firmware 2.4.2 or later"
     object run_hours "pump, fan since last service"
     object switch_counts "pump, fan since last service"
     object weather_offset "value, expires_at"
@@ -749,7 +750,10 @@ erDiagram
     ObjectId _id PK
     ObjectId user_id FK
     string title
-    object ref "kind: alert | health_report | health_day | expert_decision | parameter_review | coefficient_proposal | work_order | device_action | weather_rules | config_profile | recommendation_rule | harvest_cycle; id"
+    object ref "kind: alert | health_report | health_day | expert_decision | parameter_review | coefficient_proposal | work_order | device_action | weather_rules | config_profile | recommendation_rule | harvest_cycle | invitation; id"
+    ObjectId farm_id FK "place of a notification without ref, to remove it with the place"
+    ObjectId house_id FK
+    ObjectId zone_id FK
     date read_at
     date created_at
   }
@@ -1062,7 +1066,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | --- | --- | --- | --- |
 | `telemetry` | controller → cloud | `deviceId`, six readings, stale sensors, `control_output`, `pump_current_a`, `fan_current_a`, timestamp | 0 |
 | `telemetry/buffered` | controller → cloud | Samples from the offline buffer, each with its own timestamp; deleted from flash on PUBACK | 1 |
-| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45) | 0 |
+| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006) | 0 |
 | `heartbeat` | AI node → cloud | `deviceId`, model version, processed frames per second (0 while the camera gives no video), `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED`, `UNREACHABLE`, `NO_FRAMES`; D22), `defaultRings` (its default counting ring, shown on the web while no ring is drawn); sent by its own timer, so it goes out while the camera gives no frames | 0 |
 | `relay/status` | controller → cloud | `deviceId`, per relay: state, mode, expiry; `commandId` of the command that caused the change, if any | 1 |
 | `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`); kept in NVS until PUBACK | 1 |
@@ -1916,6 +1920,9 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 | Version | Date | Change |
 | --- | --- | --- |
 | 2.2.43 | 30/11/2026 | INVITATION.house_ids: a Farm Technician invited from a house is assigned to it on acceptance (Report 3 4.2.44, AUTH-FR-013) |
+| 2.2.42 | 30/11/2026 | NOTIFICATION.ref kind `invitation`: an invitation to an existing account also arrives in the app (Report 3 4.2.43, AUTH-FR-010) |
+| 2.2.41 | 30/11/2026 | NOTIFICATION keeps the farm, house and zone of a notification without ref, so deleting a place removes its notifications (Report 3 4.2.42, FARM-FR-001, 002) |
+| 2.2.40 | 30/11/2026 | Section 7.2 heartbeat and SENSOR_NODE: `speakerReady` / `speaker_ready` (Report 3 4.2.41, FARM-FR-006); `alertEscalation` also resolves `SENSOR_FAULT` and `RS485_BUS_FAILURE` once readings came back (BR-16) |
 | 2.2.39 | 30/11/2026 | D9: the stock screen writes firmware and identity in one `esptool-js` pass, the NVS partition built in the browser; the serial `SC INFO`/`SC SET` path is no longer used by the page (Report 3 4.2.40, FARM-FR-010) |
 | 2.2.38 | 29/11/2026 | RELAY_OVERRIDE_LOG.end_reason lists the stored values `EXPIRED`, `CLEARED_EARLY`, `REPLACED` (Report 3 4.2.38, ENV-FR-019) |
 | 2.2.37 | 29/11/2026 | Section 8.19 and the WORK_ORDER entity follow Report 3 4.2.37: `device_left` set when the device of an open repair Work Order is removed, replaced or moved; cancellation when the alert of a needs-visit verdict is rejected; the technician who works a Work Order becomes its assignee |

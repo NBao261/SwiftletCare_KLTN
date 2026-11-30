@@ -366,6 +366,21 @@ describe('recordHeartbeat', () => {
     expect(await SensorNode.findById(node._id).lean()).toMatchObject({ free_heap: 182_000, reset_reason: 'BROWNOUT', ip: '192.168.1.50' })
   })
 
+  it('stores whether the speaker module answers (firmware 2.4.2) and keeps it unknown for older firmware', async () => {
+    const { node, deviceId } = await provisioned()
+
+    await recordHeartbeat(hb(deviceId))
+    expect((await SensorNode.findById(node._id).lean())!.speaker_ready).toBeUndefined()
+
+    await recordHeartbeat({ ...hb(deviceId), speakerReady: false } as never)
+    expect((await SensorNode.findById(node._id).lean())!.speaker_ready).toBe(false)
+    // Kiểu sai bị bỏ, giữ giá trị cũ
+    await recordHeartbeat({ ...hb(deviceId), speakerReady: 'yes' } as never)
+    expect((await SensorNode.findById(node._id).lean())!.speaker_ready).toBe(false)
+    await recordHeartbeat({ ...hb(deviceId), speakerReady: true } as never)
+    expect((await SensorNode.findById(node._id).lean())!.speaker_ready).toBe(true)
+  })
+
   it('stays quiet on a routine heartbeat', async () => {
     const { deviceId, topic } = await provisioned()
 

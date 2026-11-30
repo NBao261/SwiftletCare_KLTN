@@ -4,6 +4,8 @@ export type NotificationRefKind =
   | 'parameter_review' | 'coefficient_proposal' | 'work_order' | 'device_action'
   // việc Farm Owner gửi chuyên gia duyệt; nhắc việc mùa vụ
   | 'weather_rules' | 'config_profile' | 'recommendation_rule' | 'harvest_cycle'
+  // lời mời vào trang trại gửi tới tài khoản đã có; id là lời mời
+  | 'invitation'
 
 export interface AppNotification {
   _id: string

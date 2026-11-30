@@ -7,6 +7,15 @@ export interface InvitationPreview {
   userExists: boolean
 }
 
+// Lời mời đang chờ của người đăng nhập; token để mở trang trả lời như link trong thư
+export interface ReceivedInvitation {
+  _id: string
+  token: string
+  invited_role: Invitation['invited_role']
+  expires_at: string
+  farm: { _id: string; name: string }
+}
+
 // Router riêng vì xem trước, từ chối lời mời là link công khai, không cần đăng nhập
 export const invitationApi = {
   getByToken: (token: string) => api.get<ApiResponse<InvitationPreview>>(`/invitations/${token}`),
@@ -15,4 +24,5 @@ export const invitationApi = {
   createAccount: (token: string, input: { full_name: string; password: string }) =>
     api.post<ApiResponse<User>>(`/invitations/${token}/create-account`, input),
   decline:    (token: string) => api.post<ApiResponse<{ message: string }>>(`/invitations/${token}/decline`),
+  received:   () => api.get<ApiResponse<ReceivedInvitation[]>>('/invitations/received'),
 }

@@ -170,6 +170,8 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     const notes = (notifyUser as jest.Mock).mock.calls.filter(([to]) => String(to) === String(admin._id))
     expect(notes).toHaveLength(1)
     expect((notes[0][1] as { title: string }).title).toBe('Đợt cập nhật firmware 2.5.0 đã tạm dừng')
+    // Trỏ tới bộ điều khiển: mở trang Thiết bị, và được dọn khi xoá Zone của nó
+    expect((notes[0][1] as { ref?: unknown }).ref).toEqual({ kind: 'device_action', id: String(a._id) })
 
     // Đợt dừng: máy offline online lại cũng không nhận
     await SensorNode.updateOne({ _id: b._id }, { status: 'OFFLINE' })

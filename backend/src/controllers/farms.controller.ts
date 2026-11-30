@@ -56,6 +56,11 @@ export const listInvitations = asyncHandler(async (req: Request, res: Response) 
   res.json({ success: true, data: records, meta: { total, page, limit } })
 })
 
+export const listReceivedInvitations = asyncHandler(async (req: Request, res: Response) => {
+  const records = await farmService.listReceivedInvitations(req.user)
+  res.json({ success: true, data: records })
+})
+
 export const getInvitation = asyncHandler(async (req: Request, res: Response) => {
   const result = await farmService.getInvitationByToken(req.params.token)
   res.json({ success: true, data: result })

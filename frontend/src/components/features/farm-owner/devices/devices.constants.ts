@@ -18,6 +18,7 @@ export const COMPONENT_STATUS_CLASS: Record<ComponentStatus, { dot: string; text
   on: { dot: 'bg-accent-600', text: 'text-charcoal' },
   off: { dot: 'bg-gray-400', text: 'text-warmGray' },
   fault: { dot: 'bg-safetyOrange', text: 'text-orange-700' },
+  missing: { dot: 'bg-safetyOrange', text: 'text-orange-700' },
   stale: { dot: 'bg-gray-300', text: 'text-warmGray' },
   noData: { dot: 'bg-gray-300', text: 'text-warmGray' },
   offline: { dot: 'bg-safetyOrange', text: 'text-orange-700' },
