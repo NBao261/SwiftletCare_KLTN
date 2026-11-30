@@ -807,8 +807,9 @@ function assertAllowedFirmwareUrl(url: string): void {
 
 export { OTA_CONFIRM_TIMEOUT_MS }
 
+// Không throw: lỗi ở đây không được chặn việc tạm dừng đợt và các máy sau trong vòng quét
 async function notifyOwnersOfOtaFailure(node: ISensorNode, version: string, requester: string | undefined): Promise<void> {
-  const zone = await Zone.findById(node.zone_id).select('name').lean()
+  const zone = await Zone.findById(node.zone_id).select('name').lean().catch(() => null)
   await notifyDeviceMembers(node.zone_id, node._id, {
     title: 'Cập nhật firmware không thành công',
     body: `${node.device_id} ở Zone "${zone?.name ?? ''}" chưa lên được firmware ${version} sau 30 phút, lần báo gần nhất ` +

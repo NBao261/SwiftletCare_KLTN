@@ -13,7 +13,9 @@ import { findDeviceRecipients, notifyUser, type UserNotification } from '@/servi
 import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, appImageOf, versionAtLeast } from '@/utils/firmwareImage.util'
 import { BadRequestError, ConflictError, NotFoundError, ServiceUnavailableError } from '@/utils/appError.util'
 import { paginate } from '@/utils/helpers.util'
+import { ROLE_LABEL } from '@/utils/displayLabel.util'
 import logger from '@/utils/logger.util'
+import type { Role } from '@/types'
 
 // Đợt cập nhật firmware từ xa: máy offline chờ trong đợt, nhận lệnh ở heartbeat đầu tiên khi online lại;
 // máy thử trước xong thì mới tới các máy còn lại; một máy lỗi thì cả đợt tự dừng
@@ -77,7 +79,6 @@ function notifyCreator(rollout: { created_by: unknown }, message: UserNotificati
   void notifyUser(String(rollout.created_by), message).catch((err: Error) => logger.warn('Báo người tạo đợt cập nhật thất bại', { err: err.message }))
 }
 
-// Gửi lệnh OTA cho một máy đang chờ, nếu máy đang online; link tải dùng riêng cho máy, hết hạn cùng hạn xác nhận
 // Báo một việc của bộ điều khiển (cập nhật firmware…) cho các thành viên đó, trừ người tự làm; lỗi chỉ ghi log
 export async function notifyDeviceMembers(
   zoneId: unknown, nodeId: unknown, message: UserNotification, exceptUserId?: string,
@@ -93,6 +94,7 @@ export async function notifyDeviceMembers(
 // retry: Farm Owner hay Kỹ thuật viên của nhà gửi lại cho máy cập nhật lỗi, kể cả khi đợt đang tạm dừng vì lỗi đó
 type RetryBy = { _id: unknown; role: string }
 
+// Gửi lệnh OTA cho một máy đang chờ, nếu máy đang online; link tải dùng riêng cho máy, hết hạn cùng hạn xác nhận
 async function sendTarget(
   rollout: IFirmwareRollout, target: IRolloutTarget, image: { app_sha256: string }, base: string, retry?: RetryBy,
 ): Promise<boolean> {
@@ -146,12 +148,10 @@ async function sendTarget(
   return true
 }
 
-const RETRY_ACTOR: Record<string, string> = { FARM_OWNER: 'Chủ nhà yến', FARM_TECHNICIAN: 'Kỹ thuật viên', ADMIN: 'Quản trị viên' }
-
 // Câu báo thành viên khi một bản firmware được gửi tới bộ điều khiển (lần đầu hay gửi lại)
 export function firmwareSentNotice(deviceId: string, version: string, retry?: { role: string }): UserNotification {
   return retry
-    ? { title: `${RETRY_ACTOR[retry.role] ?? 'Thành viên'} đã gửi lại bản cập nhật firmware`,
+    ? { title: `${ROLE_LABEL[retry.role as Role] ?? 'Thành viên'} đã gửi lại bản cập nhật firmware`,
       body: `${deviceId} đang được cập nhật lại lên firmware ${version}.` }
     : { title: 'Quản trị viên đã cập nhật firmware', body: `${deviceId} đang được cập nhật lên firmware ${version}.` }
 }
