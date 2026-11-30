@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { CheckIcon } from '@phosphor-icons/react'
+import { CheckIcon, TrashIcon } from '@phosphor-icons/react'
 import NotificationRow from '@/components/common/NotificationRow'
 import StatusTabs from '@/components/common/StatusTabs'
-import { Button, EmptyState, LoadingSkeleton, SectionCard } from '@/components/ui'
+import { Button, ConfirmModal, EmptyState, LoadingSkeleton, SectionCard } from '@/components/ui'
 import { shellDict } from '@/constants/shell.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
-import { useMarkAllNotificationsRead, useNotificationsInfinite } from '@/hooks/shared/useNotifications'
+import {
+  useDeleteNotification, useDeleteReadNotifications, useMarkAllNotificationsRead, useNotificationsInfinite,
+} from '@/hooks/shared/useNotifications'
 import { useOpenNotification } from '@/hooks/shared/useOpenNotification'
 import { useToastStore } from '@/stores/toastStore'
 import LoadError from '@/components/ui/LoadError'
@@ -21,15 +23,36 @@ export default function NotificationsPage(): JSX.Element {
   const [tab, setTab] = useState<NotificationTab>('all')
   const inbox = useNotificationsInfinite(PAGE_SIZE, true, tab === 'unread')
   const markAllRead = useMarkAllNotificationsRead()
+  const deleteOne = useDeleteNotification()
+  const deleteRead = useDeleteReadNotifications()
+  const [confirmDeleteRead, setConfirmDeleteRead] = useState(false)
   const open = useOpenNotification()
   const push = useToastStore(state => state.push)
   const apiErrorMessage = useApiErrorMessage()
   const notifications = inbox.data?.pages.flatMap(page => page.data) ?? []
   const unreadCount = inbox.data?.pages[0]?.meta?.unreadCount ?? 0
+  // Thông báo đã đọc còn trong hộp: tổng của tab Tất cả trừ số chưa đọc
+  const readCount = tab === 'all' ? (inbox.data?.pages[0]?.meta?.total ?? 0) - unreadCount : 0
+  const onDeleteFailed = (error: unknown) => push(apiErrorMessage(error, t('notifPage.deleteFailed')), 'error')
+
+  function removeReadNotifications(): void {
+    deleteRead.mutate(undefined, {
+      onSuccess: () => setConfirmDeleteRead(false),
+      onError: onDeleteFailed,
+    })
+  }
 
   let body = (
     <div className="overflow-hidden rounded-2xl border border-warmGray/15">
-      {notifications.map(notification => <NotificationRow key={notification._id} notification={notification} onOpen={open} />)}
+      {notifications.map(notification => (
+        <NotificationRow
+          key={notification._id}
+          notification={notification}
+          onOpen={open}
+          onDelete={item => deleteOne.mutate(item._id, { onError: onDeleteFailed })}
+          deleteLabel={t('notifPage.delete')}
+        />
+      ))}
     </div>
   )
   if (inbox.isLoading) body = <LoadingSkeleton count={4} className="h-16 w-full" />
@@ -46,16 +69,26 @@ export default function NotificationsPage(): JSX.Element {
     <div className="flex w-full max-w-3xl flex-col gap-5">
       <SectionCard
         description={t('notifPage.subtitle')}
-        action={unreadCount > 0 && (
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={markAllRead.isPending}
-            onClick={() => markAllRead.mutate(undefined, { onError: error => push(apiErrorMessage(error, t('notif.markFailed')), 'error') })}
-          >
-            <CheckIcon size={14} weight="bold" />
-            {t('notif.markAllRead')}
-          </Button>
+        action={(unreadCount > 0 || readCount > 0) && (
+          <div className="flex flex-wrap gap-2">
+            {readCount > 0 && (
+              <Button variant="secondary" size="sm" onClick={() => setConfirmDeleteRead(true)}>
+                <TrashIcon size={14} />
+                {t('notifPage.deleteRead')}
+              </Button>
+            )}
+            {unreadCount > 0 && (
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={markAllRead.isPending}
+                onClick={() => markAllRead.mutate(undefined, { onError: error => push(apiErrorMessage(error, t('notif.markFailed')), 'error') })}
+              >
+                <CheckIcon size={14} weight="bold" />
+                {t('notif.markAllRead')}
+              </Button>
+            )}
+          </div>
         )}
       >
         <StatusTabs
@@ -75,6 +108,16 @@ export default function NotificationsPage(): JSX.Element {
           </Button>
         )}
       </SectionCard>
+      <ConfirmModal
+        open={confirmDeleteRead}
+        title={t('notifPage.deleteReadTitle')}
+        description={t('notifPage.deleteReadDesc', { count: readCount })}
+        confirmLabel={t('notifPage.deleteRead')}
+        danger
+        loading={deleteRead.isPending}
+        onConfirm={removeReadNotifications}
+        onCancel={() => setConfirmDeleteRead(false)}
+      />
     </div>
   )
 }

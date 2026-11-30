@@ -43,7 +43,7 @@ src/
   providers/   AppProviders.tsx
   routes/      admin · domain-expert · farm-owner · technician · public (.routes.tsx)
   services/    expert/ (expertApi.service.ts, expertDomain.service.ts) + expert.service.ts — older API calls of the Domain Expert screens outside apis/ (known debt, FE_Design §12; no mock fallback)
-  stores/      Zustand: authStore · toastStore · zoneStore · breadcrumbStore · headerSlotStore · languageStore · loginSplashStore · pinnedHouseStore
+  stores/      Zustand: authStore · toastStore · zoneStore · breadcrumbStore · headerSlotStore · languageStore · loginSplashStore (nhà đã ghim lưu trên máy chủ: `hooks/farm-owner/usePinnedHouses`)
   types/       <module>.types.ts (split by backend module, not by role) + types/expert/ + index.ts barrel
   validations/ admin/ · common/ · farm-owner/ — pure form validators (+ *.test.ts)
 ```
