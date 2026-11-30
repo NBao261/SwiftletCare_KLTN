@@ -23,6 +23,7 @@ export function usePinnedHouses() {
   const ids = useMemo(() => data ?? [], [data])
 
   const mutation = useMutation({
+    mutationKey: PINS_KEY,
     mutationFn: ({ houseId, pin }: { houseId: string; pin: boolean }) =>
       (pin ? farmApi.pinHouse(houseId) : farmApi.unpinHouse(houseId)).then(response => response.data.data.house_ids),
     // Đổi ngôi sao ngay, máy chủ trả danh sách thật thì thay vào; lỗi thì về như cũ
@@ -37,7 +38,10 @@ export function usePinnedHouses() {
       queryClient.setQueryData(PINS_KEY, context?.previous)
       push('Không lưu được ghim nhà yến', 'error')
     },
-    onSuccess: houseIds => queryClient.setQueryData(PINS_KEY, houseIds),
+    // Bấm liên tiếp: chỉ lần cuối ghi danh sách máy chủ, để ngôi sao của lần sau không nháy về
+    onSuccess: houseIds => {
+      if (queryClient.isMutating({ mutationKey: PINS_KEY }) <= 1) queryClient.setQueryData(PINS_KEY, houseIds)
+    },
   })
 
   const pinned = useMemo(() => new Set(ids), [ids])
