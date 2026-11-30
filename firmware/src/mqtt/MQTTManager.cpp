@@ -38,6 +38,12 @@ static volatile bool justConnected = false;
 static volatile bool everConnected = false;
 // Mỗi lần kết nối lại phải gửi lại hàng đợi alert: msgId của phiên trước không còn nghĩa
 static volatile bool resendAlerts = false;
+// Yêu cầu đổi Wi-Fi: mqttTask ghi chuỗi trước rồi mới bật cờ; loop() đọc rồi tắt cờ. Đang chờ thì bỏ yêu cầu mới
+static char pendingWifiSsid[33] = "";
+static char pendingWifiPassword[64] = "";
+static volatile bool wifiChangePending = false;
+// Lần đổi gần nhất thất bại (đến lần khởi động sau): báo trong heartbeat
+static char failedWifiSsid[33] = "";
 
 // ≈30 lần thử ở nhịp 1 giây (reconnect_timeout_ms) ≈ 30 giây — đủ lâu để không trigger nhầm lúc
 // broker mới khởi động chưa kịp lên, nhưng không quá lâu để người dùng phải chờ.
@@ -262,8 +268,10 @@ static void restartAfter(const RemoteCommand &cmd) {
 }
 
 static void handleCommand(const char *payload) {
-  Serial.println("[MQTT] Lệnh: " + String(payload));
   RemoteCommand cmd = parseRemoteCommand(payload, FIRMWARE_VERSION);
+  // SET_WIFI mang mật khẩu Wi-Fi: không in nội dung lệnh ra cổng serial
+  Serial.println(cmd.type == RemoteCommand::SET_WIFI ? String("[MQTT] Lệnh SET_WIFI ") + cmd.commandId
+                                                     : "[MQTT] Lệnh: " + String(payload));
   switch (cmd.type) {
   case RemoteCommand::INVALID:
     Serial.println("[MQTT] Bỏ lệnh: " + String(cmd.error));
@@ -282,6 +290,14 @@ static void handleCommand(const char *payload) {
     if (filterCommand(cmd, CommandFilter::FRESH_IF_KNOWN) != CommandFilter::APPLY) break;
     Serial.println("[MQTT] Lệnh RESTART — khởi động lại...");
     restartAfter(cmd);
+    break;
+  case RemoteCommand::SET_WIFI:
+    // Như RESTART: lệnh trễ thì bỏ (người dùng đã thấy lỗi và có thể đã gửi lại)
+    if (filterCommand(cmd, CommandFilter::FRESH_IF_KNOWN) != CommandFilter::APPLY || wifiChangePending) break;
+    strcpy(pendingWifiSsid, cmd.ssid);
+    strcpy(pendingWifiPassword, cmd.password);
+    failedWifiSsid[0] = '\0'; // lần thử mới: thôi báo thất bại của lần trước (có thể cùng tên Wi-Fi)
+    wifiChangePending = true;
     break;
   case RemoteCommand::OTA:
     if (filterCommand(cmd, CommandFilter::ANY_AGE) != CommandFilter::APPLY) break;
@@ -505,6 +521,26 @@ bool isConnected() { return connected; }
 
 bool isBrokerUnreachable() { return mqttFailCount >= MQTT_PROVISION_TRIGGER_FAILURES; }
 
+bool takeWifiChange(char *ssid, size_t ssidSize, char *password, size_t passwordSize) {
+  if (!wifiChangePending) return false;
+  snprintf(ssid, ssidSize, "%s", pendingWifiSsid);
+  snprintf(password, passwordSize, "%s", pendingWifiPassword);
+  memset(pendingWifiPassword, 0, sizeof pendingWifiPassword);
+  wifiChangePending = false;
+  return true;
+}
+
+void noteWifiChangeFailed(const char *ssid) { snprintf(failedWifiSsid, sizeof failedWifiSsid, "%s", ssid); }
+
+bool brokerReachable(uint32_t timeoutMs) {
+  WiFiClient probe;
+  bool reached = probe.connect(Config::mqttBroker.c_str(), MQTT_PORT, timeoutMs);
+  probe.stop();
+  return reached;
+}
+
+void resetFailCount() { mqttFailCount = 0; }
+
 void publishTelemetry(const SensorData &data, const RelayState &relay) {
   if (!connected) return;
   JsonDocument doc;
@@ -542,6 +578,11 @@ bool publishHeartbeat() {
   doc["ip"] = WiFi.localIP().toString();
   doc["appliedConfigVersion"] = Config::configVersion; // ENV-FR-027: backend so với phiên bản của Zone
   doc["speakerReady"] = AudioManager::isReady();       // THREAT-FR-006: module loa ru có trả lời không
+  doc["wifiSsid"] = WiFi.SSID();                        // FARM-FR-003b: Wi-Fi đang dùng, xác nhận lần đổi từ xa
+  if (failedWifiSsid[0] != '\0') {
+    doc["wifiChange"]["ssid"] = failedWifiSsid;
+    doc["wifiChange"]["result"] = "FAILED";
+  }
   // BR-45 — chỉ tải đã học; backend giữ mức cũ của tải không có trong tin
   if (actuatorBaselineA[0] > 0) doc["actuatorBaseline"]["misting"] = actuatorBaselineA[0];
   if (actuatorBaselineA[1] > 0) doc["actuatorBaseline"]["ventilation"] = actuatorBaselineA[1];

@@ -310,9 +310,44 @@ static void handleSerialProvisioning() {
   }
 }
 
+// Đổi Wi-Fi từ xa (lệnh SET_WIFI, FARM-FR-003b): chỉ giữ Wi-Fi mới khi vào được và tới được broker, không thì về
+// Wi-Fi cũ để không mất kết nối. Hằng số chọn tay, Report 3 §4.5
+static const uint32_t WIFI_CHANGE_ATTEMPT_MS = 20000;
+static const uint32_t WIFI_CHANGE_BROKER_PROBE_MS = 5000;
+
+static void applyRemoteWifiChange() {
+  char ssid[33];
+  char password[64];
+  if (!MQTTManager::takeWifiChange(ssid, sizeof ssid, password, sizeof password)) return;
+  Serial.println("[WiFi] Thử Wi-Fi mới (đổi từ xa): " + String(ssid));
+  WiFi.disconnect();
+  WiFi.begin(ssid, password);
+  const uint32_t startedAt = millis();
+  // Chỉ loop() chờ; cảm biến, điều khiển relay chạy ở task riêng
+  while (WiFi.status() != WL_CONNECTED && millis() - startedAt < WIFI_CHANGE_ATTEMPT_MS) {
+    esp_task_wdt_reset();
+    delay(250);
+  }
+  if (WiFi.status() == WL_CONNECTED && MQTTManager::brokerReachable(WIFI_CHANGE_BROKER_PROBE_MS)) {
+    StorageManager::saveWifiCredentials(String(ssid), String(password));
+    memset(password, 0, sizeof password);
+    Serial.println("[WiFi] Wi-Fi mới dùng được — lưu và khởi động lại");
+    delay(500);
+    ESP.restart();
+  }
+  memset(password, 0, sizeof password);
+  Serial.println("[WiFi] Không dùng được Wi-Fi mới — về Wi-Fi cũ");
+  MQTTManager::noteWifiChangeFailed(ssid);
+  WiFi.disconnect();
+  WiFi.begin(Config::wifiSsid.c_str(), Config::wifiPassword.c_str());
+  // MQTT rớt chủ đích trong lúc thử: không để nó mở mạng cài đặt
+  MQTTManager::resetFailCount();
+}
+
 void loop() {
   esp_task_wdt_reset();
   handleSerialProvisioning();
+  if (!WiFiProvisioner::isPortalActive()) applyRemoteWifiChange();
   if (WiFiProvisioner::isPortalActive()) {
     // DNS cần trả lời nhanh để trình duyệt điện thoại tự bật popup captive
     // portal thay vì phải tự mở http://192.168.4.1

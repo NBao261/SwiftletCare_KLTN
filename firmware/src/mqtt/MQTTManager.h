@@ -17,6 +17,15 @@ bool isConnected();
 // (giống lúc WiFi fail) cho phép nhập lại IP broker qua điện thoại.
 bool isBrokerUnreachable();
 
+// Đổi Wi-Fi từ xa (lệnh SET_WIFI, FARM-FR-003b): mqttTask giữ yêu cầu, loop() lấy ra và thử Wi-Fi mới
+bool takeWifiChange(char *ssid, size_t ssidSize, char *password, size_t passwordSize);
+// Thử thất bại, đã về Wi-Fi cũ: heartbeat báo `wifiChange` để backend cho người dùng biết
+void noteWifiChangeFailed(const char *ssid);
+// Mở được kết nối TCP tới broker (địa chỉ, cổng đang dùng) trong timeoutMs
+bool brokerReachable(uint32_t timeoutMs);
+// Lúc đổi Wi-Fi MQTT rớt chủ đích: không tính vào ngưỡng mở mạng cài đặt
+void resetFailCount();
+
 // Xử lý lệnh và cấu hình đang chờ, trong task đang gọi (mqttTask)
 void processInbound();
 

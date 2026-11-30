@@ -102,6 +102,13 @@ export const replaceSensorNode = asyncHandler(async (req: Request, res: Response
   res.status(201).json({ success: true, data: result })
 })
 
+export const changeWifi = asyncHandler(async (req: Request, res: Response) => {
+  const node = await deviceService.changeDeviceWifi(req.params.id, req.user, {
+    ssid: req.body.ssid as string, password: (req.body.password as string | undefined) ?? '',
+  })
+  res.status(202).json({ success: true, data: node })
+})
+
 export const sendCommand = asyncHandler(async (req: Request, res: Response) => {
   const node = await deviceService.sendRemoteCommand(req.params.id, req.user, {
     command: req.body.command, ota: req.body.ota,

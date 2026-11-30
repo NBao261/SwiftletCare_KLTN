@@ -23,6 +23,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = translated({
   FARM_SOFT_DELETED: 'Xoá mềm trang trại',
   DEVICE_REGISTERED: 'Đăng ký thiết bị',
   DEVICE_REASSIGNED: 'Chuyển thiết bị sang Zone khác',
+  DEVICE_WIFI_CHANGE_REQUESTED: 'Đổi Wi-Fi bộ điều khiển từ xa',
   THRESHOLD_UPDATED: 'Cập nhật ngưỡng Zone',
   FUZZY_TUNING_UPDATED: 'Chỉnh hệ số mờ',
   RELAY_OVERRIDE: 'Điều khiển tay',

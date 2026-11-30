@@ -22,6 +22,9 @@ export interface SensorNode {
   booted_at?: string; free_heap?: number; reset_reason?: string; ip?: string
   // module loa ru trả lời được (firmware ≥ 2.4.2); thiếu = firmware cũ, chưa biết
   speaker_ready?: boolean
+  // Wi-Fi đang dùng (heartbeat firmware ≥ 2.4.4) và lần đổi Wi-Fi từ xa gần nhất
+  wifi_ssid?: string
+  wifi_change?: { ssid: string; status: 'PENDING' | 'APPLIED' | 'FAILED'; requested_at: string; finished_at?: string }
   relay_states: RelayStates
   override_expiry?: string
   speaker_schedule: { enabled: boolean; windows: Array<{ start: string; end: string }> }

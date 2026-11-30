@@ -4394,6 +4394,48 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "Thiết bị đã gỡ, hoặc không ONLINE" }
 
+  /devices/sensor-nodes/{id}/wifi:
+    put:
+      tags: [Devices]
+      summary: Đổi Wi-Fi của bộ điều khiển đang trực tuyến từ xa (FARM-FR-003b) — FARM_OWNER, FARM_TECHNICIAN (nhà được giao)
+      description: |
+        Dùng khi nhà yến sắp đổi bộ phát hay mật khẩu Wi-Fi, lúc thiết bị còn kết nối. Backend gửi lệnh `SET_WIFI`
+        (`ssid`, `password`) qua MQTT `…/{deviceId}/cmd`; mật khẩu không lưu, không ghi nhật ký, không trả về.
+        Thiết bị thử Wi-Fi mới tối đa 20 giây và chỉ giữ khi tới được broker (lưu rồi khởi động lại), không thì về Wi-Fi cũ.
+        `wifi_change.status`: `PENDING` tới khi heartbeat báo `wifiSsid` là Wi-Fi mới (`APPLIED`) hoặc `wifiChange` thất bại
+        (`FAILED`). Thiết bị không trực tuyến → 409 (cài tại chỗ qua mạng cài đặt); firmware dưới 2.4.4 → 501;
+        Administrator, Domain Expert → 403; nhà không được giao → 403. Ghi audit `DEVICE_WIFI_CHANGE_REQUESTED` (chỉ `ssid`);
+        kỹ thuật viên đổi thì Chủ nhà yến được báo.
+      parameters:
+        [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ssid]
+              properties:
+                ssid: { type: string, minLength: 1, description: "Tên Wi-Fi, tối đa 32 byte UTF-8" }
+                password: { type: string, description: "Trống (mạng mở) hoặc 8–63 ký tự (WPA2); lỗi 422 không chứa giá trị gửi lên" }
+      responses:
+        "202":
+          description: Đã gửi lệnh; `data` là bộ điều khiển với `wifi_change` `PENDING`
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/SensorNode" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { description: Thiết bị không trực tuyến }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "501": { description: Firmware dưới 2.4.4 }
+        "503": { description: Backend chưa kết nối MQTT broker }
+
   /devices/sensor-nodes/{id}/commands:
     post:
       tags: [Devices]
@@ -8395,6 +8437,18 @@ components:
           properties:
             misting_a: { type: number }
             ventilation_a: { type: number }
+        wifi_ssid:
+          type: string
+          description: "FARM-FR-003b — tên Wi-Fi đang dùng, heartbeat firmware ≥ 2.4.4 báo (`wifiSsid`)"
+        wifi_change:
+          type: object
+          description: "FARM-FR-003b — lần đổi Wi-Fi từ xa gần nhất (`PUT /devices/sensor-nodes/{id}/wifi`); không có mật khẩu"
+          properties:
+            ssid: { type: string }
+            status: { type: string, enum: [PENDING, APPLIED, FAILED] }
+            requested_at: { type: string, format: date-time }
+            requested_by: { type: string }
+            finished_at: { type: string, format: date-time }
         speaker_ready:
           type: boolean
           description: "THREAT-FR-006 — module loa ru (DFPlayer và thẻ nhớ) trả lời được, heartbeat firmware ≥ 2.4.2 báo (`speakerReady`). Thiếu trường = firmware cũ, chưa biết"

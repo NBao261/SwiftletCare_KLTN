@@ -112,6 +112,15 @@ export function useSendNodeCommand() {
   })
 }
 
+// đổi Wi-Fi từ xa; kết quả đến qua heartbeat nên trang đọc lại sensor-nodes
+export function useChangeDeviceWifi(nodeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: { ssid: string; password: string }) => deviceApi.changeWifi(nodeId, input),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['sensor-nodes'] }),
+  })
+}
+
 // Gỡ bộ điều khiển hoặc camera đếm chim; đang ONLINE thì gửi force sau khi người dùng xác nhận
 export function useDecommissionDevice() {
   const queryClient = useQueryClient()
