@@ -36,6 +36,8 @@ export interface IUser extends Document {
   deleted_at?: Date
   // Lưu hash: lộ DB cũng không lấy được access token
   refresh_tokens: Array<{ token_hash: string; expires: Date }>
+  // Nhà yến ghim lên đầu danh sách, chung cho web và mobile
+  pinned_house_ids: Types.ObjectId[]
   created_at: Date
   updated_at: Date
   comparePassword(plain: string): Promise<boolean>
@@ -80,6 +82,7 @@ const userSchema = new Schema<IUser>(
     deletion_reminder_sent_at: { type: Date },
     deleted_at:                { type: Date },
     refresh_tokens: [{ token_hash: String, expires: Date }],
+    pinned_house_ids: { type: [{ type: Schema.Types.ObjectId, ref: 'House' }], default: [] },
   },
   { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 )
@@ -105,6 +108,8 @@ userSchema.methods.toJSON = function () {
   delete obj.telegram_chat_id
   delete obj.telegram_link_code_hash
   delete obj.telegram_link_expires_at
+  // Đọc qua GET /farms/houses/pinned, đã bỏ nhà bị xoá hoặc mất quyền
+  delete obj.pinned_house_ids
   // Chỉ suy ra, không lưu
   obj.is_active = canSignIn(this as IUser)
   obj.deactivated_at = obj.locked_at

@@ -32,6 +32,9 @@ const addressRule = () => body('address').isString().bail().trim().notEmpty().is
   .withMessage(`Địa chỉ tối đa ${LIMITS.address} ký tự`)
 
 router.post  ('/',             requireRole('FARM_OWNER'), nameRule(), addressRule(), ...coordinates(true), validate, farmController.create)
+// Trước '/:id' và '/houses/:houseId…'. Admin không có màn danh sách nhà nên không ghim
+const PIN_ROLES = ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'] as const
+router.get   ('/houses/pinned', requireRole(...PIN_ROLES), farmController.listPinnedHouses)
 router.get   ('/:id',          param('id').isMongoId(), validate, farmController.getOne)
 // Xoá farm và thành viên: service chỉ cho Primary Owner
 router.put   ('/:id',          requireRole('FARM_OWNER'), param('id').isMongoId(), nameRule().optional(), addressRule().optional(), ...coordinates(false), validate, farmController.update)
@@ -55,6 +58,8 @@ router.put   ('/houses/:houseId', requireRole('FARM_OWNER'), param('houseId').is
   body('floors').optional().isInt({ min: 1, max: MAX_HOUSE_FLOORS }).withMessage(`Số tầng là số nguyên 1–${MAX_HOUSE_FLOORS}`).toInt(),
   optionalTextField('description', LIMITS.description), validate, farmController.updateHouse)
 router.delete('/houses/:houseId', requireRole('FARM_OWNER'), param('houseId').isMongoId(), validate, farmController.deleteHouse)
+router.put   ('/houses/:houseId/pin', requireRole(...PIN_ROLES), param('houseId').isMongoId(), validate, farmController.pinHouse)
+router.delete('/houses/:houseId/pin', requireRole(...PIN_ROLES), param('houseId').isMongoId(), validate, farmController.unpinHouse)
 
 // Dạng khác (2026-11, giờ không múi giờ) → 422
 const periodRule = ['from', 'to'].map(name =>
