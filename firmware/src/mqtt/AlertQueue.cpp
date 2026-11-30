@@ -1,6 +1,18 @@
 #include "AlertQueue.h"
 #include <string.h>
 
+void copyUtf8(char *dst, unsigned size, const char *src) {
+  if (size == 0) return;
+  unsigned length = strlen(src);
+  if (length >= size) {
+    length = size - 1;
+    // Byte nối tiếp có dạng 10xxxxxx: lùi về byte đầu của chữ rồi bỏ cả chữ đó
+    while (length > 0 && (static_cast<unsigned char>(src[length]) & 0xC0) == 0x80) length--;
+  }
+  memcpy(dst, src, length);
+  dst[length] = '\0';
+}
+
 bool AlertQueue::push(const QueuedAlert &alert) {
   // ACTUATOR_FAULT của bơm và của quạt là hai sự cố khác nhau: cùng loại nhưng khác tải thì vẫn xếp hàng
   for (uint8_t i = 0; i < count; i++)

@@ -538,11 +538,10 @@ void pidTask(void *pvParameters) {
       // THREAT-FR-011 — không đoán nguyên nhân (hết nước, tắc béc, mở cửa…): nêu việc cần kiểm tra
       reportOnRise(threats.pumpDry, pumpReported, "MISTING_INEFFECTIVE", "MEDIUM",
                    threats.pumpDryWhileManual
-                       ? "Phun sương không làm tăng độ ẩm — bơm đang được BẬT TAY "
-                         "nên VẪN CHẠY; kiểm tra nước, béc phun, cửa và vị trí cảm biến"
-                       : "Phun sương không làm tăng độ ẩm — đã tự ngừng phun, sẽ thử "
-                         "lại sau " SC_STR(PUMP_DRY_RETRY_MIN) " phút; kiểm tra nước, "
-                         "béc phun, cửa và vị trí cảm biến",
+                       ? "Phun sương không làm tăng độ ẩm. Bơm đang bật tay nên vẫn chạy. "
+                         "Kiểm tra nước, béc phun, cửa và vị trí cảm biến"
+                       : "Phun sương không làm tăng độ ẩm. Đã tự ngừng phun, thử lại sau "
+                         SC_STR(PUMP_DRY_RETRY_MIN) " phút. Kiểm tra nước, béc phun, cửa và vị trí cảm biến",
                    EPISODE_ALERT_RESEND_MS);
       reportOnRise(threats.sensorFault, sensorReported, "SENSOR_FAULT",
                    "MEDIUM", "Một cảm biến RS485 không phản hồi (timeout/CRC)");

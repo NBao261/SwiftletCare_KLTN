@@ -25,6 +25,9 @@ struct QueuedAlert {
   float currentA = -1;
 };
 
+/** Chép chuỗi vào ô cố định; dài quá thì cắt ở ranh giới ký tự UTF-8, không cắt đôi chữ có dấu */
+void copyUtf8(char *dst, unsigned size, const char *src);
+
 class AlertQueue {
 public:
   /** false khi đầy: caller thử lại sau. Cùng loại (và cùng tải) đang chờ thì coi như đã nhận */

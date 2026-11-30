@@ -405,10 +405,7 @@ static void sendQueuedAlerts() {
   xSemaphoreGive(alertMutex);
 }
 
-static void copyText(char *dst, size_t size, const char *src) {
-  strncpy(dst, src, size - 1);
-  dst[size - 1] = '\0';
-}
+static void copyText(char *dst, size_t size, const char *src) { copyUtf8(dst, size, src); }
 
 namespace MQTTManager {
 
