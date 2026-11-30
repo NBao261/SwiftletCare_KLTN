@@ -831,13 +831,13 @@ paths:
       tags: [Admin]
       summary: "Tạo đợt cập nhật firmware từ xa — chỉ ADMIN (FARM-FR-013b)"
       description: |
-        Một bản trong kho firmware cho các bộ điều khiển chọn. Máy online nhận lệnh `OTA` ngay (máy thử trước nếu
-        có `canary_node_ids`, các máy còn lại khi mọi máy thử đã lên bản mới); máy offline chờ trong đợt và nhận lệnh
-        ở heartbeat đầu tiên khi online lại. Lệnh mang `{ version, url, sha256 }` như lệnh OTA gửi tay: `url` là link
+        Một bản trong kho firmware cho các bộ điều khiển chọn, gửi thật cho mọi máy cùng lúc (bản build đã được thử
+        ở môi trường dev trước khi tải lên; không có máy thử trên production). Máy online nhận lệnh `OTA` ngay; máy
+        offline chờ trong đợt và nhận lệnh ở heartbeat đầu tiên khi online lại. Lệnh mang `{ version, url, sha256 }` như lệnh OTA gửi tay: `url` là link
         tải dùng riêng cho máy đó (`GET /firmware/ota/{token}`, hết hạn sau 30 phút), `sha256` là của phần firmware
         (từ 0x10000 của ảnh cài đặt). Một máy quá 30 phút chưa xác nhận → máy `FAILED`, đợt tự `PAUSED`
         (`paused_reason: FAILURE`) và người tạo được báo. Audit `FIRMWARE_ROLLOUT_CREATED`, mỗi lần gửi
-        `DEVICE_COMMAND_SENT`, Farm Owner của trang trại được báo.
+        `DEVICE_COMMAND_SENT`; mọi thành viên của bộ điều khiển (chủ, đồng chủ, chuyên gia, kỹ thuật viên của nhà) được báo.
       requestBody:
         required: true
         content:
@@ -848,7 +848,6 @@ paths:
               properties:
                 image_id: { type: string, description: "_id trong kho firmware" }
                 node_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string }, description: "_id bộ điều khiển đang dùng" }
-                canary_node_ids: { type: array, maxItems: 500, items: { type: string }, description: "Máy thử trước, phải nằm trong node_ids; trống = gửi tất cả ngay" }
                 note: { type: string, maxLength: 200 }
       responses:
         "201":
@@ -890,15 +889,7 @@ paths:
     post:
       tags: [Admin]
       summary: "Tiếp tục đợt đang dừng và gửi cho máy online tới lượt — chỉ ADMIN"
-      description: Audit `FIRMWARE_ROLLOUT_RESUME`. Đợt không ở `PAUSED` → 409; đợt còn ở lượt máy thử mà máy thử đã lỗi → 409 (thử lại máy thử hoặc gửi tất cả trước).
-      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
-      responses: *rolloutActionResponses
-
-  /admin/firmware-rollouts/{id}/promote:
-    post:
-      tags: [Admin]
-      summary: "Gửi cho mọi máy ngay, không chờ máy thử trước — chỉ ADMIN"
-      description: Audit `FIRMWARE_ROLLOUT_PROMOTE`. Đợt đã ở lượt tất cả máy, hoặc đã kết thúc → 409.
+      description: Audit `FIRMWARE_ROLLOUT_RESUME`. Đợt không ở `PAUSED` → 409. Máy đã lỗi giữ `FAILED` (gửi lại bằng `…/targets/{nodeId}/retry`).
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses: *rolloutActionResponses
 
@@ -9184,7 +9175,6 @@ components:
         image_id: { type: string }
         version: { type: string, example: "2.5.0" }
         status: { type: string, enum: [ACTIVE, PAUSED, COMPLETED, CANCELLED] }
-        stage: { type: string, enum: [CANARY, ALL], description: "CANARY = mới gửi cho máy thử trước" }
         paused_reason: { type: string, enum: [FAILURE, ADMIN], nullable: true }
         note: { type: string, nullable: true }
         created_by: { type: string }
@@ -9199,7 +9189,6 @@ components:
               node_id: { type: string }
               device_id: { type: string }
               from_version: { type: string }
-              canary: { type: boolean }
               state: { type: string, enum: [QUEUED, SENT, SUCCEEDED, FAILED, CANCELLED, SKIPPED] }
               attempts: { type: integer }
               sent_at: { type: string, format: date-time, nullable: true }
