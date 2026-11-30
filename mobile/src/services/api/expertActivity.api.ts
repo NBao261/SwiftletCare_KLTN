@@ -4,6 +4,7 @@ import type {
   ApiResponse,
   CoefficientProposal,
   ExpertActivityEntry,
+  ExpertQueue,
   ExpertReminder,
   ExpertReminderKind,
   ParameterReview,
@@ -49,4 +50,19 @@ export const expertActivityApi = {
   // chuyên gia hoặc đã nhắc thì 409
   remindExpert: (kind: ExpertReminderKind, id: string) =>
     apiClient.post<ApiResponse<ExpertReminder>>(ENDPOINTS.EXPERT_REMINDERS, { kind, id }),
+
+  // Việc đang chờ chuyên gia của một farm: mỗi nhóm có tổng số và tối đa 5 việc đầu (chỉ chuyên gia)
+  getQueue: (farmId: string) => apiClient.get<ApiResponse<ExpertQueue>>(ENDPOINTS.EXPERT_QUEUE, { params: { farmId } }),
+
+  // Chuyên gia chấp nhận hoặc hoàn nguyên thay đổi của chủ trại; mục đã đóng thì 409
+  acceptReview: (reviewId: string) =>
+    apiClient.put<ApiResponse<ParameterReview>>(ENDPOINTS.EXPERT_REVIEW_ACCEPT(reviewId)),
+  revertReview: (reviewId: string) =>
+    apiClient.put<ApiResponse<ParameterReview>>(ENDPOINTS.EXPERT_REVIEW_REVERT(reviewId)),
+
+  // Chuyên gia duyệt hoặc từ chối (ghi chú bắt buộc) gợi ý hệ số chủ trại đã gửi; đề xuất đã đóng thì 409
+  approveProposal: (proposalId: string) =>
+    apiClient.put<ApiResponse<CoefficientProposal>>(ENDPOINTS.EXPERT_PROPOSAL_APPROVE(proposalId)),
+  rejectProposal: (proposalId: string, note: string) =>
+    apiClient.put<ApiResponse<CoefficientProposal>>(ENDPOINTS.EXPERT_PROPOSAL_REJECT(proposalId), { note }),
 }

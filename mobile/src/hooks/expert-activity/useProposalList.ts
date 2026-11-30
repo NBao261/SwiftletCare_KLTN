@@ -4,11 +4,12 @@ import { expertActivityApi } from '@/services/api/expertActivity.api'
 const PAGE_SIZE = 20
 
 // Gợi ý hệ số Farm Owner đã gửi chuyên gia (EXPERT-FR-011), mới nhất trước, tải thêm theo meta
-export function useProposalList(farmId: string, enabled: boolean) {
+// status: chỉ lấy một trạng thái (chuyên gia đọc mục còn chờ), bỏ trống là mọi trạng thái
+export function useProposalList(farmId: string, enabled: boolean, status?: string) {
   return useInfiniteQuery({
-    queryKey: ['expert-activity', 'proposals', farmId],
+    queryKey: ['expert-activity', 'proposals', farmId, status ?? 'all'],
     queryFn: ({ pageParam }) =>
-      expertActivityApi.listProposals({ farmId, page: pageParam, limit: PAGE_SIZE }).then(response => response.data),
+      expertActivityApi.listProposals({ farmId, page: pageParam, limit: PAGE_SIZE, status }).then(response => response.data),
     initialPageParam: 1,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.reduce((total, page) => total + page.data.length, 0)
