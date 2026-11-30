@@ -94,15 +94,7 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
       key: 'status',
       header: t('col.status'),
       className: 'w-[17%] whitespace-nowrap',
-      // Nhãn dài (EN) bị cắt kèm title thay vì tràn sang cột Thời gian
-      render: alert => {
-        const label = t(`status.${alert.status}`);
-        return (
-          <Badge title={label} className={`max-w-full ${STATUS_BADGE_CLASS[alert.status]}`}>
-            <span className="truncate">{label}</span>
-          </Badge>
-        );
-      },
+      render: alert => <Badge className={STATUS_BADGE_CLASS[alert.status]}>{t(`status.${alert.status}`)}</Badge>,
     },
     {
       key: 'createdAt',
