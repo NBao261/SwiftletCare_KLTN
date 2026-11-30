@@ -17,7 +17,7 @@ import { presignedGetUrl, putObject, removeObject } from '@/config/minio.config'
 import { AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/utils/appError.util'
 import {
   activeHouseTechnicianIds, activeTechnicianOnDuty, assertFarmAccess, assertHouseAccess, assertNodeHouseAccess, listAccessibleFarmIds,
-  listAssignedHouseIds,
+  excludeDeletedPlaces, listAssignedHouseIds,
 } from '@/utils/farmAccess.util'
 import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
@@ -387,9 +387,14 @@ export async function listWorkOrders(user: CurrentUser, query: ListWorkOrdersQue
     const farmIds = await listAccessibleFarmIds(user)
     if (query.farmId && !farmIds.some(id => String(id) === query.farmId)) throw ForbiddenError('Không có quyền trên farm này')
     filter.farm_id = query.farmId ?? { $in: farmIds }
+    // Phiếu của nhà, Zone đã xoá (đã huỷ khi xoá) không còn mở được nên không hiện
+    const live = await excludeDeletedPlaces(farmIds)
+    if (live) filter.$and = [live]
   }
   // Nhà không được giao: 403 như các route theo nhà khác, không phải danh sách rỗng
-  if (query.houseId) filter.$and = [{ house_id: (await assertHouseAccess(query.houseId, user)).house._id }]
+  if (query.houseId) {
+    filter.$and = [...((filter.$and as unknown[] | undefined) ?? []), { house_id: (await assertHouseAccess(query.houseId, user)).house._id }]
+  }
   if (query.nodeId) {
     // Nhà của thiết bị không được giao: 403; thiết bị không có: 404
     await assertNodeHouseAccess(query.nodeId, user)

@@ -342,6 +342,7 @@ export async function evaluateRecommendationRules(date = vnDate(new Date()), now
           await createInAppNotification(String(owner._id), {
             title: `Khuyến nghị mới cho nhà "${house.name}"`,
             body: `Luật "${rule.name}": ${describeCondition(rule)}. Mở mục Khuyến nghị để chấp nhận hoặc từ chối.`,
+            scope: { farm_id: rule.farm_id, house_id: house._id },
           })
         }
       } catch (err) {

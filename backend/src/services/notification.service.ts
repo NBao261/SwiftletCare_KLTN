@@ -3,6 +3,16 @@ import { CameraNode, SensorNode } from '@/models/device.model'
 import { Farm } from '@/models/farm.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { Notification, type NotificationRefKind } from '@/models/notification.model'
+import { Alert, type IAlert } from '@/models/alert.model'
+import { WorkOrder } from '@/models/workOrder.model'
+import { HouseHealthReport } from '@/models/houseHealthReport.model'
+import { HouseHealthDay } from '@/models/houseHealthDay.model'
+import { ParameterReview } from '@/models/parameterReview.model'
+import { CoefficientProposal } from '@/models/coefficientProposal.model'
+import { HarvestCycle } from '@/models/harvestCycle.model'
+import { AuditLog } from '@/models/auditLog.model'
+import { ConfigProfile } from '@/models/configProfile.model'
+import { RecommendationRule } from '@/models/recommendationRule.model'
 import { sendPushToUser } from '@/services/push.service'
 import { sendTelegram } from '@/services/telegram.service'
 import { emitNotificationNew } from '@/socket'
@@ -13,7 +23,6 @@ import logger from '@/utils/logger.util'
 import { channelEnabled } from '@/utils/notificationChannels.util'
 import { SEVERITY_LABEL } from '@/utils/displayLabel.util'
 import { alertTelegram, noticeTelegram, placeLine, type AlertPlace } from '@/utils/telegramMessage.util'
-import type { IAlert } from '@/models/alert.model'
 import type { CurrentUser, NotificationPreferences } from '@/types'
 
 // Mỗi kênh ngoài ứng dụng (Telegram, push) tự bỏ qua khi chưa cấu hình
@@ -176,6 +185,8 @@ export interface UserNotification {
   title: string
   body: string
   ref?: { kind: NotificationRefKind; id: string }
+  // Thông báo không có ref vẫn gắn nơi nó nói tới, để xoá theo khi farm, nhà hay Zone bị xoá
+  scope?: { farm_id?: unknown; house_id?: unknown; zone_id?: unknown }
 }
 
 export interface NotifyUserOptions {
@@ -229,18 +240,90 @@ export interface NotificationDto {
 
 // Lưu trước rồi mới phát socket: người offline vẫn thấy
 export async function createInAppNotification(userId: string, message: UserNotification): Promise<void> {
-  const doc = await Notification.create({ user_id: userId, title: message.title, body: message.body, ref: message.ref })
+  const doc = await Notification.create({ user_id: userId, title: message.title, body: message.body, ref: message.ref, ...message.scope })
   emitNotificationNew(userId, {
     _id: String(doc._id), title: doc.title, body: doc.body,
     ref: message.ref, read_at: null, created_at: doc.created_at,
   })
 }
 
+export interface DeletedPlace {
+  // Có khi xoá cả trang trại: thêm những gì chỉ gắn với trang trại (hồ sơ cấu hình, luật khuyến nghị…)
+  farmId?: unknown
+  houseIds: unknown[]
+  zoneIds: unknown[]
+}
+
+// Thông báo nói về nơi vừa xoá: mở ra không còn gì để xem, nên xoá khỏi hộp thông báo của mọi thành viên.
+// Tìm theo ref của từng loại, vì thông báo cũ chỉ lưu ref; thông báo không có ref thì theo farm_id/house_id/zone_id
+export async function purgeNotificationsOfPlace(place: DeletedPlace): Promise<number> {
+  const { farmId, houseIds, zoneIds } = place
+  const byFarm = farmId ? [{ farm_id: farmId }] : []
+  const byHouse = houseIds.length ? [{ house_id: { $in: houseIds } }] : []
+  const byZone = zoneIds.length ? [{ zone_id: { $in: zoneIds } }] : []
+  type Filter = Record<string, unknown>
+
+  // Chỉ xét những id mà thông báo thật sự trỏ tới (thông báo sống 90 ngày), không kéo hết lịch sử cảnh báo, phiếu…
+  // của cả trang trại vào một $in
+  const refsByKind = new Map<NotificationRefKind, Promise<unknown[]>>()
+  const refsOf = (kind: NotificationRefKind): Promise<unknown[]> => {
+    // exec(): một Query của Mongoose chỉ chạy được một lần, Promise thì chờ lại được
+    if (!refsByKind.has(kind)) refsByKind.set(kind, Notification.distinct('ref.id', { 'ref.kind': kind }).exec())
+    return refsByKind.get(kind)!
+  }
+  // Id được trỏ tới thuộc nơi đã xoá; mỗi model chỉ lọc theo trường nó thật sự có
+  const owned = async (kind: NotificationRefKind, parts: Filter[], run: (filter: Filter) => PromiseLike<unknown[]>) => {
+    if (parts.length === 0) return []
+    const referenced = await refsOf(kind)
+    return referenced.length ? run({ _id: { $in: referenced }, $or: parts }) : []
+  }
+
+  const owners = await Promise.all([
+    owned('alert', [...byFarm, ...byHouse, ...byZone], filter => Alert.find(filter).distinct('_id')),
+    owned('work_order', [...byFarm, ...byHouse, ...byZone], filter => WorkOrder.find(filter).distinct('_id')),
+    owned('health_report', [...byFarm, ...byHouse, ...byZone], filter => HouseHealthReport.find(filter).distinct('_id')),
+    owned('health_day', [...byFarm, ...byHouse], filter => HouseHealthDay.find(filter).distinct('_id')),
+    owned('parameter_review', [...byFarm, ...byHouse, ...byZone], filter => ParameterReview.find(filter).distinct('_id')),
+    owned('coefficient_proposal', [...byFarm, ...byZone], filter => CoefficientProposal.find(filter).distinct('_id')),
+    owned('harvest_cycle', [...byFarm, ...byHouse, ...byZone], filter => HarvestCycle.find(filter).distinct('_id')),
+    owned('device_action', byZone, filter => SensorNode.find(filter).distinct('_id')),
+    owned('device_action', byHouse, filter => CameraNode.find(filter).distinct('_id')),
+    owned('config_profile', byFarm, filter => ConfigProfile.find(filter).distinct('_id')),
+    owned('recommendation_rule', byFarm, filter => RecommendationRule.find(filter).distinct('_id')),
+  ])
+  const refIds = [...owners.flat(), ...houseIds, ...await ownedDecisions(place, await refsOf('expert_decision'))] // weather_rules trỏ tới nhà
+
+  const conditions = [...(refIds.length ? [{ 'ref.id': { $in: refIds } }] : []), ...byFarm, ...byHouse, ...byZone]
+  if (conditions.length === 0) return 0
+  const { deletedCount } = await Notification.deleteMany({ $or: conditions })
+  return deletedCount
+}
+
+// Quyết định của chuyên gia trỏ tới dòng nhật ký: thuộc trang trại, hoặc nói về nhà, Zone, hay cảnh báo, mục duyệt ở đó
+async function ownedDecisions(place: DeletedPlace, referenced: unknown[]): Promise<unknown[]> {
+  if (referenced.length === 0) return []
+  const { farmId, houseIds, zoneIds } = place
+  const audits = await AuditLog.find({ _id: { $in: referenced } }).select('farm_id target_id').lean()
+  const targetIds = audits.map(audit => audit.target_id).filter(Boolean)
+  const parts = [...(houseIds.length ? [{ house_id: { $in: houseIds } }] : []), ...(zoneIds.length ? [{ zone_id: { $in: zoneIds } }] : [])]
+  const [alertTargets, reviewTargets] = parts.length && targetIds.length
+    ? await Promise.all([
+      Alert.find({ _id: { $in: targetIds }, $or: parts }).distinct('_id'),
+      ParameterReview.find({ _id: { $in: targetIds }, $or: parts }).distinct('_id'),
+    ])
+    : [[], []]
+  const inPlace = new Set([...houseIds, ...zoneIds, ...alertTargets, ...reviewTargets].map(String))
+  return audits
+    .filter(audit => (farmId && String(audit.farm_id) === String(farmId)) || (audit.target_id && inPlace.has(String(audit.target_id))))
+    .map(audit => audit._id)
+}
+
 export async function listNotifications(user: CurrentUser, query: { page?: number; limit?: number; unread?: boolean }) {
   const { page, skip, limit } = paginate(query.page, query.limit)
   const filter = { user_id: user._id, ...(query.unread && { read_at: null }) }
   const [records, total, unreadCount] = await Promise.all([
-    Notification.find(filter).sort({ created_at: -1 }).skip(skip).limit(limit).select('-user_id').lean(),
+    // farm_id, house_id, zone_id chỉ để dọn khi xoá nơi đó, không trả cho client
+    Notification.find(filter).sort({ created_at: -1 }).skip(skip).limit(limit).select('-user_id -farm_id -house_id -zone_id').lean(),
     Notification.countDocuments(filter),
     Notification.countDocuments({ user_id: user._id, read_at: null }),
   ])
@@ -253,9 +336,9 @@ export async function markNotificationRead(id: string, user: CurrentUser) {
     { _id: id, user_id: user._id, read_at: null },
     { read_at: new Date() },
     { new: true },
-  ).select('-user_id').lean()
+  ).select('-user_id -farm_id -house_id -zone_id').lean()
     // Giữ thời điểm đọc đầu tiên
-    ?? await Notification.findOne({ _id: id, user_id: user._id }).select('-user_id').lean()
+    ?? await Notification.findOne({ _id: id, user_id: user._id }).select('-user_id -farm_id -house_id -zone_id').lean()
   if (!doc) throw NotFoundError('Không tìm thấy thông báo')
   return doc
 }

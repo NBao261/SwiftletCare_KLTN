@@ -184,6 +184,7 @@ export async function addComment(id: string, user: CurrentUser, text: string) {
   const owners = await findRecipients(String(plan.farm_id))
   await Promise.all(owners.map(o => notifyUser(String(o._id), {
     title: `Chuyên gia góp ý kế hoạch ${EQUIPMENT_LABEL[plan.equipment]}`, body: text.trim(),
+    scope: { farm_id: plan.farm_id, house_id: plan.house_id },
   })))
   return plan
 }
@@ -260,6 +261,7 @@ async function escalateOverdue(now: Date): Promise<number> {
     await Promise.all(owners.map(o => notifyUser(String(o._id), {
       title: `Quá hạn bảo trì: ${EQUIPMENT_LABEL[plan.equipment]}`,
       body: `Đã quá ${MAINTENANCE_GRACE_DAYS} ngày từ lúc đến hạn mà chưa ghi bảo trì.`,
+      scope: { farm_id: plan.farm_id, house_id: plan.house_id },
     })))
     notified++
   }
@@ -288,6 +290,7 @@ async function remindDuePlans(now: Date): Promise<number> {
         const owners = await findRecipients(String(plan.farm_id))
         await Promise.all(owners.map(o => notifyUser(String(o._id), {
           title: `Nhắc bảo trì: ${EQUIPMENT_LABEL[plan.equipment]}`, body: `Đã đến hạn ${days} ngày mà chưa ghi bảo trì và chưa có phiếu công việc nào đang mở.`,
+          scope: { farm_id: plan.farm_id, house_id: plan.house_id },
         })))
         reminded++
       }

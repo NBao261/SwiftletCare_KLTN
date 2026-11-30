@@ -1826,6 +1826,15 @@ ensureCollection("notifications", {
       },
       "required": ["kind", "id"]
     },
+    "farm_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "house_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "zone_id": {
+      "bsonType": ["objectId", "null"]
+    },
     "read_at": {
       "bsonType": ["date", "null"]
     },

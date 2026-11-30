@@ -10,6 +10,10 @@ export interface INotification extends Document {
   title: string
   body: string
   ref?: { kind: NotificationRefKind; id: Types.ObjectId }
+  // Nơi thông báo nói tới, cho thông báo không có ref: xoá farm, nhà, Zone thì xoá theo các trường này
+  farm_id?: Types.ObjectId
+  house_id?: Types.ObjectId
+  zone_id?: Types.ObjectId
   read_at?: Date
   created_at: Date
 }
@@ -29,6 +33,9 @@ const notificationSchema = new Schema<INotification>(
         _id: false,
       },
     },
+    farm_id:    { type: Schema.Types.ObjectId, ref: 'Farm' },
+    house_id:   { type: Schema.Types.ObjectId, ref: 'House' },
+    zone_id:    { type: Schema.Types.ObjectId, ref: 'Zone' },
     read_at:    { type: Date },
     created_at: { type: Date, default: Date.now },
   },
