@@ -439,12 +439,13 @@ export async function recordHeartbeat(payload: HeartbeatPayload): Promise<void> 
 
 // Payload không đáng tin: chỉ nhận đúng kiểu, chuỗi có giới hạn. uptime đổi thành booted_at
 function applyDiagnostics(node: ISensorNode, payload: HeartbeatPayload): void {
-  const { uptime, freeHeap, resetReason, ip, actuatorBaseline } = payload as unknown as Record<string, unknown>
+  const { uptime, freeHeap, resetReason, ip, actuatorBaseline, speakerReady } = payload as unknown as Record<string, unknown>
   const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
   if (isCount(uptime)) node.booted_at = new Date(Date.now() - uptime)
   if (isCount(freeHeap)) node.free_heap = freeHeap
   if (typeof resetReason === 'string' && resetReason.length <= 32) node.reset_reason = resetReason
   if (typeof ip === 'string' && ip.length <= 45) node.ip = ip
+  if (typeof speakerReady === 'boolean') node.speaker_ready = speakerReady
   // chỉ nhận số dương
   if (actuatorBaseline && typeof actuatorBaseline === 'object') {
     const { misting, ventilation } = actuatorBaseline as Record<string, unknown>

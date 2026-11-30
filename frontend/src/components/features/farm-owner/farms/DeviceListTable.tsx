@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { CaretRightIcon, CpuIcon, VideoCameraIcon } from '@phosphor-icons/react'
-import { type DataTableColumn } from '@/components/ui'
+import { ActionsMenu, type DataTableColumn } from '@/components/ui'
 import FixedRowsTable from '@/components/ui/FixedRowsTable'
 import TableEmptyState from '@/components/common/TableEmptyState'
 import SimulatedBadge from '@/components/common/SimulatedBadge'
@@ -15,10 +15,12 @@ interface DeviceListTableProps {
   // Có thì thêm cột "Zone" (tab Thiết bị của cả nhà); trang zone không cần
   zoneNameById?: Map<string, string>
   onSelect: (device: DeviceRow) => void
+  // Có thì mỗi hàng có menu "Gỡ thiết bị": xoá Zone, nhà hay trang trại phải gỡ thiết bị trước
+  onRemove?: (device: DeviceRow) => void
 }
 
 // Bảng thiết bị (sensor + camera) của 1 zone hoặc 1 nhà: bấm "Chi tiết" mở drawer bên phải
-export default function DeviceListTable({ devices, zoneNameById, onSelect }: DeviceListTableProps) {
+export default function DeviceListTable({ devices, zoneNameById, onSelect, onRemove }: DeviceListTableProps) {
   const { t, ago } = useTranslation(farmDict)
 
   const columns = useMemo<DataTableColumn<DeviceRow>[]>(() => {
@@ -58,12 +60,22 @@ export default function DeviceListTable({ devices, zoneNameById, onSelect }: Dev
       { key: 'fw', header: t('device.col.version'), className: 'w-[9%] whitespace-nowrap', render: device => <span title={device.firmware} className="block max-w-[9rem] truncate text-charcoal">{device.firmware ? (/^\d/.test(device.firmware) ? `v${device.firmware}` : device.firmware) : NO_VALUE}</span> },
       { key: 'hb', header: t('device.col.lastSeen'), className: 'w-[12%] whitespace-nowrap', render: device => <span className="text-warmGray">{ago(device.lastHeartbeat)}</span> },
       {
-        key: 'actions', header: '', align: 'right', className: 'w-[4%]',
-        render: () => <CaretRightIcon size={16} weight="bold" aria-hidden className="ml-auto text-warmGray" />,
+        key: 'actions', header: '', align: 'right', className: onRemove ? 'w-[8%]' : 'w-[4%]',
+        render: device => (
+          <div className="flex items-center justify-end gap-1">
+            {onRemove && (
+              // Menu vẽ qua portal nhưng sự kiện vẫn lan theo cây React: chặn để không mở luôn ngăn chi tiết
+              <div onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+                <ActionsMenu items={[{ label: t('device.remove'), onClick: () => onRemove(device), danger: true }]} />
+              </div>
+            )}
+            <CaretRightIcon size={16} weight="bold" aria-hidden className="text-warmGray" />
+          </div>
+        ),
       },
     )
     return cols
-  }, [t, ago, zoneNameById])
+  }, [t, ago, zoneNameById, onRemove])
 
   return <FixedRowsTable columns={columns} rows={devices} getRowKey={device => device.id} onRowClick={onSelect} emptyNotice={t(zoneNameById ? 'house.noDevice' : 'device.empty')} emptyContent={<TableEmptyState title={t(zoneNameById ? 'house.noDevice' : 'device.empty')} />} rowHeight={64} pageSize={5} />
 }

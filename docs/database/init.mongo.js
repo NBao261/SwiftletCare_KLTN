@@ -2417,6 +2417,9 @@ ensureCollection("sensornodes", {
         }
       }
     },
+    "speaker_ready": {
+      "bsonType": ["bool", "null"]
+    },
     "_id": {
       "bsonType": ["objectId", "null"]
     }

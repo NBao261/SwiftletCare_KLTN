@@ -35,6 +35,10 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.2 (heartbeat báo module loa ru, FARM-FR-006) — chưa thử trên board.** Đã làm 30/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 108/108. Heartbeat thêm `speakerReady` = `AudioManager::isReady()` (DFPlayer và thẻ nhớ đã trả lời lúc khởi động hoặc khi cắm thẻ sau); backend lưu `speaker_ready`, màn kiểm tra thiết bị ghi "Chưa thấy module loa" thay cho "Không có lỗi". Còn phải thử trên board:
+> - không cắm DFPlayer: heartbeat có `"speakerReady":false`, bấm "Kiểm tra thiết bị" thì dòng Loa ru là "Chưa thấy module loa" (1 lỗi);
+> - cắm DFPlayer có thẻ nhớ rồi khởi động lại: `"speakerReady":true`, dòng Loa ru về "Đang tắt"/"Đang phát".
+>
 > **2.4.1 (chạy trên board rev B2, G-13) — chưa thử trên board.** Board rev B2 dùng MAX3485 (U3) thay module RS485 V2 tự đổi chiều: GPIO4 lên cao trước mỗi lần hỏi Modbus và xuống thấp sau `Serial2.flush()` (`SensorManager`, cả tool `modbus_scan`); relay K4 dời sang GPIO23. Bo dev cũ không nối GPIO4 nên vẫn chạy như 2.4.0. Nguồn board đã đo đạt (TP1 12 V, TP2/TP3 5 V). Còn phải thử trên board rev B2:
 > - log `[Sensors]` đọc đủ 5 cảm biến (ID 1–5, 4800 bps); nếu không đọc được cảm biến nào, chạy `pio run -e modbus_scan -t upload` để quét ID và baudrate;
 > - relay K1–K4 đóng đúng kênh khi bật tay từ web (K4 chỉ đổi mức GPIO23, chưa có chức năng);

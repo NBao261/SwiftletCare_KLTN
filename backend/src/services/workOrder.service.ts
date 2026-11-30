@@ -749,6 +749,11 @@ async function telemetryStaysRecovered(nodeId: unknown, from: Date, isBad: Recor
   return latest.timestamp.getTime() - recoveredFrom.getTime() >= RECOVERY_VERIFY_MS
 }
 
+// Mọi cảm biến RS485 đã có số đo liền RECOVERY_VERIFY_MS kể từ `from`: dùng cho phiếu công việc và tự đóng cảnh báo
+export function sensorReadingsRecovered(nodeId: unknown, from: Date): Promise<boolean> {
+  return telemetryStaysRecovered(nodeId, from, { $or: RS485_FIELDS.map(field => ({ [field]: { $exists: false } })) })
+}
+
 async function verificationOf(
   wo: IWorkOrder, alert: VerifiedAlert, now: Date,
 ): Promise<'RECOVERED' | 'RECURRED' | 'UNVERIFIABLE' | null> {
@@ -774,8 +779,7 @@ async function verificationOf(
     case 'SENSOR_FAULT':
     case 'RS485_BUS_FAILURE': {
       if (!alert.node_id) return null
-      const missing = { $or: RS485_FIELDS.map(field => ({ [field]: { $exists: false } })) }
-      return await telemetryStaysRecovered(alert.node_id, doneAt, missing) ? 'RECOVERED' : null
+      return await sensorReadingsRecovered(alert.node_id, doneAt) ? 'RECOVERED' : null
     }
     default:
       return null
