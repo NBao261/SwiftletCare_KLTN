@@ -22,11 +22,13 @@ import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useFarmHarvests } from '@/hooks/harvest/useFarmHarvests'
+import { useHarvestCycle } from '@/hooks/harvest/useHarvestCycle'
 import { useHarvestCycles } from '@/hooks/harvest/useHarvestCycles'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
+import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useAuthStore } from '@/stores/authStore'
 import { canEditHarvestRun, groupHarvestRuns, type HarvestRun } from '@/utils/harvest.utils'
 import { canPerform } from '@/utils/permission.utils'
@@ -51,24 +53,32 @@ export default function HarvestsScreen() {
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
   // source=analytics: mở từ tab Sản lượng của Phân tích, nên không có nút sang thống kê (‹ là về đó)
-  const params = useLocalSearchParams<{ houseId?: string; source?: string }>()
+  // cycleId: mở từ lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia, nhà lấy theo chu kỳ
+  const params = useLocalSearchParams<{ houseId?: string; source?: string; cycleId?: string }>()
+  const linkedCycle = useHarvestCycle(params.houseId ? undefined : params.cycleId)
   const allHouses = useAllHouses()
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const { lastHouseId, rememberHouse } = useRememberFarmChoice()
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   const [openSheet, setOpenSheet] = useState<OpenSheet | null>(null)
   // Lần thu đang xem ở chế độ chỉ xem (người không sửa được lần thu đó)
   const [viewedRun, setViewedRun] = useState<HarvestRun | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const toast = useToastMessage()
-  // Nhà: chọn trên màn → tham số route → nhà đầu tiên
+  // Nhà: chọn trên màn → tham số route (hoặc nhà của chu kỳ được nhắc) → nhà chọn lần cuối → nhà đầu tiên
   const house =
-    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId)) ?? allHouses.houses[0] ?? null
+    allHouses.houses.find(
+      item => item._id === (pickedHouseId ?? params.houseId ?? linkedCycle.data?.house_id ?? (params.cycleId ? undefined : lastHouseId)),
+    ) ??
+    allHouses.houses[0] ??
+    null
   const zonesQuery = useHouseZones(house?._id ?? '')
   const harvestsQuery = useFarmHarvests(house?.farm_id ?? '')
   const cyclesQuery = useHarvestCycles(house?._id ?? '')
   // Chủ trại trên farm có chuyên gia nhắc chuyên gia kết luận mùa đã đóng (BR-22 nhóm C)
   const hasExpert = useFarmHasExpert(house?.farm_id ?? '')
   const canRemindExpert = canPerform(user, 'remindExpert', { farmHasExpert: hasExpert })
+  const canWriteConclusion = canPerform(user, 'writeConclusion')
   const zones = zonesQuery.data ?? []
   const runs = groupHarvestRuns(
     harvestsQuery.data?.data ?? [],
@@ -157,6 +167,7 @@ export default function HarvestsScreen() {
         zoneName={zoneNameById.get(cycle.zone_id) ?? '_'}
         hasDivider={index < cycles.length - 1}
         canRemindExpert={canRemindExpert}
+        canWriteConclusion={canWriteConclusion}
       />
     ))
   }
@@ -240,6 +251,8 @@ export default function HarvestsScreen() {
         onSelect={id => {
           setPickedHouseId(id)
           setHouseSheetOpen(false)
+          const picked = allHouses.houses.find(item => item._id === id)
+          if (picked) rememberHouse(picked)
         }}
         onClose={() => setHouseSheetOpen(false)}
       />

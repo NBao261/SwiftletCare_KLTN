@@ -1,12 +1,20 @@
+import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { StatRow } from '@/components/analytics/StatRow'
 import { MaintenanceStateLabel } from '@/components/maintenance/MaintenanceStateLabel'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
+import { FormMessage } from '@/components/ui/form-message'
+import { TextField } from '@/components/ui/text-field'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
+import { useCommentMaintenancePlan } from '@/hooks/maintenance/useCommentMaintenancePlan'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
+import { getSettingsErrorMessage } from '@/utils/apiError.utils'
+import { formatDateTime } from '@/utils/date.utils'
+import { canPerform } from '@/utils/permission.utils'
 import type { MaintenancePlan } from '@/types'
 import { formatMaintenanceInterval, getMaintenanceEquipmentLabel } from '@/utils/label.utils'
 import { describePlanProgress, formatMaintenanceDate } from '@/utils/maintenance.utils'
@@ -14,6 +22,8 @@ import { t } from '@/utils/i18n.utils'
 
 // Cao tối đa phần nội dung để sheet không che hết màn
 const BODY_MAX_HEIGHT = 520
+// Góp ý tối đa 1000 ký tự (api-spec POST /maintenance/plans/{id}/comments)
+const COMMENT_MAX_LENGTH = 1000
 
 interface MaintenancePlanSheetProps {
   plan: MaintenancePlan
@@ -24,9 +34,14 @@ interface MaintenancePlanSheetProps {
 
 // Chi tiết một kế hoạch bảo trì (OPS-FR-005…008), chỉ đọc: chu kỳ, tiến độ, lần làm gần nhất, nguồn chu kỳ, checklist mẫu, lịch sử
 // ghi bảo trì / hiệu chuẩn (mỗi Work Order phòng ngừa được duyệt là một lần) và Work Order phòng ngừa đang mở. Sửa kế hoạch và duyệt
-// Work Order phòng ngừa là việc của chủ trại trên web
+// Work Order phòng ngừa là việc của chủ trại trên web. Chuyên gia góp ý chu kỳ hoặc checklist ngay trong sheet (chủ trại được báo)
 export function MaintenancePlanSheet({ plan, houseName, usage, onClose }: MaintenancePlanSheetProps) {
   const palette = usePalette()
+  const canComment = canPerform(useAuthStore(state => state.user), 'commentMaintenancePlan')
+  const addComment = useCommentMaintenancePlan()
+  // Góp ý hiện trong sheet: lấy từ kế hoạch đang mở, gửi xong thì lấy bản backend trả về
+  const [comments, setComments] = useState(plan.comments ?? [])
+  const [draft, setDraft] = useState('')
   const records = [...(plan.records ?? [])].sort((first, second) => Date.parse(second.at) - Date.parse(first.at))
 
   const openWorkOrder = (workOrderId: string) => {
@@ -119,6 +134,60 @@ export function MaintenancePlanSheet({ plan, houseName, usage, onClose }: Mainte
             ))
           )}
         </View>
+        {(comments.length > 0 || canComment) && (
+          <View style={styles.section}>
+            <Text variant="body" weight="semiBold">
+              {t('Góp ý của chuyên gia')}
+            </Text>
+            {comments.length === 0 ? (
+              <Text variant="small" color={palette.textSecondary}>
+                {t('Chưa có góp ý nào')}
+              </Text>
+            ) : (
+              comments.map((comment, index) => (
+                <View key={`${comment.at}-${index}`} style={styles.record}>
+                  <Text variant="small" color={palette.textSecondary}>
+                    {formatDateTime(comment.at)}
+                  </Text>
+                  <Text variant="small">{comment.text}</Text>
+                </View>
+              ))
+            )}
+            {canComment && (
+              <>
+                <TextField
+                  isOnSurface
+                  label={t('Góp ý chu kỳ hoặc checklist')}
+                  showsTitle
+                  value={draft}
+                  onChangeText={setDraft}
+                  multiline
+                  maxLength={COMMENT_MAX_LENGTH}
+                  editable={!addComment.isPending}
+                />
+                <FormMessage message={addComment.error ? getSettingsErrorMessage(addComment.error) : null} />
+                <Button
+                  label={t('Gửi góp ý')}
+                  variant="outline"
+                  size="md"
+                  disabled={draft.trim() === ''}
+                  loading={addComment.isPending}
+                  onPress={() =>
+                    addComment.mutate(
+                      { planId: plan._id, text: draft.trim() },
+                      {
+                        onSuccess: updated => {
+                          setComments(updated.comments ?? [])
+                          setDraft('')
+                        },
+                      },
+                    )
+                  }
+                />
+              </>
+            )}
+          </View>
+        )}
         <Text variant="small" color={palette.textSecondary}>
           {t('Chủ trại duyệt phiếu công việc phòng ngừa là một lần ghi bảo trì: bộ đếm về 0 và hạn kế tiếp được tính. Sửa kế hoạch trên web.')}
         </Text>

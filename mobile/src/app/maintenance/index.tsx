@@ -115,6 +115,7 @@ export default function MaintenanceScreen() {
         }
       >
         <ChoiceChips
+          isFullBleed
           options={[
             { id: 'due', label: t('Cần bảo trì') },
             { id: 'all', label: t('Tất cả kế hoạch') },
