@@ -26,6 +26,11 @@ export interface AlertDetails {
   direction?: 'above' | 'below'
   started_at?: string
   reset_reason?: string
+  // ACTUATOR_FAULT: tải nào, kiểu lỗi, dòng đo được và dòng bình thường (A)
+  load?: 'misting' | 'ventilation'
+  fault?: 'NO_CURRENT_WHILE_ON' | 'CURRENT_WHILE_OFF'
+  current_a?: number
+  normal_current_a?: number
 }
 
 export interface Alert {

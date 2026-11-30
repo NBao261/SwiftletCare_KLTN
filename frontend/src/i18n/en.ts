@@ -559,6 +559,11 @@ const en: Record<string, string> = {
   '{{metric}} {{value}} · vượt ngưỡng trên {{limit}}': '{{metric}} {{value}} · above the {{limit}} limit',
   '{{metric}} {{value}} · dưới ngưỡng {{limit}}': '{{metric}} {{value}} · below the {{limit}} limit',
   'liên tục từ {{time}}': 'continuously since {{time}}',
+  '{{load}} đang tắt nhưng vẫn có dòng {{current}}': '{{load}} is off but still draws {{current}}',
+  '{{load}} đang bật nhưng dòng chỉ {{current}}': '{{load}} is on but draws only {{current}}',
+  '{{load}} đang bật nhưng dòng chỉ {{current}}, bình thường {{normal}}': '{{load}} is on but draws only {{current}}, normally {{normal}}',
+  'Bơm phun sương': 'Misting pump',
+  'Quạt': 'Fan',
   'Lý do khởi động lại: {{reason}}': 'Restart reason: {{reason}}',
   // Kho thiết bị
   'Thiết bị đã nhập và nhãn QR': 'Devices in stock and their QR labels',

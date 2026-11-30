@@ -39,6 +39,8 @@ export interface SensorNode {
   config_pushed_at?: string
   // giờ chạy + số lần đóng cắt thật của bơm/quạt (tính từ telemetry)
   relay_usage?: { misting?: RelayUsage; ventilation?: RelayUsage; counted_until?: string }
+  // dòng bình thường của bơm, quạt mà bộ điều khiển đã học (A, firmware từ 2.3.1)
+  actuator_baseline?: { misting_a?: number; ventilation_a?: number }
   // Quá 15 phút kể từ lúc đăng ký mà chưa có heartbeat đầu tiên
   activation_overdue_at?: string
   decommissioned_at?: string; decommission_reason?: string

@@ -56,6 +56,12 @@ export const READING_FIELD: Partial<Record<ComponentKind, keyof TelemetryRecord>
 // còn cảnh báo bus thì tính lỗi
 const RS485_KINDS = new Set<ComponentKind>(['temperature', 'humidity', 'light', 'nh3', 'co2', 'sound']);
 
+// Trường dòng điện trong telemetry của bơm và quạt (shunt của board rev B2)
+export const CURRENT_FIELD: Record<'misting' | 'ventilation', 'pump_current_a' | 'fan_current_a'> = {
+  misting: 'pump_current_a',
+  ventilation: 'fan_current_a',
+};
+
 // Trạng thái tính là lỗi khi đếm (cam trên màn)
 export const FAULT_STATUSES = new Set<ComponentStatus>(['fault', 'missing', 'offline']);
 
@@ -77,6 +83,8 @@ function openAlertTypesByNode(alerts: Alert[]): Map<string, Set<string>> {
     if (!alert.node_id || alert.status === 'RESOLVED' || alert.status === 'DISMISSED') continue;
     const set = types.get(alert.node_id) ?? new Set<string>();
     set.add(alert.type);
+    // Bơm, quạt chạy sai theo dòng đo: tính lỗi riêng cho đúng tải
+    if (alert.type === 'ACTUATOR_FAULT' && alert.details?.load) set.add(`ACTUATOR_FAULT:${alert.details.load}`);
     types.set(alert.node_id, set);
   }
   return types;
@@ -101,11 +109,16 @@ function componentStatus(kind: ComponentKind, node: DeviceItem, check: DeviceChe
     if (detail?.speaker_ready === false) return { ...item, status: 'missing' };
     return { ...item, status: relays?.speaker && detail?.audio?.playing ? 'on' : 'off' };
   }
-  if (kind === 'misting') {
-    if (alertTypes.has('MISTING_INEFFECTIVE')) return { ...item, status: 'fault' };
-    return { ...item, status: relays?.misting ? 'on' : 'off' };
+  if (kind === 'misting' || kind === 'ventilation') {
+    // Dòng đo mới nhất (A); số đã cũ thì không hiện để khỏi hiểu nhầm là đang chạy
+    const reading = check.readings.get(node.id);
+    const current = reading?.[CURRENT_FIELD[kind]];
+    const isFresh = reading !== undefined && check.checkedAt - new Date(reading.timestamp).getTime() <= READING_FRESH_MS;
+    const measured = typeof current === 'number' && isFresh ? { value: current, readingAt: reading.timestamp } : {};
+    const isFault = alertTypes.has(`ACTUATOR_FAULT:${kind}`) || (kind === 'misting' && alertTypes.has('MISTING_INEFFECTIVE'));
+    if (isFault) return { ...item, ...measured, status: 'fault' };
+    return { ...item, ...measured, status: relays?.[kind] ? 'on' : 'off' };
   }
-  if (kind === 'ventilation') return { ...item, status: relays?.ventilation ? 'on' : 'off' };
 
   const reading = check.readings.get(node.id);
   const field = READING_FIELD[kind];
