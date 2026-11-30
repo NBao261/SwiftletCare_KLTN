@@ -323,6 +323,8 @@ export async function onOtaTimedOut(nodeId: Types.ObjectId, version: string, run
     title: paused.modifiedCount === 1 ? `Đợt cập nhật firmware ${version} đã tạm dừng` : 'Cập nhật firmware không thành công',
     body: `${deviceId} vẫn chạy ${runningVersion} sau 30 phút, có thể đã quay về bản cũ.` +
       (paused.modifiedCount === 1 ? ' Các máy còn lại chưa được gửi. Kiểm tra rồi tiếp tục hoặc huỷ đợt.' : ''),
+    // Nói về một bộ điều khiển: bấm vào mở trang Thiết bị, xoá Zone hay nhà của nó thì thông báo được dọn theo
+    ref: { kind: 'device_action', id: String(nodeId) },
   })
   return true
 }

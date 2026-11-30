@@ -439,12 +439,13 @@ export async function recordHeartbeat(payload: HeartbeatPayload): Promise<void> 
 
 // Payload không đáng tin: chỉ nhận đúng kiểu, chuỗi có giới hạn. uptime đổi thành booted_at
 function applyDiagnostics(node: ISensorNode, payload: HeartbeatPayload): void {
-  const { uptime, freeHeap, resetReason, ip, actuatorBaseline } = payload as unknown as Record<string, unknown>
+  const { uptime, freeHeap, resetReason, ip, actuatorBaseline, speakerReady } = payload as unknown as Record<string, unknown>
   const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
   if (isCount(uptime)) node.booted_at = new Date(Date.now() - uptime)
   if (isCount(freeHeap)) node.free_heap = freeHeap
   if (typeof resetReason === 'string' && resetReason.length <= 32) node.reset_reason = resetReason
   if (typeof ip === 'string' && ip.length <= 45) node.ip = ip
+  if (typeof speakerReady === 'boolean') node.speaker_ready = speakerReady
   // chỉ nhận số dương
   if (actuatorBaseline && typeof actuatorBaseline === 'object') {
     const { misting, ventilation } = actuatorBaseline as Record<string, unknown>
@@ -824,6 +825,7 @@ export async function markOtaTimeouts(): Promise<number> {
       void notifyUser(requester, {
         title: 'Cập nhật firmware không thành công',
         body: `Thiết bị ${node.device_id} vẫn chạy ${node.firmware_version} sau 30 phút (mục tiêu ${pending.version}). Có thể thiết bị đã quay về bản cũ, kiểm tra nhật ký thiết bị.`,
+        scope: { zone_id: node.zone_id },
       })
     }
   }
@@ -1032,6 +1034,7 @@ export async function markOverdueActivations(): Promise<number> {
       void notifyUser(String(node.registered_by), {
         title: 'Thiết bị kích hoạt quá hạn',
         body: `Thiết bị ${node.device_id} chưa kết nối sau 15 phút. Kiểm tra lại chế độ phát Wi-Fi của thiết bị và Wi-Fi của trang trại tại nhà yến.`,
+        scope: { zone_id: node.zone_id },
       })
     }
   }

@@ -35,6 +35,7 @@ import {
 } from '@/utils/detectionTuning.util'
 import { assertValidFuzzyTuning, FUZZY_TUNING_KEYS, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
 import { publishZoneConfig } from '@/services/deviceConfig.service'
+import { purgeNotificationsOfPlace } from '@/services/notification.service'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError } from '@/utils/appError.util'
 import { HOUSE_STAGE_LABEL, ROLE_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
 import { createInAppNotification } from '@/services/notification.service'
@@ -169,6 +170,8 @@ export async function softDeleteFarm(farm: IFarm, user: CurrentUser): Promise<vo
   // Từng nhà như xoá nhà: kế hoạch bảo trì, khuyến nghị, phiếu, cảnh báo, rồi nhà và Zone
   const houses = await House.find({ farm_id: farm._id })
   for (const house of houses) await softDeleteHouseCascade(house, user, 'Trang trại đã bị xoá')
+  // Phần chỉ gắn với trang trại: cảnh báo cấp trang trại, hồ sơ cấu hình, luật khuyến nghị, quyết định của chuyên gia
+  await purgeNotificationsOfPlace({ farmId: farm._id, houseIds: [], zoneIds: [] })
   farm.is_deleted = true
   await farm.save()
   // Cảnh báo cấp trang trại còn lại: để thì job gửi lại cho farm không ai mở được
@@ -662,10 +665,12 @@ async function softDeleteHouseCascade(house: IHouse, user: CurrentUser, reason: 
   // Mốc chờ của khuyến nghị kế tiếp
   await Recommendation.updateMany({ house_id: house._id, status: 'OPEN' }, { $set: { status: 'EXPIRED', expired_at: new Date() } })
   const closed = await closeOpenWorkOf(user, { houseId: house._id, zoneIds }, reason)
+  // Sau khi huỷ phiếu (bước đó cũng gửi thông báo), trước khi đánh dấu xoá
+  const notifications = await purgeNotificationsOfPlace({ houseIds: [house._id], zoneIds })
   await Zone.updateMany({ _id: { $in: zoneIds } }, { $set: softDeleteFields(user) })
   Object.assign(house, softDeleteFields(user))
   await house.save()
-  return { zones: zoneIds.length, ...closed }
+  return { zones: zoneIds.length, ...closed, notifications }
 }
 
 export async function deleteZone(zoneId: string, user: CurrentUser): Promise<void> {
@@ -674,8 +679,9 @@ export async function deleteZone(zoneId: string, user: CurrentUser): Promise<voi
   const { farm } = await findOwnedHouse(String(zone.house_id), user)
   await assertNoDeviceInService({ zoneIds: [zone._id] })
   const closed = await closeOpenWorkOf(user, { zoneIds: [zone._id] }, 'Zone đã bị xoá')
+  const notifications = await purgeNotificationsOfPlace({ houseIds: [], zoneIds: [zone._id] })
   await Zone.updateOne({ _id: zone._id }, { $set: softDeleteFields(user) })
-  await logAction(user._id, 'ZONE_DELETED', 'zone', String(zone._id), { name: zone.name, ...closed }, { farmId: String(farm._id) })
+  await logAction(user._id, 'ZONE_DELETED', 'zone', String(zone._id), { name: zone.name, ...closed, notifications }, { farmId: String(farm._id) })
 }
 
 export async function getZone(zoneId: string, user: CurrentUser): Promise<IZone> {

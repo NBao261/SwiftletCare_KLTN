@@ -179,6 +179,7 @@ export async function notifyZonesDifferingFromDefaults(changedKeys: ThresholdKey
     const message = {
       title: `Ngưỡng mặc định đã đổi: ${lines.length} Zone của ${farm.name} khác mặc định mới`,
       body: `${lines.join('; ')}. Ngưỡng các Zone giữ nguyên; đặt lại hoặc sửa nếu cần.`,
+      scope: { farm_id: farm._id },
     }
     await Promise.all(recipients.map(id => createInAppNotification(id, message)))
   }))

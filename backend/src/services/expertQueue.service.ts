@@ -12,7 +12,7 @@ import { vnDate } from '@/services/birdCount.service'
 import { listDisagreements } from '@/services/healthDay.service'
 import { GROUP_LABEL } from '@/services/parameterReview.service'
 import { addDays } from '@/utils/countingSchedule.util'
-import { assertFarmAccess } from '@/utils/farmAccess.util'
+import { assertFarmAccess, excludeDeletedPlaces } from '@/utils/farmAccess.util'
 import type { CurrentUser } from '@/types'
 
 // Mỗi nhóm chỉ trả vài việc đầu, phần còn lại mở ở trang của nhóm đó
@@ -57,13 +57,15 @@ export async function getExpertQueue(user: CurrentUser, farmId: string, now = ne
     houseName.get(String(houseId ?? zoneHouse.get(String(zoneId)) ?? '')) ?? null
   const limit = QUEUE_ITEMS_PER_GROUP
 
-  const alertFilter = { farm_id, type: { $in: INFERRED_ALERT_TYPES }, expert_verdict: { $exists: false } }
-  const reviewFilter = { farm_id, status: 'PENDING_REVIEW' }
-  const proposalFilter = { farm_id, status: 'PROPOSED' }
-  const reportFilter = { farm_id, expert_conclusion: null }
+  // Việc của nhà, Zone đã xoá không còn mở được nên không chờ chuyên gia nữa
+  const live = (await excludeDeletedPlaces([farm_id])) ?? {}
+  const alertFilter = { farm_id, type: { $in: INFERRED_ALERT_TYPES }, expert_verdict: { $exists: false }, ...live }
+  const reviewFilter = { farm_id, status: 'PENDING_REVIEW', ...live }
+  const proposalFilter = { farm_id, status: 'PROPOSED', ...live }
+  const reportFilter = { farm_id, expert_conclusion: null, ...live }
   const profileFilter = { farm_id, status: 'DRAFT' }
   const ruleFilter = { farm_id, pending_approval: true }
-  const cycleFilter = { farm_id, status: 'CLOSED', conclusion: null }
+  const cycleFilter = { farm_id, status: 'CLOSED', conclusion: null, ...live }
   const today = vnDate(now)
 
   const [

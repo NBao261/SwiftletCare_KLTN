@@ -20,6 +20,8 @@ export interface SensorNode {
   config_sync?: 'PENDING' | 'APPLIED' | 'MISMATCH' | 'UNKNOWN'
   // chẩn đoán từ heartbeat; reset_reason, ip chỉ có từ firmware 1.4.0
   booted_at?: string; free_heap?: number; reset_reason?: string; ip?: string
+  // module loa ru trả lời được (firmware ≥ 2.4.2); thiếu = firmware cũ, chưa biết
+  speaker_ready?: boolean
   relay_states: RelayStates
   override_expiry?: string
   speaker_schedule: { enabled: boolean; windows: Array<{ start: string; end: string }> }
