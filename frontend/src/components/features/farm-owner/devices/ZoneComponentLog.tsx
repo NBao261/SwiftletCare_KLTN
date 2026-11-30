@@ -228,8 +228,13 @@ function ComponentParams({ kind, item, thresholds }: { kind: ComponentKind; item
   if (kind === 'misting' || kind === 'ventilation') {
     const usage = detail?.relay_usage?.[kind];
     const isManual = detail?.control_mode === 'MANUAL';
+    const normal = detail?.actuator_baseline?.[kind === 'misting' ? 'misting_a' : 'ventilation_a'];
+    const amps = (value: number | undefined) => (value === undefined ? NO_VALUE : `${num(value, 2)} A`);
     params = [
       { label: t('param.relay'), value: onOff(detail?.relay_states?.[kind]) },
+      // Dòng qua tải đo bằng shunt: board không có mạch đo hoặc chưa học thì "_"
+      { label: t('param.current'), value: amps(item.value), isAlert: item.currentFault === true && item.value !== undefined },
+      { label: t('param.normalCurrent'), value: amps(normal) },
       { label: t('param.mode'), value: detail ? t(isManual ? 'param.manual' : 'param.auto') : NO_VALUE },
       { label: t('param.manualUntil'), value: isManual && detail?.override_expiry ? dateTime(detail.override_expiry) : NO_VALUE },
       { label: t('param.onHours'), value: usage ? t('param.hoursValue', { n: num(usage.on_hours, 1) }) : NO_VALUE },

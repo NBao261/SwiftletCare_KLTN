@@ -23,7 +23,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
     SENSOR_ANOMALY:      'Cảm biến bất thường',
     FORECAST_BREACH:     'Sắp vượt ngưỡng',
     MAINTENANCE_DUE:     'Đến hạn bảo trì bơm/quạt',
-    ACTUATOR_FAULT:      'Bơm, quạt hoặc loa không chạy',
+    ACTUATOR_FAULT:      'Bơm hoặc quạt không chạy đúng',
     CONFIG_MISMATCH:     'Thiết bị chưa nhận cấu hình mới',
   },
   en: {
@@ -40,7 +40,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
     SENSOR_ANOMALY:      'Sensor anomaly',
     FORECAST_BREACH:     'About to breach threshold',
     MAINTENANCE_DUE:     'Pump/fan service due',
-    ACTUATOR_FAULT:      'Pump, fan or speaker not running',
+    ACTUATOR_FAULT:      'Pump or fan not running correctly',
     CONFIG_MISMATCH:     'New configuration not applied',
   },
 };

@@ -16,12 +16,29 @@ const METRIC_LABEL: Record<string, string> = {
 const formatMeasure = (value: number, unit: string): string =>
   formatSensor(value, unit, Number.isInteger(value) ? 0 : 1)
 
-// Dòng chi tiết cảnh báo: vượt ngưỡng hoặc lý do khởi động lại; không có chi tiết thì không hiện
+// Tải mà bộ điều khiển đo dòng (shunt của board rev B2)
+const LOAD_LABEL: Record<string, string> = { misting: 'Bơm phun sương', ventilation: 'Quạt' }
+
+// Dòng đo của bơm, quạt khi chúng không chạy theo relay; thiếu số thì không hiện
+function actuatorText(alert: Alert): string | undefined {
+  const details = alert.details
+  if (alert.type !== 'ACTUATOR_FAULT' || !details?.load || typeof details.current_a !== 'number') return undefined
+  const load = t(LOAD_LABEL[details.load] ?? details.load)
+  const current = formatSensor(details.current_a, 'A', 2)
+  if (details.fault === 'CURRENT_WHILE_OFF') return t('{{load}} đang tắt nhưng vẫn có dòng {{current}}', { load, current })
+  if (typeof details.normal_current_a !== 'number') return t('{{load}} đang bật nhưng dòng chỉ {{current}}', { load, current })
+  return t('{{load}} đang bật nhưng dòng chỉ {{current}}, bình thường {{normal}}', {
+    load, current, normal: formatSensor(details.normal_current_a, 'A', 2),
+  })
+}
+
+// Dòng chi tiết cảnh báo: vượt ngưỡng, dòng điện của bơm hay quạt, hoặc lý do khởi động lại; không có chi tiết thì không hiện
 export default function AlertDetailsLine({ alert }: { alert: Alert }) {
   const breach = alertBreach(alert)
   const resetReason = alert.details?.reset_reason
+  const actuator = actuatorText(alert)
 
-  if (!breach && !resetReason) return null
+  if (!breach && !resetReason && !actuator) return null
 
   return (
     <p className="text-sm text-charcoal">
@@ -39,6 +56,7 @@ export default function AlertDetailsLine({ alert }: { alert: Alert }) {
           )}
         </>
       )}
+      {actuator && <span className="font-semibold">{actuator}</span>}
       {resetReason && <span className="font-semibold">{t('Lý do khởi động lại: {{reason}}', { reason: resetReason })}</span>}
     </p>
   )
