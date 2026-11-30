@@ -1,15 +1,21 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
-import { Redirect, useLocalSearchParams } from 'expo-router'
+import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { BellSlashIcon, ChecksIcon, GearSixIcon, TrashIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { NotificationInboxList } from '@/components/notification/NotificationInboxList'
 import { BellAlertList } from '@/components/notification/BellAlertList'
-import { Button } from '@/components/ui/button'
+import { ActionMenuSheet, type MenuAction } from '@/components/farm/ActionMenuSheet'
+import { IconButton } from '@/components/ui/icon-button'
+import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useBellCounts } from '@/hooks/notification/useBellCounts'
+import { useDeleteReadNotifications } from '@/hooks/notification/useDeleteReadNotifications'
 import { useMarkAllNotificationsRead } from '@/hooks/notification/useMarkAllNotificationsRead'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
+import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
@@ -28,6 +34,54 @@ export default function NotificationsScreen() {
   const user = useAuthStore(state => state.user)
   const counts = useBellCounts()
   const markAllRead = useMarkAllNotificationsRead()
+  const deleteRead = useDeleteReadNotifications()
+  // Mục Cảnh báo: chưa xác nhận (chủ trại, kỹ thuật viên) hoặc chờ kết luận (chuyên gia)
+  const hasAlertSection = canPerform(user, 'acknowledgeAlert') || canPerform(user, 'viewExpertQueue')
+  const shownSection: BellSection = hasAlertSection ? section : 'notifications'
+  const [isMenuOpen, setMenuOpen] = useState(false)
+  const toast = useToastMessage()
+  const insets = useSafeAreaInsets()
+
+  // Bảng thao tác của nút bánh răng: cài đặt kênh (chỉ ai chọn kênh được — chuyên gia không có, M-10), đọc hết, xoá đã đọc
+  const menuActions: MenuAction[] = [
+    ...(canPerform(user, 'editNotificationSettings')
+      ? [{ icon: BellSlashIcon, label: t('Cài đặt thông báo'), caption: t('Kênh nhận theo mức độ, giờ im lặng'), onPress: () => router.push('/notification-settings') }]
+      : []),
+    {
+      icon: ChecksIcon,
+      label: t('Đánh dấu đã đọc tất cả'),
+      caption:
+        counts.notificationCount > 0
+          ? t('{count} thông báo chưa đọc', { count: counts.notificationCount })
+          : t('Không còn thông báo chưa đọc'),
+      onPress: () => {
+        if (counts.notificationCount === 0) return
+        markAllRead.mutate(undefined, {
+          onSuccess: () => toast.show(t('Đã đánh dấu đọc tất cả')),
+          onError: () => toast.show(t('Chưa đánh dấu được, thử lại')),
+        })
+      },
+    },
+    // Xoá mọi thông báo đã đọc (DELETE /notifications/read); thông báo chưa đọc giữ nguyên. Hỏi lại trước vì không hoàn tác được
+    {
+      icon: TrashIcon,
+      label: t('Xoá thông báo đã đọc'),
+      caption: t('Thông báo chưa đọc vẫn giữ'),
+      onPress: () =>
+        NativeAlert.alert(t('Xoá mọi thông báo đã đọc?'), t('Không khôi phục lại được.'), [
+          { text: t('Huỷ'), style: 'cancel' },
+          {
+            text: t('Xoá'),
+            style: 'destructive',
+            onPress: () =>
+              deleteRead.mutate(undefined, {
+                onSuccess: deleted => toast.show(t('Đã xoá {count} thông báo', { count: deleted })),
+                onError: () => toast.show(t('Chưa xoá được, thử lại')),
+              }),
+          },
+        ]),
+    },
+  ]
 
   if (!canPerform(user, 'viewBell')) return <Redirect href="/(tabs)/home" />
 
@@ -36,35 +90,31 @@ export default function NotificationsScreen() {
       <AppHeader
         title={t('Thông báo')}
         onBack={goBack}
-        right={
-          section === 'notifications' && counts.notificationCount > 0 ? (
-            <Button
-              variant="link"
-              size="sm"
-              label={t('Đọc hết')}
-              onPress={() => markAllRead.mutate()}
-              loading={markAllRead.isPending}
-            />
-          ) : undefined
-        }
+        right={<IconButton icon={GearSixIcon} label={t('Tuỳ chọn thông báo')} onPress={() => setMenuOpen(true)} />}
       />
-      <View style={styles.sections}>
-        <ChoiceChips
-          options={[
-            { id: 'notifications', label: t('Thông báo ({count})', { count: counts.notificationCount }) },
-            { id: 'alerts', label: t('Cảnh báo ({count})', { count: counts.alertCount }) },
-          ]}
-          selectedId={section}
-          onSelect={setSection}
-          accessibilityLabel={t('Mục của chuông')}
-        />
-      </View>
-      {section === 'notifications' ? <NotificationInboxList /> : <BellAlertList />}
+      {hasAlertSection && (
+        <View style={styles.sections}>
+          <ChoiceChips
+            isFullBleed
+            options={[
+              { id: 'notifications', label: t('Thông báo ({count})', { count: counts.notificationCount }) },
+              { id: 'alerts', label: t('Cảnh báo ({count})', { count: counts.alertCount }) },
+            ]}
+            selectedId={section}
+            onSelect={setSection}
+            accessibilityLabel={t('Mục của chuông')}
+          />
+        </View>
+      )}
+      {shownSection === 'notifications' ? <NotificationInboxList /> : <BellAlertList />}
+      <ActionMenuSheet visible={isMenuOpen} title={t('Thông báo')} actions={menuActions} onClose={() => setMenuOpen(false)} />
+      {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  sections: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
+  // Cách thanh tiêu đề một khoảng để hàng chip không dính sát tiêu đề
+  sections: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: Spacing.sm },
 })

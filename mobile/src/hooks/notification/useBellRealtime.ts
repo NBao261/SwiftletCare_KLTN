@@ -10,6 +10,7 @@ import {
   createRecentIdSet,
   createTrailingRunner,
   findNotificationInPages,
+  isAlertNotification,
   NOTIFICATION_LIST_KEY,
   NOTIFICATION_UNREAD_KEY,
   type NotificationPages,
@@ -39,6 +40,12 @@ export function useBellRealtime() {
       () => void queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
       ALERT_REFRESH_DELAY_MS,
     )
+    // Việc chờ chuyên gia không có sự kiện riêng: thông báo mới (thay đổi chờ duyệt, gợi ý, đề xuất, lời nhắc) và cảnh báo mới đều
+    // có thể thêm việc; chỉ màn đang dùng hàng việc mới tải lại
+    const expertQueueRefresh = createTrailingRunner(
+      () => void queryClient.invalidateQueries({ queryKey: ['expert-activity'] }),
+      ALERT_REFRESH_DELAY_MS,
+    )
 
     const handleNotification = (notification: InAppNotification) => {
       if (recentNotificationIds.has(notification._id)) return
@@ -49,13 +56,15 @@ export function useBellRealtime() {
         queryClient.setQueryData<NotificationPages>(NOTIFICATION_LIST_KEY, current =>
           prependNotification(current, notification),
         )
-        if (!notification.read_at) {
+        // Thông báo về cảnh báo nằm ở mục Cảnh báo, không tính vào số của mục Thông báo
+        if (!notification.read_at && !isAlertNotification(notification)) {
           queryClient.setQueryData<number>(NOTIFICATION_UNREAD_KEY, count => (count === undefined ? count : count + 1))
         }
         void invalidateNotificationQueries(queryClient, { keepUnreadCount: true })
       }
       if (affectsAlerts(notification)) alertRefresh.schedule()
       if (affectsWorkOrders(notification)) workOrderRefresh.schedule()
+      expertQueueRefresh.schedule()
     }
 
     const handleAlert = (alert: SocketAlertNew) => {
@@ -64,6 +73,7 @@ export function useBellRealtime() {
       queryClient.setQueryData<number>(ALERT_BADGE_KEY, count => (count === undefined ? count : count + 1))
       alertRefresh.schedule()
       workOrderRefresh.schedule()
+      expertQueueRefresh.schedule()
     }
 
     const handleReconnect = () => {
@@ -72,6 +82,7 @@ export function useBellRealtime() {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       alertRefresh.schedule()
       workOrderRefresh.schedule()
+      expertQueueRefresh.schedule()
     }
 
     const unsubscribes = [
@@ -82,6 +93,7 @@ export function useBellRealtime() {
     return () => {
       alertRefresh.cancel()
       workOrderRefresh.cancel()
+      expertQueueRefresh.cancel()
       unsubscribes.forEach(unsubscribe => unsubscribe())
     }
   }, [queryClient])

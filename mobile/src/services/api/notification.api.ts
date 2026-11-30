@@ -11,4 +11,11 @@ export const notificationApi = {
     apiClient.put<ApiResponse<InAppNotification>>(ENDPOINTS.NOTIFICATION_READ(notificationId)),
 
   markAllRead: () => apiClient.put(ENDPOINTS.NOTIFICATIONS_READ_ALL),
+
+  // Xoá các thông báo đã chọn (1–100 id); backend chỉ xoá cái đã đọc, id chưa đọc bị bỏ qua
+  deleteRead: (ids: string[]) =>
+    apiClient.delete<ApiResponse<{ deleted: number }>>(ENDPOINTS.NOTIFICATIONS, { data: { ids } }),
+
+  // Xoá mọi thông báo đã đọc
+  deleteAllRead: () => apiClient.delete<ApiResponse<{ deleted: number }>>(ENDPOINTS.NOTIFICATIONS_READ),
 }

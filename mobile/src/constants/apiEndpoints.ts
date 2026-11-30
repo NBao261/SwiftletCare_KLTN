@@ -32,6 +32,7 @@ export const ENDPOINTS = {
   // Sửa (PUT) hoặc xoá mềm (DELETE) một nhà; Zone dùng ZONE_DETAIL (FARM-FR-002): chỉ Farm Owner
   HOUSE_DETAIL: (houseId: string) => `/farms/houses/${houseId}`,
   HOUSE_ZONES: (houseId: string) => `/farms/houses/${houseId}/zones`,
+  ZONE_DETAIL: (zoneId: string) => `/farms/zones/${zoneId}`,
   ZONE_THRESHOLDS: (zoneId: string) => `/farms/zones/${zoneId}/thresholds`,
   ZONE_THRESHOLDS_RESET: (zoneId: string) => `/farms/zones/${zoneId}/thresholds/reset`,
   ZONE_FUZZY_TUNING: (zoneId: string) => `/farms/zones/${zoneId}/fuzzy-tuning`,
@@ -48,6 +49,8 @@ export const ENDPOINTS = {
   // (BR-22). Lịch đếm (VISION-FR-019), mức chỉ số sức khỏe (BR-28): chuyên gia và Farm Owner
   HOUSE_WEATHER_RULES: (houseId: string) => `/farms/houses/${houseId}/weather-rules`,
   HOUSE_WEATHER_RULES_PROPOSAL: (houseId: string) => `/farms/houses/${houseId}/weather-rules/proposal`,
+  HOUSE_WEATHER_RULES_PROPOSAL_APPROVE: (houseId: string) => `/farms/houses/${houseId}/weather-rules/proposal/approve`,
+  HOUSE_WEATHER_RULES_PROPOSAL_REJECT: (houseId: string) => `/farms/houses/${houseId}/weather-rules/proposal/reject`,
   HOUSE_COUNTING_SCHEDULE: (houseId: string) => `/farms/houses/${houseId}/counting-schedule`,
   HOUSE_HEALTH_LEVELS: (houseId: string) => `/farms/houses/${houseId}/health-levels`,
 
@@ -103,6 +106,7 @@ export const ENDPOINTS = {
   // Bảo trì phòng ngừa (OPS-FR-005…008, G-22): kế hoạch, kế hoạch đến hạn hoặc quá hạn
   MAINTENANCE_PLANS: '/maintenance/plans',
   MAINTENANCE_DUE: '/maintenance/due',
+  MAINTENANCE_PLAN_COMMENTS: (planId: string) => `/maintenance/plans/${planId}/comments`,
 
   // Hoạt động chuyên gia (EXPERT-FR-009/010/011)
   EXPERT_ACTIVITY: '/expert-activity',
@@ -112,6 +116,9 @@ export const ENDPOINTS = {
   EXPERT_PROPOSALS: '/expert-activity/proposals',
   // Farm Owner nhắc chuyên gia việc chỉ chuyên gia làm, mỗi việc một lần (BR-22)
   EXPERT_REMINDERS: '/expert-activity/reminders',
+  EXPERT_QUEUE: '/expert-activity/queue',
+  // Tỷ lệ cảnh báo suy luận được xác nhận theo loại (EXPERT-FR-003)
+  ALERT_VERDICT_STATS: '/alerts/verdict-stats',
   EXPERT_PROPOSAL_APPROVE: (proposalId: string) => `/expert-activity/proposals/${proposalId}/approve`,
   EXPERT_PROPOSAL_REJECT: (proposalId: string) => `/expert-activity/proposals/${proposalId}/reject`,
 
@@ -131,6 +138,8 @@ export const ENDPOINTS = {
   NOTIFICATIONS: '/notifications',
   NOTIFICATION_READ: (notificationId: string) => `/notifications/${notificationId}/read`,
   NOTIFICATIONS_READ_ALL: '/notifications/read-all',
+  // DELETE: xoá mọi thông báo đã đọc của người gọi (DELETE /notifications với body { ids } xoá các thông báo đã chọn, chỉ cái đã đọc)
+  NOTIFICATIONS_READ: '/notifications/read',
   // FCM device token của máy (ALERT-FR-002, G-10): POST đăng ký, DELETE gỡ — theo api-spec của nhánh feat/g10-fcm-push,
   // chưa merge vào develop
   PUSH_TOKENS: '/notifications/push-tokens',
@@ -157,13 +166,12 @@ export const ENDPOINTS = {
   HARVEST_PHOTO: (harvestId: string) => `/harvests/${harvestId}/photo`,
   // Chu kỳ thu hoạch của zone (HARVEST-FR-007): đọc như lô thu hoạch
   HARVEST_CYCLES: '/harvests/cycles',
+  HARVEST_CYCLE_DETAIL: (cycleId: string) => `/harvests/cycles/${cycleId}`,
+  // Chuyên gia viết / sửa kết luận mùa đã đóng (EXPERT-FR-020)
+  HARVEST_CYCLE_CONCLUSION: (cycleId: string) => `/harvests/cycles/${cycleId}/conclusion`,
 
   // Khuyến nghị của nhà (EXPERT-FR-017, 018): Farm Owner chấp nhận hoặc từ chối kèm lý do
   RECOMMENDATIONS: '/recommendations',
   RECOMMENDATION_ACCEPT: (recommendationId: string) => `/recommendations/${recommendationId}/accept`,
   RECOMMENDATION_REJECT: (recommendationId: string) => `/recommendations/${recommendationId}/reject`,
-
-  // Nghiệp vụ Chuyên gia bổ sung (Domain Expert: EXPERT-FR-*)
-  ALERT_VERDICT_STATS: '/alerts/verdict-stats',
-  ZONE_DETAIL: (zoneId: string) => `/farms/zones/${zoneId}`,
 } as const
