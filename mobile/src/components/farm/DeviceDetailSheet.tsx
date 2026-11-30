@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
+import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
 import type { SelectedDevice } from '@/components/farm/DeviceSection'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
@@ -66,10 +67,13 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
   const [result, setResult] = useState<{ tone: 'error' | 'success'; message: string } | null>(null)
+  // Nhà yến đổi Wi-Fi: hướng dẫn cài lại ngay trong sheet
+  const [showWifiGuide, setShowWifiGuide] = useState(false)
   if (!selected) return null
 
   const controller = selected.kind === 'controller' ? selected.device : null
   const canRestart = controller !== null && canPerform(user, 'restartController')
+  const canReconfigureWifi = controller !== null && canPerform(user, 'reconfigureWifi')
 
   // Khởi động lại controller
   const handleRestart = () => {
@@ -96,6 +100,7 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
   // Đóng sheet thì bỏ kết quả của lần khởi động trước
   const handleClose = () => {
     setResult(null)
+    setShowWifiGuide(false)
     onClose()
   }
 
@@ -141,6 +146,17 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
             </Text>
           )}
           <FormMessage message={result?.message} tone={result?.tone} />
+        </View>
+      )}
+      {canReconfigureWifi && controller && (
+        <View style={styles.actions}>
+          <Button
+            label={showWifiGuide ? t('Ẩn hướng dẫn Wi-Fi') : t('Cài lại Wi-Fi')}
+            variant="outline"
+            size="md"
+            onPress={() => setShowWifiGuide(shown => !shown)}
+          />
+          {showWifiGuide && <DeviceWifiGuide deviceId={controller.device_id} afterWifiChange />}
         </View>
       )}
     </BottomSheet>

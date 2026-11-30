@@ -179,6 +179,12 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'restartController')).toBe(false)
   })
 
+  it('cài lại Wi-Fi của controller: chủ trại và kỹ thuật viên nhà được giao, chuyên gia không (FARM-FR-003b)', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'reconfigureWifi')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'reconfigureWifi')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'reconfigureWifi')).toBe(false)
+  })
+
   it('giai đoạn nhà: chủ trại và chuyên gia đổi, kỹ thuật viên chỉ xem (FARM-FR-014)', () => {
     expect(canPerform(buildUser('FARM_OWNER'), 'setHouseStage')).toBe(true)
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'setHouseStage')).toBe(true)

@@ -43,6 +43,7 @@ export type PermissionAction =
   | 'editAnyHarvest'
   | 'confirmHarvest'
   | 'restartController'
+  | 'reconfigureWifi'
   | 'setHouseStage'
   | 'viewHouseTechnicians'
   | 'createWorkOrder'
@@ -126,6 +127,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   confirmHarvest: ['FARM_OWNER'],
   // Khởi động lại controller từ xa (FARM-FR-013): chủ trại và kỹ thuật viên nhà được giao; chuyên gia không gửi lệnh
   restartController: ['FARM_OWNER', 'FARM_TECHNICIAN'],
+  // Cài lại Wi-Fi khi nhà yến đổi Wi-Fi (FARM-FR-003b): chủ trại và kỹ thuật viên nhà được giao, ngay tại nhà yến
+  reconfigureWifi: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Đặt giai đoạn nhà Đang dẫn dụ / Đã có chim (FARM-FR-014): chủ trại và chuyên gia; kỹ thuật viên chỉ xem
   setHouseStage: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Tên kỹ thuật viên phụ trách nhà (AUTH-FR-013): chủ trại thấy cả danh sách thành viên; giao, đổi người làm ở web
