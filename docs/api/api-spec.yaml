@@ -8809,6 +8809,7 @@ components:
             fault: { type: string, enum: [NO_CURRENT_WHILE_ON, CURRENT_WHILE_OFF], description: "ACTUATOR_FAULT — relay BẬT mà dòng dưới 50 % mức đã học (motor cháy, aptomat nhảy, đứt dây, công tắc của nhà bị tắt), hoặc relay TẮT mà dòng trên 20 % (relay dính, tải được bật bằng công tắc khác)" }
             normal_current_a: { type: number, description: "ACTUATOR_FAULT — dòng bình thường đã học của tải (A)" }
             current_a: { type: number, description: "ACTUATOR_FAULT — dòng đo lúc báo (A)" }
+            sensors: { type: array, items: { type: string, enum: [sound, co2, nh3, light, temperature, humidity] }, description: "SENSOR_FAULT, RS485_BUS_FAILURE — cảm biến không trả lời (firmware ≥ 2.4.6)" }
         status: { type: string, enum: [ACTIVE, ACKNOWLEDGED, DISMISSED, RESOLVED], description: "DISMISSED — cảnh báo suy luận bị bác bỏ, không còn hiệu lực (Report 3 §6.1, EXPERT-FR-003)" }
         previous_status: { type: string, enum: [ACTIVE, ACKNOWLEDGED], nullable: true, description: "Trạng thái trước khi bị bác bỏ; đổi kết luận sang CONFIRMED thì cảnh báo trở về trạng thái này" }
         created_at: { type: string, format: date-time }

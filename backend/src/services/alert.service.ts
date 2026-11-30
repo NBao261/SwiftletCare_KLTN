@@ -246,6 +246,7 @@ export async function ingestDeviceAlert(message: Record<string, unknown>): Promi
     }
     // Giá trị lạ thì bỏ
     if (type === 'ACTUATOR_FAULT') common.details = actuatorFaultDetails(message)
+    if (type === 'SENSOR_FAULT' || type === 'RS485_BUS_FAILURE') common.details = sensorFaultDetails(message)
     const zone = await Zone.findById(node.zone_id).select('farm_id name').lean()
     if (!zone) throw NotFoundError(`Thiết bị "${deviceId}" chưa gắn Zone hợp lệ`)
     return createAlert({
@@ -265,6 +266,16 @@ export async function ingestDeviceAlert(message: Record<string, unknown>): Promi
     ...common, farmId: String(house.farm_id), houseId: String(house._id), nodeId: String(camera._id),
     title: deviceAlertTitle(message, type as AlertType, house.name),
   })
+}
+
+// Cảm biến không trả lời (firmware từ 2.4.6), cùng khoá với các bộ phận ở màn Kiểm tra thiết bị
+export const ALERT_SENSOR_KEYS = ['sound', 'co2', 'nh3', 'light', 'temperature', 'humidity'] as const
+
+// Khoá lạ thì bỏ; firmware cũ không gửi thì không có chi tiết
+function sensorFaultDetails(message: Record<string, unknown>): Record<string, unknown> | undefined {
+  if (!Array.isArray(message.sensors)) return undefined
+  const sensors = ALERT_SENSOR_KEYS.filter(key => (message.sensors as unknown[]).includes(key))
+  return sensors.length > 0 ? { sensors } : undefined
 }
 
 // Trường thiếu hoặc sai kiểu thì bỏ, không từ chối: báo lỗi tải quan trọng hơn đủ chi tiết
