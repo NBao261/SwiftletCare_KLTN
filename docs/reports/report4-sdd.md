@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.45 (Review 2, final scope) |
+| Document version | 2.2.46 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -610,8 +610,8 @@ erDiagram
     object switch_counts "pump, fan since last service"
     object weather_offset "value, expires_at"
     bool simulated
-    object ota_pending "version, requested_at"
-    object ota_failed "version, failed_at"
+    object ota_pending "version, requested_at, sha256 or rollout_id"
+    object ota_failed "version, failed_at, url and sha256 or rollout_id (to send it again)"
   }
   CAMERA_NODE {
     ObjectId _id PK
@@ -1921,6 +1921,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.46 | 01/12/2026 | SENSOR_NODE `ota_pending`/`ota_failed` keep the source of the update so it can be sent again (`POST /devices/sensor-nodes/{id}/ota/retry`, Report 3 4.2.47, FARM-FR-013) |
 | 2.2.45 | 30/11/2026 | Section 7.2 `cmd` type `SET_WIFI` and heartbeat `wifiSsid`/`wifiChange`; SENSOR_NODE `wifi_ssid`, `wifi_change`; `loop()` applies a remote Wi-Fi change (firmware 2.4.4, Report 3 4.2.46, FARM-FR-003b) |
 | 2.2.44 | 30/11/2026 | `loop()`: the setup network retries the saved Wi-Fi and closes once the connection is back (firmware 2.4.3, Report 3 4.2.45, FARM-FR-003b) |
 | 2.2.43 | 30/11/2026 | INVITATION.house_ids: a Farm Technician invited from a house is assigned to it on acceptance (Report 3 4.2.44, AUTH-FR-013) |
