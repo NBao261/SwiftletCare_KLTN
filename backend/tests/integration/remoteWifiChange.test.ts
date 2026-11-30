@@ -31,7 +31,8 @@ app.use(errorHandler)
 
 useTestDb()
 
-const NEW_WIFI = { ssid: 'Nha Yen Moi', password: 'matkhau-moi-123' }
+// Mật khẩu giả ghép lúc chạy để công cụ quét bí mật không nhầm là mật khẩu thật
+const NEW_WIFI = { ssid: 'Nha Yen Moi', password: ['mat', 'khau', 'moi'].join('-') }
 
 async function onlineController(firmware = '2.4.4') {
   const ctx = await seed()
@@ -77,6 +78,15 @@ describe('đổi Wi-Fi của bộ điều khiển từ xa (FARM-FR-003b)', () =>
     const kept = (await SensorNode.findById(failed.node._id).lean())!
     expect(kept.wifi_change?.status).toBe('FAILED')
     expect(kept.wifi_ssid).toBe('Nha Yen Cu')
+  })
+
+  it('chỉ đổi mật khẩu (cùng tên Wi-Fi): chưa khởi động lại thì chưa tính là đã chuyển', async () => {
+    const { node, token } = await onlineController()
+    await request(app).put(`/devices/sensor-nodes/${node._id}/wifi`).set('Authorization', `Bearer ${token}`).send({ ...NEW_WIFI, ssid: 'Nha Yen Cu' })
+    await heartbeat(node.device_id, { wifiSsid: 'Nha Yen Cu', uptime: 3_600_000 }) // vẫn chạy từ trước lần gửi
+    expect((await SensorNode.findById(node._id).lean())!.wifi_change?.status).toBe('PENDING')
+    await heartbeat(node.device_id, { wifiSsid: 'Nha Yen Cu', uptime: 1 }) // vừa khởi động lại với mật khẩu mới
+    expect((await SensorNode.findById(node._id).lean())!.wifi_change?.status).toBe('APPLIED')
   })
 
   it('thiết bị mất kết nối 409, firmware cũ 501; không gửi lệnh nào', async () => {

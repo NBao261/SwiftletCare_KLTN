@@ -834,13 +834,15 @@ export async function markOtaTimeouts(): Promise<number> {
   return nodes.length
 }
 
-// Lần đổi Wi-Fi đang chờ: thiết bị đã khởi động lại trên Wi-Fi mới, hoặc báo thử thất bại và vẫn ở Wi-Fi cũ
+// Lần đổi Wi-Fi đang chờ: thiết bị đã khởi động lại trên Wi-Fi mới, hoặc báo thử thất bại và vẫn ở Wi-Fi cũ.
+// Chỉ đổi mật khẩu thì tên Wi-Fi không đổi: phải thấy thiết bị khởi động lại sau lần gửi mới tính là đã chuyển
 function settleWifiChange(node: ISensorNode, currentSsid: string | undefined, report: unknown): void {
   const change = node.wifi_change
   if (change?.status !== 'PENDING') return
   const failed = typeof report === 'object' && report !== null
     && (report as Record<string, unknown>).result === 'FAILED' && (report as Record<string, unknown>).ssid === change.ssid
-  if (currentSsid !== change.ssid && !failed) return
+  const restartedOnNewWifi = currentSsid === change.ssid && !!node.booted_at && node.booted_at > change.requested_at
+  if (!restartedOnNewWifi && !failed) return
   node.wifi_change = { ...change, status: failed ? 'FAILED' : 'APPLIED', finished_at: new Date() }
 }
 
