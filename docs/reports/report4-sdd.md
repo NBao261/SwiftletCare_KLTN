@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.46 (Review 2, final scope) |
+| Document version | 2.2.48 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -1071,7 +1071,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use) and `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) | 0 |
 | `heartbeat` | AI node → cloud | `deviceId`, model version, processed frames per second (0 while the camera gives no video), `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED`, `UNREACHABLE`, `NO_FRAMES`; D22), `defaultRings` (its default counting ring, shown on the web while no ring is drawn); sent by its own timer, so it goes out while the camera gives no frames | 0 |
 | `relay/status` | controller → cloud | `deviceId`, per relay: state, mode, expiry; `commandId` of the command that caused the change, if any | 1 |
-| `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`); kept in NVS until PUBACK | 1 |
+| `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`; `sensors`, the keys of the sensors that did not answer, for `SENSOR_FAULT` and `RS485_BUS_FAILURE` from firmware 2.4.6); kept in NVS until PUBACK | 1 |
 | `vision/bird-count` | AI node → cloud | Session counts every 30 s, or `kind: BUCKET` 5-minute counts | 1 |
 | `vision/alert` | AI node → cloud | `EDGE_AI_DEGRADED` with the frame rate | 1 |
 | `config` | cloud → device | Retained. Controller: thresholds, fuzzy and detection parameters, speaker settings, `config_version`. AI node: `counting_rings` (0–4, `[]` = its default ring), `config_version`, `session_windows` (morning and evening windows of the next 7 days of the house's counting schedule, VISION-FR-019), `camera_source_version` (version of the camera address entered on the web; the address itself is fetched over HTTPS, D22) | 1 |
@@ -1921,6 +1921,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.48 | 01/12/2026 | Section 7.2 `alert`: `sensors` names the sensors that did not answer (firmware 2.4.6, Report 3 4.2.49, THREAT-FR-013) |
 | 2.2.46 | 01/12/2026 | SENSOR_NODE `ota_pending`/`ota_failed` keep the source of the update so it can be sent again (`POST /devices/sensor-nodes/{id}/ota/retry`, Report 3 4.2.47, FARM-FR-013) |
 | 2.2.45 | 30/11/2026 | Section 7.2 `cmd` type `SET_WIFI` and heartbeat `wifiSsid`/`wifiChange`; SENSOR_NODE `wifi_ssid`, `wifi_change`; `loop()` applies a remote Wi-Fi change (firmware 2.4.4, Report 3 4.2.46, FARM-FR-003b) |
 | 2.2.44 | 30/11/2026 | `loop()`: the setup network retries the saved Wi-Fi and closes once the connection is back (firmware 2.4.3, Report 3 4.2.45, FARM-FR-003b) |
