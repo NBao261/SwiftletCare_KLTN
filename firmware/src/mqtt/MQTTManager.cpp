@@ -296,6 +296,7 @@ static void handleCommand(const char *payload) {
     if (filterCommand(cmd, CommandFilter::FRESH_IF_KNOWN) != CommandFilter::APPLY || wifiChangePending) break;
     strcpy(pendingWifiSsid, cmd.ssid);
     strcpy(pendingWifiPassword, cmd.password);
+    failedWifiSsid[0] = '\0'; // lần thử mới: thôi báo thất bại của lần trước (có thể cùng tên Wi-Fi)
     wifiChangePending = true;
     break;
   case RemoteCommand::OTA:
@@ -578,7 +579,7 @@ bool publishHeartbeat() {
   doc["appliedConfigVersion"] = Config::configVersion; // ENV-FR-027: backend so với phiên bản của Zone
   doc["speakerReady"] = AudioManager::isReady();       // THREAT-FR-006: module loa ru có trả lời không
   doc["wifiSsid"] = WiFi.SSID();                        // FARM-FR-003b: Wi-Fi đang dùng, xác nhận lần đổi từ xa
-  if (failedWifiSsid[0] != ' ') {
+  if (failedWifiSsid[0] != '\0') {
     doc["wifiChange"]["ssid"] = failedWifiSsid;
     doc["wifiChange"]["result"] = "FAILED";
   }
