@@ -16,3 +16,18 @@ export async function fetchAllPages<Item>(fetchPage: (page: number) => Promise<P
   )
   return [firstPage, ...otherPages].flatMap(page => page.items)
 }
+
+// Gộp các trang của một danh sách tải thêm theo trang, bỏ mục trùng _id (giữ lần xuất hiện đầu): có mục mới trong lúc đang xem thì
+// các mục cũ bị đẩy sang trang sau và xuất hiện ở cả hai trang — trùng _id làm React báo trùng key và đếm sai
+export function flattenUniquePages<Item extends { _id: string }>(pages: readonly { data: Item[] }[] | undefined): Item[] {
+  const seen = new Set<string>()
+  const items: Item[] = []
+  for (const page of pages ?? []) {
+    for (const item of page.data) {
+      if (seen.has(item._id)) continue
+      seen.add(item._id)
+      items.push(item)
+    }
+  }
+  return items
+}
