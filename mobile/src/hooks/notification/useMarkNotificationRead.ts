@@ -3,6 +3,7 @@ import { invalidateNotificationQueries } from '@/config/queryClient'
 import { notificationApi } from '@/services/api/notification.api'
 import {
   findNotificationInPages,
+  isAlertNotification,
   markReadInPages,
   NOTIFICATION_LIST_KEY,
   NOTIFICATION_UNREAD_KEY,
@@ -23,9 +24,12 @@ export function useMarkNotificationRead() {
       const notification = findNotificationInPages(previousPages, notificationId)
       if (notification && !notification.read_at) {
         queryClient.setQueryData(NOTIFICATION_LIST_KEY, markReadInPages(previousPages, notificationId, new Date().toISOString()))
-        queryClient.setQueryData<number>(NOTIFICATION_UNREAD_KEY, count =>
-          count === undefined ? count : Math.max(0, count - 1),
-        )
+        // Thông báo về cảnh báo không tính vào số của mục Thông báo
+        if (!isAlertNotification(notification)) {
+          queryClient.setQueryData<number>(NOTIFICATION_UNREAD_KEY, count =>
+            count === undefined ? count : Math.max(0, count - 1),
+          )
+        }
       }
       return { previousPages, previousUnread }
     },

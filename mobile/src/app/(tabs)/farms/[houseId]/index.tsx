@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
+import { useFarms } from '@/hooks/farm/useFarms'
 import { useHouseDetail } from '@/hooks/farm/useHouseDetail'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
@@ -83,6 +84,10 @@ export default function HouseDetailScreen() {
   }
   const detail = useHouseDetail(houseId, selectedZoneId)
   const { houses: farmHouses } = useOrderedHouses(detail.house?.farm_id ?? '')
+  // Thuộc từ 2 farm thì tên farm là dòng nhỏ phía trên tên nhà, như tiêu đề màn Phân tích
+  const farmsQuery = useFarms()
+  const farms = farmsQuery.data?.data ?? []
+  const farmName = farms.length > 1 ? farms.find(item => item._id === detail.house?.farm_id)?.name : undefined
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   const [relaySelection, setRelaySelection] = useState<RelaySelection | null>(null)
   // Chỉ giữ loại + id thiết bị đang mở; sheet tra lại thiết bị từ danh sách mới nhất mỗi lần vẽ nên trạng thái, cấu hình, heartbeat
@@ -186,6 +191,7 @@ export default function HouseDetailScreen() {
         leading={
           <HeaderPicker
             title={house.name}
+            caption={farmName}
             onPress={farmHouses.length > 1 ? () => setHouseSheetOpen(true) : undefined}
             accessibilityLabel={
               farmHouses.length > 1 ? t('{house}, bấm để đổi nhà', { house: house.name }) : house.name

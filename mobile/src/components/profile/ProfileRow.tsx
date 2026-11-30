@@ -63,8 +63,8 @@ export function ProfileRow({
             {caption}
           </Text>
         )}
-        {details?.map(line => (
-          <Text key={line} variant="small" color={mainColor}>
+        {details?.map((line, index) => (
+          <Text key={`${index}-${line}`} variant="small" color={mainColor}>
             {line}
           </Text>
         ))}

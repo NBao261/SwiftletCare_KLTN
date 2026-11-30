@@ -34,6 +34,8 @@ import CameraSourceModal from '@/components/features/farm-owner/devices/CameraSo
 import MoveControllerModal from '@/components/features/farm-owner/devices/MoveControllerModal';
 import ReplaceControllerModal from '@/components/features/farm-owner/devices/ReplaceControllerModal';
 import RemoveDeviceModal from '@/components/features/farm-owner/devices/RemoveDeviceModal';
+import WifiResetGuideModal from '@/components/features/farm-owner/devices/WifiResetGuideModal';
+import { WIFI_CHANGE_POLL_MS, isWaitingForWifiChange } from '@/components/features/farm-owner/devices/wifiChange';
 import { cn } from '@/lib/cn';
 import { NO_VALUE } from '@/constants/display';
 import type { House } from '@/types';
@@ -67,7 +69,10 @@ export default function FarmOwnerDeviceDetailPage(): JSX.Element {
   const [scheduleNodeId, setScheduleNodeId] = useState<string>();
   const [tracksNodeId, setTracksNodeId] = useState<string>();
   // Bản ghi node đầy đủ (lịch, âm lượng, bài đang chọn) từ cùng cache danh sách node
-  const { data: sensorNodes } = useSensorNodes();
+  // Đang chờ kết quả đổi Wi-Fi từ xa thì hỏi lại vài giây một lần
+  const { data: sensorNodes } = useSensorNodes(undefined, {
+    refetchInterval: query => (isWaitingForWifiChange(query.state.data, Date.now()) ? WIFI_CHANGE_POLL_MS : false),
+  });
   const sensorNodeById = useMemo(() => new Map((sensorNodes ?? []).map(node => [node._id, node])), [sensorNodes]);
   const scheduleNode = scheduleNodeId ? sensorNodeById.get(scheduleNodeId) : undefined;
   const tracksNode = tracksNodeId ? sensorNodeById.get(tracksNodeId) : undefined;
@@ -81,6 +86,8 @@ export default function FarmOwnerDeviceDetailPage(): JSX.Element {
   const [moveDevice, setMoveDevice] = useState<DeviceItem>();
   const [replaceDevice, setReplaceDevice] = useState<DeviceItem>();
   const [removeDevice, setRemoveDevice] = useState<DeviceItem>();
+  // Nhà yến đổi Wi-Fi: hướng dẫn cài lại qua mạng cài đặt của bộ điều khiển
+  const [wifiDevice, setWifiDevice] = useState<DeviceItem>();
   const [cameraSourceDevice, setCameraSourceDevice] = useState<DeviceItem>();
 
   function handleRestart(): void {
@@ -151,6 +158,7 @@ export default function FarmOwnerDeviceDetailPage(): JSX.Element {
             ...(canManageController(role, device) ? [
               { label: t('action.move'), onClick: () => setMoveDevice(device) },
               { label: t('action.replace'), onClick: () => setReplaceDevice(device) },
+              { label: t('action.wifiReset'), onClick: () => setWifiDevice(device) },
             ] : []),
             ...(canRemoveDevice(role) ? [{ label: t('action.remove'), onClick: () => setRemoveDevice(device), danger: true }] : []),
           ]}
@@ -245,6 +253,7 @@ export default function FarmOwnerDeviceDetailPage(): JSX.Element {
       {moveDevice && <MoveControllerModal device={moveDevice} onClose={() => setMoveDevice(undefined)} />}
       {replaceDevice && <ReplaceControllerModal device={replaceDevice} onClose={() => setReplaceDevice(undefined)} />}
       {removeDevice && <RemoveDeviceModal device={removeDevice} onClose={() => setRemoveDevice(undefined)} />}
+      {wifiDevice && <WifiResetGuideModal device={wifiDevice} node={sensorNodeById.get(wifiDevice.id)} onClose={() => setWifiDevice(undefined)} />}
       <CameraSourceModal camera={cameraSourceDevice} onClose={() => setCameraSourceDevice(undefined)} />
       <ConfirmModal
         open={restartDevice !== undefined}

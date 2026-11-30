@@ -68,10 +68,11 @@ export default function RootLayout() {
               <Stack.Screen name="farm/[farmId]" />
               <Stack.Screen name="zone/[zoneId]" />
               <Stack.Screen name="alert/[alertId]" />
-              <Stack.Screen name="expert/activity" />
               {/* Chuông: màn riêng ngoài các tab (không nằm trong tab Tài khoản), thanh tab ẩn khi mở */}
               <Stack.Screen name="notifications/index" />
               <Stack.Screen name="notifications/[notificationId]" />
+              {/* Cài đặt thông báo: mở từ ⚙ tab Cảnh báo, ⚙ chuông và tab Tài khoản */}
+              <Stack.Screen name="notification-settings/index" />
               {/* Đánh giá ngày (mở từ Trang chủ): ngày chờ chấm theo nhà, cảnh báo chờ phán quyết */}
               <Stack.Screen name="pending-tasks/index" />
               <Stack.Screen name="health/index" />

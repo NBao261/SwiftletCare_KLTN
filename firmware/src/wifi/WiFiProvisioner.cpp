@@ -1,6 +1,7 @@
 #include "WiFiProvisioner.h"
 #include "config/Config.h"
 #include "storage/StorageManager.h"
+#include "wifi/WifiRetry.h"
 #include <DNSServer.h>
 #include <WiFi.h>
 
@@ -8,6 +9,11 @@ namespace WiFiProvisioner {
 
 static DNSServer dnsServer;
 static bool portalActive = false;
+// Thử lại Wi-Fi đã lưu trong lúc phát mạng cài đặt (WifiRetry): router có thể chỉ tắt tạm
+static bool wifiWasDown = false;
+static bool attempting = false;
+static uint32_t attemptStartedAt = 0;
+static uint32_t lastAttemptAt = 0;
 static const byte DNS_PORT = 53;
 static const IPAddress AP_IP(192, 168, 4, 1);
 
@@ -82,6 +88,8 @@ se tu phat lai mang cau hinh nay de ban nhap lai.</p>
 
 void startCaptivePortal(AsyncWebServer &server) {
   portalActive = true;
+  wifiWasDown = WiFi.status() != WL_CONNECTED;
+  lastAttemptAt = millis();
 
   // Hàm này giờ có 2 điểm gọi (WiFiProvisioner.h): lúc WiFi chưa từng connect
   // được (tryConnect() thất bại — không có STA nào để giữ), và lúc WiFi vẫn
@@ -206,5 +214,36 @@ void handleDnsLoop() {
 }
 
 bool isPortalActive() { return portalActive; }
+
+void tickPortal(bool brokerConnected) {
+  if (!portalActive) return;
+  const uint32_t now = millis();
+  PortalState state{now, wifiWasDown, attempting, attemptStartedAt, lastAttemptAt,
+                    WiFi.status() == WL_CONNECTED, brokerConnected, WiFi.softAPgetStationNum()};
+  switch (nextPortalStep(state)) {
+  case PortalStep::Restart:
+    // Khởi động lại để tắt mạng cài đặt và bật lại OTA (server.reset() đã gỡ route /update)
+    Serial.println("[WiFi] Kết nối đã trở lại — khởi động lại về chế độ thường");
+    delay(200);
+    ESP.restart();
+    break;
+  case PortalStep::StartAttempt:
+    // AP_STA giữ mạng cài đặt trong lúc thử; không chặn loop(), lần sau mới xem kết quả
+    Serial.println("[WiFi] Thử lại Wi-Fi đã lưu: " + Config::wifiSsid);
+    attempting = true;
+    attemptStartedAt = lastAttemptAt = now;
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.begin(Config::wifiSsid.c_str(), Config::wifiPassword.c_str());
+    break;
+  case PortalStep::StopAttempt:
+    // Dừng dò kênh để điện thoại vào mạng cài đặt ổn định
+    attempting = false;
+    WiFi.disconnect();
+    WiFi.mode(WIFI_AP);
+    break;
+  case PortalStep::Wait:
+    break;
+  }
+}
 
 } // namespace WiFiProvisioner

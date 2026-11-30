@@ -47,6 +47,10 @@ export const deviceApi = {
   sendCommand: (id: string, input: NodeCommandInput) =>
     api.post<ApiResponse<SensorNode>>(`/devices/sensor-nodes/${id}/commands`, input),
 
+  // đổi Wi-Fi của bộ điều khiển đang kết nối; mật khẩu chỉ đi tới thiết bị, không được lưu
+  changeWifi: (id: string, input: { ssid: string; password: string }) =>
+    api.put<ApiResponse<SensorNode>>(`/devices/sensor-nodes/${id}/wifi`, input),
+
   // thiết bị gỡ trong 24 giờ còn khôi phục được (chỉ Farm Owner), và khôi phục kèm lý do bắt buộc
   listRemovedSensorNodes: () =>
     api.get<ApiResponse<RemovedDevice[]>>('/devices/sensor-nodes', { params: { removed: 'recent' } }),

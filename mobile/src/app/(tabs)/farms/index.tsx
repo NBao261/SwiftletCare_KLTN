@@ -3,12 +3,10 @@ import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } fro
 import { router, useLocalSearchParams } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { GearSixIcon } from 'phosphor-react-native'
+import { GearSixIcon, PlusIcon } from 'phosphor-react-native'
+import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BellButton } from '@/components/common/BellButton'
 import { FarmSummaryStrip } from '@/components/farm/FarmSummaryStrip'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
-import { FarmBannerCard } from '@/components/home/FarmBannerCard'
 import { HOUSE_CARD_HEIGHT, HouseStatusCard } from '@/components/home/HouseStatusCard'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
@@ -30,6 +28,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import { farmHasExpert } from '@/utils/farm.utils'
 import { canPerform } from '@/utils/permission.utils'
+import { HouseCheckBoard } from '@/components/farm/HouseCheckBoard'
 import { t } from '@/utils/i18n.utils'
 import { RETURN_TO_FARMS } from '@/utils/navigation.utils'
 
@@ -38,12 +37,17 @@ const SKELETON_CARD_COUNT = 3
 // Cập nhật thời gian "mất kết nối 14 phút", "còn 18 phút" trên thẻ mỗi 30 giây, như Trang chủ
 const CLOCK_INTERVAL_MS = 30 * 1000
 const SUMMARY_SKELETON_HEIGHT = 72
-// Giá trị "Tất cả trang trại" trong bảng chọn farm
-const ALL_FARMS = '__all__'
 
-/** Màn A – "Tất cả trang trại" (thẻ từng farm, chạm để vào) hoặc nhà yến của một farm (FARM-FR-002, FARM-FR-005,
- * ALERT-FR-007, VISION-FR-008/009). Thuộc từ 2 farm thì mặc định là tất cả, rồi mới vào nhà của từng farm */
+/** Màn A – nhà yến của một farm (FARM-FR-002, FARM-FR-005, ALERT-FR-007, VISION-FR-008/009). Thuộc từ 2 farm thì hàng chip
+ * tên farm ở đầu danh sách (cùng kiểu tab Trang trại của chuyên gia), chạm chip để xem nhà của farm đó ngay bên dưới */
 export default function FarmsScreen() {
+  const user = useAuthStore(state => state.user)
+  // Chuyên gia kiểm và chỉnh nhà yến, không quản lý farm: tab này là danh sách nhà để làm nhanh (HouseCheckBoard)
+  return canPerform(user, 'viewExpertQueue') ? <HouseCheckBoard /> : <FarmManagementScreen />
+}
+
+// Màn A của chủ trại và kỹ thuật viên
+function FarmManagementScreen() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
@@ -60,17 +64,14 @@ export default function FarmsScreen() {
   // Kỹ thuật viên chỉ thấy nhà được giao (AUTH-FR-013): danh sách trống là chưa được giao, không phải farm chưa có nhà
   const isAssignedHousesOnly = canPerform(user, 'limitedToAssignedHouses')
   const setCurrentFarm = useFarmPrefsStore(state => state.setCurrentFarm)
-  const setAllFarmsView = useFarmPrefsStore(state => state.setAllFarmsView)
   const togglePinnedHouse = useFarmPrefsStore(state => state.togglePinnedHouse)
+  // Farm truyền qua link (chip, Trang chủ) thắng; không thì farm đã nhớ, chưa có thì farm đầu tiên
   const farmQuery = useCurrentFarm(requestedFarmId)
-  // Farm truyền qua link thắng; không thì theo lựa chọn đã nhớ, chưa chọn lần nào thì tất cả (chỉ khi từ 2 farm)
-  const isAllFarms = farmQuery.hasMultipleFarms && !requestedFarmId && (prefs.isAllFarmsView ?? true)
-  const farm = isAllFarms ? null : farmQuery.farm
+  const farm = farmQuery.farm
   const farmId = farm?._id ?? ''
   const housesQuery = useFarmHouseCards(farmId, now)
   const summaryQuery = useFarmSummary(housesQuery.houses.map(house => house._id))
   const severityQuery = useActiveAlertCountsBySeverity(farmId)
-  const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
 
   useAutoOpenLastHouse({
@@ -80,33 +81,17 @@ export default function FarmsScreen() {
     isFarmRequested: Boolean(requestedFarmId) || returnBack !== undefined,
   })
 
-  // Farm đang xem thành farm mở mặc định cho lần sau; mở một farm qua link (thẻ farm, Trang chủ) là rời "Tất cả"
+  // Farm đang xem thành farm mở mặc định cho lần sau
   useEffect(() => {
     if (userId && farmId) setCurrentFarm(userId, farmId)
   }, [userId, farmId, setCurrentFarm])
-  useEffect(() => {
-    if (userId && requestedFarmId) setAllFarmsView(userId, false)
-  }, [userId, requestedFarmId, setAllFarmsView])
 
   const openHouse = (houseId: string) => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId } })
 
   const openFarmSettings = () => router.push({ pathname: '/(tabs)/farms/farm-settings', params: { farmId } })
-  const openFarmCreate = () => {
-    setFarmSheetOpen(false)
-    router.push('/(tabs)/farms/farm-create')
-  }
-
-  const handleSelectFarm = (selectedFarmId: string) => {
-    setFarmSheetOpen(false)
-    if (selectedFarmId === ALL_FARMS) {
-      if (userId) setAllFarmsView(userId, true)
-      router.setParams({ farmId: '' })
-      return
-    }
-    router.setParams({ farmId: selectedFarmId })
-  }
-  // Nút ‹ khi đang ở một farm (thuộc từ 2 farm): về "Tất cả trang trại"
-  const showAllFarms = () => handleSelectFarm(ALL_FARMS)
+  const openFarmCreate = () => router.push('/(tabs)/farms/farm-create')
+  // Chạm chip farm: đặt farm vào param để thắng farm đã truyền qua link trước đó (và không tự mở nhà xem gần nhất)
+  const selectFarm = (selectedFarmId: string) => router.setParams({ farmId: selectedFarmId })
 
   // Kéo xuống: tải lại mọi khối đang hiện
   const handleRefresh = async () => {
@@ -119,12 +104,6 @@ export default function FarmsScreen() {
   }
 
   const renderBody = () => {
-    if (isAllFarms) {
-      // Cùng thẻ farm của carousel Trang chủ; chạm thẻ hoặc nút mũi tên để vào danh sách nhà của farm đó
-      return farmQuery.farms.map(item => (
-        <FarmBannerCard key={item._id} farm={item} width={windowWidth - Spacing.lg * 2} />
-      ))
-    }
     if (farmQuery.isLoading || (farm && housesQuery.isLoading)) {
       return (
         <>
@@ -204,25 +183,15 @@ export default function FarmsScreen() {
     )
   }
 
-  const headerTitle = isAllFarms ? t('Tất cả trang trại') : (farm?.name ?? t('Trang trại'))
-
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
-        onBack={returnBack ?? (farmQuery.hasMultipleFarms && !isAllFarms ? showAllFarms : undefined)}
-        leading={
-          <HeaderPicker
-            title={headerTitle}
-            onPress={farmQuery.hasMultipleFarms || canCreateFarm ? () => setFarmSheetOpen(true) : undefined}
-            accessibilityLabel={
-              farmQuery.hasMultipleFarms || canCreateFarm
-                ? t('{farm}, bấm để đổi trang trại', { farm: headerTitle })
-                : headerTitle
-            }
-          />
-        }
+        onBack={returnBack}
+        // Thuộc 1 farm thì không có hàng chip nên tiêu đề là tên farm
+        title={farmQuery.hasMultipleFarms ? t('Trang trại') : (farm?.name ?? t('Trang trại'))}
         right={
           <View style={styles.headerActions}>
+            {canCreateFarm && farm && <IconButton icon={PlusIcon} label={t('Tạo trang trại')} onPress={openFarmCreate} />}
             <BellButton />
             {farm && <IconButton icon={GearSixIcon} label={t('Cài đặt trang trại')} onPress={openFarmSettings} />}
           </View>
@@ -240,24 +209,17 @@ export default function FarmsScreen() {
           />
         }
       >
+        {farmQuery.hasMultipleFarms && farm && (
+          <ChoiceChips
+            isFullBleed
+            options={farmQuery.farms.map(item => ({ id: item._id, label: item.name }))}
+            selectedId={farm._id}
+            onSelect={selectFarm}
+            accessibilityLabel={t('Chọn trang trại')}
+          />
+        )}
         {renderBody()}
       </ScrollView>
-
-      <OptionSheet
-        visible={isFarmSheetOpen}
-        title={t('Chọn trang trại')}
-        options={[
-          // "Tất cả trang trại" chỉ có khi thuộc từ 2 farm
-          ...(farmQuery.hasMultipleFarms
-            ? [{ id: ALL_FARMS, label: t('Tất cả trang trại'), caption: t('{count} trang trại', { count: farmQuery.farms.length }) }]
-            : []),
-          ...farmQuery.farms.map(item => ({ id: item._id, label: item.name, caption: item.address || undefined })),
-        ]}
-        selectedId={isAllFarms ? ALL_FARMS : farmId}
-        onSelect={handleSelectFarm}
-        onClose={() => setFarmSheetOpen(false)}
-        footerAction={canCreateFarm ? { label: t('Tạo trang trại'), onPress: openFarmCreate } : undefined}
-      />
     </View>
   )
 }

@@ -16,19 +16,4 @@ export * from './maintenance.types'
 export * from './analytics.types'
 export * from './account.types'
 export * from './recommendation.types'
-export type {
-  InferredAlertType,
-  VerdictResult,
-  ExpertVerdict,
-  InferredAlert,
-  TelemetrySample,
-  ReviewItem,
-  ReviewItemStatus,
-  DailyHealthStatus,
-  ExpertActionType,
-  ExpertVerdictStats,
-  ExpertThresholds,
-  ExpertFuzzyTuning,
-  ExpertDetectionTuning,
-  FuzzySuggestionResponse,
-} from './expert.types'
+export type { ExpertQueue, ExpertQueueGroup, ExpertQueueItem, ExpertQueueKind } from './expert.types'

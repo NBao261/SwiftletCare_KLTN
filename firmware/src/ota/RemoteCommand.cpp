@@ -88,6 +88,17 @@ RemoteCommand parseRemoteCommand(const char *json, const char *runningVersion) {
     return cmd;
   }
   if (strcmp(type, "OTA") == 0) return parseOta(payload, runningVersion, cmd);
+  if (strcmp(type, "SET_WIFI") == 0) {
+    const char *ssid = payload["ssid"] | "";
+    const char *password = payload["password"] | "";
+    size_t passwordLength = strlen(password);
+    // Giới hạn của Wi-Fi: tên tối đa 32 byte; mật khẩu WPA2 8–63 ký tự, trống là mạng mở
+    if (strlen(ssid) == 0 || !copyField(cmd.ssid, sizeof cmd.ssid, ssid)) return invalid("thiếu hoặc sai ssid");
+    if (passwordLength != 0 && (passwordLength < 8 || !copyField(cmd.password, sizeof cmd.password, password)))
+      return invalid("sai độ dài mật khẩu Wi-Fi");
+    cmd.type = RemoteCommand::SET_WIFI;
+    return cmd;
+  }
   return invalid("lệnh không hỗ trợ");
 }
 

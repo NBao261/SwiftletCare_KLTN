@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native'
 import type { Icon, IconWeight } from 'phosphor-react-native'
 import { PressableScale } from '@/components/ui/pressable-scale'
 import { Text } from '@/components/ui/text'
-import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 
 // Vùng chạm tối thiểu 44 × 44 (MOBILE_GUIDE 3.7)
@@ -10,6 +10,8 @@ const BUTTON_SIZE = 44
 const ICON_SIZE = 20
 // Badge cao 20: trừ viền 1,5 mỗi bên còn 17, đủ cho dòng chữ 14 của "9+" không bị chật
 const BADGE_SIZE = 20
+// "9+" thành viên thuốc rộng hơn một chút để đủ chỗ cho hai ký tự, không bị ép vào khung tròn 20
+const BADGE_WIDE_WIDTH = 26
 const BADGE_FONT_SIZE = 11
 const BADGE_LINE_HEIGHT = 14
 // Neo badge vào góc trên bên phải của chính icon (không phải góc vùng chạm 44 × 44): cạnh trái ở giữa icon, nhô lên nửa badge
@@ -38,6 +40,8 @@ export function IconButton({ icon: ButtonIcon, label, onPress, badgeCount = 0, w
   const palette = usePalette()
   const hasBadge = badgeCount > 0
   const badgeText = badgeCount > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : String(badgeCount)
+  // Badge đặt tuyệt đối từ giữa icon nên chỉ còn nửa bề ngang icon: đặt bề ngang cố định để badge không bị co theo chỗ còn lại
+  const badgeWidth = badgeText.length > 1 ? BADGE_WIDE_WIDTH : BADGE_SIZE
 
   return (
     <PressableScale
@@ -52,8 +56,13 @@ export function IconButton({ icon: ButtonIcon, label, onPress, badgeCount = 0, w
         <ButtonIcon size={ICON_SIZE} color={color ?? palette.text} weight={weight} />
         {hasBadge && (
           // Badge số đỏ chữ trắng (khác badge lime của thanh tab); viền màu nền header tách badge khỏi nét chuông
-          <View style={[styles.badge, { backgroundColor: palette.notificationBadge, borderColor: palette.background }]}>
-            <Text variant="label" weight="bold" color={palette.onInverse} style={styles.badgeText}>
+          <View
+            style={[
+              styles.badge,
+              { width: badgeWidth, backgroundColor: palette.notificationBadge, borderColor: palette.background },
+            ]}
+          >
+            <Text variant="label" weight="bold" color={palette.onInverse} numberOfLines={1} style={styles.badgeText}>
               {badgeText}
             </Text>
           </View>
@@ -72,14 +81,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   iconWrap: { width: ICON_SIZE, height: ICON_SIZE },
-  // Một chữ số: tròn 20 × 20; "9+": viên thuốc gọn nhờ minWidth + padding ngang nhỏ
+  // Một chữ số: tròn 20 × 20; "9+": viên thuốc 26 × 20 (bề ngang đặt ở trên theo số ký tự)
   badge: {
     position: 'absolute',
     top: BADGE_OFFSET_TOP,
     left: BADGE_OFFSET_LEFT,
-    minWidth: BADGE_SIZE,
     height: BADGE_SIZE,
-    paddingHorizontal: Spacing.xs - BorderWidth.strong,
     borderRadius: Radius.full,
     borderWidth: BorderWidth.strong,
     alignItems: 'center',

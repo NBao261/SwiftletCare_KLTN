@@ -32,7 +32,7 @@ function getAlertText(activeAlertCount: number | undefined): string {
 }
 
 // Khung tổng quan của MỘT Farm: tên Farm, tổng số nhà yến, số cảnh báo đang mở của cả Farm. Chạm cả thẻ hoặc nút mũi
-// tên thì mở danh sách nhà của farm ở tab Farm (Trang chủ, "Tất cả trang trại" của tab Farm)
+// tên thì mở danh sách nhà của farm ở tab Farm (carousel Trang chủ)
 export function FarmBannerCard({ farm, width }: FarmBannerCardProps) {
   const palette = usePalette()
   const housesQuery = useHouses(farm._id)

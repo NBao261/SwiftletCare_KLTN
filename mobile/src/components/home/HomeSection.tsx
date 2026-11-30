@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
+import { CaretRightIcon } from 'phosphor-react-native'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -9,13 +10,15 @@ interface HomeSectionProps {
   // Chữ nút bên phải tiêu đề, ví dụ "Xem tất cả"; không truyền thì không hiện
   actionLabel?: string
   onAction?: () => void
+  // Thêm mũi tên › nhỏ sau chữ nút: nút mở màn khác ("Xem tất cả ›")
+  hasChevron?: boolean
   // Trang dạng danh sách cài đặt (Tài khoản): tiêu đề nhỏ hơn, sát nội dung hơn
   isCompact?: boolean
   children: ReactNode
 }
 
 // Một khối của Trang chủ: tiêu đề + nút phụ bên phải + nội dung bên dưới
-export function HomeSection({ title, actionLabel, onAction, isCompact = false, children }: HomeSectionProps) {
+export function HomeSection({ title, actionLabel, onAction, hasChevron = false, isCompact = false, children }: HomeSectionProps) {
   const palette = usePalette()
 
   return (
@@ -34,10 +37,12 @@ export function HomeSection({ title, actionLabel, onAction, isCompact = false, c
             accessibilityLabel={actionLabel}
             hitSlop={Spacing.md}
             onPress={onAction}
+            style={styles.action}
           >
             <Text variant="small" color={palette.textSecondary}>
               {actionLabel}
             </Text>
+            {hasChevron && <CaretRightIcon size={12} color={palette.textSecondary} weight="bold" />}
           </Pressable>
         )}
       </View>
@@ -55,4 +60,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   compactHeader: { paddingHorizontal: Spacing.xs },
+  action: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
 })

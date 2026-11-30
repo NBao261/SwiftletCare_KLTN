@@ -17,6 +17,7 @@ import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Radius, Spacing } from '@/constants/theme'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
+import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
@@ -74,6 +75,7 @@ export default function RecommendationsScreen() {
   // Farm đang xem: chọn trên màn → farm truyền từ khối ở Trang chủ → farm đang xem ở tab Trang trại → farm đầu tiên
   const params = useLocalSearchParams<{ farmId?: string }>()
   const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId)
+  const { rememberFarm } = useRememberFarmChoice()
   const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
   const farmQuery = useCurrentFarm(pickedFarmId)
   const farm = farmQuery.farm
@@ -221,6 +223,7 @@ export default function RecommendationsScreen() {
           }
         >
           <ChoiceChips
+            isFullBleed
             options={[
               { id: 'open', label: t('Chờ quyết định') },
               { id: 'accepted', label: t('Đã chấp nhận') },
@@ -271,6 +274,7 @@ export default function RecommendationsScreen() {
         onSelect={farmId => {
           setFarmSheetOpen(false)
           setPickedFarmId(farmId)
+          rememberFarm(farmId)
         }}
         onClose={() => setFarmSheetOpen(false)}
       />

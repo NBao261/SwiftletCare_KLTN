@@ -52,6 +52,12 @@ export const healthReportApi = {
       params: { houseId, kind, page, limit },
     }),
 
+  // Báo cáo chưa có kết luận của mọi nhà trong farm, mới nhất trước (việc chờ chuyên gia; meta.total = số báo cáo chờ kết luận)
+  listFarmPendingReports: (farmId: string, page: number, limit: number) =>
+    apiClient.get<ApiResponse<HouseHealthReportSummary[]>>(ENDPOINTS.HEALTH_REPORTS, {
+      params: { farmId, hasConclusion: false, page, limit },
+    }),
+
   getHouseReport: (reportId: string) =>
     apiClient.get<ApiResponse<HouseHealthReport>>(ENDPOINTS.HEALTH_REPORT_DETAIL(reportId)),
 
@@ -66,4 +72,8 @@ export const healthReportApi = {
   // Ngày có lượt chấm lệch với trạng thái hệ thống lúc chấm của một nhà (EXPERT-FR-022); from…to là YYYY-MM-DD giờ VN
   listDisagreements: (houseId: string, from: string, to: string) =>
     apiClient.get<ApiResponse<HealthDisagreementsResponse>>(ENDPOINTS.HEALTH_DISAGREEMENTS, { params: { houseId, from, to } }),
+
+  // Ngày lệch của mọi nhà trong farm
+  listFarmDisagreements: (farmId: string, from: string, to: string) =>
+    apiClient.get<ApiResponse<HealthDisagreementsResponse>>(ENDPOINTS.HEALTH_DISAGREEMENTS, { params: { farmId, from, to } }),
 }

@@ -8,6 +8,7 @@ import type { WorkOrder } from '@/types'
 import { formatDateTime } from '@/utils/date.utils'
 import { getWorkOrderStatusLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
+import { getWorkOrderTitle } from '@/utils/workOrder.utils'
 
 interface WorkOrderRowProps {
   workOrder: WorkOrder
@@ -28,12 +29,12 @@ export function WorkOrderRow({ workOrder, houseName, hasDivider, onPress }: Work
       onPress={onPress}
       style={[styles.row, hasDivider && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}
       accessibilityRole="button"
-      accessibilityLabel={`${workOrder.title}, ${getWorkOrderStatusLabel(workOrder.status)}, ${detailText}`}
+      accessibilityLabel={`${getWorkOrderTitle(workOrder)}, ${getWorkOrderStatusLabel(workOrder.status)}, ${detailText}`}
       accessibilityHint={t('Xem chi tiết phiếu công việc')}
     >
       <View style={styles.texts}>
         <Text variant="body" weight="semiBold" numberOfLines={2}>
-          {workOrder.title}
+          {getWorkOrderTitle(workOrder)}
         </Text>
         <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
           {detailText}

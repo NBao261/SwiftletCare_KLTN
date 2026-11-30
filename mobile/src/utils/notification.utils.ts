@@ -1,5 +1,6 @@
 import type { InfiniteData } from '@tanstack/react-query'
 import type { ApiResponse, InAppNotification } from '@/types'
+import { t } from '@/utils/i18n.utils'
 
 // Cache của useNotifications: các trang GET /notifications
 export type NotificationPages = InfiniteData<ApiResponse<InAppNotification[]>, unknown>
@@ -11,13 +12,18 @@ export const NOTIFICATION_UNREAD_KEY = ['notifications', 'unread-count'] as cons
 export const ALERT_BADGE_KEY = ['alerts', 'badge'] as const
 
 // Bấm một thông báo thì đi đâu: cảnh báo mở đúng cảnh báo ở tab Cảnh báo, báo cáo mở tab Phân tích, Work Order mở trang chi tiết
-// Work Order (G-21), ngày đánh giá mở health/[dayId] (MF-06), còn lại (kể cả weather_rules, config_profile,
-// recommendation_rule, harvest_cycle chưa có màn trên mobile) mở trang chi tiết thông báo
+// Work Order (G-21), ngày đánh giá mở health/[dayId] (MF-06), thay đổi chờ duyệt và gợi ý hệ số (chỉ gửi chuyên gia) mở Việc chờ
+// chuyên gia, luật bù thời tiết mở mục đó trong Cài đặt nhà (id là nhà), còn lại (config_profile, recommendation_rule,
+// harvest_cycle chưa có màn trên mobile) mở trang chi tiết thông báo
 export type NotificationTarget =
   | { kind: 'alert'; alertId: string }
   | { kind: 'report'; reportId: string }
   | { kind: 'workOrder'; workOrderId: string }
   | { kind: 'healthDay'; dayId: string }
+  | { kind: 'expertQueue' }
+  | { kind: 'weatherRules'; houseId: string }
+  | { kind: 'harvestCycle'; cycleId: string }
+  | { kind: 'expertActivity' }
   | { kind: 'detail'; notificationId: string }
 
 export function getNotificationTarget(notification: InAppNotification): NotificationTarget {
@@ -25,7 +31,81 @@ export function getNotificationTarget(notification: InAppNotification): Notifica
   if (notification.ref?.kind === 'health_report') return { kind: 'report', reportId: notification.ref.id }
   if (notification.ref?.kind === 'work_order') return { kind: 'workOrder', workOrderId: notification.ref.id }
   if (notification.ref?.kind === 'health_day') return { kind: 'healthDay', dayId: notification.ref.id }
+  if (notification.ref?.kind === 'parameter_review' || notification.ref?.kind === 'coefficient_proposal') return { kind: 'expertQueue' }
+  if (notification.ref?.kind === 'weather_rules') return { kind: 'weatherRules', houseId: notification.ref.id }
+  if (notification.ref?.kind === 'harvest_cycle') return { kind: 'harvestCycle', cycleId: notification.ref.id }
+  if (notification.ref?.kind === 'expert_decision') return { kind: 'expertActivity' }
   return { kind: 'detail', notificationId: notification._id }
+}
+
+// Nhóm của một thông báo để mỗi nhóm có icon riêng ở chuông. Lời nhắc ("Nhắc việc: …", expertReminder.service) mang ref của việc được
+// nhắc (cảnh báo, báo cáo, mùa vụ) nên nhận theo tiêu đề trước; còn lại theo ref.kind
+export type NotificationGroup =
+  | 'reminder'
+  | 'review'
+  | 'expertDecision'
+  | 'report'
+  | 'healthDay'
+  | 'workOrder'
+  | 'device'
+  | 'harvest'
+  | 'other'
+
+const REMINDER_PREFIX = 'Nhắc việc:'
+
+export function getNotificationGroup(notification: Pick<InAppNotification, 'ref' | 'title'>): NotificationGroup {
+  if (notification.title.startsWith(REMINDER_PREFIX)) return 'reminder'
+  switch (notification.ref?.kind) {
+    case 'parameter_review':
+    case 'coefficient_proposal':
+    case 'weather_rules':
+    case 'config_profile':
+    case 'recommendation_rule':
+      return 'review'
+    case 'expert_decision':
+      return 'expertDecision'
+    case 'health_report':
+      return 'report'
+    case 'health_day':
+      return 'healthDay'
+    case 'work_order':
+      return 'workOrder'
+    case 'device_action':
+      return 'device'
+    case 'harvest_cycle':
+      return 'harvest'
+    default:
+      return 'other'
+  }
+}
+
+// Thông báo về một cảnh báo: chuông xếp vào mục Cảnh báo (cùng cảnh báo đó), không hiện ở mục Thông báo và không tính vào số của mục này
+export function isAlertNotification(notification: Pick<InAppNotification, 'ref'>): boolean {
+  return notification.ref?.kind === 'alert'
+}
+
+// Chữ nút chuyển tới màn có thao tác của thông báo (chuông); thông báo chỉ để đọc thì không có nút — đọc đủ ngay trong dòng
+export function getNotificationActionLabel(target: NotificationTarget): string | null {
+  switch (target.kind) {
+    case 'alert':
+      return t('Xem cảnh báo')
+    case 'report':
+      return t('Xem báo cáo')
+    case 'workOrder':
+      return t('Mở phiếu')
+    case 'healthDay':
+      return t('Xem ngày')
+    case 'expertQueue':
+      return t('Xử lý')
+    case 'weatherRules':
+      return t('Xem luật')
+    case 'harvestCycle':
+      return t('Xem mùa vụ')
+    case 'expertActivity':
+      return t('Xem hoạt động chuyên gia')
+    default:
+      return null
+  }
 }
 
 // Thông báo về quyết định của chuyên gia hoặc cảnh báo: trạng thái cảnh báo có thể vừa đổi (bác bỏ → DISMISSED) mà backend
@@ -75,6 +155,27 @@ export function prependNotification(
 }
 
 // Đánh dấu đã đọc trong cache; notificationId null là mọi thông báo
+// Bỏ các thông báo vừa xoá khỏi các trang đã tải; meta.total của mỗi trang giảm đúng số đã bỏ để việc tải thêm trang vẫn đúng
+export function removeFromPages(
+  pages: NotificationPages | undefined,
+  shouldRemove: (notification: InAppNotification) => boolean,
+): NotificationPages | undefined {
+  if (!pages) return pages
+  const removed = pages.pages.reduce((count, page) => count + page.data.filter(shouldRemove).length, 0)
+  if (removed === 0) return pages
+  return {
+    ...pages,
+    pages: pages.pages.map(page => {
+      const total = page.meta?.total
+      return {
+        ...page,
+        data: page.data.filter(notification => !shouldRemove(notification)),
+        ...(page.meta ? { meta: { ...page.meta, ...(total !== undefined ? { total: Math.max(0, total - removed) } : {}) } } : {}),
+      }
+    }),
+  }
+}
+
 export function markReadInPages(
   pages: NotificationPages | undefined,
   notificationId: string | null,

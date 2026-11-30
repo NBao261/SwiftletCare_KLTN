@@ -108,8 +108,10 @@ function CameraSourceEditor({
           )}
         </View>
         <TextField
+          isOnSurface
           label={t('Dán địa chỉ RTSP (không bắt buộc)')}
-          placeholder="rtsp://<tài khoản>:<mật khẩu>@203.0.113.7:554/stream1"
+          showsTitle
+          placeholder={t('rtsp://<tài khoản>:<mật khẩu>@203.0.113.7:554/stream1')}
           value={pasted}
           onChangeText={applyPaste}
           autoCapitalize="none"
@@ -118,7 +120,9 @@ function CameraSourceEditor({
           error={isPasteInvalid ? t('Không phải địa chỉ RTSP. Kiểm tra lại hoặc nhập từng ô bên dưới.') : null}
         />
         <TextField
+          isOnSurface
           label={t('Địa chỉ camera (IP công cộng của nhà yến hoặc tên miền)')}
+          showsTitle
           value={form.host}
           onChangeText={host => update({ host })}
           autoCapitalize="none"
@@ -128,7 +132,9 @@ function CameraSourceEditor({
         />
         <View style={styles.fieldRow}>
           <TextField
+            isOnSurface
             label={t('Cổng')}
+            showsTitle
             value={form.port}
             onChangeText={port => update({ port })}
             keyboardType="number-pad"
@@ -136,7 +142,9 @@ function CameraSourceEditor({
             style={styles.port}
           />
           <TextField
+            isOnSurface
             label={t('Tài khoản')}
+            showsTitle
             value={form.username}
             onChangeText={username => update({ username })}
             autoCapitalize="none"
@@ -146,7 +154,9 @@ function CameraSourceEditor({
           />
         </View>
         <TextField
+          isOnSurface
           label={t('Mật khẩu')}
+          showsTitle
           placeholder={hasSavedPassword ? t('Để trống để giữ mật khẩu đã lưu') : t('Mật khẩu')}
           value={form.password}
           onChangeText={password => update({ password })}
@@ -166,7 +176,9 @@ function CameraSourceEditor({
           accessibilityLabel={t('Đường dẫn theo hãng')}
         />
         <TextField
+          isOnSurface
           label={t('Đường dẫn luồng (hãng khác: xem hướng dẫn RTSP của camera)')}
+          showsTitle
           value={form.path}
           onChangeText={path => update({ path })}
           autoCapitalize="none"

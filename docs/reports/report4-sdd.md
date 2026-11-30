@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.43 (Review 2, final scope) |
+| Document version | 2.2.45 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -251,8 +251,8 @@ FreeRTOS tasks pinned to core 1:
 | --- | --- | --- |
 | `SensorTask` | 2 | Every 1 s: read the five Modbus sensors (`sensors/SensorManager`), mark stale readings, filter temperature and humidity (`sensors/SignalFilter`: median 5 + scalar Kalman), read the pump and fan currents from the ADS1115, update the hourly noise baseline and detect abnormal noise (`sensors/NoiseAnomalyDetector`); while the broker is unreachable, append the sample to the offline buffer (`storage/StorageManager`, SPIFFS, 1 sample / 10 s, 256 KB) |
 | `PIDTask` | 3 | Every 10 s: speaker schedule (`audio/AudioManager`), the expiry of each overridden relay (BR-20), fuzzy misting and fan demand (`pid/FuzzyControl`) with time-proportioning, misting check (`pid/PumpDryMonitor`, raises `MISTING_INEFFECTIVE`), safe state on missing inputs, actuator current check against the learned normal current (BR-32); applies relays in the precedence of BR-19 and queues device alerts with an event ID |
-| `MQTTTask` | 1 | Wi-Fi and the `esp-mqtt` session over TLS (CA certificate of the broker's issuer, device ID as user name, device credential as password, persistent session); publishes telemetry and heartbeat (QoS 0, heartbeat with diagnostics and the applied configuration version), relay status, device alerts and the offline buffer (QoS 1), deleting an alert or a buffered sample from NVS or flash only on its PUBACK; after an unexpected restart queues one `UNEXPECTED_RESTART` with the reset reason; receives the retained configuration (`…/config`) and commands (`…/cmd`), skipping a command ID already applied and relay, audio or restart commands older than BR-35 (the last RESTART and OTA command IDs are kept in NVS so a redelivery after the restart is ignored); remote RESTART / OTA with SHA-256 check and rollback (`ota/RemoteCommand`, `ota/RemoteOta`, OTA over HTTPS with the CA certificate) |
-| `loop()` | — | Feeds the task watchdog (30 s); serves the Wi-Fi captive portal (`wifi/WiFiProvisioner`) while it is open, and reopens it when the broker stays unreachable so the Wi-Fi network can be changed (the broker address is flashed, FARM-FR-003c) |
+| `MQTTTask` | 1 | Wi-Fi and the `esp-mqtt` session over TLS (CA certificate of the broker's issuer, device ID as user name, device credential as password, persistent session); publishes telemetry and heartbeat (QoS 0, heartbeat with diagnostics and the applied configuration version), relay status, device alerts and the offline buffer (QoS 1), deleting an alert or a buffered sample from NVS or flash only on its PUBACK; after an unexpected restart queues one `UNEXPECTED_RESTART` with the reset reason; receives the retained configuration (`…/config`) and commands (`…/cmd`), skipping a command ID already applied and relay, audio, restart or Wi-Fi commands older than BR-35 (the last RESTART and OTA command IDs are kept in NVS so a redelivery after the restart is ignored); remote RESTART / OTA with SHA-256 check and rollback (`ota/RemoteCommand`, `ota/RemoteOta`, OTA over HTTPS with the CA certificate) |
+| `loop()` | — | Feeds the task watchdog (30 s); serves the Wi-Fi captive portal (`wifi/WiFiProvisioner`) while it is open, and reopens it when the broker stays unreachable so the Wi-Fi network can be changed (the broker address is flashed, FARM-FR-003c); while the portal is open because the Wi-Fi was down, tries the saved Wi-Fi again every 5 min when no phone is joined, and restarts once the Wi-Fi or the broker is back (`wifi/WifiRetry`, FARM-FR-003b); applies a remote `SET_WIFI`: joins the new Wi-Fi for up to 20 s and opens a connection to the broker within 5 s, then saves it and restarts, else rejoins the old Wi-Fi and reports the failure in the next heartbeat |
 
 Configuration (`config/Config`) is stored in NVS with its version, and every received value is clamped to the same ranges as the backend validator. Pure C++ parts (fuzzy, filter, noise detector, misting check, current check, command de-duplication, remote command) are unit-tested on the host.
 
@@ -604,6 +604,8 @@ erDiagram
     string config_sync "PENDING | APPLIED | MISMATCH | UNKNOWN"
     object actuator_baseline "learned normal current per load"
     bool speaker_ready "speaker module answers, firmware 2.4.2 or later"
+    string wifi_ssid "Wi-Fi in use, from the heartbeat"
+    object wifi_change "ssid, status PENDING | APPLIED | FAILED, requested_at; never the password"
     object run_hours "pump, fan since last service"
     object switch_counts "pump, fan since last service"
     object weather_offset "value, expires_at"
@@ -1066,7 +1068,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | --- | --- | --- | --- |
 | `telemetry` | controller → cloud | `deviceId`, six readings, stale sensors, `control_output`, `pump_current_a`, `fan_current_a`, timestamp | 0 |
 | `telemetry/buffered` | controller → cloud | Samples from the offline buffer, each with its own timestamp; deleted from flash on PUBACK | 1 |
-| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006) | 0 |
+| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use) and `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) | 0 |
 | `heartbeat` | AI node → cloud | `deviceId`, model version, processed frames per second (0 while the camera gives no video), `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED`, `UNREACHABLE`, `NO_FRAMES`; D22), `defaultRings` (its default counting ring, shown on the web while no ring is drawn); sent by its own timer, so it goes out while the camera gives no frames | 0 |
 | `relay/status` | controller → cloud | `deviceId`, per relay: state, mode, expiry; `commandId` of the command that caused the change, if any | 1 |
 | `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`); kept in NVS until PUBACK | 1 |
@@ -1074,7 +1076,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | `vision/alert` | AI node → cloud | `EDGE_AI_DEGRADED` with the frame rate | 1 |
 | `config` | cloud → device | Retained. Controller: thresholds, fuzzy and detection parameters, speaker settings, `config_version`. AI node: `counting_rings` (0–4, `[]` = its default ring), `config_version`, `session_windows` (morning and evening windows of the next 7 days of the house's counting schedule, VISION-FR-019), `camera_source_version` (version of the camera address entered on the web; the address itself is fetched over HTTPS, D22) | 1 |
 | `compensation` | cloud → controller | Retained. `deviceId`, `offset_pct` (−10…+10, 0 when no rule holds), `expires_at` (epoch ms, like `issuedAt`), `rule_id` (null with offset 0); the controller uses 0 after `expires_at` or 2 h without the broker, and keeps a message received before its clock is set until it is (BR-38) | 1 |
-| `cmd` | cloud → device | Envelope `commandId`, `type` (`RELAY`, `CLEAR_OVERRIDE`, `AUDIO`, `RESTART`, `OTA`), `issuedAt`, payload. Applied once per `commandId`; `RELAY`, `AUDIO` and `RESTART` older than BR-35 are not applied | 1 |
+| `cmd` | cloud → device | Envelope `commandId`, `type` (`RELAY`, `CLEAR_OVERRIDE`, `AUDIO`, `RESTART`, `OTA`, `SET_WIFI` with `ssid` and `password`, firmware 2.4.4 or later), `issuedAt`, payload. Applied once per `commandId`; `RELAY`, `AUDIO`, `RESTART` and `SET_WIFI` older than BR-35 are not applied | 1 |
 
 Retained messages are never ingested by the backend. A move to another zone only updates the database and republishes `config`; nothing is sent about farm, house or zone.
 
@@ -1919,6 +1921,8 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.45 | 30/11/2026 | Section 7.2 `cmd` type `SET_WIFI` and heartbeat `wifiSsid`/`wifiChange`; SENSOR_NODE `wifi_ssid`, `wifi_change`; `loop()` applies a remote Wi-Fi change (firmware 2.4.4, Report 3 4.2.46, FARM-FR-003b) |
+| 2.2.44 | 30/11/2026 | `loop()`: the setup network retries the saved Wi-Fi and closes once the connection is back (firmware 2.4.3, Report 3 4.2.45, FARM-FR-003b) |
 | 2.2.43 | 30/11/2026 | INVITATION.house_ids: a Farm Technician invited from a house is assigned to it on acceptance (Report 3 4.2.44, AUTH-FR-013) |
 | 2.2.42 | 30/11/2026 | NOTIFICATION.ref kind `invitation`: an invitation to an existing account also arrives in the app (Report 3 4.2.43, AUTH-FR-010) |
 | 2.2.41 | 30/11/2026 | NOTIFICATION keeps the farm, house and zone of a notification without ref, so deleting a place removes its notifications (Report 3 4.2.42, FARM-FR-001, 002) |

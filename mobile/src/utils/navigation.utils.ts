@@ -1,8 +1,8 @@
 import type { Href } from 'expo-router'
 
 // Màn mở từ lối tắt nhận param returnTo = đường dẫn màn gốc, để hiện nút ‹ quay về đúng chỗ (MOBILE_GUIDE §2.3).
-// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo hoặc chuông — không nhận link ngoài hay chuỗi lạ từ deep link
-const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/notifications'] as const
+// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chuông hoặc việc chờ — không nhận link ngoài hay chuỗi lạ từ deep link
+const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/notifications', '/pending-tasks'] as const
 
 // Đường dẫn màn gốc hay dùng
 export const RETURN_TO_HOME = '/(tabs)/home'
@@ -12,6 +12,8 @@ export const RETURN_TO_ALERTS = '/(tabs)/alerts'
 export const RETURN_TO_PROFILE = '/(tabs)/profile'
 // Chuông: màn riêng ở stack gốc, ngoài các tab
 export const RETURN_TO_NOTIFICATIONS = '/notifications'
+// Việc chờ (ngày chờ chấm, việc chờ chuyên gia): màn ở stack gốc
+export const RETURN_TO_PENDING_TASKS = '/pending-tasks'
 
 // Màn một nhà: '/(tabs)/farms/<houseId>'
 export function buildHouseReturnTo(houseId: string): string {

@@ -6,11 +6,14 @@ import {
   createRecentIdSet,
   createTrailingRunner,
   findNotificationInPages,
+  getNotificationActionLabel,
+  getNotificationGroup,
   getNotificationTarget,
   getPushTarget,
   markReadInPages,
   type NotificationPages,
   prependNotification,
+  removeFromPages,
 } from '@/utils/notification.utils'
 
 // Thông báo tối thiểu cho test
@@ -48,10 +51,23 @@ describe('getNotificationTarget', () => {
       reportId: 'report-1',
     })
     expect(getNotificationTarget(buildNotification('c', { ref: { kind: 'expert_decision', id: 'audit-1' } }))).toEqual({
-      kind: 'detail',
-      notificationId: 'c',
+      kind: 'expertActivity',
     })
     expect(getNotificationTarget(buildNotification('d'))).toEqual({ kind: 'detail', notificationId: 'd' })
+  })
+
+  it('việc chờ chuyên gia duyệt mở Việc chờ chuyên gia; luật bù thời tiết mở mục đó của nhà', () => {
+    for (const kind of ['parameter_review', 'coefficient_proposal'] as const) {
+      expect(getNotificationTarget(buildNotification('e', { ref: { kind, id: 'item-1' } }))).toEqual({ kind: 'expertQueue' })
+    }
+    expect(getNotificationTarget(buildNotification('f', { ref: { kind: 'weather_rules', id: 'house-1' } }))).toEqual({
+      kind: 'weatherRules',
+      houseId: 'house-1',
+    })
+    expect(getNotificationTarget(buildNotification('g', { ref: { kind: 'config_profile', id: 'profile-1' } }))).toEqual({
+      kind: 'detail',
+      notificationId: 'g',
+    })
   })
 
   it('quyết định của chuyên gia và cảnh báo làm tải lại cảnh báo, báo cáo thì không', () => {
@@ -152,8 +168,8 @@ describe('getPushTarget', () => {
     })
   })
 
-  it('4 loại thông báo của BR-22 chưa có màn trên mobile: trong app mở chi tiết, push mở chuông, không lỗi', () => {
-    const kinds = ['weather_rules', 'config_profile', 'recommendation_rule', 'harvest_cycle'] as const
+  it('hồ sơ cấu hình, luật khuyến nghị (việc trên web) không có màn trên mobile: push mở chuông, không lỗi', () => {
+    const kinds = ['config_profile', 'recommendation_rule'] as const
     for (const kind of kinds) {
       expect(getNotificationTarget(buildNotification(kind, { ref: { kind, id: 'target-1' } }))).toEqual({
         kind: 'detail',
@@ -169,5 +185,45 @@ describe('getPushTarget', () => {
       kind: 'workOrder',
       workOrderId: 'wo-1',
     })
+  })
+})
+
+describe('getNotificationActionLabel', () => {
+  it('thông báo có việc thì có nút, thông báo chỉ để đọc thì không', () => {
+    expect(getNotificationActionLabel({ kind: 'workOrder', workOrderId: 'w' })).toBe('Mở phiếu')
+    expect(getNotificationActionLabel({ kind: 'harvestCycle', cycleId: 'c' })).toBe('Xem mùa vụ')
+    expect(getNotificationActionLabel({ kind: 'detail', notificationId: 'n' })).toBeNull()
+  })
+
+  it('mùa vụ mở màn Thu hoạch', () => {
+    expect(getNotificationTarget(buildNotification('h', { ref: { kind: 'harvest_cycle', id: 'cycle-1' } }))).toEqual({
+      kind: 'harvestCycle',
+      cycleId: 'cycle-1',
+    })
+  })
+})
+
+describe('getNotificationGroup', () => {
+  it('lời nhắc nhận theo tiêu đề, còn lại theo ref', () => {
+    expect(
+      getNotificationGroup(buildNotification('r', { title: 'Nhắc việc: Demo nhờ viết kết luận mùa vụ', ref: { kind: 'harvest_cycle', id: 'c' } })),
+    ).toBe('reminder')
+    expect(getNotificationGroup(buildNotification('p', { ref: { kind: 'parameter_review', id: 'x' } }))).toBe('review')
+    expect(getNotificationGroup(buildNotification('w', { ref: { kind: 'weather_rules', id: 'x' } }))).toBe('review')
+    expect(getNotificationGroup(buildNotification('h', { ref: { kind: 'harvest_cycle', id: 'x' } }))).toBe('harvest')
+    expect(getNotificationGroup(buildNotification('o'))).toBe('other')
+  })
+})
+
+describe('removeFromPages', () => {
+  it('bỏ dòng đã xoá và giảm meta.total', () => {
+    const pages = {
+      pageParams: [1],
+      pages: [{ success: true, data: [buildNotification('a'), buildNotification('b', { read_at: '2026-11-30T00:00:00.000Z' })], meta: { page: 1, limit: 20, total: 2 } }],
+    }
+    const next = removeFromPages(pages, item => Boolean(item.read_at))
+    expect(next?.pages[0].data.map(item => item._id)).toEqual(['a'])
+    expect(next?.pages[0].meta?.total).toBe(1)
+    expect(removeFromPages(pages, () => false)).toBe(pages)
   })
 })

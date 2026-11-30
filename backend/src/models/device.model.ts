@@ -59,7 +59,13 @@ export interface ISensorNode extends Document {
   actuator_baseline?: { misting_a?: number; ventilation_a?: number }
   // Module DFPlayer và thẻ nhớ trả lời được (heartbeat firmware ≥ 2.4.2); thiếu = firmware cũ, chưa biết
   speaker_ready?: boolean
+  // Wi-Fi đang dùng (heartbeat firmware ≥ 2.4.4) và lần đổi Wi-Fi từ xa gần nhất; mật khẩu không bao giờ lưu
+  wifi_ssid?: string
+  wifi_change?: { ssid: string; status: WifiChangeStatus; requested_at: Date; requested_by?: Types.ObjectId; finished_at?: Date }
 }
+
+export const WIFI_CHANGE_STATUSES = ['PENDING', 'APPLIED', 'FAILED'] as const
+export type WifiChangeStatus = typeof WIFI_CHANGE_STATUSES[number]
 
 export interface IRelayUsage {
   on_hours: number
@@ -213,6 +219,17 @@ const sensorNodeSchema = new Schema<ISensorNode>(
       ventilation_a: { type: Number },
     },
     speaker_ready: { type: Boolean },
+    wifi_ssid: { type: String },
+    wifi_change: {
+      type: new Schema({
+        ssid:         { type: String, required: true },
+        status:       { type: String, enum: WIFI_CHANGE_STATUSES, required: true },
+        requested_at: { type: Date, required: true },
+        requested_by: { type: Schema.Types.ObjectId, ref: 'User' },
+        finished_at:  { type: Date },
+      }, { _id: false }),
+      default: undefined,
+    },
   },
   { timestamps: false }
 )

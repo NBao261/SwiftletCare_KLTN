@@ -11,3 +11,5 @@
 0c9b63c1e4eb0f45e8a9e38694679fa023517059:.agents/.ag-kit/manifest.json:generic-api-key:74
 0c9b63c1e4eb0f45e8a9e38694679fa023517059:.agents/.ag-kit/manifest.json:generic-api-key:80
 0c9b63c1e4eb0f45e8a9e38694679fa023517059:.agents/scripts/tests/test_toolkit.py:stripe-access-token:65
+# Fake Wi-Fi password of the remote Wi-Fi change test, built at run time since (PR #323, checked 01/12/2026)
+4dd7330bfe8f71146d9a6f504edd116ee932d622:backend/tests/integration/remoteWifiChange.test.ts:generic-api-key:34

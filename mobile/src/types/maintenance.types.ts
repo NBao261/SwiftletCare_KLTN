@@ -19,6 +19,13 @@ export interface MaintenanceRecord {
   next_due_at?: string | null
 }
 
+// Một góp ý của chuyên gia cho kế hoạch bảo trì (POST /maintenance/plans/{id}/comments)
+export interface MaintenancePlanComment {
+  by: string
+  text: string
+  at: string
+}
+
 export interface MaintenancePlan {
   _id: string
   farm_id: string
@@ -38,6 +45,8 @@ export interface MaintenancePlan {
   source: string
   note?: string | null
   records?: MaintenanceRecord[]
+  // Góp ý của chuyên gia cho chu kỳ hoặc checklist (Report 3 §2.4); by là id người góp ý
+  comments?: MaintenancePlanComment[]
   // Chỉ ở GET /maintenance/due: id các Work Order phòng ngừa đang mở
   open_work_orders?: string[]
 }

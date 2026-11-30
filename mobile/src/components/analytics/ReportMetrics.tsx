@@ -46,7 +46,7 @@ export function ReportMetrics({ section }: { section: HealthReportZoneSection })
       <StatRow label={t('Đóng ngắt quạt')} value={t('{count} lần', { count: formatDecimal(section.ventilation_switches) })} />
       <StatRow label={t('NH₃ trung bình / cao nhất')} value={averageAndMax(section.nh3_avg, section.nh3_max)} />
       <StatRow label={t('CO₂ trung bình / cao nhất')} value={averageAndMax(section.co2_avg, section.co2_max)} />
-      <Text variant="small" weight="semiBold" color={palette.text}>
+      <Text variant="body" weight="semiBold">
         {t('Cảnh báo theo loại')}
       </Text>
       {alertEntries.length === 0 ? (
@@ -66,7 +66,7 @@ export function ReportMetrics({ section }: { section: HealthReportZoneSection })
       )}
       {faultEntries.length > 0 && (
         <>
-          <Text variant="small" weight="semiBold" color={palette.text}>
+          <Text variant="body" weight="semiBold">
             {t('Lỗi thiết bị')}
           </Text>
           {faultEntries.map(([type, count]) => (

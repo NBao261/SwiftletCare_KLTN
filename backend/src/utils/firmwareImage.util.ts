@@ -51,6 +51,8 @@ export const OTA_CONFIRM_TIMEOUT_MS = 30 * 60 * 1000
 
 // Firmware < 1.4.0 bỏ qua lệnh RESTART/OTA: API báo 202 mà thiết bị không làm gì
 export const COMMAND_SUPPORT_SINCE = '1.4.0'
+// Firmware từ 2.4.4 nhận lệnh SET_WIFI (đổi Wi-Fi từ xa) và báo kết quả trong heartbeat
+export const WIFI_CHANGE_SINCE = '2.4.4'
 
 // Âm khi a cũ hơn b, theo số (2.10.0 sau 2.9.0)
 export function compareFirmwareVersions(a: string, b: string): number {

@@ -1,11 +1,15 @@
 import { apiClient } from '@/services/api/apiClient'
 import { ENDPOINTS } from '@/constants/apiEndpoints'
-import type { Alert, AlertEvidence, AlertVerdictResult, ApiResponse, OnsiteCheckAnswerInput, SiteCause } from '@/types'
+import type { Alert, AlertEvidence, AlertVerdictResult, ApiResponse, OnsiteCheckAnswerInput, SiteCause, VerdictStat } from '@/types'
 import { buildPhotoPart } from '@/utils/workOrder.utils'
 
 // API cảnh báo (ALERT-FR-*)
 export const alertApi = {
   list: (params?: Record<string, string>) => apiClient.get<ApiResponse<Alert[]>>(ENDPOINTS.ALERTS, { params }),
+
+  // Tỷ lệ xác nhận theo loại cảnh báo suy luận của một farm
+  verdictStats: (farmId: string) =>
+    apiClient.get<ApiResponse<VerdictStat[]>>(ENDPOINTS.ALERT_VERDICT_STATS, { params: { farmId } }),
 
   getDetail: (alertId: string) => apiClient.get<ApiResponse<Alert>>(ENDPOINTS.ALERT_DETAIL(alertId)),
 
@@ -31,6 +35,11 @@ export const alertApi = {
   },
 
   // Phán quyết cảnh báo suy luận, chỉ Domain Expert; ghi đè được (EXPERT-FR-003)
-  setVerdict: (alertId: string, result: AlertVerdictResult, note?: string) =>
-    apiClient.put<ApiResponse<Alert>>(ENDPOINTS.ALERT_VERDICT(alertId), { result, note }),
+  // needsVisit chỉ đi với CONFIRMED: backend mở phiếu công việc sửa chữa cho cảnh báo (BR-39)
+  setVerdict: (alertId: string, result: AlertVerdictResult, note?: string, needsVisit?: boolean) =>
+    apiClient.put<ApiResponse<Alert>>(ENDPOINTS.ALERT_VERDICT(alertId), {
+      result,
+      note,
+      ...(needsVisit ? { needs_visit: true } : {}),
+    }),
 }

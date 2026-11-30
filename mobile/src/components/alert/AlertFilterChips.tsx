@@ -79,7 +79,8 @@ export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
 
   return (
     <>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+      {/* Tràn tới mép màn hình như các hàng chip khác của tab */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.fullBleed} contentContainerStyle={styles.row}>
         {chips
           .filter(chip => chip.isVisible)
           .map(chip => (
@@ -154,7 +155,8 @@ export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.sm, alignItems: 'center' },
+  row: { paddingHorizontal: Spacing.lg, gap: Spacing.sm, alignItems: 'center' },
+  fullBleed: { marginHorizontal: -Spacing.lg },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

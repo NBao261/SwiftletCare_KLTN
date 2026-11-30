@@ -21,6 +21,7 @@ import {
 } from '@/utils/account.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
+import { flattenUniquePages } from '@/utils/pagination.utils'
 
 const LIST_SKELETON_HEIGHT = 160
 
@@ -75,7 +76,7 @@ export function ExpertDecisionList({ farmId, enabled, highlightedId }: ExpertDec
       />
     )
   }
-  const entries = decisionsQuery.data?.pages.flatMap(page => page.data) ?? []
+  const entries = flattenUniquePages(decisionsQuery.data?.pages)
   if (entries.length === 0) return <EmptyState message={t('Chưa có quyết định nào của chuyên gia')} />
   return (
     <>

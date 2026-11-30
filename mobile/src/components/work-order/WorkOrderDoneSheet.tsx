@@ -19,6 +19,7 @@ import {
   RECOVERY_VERIFY_MINUTES,
   SITE_CAUSES,
   WORK_ORDER_MAX_PHOTOS,
+  getWorkOrderTitle,
 } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -102,7 +103,7 @@ export function WorkOrderDoneSheet({ workOrder, onClose, onDone }: WorkOrderDone
       <View style={styles.header}>
         <Text variant="heading">{t('Báo đã làm xong')}</Text>
         <Text variant="small" color={palette.textSecondary} numberOfLines={2}>
-          {workOrder?.title ?? ''}
+          {workOrder ? getWorkOrderTitle(workOrder) : ''}
         </Text>
       </View>
       <View style={styles.body}>

@@ -3,15 +3,56 @@ import { router } from 'expo-router'
 import { useMarkNotificationRead } from '@/hooks/notification/useMarkNotificationRead'
 import type { InAppNotification } from '@/types'
 import { RETURN_TO_NOTIFICATIONS } from '@/utils/navigation.utils'
-import { getNotificationTarget } from '@/utils/notification.utils'
+import type { NotificationTarget } from '@/utils/notification.utils'
 
 // Mở trang chi tiết của đúng cảnh báo đó, chồng lên chuông nên nút ‹ quay về chuông
 export function openAlertFromBell(alertId: string) {
   router.push({ pathname: '/alert/[alertId]', params: { alertId } })
 }
 
-// Bấm một thông báo: đánh dấu đã đọc (số giảm ngay) rồi mở đúng chỗ — cảnh báo ở trang chi tiết cảnh báo, báo cáo ở tab Phân tích, Work
-// Order ở trang chi tiết Work Order, ngày đánh giá ở health/[dayId], còn lại (quyết định của chuyên gia, lệnh từ xa trên thiết bị…) ở trang chi tiết thông báo
+// Mở đúng màn có việc của một thông báo (nút ở trang chi tiết thông báo): cảnh báo ở trang chi tiết cảnh báo, báo cáo ở tab Phân tích,
+// phiếu công việc, ngày đánh giá, luật thời tiết ở Cài đặt nhà, mùa vụ ở màn Thu hoạch, quyết định của chuyên gia ở Hoạt động chuyên
+// gia. Mục duyệt và gợi ý hệ số mở thẳng sheet ngay trên trang chi tiết nên không đi qua đây
+export function openNotificationTarget(target: NotificationTarget) {
+  if (target.kind === 'alert') {
+    openAlertFromBell(target.alertId)
+    return
+  }
+  if (target.kind === 'report') {
+    router.navigate({
+      pathname: '/(tabs)/analytics',
+      params: { tab: 'reports', reportId: target.reportId, returnTo: RETURN_TO_NOTIFICATIONS },
+    })
+    return
+  }
+  if (target.kind === 'workOrder') {
+    router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId: target.workOrderId } })
+    return
+  }
+  if (target.kind === 'healthDay') {
+    router.push({ pathname: '/health/[dayId]', params: { dayId: target.dayId } })
+    return
+  }
+  if (target.kind === 'expertQueue') {
+    router.push('/pending-tasks')
+    return
+  }
+  if (target.kind === 'weatherRules') {
+    router.navigate({
+      pathname: '/(tabs)/farms/[houseId]/settings',
+      params: { houseId: target.houseId, section: 'weather', returnTo: RETURN_TO_NOTIFICATIONS },
+    })
+    return
+  }
+  if (target.kind === 'harvestCycle') {
+    router.push({ pathname: '/harvests', params: { cycleId: target.cycleId } })
+    return
+  }
+  if (target.kind === 'expertActivity') router.push('/(tabs)/profile/expert-activity')
+}
+
+// Bấm một thông báo trong chuông: đánh dấu đã đọc (số giảm ngay) rồi mở trang chi tiết của thông báo đó; trang chi tiết có nút mở thẳng
+// việc của thông báo (sheet duyệt, cảnh báo, phiếu công việc…)
 export function useOpenNotification() {
   const markRead = useMarkNotificationRead()
   const markNotificationRead = markRead.mutate
@@ -19,27 +60,7 @@ export function useOpenNotification() {
   return useCallback(
     (notification: InAppNotification) => {
       if (!notification.read_at) markNotificationRead(notification._id)
-      const target = getNotificationTarget(notification)
-      if (target.kind === 'alert') {
-        openAlertFromBell(target.alertId)
-        return
-      }
-      if (target.kind === 'report') {
-        router.navigate({
-          pathname: '/(tabs)/analytics',
-          params: { tab: 'reports', reportId: target.reportId, returnTo: RETURN_TO_NOTIFICATIONS },
-        })
-        return
-      }
-      if (target.kind === 'workOrder') {
-        router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId: target.workOrderId } })
-        return
-      }
-      if (target.kind === 'healthDay') {
-        router.push({ pathname: '/health/[dayId]', params: { dayId: target.dayId } })
-        return
-      }
-      router.push({ pathname: '/notifications/[notificationId]', params: { notificationId: target.notificationId } })
+      router.push({ pathname: '/notifications/[notificationId]', params: { notificationId: notification._id } })
     },
     [markNotificationRead],
   )

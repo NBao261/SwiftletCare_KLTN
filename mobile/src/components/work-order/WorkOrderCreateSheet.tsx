@@ -100,14 +100,18 @@ export function WorkOrderCreateSheet({ visible, prefill, onCreated, onClose }: W
         )}
       </View>
       <TextField
+        isOnSurface
         label={t('Tiêu đề')}
+        showsTitle
         value={title}
         onChangeText={setTitle}
         maxLength={TITLE_MAX_LENGTH}
         editable={!createWorkOrder.isPending}
       />
       <TextField
+        isOnSurface
         label={t('Mô tả việc cần làm (không bắt buộc)')}
+        showsTitle
         value={description}
         onChangeText={setDescription}
         maxLength={DESCRIPTION_MAX_LENGTH}

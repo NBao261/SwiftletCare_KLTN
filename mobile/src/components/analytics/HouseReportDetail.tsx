@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
+import { ConclusionEditor } from '@/components/analytics/ConclusionEditor'
 import { ReportMetrics } from '@/components/analytics/ReportMetrics'
 import { StatRow } from '@/components/analytics/StatRow'
 import { RemindExpertButton } from '@/components/common/RemindExpertButton'
@@ -20,15 +22,15 @@ interface HouseReportDetailProps {
   report: HouseHealthReport
   // Farm có chuyên gia thì luôn có mục kết luận (kể cả khi chưa viết)
   hasExpert: boolean
-  // Chuyên gia viết / sửa kết luận (EXPERT-FR-006); không truyền thì chỉ xem
-  onEditConclusion?: () => void
+  // Chuyên gia viết / sửa kết luận ngay trong khung (EXPERT-FR-006); false thì chỉ xem
+  canEditConclusion?: boolean
   // Farm Owner trên farm có chuyên gia nhắc chuyên gia viết kết luận khi chưa có (BR-22 nhóm C)
   canRemindExpert?: boolean
 }
 
-// Phần mở rộng của một báo cáo theo nhà (EXPERT-FR-005/006): trạng thái các ngày, đàn chim,
-// thời tiết, các ngày, từng Zone, kết luận của chuyên gia
-export function HouseReportDetail({ report, hasExpert, onEditConclusion, canRemindExpert = false }: HouseReportDetailProps) {
+// Phần mở rộng của một báo cáo theo nhà (EXPERT-FR-005/006): kết luận của chuyên gia, trạng thái các ngày, đàn chim,
+// thời tiết, các ngày, từng Zone
+export function HouseReportDetail({ report, hasExpert, canEditConclusion = false, canRemindExpert = false }: HouseReportDetailProps) {
   const palette = usePalette()
   const counts = STATUS_ORDER.flatMap(status => {
     const count = report.status_counts?.[status] ?? 0
@@ -40,11 +42,49 @@ export function HouseReportDetail({ report, hasExpert, onEditConclusion, canRemi
   const days = report.days ?? []
   const zones = report.zone_sections ?? []
   const conclusion = report.expert_conclusion
+  // Sửa kết luận đã có: bấm "Sửa kết luận" mới mở ô; chưa có kết luận thì ô viết hiện sẵn
+  const [isEditing, setEditing] = useState(false)
+  const showsEditor = canEditConclusion && (isEditing || !conclusion)
 
   return (
     <View style={styles.detail}>
+      {/* Kết luận lên đầu để đọc ngay khi mở báo cáo; farm chưa có chuyên gia thì không có mục kết luận */}
+      {(hasExpert || conclusion) && (
+        <View style={[styles.conclusion, { backgroundColor: palette.surfaceStrong }]}>
+          <Text variant="body" weight="semiBold">
+            {t('Kết luận của chuyên gia')}
+          </Text>
+          {showsEditor ? (
+            <ConclusionEditor
+              reportId={report._id}
+              initialText={conclusion?.text ?? ''}
+              onCancel={conclusion ? () => setEditing(false) : undefined}
+              onSaved={() => setEditing(false)}
+            />
+          ) : conclusion ? (
+            <>
+              <Text variant="body">{conclusion.text}</Text>
+              <Text variant="small" color={palette.textSecondary}>
+                {`${conclusion.by.full_name} · ${formatDateTime(conclusion.edited_at ?? conclusion.at)}`}
+              </Text>
+            </>
+          ) : (
+            <>
+              <Text variant="small" color={palette.textSecondary}>
+                {t('Chưa có kết luận')}
+              </Text>
+              {canRemindExpert && (
+                <RemindExpertButton kind="health_report" id={report._id} remindedAt={report.expert_reminded_at} />
+              )}
+            </>
+          )}
+          {canEditConclusion && conclusion && !isEditing && (
+            <Button label={t('Sửa kết luận')} variant="link" onPress={() => setEditing(true)} />
+          )}
+        </View>
+      )}
       <View style={styles.section}>
-        <Text variant="small" weight="semiBold">
+        <Text variant="body" weight="semiBold">
           {t('Trạng thái các ngày')}
         </Text>
         {counts.length === 0 ? (
@@ -66,7 +106,7 @@ export function HouseReportDetail({ report, hasExpert, onEditConclusion, canRemi
       </View>
 
       <View style={styles.section}>
-        <Text variant="small" weight="semiBold">
+        <Text variant="body" weight="semiBold">
           {t('Đàn chim')}
         </Text>
         <StatRow
@@ -81,7 +121,7 @@ export function HouseReportDetail({ report, hasExpert, onEditConclusion, canRemi
       </View>
 
       <View style={styles.section}>
-        <Text variant="small" weight="semiBold">
+        <Text variant="body" weight="semiBold">
           {t('Thời tiết')}
         </Text>
         {weather ? (
@@ -109,7 +149,7 @@ export function HouseReportDetail({ report, hasExpert, onEditConclusion, canRemi
 
       {days.length > 0 && (
         <View style={styles.section}>
-          <Text variant="small" weight="semiBold">
+          <Text variant="body" weight="semiBold">
             {t('Các ngày')}
           </Text>
           {days.map((day, index) => (
@@ -125,41 +165,13 @@ export function HouseReportDetail({ report, hasExpert, onEditConclusion, canRemi
 
       {zones.map(section => (
         <View key={section.zone_id} style={[styles.section, styles.zone, { borderTopColor: palette.divider }]}>
-          <Text variant="small" weight="semiBold">
+          <Text variant="body" weight="semiBold">
             {section.zone_name}
           </Text>
           <ReportMetrics section={section} />
         </View>
       ))}
 
-      {/* Farm chưa có chuyên gia thì không có mục kết luận */}
-      {(hasExpert || conclusion) && (
-        <View style={[styles.conclusion, { backgroundColor: palette.surfaceStrong }]}>
-          <Text variant="small" weight="semiBold">
-            {t('Kết luận của chuyên gia')}
-          </Text>
-          {conclusion ? (
-            <>
-              <Text variant="body">{conclusion.text}</Text>
-              <Text variant="small" color={palette.textSecondary}>
-                {`${conclusion.by.full_name} · ${formatDateTime(conclusion.edited_at ?? conclusion.at)}`}
-              </Text>
-            </>
-          ) : (
-            <>
-              <Text variant="small" color={palette.textSecondary}>
-                {t('Chưa có kết luận')}
-              </Text>
-              {canRemindExpert && (
-                <RemindExpertButton kind="health_report" id={report._id} remindedAt={report.expert_reminded_at} />
-              )}
-            </>
-          )}
-          {onEditConclusion && (
-            <Button label={conclusion ? t('Sửa kết luận') : t('Viết kết luận')} variant="link" onPress={onEditConclusion} />
-          )}
-        </View>
-      )}
     </View>
   )
 }

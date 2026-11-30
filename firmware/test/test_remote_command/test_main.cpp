@@ -57,6 +57,21 @@ void test_audio() {
   TEST_ASSERT_EQUAL(RemoteCommand::INVALID, parse("AUDIO", "{\"action\":\"play\"}").type);
 }
 
+void test_set_wifi_keeps_name_and_password_within_wifi_limits() {
+  RemoteCommand cmd = parse("SET_WIFI", "{\"ssid\":\"Nha Yen 2\",\"password\":\"matkhau123\"}");
+  TEST_ASSERT_EQUAL(RemoteCommand::SET_WIFI, cmd.type);
+  TEST_ASSERT_EQUAL_STRING("Nha Yen 2", cmd.ssid);
+  TEST_ASSERT_EQUAL_STRING("matkhau123", cmd.password);
+  // Mạng mở: không mật khẩu
+  TEST_ASSERT_EQUAL(RemoteCommand::SET_WIFI, parse("SET_WIFI", "{\"ssid\":\"Mo\"}").type);
+  // Thiếu tên, tên quá 32 byte, mật khẩu ngắn hơn 8 hay dài hơn 63: bỏ, không cắt
+  TEST_ASSERT_EQUAL(RemoteCommand::INVALID, parse("SET_WIFI", "{\"password\":\"matkhau123\"}").type);
+  TEST_ASSERT_EQUAL(RemoteCommand::INVALID, parse("SET_WIFI", "{\"ssid\":\"123456789012345678901234567890123\"}").type);
+  TEST_ASSERT_EQUAL(RemoteCommand::INVALID, parse("SET_WIFI", "{\"ssid\":\"A\",\"password\":\"1234567\"}").type);
+  TEST_ASSERT_EQUAL(RemoteCommand::INVALID, parse("SET_WIFI", "{\"ssid\":\"A\",\"password\":\""
+    "1234567890123456789012345678901234567890123456789012345678901234\"}").type);
+}
+
 void test_restart_keeps_its_command_id() {
   RemoteCommand cmd = parse("RESTART", "{}");
   TEST_ASSERT_EQUAL(RemoteCommand::RESTART, cmd.type);
@@ -119,6 +134,7 @@ int main() {
   RUN_TEST(test_clear_override_names_one_relay_or_none);
   RUN_TEST(test_audio);
   RUN_TEST(test_restart_keeps_its_command_id);
+  RUN_TEST(test_set_wifi_keeps_name_and_password_within_wifi_limits);
   RUN_TEST(test_valid_ota_keeps_its_fields);
   RUN_TEST(test_ota_is_rejected_when_unsafe_or_incomplete);
   RUN_TEST(test_too_long_url_is_rejected_not_truncated);

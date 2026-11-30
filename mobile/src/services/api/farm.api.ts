@@ -113,6 +113,19 @@ export const farmApi = {
   // đề xuất cũ. Farm chưa có chuyên gia thì 409
   proposeWeatherRules: (houseId: string, rules: WeatherRule[]) =>
     apiClient.post<ApiResponse<WeatherRulesProposal>>(ENDPOINTS.HOUSE_WEATHER_RULES_PROPOSAL(houseId), { rules }),
+  // Chuyên gia duyệt (áp bộ luật đề xuất) hoặc từ chối (ghi chú bắt buộc) đề xuất của chủ trại — POST theo api-spec; proposed_at là
+  // bản chuyên gia đã xem,
+  // đề xuất đổi hoặc đã xử lý trong lúc đó thì 409
+  approveWeatherProposal: (houseId: string, proposedAt: string) =>
+    apiClient.post<ApiResponse<{ house_id: string; rules: WeatherRule[] }>>(
+      ENDPOINTS.HOUSE_WEATHER_RULES_PROPOSAL_APPROVE(houseId),
+      { proposed_at: proposedAt },
+    ),
+  rejectWeatherProposal: (houseId: string, proposedAt: string, note: string) =>
+    apiClient.post<ApiResponse<{ house_id: string; rules: WeatherRule[] }>>(
+      ENDPOINTS.HOUSE_WEATHER_RULES_PROPOSAL_REJECT(houseId),
+      { proposed_at: proposedAt, note },
+    ),
 
   // Lịch đếm chim của nhà (VISION-FR-019): lưu là thay cả lịch, áp từ ngày hôm sau (giờ VN)
   getCountingSchedule: (houseId: string) =>
