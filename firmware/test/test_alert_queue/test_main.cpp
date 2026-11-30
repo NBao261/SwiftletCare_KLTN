@@ -80,6 +80,19 @@ void test_order_is_kept_after_a_middle_ack() {
   TEST_ASSERT_EQUAL_STRING("C", queue.at(queue.nextUnsent()).type);
 }
 
+void test_copy_utf8_never_splits_a_vietnamese_letter() {
+  char out[6];
+  copyUtf8(out, sizeof out, "abc"); // vừa ô thì giữ nguyên
+  TEST_ASSERT_EQUAL_STRING("abc", out);
+  copyUtf8(out, sizeof out, "cảm biến"); // "c" + "ả" (3 byte) + "m" = 5 byte vừa ô
+  TEST_ASSERT_EQUAL_STRING("cảm", out);
+  copyUtf8(out, sizeof out, "bảo"); // 5 byte, vừa
+  TEST_ASSERT_EQUAL_STRING("bảo", out);
+  char small[4];
+  copyUtf8(small, sizeof small, "aảb"); // "ả" không vừa 2 byte còn lại: bỏ cả chữ
+  TEST_ASSERT_EQUAL_STRING("a", small);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_alert_stays_until_its_puback);
@@ -88,5 +101,6 @@ int main(int, char **) {
   RUN_TEST(test_actuator_faults_of_two_loads_are_both_queued);
   RUN_TEST(test_full_queue_refuses_and_keeps_what_it_has);
   RUN_TEST(test_order_is_kept_after_a_middle_ack);
+  RUN_TEST(test_copy_utf8_never_splits_a_vietnamese_letter);
   return UNITY_END();
 }

@@ -7,6 +7,8 @@ import { devicesDict } from '@/constants/devices.i18n';
 import { canAccessPath, DEVICE_SETUP_ROLES } from '@/constants/roles';
 import { usePermission } from '@/hooks/common/usePermission';
 import { useTranslation } from '@/hooks/common/useTranslation';
+import { localizeWorkOrderTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -32,6 +34,7 @@ interface DeviceWorkPanelProps {
 // Trên thẻ thiết bị: một câu việc cần làm theo tình trạng, và các cảnh báo, Work Order còn mở của thiết bị đó
 export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps): JSX.Element | null {
   const { t, ago } = useTranslation(devicesDict);
+  const lang = useLanguageStore(state => state.lang);
   const navigate = useNavigate();
   const role = useAuthStore(state => state.user?.role);
   const canSetUp = usePermission(...DEVICE_SETUP_ROLES);
@@ -50,7 +53,7 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
     ...items.workOrders.map(workOrder => ({
       key: `work-order-${workOrder._id}`,
       kind: t('open.kindWorkOrder'),
-      title: workOrder.title,
+      title: localizeWorkOrderTitle(workOrder, lang),
       detail: `${t(`workOrderStatus.${workOrder.status}`)} · ${workOrder.assignee?.full_name ?? t('open.unassigned')}`,
       to: workOrderTarget ? WORK_ORDERS_PATH : undefined,
     })),

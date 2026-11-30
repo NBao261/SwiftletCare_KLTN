@@ -5,6 +5,8 @@ import FixedRowsTable from '@/components/ui/FixedRowsTable';
 import { NO_VALUE } from '@/constants/display';
 import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
+import { localizeWorkOrderTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { WORK_ORDER_PAGE_SIZE } from '@/hooks/farm-owner/useWorkOrders';
 import type { WorkOrder } from '@/types';
 
@@ -30,6 +32,7 @@ export default function WorkOrderTable({
   workOrders, page, total, onPageChange, houseNames, actor, onView, onAction,
 }: WorkOrderTableProps): JSX.Element {
   const { t, dateTime, ago } = useTranslation(workOrderDict);
+  const lang = useLanguageStore(state => state.lang);
 
   const columns = useMemo<DataTableColumn<WorkOrder>[]>(() => [
     {
@@ -38,7 +41,7 @@ export default function WorkOrderTable({
       className: 'w-[32%]',
       render: workOrder => (
         <div className="flex min-w-0 flex-col">
-          <span title={workOrder.title} className="truncate text-sm font-semibold text-charcoal">{workOrder.title}</span>
+          <span title={localizeWorkOrderTitle(workOrder, lang)} className="truncate text-sm font-semibold text-charcoal">{localizeWorkOrderTitle(workOrder, lang)}</span>
           <span className="truncate text-xs text-warmGray">
             {workOrder.alert_type ? t(`alertType.${workOrder.alert_type}`) : t(`origin.${workOrder.origin}`)}
           </span>
@@ -101,7 +104,7 @@ export default function WorkOrderTable({
         );
       },
     },
-  ], [t, dateTime, ago, houseNames, actor, onView, onAction]);
+  ], [t, lang, dateTime, ago, houseNames, actor, onView, onAction]);
 
   return (
     <FixedRowsTable
@@ -116,7 +119,7 @@ export default function WorkOrderTable({
       mobileCard={workOrder => (
         <div className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
-            <p className="text-body font-semibold text-charcoal">{workOrder.title}</p>
+            <p className="text-body font-semibold text-charcoal">{localizeWorkOrderTitle(workOrder, lang)}</p>
             <p className="text-small text-warmGray">{houseNames.get(workOrder.house_id) ?? NO_VALUE} · {ago(workOrder.opened_at)}</p>
             <div><Badge tone={WORK_ORDER_STATUS_TONE[workOrder.status]}>{t(`status.${workOrder.status}`)}</Badge></div>
           </div>

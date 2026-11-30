@@ -7,7 +7,8 @@ import { Badge } from '@/components/ui'
 import type { InferredAlertItem } from '@/types/expert.types'
 import { useAlertEvidence } from '@/hooks/domain-expert/useExpertAlerts'
 import { buildAlertEvidence, type EvidenceSource } from './alertEvidence'
-import { formatDate } from '@/lib/helpers'
+import { formatDate, localizeAlertTitle } from '@/lib/helpers'
+import { useLanguageStore } from '@/stores/languageStore'
 import OnsiteCheckSection from '@/components/common/OnsiteCheckSection'
 import { t } from '@/i18n'
 
@@ -73,7 +74,8 @@ function MissingNote({ label }: { label: string }) {
 }
 
 // Một mục của danh sách ngắn: tiêu đề bên trái, giờ bên phải
-function AlertLines({ title, items, empty }: { title: string; items?: Array<{ _id: string; title: string; created_at: string }> | null; empty: string }) {
+function AlertLines({ title, items, empty }: { title: string; items?: Array<{ _id: string; type: string; title: string; created_at: string }> | null; empty: string }) {
+  const lang = useLanguageStore(state => state.lang)
   return (
     <div className="rounded-2xl border border-warmGray/15 p-3.5 text-xs">
       <p className="mb-1.5 text-sm font-semibold text-charcoal">{title}</p>
@@ -81,7 +83,7 @@ function AlertLines({ title, items, empty }: { title: string; items?: Array<{ _i
         <ul className="space-y-1">
           {items.map(item => (
             <li key={item._id} className="flex justify-between gap-2 text-warmGray">
-              <span className="truncate">{item.title}</span>
+              <span className="truncate">{localizeAlertTitle(item, lang)}</span>
               <span className="shrink-0">{formatDate(item.created_at)}</span>
             </li>
           ))}
@@ -92,6 +94,7 @@ function AlertLines({ title, items, empty }: { title: string; items?: Array<{ _i
 }
 
 export default function MultimodalEvidenceCharts({ alert }: Props) {
+  const lang = useLanguageStore(state => state.lang)
   const { data: evidence, isLoading } = useAlertEvidence(alert._id)
   const [showAllVerdicts, setShowAllVerdicts] = useState(false)
 
@@ -167,7 +170,7 @@ export default function MultimodalEvidenceCharts({ alert }: Props) {
                 <p className="mb-1 text-sm font-semibold text-alertRed">{t('Thiết bị đang có cảnh báo mở tại Zone này:')}</p>
                 <ul className="list-inside list-disc space-y-0.5 text-warmGray">
                   {evidence.device_alerts.map(deviceAlert => (
-                    <li key={deviceAlert._id}><span className="font-medium text-charcoal">{deviceAlert.title}</span>: {deviceAlert.message}</li>
+                    <li key={deviceAlert._id}><span className="font-medium text-charcoal">{localizeAlertTitle(deviceAlert, lang)}</span>: {deviceAlert.message}</li>
                   ))}
                 </ul>
               </div>

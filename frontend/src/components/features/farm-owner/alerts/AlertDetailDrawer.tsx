@@ -9,6 +9,8 @@ import { alertsDict } from '@/constants/alerts.i18n';
 import { isAlertFinished } from '@/constants/severity';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useAlert } from '@/hooks/shared/useAlerts';
+import { localizeAlertTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import type { Alert } from '@/types';
 import SimulatedBadge from '@/components/common/SimulatedBadge';
 import LoadError from '@/components/ui/LoadError'
@@ -47,6 +49,7 @@ function DetailSection({ title, children }: { title: string; children: ReactNode
 // Chi tiết cảnh báo
 export default function AlertDetailDrawer({ alertId, locationOf, canAcknowledge, onAcknowledge, onAnswerOnsiteCheck, onClose }: AlertDetailDrawerProps): JSX.Element {
   const { t, dateTime } = useTranslation(alertsDict);
+  const lang = useLanguageStore(state => state.lang);
   const { data: alert, isLoading, isError, error, refetch } = useAlert(alertId);
   const place = alert ? locationOf(alert) : null;
   const verdict = alert?.status === 'DISMISSED' ? alert.expert_verdict : undefined;
@@ -79,7 +82,7 @@ export default function AlertDetailDrawer({ alertId, locationOf, canAcknowledge,
           </dl>
 
           <DetailSection title={t('detail.content')}>
-            <p className="text-sm font-semibold text-charcoal">{alert.title}</p>
+            <p className="text-sm font-semibold text-charcoal">{localizeAlertTitle(alert, lang)}</p>
             <p className="whitespace-pre-line text-sm text-warmGray">{alert.message}</p>
             <AlertDetailsLine alert={alert} />
           </DetailSection>
