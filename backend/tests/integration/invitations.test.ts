@@ -9,6 +9,7 @@ import { errorHandler } from '@/middlewares/errorHandler.middleware'
 import { migrateRemoveOtpLogin } from '@/scripts/migrate-remove-otp-login.script'
 import { AuditLog } from '@/models/auditLog.model'
 import { Farm } from '@/models/farm.model'
+import { House } from '@/models/houseZone.model'
 import { Invitation } from '@/models/invitation.model'
 import { Notification } from '@/models/notification.model'
 import { User } from '@/models/user.model'
@@ -39,7 +40,7 @@ afterAll(async () => {
 })
 
 afterEach(async () => {
-  await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({}), Notification.deleteMany({})])
+  await Promise.all([AuditLog.deleteMany({}), Farm.deleteMany({}), Invitation.deleteMany({}), User.deleteMany({}), House.deleteMany({}), Notification.deleteMany({})])
 })
 
 async function seed(role: 'FARM_OWNER', email = 'invitee@test.vn') {
@@ -169,6 +170,61 @@ describe('inviteMember', () => {
     const { owner, farm } = await seed('FARM_OWNER')
     await expect(inviteMember(String(farm._id), { _id: String(owner._id), role: 'FARM_OWNER' } as never, { email: 'invitee@test.vn' }))
       .rejects.toMatchObject({ statusCode: 409 })
+  })
+})
+
+describe('mời kỹ thuật viên kèm nhà: chấp nhận là được giao nhà ngay (AUTH-FR-013)', () => {
+  const asOwner = (owner: { _id: unknown }) => ({ _id: String(owner._id), email: 'owner@test.vn', role: 'FARM_OWNER' }) as never
+  const techUser = (tech: { _id: unknown; email: string }) => ({ _id: String(tech._id), email: tech.email, role: 'FARM_TECHNICIAN' }) as never
+
+  async function farmWithHouses() {
+    const owner = await User.create({ email: 'owner@test.vn', password_hash: 'password123', full_name: 'Chủ', role: 'FARM_OWNER' })
+    const farm = await Farm.create({ name: 'F', address: 'x', owner_id: owner._id, members: [{ user_id: owner._id, is_primary: true }] })
+    const [h1, h2] = await House.create([{ farm_id: farm._id, name: 'Nhà 1' }, { farm_id: farm._id, name: 'Nhà 2' }])
+    return { owner, farm, h1, h2 }
+  }
+  const techsOf = async (houseId: unknown) => (await House.findById(houseId).lean())!.technicians.map(t => ({ user_id: String(t.user_id), primary: t.primary }))
+
+  it('kỹ thuật viên đầu tiên của nhà thành người chính, người sau là phụ; nhà không có trong lời mời không bị giao', async () => {
+    const { owner, farm, h1, h2 } = await farmWithHouses()
+    const [a, b] = await User.create([
+      { email: 'a@test.vn', password_hash: 'password123', full_name: 'A', role: 'FARM_TECHNICIAN' },
+      { email: 'b@test.vn', password_hash: 'password123', full_name: 'B', role: 'FARM_TECHNICIAN' },
+    ])
+    const invA = await inviteMember(String(farm._id), asOwner(owner), { email: 'a@test.vn', role: 'FARM_TECHNICIAN', house_ids: [String(h1._id)] })
+    const invB = await inviteMember(String(farm._id), asOwner(owner), { email: 'b@test.vn', role: 'FARM_TECHNICIAN', house_ids: [String(h1._id), String(h2._id)] })
+
+    await acceptInvitation(invA.token, techUser(a))
+    await acceptInvitation(invB.token, techUser(b))
+
+    expect(await techsOf(h1._id)).toEqual([{ user_id: String(a._id), primary: true }, { user_id: String(b._id), primary: false }])
+    expect(await techsOf(h2._id)).toEqual([{ user_id: String(b._id), primary: true }])
+    // Nhật ký giao nhà như khi Chủ nhà yến tự giao, ghi theo người mời
+    const logs = await AuditLog.find({ action: 'HOUSE_TECHNICIAN_ASSIGNED' }).lean()
+    expect(logs).toHaveLength(3)
+    expect(logs.every(log => String(log.actor_id) === String(owner._id))).toBe(true)
+  })
+
+  it('tạo tài khoản từ link cũng được giao nhà; nhà đã xoá sau lúc mời thì bỏ qua', async () => {
+    const { owner, farm, h1, h2 } = await farmWithHouses()
+    const inv = await inviteMember(String(farm._id), asOwner(owner), { email: 'new@test.vn', role: 'FARM_TECHNICIAN', house_ids: [String(h1._id), String(h2._id)] })
+    await House.updateOne({ _id: h2._id }, { is_deleted: true })
+
+    const tech = await createAccountFromInvitation(inv.token, { full_name: 'Thợ mới', password: 'password123' })
+
+    expect(await techsOf(h1._id)).toEqual([{ user_id: String(tech._id), primary: true }])
+    expect((await House.findOne({ _id: h2._id, is_deleted: true }).lean())!.technicians).toEqual([])
+  })
+
+  it('từ chối nhà của trang trại khác và giao nhà cho vai trò khác kỹ thuật viên', async () => {
+    const { owner, farm, h1 } = await farmWithHouses()
+    const otherHouse = await House.create({ farm_id: new mongoose.Types.ObjectId(), name: 'Nhà lạ' })
+
+    await expect(inviteMember(String(farm._id), asOwner(owner), { email: 'x@test.vn', role: 'FARM_TECHNICIAN', house_ids: [String(otherHouse._id)] }))
+      .rejects.toMatchObject({ statusCode: 400 })
+    await expect(inviteMember(String(farm._id), asOwner(owner), { email: 'y@test.vn', role: 'DOMAIN_EXPERT', house_ids: [String(h1._id)] }))
+      .rejects.toMatchObject({ statusCode: 400 })
+    expect(await Invitation.countDocuments()).toBe(0)
   })
 })
 

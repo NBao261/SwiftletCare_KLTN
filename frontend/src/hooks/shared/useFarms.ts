@@ -142,7 +142,8 @@ export function useZone(zoneId: string | undefined) {
 export function useInviteFarmMember(farmId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: { email: string; role: FarmMemberRole }) => farmApi.inviteMember(farmId, input.email, input.role),
+    mutationFn: (input: { email: string; role: FarmMemberRole; houseIds?: string[] }) =>
+      farmApi.inviteMember(farmId, input.email, input.role, input.houseIds),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['farms', farmId] })
       void queryClient.invalidateQueries({ queryKey: ['invitations', farmId] })

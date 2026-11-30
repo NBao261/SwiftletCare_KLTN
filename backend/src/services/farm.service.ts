@@ -188,6 +188,8 @@ export async function softDeleteFarm(farm: IFarm, user: CurrentUser): Promise<vo
 export interface InviteMemberInput {
   email: string
   role?: FarmMemberRole
+  // Chỉ cho kỹ thuật viên: giao các nhà này ngay khi chấp nhận
+  house_ids?: string[]
 }
 
 // Email chưa có tài khoản thì tạo từ link (createAccountFromInvitation). Thợ chưa làm gì được tới khi gán nhà
@@ -212,17 +214,25 @@ export async function inviteMember(farmId: string, user: CurrentUser, input: Inv
   const pending = await Invitation.findOne({ farm_id: farm._id, invited_email: normalizedEmail, status: 'PENDING' })
   if (pending) throw ConflictError('Đã có lời mời đang chờ phản hồi gửi tới email này')
 
+  const houseIds = [...new Set(input.house_ids ?? [])]
+  if (houseIds.length && role !== 'FARM_TECHNICIAN') throw BadRequestError('Chỉ kỹ thuật viên mới được giao nhà khi mời')
+  // House.find bỏ nhà đã xoá: nhà của farm khác hay đã xoá đều bị từ chối
+  if (houseIds.length && await House.countDocuments({ _id: { $in: houseIds }, farm_id: farm._id }) !== houseIds.length) {
+    throw BadRequestError('Có nhà yến không thuộc trang trại này')
+  }
+
   const invitation = await Invitation.create({
     farm_id: farm._id,
     invited_email: normalizedEmail,
     invited_role: role,
     invited_by: user._id,
+    ...(houseIds.length && { house_ids: houseIds }),
     token: crypto.randomBytes(24).toString('hex'),
     status: 'PENDING',
     expires_at: new Date(Date.now() + INVITATION_TTL_MS),
   })
   await logAction(user._id, 'FARM_MEMBER_INVITED', 'farm', String(farm._id), {
-    email: normalizedEmail, role,
+    email: normalizedEmail, role, ...(houseIds.length && { house_ids: houseIds }),
   })
   // Thư lỗi không làm hỏng lời mời
   await sendMail(invitationMail({
@@ -288,7 +298,30 @@ export async function acceptInvitation(token: string, user: CurrentUser): Promis
     await farm.save()
     await logMemberJoined(farm, user._id, invitation)
   }
+  await assignInvitedHouses(farm, user._id, invitation)
   return farm
+}
+
+// Lời mời kỹ thuật viên có nhà: giao ngay, là kỹ thuật viên chính ở nhà chưa có ai làm chính.
+// Cập nhật có điều kiện để hai người chấp nhận cùng lúc không cùng thành người chính
+async function assignInvitedHouses(farm: IFarm, userId: string, invitation: IInvitation): Promise<void> {
+  if (invitation.invited_role !== 'FARM_TECHNICIAN' || !invitation.house_ids?.length) return
+  // House.find bỏ nhà đã xoá sau lúc mời
+  const houses = await House.find({ _id: { $in: invitation.house_ids }, farm_id: farm._id }).select('_id').lean()
+  for (const { _id: houseId } of houses) {
+    const notYet = { _id: houseId, 'technicians.user_id': { $ne: userId } }
+    const asPrimary = await House.updateOne(
+      { ...notYet, 'technicians.primary': { $ne: true } }, { $push: { technicians: { user_id: userId, primary: true } } },
+    )
+    const primary = asPrimary.modifiedCount > 0
+    const added = primary
+      || (await House.updateOne(notYet, { $push: { technicians: { user_id: userId, primary: false } } })).modifiedCount > 0
+    // Đã có trong nhà (chấp nhận lại, hay đã được giao tay): không ghi gì thêm
+    if (!added) continue
+    await logAction(String(invitation.invited_by), 'HOUSE_TECHNICIAN_ASSIGNED', 'house', String(houseId), {
+      user_id: userId, primary, invitation_id: String(invitation._id),
+    }, { farmId: String(farm._id) })
+  }
 }
 
 // Đổi thành viên phải có nhật ký như lúc mời và lúc gỡ
@@ -346,6 +379,7 @@ export async function createAccountFromInvitation(token: string, input: CreateAc
     farm_id: String(farm._id), role: invitation.invited_role,
   })
   await logMemberJoined(farm, String(user._id), invitation)
+  await assignInvitedHouses(farm, String(user._id), invitation)
   return user
 }
 

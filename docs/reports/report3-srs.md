@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.2.43 (Review 2, final scope) |
+| Document version | 4.2.44 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -580,7 +580,7 @@ On-site repair is a Work Order of MF-02 for the Farm Technician of the house (OP
 | SYSTEM-FR-001 | Administrator | Browse and filter the audit log. | Filtering by actor, action, target and period returns only matching entries. | S |
 | SYSTEM-FR-002 | Administrator | Reach the system default thresholds from the administration console: the current defaults with their source history. Editing them is ENV-FR-007, which holds the only rules and validation. | The page lists the current defaults and every change with its source, author and time; a non-Administrator request is rejected with 403; a change follows ENV-FR-007. | S |
 | SYSTEM-FR-003 | Administrator | View a technical overview of the system: number of farms and zones, devices by status, accounts by role and state; no farm's data. | For seeded data each count equals the expected value; soft-deleted farms are excluded. | S |
-| AUTH-FR-013 | Farm Owner | Assign Farm Technicians to houses: each house has at most one primary technician; a technician may serve several houses. | After assignment the technician sees and acts on that house only; a request of the technician on another house is rejected with 403; assigning a user who is not a Farm Technician of the farm is rejected with 409. | M |
+| AUTH-FR-013 | Farm Owner | Assign Farm Technicians to houses: each house has at most one primary technician; a technician may serve several houses; an invitation of a Farm Technician may name houses of the farm, to which the technician is assigned on accepting it. | After assignment the technician sees and acts on that house only; a request of the technician on another house is rejected with 403; assigning a user who is not a Farm Technician of the farm is rejected with 409; a technician who accepts an invitation naming houses is assigned to them at once, as primary technician on a house that has none and as secondary otherwise; an invitation naming a house of another farm, or naming houses for another role, is rejected with 400. | M |
 | AUTH-FR-014 | Farm Owner | Set a duty roster per house: primary and backup technician by shift; outside the primary's shift the alerts go to the technician on duty. | For a seeded roster, an alert raised in the backup's shift is routed to the backup; a house without a roster uses its primary technician. | O |
 | SYSTEM-FR-004 | Team (test tool) | Run a device simulator that registers and drives N simulated controllers and cameras (telemetry, heartbeats, counts) over MQTT; simulated devices are flagged and shown as simulated. | With N = 120 controllers and 20 cameras the backend stores their data like real devices; every screen showing a simulated device marks it as simulated. | M |
 
@@ -1190,6 +1190,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.2.44 | 30/11/2026 | AUTH-FR-013: inviting a Farm Technician from a house assigns that house on acceptance, as primary technician when the house has none |
 | 4.2.43 | 30/11/2026 | AUTH-FR-010: an invitee who already has an account also receives the invitation as an in-app notification to accept or decline it |
 | 4.2.42 | 30/11/2026 | FARM-FR-001, 002: deleting a farm, house or zone removes the in-app notifications about it from every inbox, and its alerts, Work Orders and expert queue items leave the farm's lists |
 | 4.2.41 | 30/11/2026 | BR-16: `SENSOR_FAULT` and `RS485_BUS_FAILURE` resolve once every sensor reading has been present for `recovery_verify_min`; FARM-FR-006: the heartbeat tells whether the speaker module answers (firmware 2.4.2) |

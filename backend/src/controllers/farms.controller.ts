@@ -37,6 +37,7 @@ export const inviteMember = asyncHandler(async (req: Request, res: Response) => 
   const invitation = await farmService.inviteMember(req.params.id, req.user, {
     email:    req.body.email as string,
     role:     req.body.role,
+    house_ids: req.body.house_ids,
   })
   res.status(201).json({ success: true, data: invitation })
 })
