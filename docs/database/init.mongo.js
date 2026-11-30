@@ -2426,6 +2426,31 @@ ensureCollection("sensornodes", {
     "speaker_ready": {
       "bsonType": ["bool", "null"]
     },
+    "wifi_ssid": {
+      "bsonType": ["string", "null"]
+    },
+    "wifi_change": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "ssid": {
+          "bsonType": "string"
+        },
+        "status": {
+          "bsonType": "string",
+          "enum": ["PENDING", "APPLIED", "FAILED"]
+        },
+        "requested_at": {
+          "bsonType": "date"
+        },
+        "requested_by": {
+          "bsonType": ["objectId", "null"]
+        },
+        "finished_at": {
+          "bsonType": ["date", "null"]
+        }
+      },
+      "required": ["ssid", "status", "requested_at"]
+    },
     "_id": {
       "bsonType": ["objectId", "null"]
     }

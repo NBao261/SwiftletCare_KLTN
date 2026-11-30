@@ -69,6 +69,11 @@ router.post('/sensor-nodes/:id/restore', requireRole('FARM_OWNER','FARM_TECHNICI
 router.post('/sensor-nodes/:id/replace',      requireRole('FARM_OWNER','FARM_TECHNICIAN'), param('id').isMongoId(),
   deviceIdField('new_device_id'), secretKeyField(), reasonField(),
   validate, deviceController.replaceSensorNode)
+// Đổi Wi-Fi từ xa lúc thiết bị còn trực tuyến: giới hạn của Wi-Fi (tên ≤ 32 byte, mật khẩu WPA2 8–63 ký tự hoặc trống)
+router.put('/sensor-nodes/:id/wifi', requireRole('FARM_OWNER','FARM_TECHNICIAN'), param('id').isMongoId(),
+  body('ssid').isString().bail().isLength({ min: 1 }).custom((ssid: string) => Buffer.byteLength(ssid, 'utf8') <= 32),
+  body('password').optional().isString().bail().custom((password: string) => password.length === 0 || (password.length >= 8 && password.length <= 63)),
+  validate, deviceController.changeWifi)
 // Farm Owner, Farm Technician chỉ RESTART (service kiểm)
 router.post('/sensor-nodes/:id/commands', requireRole('ADMIN','FARM_OWNER','FARM_TECHNICIAN'), param('id').isMongoId(),
   body('command').isIn(['RESTART', 'PUSH_CONFIG', 'OTA']),

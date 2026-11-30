@@ -19,7 +19,7 @@ import { verifyActivationKey, markClaimed } from '@/services/provisionedDevice.s
 import { assertNotInRollout, onControllerHeartbeat, onOtaTimedOut } from '@/services/firmwareRollout.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { syncAfterHeartbeat } from '@/utils/configSync.util'
-import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, versionAtLeast } from '@/utils/firmwareImage.util'
+import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
 import { sessionWindowsAhead, vnDateOf } from '@/utils/countingSchedule.util'
 import { DEVICE_STATUS_LABEL, RELAY_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
 import {
@@ -439,13 +439,15 @@ export async function recordHeartbeat(payload: HeartbeatPayload): Promise<void> 
 
 // Payload không đáng tin: chỉ nhận đúng kiểu, chuỗi có giới hạn. uptime đổi thành booted_at
 function applyDiagnostics(node: ISensorNode, payload: HeartbeatPayload): void {
-  const { uptime, freeHeap, resetReason, ip, actuatorBaseline, speakerReady } = payload as unknown as Record<string, unknown>
+  const { uptime, freeHeap, resetReason, ip, actuatorBaseline, speakerReady, wifiSsid, wifiChange } = payload as unknown as Record<string, unknown>
   const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
   if (isCount(uptime)) node.booted_at = new Date(Date.now() - uptime)
   if (isCount(freeHeap)) node.free_heap = freeHeap
   if (typeof resetReason === 'string' && resetReason.length <= 32) node.reset_reason = resetReason
   if (typeof ip === 'string' && ip.length <= 45) node.ip = ip
   if (typeof speakerReady === 'boolean') node.speaker_ready = speakerReady
+  if (typeof wifiSsid === 'string' && wifiSsid.length <= 32) node.wifi_ssid = wifiSsid
+  settleWifiChange(node, node.wifi_ssid, wifiChange)
   // chỉ nhận số dương
   if (actuatorBaseline && typeof actuatorBaseline === 'object') {
     const { misting, ventilation } = actuatorBaseline as Record<string, unknown>
@@ -830,6 +832,48 @@ export async function markOtaTimeouts(): Promise<number> {
     }
   }
   return nodes.length
+}
+
+// Lần đổi Wi-Fi đang chờ: thiết bị đã khởi động lại trên Wi-Fi mới, hoặc báo thử thất bại và vẫn ở Wi-Fi cũ
+function settleWifiChange(node: ISensorNode, currentSsid: string | undefined, report: unknown): void {
+  const change = node.wifi_change
+  if (change?.status !== 'PENDING') return
+  const failed = typeof report === 'object' && report !== null
+    && (report as Record<string, unknown>).result === 'FAILED' && (report as Record<string, unknown>).ssid === change.ssid
+  if (currentSsid !== change.ssid && !failed) return
+  node.wifi_change = { ...change, status: failed ? 'FAILED' : 'APPLIED', finished_at: new Date() }
+}
+
+export interface WifiChangeInput { ssid: string; password: string }
+
+// Đổi Wi-Fi của bộ điều khiển đang trực tuyến từ xa, trước khi nhà yến bỏ Wi-Fi cũ. Thiết bị chỉ giữ Wi-Fi mới khi
+// tới được broker, không thì về Wi-Fi cũ; mật khẩu chỉ đi qua lệnh MQTT, không lưu, không ghi nhật ký
+export async function changeDeviceWifi(nodeId: string, user: CurrentUser, input: WifiChangeInput) {
+  const node = await SensorNode.findById(nodeId)
+  if (!node) throw NotFoundError('Không tìm thấy thiết bị')
+  assertInService(node)
+  const chain = await assertZoneAccess(String(node.zone_id), user)
+  if (node.status !== 'ONLINE') {
+    throw ConflictError('Thiết bị đang mất kết nối nên không đổi Wi-Fi từ xa được. Cài Wi-Fi tại chỗ qua mạng cài đặt của thiết bị')
+  }
+  if (!versionAtLeast(node.firmware_version, WIFI_CHANGE_SINCE)) {
+    throw NotImplementedError(
+      `Firmware ${node.firmware_version} chưa đổi Wi-Fi từ xa được. Cập nhật firmware ${WIFI_CHANGE_SINCE} trở lên, hoặc cài Wi-Fi tại chỗ`,
+    )
+  }
+  if (!publishDeviceCommand(node.device_id, 'SET_WIFI', { ssid: input.ssid, password: input.password })) {
+    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+  }
+  node.wifi_change = { ssid: input.ssid, status: 'PENDING', requested_at: new Date(), requested_by: user._id as never }
+  await node.save()
+  await logAction(user._id, 'DEVICE_WIFI_CHANGE_REQUESTED', 'sensor_node', String(node._id), {
+    deviceId: node.device_id, ssid: input.ssid,
+  })
+  await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
+    title: 'Kỹ thuật viên đã đổi Wi-Fi của thiết bị',
+    body: `${node.device_id} ở Zone "${chain.zone.name}" đang chuyển sang Wi-Fi "${input.ssid}".`,
+  })
+  return node
 }
 
 export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input: RemoteCommandInput) {
