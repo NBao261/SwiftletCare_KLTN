@@ -26,14 +26,14 @@ import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
 import ConfirmModal from '@/components/ui/ConfirmModal';
-import { canManageController, canRestartController, canSetCameraSource } from '@/components/features/farm-owner/devices/deviceActions';
+import { canManageController, canRemoveDevice, canRestartController, canSetCameraSource } from '@/components/features/farm-owner/devices/deviceActions';
 import { NO_OPEN_ITEMS } from '@/components/features/farm-owner/devices/deviceWork';
 import { RESTART_SUPPORT_SINCE, restartBlockCode } from '@/lib/deviceCommand';
 import { useDeviceOpenItems } from '@/hooks/farm-owner/useDeviceOpenItems';
 import CameraSourceModal from '@/components/features/farm-owner/devices/CameraSourceModal';
 import MoveControllerModal from '@/components/features/farm-owner/devices/MoveControllerModal';
 import ReplaceControllerModal from '@/components/features/farm-owner/devices/ReplaceControllerModal';
-import RemoveControllerModal from '@/components/features/farm-owner/devices/RemoveControllerModal';
+import RemoveDeviceModal from '@/components/features/farm-owner/devices/RemoveDeviceModal';
 import { cn } from '@/lib/cn';
 import { NO_VALUE } from '@/constants/display';
 import type { House } from '@/types';
@@ -146,11 +146,14 @@ export default function FarmOwnerDeviceDetailPage(): JSX.Element {
           onRestart={canRestartController(role, device) && !restartBlock(device) ? () => setRestartDevice(device) : undefined}
           restartBlockedReason={canRestartController(role, device) ? restartBlock(device) : undefined}
           onOpenCameraSource={canSetCameraSource(role, device) ? () => setCameraSourceDevice(device) : undefined}
-          moreActions={canManageController(role, device) ? [
-            { label: t('action.move'), onClick: () => setMoveDevice(device) },
-            { label: t('action.replace'), onClick: () => setReplaceDevice(device) },
-            { label: t('action.remove'), onClick: () => setRemoveDevice(device), danger: true },
-          ] : []}
+          moreActions={[
+            // Camera gắn cả nhà nên không dời hay thay theo Zone, chỉ gỡ
+            ...(canManageController(role, device) ? [
+              { label: t('action.move'), onClick: () => setMoveDevice(device) },
+              { label: t('action.replace'), onClick: () => setReplaceDevice(device) },
+            ] : []),
+            ...(canRemoveDevice(role) ? [{ label: t('action.remove'), onClick: () => setRemoveDevice(device), danger: true }] : []),
+          ]}
         />
       ))}
     </div>
@@ -241,7 +244,7 @@ export default function FarmOwnerDeviceDetailPage(): JSX.Element {
       {tracksNode && <LullabyTracksModal node={tracksNode} onClose={() => setTracksNodeId(undefined)} />}
       {moveDevice && <MoveControllerModal device={moveDevice} onClose={() => setMoveDevice(undefined)} />}
       {replaceDevice && <ReplaceControllerModal device={replaceDevice} onClose={() => setReplaceDevice(undefined)} />}
-      {removeDevice && <RemoveControllerModal device={removeDevice} onClose={() => setRemoveDevice(undefined)} />}
+      {removeDevice && <RemoveDeviceModal device={removeDevice} onClose={() => setRemoveDevice(undefined)} />}
       <CameraSourceModal camera={cameraSourceDevice} onClose={() => setCameraSourceDevice(undefined)} />
       <ConfirmModal
         open={restartDevice !== undefined}

@@ -142,6 +142,9 @@ const vi = {
   'remove.hint': 'Thiết bị thôi nhận dữ liệu và lệnh, cảnh báo đang mở của nó được đóng; lịch sử vẫn giữ. Gỡ nhầm thì khôi phục được trong 24 giờ ở mục "Đã gỡ trong 24 giờ" của trang Thiết bị.',
   'remove.hintOnline': 'Thiết bị đang online: gỡ đi thì Zone mất giám sát cho tới khi có thiết bị khác. Gỡ nhầm thì khôi phục được trong 24 giờ ở mục "Đã gỡ trong 24 giờ" của trang Thiết bị.',
   'remove.submit': 'Gỡ thiết bị',
+  'remove.titleCamera': 'Gỡ camera đếm chim {id}',
+  'remove.reasonPlaceholderCamera': 'VD: camera hỏng, thay camera khác',
+  'remove.hintOnlineCamera': 'Camera đang kết nối: gỡ đi thì nhà yến không đếm chim cho tới khi có camera khác. Gỡ nhầm thì khôi phục được trong 24 giờ ở mục "Đã gỡ trong 24 giờ" của trang Thiết bị.',
   'remove.done': 'Đã gỡ {id}',
   'remove.failed': 'Không gỡ được thiết bị',
 
@@ -486,6 +489,9 @@ const en: Record<DevicesKey, string> = {
   'remove.hint': 'The device stops receiving data and commands and its open alerts are closed; its history is kept. A device removed by mistake can be restored within 24 hours under "Removed in the last 24 hours" on the Devices page.',
   'remove.hintOnline': 'The device is online: removing it leaves the Zone unmonitored until another device takes over. A device removed by mistake can be restored within 24 hours under "Removed in the last 24 hours" on the Devices page.',
   'remove.submit': 'Remove device',
+  'remove.titleCamera': 'Remove bird-counting camera {id}',
+  'remove.reasonPlaceholderCamera': 'E.g. broken camera, replaced by another one',
+  'remove.hintOnlineCamera': 'The camera is connected: removing it stops bird counting in the house until another camera takes over. A device removed by mistake can be restored within 24 hours under "Removed in the last 24 hours" on the Devices page.',
   'remove.done': '{id} removed',
   'remove.failed': 'Could not remove the device',
 
