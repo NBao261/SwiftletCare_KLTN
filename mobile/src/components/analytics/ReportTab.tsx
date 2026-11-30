@@ -1,25 +1,22 @@
 import { useState } from 'react'
-import { Pressable, StyleSheet, TextInput, View } from 'react-native'
-import { CaretDownIcon, CaretUpIcon } from 'phosphor-react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
+import { CaretDownIcon, CaretUpIcon, LightbulbIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { CustomReportSheet } from '@/components/analytics/CustomReportSheet'
 import { HouseReportDetail } from '@/components/analytics/HouseReportDetail'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { FormMessage } from '@/components/ui/form-message'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { RetryLine } from '@/components/common/RetryLine'
-import { BorderWidth, Radius, Spacing, Typography } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useHealthReports } from '@/hooks/analytics/useHealthReports'
 import { useHouseHealthReport } from '@/hooks/analytics/useHouseHealthReport'
-import { useUpdateConclusion } from '@/hooks/analytics/useUpdateConclusion'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import type { HouseHealthReportKind, HouseHealthReportSummary } from '@/types'
-import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { farmHasExpert } from '@/utils/farm.utils'
 import { REPORT_KINDS, canEditConclusion, formatReportPeriod, getReportKindLabel } from '@/utils/healthReport.utils'
 import { canPerform } from '@/utils/permission.utils'
@@ -28,9 +25,6 @@ import { t } from '@/utils/i18n.utils'
 const ROW_SKELETON_HEIGHT = 64
 const SKELETON_ROWS = 3
 const DETAIL_SKELETON_HEIGHT = 160
-// Kết luận tối đa 4000 ký tự (api-spec PUT /health-reports/{id}/conclusion)
-const CONCLUSION_MAX_LENGTH = 4000
-const CONCLUSION_INPUT_HEIGHT = 160
 // Mở tab không kèm báo cáo cụ thể thì xem báo cáo tuần
 const DEFAULT_KIND: HouseHealthReportKind = 'WEEKLY'
 
@@ -43,13 +37,14 @@ function ExpandedReport({
   reportId,
   hasExpert,
   userId,
-  onEditConclusion,
+  canWrite,
   canRemindExpert,
 }: {
   reportId: string
   hasExpert: boolean
   userId: string | null
-  onEditConclusion?: (reportId: string, text: string) => void
+  // Người dùng là chuyên gia (viết kết luận)
+  canWrite: boolean
   canRemindExpert: boolean
 }) {
   const palette = usePalette()
@@ -60,13 +55,14 @@ function ExpandedReport({
   if (reportQuery.isError || !report) {
     return <RetryLine message={t('Không tải được báo cáo')} onRetry={() => reportQuery.refetch()} isRetrying={reportQuery.isFetching} />
   }
-  // Kết luận của chuyên gia khác thì không có nút sửa
-  const canEdit = onEditConclusion && canEditConclusion(report.expert_conclusion, userId)
+  // Kết luận của chuyên gia khác thì chỉ xem
   return (
     <HouseReportDetail
+      // Đổi báo cáo thì ô kết luận bắt đầu lại từ bản đã lưu
+      key={report._id}
       report={report}
       hasExpert={hasExpert}
-      onEditConclusion={canEdit ? () => onEditConclusion(report._id, report.expert_conclusion?.text ?? '') : undefined}
+      canEditConclusion={canWrite && canEditConclusion(report.expert_conclusion, userId)}
       canRemindExpert={canRemindExpert}
     />
   )
@@ -84,23 +80,15 @@ export function ReportTab({ scope }: ReportTabProps) {
   const [pickedKind, setPickedKind] = useState<HouseHealthReportKind | null>(null)
   const kind = pickedKind ?? openedReport.data?.kind ?? DEFAULT_KIND
   const reportsQuery = useHealthReports(houseId, kind, !scope.reportId || !openedReport.isLoading)
-  const updateConclusion = useUpdateConclusion()
   const [expandedId, setExpandedId] = useState<string | null>(scope.reportId ?? null)
-  const [editing, setEditing] = useState<{ reportId: string; text: string } | null>(null)
   const [isCustomOpen, setCustomOpen] = useState(false)
   const reports = reportsQuery.data?.pages.flatMap(page => page.data) ?? []
   const canWrite = canPerform(user, 'writeConclusion')
   const hasExpert = scope.farm ? farmHasExpert(scope.farm) : false
   // Chủ trại trên farm có chuyên gia nhắc chuyên gia viết kết luận còn thiếu (BR-22 nhóm C)
   const canRemindExpert = canPerform(user, 'remindExpert', { farmHasExpert: hasExpert })
-
-  const saveConclusion = () => {
-    if (!editing) return
-    updateConclusion.mutate(
-      { reportId: editing.reportId, text: editing.text.trim() },
-      { onSuccess: () => setEditing(null) },
-    )
-  }
+  // Khuyến nghị và hiệu quả đo được của chúng (MF-08) xem theo farm, cùng farm đang xem ở Phân tích
+  const canViewRecommendations = canPerform(user, 'viewRecommendations')
 
   if (!house) return null
 
@@ -135,7 +123,7 @@ export function ReportTab({ scope }: ReportTabProps) {
             reportId={report._id}
             hasExpert={hasExpert}
             userId={user?._id ?? null}
-            onEditConclusion={canWrite ? (reportId, text) => setEditing({ reportId, text }) : undefined}
+            canWrite={canWrite}
             canRemindExpert={canRemindExpert}
           />
         )}
@@ -167,6 +155,7 @@ export function ReportTab({ scope }: ReportTabProps) {
   return (
     <View style={styles.tab}>
       <ChoiceChips
+        isFullBleed
         options={REPORT_KINDS.map(item => ({ id: item, label: getReportKindLabel(item) }))}
         selectedId={kind}
         onSelect={setPickedKind}
@@ -192,6 +181,14 @@ export function ReportTab({ scope }: ReportTabProps) {
       <Text variant="small" color={palette.textSecondary}>
         {t('Tải PDF, CSV trên bản web.')}
       </Text>
+      {canViewRecommendations && scope.farm && (
+        <Button
+          label={t('Khuyến nghị')}
+          variant="secondary"
+          trailingIcon={LightbulbIcon}
+          onPress={() => router.push({ pathname: '/recommendations', params: { farmId: scope.farm?._id } })}
+        />
+      )}
 
       <CustomReportSheet
         visible={isCustomOpen}
@@ -204,35 +201,6 @@ export function ReportTab({ scope }: ReportTabProps) {
         }}
       />
 
-      <BottomSheet visible={editing !== null} onClose={() => setEditing(null)}>
-        <Text variant="heading">{t('Kết luận của chuyên gia')}</Text>
-        <TextInput
-          value={editing?.text ?? ''}
-          onChangeText={text => setEditing(current => (current ? { ...current, text } : current))}
-          multiline
-          maxLength={CONCLUSION_MAX_LENGTH}
-          placeholder={t('Kết luận và khuyến nghị cho kỳ này')}
-          placeholderTextColor={palette.textSecondary}
-          accessibilityLabel={t('Kết luận của chuyên gia')}
-          style={[styles.input, { borderColor: palette.border, color: palette.text }]}
-          textAlignVertical="top"
-        />
-        <FormMessage
-          message={
-            updateConclusion.error
-              ? getSettingsErrorMessage(updateConclusion.error, {
-                  403: t('Chỉ chuyên gia đã viết kết luận này mới sửa được'),
-                })
-              : null
-          }
-        />
-        <Button
-          label={t('Lưu kết luận')}
-          onPress={saveConclusion}
-          disabled={!editing || editing.text.trim() === ''}
-          loading={updateConclusion.isPending}
-        />
-      </BottomSheet>
     </View>
   )
 }
@@ -243,11 +211,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   reportHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.md },
   badge: { borderRadius: Radius.full, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
-  input: {
-    ...Typography.body,
-    height: CONCLUSION_INPUT_HEIGHT,
-    borderWidth: BorderWidth.regular,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-  },
 })

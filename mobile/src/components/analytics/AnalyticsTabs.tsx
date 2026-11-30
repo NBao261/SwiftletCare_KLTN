@@ -16,19 +16,20 @@ interface AnalyticsTabsProps {
 // nền Paper để khi dính không lộ nội dung cuộn phía sau
 export function AnalyticsTabs({ selected, onSelect }: AnalyticsTabsProps) {
   const palette = usePalette()
-  // Tab Báo cáo chỉ hiện cho role xem được báo cáo sức khỏe
+  // Báo cáo mở bằng nút ở góc phải thanh trên của màn Phân tích, không nằm trong hàng tab
   const user = useAuthStore(state => state.user)
-  const canViewReports = canPerform(user, 'viewHealthReports')
+  const isExpert = canPerform(user, 'viewExpertQueue')
 
   return (
     <View style={[styles.row, { backgroundColor: palette.background }]} accessibilityRole="tablist">
       <ChoiceChips
+        isFullBleed
         options={[
+          ...(isExpert ? [{ id: 'verdicts' as const, label: t('Kiểm chứng') }] : []),
           { id: 'birds', label: t('Đàn chim') },
           { id: 'env', label: t('Môi trường') },
           { id: 'control', label: t('Điều khiển') },
           { id: 'harvest', label: t('Sản lượng') },
-          ...(canViewReports ? [{ id: 'reports' as const, label: t('Báo cáo') }] : []),
         ]}
         selectedId={selected}
         onSelect={onSelect}

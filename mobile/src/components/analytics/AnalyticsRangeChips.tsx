@@ -4,7 +4,7 @@ import type { AnalyticsRange } from '@/types'
 import { t } from '@/utils/i18n.utils'
 
 // Tab không dùng khoảng thời gian: Sản lượng gộp theo tháng / quý / năm, Báo cáo theo tuần
-const TABS_WITHOUT_RANGE = new Set(['harvest', 'reports'])
+const TABS_WITHOUT_RANGE = new Set(['harvest', 'reports', 'verdicts'])
 
 function getRangeOptions(isEnvironment: boolean): ChoiceOption<AnalyticsRange>[] {
   const common: ChoiceOption<AnalyticsRange>[] = [
@@ -28,6 +28,7 @@ export function AnalyticsRangeChips({ scope }: AnalyticsRangeChipsProps) {
 
   return (
     <ChoiceChips
+      isFullBleed
       options={getRangeOptions(isEnvironment)}
       selectedId={isEnvironment ? scope.storedRange : scope.range}
       onSelect={scope.selectRange}
