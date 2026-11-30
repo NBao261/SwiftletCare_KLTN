@@ -317,6 +317,7 @@ void loop() {
     // DNS cần trả lời nhanh để trình duyệt điện thoại tự bật popup captive
     // portal thay vì phải tự mở http://192.168.4.1
     WiFiProvisioner::handleDnsLoop();
+    WiFiProvisioner::tickPortal(MQTTManager::isConnected());
     vTaskDelay(pdMS_TO_TICKS(50));
   } else if (MQTTManager::isBrokerUnreachable()) {
     // WiFi vẫn ổn nhưng MQTT không connect được suốt — nhiều khả năng IP LAN

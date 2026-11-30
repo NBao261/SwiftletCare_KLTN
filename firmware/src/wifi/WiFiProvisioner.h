@@ -43,4 +43,10 @@ void handleDnsLoop();
 /** true nếu đang ở AP-mode chờ người dùng nhập WiFi mới */
 bool isPortalActive();
 
+/**
+ * Gọi trong loop() khi portal đang chạy: Wi-Fi đã lưu được thử lại mỗi 5 phút lúc không ai vào mạng cài đặt
+ * (router chỉ tắt tạm thì không kẹt ở AP-mode); kết nối trở lại thì khởi động lại về chế độ thường (WifiRetry).
+ */
+void tickPortal(bool brokerConnected);
+
 } // namespace WiFiProvisioner
