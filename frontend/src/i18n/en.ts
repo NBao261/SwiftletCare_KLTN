@@ -540,6 +540,8 @@ const en: Record<string, string> = {
   'Nhiệt độ': 'Temperature',
   'Độ ẩm': 'Humidity',
   'Ánh sáng': 'Light',
+  'Tiếng ồn': 'Noise',
+  'Cảm biến không phản hồi: {{names}}': 'Sensors not answering: {{names}}',
   'Khoảng an toàn': 'Safe range',
   'Tối đa cho phép': 'Maximum allowed',
   'Nhiệt độ min (°C)': 'Temperature min (°C)',

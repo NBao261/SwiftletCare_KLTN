@@ -16,6 +16,18 @@ const METRIC_LABEL: Record<string, string> = {
 const formatMeasure = (value: number, unit: string): string =>
   formatSensor(value, unit, Number.isInteger(value) ? 0 : 1)
 
+// Cảm biến trên bus RS485, theo khoá firmware gửi (cùng khoá với màn Kiểm tra thiết bị)
+const SENSOR_LABEL: Record<string, string> = {
+  sound: 'Tiếng ồn', co2: 'CO2', nh3: 'NH3', light: 'Ánh sáng', temperature: 'Nhiệt độ', humidity: 'Độ ẩm',
+}
+
+// Cảm biến nào không trả lời; firmware cũ không gửi thì không hiện
+function sensorText(alert: Alert): string | undefined {
+  const sensors = alert.details?.sensors
+  if ((alert.type !== 'SENSOR_FAULT' && alert.type !== 'RS485_BUS_FAILURE') || !sensors?.length) return undefined
+  return t('Cảm biến không phản hồi: {{names}}', { names: sensors.map(key => t(SENSOR_LABEL[key] ?? key)).join(', ') })
+}
+
 // Tải mà bộ điều khiển đo dòng (shunt của board rev B2)
 const LOAD_LABEL: Record<string, string> = { misting: 'Bơm phun sương', ventilation: 'Quạt' }
 
@@ -37,8 +49,9 @@ export default function AlertDetailsLine({ alert }: { alert: Alert }) {
   const breach = alertBreach(alert)
   const resetReason = alert.details?.reset_reason
   const actuator = actuatorText(alert)
+  const sensors = sensorText(alert)
 
-  if (!breach && !resetReason && !actuator) return null
+  if (!breach && !resetReason && !actuator && !sensors) return null
 
   return (
     <p className="text-sm text-charcoal">
@@ -57,6 +70,7 @@ export default function AlertDetailsLine({ alert }: { alert: Alert }) {
         </>
       )}
       {actuator && <span className="font-semibold">{actuator}</span>}
+      {sensors && <span className="font-semibold">{sensors}</span>}
       {resetReason && <span className="font-semibold">{t('Lý do khởi động lại: {{reason}}', { reason: resetReason })}</span>}
     </p>
   )
