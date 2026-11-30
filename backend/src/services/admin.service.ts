@@ -3,7 +3,7 @@ import { AuditLog } from '@/models/auditLog.model'
 import { Farm } from '@/models/farm.model'
 import { Invitation } from '@/models/invitation.model'
 import { logAction } from '@/services/auditLog.service'
-import { dropMemberAssignments, listFarmDevicesInService, softDeleteFarm } from '@/services/farm.service'
+import { dropInvitationNotifications, dropMemberAssignments, listFarmDevicesInService, softDeleteFarm } from '@/services/farm.service'
 import { decommissionDevice } from '@/services/device.service'
 import { sendMail, temporaryPasswordMail } from '@/services/mail.service'
 import { notifyAdmins, notifyUser } from '@/services/notification.service'
@@ -185,7 +185,9 @@ export async function completeDeletionRequest(adminId: string, userId: string): 
   const contactEmail = user.email // Giữ để gửi thông báo sau khi ẩn danh
 
   // Người mời đã biến mất
-  await Invitation.updateMany({ status: 'PENDING', invited_by: user._id }, { $set: { status: 'EXPIRED' } })
+  const orphaned = await Invitation.find({ status: 'PENDING', invited_by: user._id }).distinct('_id')
+  await Invitation.updateMany({ _id: { $in: orphaned } }, { $set: { status: 'EXPIRED' } })
+  await dropInvitationNotifications(orphaned)
 
   user.email = `deleted-${String(user._id)}@swiftletcare.local`
   user.phone = undefined

@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.41 (Review 2, final scope) |
+| Document version | 2.2.42 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -749,7 +749,7 @@ erDiagram
     ObjectId _id PK
     ObjectId user_id FK
     string title
-    object ref "kind: alert | health_report | health_day | expert_decision | parameter_review | coefficient_proposal | work_order | device_action | weather_rules | config_profile | recommendation_rule | harvest_cycle; id"
+    object ref "kind: alert | health_report | health_day | expert_decision | parameter_review | coefficient_proposal | work_order | device_action | weather_rules | config_profile | recommendation_rule | harvest_cycle | invitation; id"
     ObjectId farm_id FK "place of a notification without ref, to remove it with the place"
     ObjectId house_id FK
     ObjectId zone_id FK
@@ -1918,6 +1918,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.42 | 30/11/2026 | NOTIFICATION.ref kind `invitation`: an invitation to an existing account also arrives in the app (Report 3 4.2.43, AUTH-FR-010) |
 | 2.2.41 | 30/11/2026 | NOTIFICATION keeps the farm, house and zone of a notification without ref, so deleting a place removes its notifications (Report 3 4.2.42, FARM-FR-001, 002) |
 | 2.2.40 | 30/11/2026 | Section 7.2 heartbeat and SENSOR_NODE: `speakerReady` / `speaker_ready` (Report 3 4.2.41, FARM-FR-006); `alertEscalation` also resolves `SENSOR_FAULT` and `RS485_BUS_FAILURE` once readings came back (BR-16) |
 | 2.2.39 | 30/11/2026 | D9: the stock screen writes firmware and identity in one `esptool-js` pass, the NVS partition built in the browser; the serial `SC INFO`/`SC SET` path is no longer used by the page (Report 3 4.2.40, FARM-FR-010) |

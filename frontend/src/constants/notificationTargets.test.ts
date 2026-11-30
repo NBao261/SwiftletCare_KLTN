@@ -46,4 +46,9 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
     expect(notificationTarget({ ref: null }, 'ADMIN')).toEqual({ path: '/account-requests' })
     expect(notificationTarget({ ref: null }, 'FARM_OWNER')).toBeNull()
   })
+  it('lời mời vào trang trại mở trang tìm lời mời để chấp nhận hay từ chối, với mọi role được mời', () => {
+    for (const role of ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'] as const) {
+      expect(notificationTarget(of('invitation', 'i1'), role)).toEqual({ path: '/invitations/received/i1' })
+    }
+  })
 })

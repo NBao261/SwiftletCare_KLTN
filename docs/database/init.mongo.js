@@ -1818,7 +1818,7 @@ ensureCollection("notifications", {
       "properties": {
         "kind": {
           "bsonType": "string",
-          "enum": ["alert", "health_report", "health_day", "expert_decision", "parameter_review", "coefficient_proposal", "work_order", "device_action", "weather_rules", "config_profile", "recommendation_rule", "harvest_cycle"]
+          "enum": ["alert", "health_report", "health_day", "expert_decision", "parameter_review", "coefficient_proposal", "work_order", "device_action", "weather_rules", "config_profile", "recommendation_rule", "harvest_cycle", "invitation"]
         },
         "id": {
           "bsonType": "objectId"

@@ -18,6 +18,8 @@ export interface NotificationRef {
     | 'config_profile'
     | 'recommendation_rule'
     | 'harvest_cycle'
+    // lời mời vào trang trại gửi tới tài khoản đã có; mobile chưa có màn trả lời nên mở trang chi tiết thông báo
+    | 'invitation'
   id: string
 }
 
