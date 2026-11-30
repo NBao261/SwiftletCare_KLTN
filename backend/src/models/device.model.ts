@@ -12,8 +12,9 @@ export interface ISensorNode extends Document {
   device_id: string
   zone_id: Types.ObjectId
   firmware_version: string
-  ota_pending?: { version: string; url: string; requested_at: Date; requested_by?: Types.ObjectId }
-  ota_failed?: { version: string; failed_at: Date; running_version: string }
+  // sha256 (lệnh gửi tay) hoặc rollout_id (đợt cập nhật): đủ để gửi lại đúng bản đó khi không lên được
+  ota_pending?: { version: string; url: string; requested_at: Date; requested_by?: Types.ObjectId; sha256?: string; rollout_id?: Types.ObjectId }
+  ota_failed?: { version: string; failed_at: Date; running_version: string; url?: string; sha256?: string; rollout_id?: Types.ObjectId }
   last_heartbeat?: Date
   status: DeviceStatus
   applied_config_version?: number | null
@@ -156,6 +157,8 @@ const sensorNodeSchema = new Schema<ISensorNode>(
         url:          { type: String, required: true },
         requested_at: { type: Date, required: true },
         requested_by: { type: Schema.Types.ObjectId, ref: 'User' },
+        sha256:       { type: String },
+        rollout_id:   { type: Schema.Types.ObjectId, ref: 'FirmwareRollout' },
       }, { _id: false }),
       default: undefined,
     },
@@ -164,6 +167,9 @@ const sensorNodeSchema = new Schema<ISensorNode>(
         version:         { type: String, required: true },
         failed_at:       { type: Date, required: true },
         running_version: { type: String },
+        url:             { type: String },
+        sha256:          { type: String },
+        rollout_id:      { type: Schema.Types.ObjectId, ref: 'FirmwareRollout' },
       }, { _id: false }),
       default: undefined,
     },

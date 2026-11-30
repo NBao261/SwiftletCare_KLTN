@@ -4556,6 +4556,31 @@ paths:
         "501": { description: "RESTART/OTA tới thiết bị chạy firmware trước 1.4.0 (chưa xử lý `command`)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "503": { description: "Backend chưa kết nối MQTT broker — lệnh chưa rời backend, `ota_pending` KHÔNG được ghi", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
 
+  /devices/sensor-nodes/{id}/ota/retry:
+    post:
+      tags: [Devices]
+      summary: "Gửi lại bản firmware Quản trị viên đã gửi mà không lên được (FARM-FR-013)"
+      description: |
+        Farm Owner, Kỹ thuật viên của nhà (chỉ nhà được giao) hoặc Quản trị viên. Chỉ gửi lại đúng bản trong `ota_failed`:
+        lệnh gửi tay thì cùng link và SHA-256 (link vẫn phải thuộc `OTA_ALLOWED_HOSTS`), đợt cập nhật thì một link tải mới
+        của đợt đó cho riêng máy này, đợt đang tạm dừng vẫn giữ tạm dừng. Không chọn được bản khác. Mọi thành viên của bộ
+        điều khiển (chủ, đồng chủ, chuyên gia, kỹ thuật viên của nhà) được báo trong ứng dụng.
+      parameters:
+        - { in: path, name: id, required: true, schema: { type: string } }
+      responses:
+        "202":
+          description: Đã gửi lại, `ota_pending` được ghi
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties: { data: { $ref: "#/components/schemas/SensorNode" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Không có `ota_failed`, đang có `ota_pending`, đã chạy bản đó, thiết bị không ONLINE, hoặc đợt cập nhật đã huỷ hay bản không còn trong kho", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "503": { description: "Backend chưa kết nối MQTT broker, hoặc chưa cấu hình `OTA_DOWNLOAD_BASE_URL` cho bản của đợt cập nhật", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
   /devices/camera-nodes/{id}/decommission:
     post:
       tags: [Devices]
@@ -8581,6 +8606,8 @@ components:
             url: { type: string }
             requested_at: { type: string, format: date-time }
             requested_by: { type: string }
+            sha256: { type: string, description: "Lệnh gửi tay: SHA-256 của bản, để gửi lại" }
+            rollout_id: { type: string, description: "Bản đến từ đợt cập nhật này" }
         ota_failed:
           type: object
           nullable: true
@@ -8589,6 +8616,9 @@ components:
             version: { type: string }
             failed_at: { type: string, format: date-time }
             running_version: { type: string }
+            url: { type: string, description: "Lệnh gửi tay: link của bản, để gửi lại (`POST …/ota/retry`)" }
+            sha256: { type: string }
+            rollout_id: { type: string, description: "Bản đến từ đợt cập nhật này" }
         registered_by: { type: string, nullable: true }
         activation_overdue_at: { type: string, format: date-time, nullable: true, description: "Flow 1 case 8a — PENDING quá 15 phút chưa có heartbeat" }
         decommissioned_at: { type: string, format: date-time, nullable: true, description: "FARM-FR-008 — đã gỡ khỏi hệ thống; cảnh báo còn mở của nó được đóng theo" }

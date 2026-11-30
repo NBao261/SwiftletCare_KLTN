@@ -2179,6 +2179,12 @@ ensureCollection("sensornodes", {
         },
         "requested_by": {
           "bsonType": ["objectId", "null"]
+        },
+        "sha256": {
+          "bsonType": ["string", "null"]
+        },
+        "rollout_id": {
+          "bsonType": ["objectId", "null"]
         }
       },
       "required": ["version", "url", "requested_at"]
@@ -2194,6 +2200,15 @@ ensureCollection("sensornodes", {
         },
         "running_version": {
           "bsonType": ["string", "null"]
+        },
+        "url": {
+          "bsonType": ["string", "null"]
+        },
+        "sha256": {
+          "bsonType": ["string", "null"]
+        },
+        "rollout_id": {
+          "bsonType": ["objectId", "null"]
         }
       },
       "required": ["version", "failed_at"]
