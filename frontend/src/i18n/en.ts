@@ -156,6 +156,7 @@ const en: Record<string, string> = {
   'Đăng ký thiết bị': 'Device registered',
   'Chuyển thiết bị sang Zone khác': 'Device moved to another Zone',
   'Đổi Wi-Fi bộ điều khiển từ xa': 'Controller Wi-Fi changed remotely',
+  'Gửi lại bản cập nhật firmware': 'Firmware update sent again',
   'Cập nhật ngưỡng Zone': 'Zone thresholds updated',
   'Điều khiển tay': 'Manual relay control',
   'Trả rơ-le về tự động': 'Relay returned to auto',

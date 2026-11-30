@@ -112,6 +112,15 @@ export function useSendNodeCommand() {
   })
 }
 
+// Cập nhật lại bản firmware không lên được; kết quả đến qua heartbeat
+export function useRetryOta() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (nodeId: string) => deviceApi.retryOta(nodeId),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['sensor-nodes'] }),
+  })
+}
+
 // đổi Wi-Fi từ xa; kết quả đến qua heartbeat nên trang đọc lại sensor-nodes
 export function useChangeDeviceWifi(nodeId: string) {
   const queryClient = useQueryClient()

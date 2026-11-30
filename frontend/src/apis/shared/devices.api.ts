@@ -47,6 +47,9 @@ export const deviceApi = {
   sendCommand: (id: string, input: NodeCommandInput) =>
     api.post<ApiResponse<SensorNode>>(`/devices/sensor-nodes/${id}/commands`, input),
 
+  // gửi lại đúng bản firmware Quản trị viên đã gửi mà không lên được
+  retryOta: (id: string) => api.post<ApiResponse<SensorNode>>(`/devices/sensor-nodes/${id}/ota/retry`),
+
   // đổi Wi-Fi của bộ điều khiển đang kết nối; mật khẩu chỉ đi tới thiết bị, không được lưu
   changeWifi: (id: string, input: { ssid: string; password: string }) =>
     api.put<ApiResponse<SensorNode>>(`/devices/sensor-nodes/${id}/wifi`, input),
