@@ -41,6 +41,10 @@ export interface DeviceWork {
   needsLastSeen?: boolean;
   // Có nút thiết lập lại (thiết bị chưa kết nối được sau khi đăng ký)
   canSetUpAgain?: boolean;
+  // Có nút gửi lại bản firmware không lên được (thiết bị đang kết nối)
+  canRetryOta?: boolean;
+  // Phiên bản firmware nhắc trong câu
+  version?: string;
 }
 
 // Tình trạng thiết bị → một câu việc cần làm; null = không có gì cần nói
@@ -66,6 +70,9 @@ export function deviceWork(device: DeviceItem, now = Date.now()): DeviceWork | n
       default: return null;
     }
   }
+  // Cập nhật firmware Quản trị viên gửi: đang lên bản mới, hoặc không lên được và gửi lại được
+  if (device.otaPendingVersion) return { key: 'work.otaPending', tone: 'info', version: device.otaPendingVersion };
+  if (device.otaFailedVersion) return { key: 'work.otaFailed', tone: 'warn', canRetryOta: true, version: device.otaFailedVersion };
   if (wifiQuality(device.rssi) === 'weak') return { key: 'work.weakWifi', tone: 'info' };
   const block = restartBlockCode({ status: device.status, firmware_version: device.version });
   if (block === 'noVersion' || block === 'oldFirmware') return { key: 'work.oldFirmware', tone: 'info' };

@@ -4,6 +4,8 @@ import { alertsDict } from '@/constants/alerts.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useAcknowledgeAlert } from '@/hooks/shared/useAlerts';
+import { localizeAlertTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { useToastStore } from '@/stores/toastStore';
 import { CAUSE_ALERT_TYPES, SITE_CAUSES } from '@/constants/siteCause';
 import type { Alert, SiteCause } from '@/types';
@@ -19,6 +21,7 @@ interface AcknowledgeAlertModalProps {
 // Cảnh báo thiết bị có thêm nguyên nhân tìm thấy tại chỗ (tuỳ chọn)
 export default function AcknowledgeAlertModal({ alert, onClose }: AcknowledgeAlertModalProps): JSX.Element {
   const { t } = useTranslation(alertsDict);
+  const lang = useLanguageStore(state => state.lang);
   const apiErrorMessage = useApiErrorMessage();
   const push = useToastStore(state => state.push);
   const acknowledge = useAcknowledgeAlert();
@@ -52,7 +55,7 @@ export default function AcknowledgeAlertModal({ alert, onClose }: AcknowledgeAle
     <Modal open={Boolean(alert)} onClose={onClose} title={t('ack.title')} titleClassName="text-h1" size="lg" closeOnBackdrop={!acknowledge.isPending}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <hr className="border-gray-200" />
-        {alert && <p className="text-h2 text-charcoal">{alert.title}</p>}
+        {alert && <p className="text-h2 text-charcoal">{localizeAlertTitle(alert, lang)}</p>}
         {/* Nguyên nhân: tên mục đậm, gợi ý cỡ chữ thường, 8 nút cỡ lớn xếp lưới đều 2 hàng × 4 (mobile 2 cột) */}
         {hasCause && (
           <fieldset className="flex flex-col gap-3">

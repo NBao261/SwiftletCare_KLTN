@@ -7,6 +7,8 @@ import { NO_VALUE } from '@/constants/display';
 import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
+import { localizeWorkOrderTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { useWorkOrder, useWorkOrderActions } from '@/hooks/farm-owner/useWorkOrders';
 import { useToastStore } from '@/stores/toastStore';
 import type { ChecklistResult, WorkOrder } from '@/types';
@@ -47,6 +49,7 @@ export default function WorkOrderDetailDrawer({
   workOrderId, houseNames, personNames, actor, onAction, onClose,
 }: WorkOrderDetailDrawerProps): JSX.Element {
   const { t, dateTime } = useTranslation(workOrderDict);
+  const lang = useLanguageStore(state => state.lang);
   const apiErrorMessage = useApiErrorMessage();
   const { data: workOrder, isLoading, isError, error, refetch } = useWorkOrder(workOrderId);
   const actions = workOrder ? workOrderActions(workOrder, actor) : [];
@@ -76,7 +79,7 @@ export default function WorkOrderDetailDrawer({
             {/* Việc cần làm + trạng thái */}
             <section className="flex flex-col gap-3">
               <div className="flex items-start justify-between gap-3">
-                <p className="min-w-0 text-base font-semibold text-charcoal">{workOrder.title}</p>
+                <p className="min-w-0 text-base font-semibold text-charcoal">{localizeWorkOrderTitle(workOrder, lang)}</p>
                 <Badge tone={WORK_ORDER_STATUS_TONE[workOrder.status]}>{t(`status.${workOrder.status}`)}</Badge>
               </div>
               {workOrder.description && <p className="whitespace-pre-line text-sm text-graphite">{workOrder.description}</p>}

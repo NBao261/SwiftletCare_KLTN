@@ -33,9 +33,9 @@ export interface SensorNode {
   // thiết bị của bộ giả lập, chép từ kho lúc đăng ký
   simulated?: boolean
   // lệnh OTA đã gửi, chờ heartbeat báo đúng firmware_version mới
-  ota_pending?: { version: string; url: string; requested_at: string; requested_by?: string }
+  ota_pending?: { version: string; url: string; requested_at: string; requested_by?: string; rollout_id?: string }
   // OTA quá hạn xác nhận: thiết bị vẫn chạy `running_version` (đã rollback)
-  ota_failed?: { version: string; failed_at: string; running_version?: string }
+  ota_failed?: { version: string; failed_at: string; running_version?: string; rollout_id?: string }
   config_pushed_at?: string
   // giờ chạy + số lần đóng cắt thật của bơm/quạt (tính từ telemetry)
   relay_usage?: { misting?: RelayUsage; ventilation?: RelayUsage; counted_until?: string }

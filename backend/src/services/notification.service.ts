@@ -54,6 +54,23 @@ export async function findRecipients(farmId: string) {
   return User.find({ _id: { $in: userIds }, ...SIGN_IN_FILTER }).lean()
 }
 
+// Mọi thành viên liên quan tới một bộ điều khiển: chủ, đồng chủ, chuyên gia của trang trại và kỹ thuật viên của nhà
+export async function findDeviceRecipients(zoneId: unknown): Promise<string[]> {
+  const zone = await Zone.findById(zoneId).select('farm_id house_id').lean()
+  if (!zone) return []
+  const [farm, house] = await Promise.all([
+    Farm.findById(zone.farm_id).select('owner_id members').lean(),
+    House.findById(zone.house_id).select('technicians').lean(),
+  ])
+  if (!farm) return []
+  const farmIds = [farm.owner_id, ...farm.members.filter(m => m.role !== 'FARM_TECHNICIAN').map(m => m.user_id)]
+  // Kỹ thuật viên đã rời trang trại thì không còn là thành viên
+  const technicianIds = new Set(farm.members.filter(m => m.role === 'FARM_TECHNICIAN').map(m => String(m.user_id)))
+  const houseIds = (house?.technicians ?? []).map(t => t.user_id).filter(id => technicianIds.has(String(id)))
+  const users = await User.find({ _id: { $in: [...farmIds, ...houseIds] }, ...SIGN_IN_FILTER }).select('_id').lean()
+  return users.map(user => String(user._id))
+}
+
 // Chuyên gia bị khoá không nhận
 export async function findFarmExperts(farmId: unknown): Promise<string[]> {
   const farm = await Farm.findById(farmId).select('members')

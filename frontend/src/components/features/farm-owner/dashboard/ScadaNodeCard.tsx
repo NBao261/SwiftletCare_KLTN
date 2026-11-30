@@ -9,6 +9,8 @@ import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useClearRelayOverride, useControlRelay } from '@/hooks/shared/useDevices';
 import { cn } from '@/lib/cn';
+import { localizeAlertTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { useToastStore } from '@/stores/toastStore';
 import type { ControlOutput, RelayName, SensorNode } from '@/types';
 import { NO_VALUE } from '@/constants/display';
@@ -45,6 +47,7 @@ interface ScadaNodeCardProps {
 // 1 Zone một thẻ: tên Zone và chế độ ở đầu, 3 ô rơ-le (trạng thái, nguồn lệnh, nút Bật hoặc Tắt); chỉ vẽ bộ điều khiển online
 export default function ScadaNodeCard({ node, zoneLabel, controlOutput, durationMinutes, durationText, overriddenRelays }: ScadaNodeCardProps): JSX.Element {
   const { t, hourMinute, dateTime } = useTranslation(dashboardDict);
+  const lang = useLanguageStore(state => state.lang);
   const controlRelay = useControlRelay();
   const clearOverride = useClearRelayOverride();
   const push = useToastStore(state => state.push);
@@ -192,7 +195,7 @@ export default function ScadaNodeCard({ node, zoneLabel, controlOutput, duration
             <ul className="flex flex-col divide-y divide-orange-100 rounded-xl border-2 border-orange-300 bg-orange-50 px-3">
               {confirm.alerts.map(alert => (
                 <li key={alert._id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span className="font-semibold text-charcoal">{alert.title}</span>
+                  <span className="font-semibold text-charcoal">{localizeAlertTitle(alert, lang)}</span>
                   <span className="text-xs text-warmGray">{dateTime(alert.created_at)}</span>
                 </li>
               ))}

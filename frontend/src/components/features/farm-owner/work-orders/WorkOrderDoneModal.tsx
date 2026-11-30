@@ -6,6 +6,8 @@ import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { usePermission } from '@/hooks/common/usePermission';
 import { useTranslation } from '@/hooks/common/useTranslation';
+import { localizeWorkOrderTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { useWorkOrder, useWorkOrderActions } from '@/hooks/farm-owner/useWorkOrders';
 import { useToastStore } from '@/stores/toastStore';
 import type { SiteCause, WorkOrder } from '@/types';
@@ -20,6 +22,7 @@ const NOTE_MAX_LENGTH = 2000;
 // Nguyên nhân tại chỗ bắt buộc với cảnh báo thiết bị
 export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: WorkOrder | null; onClose: () => void }): JSX.Element {
   const { t } = useTranslation(workOrderDict);
+  const lang = useLanguageStore(state => state.lang);
   const apiErrorMessage = useApiErrorMessage();
   const push = useToastStore(state => state.push);
   const { complete } = useWorkOrderActions();
@@ -66,7 +69,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
     <Modal open={Boolean(workOrder)} onClose={onClose} title={t('done.title')} size="lg" closeOnBackdrop={!complete.isPending}>
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-5">
         <hr className="border-gray-200" />
-        {workOrder && <p className="text-h2 text-charcoal">{workOrder.title}</p>}
+        {workOrder && <p className="text-h2 text-charcoal">{localizeWorkOrderTitle(workOrder, lang)}</p>}
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-1 text-h3 text-charcoal">{t('done.cause')}</legend>
           <p className="text-sm text-warmGray">{t(needsCause ? 'done.causeRequired' : 'done.causeHint')}</p>

@@ -156,6 +156,34 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     expect(await AuditLog.countDocuments({ action: 'DEVICE_COMMAND_SENT' })).toBe(3)
   })
 
+  it('Farm Owner gửi lại bản của đợt cho máy lỗi: chỉ máy đó, đợt vẫn tạm dừng', async () => {
+    const { owner, node, image, token, ownerToken } = await seed()
+    const a = await node('ctl-a', 'ONLINE')
+    const b = await node('ctl-b', 'OFFLINE')
+    const id = (await create(token, { image_id: image._id, node_ids: [String(a._id), String(b._id)] }).expect(201)).body.data._id as string
+    await SensorNode.updateOne({ _id: a._id }, { 'ota_pending.requested_at': new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS - 1000) })
+    await markOtaTimeouts()
+    expect((await SensorNode.findById(a._id).lean())!.ota_failed).toMatchObject({ version: '2.5.0', rollout_id: expect.anything() })
+    const firstUrl = sentUrl('ctl-a')
+    ;(notifyUser as jest.Mock).mockClear()
+
+    await request(app).post(`/devices/sensor-nodes/${a._id}/ota/retry`).set('Authorization', `Bearer ${ownerToken}`).expect(202)
+    expect(sentUrl('ctl-a')).not.toBe(firstUrl) // link tải mới cho lần gửi lại
+    const rollout = (await FirmwareRollout.findById(id).lean())!
+    expect(rollout).toMatchObject({ status: 'PAUSED', paused_reason: 'FAILURE' })
+    expect(await states(id)).toEqual({ 'ctl-a': 'SENT', 'ctl-b': 'QUEUED' })
+    const node2 = (await SensorNode.findById(a._id).lean())!
+    expect(node2.ota_failed).toBeUndefined()
+    expect(String(node2.ota_pending?.requested_by)).toBe(String(owner._id))
+    expect(await AuditLog.countDocuments({ action: 'DEVICE_OTA_RETRY' })).toBe(1)
+    // Người gửi lại không tự nhận thông báo của mình
+    expect((notifyUser as jest.Mock).mock.calls.filter(([to]) => String(to) === String(owner._id))).toHaveLength(0)
+
+    // Máy lên bản mới: đợt ghi xong máy đó
+    await heartbeat('ctl-a', '2.5.0')
+    expect(await states(id)).toMatchObject({ 'ctl-a': 'SUCCEEDED' })
+  })
+
   it('máy lỗi quá hạn: đợt tự dừng, báo người tạo; thử lại thì gửi lại và đợt chạy tiếp', async () => {
     const { admin, node, image, token } = await seed()
     const a = await node('ctl-a', 'ONLINE')

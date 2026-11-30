@@ -1,12 +1,17 @@
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Button } from '@/components/ui';
+import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
+import { useRetryOta } from '@/hooks/shared/useDevices';
+import { useToastStore } from '@/stores/toastStore';
 import { deviceWork, type DeviceOpenItems } from '@/components/features/farm-owner/devices/deviceWork';
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { devicesDict } from '@/constants/devices.i18n';
 import { canAccessPath, DEVICE_SETUP_ROLES } from '@/constants/roles';
 import { usePermission } from '@/hooks/common/usePermission';
 import { useTranslation } from '@/hooks/common/useTranslation';
+import { localizeWorkOrderTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import { cn } from '@/lib/cn';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -32,9 +37,15 @@ interface DeviceWorkPanelProps {
 // Trên thẻ thiết bị: một câu việc cần làm theo tình trạng, và các cảnh báo, Work Order còn mở của thiết bị đó
 export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps): JSX.Element | null {
   const { t, ago } = useTranslation(devicesDict);
+  const lang = useLanguageStore(state => state.lang);
   const navigate = useNavigate();
   const role = useAuthStore(state => state.user?.role);
   const canSetUp = usePermission(...DEVICE_SETUP_ROLES);
+  // Gửi lại bản Quản trị viên đã gửi: Farm Owner và Kỹ thuật viên của nhà (backend kiểm nhà)
+  const canRetryOta = usePermission('FARM_OWNER', 'FARM_TECHNICIAN');
+  const retryOta = useRetryOta();
+  const push = useToastStore(state => state.push);
+  const apiErrorMessage = useApiErrorMessage();
   const work = deviceWork(device);
 
   const alertTarget = canAccessPath(role, ALERTS_PATH);
@@ -50,7 +61,7 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
     ...items.workOrders.map(workOrder => ({
       key: `work-order-${workOrder._id}`,
       kind: t('open.kindWorkOrder'),
-      title: workOrder.title,
+      title: localizeWorkOrderTitle(workOrder, lang),
       detail: `${t(`workOrderStatus.${workOrder.status}`)} · ${workOrder.assignee?.full_name ?? t('open.unassigned')}`,
       to: workOrderTarget ? WORK_ORDERS_PATH : undefined,
     })),
@@ -66,9 +77,22 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
             work.tone === 'warn' ? 'border border-climateOrange/40 bg-climateOrange/[0.06] text-charcoal' : 'bg-warmGray/10 text-warmGray',
           )}
         >
-          <p>{t(work.key, { time: ago(device.lastHeartbeat) })}</p>
+          <p>{t(work.key, { time: ago(device.lastHeartbeat), version: work.version ?? '' })}</p>
           {work.canSetUpAgain && canSetUp && (
             <Button variant="secondary" size="sm" onClick={() => navigate('/devices/onboarding')}>{t('work.setUpAgain')}</Button>
+          )}
+          {work.canRetryOta && canRetryOta && (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={retryOta.isPending}
+              onClick={() => retryOta.mutate(device.id, {
+                onSuccess: () => push(t('work.otaRetried', { version: work.version ?? '' }), 'success'),
+                onError: error => push(apiErrorMessage(error, t('work.otaRetryFailed')), 'error'),
+              })}
+            >
+              {t('work.otaRetry')}
+            </Button>
           )}
         </div>
       )}

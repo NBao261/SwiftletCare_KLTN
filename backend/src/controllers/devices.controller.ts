@@ -109,6 +109,11 @@ export const changeWifi = asyncHandler(async (req: Request, res: Response) => {
   res.status(202).json({ success: true, data: node })
 })
 
+export const retryOta = asyncHandler(async (req: Request, res: Response) => {
+  const node = await deviceService.retryFailedOta(req.params.id, req.user)
+  res.status(202).json({ success: true, data: node })
+})
+
 export const sendCommand = asyncHandler(async (req: Request, res: Response) => {
   const node = await deviceService.sendRemoteCommand(req.params.id, req.user, {
     command: req.body.command, ota: req.body.ota,

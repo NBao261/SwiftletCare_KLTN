@@ -13,6 +13,8 @@ import { canAccessPath } from '@/constants/roles'
 import { formatDateTime } from '@/lib/i18n'
 import { IconBell } from '@/components/ui/icons'
 import { cn } from '@/lib/cn'
+import { localizeAlertTitle } from '@/lib/helpers'
+import { useLanguageStore } from '@/stores/languageStore'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { shellDict } from '@/constants/shell.i18n'
 import type { Alert } from '@/types'
@@ -24,6 +26,7 @@ type PopoverTab = 'alerts' | 'inbox'
 // Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt
 export default function NotificationPopover() {
   const { t } = useTranslation(shellDict)
+  const lang = useLanguageStore(state => state.lang)
   const [open, setOpen] = useState(false)
   // Role không vào được /alerts (Domain Expert) chỉ có tab Thông báo và không gọi GET /alerts
   const showAlerts = canAccessPath(useAuthStore(s => s.user?.role), '/alerts')
@@ -190,7 +193,7 @@ export default function NotificationPopover() {
                   >
                     <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', pending ? 'bg-safetyOrange' : 'bg-transparent')} />
                     <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate text-sm', pending ? 'font-bold text-charcoal' : 'font-medium text-graphite')}>{alert.title}</span>
+                      <span className={cn('block truncate text-sm', pending ? 'font-bold text-charcoal' : 'font-medium text-graphite')}>{localizeAlertTitle(alert, lang)}</span>
                       <span className="mt-1 line-clamp-2 break-words text-xs text-graphite">{alert.message}</span>
                       <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-warmGray">
                         <SeverityBadge severity={alert.severity} isMuted={!pending} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRelativeTime, formatDuration, lastPage } from '@/lib/helpers'
+import { formatRelativeTime, formatDuration, lastPage, localizeAlertTitle, localizeWorkOrderTitle } from '@/lib/helpers'
 
 describe('formatRelativeTime', () => {
   const now = Date.parse('2026-09-22T12:00:00Z')
@@ -27,5 +27,28 @@ describe('lastPage', () => {
     expect(lastPage(10, 10)).toBe(1)
     expect(lastPage(11, 10)).toBe(2)
     expect(lastPage(20, 10)).toBe(2)
+  })
+})
+
+describe('localizeAlertTitle', () => {
+  it('đổi tên loại của tiêu đề "{loại} tại {nơi}" sang EN, giữ tên nơi', () => {
+    const alert = { type: 'MISTING_INEFFECTIVE' as const, title: 'Phun sương không hiệu quả tại Tầng 1' }
+    expect(localizeAlertTitle(alert, 'vi')).toBe('Phun sương không hiệu quả tại Tầng 1')
+    expect(localizeAlertTitle(alert, 'en')).toBe('Misting ineffective at Tầng 1')
+  })
+
+  it('giữ nguyên tiêu đề khác mẫu', () => {
+    const alert = { type: 'FORECAST_BREACH' as const, title: 'Nhiệt độ tại Tầng 1 có thể sắp vượt ngưỡng' }
+    expect(localizeAlertTitle(alert, 'en')).toBe(alert.title)
+  })
+})
+
+describe('localizeWorkOrderTitle', () => {
+  it('đổi "Sửa chữa:" và tiêu đề cảnh báo đi kèm sang EN', () => {
+    const repair = { title: 'Sửa chữa: Lỗi cảm biến tại Tầng 1', alert_type: 'SENSOR_FAULT' }
+    expect(localizeWorkOrderTitle(repair, 'en')).toBe('Repair: Sensor fault at Tầng 1')
+    expect(localizeWorkOrderTitle(repair, 'vi')).toBe(repair.title)
+    expect(localizeWorkOrderTitle({ title: 'Sửa chữa: Béc phun số 3', alert_type: null }, 'en')).toBe('Repair: Béc phun số 3')
+    expect(localizeWorkOrderTitle({ title: 'Thay quạt hút', alert_type: null }, 'en')).toBe('Thay quạt hút')
   })
 })

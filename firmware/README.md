@@ -35,6 +35,9 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.5 (nội dung cảnh báo không bị cắt giữa chữ) — chưa thử trên board.** Đã làm 01/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 117/117. Ô `message` của cảnh báo chờ gửi giữ 159 byte; câu "phun sương không hiệu quả" khi tự ngừng phun dài 164 byte nên mất mấy chữ cuối ("…vị trí cảm b"). Nay mọi chuỗi chép vào cảnh báo cắt ở ranh giới chữ UTF-8 (`copyUtf8`), và hai câu phun sương được viết ngắn lại (146 và 156 byte), bỏ dấu " — ". Còn phải thử trên board:
+> - cho bơm chạy mà độ ẩm không tăng: cảnh báo hiện đủ câu "…Kiểm tra nước, béc phun, cửa và vị trí cảm biến".
+>
 > **2.4.4 (đổi Wi-Fi từ xa, FARM-FR-003b) — chưa thử trên board.** Đã làm 30/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 116/116. Lệnh `cmd` loại `SET_WIFI` (`ssid` 1–32 byte, `password` trống hoặc 8–63 ký tự, `ota/RemoteCommand`) để `loop()` thử Wi-Fi mới tối đa 20 giây rồi mở kết nối tới broker trong 5 giây; được thì lưu Wi-Fi mới và khởi động lại, không được thì vào lại Wi-Fi cũ và heartbeat sau báo `wifiChange: {ssid, result: "FAILED"}`. Heartbeat có thêm `wifiSsid`. Mật khẩu không in ra log. Còn phải thử trên board:
 > - bật 2 Wi-Fi 2,4 GHz, gửi Wi-Fi thứ hai từ menu "Cài lại Wi-Fi" của web: log `[WiFi] Thử Wi-Fi mới (đổi từ xa)` rồi `[WiFi] Wi-Fi mới dùng được`, khởi động lại, về `ONLINE`, web báo đã chuyển và hiện tên Wi-Fi mới;
 > - gửi sai mật khẩu: sau khoảng 20 giây log `[WiFi] Không dùng được Wi-Fi mới`, thiết bị vào lại Wi-Fi cũ, web báo không vào được và vẫn dùng Wi-Fi cũ;
