@@ -16,7 +16,7 @@ import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
 import { useFarmPendingVerdicts } from '@/hooks/alert/useFarmPendingVerdicts'
-import { useParameterReviewList } from '@/hooks/expert-activity/useParameterReviewList'
+import { useFarmsPendingDecisions } from '@/hooks/expert-activity/useFarmsPendingDecisions'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useFarmOverviews } from '@/hooks/farm/useFarmOverviews'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
@@ -30,7 +30,6 @@ import { getHouseStageLabel } from '@/utils/label.utils'
 import { formatPercentValue } from '@/utils/number.utils'
 import { RETURN_TO_FARMS } from '@/utils/navigation.utils'
 import { t } from '@/utils/i18n.utils'
-import { flattenUniquePages } from '@/utils/pagination.utils'
 
 const CARD_SKELETON_HEIGHT = 168
 const SKELETON_CARDS = 3
@@ -58,14 +57,15 @@ export function HouseCheckBoard() {
   const housesQuery = useOrderedHouses(farmId)
   const overviewByHouse = useFarmOverviews()
   const verdictsQuery = useFarmPendingVerdicts(farmId, true)
-  const reviewsQuery = useParameterReviewList(farmId, true, 'PENDING_REVIEW')
+  // Đếm trên đủ mọi trang thay đổi chờ duyệt của farm, không chỉ trang đầu
+  const pendingDecisions = useFarmsPendingDecisions(farmId ? [farmId] : [], Boolean(farmId))
   const directory = useZoneDirectory()
   const { locate } = useAlertLocations()
   const [isRefreshing, setRefreshing] = useState(false)
 
   const verdictsByHouse = countByHouse((verdictsQuery.data?.alerts ?? []).map(alert => locate(alert).houseId))
   const reviewsByHouse = countByHouse(
-    flattenUniquePages(reviewsQuery.data?.pages).map(
+    pendingDecisions.reviews.map(
       review => review.house_id ?? (review.zone_id ? directory.zoneById.get(review.zone_id)?.house_id : undefined),
     ),
   )

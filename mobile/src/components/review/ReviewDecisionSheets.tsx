@@ -9,17 +9,19 @@ import { useRejectProposal } from '@/hooks/expert-activity/useRejectProposal'
 import { useRevertReview } from '@/hooks/expert-activity/useRevertReview'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import type { CoefficientProposal, ParameterReview } from '@/types'
-import { getSettingsErrorMessage } from '@/utils/apiError.utils'
+import { getSettingsErrorMessage, readApiError } from '@/utils/apiError.utils'
 import { getReviewEditHref } from '@/utils/expertQueue.utils'
 import { t } from '@/utils/i18n.utils'
 
-// Câu lỗi khi duyệt: 409 là việc đã có người xử lý (danh sách đã tải lại)
+// Câu lỗi khi duyệt (409 không hiện ở đây: sheet đóng và báo bằng Toast)
 function getDecisionErrorMessage(error: unknown): string {
   return getSettingsErrorMessage(error, {
-    409: t('Việc này đã được xử lý, danh sách đã cập nhật'),
     400: t('Giá trị cũ không còn hợp lệ, hãy chỉnh thêm thay vì hoàn nguyên'),
   })
 }
+
+// 409: việc đã có người xử lý, danh sách đã tải lại và không còn mục này — bấm lại nút nào cũng chỉ trả 409
+const isAlreadyHandled = (error: unknown) => readApiError(error).status === 409
 
 interface ReviewDecisionSheetsProps {
   // Mục duyệt hoặc gợi ý hệ số đang mở; null là đóng
@@ -63,26 +65,50 @@ export function ReviewDecisionSheets({
   // Nút "Chỉnh thêm" của mục đang mở: không biết nhà của mục thì không có nút
   const reviewEditHref = review ? getReviewEditHref(review, reviewHouseId, returnTo) : null
 
-  const handleAccept = (target: ParameterReview) =>
+  // Đóng sheet và báo kết quả; mutation đã gặp 409 được reset để lần mở sau không còn câu lỗi cũ
+  const closeReview = () => {
+    acceptReview.reset()
+    revertReview.reset()
+    onCloseReview()
+  }
+  const closeProposal = () => {
+    approveProposal.reset()
+    onCloseProposal()
+  }
+  const closeWhenHandled = (error: unknown, close: () => void) => {
+    if (!isAlreadyHandled(error)) return
+    close()
+    onDone(t('Việc này đã được xử lý, danh sách đã cập nhật'))
+  }
+
+  // Mỗi nút reset mutation của nút kia trước khi gọi: sheet chỉ hiện lỗi của lần bấm cuối
+  const handleAccept = (target: ParameterReview) => {
+    revertReview.reset()
     acceptReview.mutate(target._id, {
       onSuccess: () => {
         onCloseReview()
         onDone(t('Đã chấp thuận thay đổi, chủ trại sẽ được báo'))
       },
+      onError: error => closeWhenHandled(error, closeReview),
     })
-  const handleRevert = (target: ParameterReview) =>
+  }
+  const handleRevert = (target: ParameterReview) => {
+    acceptReview.reset()
     revertReview.mutate(target._id, {
       onSuccess: () => {
         onCloseReview()
         onDone(t('Đã hoàn nguyên, giá trị cũ đang gửi xuống thiết bị'))
       },
+      onError: error => closeWhenHandled(error, closeReview),
     })
+  }
   const handleApprove = (target: CoefficientProposal) =>
     approveProposal.mutate(target._id, {
       onSuccess: () => {
         onCloseProposal()
         onDone(t('Đã duyệt gợi ý, hệ số mới đang gửi xuống bộ điều khiển'))
       },
+      onError: error => closeWhenHandled(error, closeProposal),
     })
   const handleReject = (target: CoefficientProposal, note: string) =>
     rejectProposal.mutate(
@@ -92,8 +118,14 @@ export function ReviewDecisionSheets({
           setRejectingProposal(null)
           onDone(t('Đã từ chối gợi ý, chủ trại sẽ được báo'))
         },
+        onError: error =>
+          closeWhenHandled(error, () => {
+            rejectProposal.reset()
+            setRejectingProposal(null)
+          }),
       },
     )
+  const reviewError = acceptReview.error ?? revertReview.error
 
   return (
     <>
@@ -102,7 +134,7 @@ export function ReviewDecisionSheets({
         scopeText={review ? getScopeText(review.zone_id, review.house_id) : ''}
         isAccepting={acceptReview.isPending}
         isReverting={revertReview.isPending}
-        error={acceptReview.error || revertReview.error ? getDecisionErrorMessage(acceptReview.error ?? revertReview.error) : null}
+        error={reviewError && !isAlreadyHandled(reviewError) ? getDecisionErrorMessage(reviewError) : null}
         onAccept={() => review && handleAccept(review)}
         onRevert={() => review && handleRevert(review)}
         onEdit={
@@ -113,27 +145,22 @@ export function ReviewDecisionSheets({
               }
             : null
         }
-        onClose={() => {
-          acceptReview.reset()
-          revertReview.reset()
-          onCloseReview()
-        }}
+        onClose={closeReview}
       />
       <CoefficientProposalSheet
         proposal={proposal}
         scopeText={proposal ? getScopeText(proposal.zone_id) : ''}
         isApproving={approveProposal.isPending}
-        error={approveProposal.error ? getDecisionErrorMessage(approveProposal.error) : null}
+        error={
+          approveProposal.error && !isAlreadyHandled(approveProposal.error) ? getDecisionErrorMessage(approveProposal.error) : null
+        }
         onApprove={() => proposal && handleApprove(proposal)}
         onReject={() => {
           rejectProposal.reset()
           setRejectingProposal(proposal)
           onCloseProposal()
         }}
-        onClose={() => {
-          approveProposal.reset()
-          onCloseProposal()
-        }}
+        onClose={closeProposal}
       />
       <ReasonSheet
         key={rejectingProposal?._id ?? 'closed'}
@@ -143,7 +170,7 @@ export function ReviewDecisionSheets({
         placeholder={t('Lý do từ chối')}
         submitLabel={t('Từ chối')}
         isSubmitting={rejectProposal.isPending}
-        error={rejectProposal.error ? getDecisionErrorMessage(rejectProposal.error) : null}
+        error={rejectProposal.error && !isAlreadyHandled(rejectProposal.error) ? getDecisionErrorMessage(rejectProposal.error) : null}
         onSubmit={note => rejectingProposal && handleReject(rejectingProposal, note)}
         onClose={() => setRejectingProposal(null)}
       />

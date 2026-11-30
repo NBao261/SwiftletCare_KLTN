@@ -166,7 +166,7 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   viewExpertQueue: ['DOMAIN_EXPERT'],
   // Lịch sử quyết định của chuyên gia (EXPERT-FR-009): chủ trại xem để biết, chuyên gia xem việc của chính mình
   viewExpertActivity: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  // Duyệt, từ chối đề xuất luật thời tiết của chủ trại (PUT …/weather-rules/proposal/approve|reject, BR-22 nhóm B): chuyên gia
+  // Duyệt, từ chối đề xuất luật thời tiết của chủ trại (POST …/weather-rules/proposal/approve|reject, BR-22 nhóm B): chuyên gia
   reviewWeatherProposal: ['DOMAIN_EXPERT'],
   // Đổi mật khẩu (AUTH-FR-005): mọi role vào app
   changePassword: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],

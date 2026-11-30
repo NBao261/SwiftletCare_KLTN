@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { RefreshControl, StyleSheet, View } from 'react-native'
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChartLineIcon, PlusIcon } from 'phosphor-react-native'
@@ -229,7 +230,10 @@ export default function HarvestsScreen() {
           ) : undefined
         }
       />
-      <ScrollView
+      {/* Ô kết luận mùa vụ trên thẻ chu kỳ: ô đang nhập tự cuộn lên trên bàn phím */}
+      <KeyboardAwareScrollView
+        bottomOffset={Spacing.xl}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
         refreshControl={
@@ -242,7 +246,7 @@ export default function HarvestsScreen() {
         }
       >
         {renderBody()}
-      </ScrollView>
+      </KeyboardAwareScrollView>
       <OptionSheet
         visible={isHouseSheetOpen}
         title={t('Chọn nhà yến')}

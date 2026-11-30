@@ -75,7 +75,8 @@ export default function NotificationsScreen() {
             style: 'destructive',
             onPress: () =>
               deleteRead.mutate(undefined, {
-                onSuccess: deleted => toast.show(t('Đã xoá {count} thông báo', { count: deleted })),
+                // Số backend trả về gồm cả thông báo về cảnh báo (không hiện ở mục này) nên không báo số
+                onSuccess: () => toast.show(t('Đã xoá thông báo đã đọc')),
                 onError: () => toast.show(t('Chưa xoá được, thử lại')),
               }),
           },

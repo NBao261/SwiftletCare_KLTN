@@ -28,6 +28,7 @@ import { formatTimeThenDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { getNotificationGroup, isAlertNotification, type NotificationGroup } from '@/utils/notification.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
+import { flattenUniquePages } from '@/utils/pagination.utils'
 
 const SKELETON_ROW_COUNT = 4
 const SKELETON_ROW_HEIGHT = 72
@@ -56,7 +57,8 @@ export function NotificationInboxList() {
   const query = useNotifications()
   const openNotification = useOpenNotification()
   const toast = useToastMessage()
-  const notifications = (query.data?.pages.flatMap(page => page.data) ?? []).filter(notification => !isAlertNotification(notification))
+  // Bỏ mục trùng _id: thông báo mới qua socket đẩy dòng cuối trang 1 sang trang 2 trong lúc đang tải
+  const notifications = flattenUniquePages(query.data?.pages).filter(notification => !isAlertNotification(notification))
   const showToast = toast.show
   const deleteMutation = useDeleteNotification()
   const deleteOne = deleteMutation.mutate

@@ -52,7 +52,13 @@ import { flattenUniquePages } from '@/utils/pagination.utils'
 const SKELETON_HEIGHT = 160
 const LIST_SKELETON_HEIGHT = 120
 // Hàng việc chỉ trả 5 việc đầu mỗi nhóm; mục duyệt và gợi ý hệ số tải đủ theo trang để xử lý ngay trên màn
-const QUEUE_LINK_KINDS: readonly ExpertQueueKind[] = ['alert_verdict', 'weather_proposal', 'report_conclusion', 'disagreeing_day']
+const QUEUE_LINK_KINDS: readonly ExpertQueueKind[] = [
+  'alert_verdict',
+  'weather_proposal',
+  'report_conclusion',
+  'disagreeing_day',
+  'season_conclusion',
+]
 // Nhóm luôn có khung (cùng 4 ô đếm ở Trang chủ), hết việc thì khung báo "không có" như khung cảnh báo; nhóm khác hết việc thì ẩn
 const ALWAYS_SHOWN_KINDS: ReadonlySet<ExpertQueueKind> = new Set([
   'alert_verdict',
@@ -66,6 +72,7 @@ const EMPTY_TEXTS: Partial<Record<ExpertQueueKind, string>> = {
   report_conclusion: 'Không có báo cáo nào chờ kết luận',
   disagreeing_day: 'Không có ngày lệch nào',
   weather_proposal: 'Không có đề xuất luật thời tiết nào',
+  season_conclusion: 'Không có mùa vụ nào chờ kết luận',
 }
 
 const KIND_ICONS: Record<ExpertQueueKind, Icon> = {
@@ -93,8 +100,8 @@ interface ExpertQueueSectionsProps {
 
 // Việc chờ chuyên gia của một farm (GET /expert-activity/queue, BR-22): cảnh báo suy luận chờ kết luận, thay đổi của chủ trại chờ
 // duyệt (đủ 7 nhóm, theo cả farm — không lọc Zone nên mục của nhà và camera không bị giấu), gợi ý hệ số, đề xuất luật thời tiết,
-// báo cáo chờ kết luận, ngày lệch. Mục duyệt và gợi ý hệ số quyết định ngay trong sheet; việc khác mở màn xử lý. Hồ sơ, luật khuyến
-// nghị, kết luận mùa vụ chỉ có trên web (Report 4 §5.4) nên chỉ báo số
+// báo cáo chờ kết luận, ngày lệch, mùa vụ chờ kết luận (mở thẻ chu kỳ ở màn Thu hoạch). Mục duyệt và gợi ý hệ số quyết định ngay
+// trong sheet; việc khác mở màn xử lý. Hồ sơ, luật khuyến nghị chỉ có trên web (Report 4 §5.4) nên chỉ báo số
 export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, returnTo }: ExpertQueueSectionsProps) {
   const palette = usePalette()
   const isCombined = farmIds.length > 1

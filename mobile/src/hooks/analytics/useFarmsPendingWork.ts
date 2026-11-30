@@ -1,18 +1,22 @@
 import { useQueries } from '@tanstack/react-query'
 import { healthReportApi } from '@/services/api/healthReport.api'
 import type { HealthDisagreementDay, HouseHealthReportSummary } from '@/types'
+import { MAX_PAGE_LIMIT, fetchAllPages } from '@/utils/pagination.utils'
 
-// Mỗi farm tải một trang lớn nhất API cho phép (tối đa 100, api-spec Limit)
-const LIST_LIMIT = 100
-
-// Báo cáo chờ kết luận và ngày lệch của mọi farm (chip "Tất cả trang trại" ở Trang chủ chuyên gia): mỗi farm một lần gọi, gộp chung
+// Báo cáo chờ kết luận và ngày lệch của mọi farm (chip "Tất cả trang trại" ở Trang chủ chuyên gia): mỗi farm tải đủ mọi trang báo cáo
+// theo meta.total (ngày lệch không phân trang), gộp chung
 // một danh sách mới nhất trước. Khoá bắt đầu bằng 'health-reports' / 'health-disagreements' như danh sách một farm nên viết kết luận,
 // chấm ngày xong đều tải lại
 export function useFarmsPendingWork(farmIds: string[], from: string, to: string, enabled: boolean) {
   const reportQueries = useQueries({
     queries: farmIds.map(farmId => ({
       queryKey: ['health-reports', 'farm-pending', farmId, 'combined'],
-      queryFn: () => healthReportApi.listFarmPendingReports(farmId, 1, LIST_LIMIT).then(response => response.data.data),
+      queryFn: () =>
+        fetchAllPages(page =>
+          healthReportApi
+            .listFarmPendingReports(farmId, page, MAX_PAGE_LIMIT)
+            .then(response => ({ items: response.data.data, total: response.data.meta?.total ?? 0 })),
+        ),
       enabled,
     })),
   })

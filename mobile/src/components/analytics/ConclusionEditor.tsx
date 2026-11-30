@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { StyleSheet, TextInput, View } from 'react-native'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
 import { BorderWidth, Radius, Spacing, Typography } from '@/constants/theme'
@@ -26,22 +25,11 @@ interface ConclusionEditorProps {
 // đọc số liệu ngay phía trên rồi viết luôn
 export function ConclusionEditor({ reportId, initialText, onCancel, onSaved }: ConclusionEditorProps) {
   const palette = usePalette()
-  const queryClient = useQueryClient()
   const updateConclusion = useUpdateConclusion()
   const [text, setText] = useState(initialText)
   const trimmed = text.trim()
 
-  const save = () =>
-    updateConclusion.mutate(
-      { reportId, text: trimmed },
-      {
-        onSuccess: () => {
-          // Báo cáo đã có kết luận thì rời hàng việc chờ chuyên gia
-          void queryClient.invalidateQueries({ queryKey: ['expert-activity'] })
-          onSaved()
-        },
-      },
-    )
+  const save = () => updateConclusion.mutate({ reportId, text: trimmed }, { onSuccess: onSaved })
 
   return (
     <View style={styles.editor}>

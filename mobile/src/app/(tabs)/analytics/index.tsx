@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
+import { RefreshControl, StyleSheet, View } from 'react-native'
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
 import { router } from 'expo-router'
 import { FileTextIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -57,7 +58,7 @@ export default function AnalyticsScreen() {
   const today = getVietnamDate(now)
   const scope = useAnalyticsScope()
   const kpis = useAnalyticsKpis(scope, today)
-  const scrollRef = useRef<ScrollViewInstance>(null)
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null)
   // Vị trí hàng tab trong vùng cuộn: chạm ô KPI thì cuộn tới đó
   const tabsY = useRef(0)
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
@@ -130,8 +131,11 @@ export default function AnalyticsScreen() {
     }
 
     return (
-      <ScrollView
+      // Ô kết luận của báo cáo (tab Báo cáo): ô đang nhập tự cuộn lên trên bàn phím
+      <KeyboardAwareScrollView
         ref={scrollRef}
+        bottomOffset={Spacing.xl}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         // Hàng tab nội bộ (phần tử thứ 3) dính đầu màn khi cuộn
         stickyHeaderIndices={[2]}
@@ -174,7 +178,7 @@ export default function AnalyticsScreen() {
           </View>
         </View>
         <View style={styles.section}>{renderTabContent()}</View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
     )
   }
 
