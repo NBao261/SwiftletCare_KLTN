@@ -28,6 +28,10 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   helperText?: string
   // Ô mật khẩu: ẩn chữ, có nút mắt để hiện
   isPassword?: boolean
+  // Hiện label thành tiêu đề cố định phía trên ô (form nhiều ô số): gõ vào ô vẫn thấy ô đó là gì; khi đó không lặp label làm chữ gợi ý
+  showsTitle?: boolean
+  // Ô nằm trên nền trắng (sheet, card): nền Paper như ô của SettingsInput / ReasonSheet; mặc định nền trắng cho màn nền Paper
+  isOnSurface?: boolean
   // Tùy biến kiểu dáng khung ngoài
   style?: StyleProp<ViewStyle>
   ref?: Ref<TextInputInstance>
@@ -35,7 +39,7 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
 
 const MULTILINE_MAX_HEIGHT = 144
 
-// Ô nhập nền xám bo tròn hết cỡ (hoặc Radius.lg khi multiline), icon bên trái; không viền, chỉ viền khi đang nhập hoặc lỗi
+// Ô nhập bo tròn hết cỡ, nền trắng trên màn Paper hoặc Paper trên sheet/card (isOnSurface) (hoặc Radius.lg khi multiline), icon bên trái; không viền, chỉ viền khi đang nhập hoặc lỗi
 export function TextField({
   label,
   icon: LeadingIcon,
@@ -43,6 +47,8 @@ export function TextField({
   hasError,
   helperText,
   isPassword = false,
+  showsTitle = false,
+  isOnSurface = false,
   placeholder,
   style,
   ref,
@@ -60,10 +66,15 @@ export function TextField({
 
   return (
     <View style={[styles.field, style]}>
+      {showsTitle && (
+        <Text variant="small" weight="semiBold" color={palette.textSecondary}>
+          {label}
+        </Text>
+      )}
       <View
         style={[
           styles.box,
-          { backgroundColor: palette.surface, borderColor },
+          { backgroundColor: isOnSurface ? palette.surfaceStrong : palette.surface, borderColor },
           isMultiline && styles.boxMultiline,
         ]}
       >
@@ -71,7 +82,7 @@ export function TextField({
         <TextInput
           ref={ref}
           accessibilityLabel={label}
-          placeholder={placeholder ?? label}
+          placeholder={placeholder ?? (showsTitle ? undefined : label)}
           placeholderTextColor={palette.textSecondary}
           secureTextEntry={isPassword && !isPasswordVisible}
           autoCapitalize="none"
