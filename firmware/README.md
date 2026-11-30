@@ -35,6 +35,12 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.4 (đổi Wi-Fi từ xa, FARM-FR-003b) — chưa thử trên board.** Đã làm 30/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 116/116. Lệnh `cmd` loại `SET_WIFI` (`ssid` 1–32 byte, `password` trống hoặc 8–63 ký tự, `ota/RemoteCommand`) để `loop()` thử Wi-Fi mới tối đa 20 giây rồi mở kết nối tới broker trong 5 giây; được thì lưu Wi-Fi mới và khởi động lại, không được thì vào lại Wi-Fi cũ và heartbeat sau báo `wifiChange: {ssid, result: "FAILED"}`. Heartbeat có thêm `wifiSsid`. Mật khẩu không in ra log. Còn phải thử trên board:
+> - bật 2 Wi-Fi 2,4 GHz, gửi Wi-Fi thứ hai từ menu "Cài lại Wi-Fi" của web: log `[WiFi] Thử Wi-Fi mới (đổi từ xa)` rồi `[WiFi] Wi-Fi mới dùng được`, khởi động lại, về `ONLINE`, web báo đã chuyển và hiện tên Wi-Fi mới;
+> - gửi sai mật khẩu: sau khoảng 20 giây log `[WiFi] Không dùng được Wi-Fi mới`, thiết bị vào lại Wi-Fi cũ, web báo không vào được và vẫn dùng Wi-Fi cũ;
+> - Wi-Fi mới vào được nhưng không ra Internet (broker không tới được): cũng quay lại Wi-Fi cũ;
+> - trong lúc thử Wi-Fi mới watchdog không reset board, relay giữ trạng thái.
+>
 > **2.4.3 (mạng cài đặt thử lại Wi-Fi cũ, FARM-FR-003b) — chưa thử trên board.** Đã làm 30/11/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 115/115 (gồm `test_wifi_retry`). Trước đây mạng cài đặt mở vì mất Wi-Fi thì thiết bị bỏ Wi-Fi cũ (chế độ chỉ phát), router lên lại cũng không vào nữa. Nay `WiFiProvisioner::tickPortal` (quyết định ở `wifi/WifiRetry`) thử lại Wi-Fi đã lưu mỗi 5 phút, 15 giây mỗi lần, chỉ khi không có điện thoại nào trong mạng cài đặt; vào được Wi-Fi hay broker có lại thì khởi động lại về chế độ thường. Còn phải thử trên board:
 > - tắt bộ phát Wi-Fi, cấp điện bộ điều khiển: sau khoảng 10 giây có mạng `SwiftletCare-Setup-<mã>`; bật bộ phát lại, trong vòng 5 phút log `[WiFi] Thử lại Wi-Fi đã lưu` rồi `[WiFi] Kết nối đã trở lại`, khởi động lại và về `ONLINE`;
 > - đang có điện thoại vào mạng cài đặt thì không thử lại, và điện thoại vào giữa một lần thử thì lần thử dừng ngay (điện thoại không bị rớt mạng);
