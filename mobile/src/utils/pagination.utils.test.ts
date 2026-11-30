@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { MAX_PAGE_LIMIT, fetchAllPages, type Page } from '@/utils/pagination.utils'
+import { MAX_PAGE_LIMIT, fetchAllPages, flattenUniquePages, type Page } from '@/utils/pagination.utils'
 
 // Giả lập API có `total` bản ghi, mỗi trang tối đa MAX_PAGE_LIMIT
 function buildFetchPage(total: number) {
@@ -31,5 +31,16 @@ describe('fetchAllPages', () => {
   it('không có bản ghi nào thì trả mảng rỗng', async () => {
     const { fetchPage } = buildFetchPage(0)
     expect(await fetchAllPages(fetchPage)).toEqual([])
+  })
+})
+
+describe('flattenUniquePages', () => {
+  it('gộp các trang theo thứ tự, bỏ mục bị đẩy sang trang sau (trùng _id)', () => {
+    const pages = [{ data: [{ _id: 'a' }, { _id: 'b' }] }, { data: [{ _id: 'b' }, { _id: 'c' }] }]
+    expect(flattenUniquePages(pages).map(item => item._id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('chưa tải trang nào thì rỗng', () => {
+    expect(flattenUniquePages(undefined)).toEqual([])
   })
 })

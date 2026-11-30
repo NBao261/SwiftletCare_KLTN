@@ -67,7 +67,7 @@ export function useAlertsScope() {
   // Giá trị đã nhớ từ bản cũ có thể là mức backend (CRITICAL…): đổi sang cấp, giá trị lạ thì bỏ
   const severity: SeverityLevel | null = parseSeverityLevel(params.severity) ?? parseSeverityLevel(remembered.severity)
   // Chuyên gia chưa chọn phán quyết lần nào thì mặc định "Chờ phán quyết" (đặc tả §6)
-  const isExpert = canPerform(user, 'setAlertVerdict')
+  const isExpert = canPerform(user, 'viewExpertQueue')
   const chosenVerdict = remembered.verdict === undefined ? (isExpert ? 'pending' : null) : remembered.verdict
   const type = remembered.type ?? null
   // Lựa chọn phán quyết vẫn được nhớ: bỏ lọc loại hoặc về loại suy luận thì áp lại

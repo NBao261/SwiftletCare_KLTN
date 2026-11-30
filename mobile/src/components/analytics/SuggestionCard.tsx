@@ -22,6 +22,7 @@ import { formatPercentValue } from '@/utils/number.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const SUGGESTED_KEYS: (keyof SuggestedTuning)[] = ['fuzzy_humidity_band', 'fuzzy_temp_band', 'fuzzy_fan_dry_level']
 const SKELETON_HEIGHT = 72
@@ -129,7 +130,7 @@ export function SuggestionCard({ zoneId, zoneName, farm }: SuggestionCardProps) 
       // Lý do do backend viết (tiếng Việt)
       return (
         <Text variant="small" color={palette.textSecondary}>
-          {data.reason ?? t('Chưa có gợi ý')}
+          {data.reason ? translateNotificationText(data.reason) : t('Chưa có gợi ý')}
         </Text>
       )
     }

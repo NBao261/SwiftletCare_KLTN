@@ -117,7 +117,9 @@ function WindowFields({
       </Text>
       <View style={styles.fieldRow}>
         <TextField
+          isOnSurface
           label={t('Bắt đầu (HH:mm)')}
+          showsTitle
           value={start}
           onChangeText={value => onChange(formatTimeInput(value), end)}
           keyboardType="number-pad"
@@ -126,7 +128,9 @@ function WindowFields({
           style={styles.flex}
         />
         <TextField
+          isOnSurface
           label={t('Kết thúc (HH:mm)')}
+          showsTitle
           value={end}
           onChangeText={value => onChange(start, formatTimeInput(value))}
           keyboardType="number-pad"
@@ -224,10 +228,12 @@ export function CountingWindowSheet({
       <View style={styles.body}>
         {isDefault ? null : isProfile ? (
           <>
-            <TextField label={t('Tên hồ sơ')} value={name} onChangeText={setName} maxLength={PROFILE_NAME_MAX_LENGTH} />
+            <TextField isOnSurface showsTitle label={t('Tên hồ sơ')} value={name} onChangeText={setName} maxLength={PROFILE_NAME_MAX_LENGTH} />
             <View style={styles.fieldRow}>
               <TextField
+                isOnSurface
                 label={t('Từ ngày (MM-DD)')}
+                showsTitle
                 value={monthFrom}
                 onChangeText={value => setMonthFrom(formatMonthDayInput(value))}
                 keyboardType="number-pad"
@@ -236,7 +242,9 @@ export function CountingWindowSheet({
                 style={styles.flex}
               />
               <TextField
+                isOnSurface
                 label={t('Đến ngày (MM-DD)')}
+                showsTitle
                 value={monthTo}
                 onChangeText={value => setMonthTo(formatMonthDayInput(value))}
                 keyboardType="number-pad"

@@ -6,7 +6,6 @@ import { CheckCircleIcon, GearSixIcon } from 'phosphor-react-native'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { AlertFilterChips } from '@/components/alert/AlertFilterChips'
 import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
-import { NotificationSettingsSheet } from '@/components/alert/NotificationSettingsSheet'
 import { SeveritySummary } from '@/components/alert/SeveritySummary'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BellButton } from '@/components/common/BellButton'
@@ -66,7 +65,6 @@ export default function AlertsScreen() {
   const [sheetKey, setSheetKey] = useState(0)
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
-  const [isSettingsOpen, setSettingsOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
   const canEditSettings = canPerform(user, 'editNotificationSettings')
@@ -161,6 +159,7 @@ export default function AlertsScreen() {
         isLoading={list.isListLoading || (list.counts === null && !list.isCountsError && !scope.isFarmsError)}
       />
       <ChoiceChips
+        isFullBleed
         options={[
           { id: 'active', label: t('Đang hiệu lực ({count})', { count: list.activeTotal ?? '_' }) },
           { id: 'resolved', label: t('Đã đóng') },
@@ -190,7 +189,7 @@ export default function AlertsScreen() {
             <View style={styles.headerActions}>
               <BellButton />
               {canEditSettings && (
-                <IconButton icon={GearSixIcon} label={t('Cài đặt thông báo')} onPress={() => setSettingsOpen(true)} />
+                <IconButton icon={GearSixIcon} label={t('Cài đặt thông báo')} onPress={() => router.push('/notification-settings')} />
               )}
             </View>
           }
@@ -297,13 +296,6 @@ export default function AlertsScreen() {
             toast.show(message)
           }}
         />
-        {canEditSettings && (
-          <NotificationSettingsSheet
-            key={isSettingsOpen ? 'open' : 'closed'}
-            visible={isSettingsOpen}
-            onClose={() => setSettingsOpen(false)}
-          />
-        )}
       </View>
       {toast.message && <Toast message={toast.message} bottomOffset={TAB_BAR_OVERLAP + Spacing.lg} />}
     </View>

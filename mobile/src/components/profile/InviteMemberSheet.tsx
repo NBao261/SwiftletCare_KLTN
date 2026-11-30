@@ -68,6 +68,7 @@ export function InviteMemberSheet({ visible, farmId, farmName, defaultRole, onIn
         </Text>
       </View>
       <TextField
+        isOnSurface
         label={t('Email người được mời')}
         icon={EnvelopeSimpleIcon}
         value={email}

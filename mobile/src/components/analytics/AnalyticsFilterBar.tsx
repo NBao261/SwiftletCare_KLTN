@@ -21,10 +21,11 @@ export function AnalyticsFilterBar({ scope }: AnalyticsFilterBarProps) {
 
   return (
     <ChoiceChips
+      isFullBleed
       options={zoneOptions}
       selectedId={scope.selectedZoneId ?? ALL_ZONES}
       onSelect={id => scope.selectZone(id === ALL_ZONES ? null : id)}
-      disabled={scope.tab === 'birds' || scope.tab === 'reports'}
+      disabled={scope.tab === 'birds' || scope.tab === 'reports' || scope.tab === 'verdicts'}
       accessibilityLabel={t('Chọn khu vực')}
     />
   )

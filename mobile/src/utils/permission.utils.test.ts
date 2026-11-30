@@ -162,7 +162,25 @@ describe('canPerform', () => {
     expect(canPerform(technician, 'viewOwnerProfile')).toBe(false)
     expect(canPerform(technician, 'viewFarmMembers')).toBe(false)
     expect(canPerform(technician, 'viewOwnerTasks')).toBe(false)
-    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewBell')).toBe(false)
+  })
+
+  it('chuyên gia dùng chung cây màn với chủ trại: chuông, tổng quan farm, đổi mật khẩu, lịch sử quyết định', () => {
+    const expert = buildUser('DOMAIN_EXPERT')
+    for (const action of ['viewBell', 'viewFarmOverview', 'changePassword', 'viewExpertActivity'] as const) {
+      expect(canPerform(expert, action)).toBe(true)
+      expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(true)
+    }
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewFarmOverview')).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewExpertActivity')).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'changePassword')).toBe(true)
+  })
+
+  it('việc chờ chuyên gia, duyệt đề xuất luật thời tiết, góp ý kế hoạch bảo trì: chỉ chuyên gia (BR-22 nhóm B, §2.4)', () => {
+    for (const action of ['viewExpertQueue', 'reviewWeatherProposal', 'commentMaintenancePlan'] as const) {
+      expect(canPerform(buildUser('DOMAIN_EXPERT'), action)).toBe(true)
+      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: false })).toBe(false)
+      expect(canPerform(buildUser('FARM_TECHNICIAN'), action)).toBe(false)
+    }
   })
 
   it('xác nhận lô thu hoạch DRAFT và xem kỹ thuật viên phụ trách: chỉ chủ trại (HARVEST-FR-006, AUTH-FR-013)', () => {

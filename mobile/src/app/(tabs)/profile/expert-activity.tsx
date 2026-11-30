@@ -35,6 +35,7 @@ import { formatDateTime } from '@/utils/date.utils'
 import { getParameterReviewGroupLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
+import { flattenUniquePages } from '@/utils/pagination.utils'
 
 type ActivityTab = 'decisions' | 'reviews'
 
@@ -57,13 +58,15 @@ export default function ExpertActivityScreen() {
   const { farm } = useCurrentFarm()
   const farmId = farm?._id ?? ''
   const [tab, setTab] = useState<ActivityTab>('decisions')
+  // Chuyên gia chỉ xem quyết định của mình; thay đổi chờ duyệt là việc của nó, nằm ở màn Việc chờ chuyên gia
+  const isExpertView = canPerform(user, 'viewExpertQueue')
   const directory = useZoneDirectory()
   const reviewsQuery = useParameterReviewList(farmId, tab === 'reviews')
   const proposalsQuery = useProposalList(farmId, tab === 'reviews')
   // Mục đang mở trong bảng chi tiết; null là bảng đóng
   const [openedDetail, setOpenedDetail] = useState<ActivityDetail | null>(null)
 
-  if (!canPerform(user, 'viewOwnerProfile')) return <Redirect href="/(tabs)/profile" />
+  if (!canPerform(user, 'viewExpertActivity')) return <Redirect href="/(tabs)/profile" />
 
   // Nơi áp dụng: nhà › khu vực, tra tên từ danh sách đã tải; không có thì bỏ
   const getScopeText = (zoneId?: string | null, houseId?: string | null): string => {
@@ -88,8 +91,8 @@ export default function ExpertActivityScreen() {
         />
       )
     }
-    const reviews = reviewsQuery.data?.pages.flatMap(page => page.data) ?? []
-    const proposals = proposalsQuery.data?.pages.flatMap(page => page.data) ?? []
+    const reviews = flattenUniquePages(reviewsQuery.data?.pages)
+    const proposals = flattenUniquePages(proposalsQuery.data?.pages)
     if (reviews.length === 0 && proposals.length === 0) {
       return <EmptyState message={t('Không có thay đổi nào chờ chuyên gia')} />
     }
@@ -170,19 +173,24 @@ export default function ExpertActivityScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + TAB_BAR_OVERLAP }]}
       >
         <Text variant="small" color={palette.textSecondary}>
-          {t('Mọi quyết định của chuyên gia trên {farm} và các thay đổi của bạn đang chờ chuyên gia duyệt.', {
-            farm: farm?.name ?? '_',
-          })}
+          {isExpertView
+            ? t('Mọi quyết định bạn đã đưa ra trên {farm}.', { farm: farm?.name ?? '_' })
+            : t('Mọi quyết định của chuyên gia trên {farm} và các thay đổi của bạn đang chờ chuyên gia duyệt.', {
+                farm: farm?.name ?? '_',
+              })}
         </Text>
-        <ChoiceChips<ActivityTab>
-          options={[
-            { id: 'decisions', label: t('Quyết định của chuyên gia') },
-            { id: 'reviews', label: t('Chờ duyệt') },
-          ]}
-          selectedId={tab}
-          onSelect={setTab}
-          accessibilityLabel={t('Chọn danh sách')}
-        />
+        {!isExpertView && (
+          <ChoiceChips<ActivityTab>
+            isFullBleed
+            options={[
+              { id: 'decisions', label: t('Quyết định của chuyên gia') },
+              { id: 'reviews', label: t('Chờ duyệt') },
+            ]}
+            selectedId={tab}
+            onSelect={setTab}
+            accessibilityLabel={t('Chọn danh sách')}
+          />
+        )}
         {!farm ? <EmptyState message={t('Chưa có farm')} /> : tab === 'decisions' ? (
           <ExpertDecisionList farmId={farmId} enabled />
         ) : (

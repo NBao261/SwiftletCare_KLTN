@@ -1,149 +1,36 @@
-import type {
-  ChangeReviewStatus,
-  CoefficientProposal,
-  ExpertActivityEntry,
-  ParameterReview,
-  ProposalStatus,
-} from './account.types'
-import type {
-  Alert,
-  AlertEvidence,
-  AlertStatus,
-  AlertVerdict,
-  AlertVerdictResult,
-  EvidenceSourceStatus,
-  EvidenceTelemetrySample,
-} from './alert.types'
-import type { BirdCountBucket } from './analytics.types'
-import type {
-  HouseHealthReport,
-  HouseHealthReportKind,
-  HouseHealthReportSummary,
-} from './healthReport.types'
+// Nhóm việc trong hàng việc của chuyên gia (GET /expert-activity/queue, Report 4 §5.4): cảnh báo suy luận chờ kết luận, thay
+// đổi của chủ trại chờ duyệt, đề xuất hệ số, ngày lệch đánh giá, báo cáo chưa có kết luận, đề xuất luật thời tiết, hồ sơ nháp,
+// luật khuyến nghị, mùa vụ chờ kết luận — khớp enum `kind` của api-spec
+export type ExpertQueueKind =
+  | 'alert_verdict'
+  | 'parameter_review'
+  | 'coefficient_proposal'
+  | 'disagreeing_day'
+  | 'report_conclusion'
+  | 'weather_proposal'
+  | 'profile_draft'
+  | 'recommendation_rule'
+  | 'season_conclusion'
 
-export type {
-  AlertEvidence,
-  BirdCountBucket,
-  ChangeReviewStatus,
-  CoefficientProposal,
-  EvidenceSourceStatus,
-  EvidenceTelemetrySample,
-  ExpertActivityEntry,
-  HouseHealthReport,
-  HouseHealthReportKind,
-  HouseHealthReportSummary,
-  ParameterReview,
-  ProposalStatus,
+// Một việc: id là cảnh báo, mục duyệt, đề xuất, ngày, báo cáo, nhà (đề xuất luật thời tiết), hồ sơ, luật hoặc mùa vụ
+export interface ExpertQueueItem {
+  id: string
+  title: string
+  house_name: string | null
+  // Thời điểm ISO, hoặc ngày YYYY-MM-DD của ngày lệch
+  at: string
+  // Chủ trại đã nhắc chuyên gia việc này (BR-22 nhóm C)
+  reminded: boolean
 }
 
-// Các loại cảnh báo suy luận cần chuyên gia kiểm chứng (EXPERT-FR-003, api-spec.yaml dòng 3105/3303)
-// MISTING_INEFFECTIVE là device alert, không phải inferred type — không hiện trong hàng đợi kiểm chứng
-export type InferredAlertType =
-  | 'NOISE_ANOMALY'
-  | 'SENSOR_ANOMALY'
-  | 'FORECAST_BREACH'
-  | 'LOW_RETURN_RATE'
-
-// Kết quả kiểm chứng của chuyên gia
-export type VerdictResult = AlertVerdictResult
-
-export type ExpertVerdict = AlertVerdict
-
-export interface InferredAlert extends Alert {
-  previous_status?: AlertStatus
+// Mỗi nhóm có tổng số và tối đa 5 việc đầu (việc đã được nhắc lên đầu, rồi mới nhất trước)
+export interface ExpertQueueGroup {
+  kind: ExpertQueueKind
+  total: number
+  items: ExpertQueueItem[]
 }
 
-export type TelemetrySample = EvidenceTelemetrySample
-
-// Trạng thái kiểm duyệt thay đổi của chủ farm (EXPERT-FR-010)
-export type ReviewItemStatus = ChangeReviewStatus
-
-export interface ReviewItem {
-  _id: string
+export interface ExpertQueue {
   farm_id: string
-  zone_id: string
-  group?: 'thresholds' | 'fuzzy'
-  parameter_group?: 'thresholds' | 'fuzzy'
-  status: ReviewItemStatus
-  old_values: Record<string, number>
-  new_values: Record<string, number>
-  changed_by: string | { _id: string; full_name?: string }
-  created_at: string
-  updated_at?: string
+  groups: ExpertQueueGroup[]
 }
-
-// Trạng thái sức khỏe nhà yến (EXPERT-FR-005, BR-28)
-export type DailyHealthStatus = 'GOOD' | 'WATCH' | 'ACTION' | 'INSUFFICIENT_DATA'
-
-// Loại hành động của chuyên gia cho nhật ký hoạt động (EXPERT-FR-009).
-// Khớp enum backend EXPERT_DECISION_ACTIONS (expertActivity.service.ts) và api-spec GET /expert-activity?type
-export type ExpertActionType =
-  | 'THRESHOLD_UPDATED'
-  | 'FUZZY_TUNING_UPDATED'
-  | 'DETECTION_TUNING_UPDATED'
-  | 'BIRD_COUNT_TUNING_UPDATED'
-  | 'COUNTING_RING_UPDATED'
-  | 'ALERT_VERDICT_SET'
-  | 'HEALTH_REPORT_CONCLUDED'
-  | 'REVIEW_ACCEPTED'
-  | 'REVIEW_REVERTED'
-  | 'PROPOSAL_APPROVED'
-  | 'PROPOSAL_REJECTED'
-  | 'HEALTH_LEVELS_UPDATED'
-
-export interface ExpertVerdictStats {
-  type: InferredAlertType
-  confirmed: number
-  rejected: number
-  pending: number
-  confirmedPct: number | null
-}
-
-// Cấu hình Ngưỡng & Vi khí hậu Zone (BR-01, BR-02)
-export interface ExpertThresholds {
-  temp_min: number
-  temp_max: number
-  humidity_min: number
-  humidity_max: number
-  light_max?: number
-  nh3_max?: number
-  co2_max?: number
-}
-
-// Hệ số điều khiển mờ Fuzzy (BR-05)
-export interface ExpertFuzzyTuning {
-  fuzzy_humidity_band: number
-  fuzzy_temp_band: number
-  fuzzy_fan_dry_level: number
-  fuzzy_window_sec: number
-  fuzzy_input_filter: boolean
-}
-
-// Tham số phát hiện bất thường Zone & House (BR-09)
-export interface ExpertDetectionTuning {
-  noise_margin_db: number
-  noise_min_sec: number
-  pump_dry_on_sec: number
-  pump_dry_min_rise_pct: number
-  speaker_drop_pct: number
-  return_rate_drop_pct?: number
-}
-
-export interface FuzzySuggestionResponse {
-  current?: ExpertFuzzyTuning
-  model?: { r2: number; samples: number; days: number } | null
-  suggestion?: Partial<ExpertFuzzyTuning> | null
-  reason?: string | null
-  predicted?: {
-    inRangeNow: number
-    inRangeSuggested: number
-    mistingNow: number
-    mistingSuggested: number
-  }
-  suggested_values?: Partial<ExpertFuzzyTuning>
-  current_values?: ExpertFuzzyTuning
-  r_squared?: number
-  predicted_in_range_pct?: number
-  reasoning?: string
-}
-

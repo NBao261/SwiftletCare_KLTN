@@ -36,6 +36,7 @@ import { getAlertStatusLabel, getAlertTypeLabel, getRelayLabel, getSiteCauseLabe
 import { canPerform } from '@/utils/permission.utils'
 import { getPendingOnsiteCheck } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const RELAYS: RelayName[] = ['misting', 'ventilation', 'speaker']
 const DETAIL_SKELETON_HEIGHT = 240
@@ -99,6 +100,8 @@ export function AlertDetailContent({
   const canAcknowledge = canPerform(user, 'acknowledgeAlert') && alert.status === 'ACTIVE'
   // Yêu cầu kiểm tra tại chỗ còn chờ: chỉ thợ được giao nhà trả lời (EXPERT-FR-021); backend tạo một yêu cầu mỗi cảnh báo suy luận
   const onsiteCheck = alert.onsite_checks?.[0] ?? null
+  // Chuyên gia đọc kết quả kiểm tại chỗ trước bằng chứng để kết luận nhanh; chủ trại, kỹ thuật viên giữ thứ tự cũ
+  const isOnsiteFirst = canPerform(user, 'viewExpertQueue')
   const canAnswerOnsiteCheck = canPerform(user, 'answerOnsiteCheck') && getPendingOnsiteCheck(alert) !== null
   // Chuyên gia phán quyết; farm chưa có chuyên gia thì chủ trại phán quyết thay (BR-22). Cảnh báo đã hết (RESOLVED) thì
   // không kết luận nữa; bị bác bỏ (DISMISSED) vẫn đổi lại "Đúng" được
@@ -148,6 +151,9 @@ export function AlertDetailContent({
         {/* Kết luận của chuyên gia nổi ở đầu: chủ trại đọc hướng dẫn trước khi xác nhận */}
         {verdict && <ExpertVerdictCard verdict={verdict} />}
 
+        {/* Chuyên gia kết luận dựa trên điều thợ thấy tại nhà (MF-04): đặt kết quả kiểm tại chỗ ngay dưới tiêu đề */}
+        {onsiteCheck && isOnsiteFirst && <OnsiteCheckCard check={onsiteCheck} />}
+
         <Card>
           <StatRow label={t('Trạng thái')} value={getAlertStatusLabel(alert.status)} />
           <StatRow label={t('Lần đầu')} value={formatDateTime(alert.created_at)} />
@@ -174,7 +180,7 @@ export function AlertDetailContent({
         </Card>
 
         <Card>
-          <Text variant="body">{alert.message}</Text>
+          <Text variant="body">{translateNotificationText(alert.message)}</Text>
           {detailLines.map(line => (
             <Text key={line} variant="small" color={palette.textSecondary}>
               {line}
@@ -188,7 +194,7 @@ export function AlertDetailContent({
           </Card>
         )}
 
-        {onsiteCheck && <OnsiteCheckCard check={onsiteCheck} />}
+        {onsiteCheck && !isOnsiteFirst && <OnsiteCheckCard check={onsiteCheck} />}
 
         {canPerform(user, 'viewWorkOrders') && (
           <AlertWorkOrderCard
@@ -301,9 +307,9 @@ export function AlertDetailContent({
         alertId={alert._id}
         result={verdictResult}
         onClose={() => setVerdictResult(null)}
-        onDone={() => {
+        onDone={needsVisit => {
           setVerdictResult(null)
-          onMessage?.(t('Đã lưu phán quyết'))
+          onMessage?.(needsVisit ? t('Đã lưu phán quyết và mở phiếu công việc cho thợ') : t('Đã lưu phán quyết'))
         }}
       />
       <OptionSheet

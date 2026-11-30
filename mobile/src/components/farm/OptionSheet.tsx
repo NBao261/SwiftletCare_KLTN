@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { CheckIcon, PlusIcon, type Icon } from 'phosphor-react-native'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Text } from '@/components/ui/text'
-import { BorderWidth, Spacing } from '@/constants/theme'
+import { BorderWidth, Spacing, Typography } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 
 export interface SheetOption {
@@ -26,6 +26,8 @@ interface OptionSheetProps {
   footerAction?: { label: string; onPress: () => void; icon?: Icon }
   // Khối giữa tiêu đề và danh sách, ví dụ chip sắp xếp
   header?: ReactNode
+  // Danh sách cao cố định đúng số dòng này (dòng một hàng chữ), nhiều hơn thì cuộn: đổi chip ở header không làm sheet nhảy cao thấp
+  visibleRows?: number
 }
 
 // Bảng chọn một mục từ danh sách (đổi farm, đổi nhà): mục đang chọn có dấu tích
@@ -38,6 +40,7 @@ export function OptionSheet({
   onClose,
   footerAction,
   header,
+  visibleRows,
 }: OptionSheetProps) {
   const palette = usePalette()
 
@@ -45,7 +48,7 @@ export function OptionSheet({
     <BottomSheet visible={visible} onClose={onClose}>
       <Text variant="heading">{title}</Text>
       {header}
-      <ScrollView style={styles.list}>
+      <ScrollView style={visibleRows ? { height: visibleRows * OPTION_ROW_HEIGHT } : styles.list}>
         {options.map((option, index) => {
           const isSelected = option.id === selectedId
           return (
@@ -104,6 +107,8 @@ export function OptionSheet({
 
 // Danh sách dài thì cuộn trong bảng, không đẩy bảng cao quá nửa màn
 const LIST_MAX_HEIGHT = 360
+// Cao một dòng không có chú thích: lề trên dưới + một hàng chữ body + đường kẻ
+const OPTION_ROW_HEIGHT = Spacing.md * 2 + Typography.body.lineHeight + BorderWidth.hairline
 
 const styles = StyleSheet.create({
   list: { maxHeight: LIST_MAX_HEIGHT },

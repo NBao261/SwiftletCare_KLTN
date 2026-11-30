@@ -21,6 +21,7 @@ import {
   getRoleLabel,
   getThresholdKeyLabel,
 } from '@/utils/label.utils'
+import { formatDayWindowsInline } from '@/utils/countingSchedule.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
@@ -149,7 +150,7 @@ const HEALTH_LEVEL_KEYS = new Set<string>([
   'noise_clear',
 ])
 
-function getChangeKeyLabel(key: string): { label: string; unit: string } | null {
+export function getChangeKeyLabel(key: string): { label: string; unit: string } | null {
   if (THRESHOLD_KEYS.has(key)) return getThresholdKeyLabel(key as keyof Thresholds)
   if (FUZZY_KEYS.has(key)) return getFuzzyTuningLabel(key as keyof FuzzyTuning)
   if (DETECTION_KEYS.has(key)) return getDetectionTuningLabel(key as keyof DetectionTuning)
@@ -235,7 +236,8 @@ function describeCountingRing(after: unknown): string[] {
     const ring = asRecord(item)
     if (ring && Array.isArray(ring.points)) lines.push(describeOneRing(ring, ring.points))
   }
-  return lines
+  // Nhiều vòng thì đánh số: hai vòng cùng số đỉnh, cùng chiều cho ra cùng một câu, người đọc không phân biệt được
+  return lines.length > 1 ? lines.map((line, index) => t('Vòng {number}: {ring}', { number: index + 1, ring: line })) : lines
 }
 
 // Đếm phần tử của một danh sách trong lịch đếm (hồ sơ theo mùa, khung tạm); không phải danh sách thì 0
@@ -244,12 +246,32 @@ function countItems(schedule: unknown, key: 'profiles' | 'temporary'): number {
   return Array.isArray(items) ? items.length : 0
 }
 
-// Lịch đếm là cấu trúc lồng nhau nên chỉ tóm tắt số hồ sơ theo mùa và khung tạm trước / sau (VISION-FR-019)
+// Khung mặc định riêng của nhà trong lịch đếm; không có (hoặc dữ liệu lạ) là khung hệ thống
+function formatOwnDefaultWindows(schedule: unknown): string {
+  const windows = asRecord(asRecord(schedule)?.default_windows)
+  const morning = asRecord(windows?.morning)
+  const evening = asRecord(windows?.evening)
+  const isWindow = (window: Record<string, unknown> | null) => typeof window?.start === 'string' && typeof window?.end === 'string'
+  if (!morning || !evening || !isWindow(morning) || !isWindow(evening)) return t('Khung hệ thống')
+  return formatDayWindowsInline({
+    morning: { start: String(morning.start), end: String(morning.end) },
+    evening: { start: String(evening.start), end: String(evening.end) },
+  })
+}
+
+// Lịch đếm là cấu trúc lồng nhau nên chỉ tóm tắt số hồ sơ theo mùa và khung tạm trước / sau, và khung mặc định của nhà khi đổi
+// (VISION-FR-019)
 function describeCountingSchedule(before: unknown, after: unknown): string[] {
-  return [
+  const lines = [
     t('Hồ sơ theo mùa: {before} → {after}', { before: countItems(before, 'profiles'), after: countItems(after, 'profiles') }),
     t('Khung tạm: {before} → {after}', { before: countItems(before, 'temporary'), after: countItems(after, 'temporary') }),
   ]
+  const defaultBefore = formatOwnDefaultWindows(before)
+  const defaultAfter = formatOwnDefaultWindows(after)
+  if (defaultBefore !== defaultAfter) {
+    lines.push(t('Khung mặc định: {before} → {after}', { before: defaultBefore, after: defaultAfter }))
+  }
+  return lines
 }
 
 // Chi tiết một mục chờ chuyên gia duyệt (EXPERT-FR-010): đọc được cho cả 7 nhóm tham số (BR-22)

@@ -3,11 +3,13 @@ import { useRouter } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Constants from 'expo-constants'
 import {
+  BellIcon,
   ClockCounterClockwiseIcon,
   EnvelopeSimpleIcon,
   GlobeIcon,
   IdentificationBadgeIcon,
   InfoIcon,
+  KeyIcon,
   PhoneIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -36,14 +38,16 @@ interface ProfileBasicContentProps {
   bottomPadding: number
 }
 
-// Trang Tài khoản cơ bản cho role chưa có trang đầy đủ (Domain Expert, Farm Technician) — đồng bộ thiết kế với OwnerProfileContent
-// (ProfileAvatar, ProfileRow, LanguageFlag, Privacy). Người nhận push (kỹ thuật viên) có thêm dòng nhận push trên máy này (ALERT-FR-002)
+// Trang Tài khoản cơ bản cho role chưa có trang đầy đủ (Domain Expert, Farm Technician) — cùng khung OwnerProfileContent (ProfileAvatar,
+// ProfileRow, LanguageFlag, Privacy): hồ sơ, hoạt động chuyên gia (chuyên gia), thông báo trong app, nhận push trên máy này (kỹ thuật
+// viên, ALERT-FR-002), đổi mật khẩu, ngôn ngữ, đăng xuất
 export function ProfileBasicContent({ user, language, isSwitching, onSwitchLanguage, bottomPadding }: ProfileBasicContentProps) {
   const palette = usePalette()
   const router = useRouter()
   const insets = useSafeAreaInsets()
-  const isExpert = canPerform(user, 'writeConclusion')
+  const canViewActivity = canPerform(user, 'viewExpertActivity')
   const canReceivePush = canPerform(user, 'editNotificationSettings')
+  const canViewBell = canPerform(user, 'viewBell')
 
   return (
     <ScrollView
@@ -71,25 +75,46 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
         <ProfileRow icon={ShieldCheckIcon} label={t('Trạng thái tài khoản')} value={t('Đang hoạt động')} />
       </Card>
 
-      {/* Lối tắt 1 chạm vào Nhật ký Hoạt động chuyên gia (EXPERT-FR-009, BZ-14) — dùng canPerform thay vì check role cứng */}
-      {isExpert && (
+      {/* Lịch sử quyết định của chính chuyên gia (EXPERT-FR-009), cùng màn Hoạt động chuyên gia của chủ trại */}
+      {canViewActivity && (
         <HomeSection isCompact title={t('Chuyên môn')}>
           <Card style={styles.listCard}>
             <ProfileRow
               icon={ClockCounterClockwiseIcon}
-              label={t('Nhật ký xử lý kỹ thuật')}
-              caption={t('Lịch sử thẩm định cảnh báo, duyệt ngưỡng và đề xuất hệ số')}
-              onPress={() => router.push('/expert/activity')}
+              label={t('Hoạt động chuyên gia')}
+              caption={t('Các kết luận cảnh báo, duyệt thay đổi và gợi ý hệ số bạn đã làm')}
+              onPress={() => router.push('/(tabs)/profile/expert-activity')}
             />
           </Card>
         </HomeSection>
       )}
 
-      {/* Nhận push trên máy này (ALERT-FR-002) — chỉ role được nhận thông báo (kỹ thuật viên); Domain Expert không nhận push ngoài app */}
-      {canReceivePush && (
+      {/* Thông báo trong app (chuông) cho mọi role; nhận push trên máy này (ALERT-FR-002) chỉ kỹ thuật viên — chuyên gia không nhận
+          push, Telegram */}
+      {(canViewBell || canReceivePush) && (
         <HomeSection isCompact title={t('Thông báo')}>
           <Card style={styles.listCard}>
-            <PushDeviceRow onMessage={message => Alert.alert(message)} />
+            {canViewBell && (
+              <ProfileRow
+                icon={BellIcon}
+                label={t('Thông báo trong app')}
+                onPress={() => router.push('/notifications')}
+                hasDivider={canReceivePush}
+              />
+            )}
+            {canReceivePush && <PushDeviceRow onMessage={message => Alert.alert(message)} />}
+          </Card>
+        </HomeSection>
+      )}
+
+      {canPerform(user, 'changePassword') && (
+        <HomeSection isCompact title={t('Bảo mật')}>
+          <Card style={styles.listCard}>
+            <ProfileRow
+              icon={KeyIcon}
+              label={t('Đổi mật khẩu')}
+              onPress={() => router.push('/(tabs)/profile/change-password')}
+            />
           </Card>
         </HomeSection>
       )}

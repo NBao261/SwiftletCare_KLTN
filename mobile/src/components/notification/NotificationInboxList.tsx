@@ -1,45 +1,100 @@
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useState } from 'react'
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { BellIcon, ChartLineIcon, GavelIcon, WarningCircleIcon, type Icon } from 'phosphor-react-native'
-import { ProfileRow } from '@/components/profile/ProfileRow'
-import { Card } from '@/components/ui/card'
+import {
+  AlarmIcon,
+  BellIcon,
+  CalendarCheckIcon,
+  ChartLineIcon,
+  ClipboardTextIcon,
+  CpuIcon,
+  GavelIcon,
+  PlantIcon,
+  WrenchIcon,
+  type Icon,
+} from 'phosphor-react-native'
+import { BellListRow } from '@/components/notification/BellListRow'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Toast } from '@/components/ui/toast'
 import { Radius, Spacing } from '@/constants/theme'
+import { useDeleteNotification } from '@/hooks/notification/useDeleteNotification'
 import { useNotifications } from '@/hooks/notification/useNotifications'
 import { useOpenNotification } from '@/hooks/notification/useOpenNotification'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import type { InAppNotification } from '@/types'
-import { humanizeChangeText } from '@/utils/account.utils'
-import { formatTimeAgo } from '@/utils/date.utils'
+import { formatTimeThenDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
+import { getNotificationGroup, isAlertNotification, type NotificationGroup } from '@/utils/notification.utils'
+import { translateNotificationText } from '@/utils/notificationText.utils'
+import { flattenUniquePages } from '@/utils/pagination.utils'
 
 const SKELETON_ROW_COUNT = 4
-const UNREAD_DOT_SIZE = 8
+const SKELETON_ROW_HEIGHT = 72
 
-// Icon theo đối tượng của thông báo
-function getNotificationIcon(notification: InAppNotification): Icon {
-  if (notification.ref?.kind === 'alert') return WarningCircleIcon
-  if (notification.ref?.kind === 'health_report') return ChartLineIcon
-  if (notification.ref?.kind === 'expert_decision') return GavelIcon
-  return BellIcon
+// Mỗi nhóm thông báo một icon nét riêng để phân biệt bằng mắt: nhắc việc, cần duyệt, quyết định của chuyên gia, báo cáo, đánh giá ngày,
+// phiếu công việc, thiết bị, mùa vụ, còn lại
+const GROUP_ICONS: Record<NotificationGroup, Icon> = {
+  reminder: AlarmIcon,
+  review: ClipboardTextIcon,
+  expertDecision: GavelIcon,
+  report: ChartLineIcon,
+  healthDay: CalendarCheckIcon,
+  workOrder: WrenchIcon,
+  device: CpuIcon,
+  harvest: PlantIcon,
+  other: BellIcon,
 }
 
-// Mục "Thông báo" của chuông (EXPERT-FR-007): mới nhất trước, chấm đỏ là chưa đọc, tải thêm khi cuộn. Tiêu đề một dòng, nội
-// dung hai dòng — nội dung dài xem đủ ở trang chi tiết
+// Mục "Thông báo" của chuông (EXPERT-FR-007): mọi thông báo trừ thông báo về cảnh báo (nằm ở mục Cảnh báo), mới nhất trước, tải thêm khi
+// cuộn. Các dòng chung một khung trắng: icon, tiêu đề, giờ - ngày, chấm đỏ là chưa đọc; chạm mở trang chi tiết (nút cuối trang mở thẳng
+// việc của thông báo); vuốt trái hiện nút xoá (DELETE /notifications; thông báo chưa đọc được đánh dấu đã đọc trước)
 export function NotificationInboxList() {
   const palette = usePalette()
   // Màn chuông không có thanh tab: chừa vùng an toàn dưới đáy máy
   const insets = useSafeAreaInsets()
   const query = useNotifications()
   const openNotification = useOpenNotification()
-  const notifications = query.data?.pages.flatMap(page => page.data) ?? []
+  const toast = useToastMessage()
+  // Bỏ mục trùng _id: thông báo mới qua socket đẩy dòng cuối trang 1 sang trang 2 trong lúc đang tải
+  const notifications = flattenUniquePages(query.data?.pages).filter(notification => !isAlertNotification(notification))
+  const showToast = toast.show
+  const deleteMutation = useDeleteNotification()
+  const deleteOne = deleteMutation.mutate
+  // Vuốt trái › xoá: dòng biến mất ngay; lỗi thì dòng trở lại và báo ngắn
+  const deleteNotification = useCallback(
+    (notification: InAppNotification) =>
+      deleteOne(notification, {
+        onSuccess: () => showToast(t('Đã xoá thông báo')),
+        onError: () => showToast(t('Chưa xoá được, thử lại')),
+      }),
+    [deleteOne, showToast],
+  )
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query
+  const isEmptyPage = !query.isLoading && notifications.length === 0
+  const [isRefreshing, setRefreshing] = useState(false)
+
+  // Kéo xuống: tải lại danh sách từ trang đầu, vòng quay như các màn khác
+  const handleRefresh = async () => {
+    setRefreshing(true)
+    try {
+      await query.refetch()
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  // Trang đã tải chỉ toàn thông báo về cảnh báo (đã lọc đi) thì tải tiếp trang sau thay vì báo trống
+  useEffect(() => {
+    if (isEmptyPage && hasNextPage && !isFetchingNextPage) void fetchNextPage()
+  }, [isEmptyPage, hasNextPage, isFetchingNextPage, fetchNextPage])
 
   if (query.isLoading) {
     return (
       <View style={styles.content} accessibilityLabel={t('Đang tải')}>
         {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
-          <Skeleton key={index} width="100%" height={64} radius={Radius.md} />
+          <Skeleton key={index} width="100%" height={SKELETON_ROW_HEIGHT} radius={Radius.md} delayMs={index * 75} />
         ))}
       </View>
     )
@@ -52,41 +107,46 @@ export function NotificationInboxList() {
     )
   }
   return (
-    <FlatList
-      data={notifications}
-      keyExtractor={notification => notification._id}
-      showsVerticalScrollIndicator={false}
-      contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + insets.bottom }]}
-      ListEmptyComponent={<EmptyState message={t('Bạn đã xem hết thông báo')} />}
-      onEndReached={() => {
-        if (query.hasNextPage && !query.isFetchingNextPage) query.fetchNextPage()
-      }}
-      onEndReachedThreshold={0.4}
-      ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator color={palette.text} /> : undefined}
-      renderItem={({ item: notification }) => (
-        <Card style={styles.item}>
-          <ProfileRow
-            icon={getNotificationIcon(notification)}
-            label={notification.title}
-            caption={`${humanizeChangeText(notification.body)} · ${formatTimeAgo(notification.created_at)}`}
-            onPress={() => openNotification(notification)}
-            trailing={
-              notification.read_at ? undefined : (
-                <View
-                  style={[styles.unreadDot, { backgroundColor: palette.notificationBadge }]}
-                  accessibilityLabel={t('Chưa đọc')}
-                />
-              )
-            }
-          />
-        </Card>
-      )}
-    />
+    <View style={styles.screen}>
+      <FlatList
+        data={notifications}
+        keyExtractor={notification => notification._id}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={palette.textSecondary} colors={[palette.text]} />
+        }
+        contentContainerStyle={[styles.listContent, { paddingBottom: Spacing.lg + insets.bottom }]}
+        ListEmptyComponent={hasNextPage ? <ActivityIndicator color={palette.text} /> : <EmptyState message={t('Bạn đã xem hết thông báo')} />}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
+        }}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={isFetchingNextPage && notifications.length > 0 ? <ActivityIndicator color={palette.text} /> : undefined}
+        renderItem={({ item: notification, index }) => {
+          const title = translateNotificationText(notification.title)
+          return (
+            <BellListRow
+              icon={GROUP_ICONS[getNotificationGroup(notification)]}
+              title={title}
+              time={formatTimeThenDate(notification.created_at)}
+              isFirst={index === 0}
+              isLast={index === notifications.length - 1}
+              isUnread={!notification.read_at}
+              onPress={() => openNotification(notification)}
+              onDelete={() => deleteNotification(notification)}
+              accessibilityLabel={[title, notification.read_at ? null : t('Chưa đọc')].filter(Boolean).join(', ')}
+            />
+          )
+        }}
+      />
+      {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
+    </View>
   )
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: { padding: Spacing.lg, gap: Spacing.sm },
-  item: { paddingVertical: Spacing.xs },
-  unreadDot: { width: UNREAD_DOT_SIZE, height: UNREAD_DOT_SIZE, borderRadius: Radius.full },
+  // Các dòng liền nhau trong một khung trắng chung, không có khoảng giữa
+  listContent: { padding: Spacing.lg },
 })

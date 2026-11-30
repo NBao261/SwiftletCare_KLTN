@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { OnsiteCheck, WorkOrder } from '@/types'
+import { useLanguageStore } from '@/stores/languageStore'
 import {
   buildPhotoPart,
   getOwnerWorkOrderActions,
@@ -10,6 +11,7 @@ import {
   getWorkOrderAction,
   getWorkOrderMilestones,
   getDeviceLeftLabel,
+  getWorkOrderTitle,
   hasRecoveryCheck,
   isCauseAlertType,
   isOnsiteCheckAnswered,
@@ -201,5 +203,30 @@ describe('getReassignCandidates', () => {
     const technicians = [{ userId: 'a' }, { userId: 'b' }]
     expect(getReassignCandidates(technicians, 'a')).toEqual([{ userId: 'b' }])
     expect(getReassignCandidates(technicians, undefined)).toEqual(technicians)
+  })
+})
+
+describe('getWorkOrderTitle', () => {
+  const setLanguage = (language: 'vi' | 'en') => useLanguageStore.setState({ language })
+
+  it('tiếng Việt giữ nguyên tiêu đề backend', () => {
+    setLanguage('vi')
+    expect(getWorkOrderTitle({ title: 'Sửa chữa: Camera đếm chim cam_001 mất kết nối', kind: 'REPAIR', alert_type: 'NODE_OFFLINE' })).toBe(
+      'Sửa chữa: Camera đếm chim cam_001 mất kết nối',
+    )
+  })
+
+  it('tiếng Anh dựng lại phần hệ thống viết, giữ chữ người dùng gõ', () => {
+    setLanguage('en')
+    expect(getWorkOrderTitle({ title: 'Sửa chữa: Phun sương không tăng độ ẩm', kind: 'REPAIR', alert_type: 'MISTING_INEFFECTIVE' })).toMatch(/^Repair: /)
+    expect(getWorkOrderTitle({ title: 'Sửa chữa: Tháo và ngâm béc phun', kind: 'REPAIR', alert_type: null })).toBe('Repair: Tháo và ngâm béc phun')
+    expect(getWorkOrderTitle({ title: 'Đến hạn béc phun · A · Nhà điều khiển', kind: 'PREVENTIVE', alert_type: null })).toBe(
+      'Nozzle cleaning due · A · Nhà điều khiển',
+    )
+    expect(getWorkOrderTitle({ title: 'Đến hạn bảo trì bơm phun sương, quạt thông gió · esp32_01', kind: 'PREVENTIVE', alert_type: null })).toBe(
+      'Misting pump service due · esp32_01',
+    )
+    expect(getWorkOrderTitle({ title: 'Kiểm tra hệ thống phun sương', kind: 'REPAIR', alert_type: null })).toBe('Kiểm tra hệ thống phun sương')
+    setLanguage('vi')
   })
 })

@@ -8,6 +8,8 @@ import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { useOpenRecommendationCount } from '@/hooks/recommendation/useOpenRecommendationCount'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
+import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
 const COUNT_BOX_SIZE = 48
@@ -16,9 +18,11 @@ const CARD_HEIGHT = COUNT_BOX_SIZE + Spacing.lg * 2
 
 // Khối "Khuyến nghị" ở Trang chủ của chủ trại (MF-08, EXPERT-FR-018): số khuyến nghị đang chờ quyết định ở mọi farm; chạm để mở
 // danh sách ở farm đầu tiên còn khuyến nghị mở (màn danh sách xem theo một farm, đổi farm ở tiêu đề). Backend không gửi thông
-// báo khi có khuyến nghị mới nên khối này là lối vào chính. Hết việc vẫn giữ khối, số là 0
+// báo khi có khuyến nghị mới nên khối này là lối vào chính. Hết việc vẫn giữ khối, số là 0. Chuyên gia chỉ đọc (Report 3 §2.4) nên
+// câu nói khuyến nghị đang chờ chủ trại
 export function RecommendationTasksCard() {
   const palette = usePalette()
+  const canDecide = canPerform(useAuthStore(state => state.user), 'decideRecommendation')
   // Chỉ đọc meta.total mỗi farm, không tải danh sách
   const openQuery = useOpenRecommendationCount()
 
@@ -36,7 +40,11 @@ export function RecommendationTasksCard() {
 
   const count = openQuery.count
   const summary =
-    count === 0 ? t('Không có khuyến nghị nào chờ quyết định') : t('{n} khuyến nghị chờ bạn chấp nhận hoặc từ chối', { n: count })
+    count === 0
+      ? t('Không có khuyến nghị nào chờ quyết định')
+      : canDecide
+        ? t('{n} khuyến nghị chờ bạn chấp nhận hoặc từ chối', { n: count })
+        : t('{n} khuyến nghị chờ chủ trại quyết định', { n: count })
 
   return (
     <Card

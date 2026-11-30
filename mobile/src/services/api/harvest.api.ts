@@ -3,7 +3,7 @@ import { ENDPOINTS } from '@/constants/apiEndpoints'
 import type { ApiResponse, CreateHarvestPayload, HarvestBatch, HarvestCycle, LocalPhoto, UpdateHarvestPayload } from '@/types'
 import { buildPhotoPart } from '@/utils/workOrder.utils'
 
-// API thu hoạch (HARVEST-FR-001…005) — Farm Owner, Farm Technician ghi và sửa; Domain Expert chỉ đọc
+// API thu hoạch (HARVEST-FR-001…005) — Farm Owner, Farm Technician ghi và sửa; Domain Expert đọc và viết kết luận mùa vụ
 export const harvestApi = {
   // Mọi đợt thu của farm, mới nhất trước (backend không phân trang)
   list: (params: { farmId: string }) => apiClient.get<ApiResponse<HarvestBatch[]>>(ENDPOINTS.HARVESTS, { params }),
@@ -30,4 +30,11 @@ export const harvestApi = {
   // Chu kỳ thu của các zone trong một nhà (HARVEST-FR-007)
   listCycles: (houseId: string, limit: number) =>
     apiClient.get<ApiResponse<HarvestCycle[]>>(ENDPOINTS.HARVEST_CYCLES, { params: { houseId, limit } }),
+  getCycle: (cycleId: string) => apiClient.get<ApiResponse<HarvestCycle>>(ENDPOINTS.HARVEST_CYCLE_DETAIL(cycleId)),
+  // Kết luận mùa vụ (EXPERT-FR-020): khuyến nghị mùa sau rỗng thì không gửi
+  concludeCycle: (cycleId: string, text: string, recommendations: string) =>
+    apiClient.put<ApiResponse<HarvestCycle>>(ENDPOINTS.HARVEST_CYCLE_CONCLUSION(cycleId), {
+      text,
+      ...(recommendations ? { recommendations } : {}),
+    }),
 }

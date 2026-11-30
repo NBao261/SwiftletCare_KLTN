@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
+import { formatDayWindowsInline } from '@/utils/countingSchedule.utils'
 import type { FarmMember } from '@/types'
 import {
   buildDecisionDetail,
@@ -181,6 +182,20 @@ describe('describeReviewChanges', () => {
     })
     expect(lines).toEqual(['Hồ sơ theo mùa: 0 → 1', 'Khung tạm: 0 → 0'])
   })
+
+  it('lịch đếm: đổi khung mặc định của nhà thì thêm một dòng cũ → mới', () => {
+    const own = { morning: { start: '05:00', end: '06:30' }, evening: { start: '17:00', end: '18:30' } }
+    const lines = describeReviewChanges({
+      group: 'counting_schedule',
+      old_values: { profiles: [], temporary: [] },
+      new_values: { profiles: [], temporary: [], default_windows: own },
+    })
+    expect(lines).toEqual([
+      'Hồ sơ theo mùa: 0 → 0',
+      'Khung tạm: 0 → 0',
+      `Khung mặc định: Khung hệ thống → ${formatDayWindowsInline(own)}`,
+    ])
+  })
 })
 
 describe('vòng đếm nhiều vòng (camera có tới 4 vòng)', () => {
@@ -189,16 +204,25 @@ describe('vòng đếm nhiều vòng (camera có tới 4 vòng)', () => {
     into_ring_is_exit: isExit,
   })
 
-  it('mục chờ duyệt kiểu mới: mỗi vòng một dòng', () => {
+  it('mục chờ duyệt kiểu mới: mỗi vòng một dòng, đánh số khi có nhiều vòng', () => {
     const lines = describeReviewChanges({
       group: 'counting_ring',
       old_values: { rings: [] },
       new_values: { rings: [ring(4), ring(5, true)] },
     })
     expect(lines).toEqual([
-      'Vòng đếm 4 đỉnh, trong vòng là phía trong nhà',
-      'Vòng đếm 5 đỉnh, trong vòng là phía ngoài trời',
+      'Vòng 1: Vòng đếm 4 đỉnh, trong vòng là phía trong nhà',
+      'Vòng 2: Vòng đếm 5 đỉnh, trong vòng là phía ngoài trời',
     ])
+  })
+
+  it('hai vòng giống nhau vẫn ra hai dòng khác nhau (không trùng key khi hiển thị)', () => {
+    const lines = describeReviewChanges({
+      group: 'counting_ring',
+      old_values: { rings: [] },
+      new_values: { rings: [ring(4), ring(4)] },
+    })
+    expect(new Set(lines).size).toBe(2)
   })
 
   it('xoá hết vòng thì ghi camera dùng lại vòng mặc định', () => {

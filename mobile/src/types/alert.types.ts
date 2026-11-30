@@ -140,3 +140,13 @@ export interface AlertEvidence {
   // Tối đa 10 cảnh báo trước cùng loại, cùng zone/nhà, đã có kết luận (EXPERT-FR-003)
   earlier_verdicts: Alert[]
 }
+
+// Tỷ lệ cảnh báo suy luận được xác nhận theo loại (GET /alerts/verdict-stats, EXPERT-FR-003): căn cứ chỉnh tham số phát hiện.
+// confirmedPct tính trên số đã kiểm chứng, null khi chưa kiểm chứng cảnh báo nào của loại đó
+export interface VerdictStat {
+  type: AlertType
+  confirmed: number
+  rejected: number
+  pending: number
+  confirmedPct: number | null
+}

@@ -143,6 +143,7 @@ export default function WorkOrdersScreen() {
         }
       >
         <ChoiceChips
+          isFullBleed
           options={[
             ...(isTechnician ? [{ id: 'mine' as const, label: t('Giao cho tôi') }] : []),
             ...(canDecide ? [{ id: 'awaiting' as const, label: t('Chờ duyệt') }] : []),

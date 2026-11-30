@@ -415,6 +415,8 @@ const RECOMMENDATION_INDICATOR_LABELS: Record<RecommendationIndicator, { label: 
   MISTING_INEFFECTIVE: { label: 'Số lần phun sương không hiệu quả', unit: 'lần' },
 }
 
+export const RECOMMENDATION_INDICATORS = Object.keys(RECOMMENDATION_INDICATOR_LABELS) as RecommendationIndicator[]
+
 export function getRecommendationIndicatorLabel(indicator: RecommendationIndicator): { label: string; unit: string } {
   const { label, unit } = RECOMMENDATION_INDICATOR_LABELS[indicator]
   return { label: t(label), unit: t(unit) }

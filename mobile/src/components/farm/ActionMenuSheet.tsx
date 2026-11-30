@@ -1,9 +1,10 @@
 import { Pressable, StyleSheet, View } from 'react-native'
-import { CaretRightIcon, type Icon } from 'phosphor-react-native'
+import { CaretRightIcon, LockIcon, type Icon } from 'phosphor-react-native'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { t } from '@/utils/i18n.utils'
 
 const ICON_TILE_SIZE = 40
 
@@ -13,6 +14,8 @@ export interface MenuAction {
   // Dòng phụ giải thích thao tác sẽ làm gì
   caption?: string
   onPress: () => void
+  // Thao tác chưa có route backend: dòng xám không bấm được, kèm nhãn "Sắp có" (Report 4 §5.4, ComingSoonAction)
+  isComingSoon?: boolean
 }
 
 interface ActionMenuSheetProps {
@@ -39,18 +42,24 @@ export function ActionMenuSheet({ visible, title, actions, onClose }: ActionMenu
                 styles.row,
                 index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider },
               ]}
-              onPress={() => {
-                onClose()
-                action.onPress()
-              }}
+              onPress={
+                action.isComingSoon
+                  ? undefined
+                  : () => {
+                      onClose()
+                      action.onPress()
+                    }
+              }
+              disabled={action.isComingSoon}
               accessibilityRole="button"
-              accessibilityLabel={action.caption ? `${action.label}, ${action.caption}` : action.label}
+              accessibilityState={{ disabled: Boolean(action.isComingSoon) }}
+              accessibilityLabel={[action.label, action.caption, action.isComingSoon ? t('Sắp có') : null].filter(Boolean).join(', ')}
             >
               <View style={[styles.iconTile, { backgroundColor: palette.surfaceStrong }]}>
-                <ActionIcon size={20} color={palette.text} />
+                <ActionIcon size={20} color={action.isComingSoon ? palette.textSecondary : palette.text} />
               </View>
               <View style={styles.texts}>
-                <Text variant="body" weight="semiBold">
+                <Text variant="body" weight="semiBold" color={action.isComingSoon ? palette.textSecondary : palette.text}>
                   {action.label}
                 </Text>
                 {action.caption && (
@@ -59,7 +68,16 @@ export function ActionMenuSheet({ visible, title, actions, onClose }: ActionMenu
                   </Text>
                 )}
               </View>
-              <CaretRightIcon size={16} color={palette.textSecondary} weight="bold" />
+              {action.isComingSoon ? (
+                <View style={styles.comingSoon}>
+                  <LockIcon size={14} color={palette.textSecondary} />
+                  <Text variant="small" weight="semiBold" color={palette.textSecondary}>
+                    {t('Sắp có')}
+                  </Text>
+                </View>
+              ) : (
+                <CaretRightIcon size={16} color={palette.textSecondary} weight="bold" />
+              )}
             </Pressable>
           )
         })}
@@ -78,4 +96,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
+  comingSoon: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
 })

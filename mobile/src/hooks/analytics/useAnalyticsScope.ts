@@ -12,7 +12,7 @@ import type { BirdPeriod } from '@/utils/analytics.utils'
 import { canPerform } from '@/utils/permission.utils'
 import type { SensorMetric } from '@/utils/threshold.utils'
 
-const TABS: readonly AnalyticsTab[] = ['birds', 'env', 'control', 'harvest', 'reports']
+const TABS: readonly AnalyticsTab[] = ['verdicts', 'birds', 'env', 'control', 'harvest', 'reports']
 const METRICS: readonly SensorMetric[] = ['temperature', 'humidity', 'light', 'nh3', 'co2', 'sound']
 // 1 giờ, 6 giờ chỉ có ở tab Môi trường (đặc tả §3.1)
 const SHORT_RANGES: readonly AnalyticsRange[] = ['1h', '6h']
@@ -31,6 +31,8 @@ export interface AnalyticsParams {
 export function useAnalyticsScope() {
   const user = useAuthStore(state => state.user)
   const canViewReports = canPerform(user, 'viewHealthReports')
+  // Tab Kiểm chứng (tỷ lệ cảnh báo đúng theo loại) là tab đầu của chuyên gia
+  const isExpert = canPerform(user, 'viewExpertQueue')
   const params = useLocalSearchParams<AnalyticsParams & Record<string, string>>()
   const { userId, prefs } = useFarmPrefs()
   const setAnalyticsPrefs = useFarmPrefsStore(state => state.setAnalyticsPrefs)
@@ -68,9 +70,11 @@ export function useAnalyticsScope() {
   const focusZone = zones.find(zone => zone._id === selectedZoneId) ?? zones[0] ?? null
 
   const remembered = prefs.analytics ?? {}
-  const requestedTab: AnalyticsTab = TABS.find(item => item === params.tab) ?? remembered.tab ?? 'birds'
-  // Tab Báo cáo chỉ cho role backend cho xem báo cáo sức khỏe; role khác về tab Đàn chim
-  const tab: AnalyticsTab = requestedTab === 'reports' && !canViewReports ? 'birds' : requestedTab
+  const defaultTab: AnalyticsTab = isExpert ? 'verdicts' : 'birds'
+  const requestedTab: AnalyticsTab = TABS.find(item => item === params.tab) ?? remembered.tab ?? defaultTab
+  // Tab Báo cáo chỉ cho role backend cho xem báo cáo sức khỏe, tab Kiểm chứng chỉ cho chuyên gia; role khác về tab Đàn chim
+  const isHiddenTab = (requestedTab === 'reports' && !canViewReports) || (requestedTab === 'verdicts' && !isExpert)
+  const tab: AnalyticsTab = isHiddenTab ? 'birds' : requestedTab
   const metric: SensorMetric = METRICS.find(item => item === params.metric) ?? remembered.metric ?? 'temperature'
   const storedRange: AnalyticsRange = remembered.range ?? '7d'
   // Khoảng ngắn chỉ hợp lệ ở tab Môi trường; tab khác dùng 24 giờ

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { Alert, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -17,12 +17,10 @@ import {
   PhoneIcon,
   ShieldCheckIcon,
   ShieldIcon,
-  SlidersHorizontalIcon,
   TrashIcon,
   UsersThreeIcon,
 } from 'phosphor-react-native'
 import Constants from 'expo-constants'
-import { NotificationSettingsSheet } from '@/components/alert/NotificationSettingsSheet'
 import { LogoutButton } from '@/components/auth/LogoutButton'
 import { HomeSection } from '@/components/home/HomeSection'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
@@ -125,7 +123,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
   const user = useAuthStore(state => state.user)
   const { farm } = useCurrentFarm()
   const toast = useToastMessage()
-  const [isChannelSheetOpen, setChannelSheetOpen] = useState(false)
   const insets = useSafeAreaInsets()
   const scrollRef = useRef<ScrollViewInstance>(null)
   // Mở từ ảnh/tên ở đầu Trang chủ: mỗi lần bấm có một mốc mới, tab vẫn giữ chỗ cuộn cũ nên cuộn về đầu trang
@@ -260,16 +257,9 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
           <Card style={styles.listCard}>
             <ProfileRow
               icon={BellRingingIcon}
-              label={t('Kênh nhận cảnh báo')}
-              caption={t('Push, Telegram, giờ yên lặng')}
-              onPress={() => setChannelSheetOpen(true)}
-              hasDivider
-            />
-            <ProfileRow
-              icon={SlidersHorizontalIcon}
-              label={t('Kênh theo mức cảnh báo')}
-              caption={t('Push, Telegram cho từng mức Khẩn cấp, Cao, Trung bình, Thấp')}
-              onPress={() => router.push('/(tabs)/profile/notification-channels')}
+              label={t('Cài đặt thông báo')}
+              caption={t('Push, Telegram, giờ yên lặng, kênh theo mức cảnh báo')}
+              onPress={() => router.push('/notification-settings')}
               hasDivider
             />
             <PushDeviceRow onMessage={toast.show} />
@@ -343,7 +333,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
         <LogoutButton />
       </ScrollView>
 
-      <NotificationSettingsSheet visible={isChannelSheetOpen} onClose={() => setChannelSheetOpen(false)} />
       {toast.message && <Toast message={toast.message} bottomOffset={TAB_BAR_OVERLAP + Spacing.lg} />}
     </>
   )

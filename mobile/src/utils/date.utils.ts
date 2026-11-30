@@ -7,6 +7,11 @@ export function formatDateTime(isoDate: string): string {
   return format(parseISO(isoDate), 'dd/MM/yyyy HH:mm', { locale: vi })
 }
 
+// Giờ trước, ngày sau: "14:06 - 23/10/2026" (dòng của chuông)
+export function formatTimeThenDate(isoDate: string): string {
+  return format(parseISO(isoDate), 'HH:mm - dd/MM/yyyy', { locale: vi })
+}
+
 // Ngày dạng DD/MM/YYYY
 export function formatDate(isoDate: string): string {
   return format(parseISO(isoDate), 'dd/MM/yyyy', { locale: vi })

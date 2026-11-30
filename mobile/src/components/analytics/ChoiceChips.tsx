@@ -15,6 +15,8 @@ interface ChoiceChipsProps<T extends string> {
   placement?: 'screen' | 'card'
   // Mờ và không bấm được (chip tầng ở tab Đàn chim: đàn chim tính theo nhà)
   disabled?: boolean
+  // Hàng chip nằm trong vùng có lề ngang Spacing.lg: chạy tràn tới mép màn hình (chip không bị cắt ở lề), chip đầu vẫn thẳng lề
+  isFullBleed?: boolean
   accessibilityLabel: string
 }
 
@@ -26,13 +28,15 @@ export function ChoiceChips<T extends string>({
   onSelect,
   placement = 'screen',
   disabled = false,
+  isFullBleed = false,
   accessibilityLabel,
 }: ChoiceChipsProps<T>) {
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.row}
+      style={isFullBleed ? styles.fullBleed : undefined}
+      contentContainerStyle={[styles.row, isFullBleed && styles.fullBleedRow]}
       accessibilityLabel={accessibilityLabel}
     >
       {options.map(option => (
@@ -51,4 +55,6 @@ export function ChoiceChips<T extends string>({
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.sm },
+  fullBleed: { marginHorizontal: -Spacing.lg },
+  fullBleedRow: { paddingHorizontal: Spacing.lg },
 })
