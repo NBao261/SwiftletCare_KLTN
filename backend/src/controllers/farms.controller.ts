@@ -4,6 +4,7 @@ import * as coefficientProposalService from '@/services/coefficientProposal.serv
 import * as countingScheduleService from '@/services/countingSchedule.service'
 import * as farmOverviewService from '@/services/farmOverview.service'
 import * as houseComparisonService from '@/services/houseComparison.service'
+import * as housePinService from '@/services/housePin.service'
 import type { ComparisonSortKey } from '@/services/houseComparison.service'
 import { asyncHandler } from '@/utils/asyncHandler.util'
 import { parsePeriodParam } from '@/utils/period.util'
@@ -132,6 +133,18 @@ export const setRoster = asyncHandler(async (req: Request, res: Response) => {
 export const unassignTechnician = asyncHandler(async (req: Request, res: Response) => {
   const house = await farmService.unassignTechnician(req.params.houseId, req.user, req.params.userId)
   res.json({ success: true, data: house })
+})
+
+export const listPinnedHouses = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await housePinService.listPinnedHouseIds(req.user) })
+})
+
+export const pinHouse = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await housePinService.pinHouse(req.params.houseId, req.user) })
+})
+
+export const unpinHouse = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await housePinService.unpinHouse(req.params.houseId, req.user) })
 })
 
 export const listZones = asyncHandler(async (req: Request, res: Response) => {

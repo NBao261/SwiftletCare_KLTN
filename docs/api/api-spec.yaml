@@ -1963,6 +1963,66 @@ paths:
               },
           }
 
+  /farms/houses/pinned:
+    get:
+      tags: [Farms]
+      summary: Nhà yến người gọi đã ghim (★) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN
+      description: |
+        Danh sách lưu theo tài khoản, dùng chung cho web và mobile: client đưa các nhà này lên đầu danh sách,
+        phần còn lại giữ thứ tự cũ. Chỉ trả nhà còn tồn tại và người gọi còn quyền (Farm Technician: nhà được giao);
+        nhà bị xoá hoặc mất quyền tự biến khỏi danh sách. Thứ tự là thứ tự ghim. Administrator → 403.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { $ref: "#/components/schemas/PinnedHouses" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /farms/houses/{houseId}/pin:
+    parameters: [{ $ref: "#/components/parameters/HouseId" }]
+    put:
+      tags: [Farms]
+      summary: Ghim 1 nhà yến — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN
+      description: |
+        Người gọi phải có quyền trên nhà (Farm Technician: chỉ nhà được giao) → nếu không 403. Ghim lại nhà đã ghim
+        không lỗi và không trùng. Trả danh sách mới như `GET /farms/houses/pinned`.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { $ref: "#/components/schemas/PinnedHouses" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }   # houseId không phải ObjectId
+    delete:
+      tags: [Farms]
+      summary: Bỏ ghim 1 nhà yến — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN
+      description: |
+        Không kiểm tra quyền trên nhà, để người đã mất quyền vẫn bỏ được ghim cũ của mình. Bỏ ghim nhà chưa ghim
+        không lỗi. Trả danh sách mới như `GET /farms/houses/pinned`.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { $ref: "#/components/schemas/PinnedHouses" }
+        "403": { $ref: "#/components/responses/Forbidden" }   # Administrator
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /farms/houses/{houseId}:
     parameters: [{ $ref: "#/components/parameters/HouseId" }]
     put:
@@ -7497,6 +7557,12 @@ components:
         expires_at: { type: string, format: date-time }
         responded_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
+
+    PinnedHouses:
+      type: object
+      description: "Nhà yến người gọi đã ghim, theo thứ tự ghim; chỉ nhà còn tồn tại và còn quyền"
+      properties:
+        house_ids: { type: array, items: { type: string } }
 
     House:
       type: object

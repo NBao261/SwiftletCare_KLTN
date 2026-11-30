@@ -2715,6 +2715,12 @@ ensureCollection("users", {
         }
       }
     },
+    "pinned_house_ids": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "objectId"
+      }
+    },
     "_id": {
       "bsonType": ["objectId", "null"]
     },
