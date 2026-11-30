@@ -140,3 +140,11 @@ export function localizeAlertTitle(alert: { title: string; type: string }, lang:
   if (lang === 'vi' || !viLabel || !label || !alert.title.startsWith(`${viLabel} tại `)) return alert.title
   return `${label} at ${alert.title.slice(viLabel.length + ' tại '.length)}`
 }
+
+// Phiếu sửa chữa backend đặt tên "Sửa chữa: {tiêu đề cảnh báo}" hoặc "Sửa chữa: {mục kiểm tra}": sang EN đổi phần cố định
+export function localizeWorkOrderTitle(workOrder: { title: string; alert_type?: string | null }, lang: Lang): string {
+  const prefix = 'Sửa chữa: '
+  if (lang === 'vi' || !workOrder.title.startsWith(prefix)) return workOrder.title
+  const rest = workOrder.title.slice(prefix.length)
+  return `Repair: ${workOrder.alert_type ? localizeAlertTitle({ title: rest, type: workOrder.alert_type }, lang) : rest}`
+}
