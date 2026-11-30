@@ -17,7 +17,7 @@ export default function ChangePasswordScreen() {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
 
-  if (!canPerform(user, 'viewOwnerProfile')) return <Redirect href="/(tabs)/profile" />
+  if (!canPerform(user, 'changePassword')) return <Redirect href="/(tabs)/profile" />
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
