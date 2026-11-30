@@ -21,6 +21,7 @@ import { useHealthDays } from '@/hooks/health/useHealthDays'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useAuthStore } from '@/stores/authStore'
 import { getVietnamDate } from '@/utils/date.utils'
 import { getPendingRatingRange, shiftDate } from '@/utils/healthDay.utils'
@@ -45,13 +46,14 @@ export default function HealthDaysScreen() {
   const allHouses = useAllHouses()
   const pendingDays = usePendingHealthDays()
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const { lastHouseId, rememberHouse } = useRememberFarmChoice()
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   const [filter, setFilter] = useState<DayFilter>('7')
   const [isRefreshing, setRefreshing] = useState(false)
   const user = useAuthStore(state => state.user)
-  // Nhà: chọn trên màn → tham số route → nhà đầu tiên còn ngày chờ chấm → nhà đầu tiên
+  // Nhà: chọn trên màn → tham số route → nhà chọn lần cuối → nhà đầu tiên còn ngày chờ chấm → nhà đầu tiên
   const house =
-    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId)) ??
+    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId ?? lastHouseId)) ??
     allHouses.houses.find(item => pendingDays.data.some(day => day.house_id === item._id)) ??
     allHouses.houses[0] ??
     null
@@ -131,6 +133,7 @@ export default function HealthDaysScreen() {
     return (
       <>
         <ChoiceChips
+          isFullBleed
           options={[
             { id: 'pending', label: t('Cần đánh giá') },
             { id: '7', label: t('7 ngày') },
@@ -198,6 +201,8 @@ export default function HealthDaysScreen() {
         onSelect={id => {
           setPickedHouseId(id)
           setHouseSheetOpen(false)
+          const picked = allHouses.houses.find(item => item._id === id)
+          if (picked) rememberHouse(picked)
         }}
         onClose={() => setHouseSheetOpen(false)}
       />

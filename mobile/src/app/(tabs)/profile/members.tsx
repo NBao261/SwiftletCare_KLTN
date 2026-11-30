@@ -2,8 +2,7 @@ import { useState } from 'react'
 import { Alert, ScrollView, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { CrownIcon, EnvelopeSimpleIcon, UserIcon, UserMinusIcon, UsersIcon } from 'phosphor-react-native'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
+import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { HomeSection } from '@/components/home/HomeSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
@@ -20,6 +19,7 @@ import { Radius, Spacing } from '@/constants/theme'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useFarmDetail } from '@/hooks/farm/useFarmDetail'
+import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useRemoveFarmMember } from '@/hooks/farm/useRemoveFarmMember'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePendingInvitations } from '@/hooks/profile/usePendingInvitations'
@@ -49,6 +49,8 @@ export default function MembersScreen() {
   const { farmId: requestedFarmId } = useLocalSearchParams<{ farmId?: string }>()
   const returnBack = useReturnBack()
   const [selectedFarmId, setSelectedFarmId] = useState<string | null>(null)
+  // Farm chọn ở đây thành farm mở mặc định lần sau
+  const { rememberFarm } = useRememberFarmChoice()
   const linkedFarmId = current.farms.some(item => item._id === requestedFarmId) ? requestedFarmId : undefined
   const farmId = selectedFarmId ?? linkedFarmId ?? current.farm?._id ?? ''
   const detailQuery = useFarmDetail(farmId)
@@ -56,7 +58,6 @@ export default function MembersScreen() {
   const toast = useToastMessage()
   // Số ngày còn lại của lời mời: cập nhật mỗi giờ là đủ
   const now = useNow(HOUR_MS)
-  const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
   const [isInviteOpen, setInviteOpen] = useState(false)
   // Mỗi lần mở sheet mời là một sheet mới, không giữ email cũ
   const [inviteSheetKey, setInviteSheetKey] = useState(0)
@@ -183,11 +184,23 @@ export default function MembersScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + TAB_BAR_OVERLAP }]}
       >
-        <HeaderPicker
-          title={farm?.name ?? '_'}
-          onPress={current.hasMultipleFarms ? () => setFarmSheetOpen(true) : undefined}
-          accessibilityLabel={t('Chọn farm, đang xem {farm}', { farm: farm?.name ?? '' })}
-        />
+        {/* Thuộc từ 2 farm: hàng chip tên farm (cùng kiểu tab Trang trại), chạm chip đổi farm ngay; 1 farm thì chỉ ghi tên farm */}
+        {current.hasMultipleFarms ? (
+          <ChoiceChips
+            isFullBleed
+            options={current.farms.map(item => ({ id: item._id, label: item.name }))}
+            selectedId={farmId || null}
+            onSelect={id => {
+              setSelectedFarmId(id)
+              rememberFarm(id)
+            }}
+            accessibilityLabel={t('Chọn farm, đang xem {farm}', { farm: farm?.name ?? '' })}
+          />
+        ) : (
+          <Text variant="heading" numberOfLines={1} accessibilityRole="header">
+            {farm?.name ?? '_'}
+          </Text>
+        )}
 
         {/* Farm chưa có chuyên gia thì chủ trại tự quyết thay (BR-22); gợi ý mời chuyên gia */}
         {farm && !hasExpert && (
@@ -234,17 +247,6 @@ export default function MembersScreen() {
         )}
       </ScrollView>
 
-      <OptionSheet
-        visible={isFarmSheetOpen}
-        title={t('Chọn farm')}
-        options={current.farms.map(item => ({ id: item._id, label: item.name, caption: item.address }))}
-        selectedId={farmId}
-        onSelect={id => {
-          setSelectedFarmId(id)
-          setFarmSheetOpen(false)
-        }}
-        onClose={() => setFarmSheetOpen(false)}
-      />
       {farm && (
         <InviteMemberSheet
           key={inviteSheetKey}
