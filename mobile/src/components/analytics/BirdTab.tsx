@@ -4,7 +4,8 @@ import { getISOWeek, parseISO } from 'date-fns'
 import { Card } from '@/components/ui/card'
 import { BucketSheet } from '@/components/analytics/BucketSheet'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
-import { CorrelationCard } from '@/components/analytics/CorrelationCard'
+import { RangePickerButton } from '@/components/analytics/RangePickerButton'
+import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { BirdBarChart } from '@/components/charts/BirdBarChart'
 import { CHART_HEIGHT, ChartFrame } from '@/components/charts/ChartFrame'
 import { Text } from '@/components/ui/text'
@@ -36,8 +37,8 @@ function formatPeriodLabel(row: BirdPeriodRow, period: BirdPeriod): string {
   return t('T{week}', { week: getISOWeek(parseISO(row.startDate)) })
 }
 
-// Tab Đàn chim (theo nhà, đặc tả §4): ra/về theo ngày, tuần, tháng kèm tỉ lệ về tổ; chạm một ngày mở số đếm 5 phút;
-// tương quan môi trường – tỉ lệ về tổ theo từng tầng
+// Mục "Đàn chim" của nhóm Môi trường (theo nhà, đặc tả §4): ra/về theo ngày, tuần, tháng kèm tỉ lệ về tổ; chạm một ngày
+// mở số đếm 5 phút. Tương quan môi trường – tỉ lệ về tổ là mục riêng ("Tương quan")
 export function BirdTab({ scope, today }: BirdTabProps) {
   const palette = usePalette()
   const houseId = scope.house?._id ?? ''
@@ -58,7 +59,12 @@ export function BirdTab({ scope, today }: BirdTabProps) {
 
   return (
     <View style={styles.tab}>
-      <Card>
+      <Card style={styles.card}>
+        <SectionHeader
+          title={t('Chim ra / về')}
+          subtitle={t('Số chim ra, về mỗi kỳ và tỉ lệ về tổ của cả nhà')}
+          action={<RangePickerButton scope={scope} />}
+        />
         <ChoiceChips
           options={periodOptions}
           selectedId={scope.birdPeriod}
@@ -67,7 +73,6 @@ export function BirdTab({ scope, today }: BirdTabProps) {
           accessibilityLabel={t('Gộp theo')}
         />
         <ChartFrame
-          title={t('Ra / Về')}
           summary={t('Đàn chim {count} kỳ, tỉ lệ về tổ trung bình {rate}', {
             count: rows.length,
             rate: average === null ? '_' : formatPercentValue(average),
@@ -108,8 +113,6 @@ export function BirdTab({ scope, today }: BirdTabProps) {
         )}
       </Card>
 
-      {scope.zones.length > 0 && <CorrelationCard zones={scope.zones} days={days} />}
-
       <BucketSheet
         houseId={houseId}
         date={bucketDate}
@@ -123,4 +126,5 @@ export function BirdTab({ scope, today }: BirdTabProps) {
 
 const styles = StyleSheet.create({
   tab: { gap: Spacing.md },
+  card: { gap: Spacing.md },
 })

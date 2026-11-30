@@ -47,7 +47,8 @@ export function HarvestTab({ scope, today }: HarvestTabProps) {
   const [year, setYear] = useState(currentYear)
   const harvestsQuery = useFarmHarvests(scope.farm?._id ?? '')
   const batches = harvestsQuery.data?.data ?? []
-  const zoneIds = scope.selectedZoneId ? [scope.selectedZoneId] : scope.zones.map(zone => zone._id)
+  // Sản lượng tính cho cả nhà: lần thu gắn vào Zone cũ nhất của nhà (như web), xem theo một Zone sẽ thiếu số
+  const zoneIds = scope.zones.map(zone => zone._id)
   const years = harvestYears(batches, zoneIds, currentYear)
   const selectedYear = years.includes(year) ? year : years[0]
   const yearIndex = years.indexOf(selectedYear)
@@ -57,9 +58,7 @@ export function HarvestTab({ scope, today }: HarvestTabProps) {
   const totalKilograms = sumOf(NEST_TYPES.flatMap(type => totals.kilogramsByType[type]))
   const totalNests = sumOf(NEST_TYPES.flatMap(type => totals.nestsByType[type]))
   const totalRuns = sumOf(totals.runs)
-  const scopeName = scope.selectedZoneId
-    ? (scope.zones.find(zone => zone._id === scope.selectedZoneId)?.name ?? '_')
-    : (scope.house?.name ?? '_')
+  const scopeName = scope.house?.name ?? '_'
   const kilogramsText = `${formatDecimal(totalKilograms, KILOGRAM_DIGITS)} kg`
 
   return (

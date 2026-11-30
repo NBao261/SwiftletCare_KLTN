@@ -1,3 +1,4 @@
+import type { SiteCause } from './alert.types'
 import type { Role } from './auth.types'
 
 // Thành viên farm: FARM_OWNER = đồng sở hữu, DOMAIN_EXPERT = chuyên gia, FARM_TECHNICIAN = kỹ thuật viên nhà yến (G-20);
@@ -101,9 +102,18 @@ export interface Zone {
   name: string
   floor: number
   thresholds: Thresholds
+  // Lịch sử đổi ngưỡng (api-spec Zone.threshold_history): lần mới nhất cho biết ai đặt ngưỡng đang áp
+  threshold_history?: ZoneThresholdHistoryEntry[]
   fuzzy_tuning?: FuzzyTuning
   fuzzy_tuning_history?: FuzzyTuningHistoryEntry[]
   detection_tuning?: DetectionTuning
+}
+
+export interface ZoneThresholdHistoryEntry {
+  changed_by?: string
+  changed_at?: string
+  source?: 'MANUAL' | 'RESET_TO_DEFAULT'
+  changed_by_role?: Role
 }
 
 // Body tạo farm (POST /farms): cả 3 trường bắt buộc
@@ -255,4 +265,62 @@ export interface FarmOverview {
   farm_id: string
   date: string
   houses: HouseOverview[]
+}
+
+// Chỉ số sắp xếp được của so sánh nhà (ANALYTICS-FR-016, api-spec `sort`)
+export type ComparisonSortKey =
+  | 'name' | 'time_in_range_pct' | 'good_days_pct' | 'return_rate_avg' | 'flock_trend_pct'
+  | 'alerts_raised' | 'alerts_open' | 'mttr_min' | 'energy_kwh' | 'last_cycle_yield_g'
+
+export type SortOrder = 'asc' | 'desc'
+
+// Một nhà trong so sánh: không có điểm tổng hay xếp hạng; null là chưa có số
+export interface HouseComparisonRow {
+  house_id: string
+  name: string
+  time_in_range_pct: number | null
+  good_days_pct: number | null
+  return_rate_avg: number | null
+  flock_trend_pct: number | null
+  alerts_raised: number
+  alerts_open: number
+  mttr_min: number | null
+  energy_kwh: number | null
+  energy: { misting_kwh: number | null; ventilation_kwh: number | null }
+  last_cycle_yield_g: number | null
+  // Số lần mỗi nguyên nhân tìm thấy tại chỗ trong kỳ (ALERT-FR-018, BR-44); chỉ có nguyên nhân đã gặp, không dùng để sắp
+  site_causes?: Partial<Record<SiteCause, number>>
+  simulated: boolean
+}
+
+// GET /farms/{id}/comparison — Farm Owner và Domain Expert
+export interface HouseComparison {
+  farm_id: string
+  from: string
+  to: string
+  days: number
+  sort: ComparisonSortKey
+  order: SortOrder
+  rows: HouseComparisonRow[]
+}
+
+export type WeatherCondition = 'CLEAR' | 'PARTLY_CLOUDY' | 'CLOUDY' | 'FOG' | 'DRIZZLE' | 'RAIN' | 'THUNDERSTORM' | 'OTHER'
+
+// Trời hiện tại ở toạ độ farm, lấy từ Open-Meteo
+export interface CurrentWeather {
+  observed_at: string
+  condition: WeatherCondition
+  is_raining: boolean
+  is_day: boolean
+  temperature_c: number | null
+  humidity_pct: number | null
+  precipitation_mm: number | null
+  cloud_cover_pct: number | null
+}
+
+// GET /farms/houses/{houseId}/weather/current — weather null khi farm chưa có toạ độ hoặc chưa lấy được, không bao giờ là số 0
+export interface CurrentWeatherResult {
+  house_id: string
+  weather: CurrentWeather | null
+  reason?: 'NO_COORDINATES' | 'UNAVAILABLE'
 }

@@ -1,9 +1,11 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { preferenceStateStorage } from '@/services/storage/preferenceStorage'
-import type { AlertType, AnalyticsRange } from '@/types'
+import type { AlertType, AnalyticsRange, ComparisonSortKey, SortOrder } from '@/types'
 import type { VerdictFilter } from '@/utils/alertList.utils'
 import type { BirdPeriod } from '@/utils/analytics.utils'
+import type { AnalyticsGroup, AnalyticsSection } from '@/utils/analyticsSection.utils'
+import type { ComparisonPeriod } from '@/utils/houseComparison.utils'
 import type { ReturnRateOrder } from '@/utils/returnRate.utils'
 import type { SeverityLevel } from '@/utils/severity.utils'
 import type { SensorMetric } from '@/utils/threshold.utils'
@@ -13,8 +15,8 @@ import type { SensorMetric } from '@/utils/threshold.utils'
 // nhất, nhà đã ghim…), cả Màn A, Màn B và hàm thường đều đọc chung, và phải còn sau khi tắt app
 export type CellularAutoplay = 'allow' | 'deny'
 
-// Tab nội bộ của màn Phân tích
-export type AnalyticsTab = 'verdicts' | 'birds' | 'env' | 'control' | 'harvest' | 'reports'
+// Mục đang mở ở màn Phân tích (mục con của một trong ba nhóm, utils/analyticsSection.utils)
+export type AnalyticsTab = AnalyticsSection
 
 // Bộ lọc tab Cảnh báo, nhớ khi tắt app (đặc tả Trang Cảnh báo §8). Phạm vi riêng của tab, không theo tab Farm:
 // farmId null là mọi farm, houseId null là mọi nhà của farm đang chọn, zoneId null là mọi tầng — chưa chọn gì là tất cả
@@ -33,8 +35,13 @@ export interface AnalyticsPrefs {
   tab: AnalyticsTab
   range: AnalyticsRange
   metric: SensorMetric
-  compareZones: boolean
+  // Mục xem lần trước của từng nhóm: chạm lại nhóm thì mở đúng mục đó
+  sectionByGroup: Partial<Record<AnalyticsGroup, AnalyticsSection>>
   birdPeriod: BirdPeriod
+  // Tab So sánh nhà: kỳ và cách sắp
+  comparisonPeriod: ComparisonPeriod
+  comparisonSort: ComparisonSortKey
+  comparisonOrder: SortOrder
 }
 
 export interface FarmPrefs {
@@ -48,7 +55,7 @@ export interface FarmPrefs {
   cellularAutoplay?: CellularAutoplay
   // Màn Phân tích; nhà dùng chung lastHouseIdByFarm với tab Farm
   analytics?: Partial<AnalyticsPrefs>
-  // Tầng đang xem ở Phân tích theo nhà; null là "Tất cả khu vực"
+  // Zone đang xem ở Phân tích theo nhà (null cũ là "Tất cả khu vực", nay đọc như chưa chọn)
   analyticsZoneIdByHouse?: Record<string, string | null>
   alerts?: Partial<AlertsPrefs>
   // Thanh tỷ lệ về tổ ở Trang chủ: thấy nhà thấp nhất hay cao nhất trước; chưa chọn thì thấp nhất trước

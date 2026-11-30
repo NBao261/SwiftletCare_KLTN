@@ -26,6 +26,8 @@ interface OptionSheetProps {
   footerAction?: { label: string; onPress: () => void; icon?: Icon }
   // Khối giữa tiêu đề và danh sách, ví dụ chip sắp xếp
   header?: ReactNode
+  // Khối dưới danh sách, ví dụ chip Zone của nhà đang chọn (bộ chọn phạm vi của Phân tích)
+  footer?: ReactNode
   // Danh sách cao cố định đúng số dòng này (dòng một hàng chữ), nhiều hơn thì cuộn: đổi chip ở header không làm sheet nhảy cao thấp
   visibleRows?: number
 }
@@ -40,6 +42,7 @@ export function OptionSheet({
   onClose,
   footerAction,
   header,
+  footer,
   visibleRows,
 }: OptionSheetProps) {
   const palette = usePalette()
@@ -101,6 +104,7 @@ export function OptionSheet({
           </Text>
         </Pressable>
       )}
+      {footer}
     </BottomSheet>
   )
 }

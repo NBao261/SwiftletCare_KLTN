@@ -151,13 +151,13 @@ mobile/
    │  │                          #   StatusBarGlass.tsx (kính mờ vùng giờ/pin khi cuộn)
    │  ├─ charts/                 # bọc react-native-gifted-charts, chỉ ở đây import thư viện: ChartFrame (cao 220, 4 trạng thái, chú thích, câu cho trình đọc màn hình) ·
    │  │                          #   MetricLineChart (đường theo thời gian, vạch ngưỡng, điểm ngoài ngưỡng cam, chạm giữ xem giá trị, nhiều chuỗi, nét đứt dự báo) ·
-   │  │                          #   BirdBarChart (cột đôi Ra/Về + đường tỉ lệ về tổ) · ControlChart (độ ẩm + vùng phun sương, quạt, mốc đổi hệ số) · HarvestStackedChart (sản lượng xếp chồng theo loại tổ, như web); không có chế độ phóng to xoay ngang (xem báo cáo, xuất file ở web)
+   │  │                          #   BirdBarChart (cột đôi Ra/Về + đường tỉ lệ về tổ) · ControlChart (độ ẩm + vùng phun sương, quạt, mốc đổi hệ số) · HarvestStackedChart (sản lượng xếp chồng theo loại tổ, như web) · EnergyBarChart (điện năng bơm, quạt xếp chồng theo tháng); không có chế độ phóng to xoay ngang (xem báo cáo, xuất file ở web)
    │  ├─ health/                 # trạng thái ngày (MF-06): HealthStatusBadge · HealthDayRow · HealthDayCard (thẻ ở Màn B) · HealthRatingForm (hướng dẫn BR-37, 3 mức, bỏ qua) · HealthDayDetail
    │  ├─ harvest/                # thu hoạch (SF-04): HarvestRunRow (một lần thu: ngày, loại yến, số tổ, kg, nhãn "Chờ xác nhận") ·
    │  │                          #   HarvestRunSheet (ghi / sửa một lần thu: ngày thu ‹ › không quá hôm nay, bảng 3 loại yến số tổ + gram — khung SettingsTable +
    │  │                          #   SettingsEditActions như form tạo mới của trang cài đặt; lưu lỗi một phần thì giữ loại đã lưu như web; Xoá lần thu có hỏi lại)
-   │  ├─ analytics/              # màn Phân tích: AnalyticsFilterBar (chip tầng, đầu màn) · AnalyticsRangeChips (chip thời gian, dưới hàng tab, dính khi cuộn) · ChoiceChips · KpiGrid/KpiTile · AnalyticsTabs (dính khi cuộn, cùng kiểu chip tầng) · StatRow ·
-   │  │                          #   BirdTab (BucketSheet, CorrelationCard) · EnvironmentTab · ControlTab (OverrideHistoryCard, SuggestionCard) · HarvestTab · ReportTab (HouseReportDetail, ReportMetrics theo Zone, CustomReportSheet)
+   │  ├─ analytics/              # màn Phân tích: AnalyticsTabs (ba nhóm kiểu segmented như web + mục con dạng chữ gạch chân, dính khi cuộn) · AnalyticsScopeSheet (Farm › Nhà › Zone) · AnalyticsSectionContent (chọn khối theo mục) · SectionHeader + RangePickerButton (nút "24 giờ ▾" ở góc tiêu đề thẻ) · StatStrip (dải số 2×2 như web) · ChoiceChips · KpiTile (Trang chủ chuyên gia) · StatRow ·
+   │  │                          #   Môi trường: CurrentWeatherStrip · EnvTrendCard (Theo thời gian, như thẻ web) · ForecastSection · ZoneCompareSection (+ ZoneCompareList) · CorrelationCard · BirdTab (BucketSheet) — Vận hành thiết bị: VerdictStatsTab · ReportsSection (WeeklyHealthCard như web + ReportTab gập: HouseReportDetail, ReportMetrics, CustomReportSheet) · ControlTab (Vận hành tự động: số tóm tắt, biểu đồ, mốc bảo trì, hệ số mờ, như web) · SuggestionCard · EnergyCard · OverrideHistoryCard — So sánh nhà: HouseComparisonTab (HouseComparisonCard) · HarvestTab
    │  ├─ alert/                  # tab Cảnh báo: SeveritySummary (dải mức = lọc nhanh) · SeverityLabel · AlertFilterChips (Tầng · Loại · Phán quyết) ·
    │  │                          #   AlertRow (vuốt trái để xác nhận) · AcknowledgeSheet (chip ghi chú nhanh) ·
    │  │                          #   AlertDetailContent · ExpertVerdictCard (kết luận của chuyên gia, đầu chi tiết) · AlertTimeline (lịch sử xử lý theo thời gian) ·
@@ -187,7 +187,7 @@ mobile/
    ├─ hooks/                     # một hook một file, chia theo nghiệp vụ
    │  ├─ auth/                   # useLogin · useLogout · useForgotPassword · useResetPassword · useChangePassword
    │  ├─ farm/                   # useFarms · useFarmDetail · useHouses · useAllHouses · useZonesOfHouses · useZoneDirectory · useHouseStatuses ·
-   │  │                          #   useFarmPrefs · useCurrentFarm · useOrderedHouses · useFarmHouseCards · useFarmSummary · useAutoOpenLastHouse · useHouseZones · useHouseDetail ·
+   │  │                          #   useFarmPrefs · useCurrentFarm · useOrderedHouses · useFarmHouseCards · useFarmSummary · useAutoOpenLastHouse · useHouseZones · useHouseDetail · useCurrentWeather (trời ngoài nhà lúc này) · useHouseComparison (So sánh nhà, kỳ 7/30/90 ngày) ·
    │  │                          #   useCreateFarm · useUpdateFarm · useDeleteFarm · useCreateHouse · useCreateZone · useUpdateThresholds · useResetThresholds ·
    │  │                          #   useUpdateFuzzyTuning · useUpdateDetectionTuning · useUpdateBirdCountTuning · useCurrentLocation (expo-location) ·
    │  │                          #   useSingleSectionEdit (trang cài đặt sửa từng mục, hỏi trước khi bỏ thay đổi chưa lưu)
@@ -203,7 +203,7 @@ mobile/
    │  │                          #   useAutoHideControls (thanh điều khiển trên video kiểu YouTube: chạm video hiện/ẩn, tự ẩn 3 giây khi đang phát) ·
    │  │                          #   useRegisterSensorNode · useRegisterCameraNode (đăng ký bằng mã trên nhãn; gcTime 0 để không giữ mã kích hoạt) · useSetupDeviceStatus (tiến trình setup: hỏi lại 5 giây tới khi thiết bị kết nối)
    │  ├─ analytics/              # useAnalyticsScope (nhà, tầng, khoảng, tab, chỉ số: tham số route → đã nhớ → mặc định) · useAnalyticsKpis ·
-   │  │                          #   useBirdDaily · useBirdBuckets · useCorrelations · useEnvSummaries · useForecast · useControlPerformances · useAutonomies ·
+   │  │                          #   useBirdDaily · useBirdBuckets · useCorrelations · useEnvSummaries · useForecast · useControlPerformances · useAutonomies · useEnvCompare (số trung bình các Zone) · useEnergy (điện năng ước tính 90 ngày) ·
    │  │                          #   useControlSuggestion · useZoneRelayOverrides · useHealthReports (theo nhà, theo loại kỳ) · useHouseHealthReport · useCreateHealthReport · useUpdateConclusion
    │  ├─ harvest/                # useFarmHarvests (đợt thu của farm) · useSaveHarvestRun (tạo / sửa / xoá từng loại yến song song, trả kết quả từng loại) ·
    │  │                          #   useDeleteHarvestRun (xoá mọi đợt của một lần thu) · useConfirmHarvestRun (chủ trại xác nhận lô DRAFT) · useHarvestCycles
@@ -234,7 +234,7 @@ mobile/
    │                             #   birdCount · socket · navigation · notification · healthReport · harvest — index.ts gom lại
    └─ utils/                     # <chủ đề>.utils.ts: date · number · label · validation · apiError · name · permission (canPerform) ·
                                  #   threshold · device · returnRate · alert · severity · relay · healthDay · houseStatus · camera ·
-                                 #   pagination · harvest (sản lượng tháng của nhà, gộp theo tháng / quý / năm và loại tổ, chỉ lô đã xác nhận — BR-43, cách tính như web; gom lần thu, kiểm dòng loại yến, lập thao tác lưu, canEditHarvestRun) · houseOrder (nhà ghim lên đầu) · sort (farm, zone tạo trước đứng đầu theo _id, như web) · sensorTile · farm ·
+                                 #   pagination · harvest (sản lượng tháng của nhà, gộp theo tháng / quý / năm và loại tổ, chỉ lô đã xác nhận — BR-43, cách tính như web; gom lần thu, kiểm dòng loại yến, lập thao tác lưu, canEditHarvestRun) · houseOrder (nhà ghim lên đầu) · houseComparison (kỳ, cách sắp, định dạng số của So sánh nhà, như web) · weather (câu tình trạng trời như web) · sort (farm, zone tạo trước đứng đầu theo _id, như web) · sensorTile · farm ·
                                  #   alertList (sắp xếp, lọc, đếm theo mức, nhắc lại) · alertDetail (tự đóng, nội dung riêng theo loại) · qrCode (nhãn thiết bị, mã tầng) · settingsSection (khoá mục cài đặt, quyền sửa từng mục) · settingsValidation (khoảng hợp lệ của ngưỡng, hệ số, tham số phát hiện, toạ độ — lấy từ api-spec và backend)
 ```
 
@@ -289,10 +289,16 @@ Farm Owner — (tabs)
 │                (bằng chứng ±30 phút cho cảnh báo suy luận, Đi tới tầng, Điều khiển tay); nhắc lại sau 15 phút / 1 giờ (ALERT-FR-015)
 │                "Đã đóng" gồm đã hết (RESOLVED) và bị bác bỏ (DISMISSED, đổi lại "Đúng" được); chủ trại phán quyết khi farm chưa có
 │                chuyên gia, có thì "Nhắc chuyên gia" một lần (BR-22); bằng chứng đọc GET /alerts/{id}/evidence; bấm push mở trang chi tiết của cảnh báo đó
-├─ Phân tích   analytics   một màn: tiêu đề là tên nhà ▾ (thuộc từ 2 farm thì tên farm là dòng nhỏ phía trên, không ghép một dòng); chạm mở một sheet: chip farm ở đầu (thuộc từ 2 farm), nhà của farm đó bên dưới, nhà ghim lên đầu; đổi nhà là đổi luôn farm của tab Trang trại; nút "Báo cáo" ở góc phải thanh trên (nền Ink khi đang xem báo cáo, chạm một tab để quay về), chip tầng ("Tất cả tầng"); 4 ô KPI (tỉ lệ về tổ, trong ngưỡng, tự động,
-│                          cảnh báo); tab nội bộ Đàn chim · Môi trường · Điều khiển · Sản lượng, ngay dưới là chip khoảng thời gian (cùng dính khi cuộn, ẩn ở Sản lượng, Báo cáo); nhớ lựa chọn khi tắt app;
-│                          cùng giao diện các màn khác: nền Paper, card trắng, chip kiểu tab tầng, header chọn nhà ▾
-│                          tab Báo cáo theo nhà: chip Ngày · Tuần · Tháng · Theo yêu cầu, mở rộng tại chỗ (trạng thái các ngày — ngày chưa chấm bị che, đàn chim,
+├─ Phân tích   analytics   một màn như trang Phân tích của web: tiêu đề là tên nhà ▾, dòng nhỏ phía trên là farm (thuộc từ 2 farm) · Zone; chạm mở sheet phạm vi Farm › Nhà › Zone
+│                          (chip farm, danh sách nhà — nhà ghim lên đầu, chip Zone; đổi nhà là đổi luôn farm của tab Trang trại); luôn xem một Zone như web, không còn "Tất cả tầng" và 4 ô KPI
+│                          chỉ hai tầng lọc (cùng dính khi cuộn): ba nhóm kiểu segmented (khung xám, nhóm chọn nền trắng) Môi trường · Vận hành thiết bị · So sánh nhà, dưới là mục con dạng chữ gạch chân; mỗi lần chỉ hiện một mục:
+│                          Môi trường (dải trời ngoài nhà Open-Meteo ở đầu nhóm) › Theo thời gian (như thẻ web: chip khí NH3, CO2 gần nhất, dải 2×2 trong nhà / ngoài trời, biểu đồ nhiệt độ và độ ẩm có ngưỡng và nét đứt ngoài trời) · Dự báo · So sánh Zone (đường chồng + bảng số trung bình, GET /analytics/env/compare) · Tương quan · Đàn chim
+│                          Vận hành thiết bị › (Kiểm chứng — chuyên gia) · Báo cáo sức khoẻ (thẻ tuần như web, danh sách mọi báo cáo gập bên dưới) · Vận hành tự động (như thẻ web: 4 số, biểu đồ, mốc bảo trì, hệ số mờ + "Chỉnh hệ số mờ") · Gợi ý hệ số (chủ trại, chuyên gia) · Điện năng (GET /analytics/energy) · Điều khiển tay
+│                          So sánh nhà › So sánh nhà (chủ trại, chuyên gia: thanh trên chỉ còn tên trang trại ▾ — sheet chỉ chọn farm, không chọn nhà và Zone vì so mọi nhà của farm, như web khoá ô nhà; một nút "30 ngày · Tên nhà ↑ ▾" mở sheet chọn kỳ 7 · 30 · 90 ngày và chỉ số để sắp, mỗi nhà một thẻ dọc, chạm thẻ mở nhà đó ở Theo thời gian,
+│                          GET /farms/{id}/comparison) · Sản lượng (cả nhà); kỹ thuật viên không có So sánh nhà nên nhóm thứ ba tên là "Sản lượng"
+│                          khoảng thời gian là nút "24 giờ ▾" ở góc tiêu đề thẻ (như chip khoảng trong khung web), bộ khoảng riêng từng mục (1 giờ…30 ngày ở biểu đồ môi trường, 24 giờ…30 ngày ở vận hành, 7 / 30 ngày ở đàn chim, tương quan); nhớ mục của từng nhóm khi tắt app
+│                          cùng giao diện các màn khác: nền Paper, card trắng, chip kiểu tab tầng
+│                          mục Báo cáo sức khoẻ theo nhà: chip Ngày · Tuần · Tháng · Theo yêu cầu, mở rộng tại chỗ (trạng thái các ngày — ngày chưa chấm bị che, đàn chim,
 │                          thời tiết, các ngày, từng Zone, kết luận); "Tạo báo cáo" = theo yêu cầu tối đa 31 ngày; chỉ xem, PDF/CSV ở web
 │                          lối vào: ô cảm biến / dải chim ở Màn B, thẻ Báo cáo mới và tỉ lệ về tổ ở Trang chủ (tham số houseId, zoneId, tab, metric, reportId)
 │                          còn thiếu: phiên thiếu (VISION-FR-020), mốc cảnh báo tỉ lệ về tổ thấp theo ngày — "Sắp có"
@@ -317,9 +323,9 @@ Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút trò
 │                       không thêm camera, controller, tầng; không relay, không ghi thu hoạch
 ├─ Cảnh báo    alerts (mặc định lọc "Chờ phán quyết"): chi tiết đặt kết quả kiểm tại chỗ ngay dưới tiêu đề, bằng chứng ±30 phút, hai nút
 │                Bác bỏ (bắt buộc lý do) / Xác nhận đúng (tuỳ chọn "Cần thợ tới nhà" mở phiếu công việc, BR-39); không vuốt, không ⚙
-├─ Phân tích   analytics   tab đầu "Kiểm chứng" (VerdictStatsTab): mỗi loại cảnh báo suy luận số đúng / bác bỏ / chờ và tỷ lệ đúng
+├─ Phân tích   analytics   mục mở đầu "Kiểm chứng" (VerdictStatsTab): mỗi loại cảnh báo suy luận số đúng / bác bỏ / chờ và tỷ lệ đúng
 │                          (GET /alerts/verdict-stats, EXPERT-FR-003), nút mở thẳng tham số phát hiện (tiếng ồn) hoặc mức giảm tỷ lệ về tổ của nhà
-│                          đang xem (EXPERT-FR-008); các tab Đàn chim, Môi trường, Điều khiển ("Áp dụng gợi ý"), Sản lượng; nút Báo cáo ở thanh trên (viết kết luận)
+│                          đang xem (EXPERT-FR-008), là mục đầu của nhóm Vận hành thiết bị; các mục khác như chủ trại ("Áp dụng gợi ý" ở Hệ số mờ, viết kết luận ở Báo cáo sức khoẻ)
 └─ Tài khoản   profile     trang cơ bản: hồ sơ, Hoạt động chuyên gia (quyết định của chính mình), thông báo trong app (chuông, chỉ mục
                            Thông báo), đổi mật khẩu, ngôn ngữ, đăng xuất (không có push, Telegram, giờ yên lặng)
 ```

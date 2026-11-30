@@ -7,15 +7,23 @@ import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { orderHousesByFarm } from '@/utils/houseOrder.utils'
 import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore, type AnalyticsPrefs, type AnalyticsTab } from '@/stores/farmPrefsStore'
-import type { AnalyticsRange } from '@/types'
+import type { AnalyticsRange, ComparisonSortKey, SortOrder } from '@/types'
 import type { BirdPeriod } from '@/utils/analytics.utils'
+import {
+  fitRangeToSection,
+  getGroupEntrySection,
+  getSectionGroup,
+  getSectionRangeKind,
+  isAnalyticsSection,
+  isSectionVisible,
+  type AnalyticsGroup,
+  type SectionPermissions,
+} from '@/utils/analyticsSection.utils'
+import { COMPARISON_PERIODS, DEFAULT_COMPARISON_PERIOD, type ComparisonPeriod } from '@/utils/houseComparison.utils'
 import { canPerform } from '@/utils/permission.utils'
 import type { SensorMetric } from '@/utils/threshold.utils'
 
-const TABS: readonly AnalyticsTab[] = ['verdicts', 'birds', 'env', 'control', 'harvest', 'reports']
 const METRICS: readonly SensorMetric[] = ['temperature', 'humidity', 'light', 'nh3', 'co2', 'sound']
-// 1 giờ, 6 giờ chỉ có ở tab Môi trường (đặc tả §3.1)
-const SHORT_RANGES: readonly AnalyticsRange[] = ['1h', '6h']
 
 // Tham số route của màn Phân tích: mở thẳng từ màn Farm, Trang chủ, thông báo báo cáo
 export interface AnalyticsParams {
@@ -26,13 +34,18 @@ export interface AnalyticsParams {
   reportId?: string
 }
 
-// Phạm vi đang xem ở màn Phân tích, dùng chung mọi tab: nhà, tầng (null = tất cả), khoảng, tab, chỉ số.
-// Thứ tự lấy: tham số route → lựa chọn đã nhớ → mặc định. Đổi gì cũng nhớ lại và ghi vào route
+// Phạm vi đang xem ở màn Phân tích, dùng chung mọi mục: farm › nhà › Zone (như bộ lọc của web), nhóm và mục đang mở,
+// khoảng, chỉ số. Thứ tự lấy: tham số route → lựa chọn đã nhớ → mặc định. Đổi gì cũng nhớ lại và ghi vào route
 export function useAnalyticsScope() {
   const user = useAuthStore(state => state.user)
-  const canViewReports = canPerform(user, 'viewHealthReports')
-  // Tab Kiểm chứng (tỷ lệ cảnh báo đúng theo loại) là tab đầu của chuyên gia
-  const isExpert = canPerform(user, 'viewExpertQueue')
+  const permissions: SectionPermissions = {
+    // Kiểm chứng (tỷ lệ cảnh báo đúng theo loại) là mục mở đầu của chuyên gia
+    isExpert: canPerform(user, 'viewExpertQueue'),
+    canViewReports: canPerform(user, 'viewHealthReports'),
+    // So sánh nhà (GET /farms/{id}/comparison): chủ trại và chuyên gia, kỹ thuật viên bị 403
+    canCompareHouses: canPerform(user, 'viewFarmOverview'),
+    canViewSuggestion: canPerform(user, 'viewControlSuggestion'),
+  }
   const params = useLocalSearchParams<AnalyticsParams & Record<string, string>>()
   const { userId, prefs } = useFarmPrefs()
   const setAnalyticsPrefs = useFarmPrefsStore(state => state.setAnalyticsPrefs)
@@ -54,36 +67,65 @@ export function useAnalyticsScope() {
   const zonesQuery = useHouseZones(houseId)
   const zones = zonesQuery.data ?? []
 
-  // Tầng: tham số → đã nhớ ở Phân tích (null = tất cả) → tầng xem gần nhất ở tab Farm → tầng đầu
-  const rememberedZone = prefs.analyticsZoneIdByHouse?.[houseId]
-  const requestedZone = zones.find(zone => zone._id === params.zoneId)
-  let selectedZoneId: string | null
-  if (requestedZone) selectedZoneId = requestedZone._id
-  else if (rememberedZone === null && zones.length > 1) selectedZoneId = null
-  else
-    selectedZoneId =
-      zones.find(zone => zone._id === rememberedZone)?._id ??
-      zones.find(zone => zone._id === prefs.lastZoneIdByHouse[houseId])?._id ??
-      zones[0]?._id ??
-      null
-  // Tầng dùng cho khối chỉ một tầng (Điều khiển, Báo cáo) khi đang chọn "Tất cả khu vực"
-  const focusZone = zones.find(zone => zone._id === selectedZoneId) ?? zones[0] ?? null
+  // Zone: tham số → đã nhớ ở Phân tích → Zone xem gần nhất ở tab Farm → Zone đầu; luôn một Zone như web
+  const focusZone =
+    zones.find(zone => zone._id === params.zoneId) ??
+    zones.find(zone => zone._id === prefs.analyticsZoneIdByHouse?.[houseId]) ??
+    zones.find(zone => zone._id === prefs.lastZoneIdByHouse[houseId]) ??
+    zones[0] ??
+    null
 
   const remembered = prefs.analytics ?? {}
-  const defaultTab: AnalyticsTab = isExpert ? 'verdicts' : 'birds'
-  const requestedTab: AnalyticsTab = TABS.find(item => item === params.tab) ?? remembered.tab ?? defaultTab
-  // Tab Báo cáo chỉ cho role backend cho xem báo cáo sức khỏe, tab Kiểm chứng chỉ cho chuyên gia; role khác về tab Đàn chim
-  const isHiddenTab = (requestedTab === 'reports' && !canViewReports) || (requestedTab === 'verdicts' && !isExpert)
-  const tab: AnalyticsTab = isHiddenTab ? 'birds' : requestedTab
+  const defaultTab: AnalyticsTab = permissions.isExpert ? 'verdicts' : 'env'
+  const requestedTab = [params.tab, remembered.tab].find(isAnalyticsSection) ?? defaultTab
+  // Mục role này không được xem (Báo cáo, Kiểm chứng, So sánh nhà) thì về mục đầu của nhóm đó
+  const tab: AnalyticsTab = isSectionVisible(requestedTab, permissions)
+    ? requestedTab
+    : getGroupEntrySection(getSectionGroup(requestedTab), permissions, undefined)
+  const group: AnalyticsGroup = getSectionGroup(tab)
   const metric: SensorMetric = METRICS.find(item => item === params.metric) ?? remembered.metric ?? 'temperature'
   const storedRange: AnalyticsRange = remembered.range ?? '7d'
-  // Khoảng ngắn chỉ hợp lệ ở tab Môi trường; tab khác dùng 24 giờ
-  const range: AnalyticsRange = tab !== 'env' && SHORT_RANGES.includes(storedRange) ? '24h' : storedRange
-  const compareZones = selectedZoneId === null || (remembered.compareZones ?? false)
+  // Mỗi mục có bộ khoảng riêng; khoảng đã lưu không có trong mục thì dùng khoảng gần nhất của mục
+  const range: AnalyticsRange = fitRangeToSection(storedRange, getSectionRangeKind(tab))
   const birdPeriod: BirdPeriod = remembered.birdPeriod ?? 'day'
+  const comparisonPeriod: ComparisonPeriod =
+    COMPARISON_PERIODS.find(item => item === remembered.comparisonPeriod) ?? DEFAULT_COMPARISON_PERIOD
+  const comparisonSort: ComparisonSortKey = remembered.comparisonSort ?? 'name'
+  const comparisonOrder: SortOrder = remembered.comparisonOrder ?? 'asc'
 
   const remember = (change: Partial<AnalyticsPrefs>) => {
     if (userId) setAnalyticsPrefs(userId, change)
+  }
+
+  const houseChoices = orderHousesByFarm(farmQuery.farms, allHouses.houses, prefs.pinnedHouseIds)
+
+  // Đổi nhà ở đây (kể cả nhà của farm khác) thì tab Farm cũng mở farm và nhà này
+  const selectHouse = (nextHouseId: string) => {
+    const nextHouse = allHouses.houses.find(item => item._id === nextHouseId)
+    if (userId && nextHouse) {
+      setLastHouse(userId, nextHouse.farm_id, nextHouseId)
+      setCurrentFarm(userId, nextHouse.farm_id)
+    }
+    router.setParams({ houseId: nextHouseId, zoneId: '' })
+  }
+
+  // Đổi farm (So sánh nhà chỉ chọn farm, như web khoá ô nhà): mở nhà xem gần nhất của farm đó, không có thì nhà đầu
+  // (nhà ghim lên đầu); farm chưa có nhà thì chỉ đổi farm
+  const selectFarm = (nextFarmId: string) => {
+    const farmHouses = houseChoices.filter(choice => choice.house.farm_id === nextFarmId)
+    const nextHouse =
+      farmHouses.find(choice => choice.house._id === prefs.lastHouseIdByFarm[nextFarmId]) ?? farmHouses[0]
+    if (nextHouse) {
+      selectHouse(nextHouse.house._id)
+      return
+    }
+    if (userId) setCurrentFarm(userId, nextFarmId)
+    router.setParams({ houseId: '', zoneId: '' })
+  }
+
+  const selectTab = (nextTab: AnalyticsTab) => {
+    remember({ tab: nextTab, sectionByGroup: { ...remembered.sectionByGroup, [getSectionGroup(nextTab)]: nextTab } })
+    router.setParams({ tab: nextTab })
   }
 
   return {
@@ -91,45 +133,43 @@ export function useAnalyticsScope() {
     houses,
     house,
     zones,
-    selectedZoneId,
     focusZone,
+    permissions,
+    group,
     tab,
     metric,
     range,
-    storedRange,
-    compareZones,
     birdPeriod,
+    comparisonPeriod,
+    comparisonSort,
+    comparisonOrder,
     reportId: params.reportId,
-    // Bộ chọn nhà gắn với farm như tab Trang trại: nhà của mọi farm, farm tạo trước đứng đầu, nhà ghim lên đầu trong farm
-    houseChoices: orderHousesByFarm(farmQuery.farms, allHouses.houses, prefs.pinnedHouseIds),
+    // Nhà để chọn, gắn với farm như tab Trang trại: farm tạo trước đứng đầu, nhà ghim lên đầu trong farm
+    houseChoices,
     hasMultipleFarms: farmQuery.hasMultipleFarms,
     farms: farmQuery.farms,
     isLoading: farmQuery.isLoading || housesQuery.isLoading || zonesQuery.isLoading,
     isError: farmQuery.isError || housesQuery.isError || zonesQuery.isError,
-    // Đổi nhà ở đây (kể cả nhà của farm khác) thì tab Farm cũng mở farm và nhà này
-    selectHouse: (nextHouseId: string) => {
-      const nextHouse = allHouses.houses.find(item => item._id === nextHouseId)
-      if (userId && nextHouse) {
-        setLastHouse(userId, nextHouse.farm_id, nextHouseId)
-        setCurrentFarm(userId, nextHouse.farm_id)
-      }
-      router.setParams({ houseId: nextHouseId, zoneId: '' })
-    },
-    selectZone: (zoneId: string | null) => {
+    isZonesLoading: zonesQuery.isLoading,
+    selectHouse,
+    selectFarm,
+    selectZone: (zoneId: string) => {
       if (userId && houseId) setAnalyticsZone(userId, houseId, zoneId)
-      router.setParams({ zoneId: zoneId ?? '' })
+      router.setParams({ zoneId })
     },
-    selectTab: (nextTab: AnalyticsTab) => {
-      remember({ tab: nextTab })
-      router.setParams({ tab: nextTab })
-    },
+    selectTab,
+    // Chạm một nhóm: mở mục xem lần trước của nhóm đó
+    selectGroup: (nextGroup: AnalyticsGroup) =>
+      selectTab(getGroupEntrySection(nextGroup, permissions, remembered.sectionByGroup?.[nextGroup])),
     selectMetric: (nextMetric: SensorMetric) => {
       remember({ metric: nextMetric })
       router.setParams({ metric: nextMetric })
     },
     selectRange: (nextRange: AnalyticsRange) => remember({ range: nextRange }),
-    setCompareZones: (isOn: boolean) => remember({ compareZones: isOn }),
     selectBirdPeriod: (period: BirdPeriod) => remember({ birdPeriod: period }),
+    selectComparisonPeriod: (period: ComparisonPeriod) => remember({ comparisonPeriod: period }),
+    setComparisonSort: (sort: ComparisonSortKey, order: SortOrder) =>
+      remember({ comparisonSort: sort, comparisonOrder: order }),
   }
 }
 
