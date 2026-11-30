@@ -261,38 +261,61 @@ export async function purgeNotificationsOfPlace(place: DeletedPlace): Promise<nu
   const byFarm = farmId ? [{ farm_id: farmId }] : []
   const byHouse = houseIds.length ? [{ house_id: { $in: houseIds } }] : []
   const byZone = zoneIds.length ? [{ zone_id: { $in: zoneIds } }] : []
-  // Mỗi model chỉ lọc theo trường nó thật sự có
   type Filter = Record<string, unknown>
-  const ids = (parts: Filter[], run: (filter: Filter) => PromiseLike<unknown[]>): PromiseLike<unknown[]> =>
-    (parts.length ? run({ $or: parts }) : Promise.resolve([]))
 
-  const [alerts, workOrders, reports, days, reviews, proposals, cycles, sensors, cameras, profiles, rules] = await Promise.all([
-    ids([...byFarm, ...byHouse, ...byZone], filter => Alert.find(filter).distinct('_id')),
-    ids([...byFarm, ...byHouse, ...byZone], filter => WorkOrder.find(filter).distinct('_id')),
-    ids([...byFarm, ...byHouse, ...byZone], filter => HouseHealthReport.find(filter).distinct('_id')),
-    ids([...byFarm, ...byHouse], filter => HouseHealthDay.find(filter).distinct('_id')),
-    ids([...byFarm, ...byHouse, ...byZone], filter => ParameterReview.find(filter).distinct('_id')),
-    ids([...byFarm, ...byZone], filter => CoefficientProposal.find(filter).distinct('_id')),
-    ids([...byFarm, ...byHouse, ...byZone], filter => HarvestCycle.find(filter).distinct('_id')),
-    ids(byZone, filter => SensorNode.find(filter).distinct('_id')),
-    ids(byHouse, filter => CameraNode.find(filter).distinct('_id')),
-    ids(byFarm, filter => ConfigProfile.find(filter).distinct('_id')),
-    ids(byFarm, filter => RecommendationRule.find(filter).distinct('_id')),
+  // Chỉ xét những id mà thông báo thật sự trỏ tới (thông báo sống 90 ngày), không kéo hết lịch sử cảnh báo, phiếu…
+  // của cả trang trại vào một $in
+  const refsByKind = new Map<NotificationRefKind, Promise<unknown[]>>()
+  const refsOf = (kind: NotificationRefKind): Promise<unknown[]> => {
+    // exec(): một Query của Mongoose chỉ chạy được một lần, Promise thì chờ lại được
+    if (!refsByKind.has(kind)) refsByKind.set(kind, Notification.distinct('ref.id', { 'ref.kind': kind }).exec())
+    return refsByKind.get(kind)!
+  }
+  // Id được trỏ tới thuộc nơi đã xoá; mỗi model chỉ lọc theo trường nó thật sự có
+  const owned = async (kind: NotificationRefKind, parts: Filter[], run: (filter: Filter) => PromiseLike<unknown[]>) => {
+    if (parts.length === 0) return []
+    const referenced = await refsOf(kind)
+    return referenced.length ? run({ _id: { $in: referenced }, $or: parts }) : []
+  }
+
+  const owners = await Promise.all([
+    owned('alert', [...byFarm, ...byHouse, ...byZone], filter => Alert.find(filter).distinct('_id')),
+    owned('work_order', [...byFarm, ...byHouse, ...byZone], filter => WorkOrder.find(filter).distinct('_id')),
+    owned('health_report', [...byFarm, ...byHouse, ...byZone], filter => HouseHealthReport.find(filter).distinct('_id')),
+    owned('health_day', [...byFarm, ...byHouse], filter => HouseHealthDay.find(filter).distinct('_id')),
+    owned('parameter_review', [...byFarm, ...byHouse, ...byZone], filter => ParameterReview.find(filter).distinct('_id')),
+    owned('coefficient_proposal', [...byFarm, ...byZone], filter => CoefficientProposal.find(filter).distinct('_id')),
+    owned('harvest_cycle', [...byFarm, ...byHouse, ...byZone], filter => HarvestCycle.find(filter).distinct('_id')),
+    owned('device_action', byZone, filter => SensorNode.find(filter).distinct('_id')),
+    owned('device_action', byHouse, filter => CameraNode.find(filter).distinct('_id')),
+    owned('config_profile', byFarm, filter => ConfigProfile.find(filter).distinct('_id')),
+    owned('recommendation_rule', byFarm, filter => RecommendationRule.find(filter).distinct('_id')),
   ])
-  // Quyết định của chuyên gia trỏ tới dòng nhật ký: thuộc trang trại, hoặc nói về nhà, Zone, cảnh báo, mục duyệt ở đó
-  const decisionTargets = [...houseIds, ...zoneIds, ...alerts, ...reviews]
-  const decisions = await ids(
-    [...byFarm, ...(decisionTargets.length ? [{ target_id: { $in: decisionTargets } }] : [])],
-    filter => AuditLog.find(filter).distinct('_id'),
-  )
-  const refIds = [
-    ...alerts, ...workOrders, ...reports, ...days, ...reviews, ...proposals, ...cycles,
-    ...sensors, ...cameras, ...profiles, ...rules, ...decisions, ...houseIds, // weather_rules trỏ tới nhà
-  ]
+  const refIds = [...owners.flat(), ...houseIds, ...await ownedDecisions(place, await refsOf('expert_decision'))] // weather_rules trỏ tới nhà
+
   const conditions = [...(refIds.length ? [{ 'ref.id': { $in: refIds } }] : []), ...byFarm, ...byHouse, ...byZone]
   if (conditions.length === 0) return 0
   const { deletedCount } = await Notification.deleteMany({ $or: conditions })
   return deletedCount
+}
+
+// Quyết định của chuyên gia trỏ tới dòng nhật ký: thuộc trang trại, hoặc nói về nhà, Zone, hay cảnh báo, mục duyệt ở đó
+async function ownedDecisions(place: DeletedPlace, referenced: unknown[]): Promise<unknown[]> {
+  if (referenced.length === 0) return []
+  const { farmId, houseIds, zoneIds } = place
+  const audits = await AuditLog.find({ _id: { $in: referenced } }).select('farm_id target_id').lean()
+  const targetIds = audits.map(audit => audit.target_id).filter(Boolean)
+  const parts = [...(houseIds.length ? [{ house_id: { $in: houseIds } }] : []), ...(zoneIds.length ? [{ zone_id: { $in: zoneIds } }] : [])]
+  const [alertTargets, reviewTargets] = parts.length && targetIds.length
+    ? await Promise.all([
+      Alert.find({ _id: { $in: targetIds }, $or: parts }).distinct('_id'),
+      ParameterReview.find({ _id: { $in: targetIds }, $or: parts }).distinct('_id'),
+    ])
+    : [[], []]
+  const inPlace = new Set([...houseIds, ...zoneIds, ...alertTargets, ...reviewTargets].map(String))
+  return audits
+    .filter(audit => (farmId && String(audit.farm_id) === String(farmId)) || (audit.target_id && inPlace.has(String(audit.target_id))))
+    .map(audit => audit._id)
 }
 
 export async function listNotifications(user: CurrentUser, query: { page?: number; limit?: number; unread?: boolean }) {
