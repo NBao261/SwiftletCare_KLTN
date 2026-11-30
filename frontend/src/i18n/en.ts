@@ -563,6 +563,7 @@ const en: Record<string, string> = {
   '{{load}} đang bật nhưng dòng chỉ {{current}}': '{{load}} is on but draws only {{current}}',
   '{{load}} đang bật nhưng dòng chỉ {{current}}, bình thường {{normal}}': '{{load}} is on but draws only {{current}}, normally {{normal}}',
   'Bơm phun sương': 'Misting pump',
+  'Không lưu được ghim nhà yến': 'Could not save the pinned house',
   'Quạt': 'Fan',
   'Lý do khởi động lại: {{reason}}': 'Restart reason: {{reason}}',
   // Kho thiết bị
