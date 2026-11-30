@@ -3,9 +3,6 @@ import {
   BellIcon,
   ChartLineIcon,
   HouseIcon,
-  ShieldCheckIcon,
-  SlidersHorizontalIcon,
-  TrayIcon,
   UserCircleIcon,
   WarehouseIcon,
   type Icon,
@@ -21,37 +18,26 @@ export interface RoleTab {
   isFeatured?: boolean
 }
 
+// Năm tab dùng chung mọi role vào app; tab Cảnh báo là nút tròn nổi giữa thanh
+const FARM_SIDE_TABS: readonly RoleTab[] = [
+  { name: 'home', title: 'Trang chủ', icon: HouseIcon },
+  { name: 'farms', title: 'Trang trại', icon: WarehouseIcon },
+  { name: 'alerts', title: 'Cảnh báo', icon: BellIcon, isFeatured: true },
+  { name: 'analytics', title: 'Phân tích', icon: ChartLineIcon },
+  { name: 'profile', title: 'Tài khoản', icon: UserCircleIcon },
+]
+
 /**
  * Tab của từng role trên mobile — chỗ duy nhất cần sửa khi đổi menu.
  * Đổi menu: sửa title/icon, trỏ name sang route thật trong src/app/(tabs)/.
  * Role không có ở đây thì không được vào app: Administrator dùng console web (Report 4 §5.4).
  */
 export const ROLE_TABS: Partial<Record<Role, readonly RoleTab[]>> = {
-  FARM_OWNER: [
-    { name: 'home', title: 'Trang chủ', icon: HouseIcon },
-    { name: 'farms', title: 'Trang trại', icon: WarehouseIcon },
-    { name: 'alerts', title: 'Cảnh báo', icon: BellIcon, isFeatured: true },
-    { name: 'analytics', title: 'Phân tích', icon: ChartLineIcon },
-    { name: 'profile', title: 'Tài khoản', icon: UserCircleIcon },
-  ],
-  // Kỹ thuật viên nhà yến (G-20, Report 3 §2.4): cùng 5 tab và cùng màn với Farm Owner; backend chỉ trả các nhà được giao, nút
-  // thao tác theo canPerform (điều khiển tay có; xác nhận cảnh báo, tạo nhà, đăng ký thiết bị, sửa ngưỡng không). Tab Cảnh báo giữ
-  // theo Report 3 (ALERT-FR-009, 017); cảnh báo của nhà được giao mở từ G-20, định tuyến theo nhà hoàn thiện ở G-21
-  FARM_TECHNICIAN: [
-    { name: 'home', title: 'Trang chủ', icon: HouseIcon },
-    { name: 'farms', title: 'Trang trại', icon: WarehouseIcon },
-    { name: 'alerts', title: 'Cảnh báo', icon: BellIcon, isFeatured: true },
-    { name: 'analytics', title: 'Phân tích', icon: ChartLineIcon },
-    { name: 'profile', title: 'Tài khoản', icon: UserCircleIcon },
-  ],
-  // Tab nghiệp vụ Chuyên gia (Domain Expert) — 4 tab đều nhau, không dùng nút nổi: với 4 tab nút nổi
-  // rơi vào vị trí thứ 2 (lệch trái) và khối lime đứng yên lấn át chỉ báo tab đang chọn (user, 2026-11-14)
-  DOMAIN_EXPERT: [
-    { name: 'queue', title: 'Hàng đợi', icon: TrayIcon },
-    { name: 'verdicts', title: 'Thẩm định', icon: ShieldCheckIcon },
-    { name: 'tuning', title: 'Tham số', icon: SlidersHorizontalIcon },
-    { name: 'profile', title: 'Tài khoản', icon: UserCircleIcon },
-  ],
+  FARM_OWNER: FARM_SIDE_TABS,
+  // Kỹ thuật viên nhà yến (G-20, Report 3 §2.4) và Domain Expert: cùng 5 tab, cùng màn, cùng thanh tab với Farm Owner (một màn cho
+  // mọi role, MOBILE_GUIDE 2.1); backend chỉ trả nhà được giao cho kỹ thuật viên, nút thao tác theo canPerform
+  FARM_TECHNICIAN: FARM_SIDE_TABS,
+  DOMAIN_EXPERT: FARM_SIDE_TABS,
 }
 
 // Role được dùng app mobile

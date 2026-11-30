@@ -22,8 +22,8 @@ const LABEL_BOTTOM = -5
 // Icon thường — dùng chung cho mọi tab TRỪ nút nổi
 const TAB_ICON_SIZE = 24
 const ICON_LABEL_GAP = 4
-// Vòng tròn sáng sau icon tab đang chọn
-const ACTIVE_CIRCLE_SIZE = 36
+// Khung giữ chỗ quanh icon tab thường, để icon và chữ đứng đúng vị trí đã chốt
+const ICON_BOX_SIZE = 36
 
 // Nút tròn nổi
 const FEATURED_SIZE = 49
@@ -100,9 +100,6 @@ export function BottomTabBar({ state, emitter, navigateToTab, insets, tabs }: Bo
   const height = EDGE_TOP + BAR_HEIGHT + insets.bottom
   const itemWidth = width / state.routes.length
   const featuredIndex = state.routes.findIndex(route => findTab(tabs, route.name)?.isFeatured)
-  // Thanh tab có nút nổi (Farm Owner) giữ nguyên thiết kế đóng băng: tab active chỉ đổi icon đặc, không nền tròn.
-  // Thanh không nút nổi (Chuyên gia) cho nền lime chạy theo tab đang chọn làm chỉ báo active.
-  const hasFeatured = featuredIndex >= 0
   const edgePath = buildEdgePath(width, featuredIndex < 0 ? null : itemWidth * (featuredIndex + 0.5))
   const fillPath = `${edgePath} L ${width} ${height} L 0 ${height} Z`
 
@@ -151,13 +148,9 @@ export function BottomTabBar({ state, emitter, navigateToTab, insets, tabs }: Bo
                   <TabIcon size={FEATURED_ICON_SIZE} color={palette.onPrimary} weight="fill" />
                 </View>
               ) : (
-                // Tab thường đang chọn: nền tròn lime chạy theo tab active (chỉ thanh không nút nổi), icon đặc (user, 2026-11-14)
-                <View style={[styles.iconCircle, isFocused && !hasFeatured && { backgroundColor: palette.primary }]}>
-                  <TabIcon
-                    size={TAB_ICON_SIZE}
-                    color={isFocused && !hasFeatured ? palette.onPrimary : color}
-                    weight={isFocused ? 'fill' : 'regular'}
-                  />
+                // Một mẫu cho mọi role (user, 2026-11-27): tab đang chọn chỉ đổi icon đặc và chữ Ink, không nền tròn
+                <View style={styles.iconBox}>
+                  <TabIcon size={TAB_ICON_SIZE} color={color} weight={isFocused ? 'fill' : 'regular'} />
                 </View>
               )}
               <Text variant="label" color={color} numberOfLines={1} style={styles.label}>{translate(tab.title, language)}</Text>
@@ -192,5 +185,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   featuredCircle: { width: FEATURED_SIZE, height: FEATURED_SIZE, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
-  iconCircle: { width: ACTIVE_CIRCLE_SIZE, height: ACTIVE_CIRCLE_SIZE, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
+  iconBox: { width: ICON_BOX_SIZE, height: ICON_BOX_SIZE, alignItems: 'center', justifyContent: 'center' },
 })

@@ -20,6 +20,7 @@ import { LiveCameraPlayer } from '@/components/home/LiveCameraPlayer'
 import { NewReportCard } from '@/components/home/NewReportCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
 import { PendingTasksCard } from '@/components/home/PendingTasksCard'
+import { TaskWorkbench } from '@/components/home/TaskWorkbench'
 import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
 import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
 import { RecommendationTasksCard } from '@/components/home/RecommendationTasksCard'
@@ -41,8 +42,15 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 // Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
-/** Trang chủ – viết chung cho Farm Owner và Domain Expert (hiện chỉ tab của Farm Owner mở màn này); các khối xếp từ trên xuống */
+/** Trang chủ: chủ trại và kỹ thuật viên xem bảng vận hành; chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm
+ * việc (TaskWorkbench), không thấy thẻ farm, nhà, camera */
 export default function HomeScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <TaskWorkbench /> : <OperationsHome />
+}
+
+// Bảng vận hành của chủ trại và kỹ thuật viên; khối riêng mỗi role quyết bằng canPerform, các khối xếp từ trên xuống
+function OperationsHome() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
@@ -50,7 +58,7 @@ export default function HomeScreen() {
   const canViewOwnerTasks = canPerform(user, 'viewOwnerTasks')
   // Kỹ thuật viên cũng chấm ngày của nhà được giao (BR-31) nên thấy "Đánh giá ngày", chỉ phần ngày chờ chấm
   const canViewPendingTasks = canViewOwnerTasks || canPerform(user, 'viewPendingRatings')
-  const canWorkOnWorkOrders = canPerform(user, 'workOnWorkOrder')
+  const canViewWorkOrders = canPerform(user, 'viewWorkOrders')
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const { zoneById } = useZoneDirectory()
@@ -112,11 +120,11 @@ export default function HomeScreen() {
             {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): việc chờ (ngày chờ chấm — chủ trại và
                 kỹ thuật viên), Work Order sửa chữa (G-21: kỹ thuật viên — việc giao cho mình, chủ trại — việc còn mở của farm),
                 bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết định (MF-08) */}
-            {(canViewPendingTasks || canWorkOnWorkOrders) && (
+            {(canViewPendingTasks || canViewWorkOrders) && (
               <View style={styles.taskGroup}>
                 {canViewPendingTasks && <PendingTasksCard />}
-                {canWorkOnWorkOrders && <WorkOrderTasksCard />}
-                {canWorkOnWorkOrders && canPerform(user, 'viewMaintenance') && <MaintenanceDueCard />}
+                {canViewWorkOrders && <WorkOrderTasksCard />}
+                {canViewWorkOrders && canPerform(user, 'viewMaintenance') && <MaintenanceDueCard />}
                 {canPerform(user, 'decideRecommendation') && <RecommendationTasksCard />}
               </View>
             )}

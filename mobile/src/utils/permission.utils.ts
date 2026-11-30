@@ -58,6 +58,11 @@ export type PermissionAction =
   | 'proposeWeatherRules'
   | 'remindExpert'
   | 'editQuietHours'
+  | 'viewExpertQueue'
+  | 'viewExpertActivity'
+  | 'reviewWeatherProposal'
+  | 'changePassword'
+  | 'commentMaintenancePlan'
 
 // Role được làm từng thao tác (Report 3 §2.4); Admin không vào app. Farm Technician (G-20) chỉ thấy và thao tác trên nhà được
 // giao — backend chỉ trả nhà, tầng, thiết bị, cảnh báo của các nhà đó và trả 403 ở nhà khác (AUTH-FR-013)
@@ -148,8 +153,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   reviewDisagreements: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Xem mức chỉ số sức khỏe của nhà (GET health-levels): chủ trại, chuyên gia; kỹ thuật viên 403
   viewHealthLevels: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  // Tổng quan farm hôm nay trên thẻ nhà (ANALYTICS-FR-015): chủ trại; kỹ thuật viên 403, chuyên gia chưa có Trang chủ
-  viewFarmOverview: ['FARM_OWNER'],
+  // Tổng quan farm hôm nay trên thẻ nhà (ANALYTICS-FR-015): chủ trại và chuyên gia (đọc); kỹ thuật viên 403
+  viewFarmOverview: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Phán quyết cảnh báo suy luận (EXPERT-FR-003): chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22)
   setAlertVerdict: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Gửi bộ luật thời tiết cho chuyên gia duyệt (POST …/weather-rules/proposal): chủ trại trên farm có chuyên gia (BR-22 nhóm B)
@@ -157,6 +162,16 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Nhắc chuyên gia kết luận cảnh báo suy luận, báo cáo, mùa vụ (POST /expert-activity/reminders): chủ trại trên farm có chuyên
   // gia (BR-22 nhóm C)
   remindExpert: ['FARM_OWNER'],
+  // Việc chờ chuyên gia (GET /expert-activity/queue): chỉ chuyên gia; tab Cảnh báo của chuyên gia mặc định lọc "Chờ phán quyết"
+  viewExpertQueue: ['DOMAIN_EXPERT'],
+  // Lịch sử quyết định của chuyên gia (EXPERT-FR-009): chủ trại xem để biết, chuyên gia xem việc của chính mình
+  viewExpertActivity: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Duyệt, từ chối đề xuất luật thời tiết của chủ trại (PUT …/weather-rules/proposal/approve|reject, BR-22 nhóm B): chuyên gia
+  reviewWeatherProposal: ['DOMAIN_EXPERT'],
+  // Đổi mật khẩu (AUTH-FR-005): mọi role vào app
+  changePassword: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
+  // Góp ý kế hoạch bảo trì (POST /maintenance/plans/{id}/comments, Report 3 §2.4 "comment"): chỉ chuyên gia
+  commentMaintenancePlan: ['DOMAIN_EXPERT'],
   // Kênh push, Telegram, giờ yên lặng (ALERT-FR-005, 006, 013): chủ trại và kỹ thuật viên (nhận cảnh báo đầu tiên của nhà được
   // giao); chuyên gia không nhận push, Telegram
   editNotificationSettings: ['FARM_OWNER', 'FARM_TECHNICIAN'],
@@ -164,8 +179,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   editQuietHours: ['FARM_OWNER'],
   // Trang Tài khoản đầy đủ (hồ sơ, lối tắt, thành viên, bảo mật): làm cho Farm Owner; Domain Expert, kỹ thuật viên giữ trang cơ bản
   viewOwnerProfile: ['FARM_OWNER'],
-  // Chuông (hộp thông báo + cảnh báo chờ xác nhận): người nhận và xác nhận cảnh báo — chủ trại, kỹ thuật viên
-  viewBell: ['FARM_OWNER', 'FARM_TECHNICIAN'],
+  // Chuông: hộp thông báo của mọi role (chuyên gia nhận cảnh báo suy luận và quyết định trong app, EXPERT-FR-007); phần cảnh
+  // báo chờ xác nhận chỉ cho người xác nhận được (acknowledgeAlert)
+  viewBell: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
   // Trạng thái ngày, báo cáo sức khỏe theo nhà (EXPERT-FR-005, ANALYTICS-FR-012): kỹ thuật viên chỉ thấy nhà được giao (backend)
   viewHealthReports: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
   // Bằng chứng cảnh báo suy luận, gợi ý hệ số: backend chỉ cho chủ trại và chuyên gia (/alerts/{id}/evidence, /health-reports/preview,
@@ -200,12 +216,6 @@ export interface PermissionContext {
   farmHasExpert?: boolean
   // Người dùng là Primary Owner của farm đang xem (farm.owner_id === user._id)
   isPrimaryOwner?: boolean
-}
-
-// Màn chỉ dành cho Domain Expert (hàng đợi, thẩm định, tinh chỉnh, nhật ký): guard tập trung ở đây
-// thay vì so user.role rải rác trong route (MOBILE_GUIDE 2.1)
-export function isDomainExpert(user: User | null): boolean {
-  return user?.role === 'DOMAIN_EXPERT'
 }
 
 // Chỗ duy nhất quyết định nút thao tác nào hiện — màn hình không tự so user.role

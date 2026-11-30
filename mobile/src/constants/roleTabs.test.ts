@@ -23,15 +23,10 @@ describe('roleTabs', () => {
     expect(getRoleTabs('FARM_TECHNICIAN').map(tab => tab.name)).toEqual(['home', 'farms', 'alerts', 'analytics', 'profile'])
   })
 
-  it('Domain Expert có 4 tab nghiệp vụ (Hàng đợi, Thẩm định, Tham số, Tài khoản)', () => {
-    const tabs = getRoleTabs('DOMAIN_EXPERT')
-    expect(tabs.map(tab => tab.name)).toEqual(['queue', 'verdicts', 'tuning', 'profile'])
-    expect(findTabTitle('queue')).toBe('Hàng đợi')
-    expect(findTabTitle('verdicts')).toBe('Thẩm định')
-    expect(findTabTitle('tuning')).toBe('Tham số')
-
-    // 4 tab đều nhau, không nút nổi: highlight chạy theo tab đang chọn (user, 2026-11-14)
-    expect(tabs.some(tab => tab.isFeatured)).toBe(false)
+  it('Domain Expert có cùng 5 tab và cùng nút nổi Cảnh báo với Farm Owner (một mẫu thanh tab cho mọi role)', () => {
+    expect(getRoleTabs('DOMAIN_EXPERT')).toEqual(getRoleTabs('FARM_OWNER'))
+    expect(findTabTitle('alerts')).toBe('Cảnh báo')
+    expect(getRoleTabs('DOMAIN_EXPERT').filter(tab => tab.isFeatured).map(tab => tab.name)).toEqual(['alerts'])
   })
 
   it('role nào dùng mobile cũng có tab Tài khoản để đăng xuất', () => {
@@ -42,7 +37,7 @@ describe('roleTabs', () => {
 
   it('sau đăng nhập vào tab đầu của role; role không dùng mobile về màn đăng nhập', () => {
     expect(getRoleHomeHref('FARM_OWNER')).toBe('/(tabs)/home')
-    expect(getRoleHomeHref('DOMAIN_EXPERT')).toBe('/(tabs)/queue')
+    expect(getRoleHomeHref('DOMAIN_EXPERT')).toBe('/(tabs)/home')
     expect(getRoleHomeHref('FARM_TECHNICIAN')).toBe('/(tabs)/home')
     expect(getRoleHomeHref('ADMIN')).toBe('/(auth)/login')
   })
