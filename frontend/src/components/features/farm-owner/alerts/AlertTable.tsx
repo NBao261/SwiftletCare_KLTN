@@ -8,6 +8,8 @@ import { NO_VALUE } from '@/constants/display';
 import { isAlertFinished } from '@/constants/severity';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { ALERT_PAGE_SIZE } from '@/hooks/shared/useAlerts';
+import { localizeAlertTitle } from '@/lib/helpers';
+import { useLanguageStore } from '@/stores/languageStore';
 import type { Alert } from '@/types';
 import SimulatedBadge from '@/components/common/SimulatedBadge';
 
@@ -28,6 +30,7 @@ interface AlertTableProps {
 // Bảng cảnh báo: mức, loại kèm nội dung, nơi xảy ra (vị trí và thiết bị chung một ô), trạng thái, thời gian, 1 nút hành động
 export default function AlertTable({ alerts, serverPagination, locationOf, canAcknowledge, onAction }: AlertTableProps): JSX.Element {
   const { t, dateTime, ago } = useTranslation(alertsDict);
+  const lang = useLanguageStore(state => state.lang);
 
   // Cảnh báo chờ xác nhận có nút Xác nhận ngay trên dòng, các dòng khác có nút Xem; bấm cả dòng cũng mở chi tiết
   const actionButton = useCallback((alert: Alert, className?: string) => {
@@ -57,14 +60,15 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'alert',
       header: t('col.alert'),
-      className: 'w-[32%]',
+      className: 'w-[29%]',
       // Dòng 1: loại cảnh báo; dòng 2: nội dung cụ thể khi khác tên loại
       render: alert => {
         const typeLabel = t(`type.${alert.type}`);
+        const title = alert.title ? localizeAlertTitle(alert, lang) : '';
         return (
           <div className="min-w-0">
             <span title={typeLabel} className="block truncate text-sm font-semibold text-charcoal">{typeLabel}</span>
-            {alert.title && alert.title !== typeLabel && <span title={alert.title} className="block truncate text-small text-warmGray">{alert.title}</span>}
+            {title && title !== typeLabel && <span title={title} className="block truncate text-small text-warmGray">{title}</span>}
           </div>
         );
       },
@@ -89,8 +93,16 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'status',
       header: t('col.status'),
-      className: 'w-[14%] whitespace-nowrap',
-      render: alert => <Badge className={STATUS_BADGE_CLASS[alert.status]}>{t(`status.${alert.status}`)}</Badge>,
+      className: 'w-[17%] whitespace-nowrap',
+      // Nhãn dài (EN) bị cắt kèm title thay vì tràn sang cột Thời gian
+      render: alert => {
+        const label = t(`status.${alert.status}`);
+        return (
+          <Badge title={label} className={`max-w-full ${STATUS_BADGE_CLASS[alert.status]}`}>
+            <span className="truncate">{label}</span>
+          </Badge>
+        );
+      },
     },
     {
       key: 'createdAt',
@@ -111,7 +123,7 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
       className: 'w-28 whitespace-nowrap',
       render: alert => <div className="flex justify-end">{actionButton(alert)}</div>,
     },
-  ], [t, dateTime, ago, locationOf, actionButton]);
+  ], [t, lang, dateTime, ago, locationOf, actionButton]);
 
   return (
     <FixedRowsTable

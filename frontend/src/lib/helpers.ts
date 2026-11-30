@@ -1,5 +1,7 @@
 // SwiftletCare utility functions
 import { intlLocale, t } from '@/i18n'
+import { alertTypeDict } from '@/constants/enumLabels.i18n'
+import type { Lang } from '@/stores/languageStore'
 import type { Alert } from '@/types'
 
 // Mức tín hiệu Wi-Fi theo RSSI (dBm): chung cho bảng thiết bị Farm Owner (key i18n `wifi.*`) và Admin
@@ -129,3 +131,12 @@ export function alertBreach(alert: Pick<Alert, 'details' | 'metadata'>): AlertBr
 // Format return rate
 export const formatReturnRate = (rate: number) => `${rate.toFixed(1)}%`
 
+
+// Tiêu đề backend ghép "{tên loại} tại {nơi}" bằng tiếng Việt: sang EN thì đổi phần tên loại, giữ tên nơi người dùng đặt.
+// Tiêu đề khác mẫu (thiết bị tự gửi, câu riêng của job) giữ nguyên
+export function localizeAlertTitle(alert: { title: string; type: string }, lang: Lang): string {
+  const viLabel = (alertTypeDict.vi as Record<string, string | undefined>)[alert.type]
+  const label = (alertTypeDict[lang] as Record<string, string | undefined>)[alert.type]
+  if (lang === 'vi' || !viLabel || !label || !alert.title.startsWith(`${viLabel} tại `)) return alert.title
+  return `${label} at ${alert.title.slice(viLabel.length + ' tại '.length)}`
+}
