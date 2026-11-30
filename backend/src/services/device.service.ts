@@ -807,6 +807,22 @@ function assertAllowedFirmwareUrl(url: string): void {
 
 export { OTA_CONFIRM_TIMEOUT_MS }
 
+async function notifyOwnersOfOtaFailure(node: ISensorNode, version: string, requester: string | undefined): Promise<void> {
+  try {
+    const zone = await Zone.findById(node.zone_id).select('farm_id name').lean()
+    if (!zone) return
+    const owners = (await findRecipients(String(zone.farm_id))).filter(owner => String(owner._id) !== requester)
+    await Promise.all(owners.map(owner => notifyUser(String(owner._id), {
+      title: 'Cập nhật firmware không thành công',
+      body: `${node.device_id} ở Zone "${zone.name}" chưa lên được firmware ${version} sau 30 phút, lần báo gần nhất ` +
+        `vẫn là bản ${node.firmware_version}. Quản trị viên đã được báo để kiểm tra.`,
+      ref: { kind: 'device_action', id: String(node._id) },
+    })))
+  } catch (err) {
+    logger.warn('Báo Farm Owner về cập nhật firmware không thành công thất bại', { err, nodeId: String(node._id) })
+  }
+}
+
 // ESP32 tự rollback và không báo lỗi: chỉ biết qua heartbeat vẫn báo bản cũ
 export async function markOtaTimeouts(): Promise<number> {
   const cutoff = new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS)
@@ -821,6 +837,8 @@ export async function markOtaTimeouts(): Promise<number> {
     await logAction(requester, 'DEVICE_OTA_TIMEOUT', 'sensor_node', String(node._id), {
       deviceId: node.device_id, version: pending.version, runningVersion: node.firmware_version,
     })
+    // Farm Owner đã được báo lúc gửi bản mới, nên cũng được báo khi bản đó không lên được
+    await notifyOwnersOfOtaFailure(node, pending.version, requester)
     // Máy thuộc một đợt cập nhật: đợt tự dừng và báo người tạo
     if (await onOtaTimedOut(node._id, pending.version, node.firmware_version)) continue
     if (requester) {

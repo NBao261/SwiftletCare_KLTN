@@ -465,12 +465,19 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     expect(publishDeviceCommand).not.toHaveBeenCalled()
   })
 
-  it('OTA quá 30 phút chưa xác nhận → ota_failed + audit, lần gửi sau xoá cờ lỗi', async () => {
-    const { adminToken, node } = await onlineNode()
+  it('OTA quá 30 phút chưa xác nhận → ota_failed + audit, báo Farm Owner, lần gửi sau xoá cờ lỗi', async () => {
+    const { adminToken, node, owner } = await onlineNode()
     await send(adminToken, node._id, { command: 'OTA', ota: OTA }).expect(202)
     await SensorNode.updateOne({ _id: node._id }, { 'ota_pending.requested_at': new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS - 1000) })
 
+    ;(notifyUser as jest.Mock).mockClear()
     expect(await markOtaTimeouts()).toBe(1)
+    // Farm Owner được báo lúc gửi thì cũng được báo khi không lên được bản mới
+    const toOwner = (notifyUser as jest.Mock).mock.calls.filter(([to]) => String(to) === String(owner._id))
+    expect(toOwner).toHaveLength(1)
+    expect(toOwner[0][1]).toMatchObject({
+      title: 'Cập nhật firmware không thành công', ref: { kind: 'device_action', id: String(node._id) },
+    })
     const failed = (await SensorNode.findById(node._id))!
     expect(failed.ota_pending).toBeUndefined()
     expect(failed.ota_failed).toMatchObject({ version: '1.4.1', running_version: '1.4.0' })
