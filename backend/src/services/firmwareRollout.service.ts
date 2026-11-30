@@ -6,15 +6,16 @@ import {
   FirmwareRollout, ROLLOUT_OPEN_STATUSES, TARGET_OPEN_STATES,
   type IFirmwareRollout, type IRolloutTarget, type RolloutTargetState,
 } from '@/models/firmwareRollout.model'
-import { Zone } from '@/models/houseZone.model'
 import { getObject } from '@/config/minio.config'
 import { publishDeviceCommand } from '@/mqtt/mqtt.client'
 import { logAction } from '@/services/auditLog.service'
-import { findRecipients, notifyUser, type UserNotification } from '@/services/notification.service'
+import { findDeviceRecipients, notifyUser, type UserNotification } from '@/services/notification.service'
 import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, appImageOf, versionAtLeast } from '@/utils/firmwareImage.util'
 import { BadRequestError, ConflictError, NotFoundError, ServiceUnavailableError } from '@/utils/appError.util'
 import { paginate } from '@/utils/helpers.util'
+import { ROLE_LABEL } from '@/utils/displayLabel.util'
 import logger from '@/utils/logger.util'
+import type { Role } from '@/types'
 
 // Đợt cập nhật firmware từ xa: máy offline chờ trong đợt, nhận lệnh ở heartbeat đầu tiên khi online lại;
 // máy thử trước xong thì mới tới các máy còn lại; một máy lỗi thì cả đợt tự dừng
@@ -74,61 +75,98 @@ async function moveTarget(
   return result.modifiedCount === 1
 }
 
-async function notifyFarmOwners(zoneId: unknown, nodeId: unknown, message: UserNotification): Promise<void> {
-  try {
-    const zone = await Zone.findById(zoneId).select('farm_id').lean()
-    if (!zone) return
-    const owners = await findRecipients(String(zone.farm_id))
-    await Promise.all(owners.map(o => notifyUser(String(o._id), { ...message, ref: { kind: 'device_action', id: String(nodeId) } })))
-  } catch (err) {
-    logger.warn('Báo Farm Owner về cập nhật firmware thất bại', { err, nodeId: String(nodeId) })
-  }
-}
-
 function notifyCreator(rollout: { created_by: unknown }, message: UserNotification): void {
   void notifyUser(String(rollout.created_by), message).catch((err: Error) => logger.warn('Báo người tạo đợt cập nhật thất bại', { err: err.message }))
 }
 
+// Báo một việc của bộ điều khiển (cập nhật firmware…) cho các thành viên đó, trừ người tự làm; lỗi chỉ ghi log
+export async function notifyDeviceMembers(
+  zoneId: unknown, nodeId: unknown, message: UserNotification, exceptUserId?: string,
+): Promise<void> {
+  try {
+    const recipients = (await findDeviceRecipients(zoneId)).filter(id => id !== exceptUserId)
+    await Promise.all(recipients.map(id => notifyUser(id, { ...message, ref: { kind: 'device_action', id: String(nodeId) } })))
+  } catch (err) {
+    logger.warn('Báo thành viên về việc của bộ điều khiển thất bại', { err, nodeId: String(nodeId), title: message.title })
+  }
+}
+
+// retry: Farm Owner hay Kỹ thuật viên của nhà gửi lại cho máy cập nhật lỗi, kể cả khi đợt đang tạm dừng vì lỗi đó
+type RetryBy = { _id: unknown; role: string }
+
 // Gửi lệnh OTA cho một máy đang chờ, nếu máy đang online; link tải dùng riêng cho máy, hết hạn cùng hạn xác nhận
-async function sendTarget(rollout: IFirmwareRollout, target: IRolloutTarget, image: { app_sha256: string }, base: string): Promise<void> {
+async function sendTarget(
+  rollout: IFirmwareRollout, target: IRolloutTarget, image: { app_sha256: string }, base: string, retry?: RetryBy,
+): Promise<boolean> {
   const node = await SensorNode.findOne({ _id: target.node_id, ...IN_SERVICE })
   if (!node) {
     await moveTarget(rollout._id, target.node_id, ['QUEUED'], { state: 'SKIPPED', reason: 'NOT_IN_SERVICE', finished_at: new Date() })
-    return
+    return false
   }
   // Đã lên bản này bằng cách khác (nạp qua USB)
   if (node.firmware_version === rollout.version) {
     await moveTarget(rollout._id, target.node_id, ['QUEUED'], { state: 'SUCCEEDED', finished_at: new Date() })
-    return
+    return false
   }
-  if (node.status !== 'ONLINE') return
+  if (node.status !== 'ONLINE') return false
 
+  const from: RolloutTargetState[] = retry ? ['FAILED'] : ['QUEUED']
   const token = crypto.randomBytes(32).toString('hex')
   const sentAt = new Date()
-  const claimed = await moveTarget(rollout._id, node._id, ['QUEUED'], {
+  const claimed = await moveTarget(rollout._id, node._id, from, {
     state: 'SENT', sent_at: sentAt, attempts: target.attempts + 1,
     token_hash: hashToken(token), token_expires_at: new Date(sentAt.getTime() + OTA_CONFIRM_TIMEOUT_MS),
-  }, [], { status: 'ACTIVE' })
-  if (!claimed) return
+  }, retry ? ['reason', 'finished_at'] : [], retry ? { status: { $ne: 'CANCELLED' } } : { status: 'ACTIVE' })
+  if (!claimed) return false
 
   const url = `${base}${DOWNLOAD_PATH}${token}`
   if (!publishDeviceCommand(node.device_id, 'OTA', { version: rollout.version, url, sha256: image.app_sha256 })) {
-    // Backend mất broker: trả về hàng chờ, job mỗi phút gửi lại
-    await moveTarget(rollout._id, node._id, ['SENT'], { state: 'QUEUED', attempts: target.attempts }, ['sent_at', 'token_hash', 'token_expires_at'])
-    return
+    // Backend mất broker: trả về chỗ cũ (hàng chờ thì job mỗi phút gửi lại)
+    await moveTarget(rollout._id, node._id, ['SENT'], retry
+      ? { state: 'FAILED', attempts: target.attempts, reason: target.reason ?? 'TIMEOUT', finished_at: new Date() }
+      : { state: 'QUEUED', attempts: target.attempts }, ['sent_at', 'token_hash', 'token_expires_at'])
+    return false
   }
 
   // Cùng dấu vết như lệnh OTA gửi tay: heartbeat xác nhận, job báo lỗi khi quá hạn. Không lưu link (có token)
-  node.ota_pending = { version: rollout.version, url: `${base}${DOWNLOAD_PATH}`, requested_at: sentAt, requested_by: rollout.created_by }
+  node.ota_pending = {
+    version: rollout.version, url: `${base}${DOWNLOAD_PATH}`, requested_at: sentAt,
+    requested_by: (retry?._id ?? rollout.created_by) as Types.ObjectId, rollout_id: rollout._id as Types.ObjectId,
+  }
   node.ota_failed = undefined
   await node.save()
-  await logAction(String(rollout.created_by), 'DEVICE_COMMAND_SENT', 'sensor_node', String(node._id), {
-    deviceId: node.device_id, command: 'OTA', version: rollout.version, rolloutId: String(rollout._id),
-  })
-  await notifyFarmOwners(node.zone_id, node._id, {
-    title: 'Quản trị viên đã cập nhật firmware',
-    body: `${node.device_id} đang được cập nhật lên firmware ${rollout.version}.`,
-  })
+  if (retry) {
+    await logAction(String(retry._id), 'DEVICE_OTA_RETRY', 'sensor_node', String(node._id), {
+      deviceId: node.device_id, version: rollout.version, rolloutId: String(rollout._id),
+    })
+  } else {
+    await logAction(String(rollout.created_by), 'DEVICE_COMMAND_SENT', 'sensor_node', String(node._id), {
+      deviceId: node.device_id, command: 'OTA', version: rollout.version, rolloutId: String(rollout._id),
+    })
+  }
+  await notifyDeviceMembers(node.zone_id, node._id, firmwareSentNotice(node.device_id, rollout.version, retry), retry ? String(retry._id) : undefined)
+  return true
+}
+
+// Câu báo thành viên khi một bản firmware được gửi tới bộ điều khiển (lần đầu hay gửi lại)
+export function firmwareSentNotice(deviceId: string, version: string, retry?: { role: string }): UserNotification {
+  return retry
+    ? { title: `${ROLE_LABEL[retry.role as Role] ?? 'Thành viên'} đã gửi lại bản cập nhật firmware`,
+      body: `${deviceId} đang được cập nhật lại lên firmware ${version}.` }
+    : { title: 'Quản trị viên đã cập nhật firmware', body: `${deviceId} đang được cập nhật lên firmware ${version}.` }
+}
+
+// Gửi lại bản của đợt cập nhật cho một máy cập nhật lỗi; đợt giữ nguyên trạng thái (tạm dừng vẫn tạm dừng)
+export async function resendFailedTarget(rolloutId: unknown, nodeId: unknown, by: RetryBy): Promise<void> {
+  const rollout = await FirmwareRollout.findById(rolloutId)
+  if (!rollout || rollout.status === 'CANCELLED') throw ConflictError('Đợt cập nhật của bản này đã huỷ, không gửi lại được')
+  const target = rollout.targets.find(t => String(t.node_id) === String(nodeId))
+  if (!target || target.state !== 'FAILED') throw ConflictError(CHANGED_MEANWHILE)
+  const image = await FirmwareImage.findById(rollout.image_id).select('app_sha256').lean()
+  if (!image?.app_sha256) throw ConflictError(`Firmware ${rollout.version} không còn trong kho, không gửi lại được`)
+  if (!(await sendTarget(rollout, target, image as { app_sha256: string }, downloadBase(), by))) {
+    throw ServiceUnavailableError('Không gửi được bản cập nhật lúc này. Thử lại sau ít phút.')
+  }
 }
 
 // Gửi cho mọi máy tới lượt đang online, rồi chuyển sang lượt sau hoặc kết thúc đợt

@@ -82,6 +82,9 @@ router.post('/sensor-nodes/:id/commands', requireRole('ADMIN','FARM_OWNER','FARM
   body('ota.url').if(body('command').equals('OTA')).isURL({ protocols: ['https'], require_protocol: true, require_tld: false }),
   body('ota.sha256').if(body('command').equals('OTA')).isHash('sha256'),
   validate, deviceController.sendCommand)
+// Gửi lại bản firmware Quản trị viên đã gửi mà không lên được (không chọn bản khác)
+router.post('/sensor-nodes/:id/ota/retry', requireRole('ADMIN','FARM_OWNER','FARM_TECHNICIAN'), param('id').isMongoId(),
+  validate, deviceController.retryOta)
 router.post('/camera-nodes/:id/decommission', requireRole('FARM_OWNER','FARM_TECHNICIAN'), param('id').isMongoId(),
   reasonField(),
   // toBoolean(): như trên

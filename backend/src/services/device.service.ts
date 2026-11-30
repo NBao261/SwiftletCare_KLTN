@@ -16,7 +16,7 @@ import { notifyExpertDecision } from '@/services/expertActivity.service'
 import { trackParameterChange, type ReviewApplyOptions } from '@/services/parameterReview.service'
 import { findRecipients, notifyUser, type UserNotification } from '@/services/notification.service'
 import { verifyActivationKey, markClaimed } from '@/services/provisionedDevice.service'
-import { assertNotInRollout, onControllerHeartbeat, onOtaTimedOut } from '@/services/firmwareRollout.service'
+import { assertNotInRollout, onControllerHeartbeat, onOtaTimedOut, firmwareSentNotice, notifyDeviceMembers, resendFailedTarget } from '@/services/firmwareRollout.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { syncAfterHeartbeat } from '@/utils/configSync.util'
 import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
@@ -807,13 +807,27 @@ function assertAllowedFirmwareUrl(url: string): void {
 
 export { OTA_CONFIRM_TIMEOUT_MS }
 
+// Không throw: lỗi ở đây không được chặn việc tạm dừng đợt và các máy sau trong vòng quét
+async function notifyOwnersOfOtaFailure(node: ISensorNode, version: string, requester: string | undefined): Promise<void> {
+  const zone = await Zone.findById(node.zone_id).select('name').lean().catch(() => null)
+  await notifyDeviceMembers(node.zone_id, node._id, {
+    title: 'Cập nhật firmware không thành công',
+    body: `${node.device_id} ở Zone "${zone?.name ?? ''}" chưa lên được firmware ${version} sau 30 phút, lần báo gần nhất ` +
+      `vẫn là bản ${node.firmware_version}. Chủ nhà yến hoặc kỹ thuật viên của nhà bấm "Cập nhật lại" trên thẻ thiết bị để gửi lại.`,
+  }, requester)
+}
+
 // ESP32 tự rollback và không báo lỗi: chỉ biết qua heartbeat vẫn báo bản cũ
 export async function markOtaTimeouts(): Promise<number> {
   const cutoff = new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS)
   const nodes = await SensorNode.find({ 'ota_pending.requested_at': { $lt: cutoff }, ...IN_SERVICE })
   for (const node of nodes) {
     const pending = node.ota_pending!
-    node.ota_failed = { version: pending.version, failed_at: new Date(), running_version: node.firmware_version }
+    // Giữ nguồn của bản (link và SHA-256 của lệnh gửi tay, hoặc đợt cập nhật) để thành viên gửi lại được
+    node.ota_failed = {
+      version: pending.version, failed_at: new Date(), running_version: node.firmware_version,
+      ...(pending.rollout_id ? { rollout_id: pending.rollout_id } : { url: pending.url, sha256: pending.sha256 }),
+    }
     node.ota_pending = undefined
     await node.save()
 
@@ -821,6 +835,8 @@ export async function markOtaTimeouts(): Promise<number> {
     await logAction(requester, 'DEVICE_OTA_TIMEOUT', 'sensor_node', String(node._id), {
       deviceId: node.device_id, version: pending.version, runningVersion: node.firmware_version,
     })
+    // Farm Owner đã được báo lúc gửi bản mới, nên cũng được báo khi bản đó không lên được
+    await notifyOwnersOfOtaFailure(node, pending.version, requester)
     // Máy thuộc một đợt cập nhật: đợt tự dừng và báo người tạo
     if (await onOtaTimedOut(node._id, pending.version, node.firmware_version)) continue
     if (requester) {
@@ -931,7 +947,9 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   }
 
   if (input.command === 'OTA' && input.ota) {
-    node.ota_pending = { version: input.ota.version, url: input.ota.url, requested_at: new Date(), requested_by: user._id as never }
+    node.ota_pending = {
+      version: input.ota.version, url: input.ota.url, sha256: input.ota.sha256, requested_at: new Date(), requested_by: user._id as never,
+    }
     node.ota_failed = undefined
     await node.save()
   }
@@ -940,13 +958,48 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
     deviceId: node.device_id, command: input.command,
     ...(input.ota ? { version: input.ota.version, url: input.ota.url } : {}),
   })
+  if (input.command === 'OTA' && input.ota) {
+    // Bản firmware mới: mọi thành viên của bộ điều khiển đều được báo, không chỉ Farm Owner
+    await notifyDeviceMembers(node.zone_id, node._id, firmwareSentNotice(node.device_id, input.ota.version), String(user._id))
+    return node
+  }
   const actor = user.role === 'ADMIN' ? 'Quản trị viên' : 'Kỹ thuật viên'
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
-    title: input.command === 'OTA' ? `${actor} đã cập nhật firmware` : `${actor} đã gửi lệnh tới thiết bị`,
-    body: input.command === 'OTA'
-      ? `${node.device_id} đang được cập nhật lên firmware ${input.ota?.version}.`
-      : `Lệnh ${input.command} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
+    title: `${actor} đã gửi lệnh tới thiết bị`,
+    body: `Lệnh ${input.command} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
   })
+  return node
+}
+
+// Gửi lại đúng bản firmware Quản trị viên đã gửi mà không lên được: Farm Owner, Kỹ thuật viên của nhà hoặc
+// Quản trị viên; không chọn được bản khác, nên không mở thêm quyền cập nhật firmware
+export async function retryFailedOta(nodeId: string, user: CurrentUser) {
+  const node = await SensorNode.findById(nodeId)
+  if (!node) throw NotFoundError('Không tìm thấy thiết bị')
+  assertInService(node)
+  await assertZoneAccess(String(node.zone_id), user, 'device')
+  const failed = node.ota_failed
+  if (!failed || node.ota_pending) throw ConflictError('Thiết bị không có bản cập nhật lỗi nào để gửi lại')
+  if (node.firmware_version === failed.version) throw ConflictError(`Thiết bị đã chạy firmware ${failed.version}`)
+  if (node.status !== 'ONLINE') {
+    throw ConflictError(`Thiết bị đang ${DEVICE_STATUS_LABEL[node.status]}, chỉ gửi lại được khi thiết bị đang kết nối`)
+  }
+
+  if (failed.rollout_id) {
+    await resendFailedTarget(failed.rollout_id, node._id, { _id: user._id, role: user.role })
+    return SensorNode.findById(node._id)
+  }
+  if (!failed.url || !failed.sha256) throw ConflictError('Không còn thông tin bản cập nhật này. Nhờ Quản trị viên gửi lại')
+  assertAllowedFirmwareUrl(failed.url)
+  await assertNotInRollout(node._id)
+  if (!publishDeviceCommand(node.device_id, 'OTA', { version: failed.version, url: failed.url, sha256: failed.sha256 })) {
+    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+  }
+  node.ota_pending = { version: failed.version, url: failed.url, sha256: failed.sha256, requested_at: new Date(), requested_by: user._id as never }
+  node.ota_failed = undefined
+  await node.save()
+  await logAction(user._id, 'DEVICE_OTA_RETRY', 'sensor_node', String(node._id), { deviceId: node.device_id, version: failed.version })
+  await notifyDeviceMembers(node.zone_id, node._id, firmwareSentNotice(node.device_id, failed.version, user), String(user._id))
   return node
 }
 
