@@ -664,11 +664,11 @@ export async function decommissionDevice(
   node.decommissioned_at = new Date()
   node.decommission_reason = reason
   node.status = 'OFFLINE'
-  // Để lại thì job hết hạn gửi clear_override cho thiết bị thay thế
-  resetOverrides(node)
+  // Để lại thì job hết hạn gửi clear_override cho thiết bị thay thế; camera không có relay
+  if (kind === 'sensor') resetOverrides(node)
   if (replacedBy) node.replaced_by = replacedBy as never
   await node.save()
-  await closeOverrideLogs([node._id], 'CLEARED_EARLY')
+  if (kind === 'sensor') await closeOverrideLogs([node._id], 'CLEARED_EARLY')
 
   loc.emitStatus({ nodeId: String(node._id), status: 'OFFLINE', timestamp: new Date().toISOString() })
 
