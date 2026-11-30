@@ -1,6 +1,7 @@
 import { Alert } from '@/models/alert.model'
 import { Telemetry } from '@/models/telemetry.model'
 import { ingestDeviceAlert, resolveRecoveredSensorAlerts } from '@/services/alert.service'
+import * as workOrderService from '@/services/workOrder.service'
 import { RECOVERY_VERIFY_MS } from '@/services/workOrder.service'
 import { seedOwnerFarm as seed, useTestDb } from '../helpers/ownerFarm'
 
@@ -80,6 +81,21 @@ describe('cảnh báo cảm biến và bus RS485 tự đóng khi số đo trở 
     expect(await resolveRecoveredSensorAlerts()).toBe(1)
     expect((await Alert.findById(ctx.alert._id).lean())!.acknowledgement_note).toBe('Đã cắm lại dây cảm biến')
     expect((await Alert.findOne({ type: 'SPEAKER_FAILURE' }).lean())!.status).toBe('ACTIVE')
+  })
+
+  it('firmware gửi lại đúng lúc job đang đọc số đo thì không đóng: sự cố vừa tái phát', async () => {
+    const ctx = await raise('RS485_BUS_FAILURE')
+    // Trong lúc job kiểm số đo, lần ghi nhận mới tới (dời last_seen_at)
+    const spy = jest.spyOn(workOrderService, 'sensorReadingsRecovered').mockImplementation(async () => {
+      await Alert.updateOne({ _id: ctx.alert._id }, { last_seen_at: new Date(ctx.since + 60_000) })
+      return true
+    })
+    try {
+      expect(await resolveRecoveredSensorAlerts()).toBe(0)
+      expect((await Alert.findById(ctx.alert._id).lean())!.status).toBe('ACTIVE')
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('sự cố lặp lại sau khi đã tự đóng là cảnh báo mới', async () => {

@@ -704,9 +704,10 @@ export async function resolveRecoveredSensorAlerts(now = new Date()): Promise<nu
   for (const alert of open) {
     const from = alert.last_seen_at ?? alert.created_at
     if (!(await sensorReadingsRecovered(alert.node_id, from))) continue
-    // Điều kiện status: người khác vừa đóng thì không ghi đè
+    // Điều kiện status: người khác vừa đóng thì không ghi đè. Điều kiện last_seen_at: firmware vừa gửi lại trong lúc
+    // đang đọc số đo thì sự cố đã tái phát, không đóng (firmware không gửi lại lần nữa)
     const { modifiedCount } = await Alert.updateOne(
-      { _id: alert._id, status: { $in: OPEN_STATUSES } },
+      { _id: alert._id, status: { $in: OPEN_STATUSES }, last_seen_at: alert.last_seen_at ?? null },
       [{
         $set: {
           status: 'RESOLVED',
