@@ -15,7 +15,7 @@ jest.mock('@/services/storage/preferenceStorage', () => {
 
 describe('farmPrefsStore', () => {
   beforeEach(() => {
-    useFarmPrefsStore.setState({ byUserId: {}, autoOpenedFarmIds: [] })
+    useFarmPrefsStore.setState({ byUserId: {} })
   })
 
   it('lưu riêng theo tài khoản', () => {
@@ -47,13 +47,6 @@ describe('farmPrefsStore', () => {
     const { byUserId } = useFarmPrefsStore.getState()
     expect(byUserId['user-a'].homeReturnRateOrder).toBe('highest-first')
     expect(byUserId['user-b']).toBeUndefined()
-  })
-
-  it('mỗi farm chỉ đánh dấu đã tự mở một lần', () => {
-    const { markAutoOpened } = useFarmPrefsStore.getState()
-    markAutoOpened('farm-1')
-    markAutoOpened('farm-1')
-    expect(useFarmPrefsStore.getState().autoOpenedFarmIds).toEqual(['farm-1'])
   })
 })
 

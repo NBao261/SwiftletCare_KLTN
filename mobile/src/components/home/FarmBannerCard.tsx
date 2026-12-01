@@ -6,9 +6,11 @@ import { Card } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { useActiveAlertCount } from '@/hooks/alert/useActiveAlertCount'
-import { useHouses } from '@/hooks/farm/useHouses'
+import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
+import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { Farm } from '@/types'
+import { resolveEntryHouseId } from '@/utils/houseOrder.utils'
 import { t } from '@/utils/i18n.utils'
 import { RETURN_TO_HOME } from '@/utils/navigation.utils'
 
@@ -32,19 +34,24 @@ function getAlertText(activeAlertCount: number | undefined): string {
 }
 
 // Khung tổng quan của MỘT Farm: tên Farm, tổng số nhà yến, số cảnh báo đang mở của cả Farm. Chạm cả thẻ hoặc nút mũi
-// tên thì mở danh sách nhà của farm ở tab Farm (carousel Trang chủ)
+// tên thì mở nhà xem gần nhất của farm (không thì nhà đầu) ở tab Farm, như bấm thẻ farm; farm chưa có nhà thì mở danh sách farm
 export function FarmBannerCard({ farm, width }: FarmBannerCardProps) {
   const palette = usePalette()
-  const housesQuery = useHouses(farm._id)
+  const { prefs } = useFarmPrefs()
+  const housesQuery = useOrderedHouses(farm._id)
   const alertCountQuery = useActiveAlertCount(farm._id)
 
-  const houseCount = housesQuery.data?.data.length
+  const houseCount = housesQuery.isLoading ? undefined : housesQuery.houses.length
   const activeAlertCount = alertCountQuery.data
   const houseText = houseCount === undefined ? t('_ nhà yến') : t('{count} nhà yến', { count: houseCount })
   const alertText = getAlertText(activeAlertCount)
   // Cam chỉ dùng khi có cảnh báo; không có thì chữ xám trên nền tối
   const alertColor = activeAlertCount ? palette.alert : palette.onInverseSecondary
-  const openFarm = () => router.navigate({ pathname: '/(tabs)/farms', params: { farmId: farm._id, returnTo: RETURN_TO_HOME } })
+  const entryHouseId = resolveEntryHouseId(housesQuery.houses, prefs.lastHouseIdByFarm[farm._id])
+  const openFarm = () =>
+    entryHouseId
+      ? router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: entryHouseId, returnTo: RETURN_TO_HOME } })
+      : router.navigate({ pathname: '/(tabs)/farms', params: { returnTo: RETURN_TO_HOME } })
 
   return (
     // Farm chưa có trường ảnh trong API — nền đen với 2 vòng olive quanh nút mũi tên

@@ -31,6 +31,35 @@ export interface RelayUsage {
   since_service_switches?: number
 }
 
+// Một khung giờ phát loa ru: giờ tròn "HH:00", kết thúc tối đa "24:00" (giới hạn firmware)
+export interface SpeakerWindow {
+  start: string
+  end: string
+}
+
+// PUT /devices/sensor-nodes/{id}/speaker-schedule (ENV-FR-013b): bật/tắt lịch, 1–2 khung giờ, âm lượng 0–30
+export interface UpdateSpeakerSchedulePayload {
+  enabled: boolean
+  windows: SpeakerWindow[]
+  volume: number
+}
+
+// Một bài trong danh mục loa ru của controller (ENV-FR-013c, AudioTrack trong api-spec)
+export interface AudioTrack {
+  _id: string
+  node_id: string
+  // Khớp file trên thẻ SD: 2 = 0002.mp3
+  track_number: number
+  display_name: string
+  // URL ký tạm 1 giờ, chỉ để nghe bản gốc trên web
+  file_url?: string
+  file_size_bytes?: number
+  // Farm Owner tự đánh dấu sau khi chép tay file vào thẻ SD
+  synced_to_sd: boolean
+  uploaded_by?: string
+  uploaded_at?: string
+}
+
 export interface SensorNode {
   _id: string
   device_id: string
@@ -54,7 +83,11 @@ export interface SensorNode {
   override_expiry?: string
   relays?: Partial<Record<keyof RelayStates, RelayOverride>>
   // Khung giờ phát loa ru (ENV-FR-013b), giờ dạng HH:mm
-  speaker_schedule?: { enabled?: boolean; windows?: { start: string; end: string }[] }
+  speaker_schedule?: { enabled?: boolean; windows?: SpeakerWindow[] }
+  // Loa ru (ENV-FR-013c): bài đang chọn là số file trên thẻ SD (2 = 0002.mp3), âm lượng DFPlayer 0–30
+  audio?: { current_track?: number; volume?: number; playing?: boolean; loop?: boolean }
+  // THREAT-FR-006 — module loa ru (DFPlayer và thẻ nhớ) trả lời được, firmware ≥ 2.4.2 báo; thiếu trường = chưa biết
+  speaker_ready?: boolean
   // ALERT-FR-016, BR-45 — giờ chạy và số lần đóng cắt của bơm (misting), quạt (ventilation); since_service_* tính từ lần bảo trì
   // trước, về 0 khi Work Order phòng ngừa được duyệt
   relay_usage?: {

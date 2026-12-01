@@ -11,12 +11,11 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { RetryLine } from '@/components/common/RetryLine'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
-import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useHealthReports } from '@/hooks/analytics/useHealthReports'
 import { useHouseHealthReport } from '@/hooks/analytics/useHouseHealthReport'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
-import type { HouseHealthReportKind, HouseHealthReportSummary } from '@/types'
+import type { Farm, House, HouseHealthReportKind, HouseHealthReportSummary } from '@/types'
 import { farmHasExpert } from '@/utils/farm.utils'
 import { REPORT_KINDS, canEditConclusion, formatReportPeriod, getReportKindLabel } from '@/utils/healthReport.utils'
 import { canPerform } from '@/utils/permission.utils'
@@ -29,7 +28,11 @@ const DETAIL_SKELETON_HEIGHT = 160
 const DEFAULT_KIND: HouseHealthReportKind = 'WEEKLY'
 
 interface ReportTabProps {
-  scope: AnalyticsScope
+  // Farm của nhà: biết farm có chuyên gia (nhắc viết kết luận, BR-22) và mở khuyến nghị theo farm
+  farm: Farm | null
+  house: House | null
+  // Mở từ thông báo một báo cáo: chọn đúng loại kỳ và mở sẵn báo cáo đó
+  reportId?: string
 }
 
 // Phần mở rộng của một báo cáo: tải chi tiết khi mở
@@ -69,22 +72,21 @@ function ExpandedReport({
 }
 
 // Tab Báo cáo (EXPERT-FR-005/006): báo cáo theo nhà ngày / tuần / tháng / theo yêu cầu, mở rộng tại chỗ, kết luận của chuyên gia.
-// Chỉ xem trên mobile — tải PDF, CSV ở web
-export function ReportTab({ scope }: ReportTabProps) {
+// Chỉ xem trên mobile — tải PDF, CSV ở web. Dùng ở Phân tích › Báo cáo sức khoẻ và tab Báo cáo của trang Sức khoẻ và báo cáo
+export function ReportTab({ farm, house, reportId }: ReportTabProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
-  const house = scope.house
   const houseId = house?._id ?? ''
   // Mở từ thông báo báo cáo (reportId) thì chọn đúng loại kỳ của báo cáo đó
-  const openedReport = useHouseHealthReport(scope.reportId ?? null)
+  const openedReport = useHouseHealthReport(reportId ?? null)
   const [pickedKind, setPickedKind] = useState<HouseHealthReportKind | null>(null)
   const kind = pickedKind ?? openedReport.data?.kind ?? DEFAULT_KIND
-  const reportsQuery = useHealthReports(houseId, kind, !scope.reportId || !openedReport.isLoading)
-  const [expandedId, setExpandedId] = useState<string | null>(scope.reportId ?? null)
+  const reportsQuery = useHealthReports(houseId, kind, !reportId || !openedReport.isLoading)
+  const [expandedId, setExpandedId] = useState<string | null>(reportId ?? null)
   const [isCustomOpen, setCustomOpen] = useState(false)
   const reports = reportsQuery.data?.pages.flatMap(page => page.data) ?? []
   const canWrite = canPerform(user, 'writeConclusion')
-  const hasExpert = scope.farm ? farmHasExpert(scope.farm) : false
+  const hasExpert = farm ? farmHasExpert(farm) : false
   // Chủ trại trên farm có chuyên gia nhắc chuyên gia viết kết luận còn thiếu (BR-22 nhóm C)
   const canRemindExpert = canPerform(user, 'remindExpert', { farmHasExpert: hasExpert })
   // Khuyến nghị và hiệu quả đo được của chúng (MF-08) xem theo farm, cùng farm đang xem ở Phân tích
@@ -181,12 +183,12 @@ export function ReportTab({ scope }: ReportTabProps) {
       <Text variant="small" color={palette.textSecondary}>
         {t('Tải PDF, CSV trên bản web.')}
       </Text>
-      {canViewRecommendations && scope.farm && (
+      {canViewRecommendations && farm && (
         <Button
           label={t('Khuyến nghị')}
           variant="secondary"
           trailingIcon={LightbulbIcon}
-          onPress={() => router.push({ pathname: '/recommendations', params: { farmId: scope.farm?._id } })}
+          onPress={() => router.push({ pathname: '/recommendations', params: { farmId: farm._id } })}
         />
       )}
 

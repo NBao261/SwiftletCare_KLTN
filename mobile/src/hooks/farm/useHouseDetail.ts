@@ -19,7 +19,6 @@ export function useHouseDetail(houseId: string, selectedZoneId: string | undefin
   const { userId, prefs } = useFarmPrefs()
   const setLastHouse = useFarmPrefsStore(state => state.setLastHouse)
   const setCurrentFarm = useFarmPrefsStore(state => state.setCurrentFarm)
-  const markAutoOpened = useFarmPrefsStore(state => state.markAutoOpened)
   const housesQuery = useAllHouses()
   const house = housesQuery.houses.find(item => item._id === houseId) ?? null
   const zonesQuery = useHouseZones(houseId)
@@ -43,15 +42,13 @@ export function useHouseDetail(houseId: string, selectedZoneId: string | undefin
   useZoneTelemetryStream(zoneId ? [zoneId] : [])
   useDeviceStream()
 
-  // Mở nhà nào thì nhà đó là nhà xem gần nhất của farm; lần sau vào tab Farm thì mở thẳng nhà này
+  // Mở nhà nào thì nhà đó là nhà xem gần nhất của farm; lần sau bấm thẻ farm thì mở thẳng nhà này
   const farmId = house?.farm_id
   useEffect(() => {
     if (!userId || !farmId) return
     setLastHouse(userId, farmId, houseId)
     setCurrentFarm(userId, farmId)
-    // Đã ở trong nhà rồi thì quay lại danh sách không bị tự mở lần nữa
-    markAutoOpened(farmId)
-  }, [userId, farmId, houseId, setLastHouse, setCurrentFarm, markAutoOpened])
+  }, [userId, farmId, houseId, setLastHouse, setCurrentFarm])
 
   const zoneAlerts: Alert[] = zoneId ? (alertsQuery.byScopeKey.get(getScopeKey({ zoneId }))?.alerts ?? []) : []
   const zoneAlertCount = zoneId ? (alertsQuery.byScopeKey.get(getScopeKey({ zoneId }))?.total ?? 0) : 0

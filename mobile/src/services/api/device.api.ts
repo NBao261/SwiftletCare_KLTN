@@ -2,6 +2,7 @@ import { apiClient } from '@/services/api/apiClient'
 import { ENDPOINTS } from '@/constants/apiEndpoints'
 import type {
   ApiResponse,
+  AudioTrack,
   CameraNode,
   CameraSourceView,
   CountingRing,
@@ -10,6 +11,7 @@ import type {
   SensorNode,
   StreamToken,
   UpdateCameraSourcePayload,
+  UpdateSpeakerSchedulePayload,
 } from '@/types'
 
 // Body đăng ký controller vào một Zone (FARM-FR-003): device_id và mã kích hoạt in trên nhãn
@@ -127,4 +129,21 @@ export const deviceApi = {
   // Có relayName thì chỉ trả relay đó về AUTO (BR-20); không có thì trả mọi relay của controller
   clearRelayOverride: (sensorNodeId: string, relayName?: keyof RelayStates) =>
     apiClient.delete(ENDPOINTS.RELAY_OVERRIDE(sensorNodeId), relayName ? { params: { relayName } } : undefined),
+
+  // Lịch loa ru và âm lượng (ENV-FR-013b): backend đẩy config xuống controller ngay, controller mất kết nối thì nhận khi kết nối lại
+  updateSpeakerSchedule: (sensorNodeId: string, payload: UpdateSpeakerSchedulePayload) =>
+    apiClient.put<ApiResponse<SensorNode>>(ENDPOINTS.SPEAKER_SCHEDULE(sensorNodeId), payload),
+
+  // Danh mục bài loa ru của controller (ENV-FR-013c); tải file lên làm trên web
+  listAudioTracks: (sensorNodeId: string) => apiClient.get<ApiResponse<AudioTrack[]>>(ENDPOINTS.AUDIO_TRACKS(sensorNodeId)),
+  setAudioTrackSynced: (sensorNodeId: string, trackId: string, isSynced: boolean) =>
+    apiClient.put<ApiResponse<AudioTrack>>(ENDPOINTS.AUDIO_TRACK_SYNC_STATUS(sensorNodeId, trackId), { synced_to_sd: isSynced }),
+  selectAudioTrack: (sensorNodeId: string, trackId: string) =>
+    apiClient.put<ApiResponse<SensorNode>>(ENDPOINTS.AUDIO_TRACK_SELECT(sensorNodeId, trackId)),
+  // Phát thử trên loa, tự dừng sau tối đa 5 phút rồi quay về lịch; controller phải ONLINE (409)
+  playAudioTrack: (sensorNodeId: string, trackId: string) =>
+    apiClient.post(ENDPOINTS.AUDIO_TRACK_PLAY_NOW(sensorNodeId, trackId)),
+  stopAudio: (sensorNodeId: string) => apiClient.post(ENDPOINTS.AUDIO_STOP(sensorNodeId)),
+  // Chỉ xoá khỏi danh mục, file trên thẻ SD vẫn còn; bài đang phát theo lịch thì 409
+  deleteAudioTrack: (sensorNodeId: string, trackId: string) => apiClient.delete(ENDPOINTS.AUDIO_TRACK(sensorNodeId, trackId)),
 }

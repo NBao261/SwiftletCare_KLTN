@@ -20,17 +20,20 @@ const CARD_SKELETON_HEIGHT = 88
 
 interface HealthDayCardProps {
   houseId: string
+  // Zone đang chọn ở hàng lọc màn nhà: trang Sức khoẻ và báo cáo dùng cho báo cáo tuần
+  zoneId?: string
 }
 
-// Trạng thái ngày gần nhất của nhà ở màn nhà (MF-06): luôn hiện trạng thái (BR-31); ngày còn chờ chấm thì thêm nút đánh giá
-export function HealthDayCard({ houseId }: HealthDayCardProps) {
+// Thẻ "Sức khoẻ và báo cáo" ở cuối màn nhà (MF-06): trạng thái ngày gần nhất, luôn hiện (BR-31), ngày còn chờ chấm thì thêm nút
+// đánh giá; chạm thẻ mở trang Sức khoẻ và báo cáo (trạng thái ngày, báo cáo, ngày lệch) theo nhà và Zone đang chọn
+export function HealthDayCard({ houseId, zoneId }: HealthDayCardProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const today = getVietnamDate()
   // Ngày được đánh giá sau phiên chiều (19:15), nên trước giờ đó ngày gần nhất là hôm qua
   const daysQuery = useHealthDays(houseId, shiftDate(today, -1), today)
   const latest = daysQuery.data?.[0] ?? null
-  const openList = () => router.push({ pathname: '/health', params: { houseId } })
+  const openList = () => router.push({ pathname: '/health', params: { houseId, zoneId: zoneId ?? '' } })
 
   if (daysQuery.isLoading) return <Skeleton width="100%" height={CARD_SKELETON_HEIGHT} radius={Radius.lg} />
 
@@ -76,11 +79,11 @@ export function HealthDayCard({ houseId }: HealthDayCardProps) {
   }
 
   return (
-    <Card onPress={openList} accessibilityLabel={t('Trạng thái ngày')} accessibilityHint={t('Mở các ngày của nhà')}>
+    <Card onPress={openList} accessibilityLabel={t('Sức khoẻ và báo cáo')} accessibilityHint={t('Mở trạng thái ngày, báo cáo và ngày lệch của nhà')}>
       <View style={styles.row}>
         <HeartbeatIcon size={20} color={palette.text} />
         <Text variant="body" weight="semiBold" style={styles.flex}>
-          {t('Trạng thái ngày')}
+          {t('Sức khoẻ và báo cáo')}
         </Text>
         <CaretRightIcon size={16} color={palette.textSecondary} />
       </View>

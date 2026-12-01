@@ -5,6 +5,7 @@ import {
   ArrowsLeftRightIcon,
   CpuIcon,
   GearSixIcon,
+  InfoIcon,
   QrCodeIcon,
   SwapIcon,
   TrashIcon,
@@ -69,6 +70,9 @@ interface DeviceListSectionProps {
   onAdd?: () => void
   // Có quyền quản lý thì truyền: bấm một dòng mở thao tác dời, thay, gỡ (FARM-FR-007b, 008)
   manage?: DeviceManageOptions
+  // Mở chi tiết thiết bị (trạng thái, chẩn đoán, bước áp cấu hình, khởi động lại — FARM-FR-013): người quản lý thấy dòng "Xem chi
+  // tiết" đầu bảng thao tác, người khác bấm dòng là mở luôn
+  onOpenDetail?: (device: ListedDevice) => void
 }
 
 // Tên và dòng phụ của từng thao tác trong bảng ⋮ của một thiết bị
@@ -91,7 +95,7 @@ const ACTION_ICONS = {
 // Mục danh sách thiết bị: camera AI của nhà (FARM-FR-004) hoặc controller của một tầng (FARM-FR-003). Không có nút "Sửa": thiết bị
 // thêm bằng nhãn QR / nhập tay; Farm Owner bấm một thiết bị để dời, thay, gỡ (FARM-FR-007b, 008). Danh sách của backend không trả
 // thiết bị đã gỡ, nên nút khôi phục chỉ có ngay sau khi gỡ, lúc mục này còn mở
-export function DeviceListSection({ id, kind, devices, scopeLabel, editor, onAdd, manage }: DeviceListSectionProps) {
+export function DeviceListSection({ id, kind, devices, scopeLabel, editor, onAdd, manage, onOpenDetail }: DeviceListSectionProps) {
   const palette = usePalette()
   const isCamera = kind === 'camera'
   const onlineCount = devices.filter(device => device.status === 'ONLINE').length
@@ -124,13 +128,25 @@ export function DeviceListSection({ id, kind, devices, scopeLabel, editor, onAdd
   }
 
   const menuActions: MenuAction[] = menuDevice
-    ? getDeviceActions(kind)
-        .filter(action => (action === 'move' ? Boolean(manage?.zone) : action === 'replace' ? Boolean(manage?.onReplace) : true))
-        .map(action => ({
-          icon: ACTION_ICONS[action],
-          ...getActionText(action),
-          onPress: () => runAction(action, menuDevice),
-        }))
+    ? [
+        ...(onOpenDetail
+          ? [
+              {
+                icon: InfoIcon,
+                label: t('Xem chi tiết'),
+                caption: t('Trạng thái, chẩn đoán và khởi động lại thiết bị'),
+                onPress: () => onOpenDetail(menuDevice),
+              },
+            ]
+          : []),
+        ...getDeviceActions(kind)
+          .filter(action => (action === 'move' ? Boolean(manage?.zone) : action === 'replace' ? Boolean(manage?.onReplace) : true))
+          .map(action => ({
+            icon: ACTION_ICONS[action],
+            ...getActionText(action),
+            onPress: () => runAction(action, menuDevice),
+          })),
+      ]
     : []
 
   const openRestore = () => {
@@ -173,7 +189,7 @@ export function DeviceListSection({ id, kind, devices, scopeLabel, editor, onAdd
           ) : undefined,
         },
       ],
-      onPress: manage ? () => setMenuDevice(device) : undefined,
+      onPress: manage ? () => setMenuDevice(device) : onOpenDetail ? () => onOpenDetail(device) : undefined,
       accessibilityLabel: `${device.device_id}: ${withSimulatedLabel(
         detailLabel ? `${statusLabel}, ${detailLabel}` : statusLabel,
         device.simulated,

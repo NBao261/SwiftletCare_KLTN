@@ -72,8 +72,6 @@ export const EMPTY_FARM_PREFS: Readonly<FarmPrefs> = Object.freeze({
 
 interface FarmPrefsState {
   byUserId: Record<string, FarmPrefs>
-  // Farm đã tự mở nhà xem gần nhất trong phiên này — chỉ giữ trong bộ nhớ, không lưu xuống máy
-  autoOpenedFarmIds: string[]
   setCurrentFarm: (userId: string, farmId: string) => void
   setLastHouse: (userId: string, farmId: string, houseId: string) => void
   togglePinnedHouse: (userId: string, houseId: string) => void
@@ -84,7 +82,6 @@ interface FarmPrefsState {
   setAnalyticsZone: (userId: string, houseId: string, zoneId: string | null) => void
   setAlertsPrefs: (userId: string, change: Partial<AlertsPrefs>) => void
   setHomeReturnRateOrder: (userId: string, order: ReturnRateOrder) => void
-  markAutoOpened: (farmId: string) => void
 }
 
 // Sửa lựa chọn của một tài khoản, giữ nguyên các tài khoản khác
@@ -120,7 +117,6 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
   persist(
     set => ({
       byUserId: {},
-      autoOpenedFarmIds: [],
       setCurrentFarm: (userId, farmId) => set(state => updatePrefs(state, userId, () => ({ currentFarmId: farmId }))),
       setLastHouse: (userId, farmId, houseId) =>
         set(state =>
@@ -154,10 +150,6 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
         set(state => updatePrefs(state, userId, prefs => ({ alerts: { ...prefs.alerts, ...change } }))),
       setHomeReturnRateOrder: (userId, order) =>
         set(state => updatePrefs(state, userId, () => ({ homeReturnRateOrder: order }))),
-      markAutoOpened: farmId =>
-        set(state =>
-          state.autoOpenedFarmIds.includes(farmId) ? state : { autoOpenedFarmIds: [...state.autoOpenedFarmIds, farmId] },
-        ),
     }),
     {
       name: 'farm-prefs',
