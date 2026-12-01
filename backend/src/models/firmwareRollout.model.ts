@@ -1,9 +1,8 @@
 import { Schema, model, Document, Types } from 'mongoose'
 
 // Đợt cập nhật firmware từ xa: một bản trong kho firmware cho các bộ điều khiển đã chọn.
-// Máy offline chờ trong đợt và nhận lệnh khi online lại; máy thử trước (canary) xong thì mới tới các máy còn lại
+// Gửi thật cho mọi máy đã chọn (bản build đã thử ở môi trường dev); máy offline chờ trong đợt và nhận lệnh khi online lại
 export type RolloutStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED'
-export type RolloutStage = 'CANARY' | 'ALL'
 export type RolloutTargetState = 'QUEUED' | 'SENT' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'SKIPPED'
 
 export const ROLLOUT_OPEN_STATUSES: RolloutStatus[] = ['ACTIVE', 'PAUSED']
@@ -14,7 +13,6 @@ export interface IRolloutTarget {
   node_id: Types.ObjectId
   device_id: string
   from_version: string
-  canary: boolean
   state: RolloutTargetState
   attempts: number
   sent_at?: Date
@@ -31,7 +29,6 @@ export interface IFirmwareRollout extends Document {
   image_id: Types.ObjectId
   version: string
   status: RolloutStatus
-  stage: RolloutStage
   // FAILURE: tự dừng vì một máy lỗi; ADMIN: Administrator bấm dừng
   paused_reason?: 'FAILURE' | 'ADMIN'
   note?: string
@@ -47,7 +44,6 @@ const targetSchema = new Schema<IRolloutTarget>(
     node_id:          { type: Schema.Types.ObjectId, ref: 'SensorNode', required: true },
     device_id:        { type: String, required: true },
     from_version:     { type: String, required: true },
-    canary:           { type: Boolean, default: false },
     state:            { type: String, enum: ['QUEUED', 'SENT', 'SUCCEEDED', 'FAILED', 'CANCELLED', 'SKIPPED'], default: 'QUEUED' },
     attempts:         { type: Number, default: 0 },
     sent_at:          Date,
@@ -64,7 +60,6 @@ const rolloutSchema = new Schema<IFirmwareRollout>(
     image_id:      { type: Schema.Types.ObjectId, ref: 'FirmwareImage', required: true },
     version:       { type: String, required: true },
     status:        { type: String, enum: ['ACTIVE', 'PAUSED', 'COMPLETED', 'CANCELLED'], default: 'ACTIVE' },
-    stage:         { type: String, enum: ['CANARY', 'ALL'], default: 'ALL' },
     paused_reason: { type: String, enum: ['FAILURE', 'ADMIN'] },
     note:          { type: String, trim: true, maxlength: 200 },
     targets:       { type: [targetSchema], default: [] },

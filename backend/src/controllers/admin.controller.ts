@@ -130,13 +130,12 @@ export const createFirmwareRollout = asyncHandler(async (req: Request, res: Resp
   const rollout = await firmwareRolloutService.createRollout(req.user._id, {
     image_id: req.body.image_id as string,
     node_ids: req.body.node_ids as string[],
-    canary_node_ids: req.body.canary_node_ids as string[] | undefined,
     note: req.body.note as string | undefined,
   })
   res.status(201).json({ success: true, data: rollout })
 })
 
-export const changeFirmwareRollout = (action: 'pause' | 'resume' | 'promote' | 'cancel') =>
+export const changeFirmwareRollout = (action: 'pause' | 'resume' | 'cancel') =>
   asyncHandler(async (req: Request, res: Response) => {
     res.json({ success: true, data: await firmwareRolloutService.changeRollout(req.user._id, req.params.id, action) })
   })

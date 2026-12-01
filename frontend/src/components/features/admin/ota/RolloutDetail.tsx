@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ArrowRightIcon, InfoIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { ArrowRightIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge, Button, ConfirmModal, DataTable, type DataTableColumn } from '@/components/ui'
-import { ROLLOUT_STATUS, failedCanaries, isOpenRollout, rolloutCounts, targetStatus } from '@/components/features/admin/ota/rollout.utils'
+import { ROLLOUT_STATUS, isOpenRollout, rolloutCounts, targetStatus } from '@/components/features/admin/ota/rollout.utils'
 import { useFirmwareRolloutAction, useRetryRolloutTarget } from '@/hooks/admin/useFirmwareRollouts'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { formatDateTime } from '@/lib/i18n'
@@ -9,12 +9,7 @@ import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
 import type { FirmwareRollout, RolloutAction, RolloutTarget } from '@/types'
 
-const CONFIRM_TEXT: Record<'promote' | 'cancel', { title: string; description: string; label: string }> = {
-  promote: {
-    title: 'Gửi cho mọi máy ngay?',
-    description: 'Các máy còn lại nhận bản cập nhật mà không chờ máy thử xong.',
-    label: 'Gửi tất cả',
-  },
+const CONFIRM_TEXT: Record<'cancel', { title: string; description: string; label: string }> = {
   cancel: {
     title: 'Huỷ đợt cập nhật?',
     description: 'Máy còn đang chờ sẽ không nhận bản cập nhật. Máy đang tải vẫn cập nhật xong. Không hoàn tác được.',
@@ -28,18 +23,16 @@ interface Props {
   locationById: Map<string, string>
 }
 
-// Một đợt: tiến độ, nút dừng/tiếp tục/gửi tất cả/huỷ và từng bộ điều khiển với trạng thái của nó
+// Một đợt: tiến độ, nút dừng/tiếp tục/huỷ và từng bộ điều khiển với trạng thái của nó
 export default function RolloutDetail({ rollout, onlineIds, locationById }: Props) {
   const action = useFirmwareRolloutAction()
   const retry = useRetryRolloutTarget()
   const push = useToastStore(s => s.push)
   const apiErrorMessage = useApiErrorMessage()
-  const [confirming, setConfirming] = useState<'promote' | 'cancel' | null>(null)
+  const [confirming, setConfirming] = useState<'cancel' | null>(null)
 
   const counts = rolloutCounts(rollout)
   const open = isOpenRollout(rollout)
-  const canaryCount = rollout.targets.filter(target => target.canary).length
-  const blockedBy = failedCanaries(rollout)
   const percent = counts.total ? Math.round((counts.succeeded / counts.total) * 100) : 0
   const onError = (err: unknown) => push(apiErrorMessage(err, t('Thao tác thất bại')), 'error')
 
@@ -51,10 +44,7 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
     {
       key: 'device', header: 'Thiết bị',
       render: target => (
-        <span className="flex flex-wrap items-center gap-2 font-semibold text-charcoal">
-          {target.device_id}
-          {target.canary && <Badge tone="info">{t('Máy thử')}</Badge>}
-        </span>
+        <span className="font-semibold text-charcoal">{target.device_id}</span>
       ),
     },
     { key: 'location', header: 'Vị trí', render: target => <span className="text-graphite">{locationById.get(target.node_id) ?? '_'}</span> },
@@ -110,11 +100,10 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
         </div>
         {open && (
           <div className="flex flex-wrap gap-2">
-            {rollout.stage === 'CANARY' && <Button variant="secondary" size="sm" onClick={() => setConfirming('promote')}>{t('Gửi tất cả ngay')}</Button>}
             {rollout.status === 'ACTIVE' && (
               <Button variant="secondary" size="sm" loading={action.isPending && action.variables?.action === 'pause'} onClick={() => run('pause')}>{t('Tạm dừng')}</Button>
             )}
-            {rollout.status === 'PAUSED' && blockedBy.length === 0 && (
+            {rollout.status === 'PAUSED' && (
               <Button size="sm" loading={action.isPending && action.variables?.action === 'resume'} onClick={() => run('resume')}>{t('Tiếp tục')}</Button>
             )}
             <Button variant="secondary" size="sm" onClick={() => setConfirming('cancel')}>{t('Huỷ đợt')}</Button>
@@ -137,15 +126,7 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
       {rollout.paused_reason === 'FAILURE' && rollout.status === 'PAUSED' && (
         <p className="flex items-start gap-2 rounded-2xl bg-orange-50 p-4 text-sm text-orange-700">
           <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
-          {blockedBy.length > 0
-            ? t('Máy thử {{ids}} cập nhật lỗi, đã quay về bản cũ và vẫn chạy bình thường. Kiểm tra máy rồi bấm Thử lại, hoặc Gửi tất cả ngay rồi Tiếp tục.', { ids: blockedBy.join(', ') })
-            : t('Đợt tự dừng vì có máy cập nhật lỗi. Máy đó đã quay về bản cũ và vẫn chạy bình thường. Kiểm tra máy rồi bấm Thử lại, hoặc Tiếp tục để gửi các máy còn lại.')}
-        </p>
-      )}
-      {rollout.stage === 'CANARY' && rollout.status === 'ACTIVE' && (
-        <p className="flex items-start gap-2 rounded-2xl bg-gray-50 p-4 text-sm text-charcoal">
-          <InfoIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
-          {t('Đang thử trên {{n}} máy. Các máy còn lại nhận bản cập nhật khi máy thử cập nhật xong.', { n: canaryCount })}
+          {t('Đợt tự dừng vì có máy cập nhật lỗi. Máy đó đã quay về bản cũ và vẫn chạy bình thường. Kiểm tra máy rồi bấm Thử lại, hoặc Tiếp tục để gửi các máy còn lại.')}
         </p>
       )}
 

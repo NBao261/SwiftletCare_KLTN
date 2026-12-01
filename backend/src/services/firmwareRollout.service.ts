@@ -18,7 +18,7 @@ import logger from '@/utils/logger.util'
 import type { Role } from '@/types'
 
 // Đợt cập nhật firmware từ xa: máy offline chờ trong đợt, nhận lệnh ở heartbeat đầu tiên khi online lại;
-// máy thử trước xong thì mới tới các máy còn lại; một máy lỗi thì cả đợt tự dừng
+// gửi thật cho mọi máy đã chọn cùng lúc (bản build đã thử ở môi trường dev); một máy lỗi thì cả đợt tự dừng
 
 const DOWNLOAD_PATH = '/firmware/ota/'
 // cmd.url của firmware là char[256]; token 64 ký tự hex
@@ -26,8 +26,6 @@ const MAX_COMMAND_URL = 255
 const TOKEN_HEX_LENGTH = 64
 // markOtaTimeouts chạy trước trong cùng job; máy SENT mà vẫn quá hạn sau chừng này là máy mất dấu ota_pending
 const STUCK_GRACE_MS = 2 * 60 * 1000
-// Máy thử trước coi là xong khi đã lên bản mới, đã bị gỡ hoặc bị huỷ
-const DONE_OK: RolloutTargetState[] = ['SUCCEEDED', 'SKIPPED', 'CANCELLED']
 const HIDDEN_FIELDS = '-targets.token_hash'
 
 const hashToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex')
@@ -169,7 +167,7 @@ export async function resendFailedTarget(rolloutId: unknown, nodeId: unknown, by
   }
 }
 
-// Gửi cho mọi máy tới lượt đang online, rồi chuyển sang lượt sau hoặc kết thúc đợt
+// Gửi cho mọi máy còn chờ đang online, rồi kết thúc đợt nếu không còn máy nào
 export async function dispatchRollout(rolloutId: unknown): Promise<void> {
   const rollout = await FirmwareRollout.findById(rolloutId)
   if (!rollout || rollout.status !== 'ACTIVE') return
@@ -177,7 +175,7 @@ export async function dispatchRollout(rolloutId: unknown): Promise<void> {
   if (!image?.app_sha256) return
   const base = downloadBase()
   for (const target of rollout.targets) {
-    if (target.state !== 'QUEUED' || (rollout.stage === 'CANARY' && !target.canary)) continue
+    if (target.state !== 'QUEUED') continue
     await sendTarget(rollout, target, image, base)
   }
   await advanceRollout(rolloutId)
@@ -186,11 +184,6 @@ export async function dispatchRollout(rolloutId: unknown): Promise<void> {
 async function advanceRollout(rolloutId: unknown): Promise<void> {
   const rollout = await getRollout(rolloutId)
   if (!rollout || rollout.status !== 'ACTIVE') return
-  const canaryDone = rollout.targets.filter(t => t.canary).every(t => DONE_OK.includes(t.state))
-  if (rollout.stage === 'CANARY' && canaryDone) {
-    const moved = await FirmwareRollout.updateOne({ _id: rollout._id, stage: 'CANARY' }, { stage: 'ALL' })
-    if (moved.modifiedCount === 1) return dispatchRollout(rollout._id)
-  }
   if (rollout.targets.some(t => TARGET_OPEN_STATES.includes(t.state))) return
   const done = await FirmwareRollout.updateOne({ _id: rollout._id, status: 'ACTIVE' }, { status: 'COMPLETED', finished_at: new Date() })
   if (done.modifiedCount !== 1) return
@@ -213,7 +206,6 @@ async function busyNodeIds(nodeIds: unknown[], exceptRolloutId?: unknown): Promi
 export interface CreateRolloutInput {
   image_id: string
   node_ids: string[]
-  canary_node_ids?: string[]
   note?: string
 }
 
@@ -225,8 +217,6 @@ export async function createRollout(adminId: string, input: CreateRolloutInput) 
   if (!image.app_sha256) throw ConflictError(`Firmware ${image.version} cần tải lên lại trước khi cập nhật từ xa. Xoá bản này rồi tải lại file`)
 
   const nodeIds = [...new Set(input.node_ids)]
-  const canaryIds = new Set(input.canary_node_ids ?? [])
-  if ([...canaryIds].some(id => !nodeIds.includes(id))) throw BadRequestError('Máy thử trước phải nằm trong các máy được chọn')
 
   const nodes = await SensorNode.find({ _id: { $in: nodeIds }, ...IN_SERVICE }).lean()
   if (nodes.length !== nodeIds.length) throw BadRequestError('Có bộ điều khiển không còn dùng. Tải lại danh sách rồi chọn lại')
@@ -243,19 +233,16 @@ export async function createRollout(adminId: string, input: CreateRolloutInput) 
 
   const rollout = await FirmwareRollout.create({
     image_id: image._id, version: image.version, note: input.note?.trim() || undefined, created_by: adminId,
-    stage: canaryIds.size ? 'CANARY' : 'ALL',
-    targets: nodes.map(node => ({
-      node_id: node._id, device_id: node.device_id, from_version: node.firmware_version, canary: canaryIds.has(String(node._id)),
-    })),
+    targets: nodes.map(node => ({ node_id: node._id, device_id: node.device_id, from_version: node.firmware_version })),
   })
   await logAction(adminId, 'FIRMWARE_ROLLOUT_CREATED', 'firmware_rollout', String(rollout._id), {
-    version: image.version, devices: nodes.length, canary: canaryIds.size,
+    version: image.version, devices: nodes.length,
   })
   await dispatchRollout(rollout._id)
   return getRollout(rollout._id)
 }
 
-type RolloutAction = 'pause' | 'resume' | 'promote' | 'cancel'
+type RolloutAction = 'pause' | 'resume' | 'cancel'
 
 const OPEN = { $in: ROLLOUT_OPEN_STATUSES }
 const CHANGED_MEANWHILE = 'Đợt cập nhật vừa thay đổi. Tải lại trang rồi thử lại'
@@ -264,32 +251,18 @@ const CHANGED_MEANWHILE = 'Đợt cập nhật vừa thay đổi. Tải lại tr
 const ACTIONS: Record<RolloutAction, { filter: Record<string, unknown>; update: () => Record<string, unknown> }> = {
   pause: { filter: { status: 'ACTIVE' }, update: () => ({ $set: { status: 'PAUSED', paused_reason: 'ADMIN' } }) },
   resume: { filter: { status: 'PAUSED' }, update: () => ({ $set: { status: 'ACTIVE' }, $unset: { paused_reason: '' } }) },
-  promote: { filter: { status: OPEN, stage: 'CANARY' }, update: () => ({ $set: { stage: 'ALL' } }) },
   cancel: { filter: { status: OPEN }, update: () => ({ $set: { status: 'CANCELLED', finished_at: new Date() }, $unset: { paused_reason: '' } }) },
 }
 
-function refusal(rollout: Pick<IFirmwareRollout, 'status' | 'stage'>, action: RolloutAction): string {
+function refusal(rollout: Pick<IFirmwareRollout, 'status'>, action: RolloutAction): string {
   if (!ROLLOUT_OPEN_STATUSES.includes(rollout.status)) return 'Đợt cập nhật đã kết thúc'
   if (action === 'pause' && rollout.status === 'PAUSED') return 'Đợt cập nhật đang tạm dừng'
   if (action === 'resume' && rollout.status === 'ACTIVE') return 'Đợt cập nhật đang chạy'
-  if (action === 'promote' && rollout.stage === 'ALL') return 'Đợt cập nhật đã gửi cho mọi máy'
   return CHANGED_MEANWHILE
-}
-
-// Đợt còn ở lượt máy thử mà mọi máy thử đã xong và có máy lỗi: không gửi tiếp được tới khi thử lại hoặc gửi tất cả
-export function failedCanaries(rollout: Pick<IFirmwareRollout, 'stage' | 'targets'>): string[] {
-  if (rollout.stage !== 'CANARY') return []
-  const canaries = rollout.targets.filter(target => target.canary)
-  if (canaries.some(target => TARGET_OPEN_STATES.includes(target.state))) return []
-  return canaries.filter(target => target.state === 'FAILED').map(target => target.device_id)
 }
 
 export async function changeRollout(adminId: string, id: string, action: RolloutAction) {
   const rollout = await findRolloutOrThrow(id)
-  const failed = action === 'resume' ? failedCanaries(rollout) : []
-  if (failed.length) {
-    throw ConflictError(`Máy thử ${failed.join(', ')} cập nhật lỗi nên chưa gửi tiếp được. Thử lại máy thử, hoặc gửi tất cả ngay rồi tiếp tục`)
-  }
   const { filter, update } = ACTIONS[action]
   const changed = await FirmwareRollout.updateOne({ _id: rollout._id, ...filter }, update())
   if (changed.modifiedCount !== 1) throw ConflictError(refusal(rollout, action))
