@@ -202,7 +202,7 @@ mobile/
    │  │                          #   useVideoZoom (chụm hai ngón zoom 1–4 lần, kéo khi đang phóng to, chạm đúp bật/tắt, nút +/-) ·
    │  │                          #   useAutoHideControls (thanh điều khiển trên video kiểu YouTube: chạm video hiện/ẩn, tự ẩn 3 giây khi đang phát) ·
    │  │                          #   useRegisterSensorNode · useRegisterCameraNode (đăng ký bằng mã trên nhãn; gcTime 0 để không giữ mã kích hoạt) · useSetupDeviceStatus (tiến trình setup: hỏi lại 5 giây tới khi thiết bị kết nối)
-   │  ├─ analytics/              # useAnalyticsScope (nhà, tầng, khoảng, tab, chỉ số: tham số route → đã nhớ → mặc định) · useAnalyticsKpis ·
+   │  ├─ analytics/              # useAnalyticsScope (Farm › Nhà › Zone, nhóm và mục con, khoảng, chỉ số, kỳ và cách sắp của So sánh nhà: tham số route → đã nhớ → mặc định) ·
    │  │                          #   useBirdDaily · useBirdBuckets · useCorrelations · useEnvSummaries · useForecast · useControlPerformances · useAutonomies · useEnvCompare (số trung bình các Zone) · useEnergy (điện năng ước tính 90 ngày) ·
    │  │                          #   useControlSuggestion · useZoneRelayOverrides · useHealthReports (theo nhà, theo loại kỳ) · useHouseHealthReport · useCreateHealthReport · useUpdateConclusion
    │  ├─ harvest/                # useFarmHarvests (đợt thu của farm) · useSaveHarvestRun (tạo / sửa / xoá từng loại yến song song, trả kết quả từng loại) ·

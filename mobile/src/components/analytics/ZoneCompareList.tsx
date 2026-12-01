@@ -50,7 +50,7 @@ function ZoneRow({ zone, isFirst }: ZoneRowProps) {
             {COMPARE_METRICS.map(item => {
               const value = metrics[item.key]
               const isOutside = isOutsideBounds(value, getThresholdBounds(item.metric, zone.thresholds))
-              const valueText = value === undefined ? '_' : `${formatDecimal(value, item.decimals)} ${item.unit}`
+              const valueText = value == null ? '_' : `${formatDecimal(value, item.decimals)} ${item.unit}`
               return (
                 <View
                   key={item.key}
@@ -64,7 +64,7 @@ function ZoneRow({ zone, isFirst }: ZoneRowProps) {
                   <Text
                     variant="body"
                     weight={isOutside ? 'bold' : 'regular'}
-                    color={value === undefined ? palette.textSecondary : isOutside ? palette.alert : palette.text}
+                    color={value == null ? palette.textSecondary : isOutside ? palette.alert : palette.text}
                   >
                     {valueText}
                   </Text>

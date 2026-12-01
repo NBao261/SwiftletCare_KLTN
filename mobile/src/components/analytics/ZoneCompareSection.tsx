@@ -79,7 +79,8 @@ export function ZoneCompareSection({ scope }: ZoneCompareSectionProps) {
       setHiddenZoneIds(current => {
         const next = new Set(current)
         if (next.has(line.zone._id)) next.delete(line.zone._id)
-        else next.add(line.zone._id)
+        // Giữ ít nhất một đường: không ẩn Zone cuối cùng còn hiện
+        else if (next.size < lines.length - 1) next.add(line.zone._id)
         return next
       }),
   }))
@@ -111,7 +112,7 @@ export function ZoneCompareSection({ scope }: ZoneCompareSectionProps) {
           }
           isLoading={summaries.isLoading}
           isError={summaries.isError}
-          isEmpty={times.length === 0}
+          isEmpty={times.length === 0 || series.length === 0}
           isFetching={summaries.isFetching && !summaries.isLoading}
           onRetry={() => summaries.refetch()}
           emptyAction={range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined}

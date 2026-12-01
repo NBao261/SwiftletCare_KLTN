@@ -113,8 +113,10 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
   const indoorHumidity = series.length > 0 ? humidityLine.map(point => point.value) : []
   const outdoorTemperature = outdoor.map(point => point?.temperature ?? null)
   const outdoorHumidity = outdoor.map(point => point?.humidity ?? null)
-  const nowTemperature = lastValue(indoorTemperature)
-  const nowHumidity = lastValue(indoorHumidity)
+  // Ô "hiện tại" lấy số đo gần nhất như dòng khí bên trên; chưa có thì lấy điểm cuối của biểu đồ (khoảng 7, 30 ngày là
+  // trung bình theo ngày)
+  const nowTemperature = latest?.temperature ?? lastValue(indoorTemperature)
+  const nowHumidity = latest?.humidity ?? lastValue(indoorHumidity)
   const latestOutdoor = [...outdoorPoints].reverse().find(point => point.temperature !== null || point.humidity !== null)
   const hasChartData = series.length > 0 || outdoorPoints.length > 0
   const rainfall = totalRainfall(outdoorPoints)

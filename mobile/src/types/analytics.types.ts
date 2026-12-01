@@ -137,12 +137,13 @@ export interface EnvCompareZone {
   zoneId: string
   zoneName: string
   thresholds: Thresholds
+  // $avg của backend trả null khi không mẫu nào có trường đó trong khoảng
   metrics: {
-    temperature?: number
-    humidity?: number
-    light_lux?: number
-    nh3_ppm?: number
-    co2_ppm?: number
+    temperature: number | null
+    humidity: number | null
+    light_lux: number | null
+    nh3_ppm: number | null
+    co2_ppm: number | null
     anomalyCount: number
     sampleCount: number
   } | null
