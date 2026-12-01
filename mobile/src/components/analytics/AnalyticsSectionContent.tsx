@@ -72,7 +72,14 @@ export function AnalyticsSectionContent({ scope, today, onOpenHouse }: Analytics
       case 'houses':
         return <HouseComparisonTab scope={scope} onOpenHouse={onOpenHouse} />
       case 'harvest':
-        return <HarvestTab scope={scope} today={today} />
+        return (
+          <HarvestTab
+            farmId={scope.farm?._id ?? ''}
+            house={scope.house}
+            zoneIds={scope.zones.map(zone => zone._id)}
+            today={today}
+          />
+        )
     }
   }
 

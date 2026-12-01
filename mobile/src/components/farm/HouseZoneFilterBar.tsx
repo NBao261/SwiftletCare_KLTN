@@ -1,16 +1,10 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { CaretDownIcon } from 'phosphor-react-native'
+import { ScrollView, StyleSheet } from 'react-native'
+import { FilterChip } from '@/components/common/FilterChip'
 import { OptionSheet } from '@/components/farm/OptionSheet'
-import { CHIP_LABEL_MAX_LENGTH } from '@/components/ui/choice-chip'
-import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
-import { usePalette } from '@/hooks/theme/usePalette'
+import { Spacing } from '@/constants/theme'
 import type { House, Zone } from '@/types'
 import { t } from '@/utils/i18n.utils'
-import { truncateText } from '@/utils/name.utils'
-
-const DOT_SIZE = 6
 
 type OpenSheet = 'house' | 'zone' | null
 
@@ -26,32 +20,6 @@ interface HouseZoneFilterBarProps {
   onSelectZone: (zoneId: string) => void
   // Mở/đóng bảng chọn: màn tạm dừng camera khi có bảng phủ lên
   onSheetVisibleChange?: (isVisible: boolean) => void
-}
-
-interface FilterChipProps {
-  label: string
-  accessibilityLabel: string
-  onPress: () => void
-  hasAlert?: boolean
-}
-
-// Một nút lọc bo tròn như hàng lọc của tab Cảnh báo: tên đang chọn và ▾; bấm mở bảng chọn (kể cả khi chỉ có một lựa chọn)
-function FilterChip({ label, accessibilityLabel, onPress, hasAlert = false }: FilterChipProps) {
-  const palette = usePalette()
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.chip, { backgroundColor: palette.surface }]}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-    >
-      <Text variant="body" weight="semiBold" numberOfLines={1}>
-        {truncateText(label, CHIP_LABEL_MAX_LENGTH)}
-      </Text>
-      {hasAlert && <View style={[styles.dot, { backgroundColor: palette.alert }]} />}
-      <CaretDownIcon size={14} color={palette.text} weight="bold" />
-    </Pressable>
-  )
 }
 
 // Hàng lọc dưới thanh trên của màn nhà: chọn nhà yến của farm, rồi khu vực của nhà; cảm biến và thiết bị bên dưới theo khu vực đã chọn
@@ -127,13 +95,4 @@ export function HouseZoneFilterBar({
 
 const styles = StyleSheet.create({
   row: { gap: Spacing.sm },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.sm,
-  },
-  dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: Radius.full },
 })

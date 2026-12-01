@@ -11,11 +11,9 @@ import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
 import { HouseZoneFilterBar } from '@/components/farm/HouseZoneFilterBar'
-import { HouseYieldRow } from '@/components/farm/HouseYieldRow'
 import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
 import { RelayControlSheet } from '@/components/farm/RelayControlSheet'
 import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
-import { HealthDayCard } from '@/components/health/HealthDayCard'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -44,8 +42,8 @@ interface RelaySelection {
 }
 
 /** Màn B – nhà yến của một farm (mở bằng thẻ farm): tên farm ở thanh trên, hàng lọc Nhà ▾ · Zone ▾, camera ghim đầu, đàn chim hôm
- * nay, 6 ô cảm biến và relay của Zone đang chọn, rồi trạng thái ngày và sản lượng ở cuối (VISION-FR-012/013, ENV-FR-005). Thiết
- * bị và cài đặt ở ⚙ (Cài đặt nhà) */
+ * nay, 6 ô cảm biến và relay của Zone đang chọn (VISION-FR-012/013, ENV-FR-005). Thiết bị và cài đặt ở ⚙ (Cài đặt nhà); sức khoẻ,
+ * báo cáo và thu hoạch ở Trang chủ */
 
 export default function HouseDetailScreen() {
   const palette = usePalette()
@@ -230,9 +228,6 @@ export default function HouseDetailScreen() {
           zoneAlerts={detail.zoneAlerts}
           onSelectRelay={(controller, relay) => setRelaySelection({ controllerId: controller._id, relay })}
         />
-        {/* Trạng thái ngày và sản lượng ở cuối để camera và cảm biến cùng nằm trong màn đầu */}
-        <HealthDayCard houseId={house._id} zoneId={detail.zone?._id} />
-        <HouseYieldRow farmId={house.farm_id} houseId={house._id} zoneIds={detail.zones.map(zone => zone._id)} />
       </ScrollView>
 
       {/* Mỗi lần chọn relay dựng lại sheet để lựa chọn BẬT/TẮT bắt đầu từ trạng thái hiện tại */}
