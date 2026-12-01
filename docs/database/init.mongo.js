@@ -774,10 +774,6 @@ ensureCollection("firmwarerollouts", {
       "bsonType": ["string", "null"],
       "enum": ["ACTIVE", "PAUSED", "COMPLETED", "CANCELLED", null]
     },
-    "stage": {
-      "bsonType": ["string", "null"],
-      "enum": ["CANARY", "ALL", null]
-    },
     "paused_reason": {
       "bsonType": ["string", "null"],
       "enum": ["FAILURE", "ADMIN", null]
@@ -798,9 +794,6 @@ ensureCollection("firmwarerollouts", {
           },
           "from_version": {
             "bsonType": "string"
-          },
-          "canary": {
-            "bsonType": ["bool", "null"]
           },
           "state": {
             "bsonType": ["string", "null"],
