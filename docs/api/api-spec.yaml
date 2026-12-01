@@ -858,7 +858,7 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/ApiSuccess"
                   - properties: { data: { $ref: "#/components/schemas/FirmwareRollout" } }
-        "400": { description: "Máy thử trước không nằm trong máy chọn, hoặc có bộ điều khiển không còn dùng", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "400": { description: "Có bộ điều khiển không còn dùng (đã gỡ)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { description: "Có máy chạy firmware trước 1.4.0, đã chạy đúng bản, hoặc đang có một lần cập nhật chưa xong (đợt khác hoặc lệnh gửi tay); câu báo liệt kê từng máy", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
