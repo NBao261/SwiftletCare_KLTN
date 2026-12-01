@@ -1,5 +1,5 @@
 import { t } from '@/i18n'
-import { alertBreach, formatSensor } from '@/lib/helpers'
+import { alertBreach, alertSensorText, formatSensor } from '@/lib/helpers'
 import { formatDateTime } from '@/lib/i18n'
 import type { Alert } from '@/types'
 
@@ -37,8 +37,9 @@ export default function AlertDetailsLine({ alert }: { alert: Alert }) {
   const breach = alertBreach(alert)
   const resetReason = alert.details?.reset_reason
   const actuator = actuatorText(alert)
+  const sensors = alertSensorText(alert)
 
-  if (!breach && !resetReason && !actuator) return null
+  if (!breach && !resetReason && !actuator && !sensors) return null
 
   return (
     <p className="text-sm text-charcoal">
@@ -57,6 +58,7 @@ export default function AlertDetailsLine({ alert }: { alert: Alert }) {
         </>
       )}
       {actuator && <span className="font-semibold">{actuator}</span>}
+      {sensors && <span className="font-semibold">{sensors}</span>}
       {resetReason && <span className="font-semibold">{t('Lý do khởi động lại: {{reason}}', { reason: resetReason })}</span>}
     </p>
   )

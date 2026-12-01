@@ -31,6 +31,8 @@ export interface AlertDetails {
   fault?: 'NO_CURRENT_WHILE_ON' | 'CURRENT_WHILE_OFF'
   current_a?: number
   normal_current_a?: number
+  // SENSOR_FAULT, RS485_BUS_FAILURE: cảm biến không trả lời (firmware từ 2.4.6)
+  sensors?: Array<'sound' | 'co2' | 'nh3' | 'light' | 'temperature' | 'humidity'>
 }
 
 export interface Alert {

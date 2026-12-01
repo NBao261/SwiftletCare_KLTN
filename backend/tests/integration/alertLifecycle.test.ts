@@ -76,6 +76,23 @@ describe('cảnh báo theo đợt tự đóng để lần tái phát không bị
   })
 })
 
+describe('SENSOR_FAULT, RS485_BUS_FAILURE nêu cảm biến nào không trả lời (THREAT-FR-013)', () => {
+  it('giữ các khoá cảm biến hợp lệ, bỏ khoá lạ; firmware cũ không gửi thì không có chi tiết', async () => {
+    const { node } = await seed()
+    const sensorFault = (await ingestDeviceAlert({
+      deviceId: node.device_id, type: 'SENSOR_FAULT', message: 'Cảm biến không phản hồi: CO2, NH3', sensors: ['co2', 'nh3', 'pressure', 7],
+    }))!
+    expect(sensorFault.details).toEqual({ sensors: ['co2', 'nh3'] })
+
+    const bus = (await ingestDeviceAlert({ deviceId: node.device_id, type: 'RS485_BUS_FAILURE', message: 'x', sensors: ['temperature', 'humidity', 'light'] }))!
+    expect(bus.details).toEqual({ sensors: ['light', 'temperature', 'humidity'] })
+
+    await Alert.deleteMany({})
+    const old = (await ingestDeviceAlert({ deviceId: node.device_id, type: 'SENSOR_FAULT', message: 'Một cảm biến RS485 không phản hồi (timeout/CRC)' }))!
+    expect(old.details).toBeUndefined()
+  })
+})
+
 describe('ACTUATOR_FAULT — tải không theo relay (THREAT-FR-014, BR-32)', () => {
   const fault = (deviceId: string, extra: Record<string, unknown>) =>
     ingestDeviceAlert({ deviceId, type: 'ACTUATOR_FAULT', message: 'tải không theo relay', ...extra })
