@@ -148,3 +148,15 @@ export function localizeWorkOrderTitle(workOrder: { title: string; alert_type?: 
   const rest = workOrder.title.slice(prefix.length)
   return `Repair: ${workOrder.alert_type ? localizeAlertTitle({ title: rest, type: workOrder.alert_type }, lang) : rest}`
 }
+
+// Cảm biến trên bus RS485, theo khoá firmware gửi (cùng khoá với màn Kiểm tra thiết bị)
+const ALERT_SENSOR_LABEL: Record<string, string> = {
+  sound: 'Tiếng ồn', co2: 'CO2', nh3: 'NH3', light: 'Ánh sáng', temperature: 'Nhiệt độ', humidity: 'Độ ẩm',
+}
+
+// Cảnh báo lỗi cảm biến nói cảm biến nào không trả lời; firmware trước 2.4.6 không gửi thì không có câu
+export function alertSensorText(alert: Pick<Alert, 'type' | 'details'>): string | undefined {
+  const sensors = alert.details?.sensors
+  if ((alert.type !== 'SENSOR_FAULT' && alert.type !== 'RS485_BUS_FAILURE') || !sensors?.length) return undefined
+  return t('Cảm biến không phản hồi: {{names}}', { names: sensors.map(key => t(ALERT_SENSOR_LABEL[key] ?? key)).join(', ') })
+}
