@@ -10,6 +10,8 @@ import type {
   ControlPerformanceResult,
   ControlSuggestion,
   CorrelationResult,
+  EnergyEstimate,
+  EnvCompareResult,
   EnvSummaryResult,
   ForecastResult,
 } from '@/types'
@@ -51,4 +53,12 @@ export const analyticsApi = {
   // Gợi ý hệ số bộ điều khiển fuzzy (ANALYTICS-FR-010), chỉ đọc
   getControlSuggestion: (zoneId: string) =>
     apiClient.get<ApiResponse<ControlSuggestion>>(ENDPOINTS.CONTROL_SUGGESTION, { params: { zoneId } }),
+
+  // Số đo trung bình của nhiều tầng trong cùng khoảng, kèm ngưỡng từng tầng để tô số ngoài ngưỡng
+  getEnvCompare: (zoneIds: string[], range: AnalyticsRange) =>
+    apiClient.get<ApiResponse<EnvCompareResult>>(ENDPOINTS.ENV_COMPARE, { params: { zoneIds: zoneIds.join(','), range } }),
+
+  // Điện năng ước tính của bơm và quạt theo tháng, 90 ngày gần nhất của một nhà (BR-45)
+  getEnergy: (houseId: string) =>
+    apiClient.get<ApiResponse<EnergyEstimate>>(ENDPOINTS.ENERGY, { params: { houseId } }),
 }
