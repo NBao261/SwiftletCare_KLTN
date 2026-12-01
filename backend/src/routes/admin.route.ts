@@ -91,11 +91,10 @@ router.get('/firmware-rollouts', ...paginationQuery, validate, adminController.l
 router.post('/firmware-rollouts',
   body('image_id').isString().isMongoId(),
   body('node_ids').isArray({ min: 1, max: 500 }), body('node_ids.*').isString().isMongoId(),
-  body('canary_node_ids').optional().isArray({ max: 500 }), body('canary_node_ids.*').isString().isMongoId(),
   body('note').optional().isString().trim().isLength({ max: 200 }), validate,
   adminController.createFirmwareRollout,
 )
-for (const action of ['pause', 'resume', 'promote', 'cancel'] as const) {
+for (const action of ['pause', 'resume', 'cancel'] as const) {
   router.post(`/firmware-rollouts/:id/${action}`, param('id').isMongoId(), validate, adminController.changeFirmwareRollout(action))
 }
 router.post('/firmware-rollouts/:id/targets/:nodeId/retry', param('id').isMongoId(), param('nodeId').isMongoId(), validate,

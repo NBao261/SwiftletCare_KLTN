@@ -23,16 +23,13 @@ interface Props {
 
 interface Row { node: SensorNode; reason: string | null }
 
-const NO_CANARY = ''
-
-// Tạo đợt: chọn bản trong kho, chọn máy (máy không cập nhật được thì khoá kèm lý do), chọn máy thử trước
+// Tạo đợt: chọn bản trong kho và chọn máy (máy không cập nhật được thì khoá kèm lý do). Gửi thật cho các máy đã chọn,
+// nên chỉ dùng bản build đã thử ở môi trường dev; production không có máy thử
 export default function CreateRolloutModal({ open, onClose, onCreated, images, nodes, rollouts, locationById, initialImageId }: Props) {
   const create = useCreateFirmwareRollout()
   const apiErrorMessage = useApiErrorMessage()
   const [imageId, setImageId] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
-  // null = tự chọn máy online đầu tiên; NO_CANARY = Administrator chọn không thử trước
-  const [canaryChoice, setCanaryChoice] = useState<string | null>(null)
   const [search, setSearch] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -53,8 +50,6 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
 
   const chosen = rows.filter(row => !row.reason && selected.has(row.node._id)).map(row => row.node)
   const online = chosen.filter(node => node.status === 'ONLINE')
-  // Mặc định máy online đầu tiên; không máy nào online thì không thử trước, để đợt không chờ một máy chưa biết khi nào lên
-  const canary = canaryChoice === NO_CANARY ? undefined : chosen.find(node => node._id === canaryChoice) ?? online[0]
 
   // Mở lại hoặc đổi bản: bắt đầu từ mọi máy chạy bản cũ hơn
   useEffect(() => {
@@ -66,7 +61,7 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
 
   useEffect(() => {
     if (open) setImageId(initialImageId ?? '')
-    else { setSearch(''); setNote(''); setCanaryChoice(null) }
+    else { setSearch(''); setNote('') }
   }, [open, initialImageId])
 
   function toggle(id: string) {
@@ -84,7 +79,6 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
     create.mutate({
       image_id: image._id,
       node_ids: chosen.map(node => node._id),
-      canary_node_ids: canary ? [canary._id] : [],
       note: note.trim() || undefined,
     }, {
       onSuccess: onCreated,
@@ -121,31 +115,18 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
   ]
 
   const imageOptions = images.map(image => ({ value: image._id, label: `${image.version} · ${formatStandardDate(image.created_at)}` }))
-  const canaryOptions = [
-    { value: NO_CANARY, label: t('Không thử trước, gửi tất cả ngay') },
-    ...chosen.map(node => ({
-      value: node._id,
-      label: node.status === 'ONLINE' ? node.device_id : t('{{id}} (mất kết nối)', { id: node.device_id }),
-    })),
-  ]
   const offlineCount = chosen.length - online.length
 
   const title = t('Tạo đợt cập nhật firmware')
   return (
     <Modal open={open} onClose={create.isPending ? () => undefined : onClose} size="xl" ariaLabel={title}>
       <div className="flex flex-col gap-5">
-        <ModalHeader title={title} description="Máy mất kết nối nhận bản cập nhật khi kết nối lại. Một máy cập nhật lỗi thì đợt tự dừng." />
+        <ModalHeader title={title} description="Bản cập nhật gửi thật tới các trang trại. Máy mất kết nối nhận khi kết nối lại. Một máy cập nhật lỗi thì đợt tự dừng." />
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-charcoal">
-            {t('Phiên bản')}
-            <SelectMenu field ariaLabel={t('Phiên bản')} value={image?._id ?? ''} options={imageOptions} onChange={setImageId} highlightFiltered={false} />
-          </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold text-charcoal">
-            {t('Thử trước trên')}
-            <SelectMenu field ariaLabel={t('Thử trước trên')} value={canary?._id ?? NO_CANARY} options={canaryOptions} onChange={setCanaryChoice} highlightFiltered={false} />
-          </label>
-        </div>
+        <label className="flex flex-col gap-1.5 text-sm font-semibold text-charcoal sm:max-w-sm">
+          {t('Phiên bản')}
+          <SelectMenu field ariaLabel={t('Phiên bản')} value={image?._id ?? ''} options={imageOptions} onChange={setImageId} highlightFiltered={false} />
+        </label>
 
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
@@ -175,12 +156,7 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
             <ul className="flex list-disc flex-col gap-1 pl-5">
               <li>{t('Cập nhật {{n}} bộ điều khiển lên firmware {{version}}.', { n: chosen.length, version })}</li>
               {offlineCount > 0 && <li>{t('{{n}} máy mất kết nối sẽ nhận khi kết nối lại.', { n: offlineCount })}</li>}
-              {canary
-                ? <li>{t('Thử trước trên {{id}}; các máy còn lại chờ máy này cập nhật xong.', { id: canary.device_id })}</li>
-                : <li>{t('Gửi tất cả cùng lúc, không thử trước.')}</li>}
-              {canary && canary.status !== 'ONLINE' && (
-                <li className="font-semibold text-orange-700">{t('Máy thử đang mất kết nối: các máy còn lại chờ tới khi máy này kết nối lại và cập nhật xong.')}</li>
-              )}
+              <li>{t('Máy đang kết nối nhận ngay. Chỉ gửi bản đã thử ở môi trường dev.')}</li>
             </ul>
           )}
         </div>

@@ -35,6 +35,10 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.6 (cảnh báo lỗi cảm biến nêu tên cảm biến, THREAT-FR-013) — chưa thử trên board.** Đã làm 01/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 121/121 (gồm `test_failed_sensors`). `SENSOR_FAULT` ghi "Cảm biến không phản hồi: CO2, NH3. Kiểm tra dây và nguồn của cảm biến đó" và gửi `sensors: ["co2","nh3"]`; `RS485_BUS_FAILURE` ghi các cảm biến mất kết nối. Ô `QueuedAlert` thêm `sensors` nên cảnh báo còn nằm chờ gửi lúc nâng cấp bị bỏ (khối NVS đổi kích thước). Còn phải thử trên board:
+> - rút dây một cảm biến (VD NH3): cảnh báo "Lỗi cảm biến" ghi đúng "NH3", web hiện "Cảm biến không phản hồi: NH3";
+> - rút dây chung RS485: cảnh báo "Lỗi đường truyền cảm biến" liệt kê các cảm biến mất kết nối.
+>
 > **2.4.5 (nội dung cảnh báo không bị cắt giữa chữ) — chưa thử trên board.** Đã làm 01/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 117/117. Ô `message` của cảnh báo chờ gửi giữ 159 byte; câu "phun sương không hiệu quả" khi tự ngừng phun dài 164 byte nên mất mấy chữ cuối ("…vị trí cảm b"). Nay mọi chuỗi chép vào cảnh báo cắt ở ranh giới chữ UTF-8 (`copyUtf8`), và hai câu phun sương được viết ngắn lại (146 và 156 byte), bỏ dấu " — ". Còn phải thử trên board:
 > - cho bơm chạy mà độ ẩm không tăng: cảnh báo hiện đủ câu "…Kiểm tra nước, béc phun, cửa và vị trí cảm biến".
 >
@@ -65,7 +69,7 @@
 > - sau khi Farm Owner cài Wi-Fi và lắp: nối được EMQX bằng mã mới, backend chuyển `ONLINE`;
 > - bo không tự vào chế độ nạp: trang báo giữ nút BOOT; giữ BOOT rồi kết nối lại thì nạp được;
 > - rút cáp giữa lúc nạp: trang báo lỗi, cắm lại thì trang tìm lại mục kho vừa tạo theo MAC ("Nạp lại", cấp mật khẩu mới, vẫn in được nhãn), không tạo thêm mục; bootloader ROM không bị ghi nên bo không hỏng hẳn.
-> - **đợt cập nhật từ xa (PR 3, FARM-FR-013b, plan §7.4), firmware không đổi:** trên staging, hai bộ điều khiển 2.4.0, tải lên bản 2.4.1; tạo đợt với máy thử đang online: máy thử tải qua `…/api/firmware/ota/<token>` (chứng chỉ Let's Encrypt của staging), lên 2.4.1, rồi máy thứ hai (đang tắt) vẫn chờ; bật máy thứ hai: nhận lệnh trong 1 phút và lên 2.4.1;
+> - **đợt cập nhật từ xa (PR 3, FARM-FR-013b, plan §7.4), firmware không đổi:** trên staging, hai bộ điều khiển 2.4.0, tải lên bản 2.4.1; tạo đợt với hai máy, một máy đang online: máy đó tải qua `…/api/firmware/ota/<token>` (chứng chỉ Let's Encrypt của staging) và lên 2.4.1, máy thứ hai (đang tắt) vẫn chờ; bật máy thứ hai: nhận lệnh trong 1 phút và lên 2.4.1;
 > - một bản cố tình không nối được broker: máy quay về bản cũ sau 10 phút, sau 30 phút máy ghi lỗi và đợt tự dừng.
 >
 > **2.3.2 (mức cảnh báo theo BR-15, G-32) — chưa thử trên board.** `SPEAKER_FAILURE` gửi mức `HIGH` thay vì `CRITICAL`. Backend từ G-32 tự đặt mức theo loại và bỏ qua trường `severity`, nên board còn chạy bản cũ vẫn ra cảnh báo `HIGH`; không cần kiểm gì thêm trên board ngoài các mục của 2.3.1.

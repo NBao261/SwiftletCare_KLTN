@@ -71,7 +71,7 @@ export default function AdminOtaPage() {
     <div className="flex flex-col gap-5">
       <SectionCard
         description="Cập nhật firmware từ xa cho bộ điều khiển. Máy mất kết nối nhận bản cập nhật khi kết nối lại."
-        help="Mỗi đợt thử trước trên một máy, máy đó cập nhật xong thì mới gửi các máy còn lại. Máy nào không lên được bản mới trong 30 phút thì tự quay về bản cũ, và đợt tự dừng để bạn kiểm tra."
+        help="Mỗi đợt gửi thật tới mọi máy đã chọn, nên chỉ tải lên bản đã thử ở môi trường dev. Máy nào không lên được bản mới trong 30 phút thì tự quay về bản cũ, và đợt tự dừng để bạn kiểm tra."
         action={actions}
       >
         {!hasImages && images && (

@@ -181,7 +181,7 @@ export interface FirmwareImage {
 export type RolloutStatus = 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'CANCELLED'
 export type RolloutTargetState = 'QUEUED' | 'SENT' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED' | 'SKIPPED'
 export interface RolloutTarget {
-  node_id: string; device_id: string; from_version: string; canary: boolean
+  node_id: string; device_id: string; from_version: string
   state: RolloutTargetState; attempts: number
   sent_at?: string | null; finished_at?: string | null
   // TIMEOUT: quá hạn xác nhận, máy đã quay về bản cũ; NOT_IN_SERVICE: máy bị gỡ trước khi tới lượt
@@ -190,14 +190,12 @@ export interface RolloutTarget {
 export interface FirmwareRollout {
   _id: string; image_id: string; version: string
   status: RolloutStatus
-  // CANARY: mới gửi cho máy thử trước
-  stage: 'CANARY' | 'ALL'
   paused_reason?: 'FAILURE' | 'ADMIN' | null
   note?: string | null
   targets: RolloutTarget[]
   created_at: string; finished_at?: string | null
 }
-export type RolloutAction = 'pause' | 'resume' | 'promote' | 'cancel'
+export type RolloutAction = 'pause' | 'resume' | 'cancel'
 
 // thiết bị đã gỡ còn khôi phục được (GET …?removed=recent, chỉ Farm Owner)
 export type RemovedDevice = (SensorNode | CameraNode) & {

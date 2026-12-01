@@ -103,19 +103,20 @@ function sentUrl(deviceId: string): string {
 }
 
 describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
-  it('máy thử trước, rồi các máy còn lại; máy offline nhận khi online lại; xong thì báo người tạo', async () => {
+  it('gửi thật cho mọi máy đang online cùng lúc; máy offline nhận khi online lại; xong thì báo người tạo', async () => {
     const { admin, owner, node, image, token } = await seed()
-    const canary = await node('ctl-a', 'ONLINE')
+    const first = await node('ctl-a', 'ONLINE')
     const offline = await node('ctl-b', 'OFFLINE')
     const online = await node('ctl-c', 'ONLINE')
 
     const res = await create(token, {
-      image_id: image._id, node_ids: [canary._id, offline._id, online._id].map(String), canary_node_ids: [String(canary._id)], note: 'Sửa lỗi',
+      image_id: image._id, node_ids: [first._id, offline._id, online._id].map(String), note: 'Sửa lỗi',
     }).expect(201)
     const id = res.body.data._id as string
-    expect(res.body.data).toMatchObject({ version: '2.5.0', status: 'ACTIVE', stage: 'CANARY' })
+    expect(res.body.data).toMatchObject({ version: '2.5.0', status: 'ACTIVE' })
+    expect(res.body.data.stage).toBeUndefined()
     expect(JSON.stringify(res.body.data)).not.toContain('token_hash')
-    expect(await states(id)).toEqual({ 'ctl-a': 'SENT', 'ctl-b': 'QUEUED', 'ctl-c': 'QUEUED' })
+    expect(await states(id)).toEqual({ 'ctl-a': 'SENT', 'ctl-b': 'QUEUED', 'ctl-c': 'SENT' })
 
     // Lệnh mang phần firmware (từ 0x10000) và link tải riêng cho máy
     const app0 = factoryImage('2.5.0').subarray(APP_OFFSET)
@@ -131,12 +132,11 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     expect(Buffer.compare(file.body as Buffer, app0)).toBe(0)
     expect(file.headers['content-length']).toBe(String(app0.length))
     await request(app).get(`/firmware/ota/${'0'.repeat(64)}`).expect(404)
-    expect((await SensorNode.findById(canary._id))!.ota_pending!.url).not.toContain(url.slice(-64))
+    expect((await SensorNode.findById(first._id))!.ota_pending!.url).not.toContain(url.slice(-64))
 
-    // Máy thử lên bản mới → tới lượt các máy còn lại; máy offline vẫn chờ
+    // Máy lên bản mới; máy offline vẫn chờ
     await heartbeat('ctl-a', '2.5.0')
     expect(await states(id)).toEqual({ 'ctl-a': 'SUCCEEDED', 'ctl-b': 'QUEUED', 'ctl-c': 'SENT' })
-    expect((await FirmwareRollout.findById(id).lean())!.stage).toBe('ALL')
     // Link của máy đã xong không dùng được nữa
     await request(app).get(url.slice(BASE.length)).expect(404)
 
@@ -213,23 +213,23 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     await request(app).post(`/admin/firmware-rollouts/${id}/targets/${b._id}/retry`).set('Authorization', `Bearer ${token}`).expect(409)
   })
 
-  it('dừng, tiếp tục, gửi tất cả ngay, huỷ; bản đang dùng không xoá được', async () => {
+  it('dừng, tiếp tục, huỷ; bản đang dùng không xoá được; không còn "gửi tất cả" hay máy thử', async () => {
     const { node, image, token } = await seed()
     const a = await node('ctl-a', 'OFFLINE')
-    const b = await node('ctl-b', 'ONLINE')
+    const b = await node('ctl-b', 'OFFLINE')
     const c = await node('ctl-c', 'OFFLINE')
-    const id = (await create(token, {
-      image_id: image._id, node_ids: [a, b, c].map(n => String(n._id)), canary_node_ids: [String(a._id)],
-    }).expect(201)).body.data._id as string
+    const id = (await create(token, { image_id: image._id, node_ids: [a, b, c].map(n => String(n._id)) }).expect(201)).body.data._id as string
     expect(await states(id)).toEqual({ 'ctl-a': 'QUEUED', 'ctl-b': 'QUEUED', 'ctl-c': 'QUEUED' })
 
     await act(token, id, 'pause').expect(200)
     await act(token, id, 'pause').expect(409)
-    await act(token, id, 'promote').expect(200)
+    // Đang tạm dừng: máy online lại cũng chưa nhận
+    await SensorNode.updateOne({ _id: b._id }, { status: 'ONLINE' })
+    await heartbeat('ctl-b', '2.4.0')
     expect(await states(id)).toMatchObject({ 'ctl-b': 'QUEUED' })
     await act(token, id, 'resume').expect(200)
     expect(await states(id)).toMatchObject({ 'ctl-b': 'SENT' })
-    await act(token, id, 'promote').expect(409)
+    await act(token, id, 'promote').expect(404)
 
     await request(app).delete(`/admin/firmware-images/${image._id}`).set('Authorization', `Bearer ${token}`).expect(409)
 
@@ -241,7 +241,7 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     expect(await states(id)).toMatchObject({ 'ctl-b': 'SUCCEEDED' })
     await act(token, id, 'resume').expect(409)
     await request(app).delete(`/admin/firmware-images/${image._id}`).set('Authorization', `Bearer ${token}`).expect(200)
-    expect(await AuditLog.countDocuments({ action: /^FIRMWARE_ROLLOUT_/ })).toBe(5)
+    expect(await AuditLog.countDocuments({ action: /^FIRMWARE_ROLLOUT_/ })).toBe(4)
   })
 
   it('chọn máy: từ chối firmware quá cũ, đã đúng bản, đang trong đợt khác; lệnh OTA gửi tay bị chặn', async () => {
@@ -253,7 +253,6 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     const tooOld = await create(token, { image_id: image._id, node_ids: [String(old._id), String(same._id)] }).expect(409)
     expect(tooOld.body.error.message).toContain('ctl-old')
     expect(tooOld.body.error.message).toContain('ctl-same')
-    await create(token, { image_id: image._id, node_ids: [String(a._id)], canary_node_ids: [String(old._id)] }).expect(400)
     await create(token, { image_id: image._id, node_ids: [] }).expect(422)
     await create(ownerToken, { image_id: image._id, node_ids: [String(a._id)] }).expect(403)
 
@@ -342,21 +341,19 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     expect(publishDeviceCommand).not.toHaveBeenCalled()
   })
 
-  it('máy thử lỗi: "Tiếp tục" bị từ chối kèm cách đi tiếp, gửi tất cả rồi tiếp tục thì chạy', async () => {
+  it('một máy lỗi: đợt tự dừng, máy còn chờ không nhận; Quản trị viên tiếp tục thì gửi tiếp, máy lỗi giữ lỗi', async () => {
     const { node, image, token } = await seed()
-    const canary = await node('ctl-a', 'ONLINE')
-    const other = await node('ctl-b', 'ONLINE')
-    const id = (await create(token, {
-      image_id: image._id, node_ids: [String(canary._id), String(other._id)], canary_node_ids: [String(canary._id)],
-    }).expect(201)).body.data._id as string
+    const failing = await node('ctl-a', 'ONLINE')
+    const later = await node('ctl-b', 'OFFLINE')
+    const id = (await create(token, { image_id: image._id, node_ids: [String(failing._id), String(later._id)] }).expect(201)).body.data._id as string
 
-    await SensorNode.updateOne({ _id: canary._id }, { 'ota_pending.requested_at': new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS - 1000) })
+    await SensorNode.updateOne({ _id: failing._id }, { 'ota_pending.requested_at': new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS - 1000) })
     await markOtaTimeouts()
-    const refused = await act(token, id, 'resume').expect(409)
-    expect(refused.body.error.message).toContain('ctl-a')
     expect((await FirmwareRollout.findById(id).lean())!.status).toBe('PAUSED')
+    await SensorNode.updateOne({ _id: later._id }, { status: 'ONLINE' })
+    await heartbeat('ctl-b', '2.4.0')
+    expect(await states(id)).toEqual({ 'ctl-a': 'FAILED', 'ctl-b': 'QUEUED' })
 
-    await act(token, id, 'promote').expect(200)
     await act(token, id, 'resume').expect(200)
     expect(await states(id)).toEqual({ 'ctl-a': 'FAILED', 'ctl-b': 'SENT' })
   })

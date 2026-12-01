@@ -48,7 +48,7 @@ struct ActuatorDetails {
 // actuator: chỉ cho ACTUATOR_FAULT (THREAT-FR-014), gửi kèm load, fault, normalCurrentA, currentA
 bool publishAlert(const char *alertType, const char *severity,
                   const char *payload, const char *resetReason = nullptr,
-                  const ActuatorDetails *actuator = nullptr);
+                  const ActuatorDetails *actuator = nullptr, const char *sensors = nullptr);
 // Gửi 1 dòng telemetry đã buffer, nguyên văn, QoS 1; true khi broker đã xác nhận (ENV-FR-024)
 bool publishBufferedLine(const String &jsonLine);
 } // namespace MQTTManager

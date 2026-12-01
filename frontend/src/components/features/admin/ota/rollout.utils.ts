@@ -14,7 +14,7 @@ export const ROLLOUT_STATUS: Record<RolloutStatus, { label: string; tone: BadgeT
 
 export const isOpenRollout = (rollout: FirmwareRollout) => rollout.status === 'ACTIVE' || rollout.status === 'PAUSED'
 
-// Máy chờ vì đâu: offline, chưa tới lượt (chờ máy thử) hay đợt đang dừng
+// Máy chờ vì đâu: offline hay đợt đang dừng
 export function targetStatus(
   target: RolloutTarget, rollout: FirmwareRollout, online: boolean,
 ): { label: string; tone: BadgeTone } {
@@ -28,7 +28,6 @@ export function targetStatus(
       if (rollout.status === 'CANCELLED') return { label: 'Đã huỷ', tone: 'neutral' }
       if (!online) return { label: 'Chờ máy kết nối lại', tone: 'warning' }
       if (rollout.status === 'PAUSED') return { label: 'Chờ đợt tiếp tục', tone: 'warning' }
-      if (rollout.stage === 'CANARY' && !target.canary) return { label: 'Chờ máy thử xong', tone: 'neutral' }
       return { label: 'Đang gửi', tone: 'info' }
   }
 }
@@ -51,14 +50,6 @@ export function rolloutCounts(rollout: FirmwareRollout): RolloutCounts {
 export function busyNodeIds(rollouts: FirmwareRollout[]): Set<string> {
   return new Set(rollouts.filter(isOpenRollout).flatMap(rollout =>
     rollout.targets.filter(target => target.state === 'QUEUED' || target.state === 'SENT').map(target => target.node_id)))
-}
-
-// Còn ở lượt máy thử mà mọi máy thử đã xong và có máy lỗi: "Tiếp tục" không gửi được gì (backend trả 409)
-export function failedCanaries(rollout: FirmwareRollout): string[] {
-  if (rollout.stage !== 'CANARY') return []
-  const canaries = rollout.targets.filter(target => target.canary)
-  if (canaries.some(target => target.state === 'QUEUED' || target.state === 'SENT')) return []
-  return canaries.filter(target => target.state === 'FAILED').map(target => target.device_id)
 }
 
 // null = chọn được; còn lại là lý do hiện cạnh máy (cùng điều kiện backend kiểm)

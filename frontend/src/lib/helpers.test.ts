@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRelativeTime, formatDuration, lastPage, localizeAlertTitle, localizeWorkOrderTitle } from '@/lib/helpers'
+import { formatRelativeTime, formatDuration, lastPage, alertSensorText, localizeAlertTitle, localizeWorkOrderTitle } from '@/lib/helpers'
 
 describe('formatRelativeTime', () => {
   const now = Date.parse('2026-09-22T12:00:00Z')
@@ -50,5 +50,19 @@ describe('localizeWorkOrderTitle', () => {
     expect(localizeWorkOrderTitle(repair, 'vi')).toBe(repair.title)
     expect(localizeWorkOrderTitle({ title: 'Sửa chữa: Béc phun số 3', alert_type: null }, 'en')).toBe('Repair: Béc phun số 3')
     expect(localizeWorkOrderTitle({ title: 'Thay quạt hút', alert_type: null }, 'en')).toBe('Thay quạt hút')
+  })
+})
+
+describe('alertSensorText', () => {
+  it('nêu cảm biến không trả lời của SENSOR_FAULT và RS485_BUS_FAILURE', () => {
+    expect(alertSensorText({ type: 'SENSOR_FAULT', details: { sensors: ['co2', 'nh3'] } })).toBe('Cảm biến không phản hồi: CO2, NH3')
+    expect(alertSensorText({ type: 'RS485_BUS_FAILURE', details: { sensors: ['temperature', 'humidity'] } }))
+      .toBe('Cảm biến không phản hồi: Nhiệt độ, Độ ẩm')
+  })
+
+  it('không có câu khi firmware cũ không gửi danh sách hoặc loại cảnh báo khác', () => {
+    expect(alertSensorText({ type: 'SENSOR_FAULT', details: null })).toBeUndefined()
+    expect(alertSensorText({ type: 'SENSOR_FAULT', details: { sensors: [] } })).toBeUndefined()
+    expect(alertSensorText({ type: 'THRESHOLD_BREACH', details: { sensors: ['co2'] } })).toBeUndefined()
   })
 })
