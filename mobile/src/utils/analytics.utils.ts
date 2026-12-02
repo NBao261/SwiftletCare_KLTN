@@ -210,3 +210,26 @@ export function getAxisBounds(
   const padding = Math.max((max - min) * 0.1, Math.abs(max) * 0.02, 1)
   return { base: Math.floor(min - padding), top: Math.ceil(max + padding) }
 }
+
+// Phần đã dùng so với mốc bảo trì, chặn trong 0–1 để vẽ thanh; mốc không dương thì coi như chưa có mốc
+export function getUsageRatio(value: number, limit: number): number {
+  if (!(limit > 0) || !(value > 0)) return 0
+  return Math.min(value / limit, 1)
+}
+
+// Đã tới hoặc vượt mốc bảo trì
+export function isUsageDue(value: number, limit: number): boolean {
+  return limit > 0 && value >= limit
+}
+
+// Số ngoài mức thấp, mức cao của ngưỡng (thiếu mức nào thì không xét mức đó)
+export function isOutsideBounds(value: number | null | undefined, bounds: { min?: number; max?: number }): boolean {
+  if (value === null || value === undefined) return false
+  return (bounds.min !== undefined && value < bounds.min) || (bounds.max !== undefined && value > bounds.max)
+}
+
+// Tổng điện của một tháng; cả hai tải không có dòng đo thì null, không phải 0
+export function sumEnergyKwh(misting: number | null, ventilation: number | null): number | null {
+  if (misting === null && ventilation === null) return null
+  return (misting ?? 0) + (ventilation ?? 0)
+}

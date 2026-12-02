@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { Card } from '@/components/ui/card'
-import { OverrideHistoryCard } from '@/components/analytics/OverrideHistoryCard'
+import { router } from 'expo-router'
+import { RangePickerButton } from '@/components/analytics/RangePickerButton'
+import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { StatRow } from '@/components/analytics/StatRow'
-import { SuggestionCard } from '@/components/analytics/SuggestionCard'
+import { StatStrip } from '@/components/analytics/StatStrip'
+import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { CHART_HEIGHT, ChartFrame } from '@/components/charts/ChartFrame'
 import { ControlChart } from '@/components/charts/ControlChart'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
@@ -14,58 +18,61 @@ import { useAutonomies } from '@/hooks/analytics/useAutonomies'
 import { useControlPerformances } from '@/hooks/analytics/useControlPerformances'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
-import type { AnalyticsRange, FuzzyTuning, TuningChange } from '@/types'
-import { getAxisBounds, summarizeValues } from '@/utils/analytics.utils'
+import type { AnalyticsRange, FuzzyTuning, LoadUsage, TuningChange } from '@/types'
+import { getAxisBounds, isUsageDue, summarizeValues } from '@/utils/analytics.utils'
 import { formatDateTime, formatVietnamDayMonthOf, formatVietnamTime } from '@/utils/date.utils'
-import { getFuzzyTuningLabel, getRoleLabel } from '@/utils/label.utils'
+import { formatFuzzyTuningValue, getFuzzyTuningLabel, getRoleLabel } from '@/utils/label.utils'
+import { RETURN_TO_ANALYTICS } from '@/utils/navigation.utils'
 import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 import { canPerform } from '@/utils/permission.utils'
-import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
 interface ControlTabProps {
   scope: AnalyticsScope
 }
 
-// Phần trăm hoặc "_"
-function formatPercentOrBlank(value: number | null | undefined, decimals = 1): string {
-  return value === null || value === undefined ? '_' : formatPercentValue(value, decimals)
-}
-
-// Số lần đóng ngắt mỗi giờ; null khi chưa đủ 15 phút dữ liệu
-function formatPerHour(value: number | null | undefined): string {
-  return value === null || value === undefined ? '_' : t('{count}/giờ', { count: formatDecimal(value, 1) })
-}
-
-// Giá trị một hệ số kèm đơn vị
-function formatTuningValue(key: keyof FuzzyTuning, value: number | boolean | undefined): string {
-  if (value === undefined) return '_'
-  if (typeof value === 'boolean') return value ? t('Bật') : t('Tắt')
-  return `${formatStoredNumber(value)}${getFuzzyTuningLabel(key).unit}`
+// Số một chữ số lẻ, chưa có thì "_"
+function formatOneDecimal(value: number | null | undefined): string {
+  return value === null || value === undefined ? '_' : formatDecimal(value, 1)
 }
 
 function getTimeFormatter(range: AnalyticsRange): (isoDate: string) => string {
   return range === '7d' || range === '30d' ? formatVietnamDayMonthOf : formatVietnamTime
 }
 
-// Tab Điều khiển (theo tầng, đặc tả §6): độ ẩm chồng công suất phun sương, quạt; mốc đổi hệ số; ba số phụ;
-// lịch sử điều khiển tay; gợi ý hệ số
+// "Bơm 120/2.000 giờ · 300/50.000 lần" như web
+function formatUsage(label: string, usage: LoadUsage, limit: LoadUsage): string {
+  return t('{load} {hours}/{hourLimit} giờ · {switches}/{switchLimit} lần', {
+    load: label,
+    hours: formatDecimal(usage.hours, 0),
+    hourLimit: formatDecimal(limit.hours, 0),
+    switches: formatDecimal(usage.switches, 0),
+    switchLimit: formatDecimal(limit.switches, 0),
+  })
+}
+
+// Mục "Vận hành tự động" của nhóm Vận hành thiết bị (theo Zone, đặc tả §6), như thẻ "Hiệu quả vận hành tự động" của web:
+// bốn số tóm tắt, độ ẩm chồng mức chạy phun sương, quạt với mốc đổi hệ số, thời gian chạy từ lần bảo trì trước so với mốc,
+// hệ số mờ đang áp kèm nút "Chỉnh hệ số mờ"
 export function ControlTab({ scope }: ControlTabProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const zone = scope.focusZone
   const zoneId = zone?._id ?? ''
+  const houseId = scope.house?._id ?? ''
   const performances = useControlPerformances(zoneId ? [zoneId] : [], scope.range)
   const autonomies = useAutonomies(zoneId ? [zoneId] : [], scope.range)
   const [openChange, setOpenChange] = useState<TuningChange | null>(null)
   const performance = performances.byZone.get(zoneId)
   const autonomy = autonomies.byZone.get(zoneId)
+  const stats = performance?.stats
   const series = performance?.series ?? []
   const times = series.map(point => point.timestamp)
   const humidity = series.map(point => point.humidity)
   const formatTime = getTimeFormatter(scope.range)
   const thresholds = performance?.thresholds
   const changes = performance?.tuning_changes ?? []
+  const tuning = performance?.fuzzy_tuning
   // Mốc đổi hệ số: điểm đầu tiên từ lúc đổi trở đi
   const markerIndexes = changes
     .map(change => times.findIndex(time => time >= change.changed_at))
@@ -76,32 +83,77 @@ export function ControlTab({ scope }: ControlTabProps) {
     ? zone?.fuzzy_tuning_history?.find(entry => entry.changed_at === openChange.changed_at)
     : undefined
 
+  const openTuning = () =>
+    router.push({
+      pathname: '/(tabs)/farms/[houseId]/settings',
+      params: { houseId, section: 'fuzzy', zoneId, edit: '1', returnTo: RETURN_TO_ANALYTICS },
+    })
+
   if (!zone) return null
 
   return (
-    <View style={styles.tab}>
-      {scope.selectedZoneId === null && (
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Đang xem {zone} · chọn khu vực ở trên để đổi', { zone: zone.name })}
-        </Text>
-      )}
-      <Card>
+    <Card style={styles.card}>
+      <SectionHeader
+        title={t('Hiệu quả vận hành tự động')}
+        subtitle={t('Hệ thống tự điều khiển được bao nhiêu phần thời gian, và giữ độ ẩm, nhiệt độ trong ngưỡng tốt đến đâu')}
+        action={<RangePickerButton scope={scope} />}
+      />
+      <StatStrip
+        items={[
+          {
+            label: t('Thời gian chạy tự động'),
+            value: formatOneDecimal(autonomy?.auto_mode_pct),
+            unit: '%',
+            sub: autonomy
+              ? t('{count} lần điều khiển tay · {minutes} phút', {
+                  count: formatDecimal(autonomy.override_count, 0),
+                  minutes: formatDecimal(autonomy.manual_minutes, 0),
+                })
+              : t('Chưa đủ dữ liệu'),
+          },
+          {
+            label: t('Độ ẩm trong ngưỡng'),
+            value: formatOneDecimal(stats?.humidityInRangePct),
+            unit: '%',
+            sub: thresholds
+              ? t('Ngưỡng {min}–{max}{unit}', { min: thresholds.humidity_min, max: thresholds.humidity_max, unit: '%' })
+              : t('Chưa đủ dữ liệu'),
+          },
+          {
+            label: t('Nhiệt độ trong ngưỡng'),
+            value: formatOneDecimal(stats?.temperatureInRangePct),
+            unit: '%',
+            sub: thresholds
+              ? t('Ngưỡng {min}–{max}{unit}', { min: thresholds.temp_min, max: thresholds.temp_max, unit: '°C' })
+              : t('Chưa đủ dữ liệu'),
+          },
+          {
+            label: t('Số lần bật tắt mỗi giờ'),
+            value: `${formatOneDecimal(stats?.mistingSwitchesPerHour)} · ${formatOneDecimal(stats?.ventilationSwitchesPerHour)}`,
+            sub: t('Phun sương · Quạt'),
+          },
+        ]}
+      />
+      <View style={styles.block}>
         <ChartFrame
-          title={t('Hiệu quả điều khiển')}
+          title={t('Độ ẩm và mức chạy do bộ điều khiển đặt')}
           summary={
             humiditySummary
               ? t('Độ ẩm thấp nhất {min}, cao nhất {max}', {
                   min: formatPercentValue(humiditySummary.min),
                   max: formatPercentValue(humiditySummary.max),
                 })
-              : t('Hiệu quả điều khiển')
+              : t('Hiệu quả vận hành tự động')
           }
-          isLoading={performances.isLoading}
-          isError={performances.isError}
+          isLoading={performances.isLoading || autonomies.isLoading}
+          isError={performances.isError || autonomies.isError}
           isEmpty={series.length === 0 || !thresholds}
           isFetching={performances.isFetching && !performances.isLoading}
-          onRetry={() => performances.refetch()}
-          emptyMessage={t('Chưa có dữ liệu điều khiển trong khoảng này (cần firmware từ 1.1.0)')}
+          onRetry={() => {
+            performances.refetch()
+            autonomies.refetch()
+          }}
+          emptyMessage={t('Chưa có dữ liệu điều khiển trong khoảng này. Bộ điều khiển cần đang gửi số đo.')}
           emptyAction={
             scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined
           }
@@ -128,6 +180,11 @@ export function ControlTab({ scope }: ControlTabProps) {
             ) : null
           }
         </ChartFrame>
+        {series.length > 0 && (
+          <Text variant="small" color={palette.textSecondary}>
+            {t('Vạch đứng là lúc đổi hệ số mờ, để so cách điều khiển trước và sau. Chạm một mốc bên dưới để xem đã đổi gì.')}
+          </Text>
+        )}
         {changes.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.markers}>
             {changes.map(change => (
@@ -147,27 +204,66 @@ export function ControlTab({ scope }: ControlTabProps) {
             ))}
           </ScrollView>
         )}
-        <View style={styles.stats}>
-          <StatRow
-            label={t('Độ ẩm trong ngưỡng')}
-            value={formatPercentOrBlank(performance?.stats?.humidityInRangePct)}
-          />
-          <StatRow
-            label={t('Nhiệt độ trong ngưỡng')}
-            value={formatPercentOrBlank(performance?.stats?.temperatureInRangePct)}
-          />
-          <StatRow
-            label={t('Đóng ngắt phun sương')}
-            value={formatPerHour(performance?.stats?.mistingSwitchesPerHour)}
-          />
-          <StatRow label={t('Đóng ngắt quạt')} value={formatPerHour(performance?.stats?.ventilationSwitchesPerHour)} />
-          <StatRow label={t('Thời gian tự động')} value={formatPercentOrBlank(autonomy?.auto_mode_pct)} />
-        </View>
-      </Card>
+      </View>
 
-      <OverrideHistoryCard zoneId={zoneId} />
-      {/* Gợi ý hệ số: backend chỉ cho chủ trại và chuyên gia */}
-      {canPerform(user, 'viewControlSuggestion') && <SuggestionCard zoneId={zoneId} zoneName={zone.name} farm={scope.farm} />}
+      {/* Tiến độ tới mốc bảo trì theo thời gian chạy của từng bộ điều khiển; tới mốc thì chữ cam */}
+      {performance && performance.relay_usage.length > 0 && (
+        <View style={[styles.block, styles.divided, { borderTopColor: palette.divider }]}>
+          <Text variant="small" weight="semiBold" color={palette.textSecondary}>
+            {t('Thời gian chạy từ lần bảo trì trước, so với mốc cần bảo trì')}
+          </Text>
+          {performance.relay_usage.map(usage => {
+            const limits = performance.service_limits
+            const isPumpDue = isUsageDue(usage.misting.hours, limits.misting.hours) || isUsageDue(usage.misting.switches, limits.misting.switches)
+            const isFanDue =
+              isUsageDue(usage.ventilation.hours, limits.ventilation.hours) ||
+              isUsageDue(usage.ventilation.switches, limits.ventilation.switches)
+            return (
+              <View key={usage.device_id} style={styles.usage}>
+                <View style={styles.deviceRow}>
+                  <Text variant="small" weight="semiBold">
+                    {usage.device_id}
+                  </Text>
+                  <SimulatedBadge simulated={usage.simulated} />
+                </View>
+                <Text variant="small" color={isPumpDue ? palette.alert : palette.text}>
+                  {formatUsage(t('Bơm'), usage.misting, limits.misting)}
+                  {isPumpDue ? ` · ${t('đã tới mốc bảo trì')}` : ''}
+                </Text>
+                <Text variant="small" color={isFanDue ? palette.alert : palette.text}>
+                  {formatUsage(t('Quạt'), usage.ventilation, limits.ventilation)}
+                  {isFanDue ? ` · ${t('đã tới mốc bảo trì')}` : ''}
+                </Text>
+              </View>
+            )
+          })}
+          {canPerform(user, 'viewMaintenance') && (
+            <Button label={t('Xem kế hoạch bảo trì')} variant="link" size="sm" onPress={() => router.push('/maintenance')} />
+          )}
+        </View>
+      )}
+
+      {/* Hệ số điều khiển đang áp dụng và nút chỉnh, như web */}
+      {tuning && (
+        <View style={[styles.block, styles.divided, { borderTopColor: palette.divider }]}>
+          <Text variant="small" color={palette.textSecondary}>
+            {t(
+              'Hệ số mờ hiện tại: dải biên độ ẩm {humidityBand}%RH · dải biên nhiệt độ {temperatureBand}°C · mức quạt khử ẩm {fanDryLevel}% · chu kỳ điều khiển {window} giây · lọc nhiễu số đo {filter}',
+              {
+                humidityBand: formatOneDecimal(tuning.fuzzy_humidity_band),
+                temperatureBand: formatOneDecimal(tuning.fuzzy_temp_band),
+                fanDryLevel: tuning.fuzzy_fan_dry_level === undefined ? '_' : formatDecimal(tuning.fuzzy_fan_dry_level, 0),
+                window: tuning.fuzzy_window_sec === undefined ? '_' : formatDecimal(tuning.fuzzy_window_sec, 0),
+                filter: tuning.fuzzy_input_filter === false ? t('tắt') : t('bật'),
+              },
+            )}
+            {stats ? ` · ${t('{count} mẫu', { count: formatDecimal(stats.sampleCount, 0) })}` : ''}
+          </Text>
+          {canPerform(user, 'editFuzzyTuning') && (
+            <Button label={t('Chỉnh hệ số mờ')} variant="outline" size="md" onPress={openTuning} />
+          )}
+        </View>
+      )}
 
       <BottomSheet visible={openChange !== null} onClose={() => setOpenChange(null)}>
         <Text variant="heading">{t('Đổi hệ số')}</Text>
@@ -181,17 +277,21 @@ export function ControlTab({ scope }: ControlTabProps) {
               <StatRow
                 key={key}
                 label={getFuzzyTuningLabel(key).label}
-                value={`${formatTuningValue(key, openHistory?.old_values[key])} → ${formatTuningValue(key, openChange.new_values[key])}`}
+                value={`${formatFuzzyTuningValue(key, openHistory?.old_values[key])} → ${formatFuzzyTuningValue(key, openChange.new_values[key])}`}
               />
             ))}
         </View>
       </BottomSheet>
-    </View>
+    </Card>
   )
 }
 
 const styles = StyleSheet.create({
-  tab: { gap: Spacing.md },
+  card: { gap: Spacing.lg },
+  block: { gap: Spacing.sm },
+  divided: { borderTopWidth: BorderWidth.hairline, paddingTop: Spacing.lg },
+  usage: { gap: Spacing.xs },
+  deviceRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   stats: { gap: Spacing.sm },
   markers: { gap: Spacing.sm },
   marker: {

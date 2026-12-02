@@ -1,5 +1,5 @@
 import type { BirdCountDay } from './birdCount.types'
-import type { FuzzyTuning } from './farm.types'
+import type { FuzzyTuning, Thresholds } from './farm.types'
 
 // Khoảng thời gian của các API phân tích môi trường, điều khiển (ANALYTICS-FR-001)
 export type AnalyticsRange = '1h' | '6h' | '24h' | '7d' | '30d'
@@ -112,6 +112,63 @@ export interface ControlPerformanceResult {
   tuning_changes: TuningChange[]
   series: ControlSeriesPoint[]
   stats: ControlStats | null
+  // Mốc bảo trì và giờ chạy, số lần bật tắt từng bộ điều khiển kể từ lần bảo trì trước
+  service_limits: Record<RelayLoad, LoadUsage>
+  relay_usage: ControllerLoadUsage[]
+}
+
+export type RelayLoad = 'misting' | 'ventilation'
+
+export interface LoadUsage {
+  hours: number
+  switches: number
+}
+
+// Giờ chạy và số lần bật tắt của bơm, quạt một bộ điều khiển kể từ lần bảo trì trước
+export interface ControllerLoadUsage {
+  device_id: string
+  simulated?: boolean
+  misting: LoadUsage
+  ventilation: LoadUsage
+}
+
+// GET /analytics/env/compare — số đo trung bình của từng Zone trong khoảng; metrics null khi Zone chưa có số đo
+export interface EnvCompareZone {
+  zoneId: string
+  zoneName: string
+  thresholds: Thresholds
+  // $avg của backend trả null khi không mẫu nào có trường đó trong khoảng
+  metrics: {
+    temperature: number | null
+    humidity: number | null
+    light_lux: number | null
+    nh3_ppm: number | null
+    co2_ppm: number | null
+    anomalyCount: number
+    sampleCount: number
+  } | null
+}
+
+export interface EnvCompareResult {
+  range: AnalyticsRange
+  zones: EnvCompareZone[]
+}
+
+// GET /analytics/energy — ước tính từ dòng đo, không phải số công tơ; null = tải không có dòng đo
+export interface EnergyMonth {
+  month: string
+  misting_kwh: number | null
+  ventilation_kwh: number | null
+}
+
+export interface EnergyEstimate {
+  house_id: string
+  from: string
+  to: string
+  supply_voltage: { misting: number; ventilation: number }
+  estimated: boolean
+  months: EnergyMonth[]
+  total: { misting_kwh: number | null; ventilation_kwh: number | null; total_kwh: number | null }
 }
 
 // GET /analytics/autonomy — % thời gian mọi relay ở AUTO (ANALYTICS-FR-011)

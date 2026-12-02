@@ -9,8 +9,12 @@ import {
   getDayWindows,
   getRangeDays,
   getThresholdBounds,
+  getUsageRatio,
   groupBirdDays,
+  isOutsideBounds,
+  isUsageDue,
   pearson,
+  sumEnergyKwh,
   summarizeValues,
   totalRainfall,
 } from '@/utils/analytics.utils'
@@ -198,5 +202,52 @@ describe('thời tiết ngoài trời (ANALYTICS-FR-013)', () => {
     expect(totalRainfall([weather(1, 0.5), weather(2, null), weather(3, 1)])).toBe(1.5)
     expect(totalRainfall([weather(1, null)])).toBeNull()
     expect(totalRainfall([])).toBeNull()
+  })
+})
+
+describe('getUsageRatio', () => {
+  it('chia giá trị cho mốc, chặn ở 1', () => {
+    expect(getUsageRatio(50, 200)).toBe(0.25)
+    expect(getUsageRatio(300, 200)).toBe(1)
+  })
+  it('mốc hoặc giá trị không dương thì 0', () => {
+    expect(getUsageRatio(10, 0)).toBe(0)
+    expect(getUsageRatio(0, 200)).toBe(0)
+    expect(getUsageRatio(-5, 200)).toBe(0)
+  })
+})
+
+describe('isUsageDue', () => {
+  it('tới hoặc vượt mốc là tới hạn', () => {
+    expect(isUsageDue(200, 200)).toBe(true)
+    expect(isUsageDue(201, 200)).toBe(true)
+    expect(isUsageDue(199, 200)).toBe(false)
+  })
+  it('mốc 0 không bao giờ tới hạn', () => {
+    expect(isUsageDue(10, 0)).toBe(false)
+  })
+})
+
+describe('isOutsideBounds', () => {
+  it('dưới min hoặc trên max là ngoài ngưỡng', () => {
+    expect(isOutsideBounds(25, { min: 26, max: 30 })).toBe(true)
+    expect(isOutsideBounds(31, { min: 26, max: 30 })).toBe(true)
+    expect(isOutsideBounds(28, { min: 26, max: 30 })).toBe(false)
+  })
+  it('chỉ có max (NH3, CO2) hoặc không có số', () => {
+    expect(isOutsideBounds(12, { max: 10 })).toBe(true)
+    expect(isOutsideBounds(-1, { max: 10 })).toBe(false)
+    expect(isOutsideBounds(null, { max: 10 })).toBe(false)
+    expect(isOutsideBounds(undefined, { min: 1 })).toBe(false)
+  })
+})
+
+describe('sumEnergyKwh', () => {
+  it('cộng hai tải, thiếu một tải thì tính như 0', () => {
+    expect(sumEnergyKwh(1.5, 2)).toBe(3.5)
+    expect(sumEnergyKwh(null, 2)).toBe(2)
+  })
+  it('cả hai không có dòng đo thì null, không phải 0', () => {
+    expect(sumEnergyKwh(null, null)).toBeNull()
   })
 })

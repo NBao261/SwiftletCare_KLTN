@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { CaretRightIcon } from 'phosphor-react-native'
+import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { Card } from '@/components/ui/card'
 import { ChartFrame } from '@/components/charts/ChartFrame'
 import { MetricLineChart } from '@/components/charts/MetricLineChart'
@@ -22,6 +23,8 @@ const SHEET_CHART_HEIGHT = 120
 interface CorrelationCardProps {
   zones: Zone[]
   days: number
+  // Nút ở góc tiêu đề (nút khoảng thời gian)
+  headerAction?: ReactNode
 }
 
 // "+0,62 cùng chiều" / "−0,40 ngược chiều"; chưa đủ ngày thì "_"
@@ -79,7 +82,7 @@ function DailyChart({
 
 // Tương quan môi trường – tỉ lệ về tổ (ANALYTICS-FR-003): mỗi tầng một hàng, hệ số Pearson với nhiệt độ và độ ẩm
 // trung bình ngày, app tự tính từ các điểm backend trả. Chạm hàng: sheet các đường theo ngày
-export function CorrelationCard({ zones, days }: CorrelationCardProps) {
+export function CorrelationCard({ zones, days, headerAction }: CorrelationCardProps) {
   const palette = usePalette()
   const correlations = useCorrelations(
     zones.map(zone => zone._id),
@@ -91,10 +94,12 @@ export function CorrelationCard({ zones, days }: CorrelationCardProps) {
   const openPoints = openZoneId ? (correlations.pointsByZone.get(openZoneId) ?? []) : []
 
   return (
-    <Card>
-      <Text variant="body" weight="semiBold">
-        {t('Tương quan môi trường – tỉ lệ về tổ')}
-      </Text>
+    <Card style={styles.card}>
+      <SectionHeader
+        title={t('Môi trường có đi cùng tỷ lệ chim về không?')}
+        subtitle={t('Mỗi Zone một hàng: nhiệt độ, độ ẩm trung bình ngày đi cùng chiều hay ngược chiều với tỷ lệ chim về của cả nhà. Đi cùng nhau chưa chắc là nguyên nhân. Chạm một hàng để xem theo ngày.')}
+        action={headerAction}
+      />
       {correlations.isLoading ? (
         <Skeleton width="100%" height={ROW_SKELETON_HEIGHT * zones.length} />
       ) : correlations.isError ? (
@@ -168,6 +173,7 @@ export function CorrelationCard({ zones, days }: CorrelationCardProps) {
 }
 
 const styles = StyleSheet.create({
+  card: { gap: Spacing.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm },
   zone: { width: '30%' },
   values: { flex: 1, gap: Spacing.xs },
