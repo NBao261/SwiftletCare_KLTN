@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.2.49 (Review 2, final scope) |
+| Document version | 4.2.50 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -757,6 +757,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Weather compensation computation | Every hour at minute 10; forecast of the next 2 h summarised as the highest temperature, the highest outdoor humidity and the total rain (0.1 mm); an offset is not 0 and lasts 1–120 min; of two rules with the same largest absolute offset the one listed first applies; the last 100 rule changes are kept on the house | How ENV-FR-028 and BR-38 are computed; picked by the team (A-4) |
 | Automatic Work Order for offline devices | after 30 min open | A short outage that recovers by itself opens no job (BR-39) |
 | On-site photos | JPEG, PNG or WebP, at most 5 MB each; at most 5 per Work Order, 1 per on-site check | Input check; a phone photo fits after the app's compression (ALERT-FR-018, EXPERT-FR-021) |
+| Lullaby track upload | `.mp3`, at most 50 MB per file | A swiftlet call of about 50 min at 128 kbps fits; the file is the web copy, the controller plays the one on its memory card (ENV-FR-013c) |
 | Gap between two telemetry samples | more than 30 s = connection lost, the interval is not counted | Run hours (ALERT-FR-016) and the energy estimate (BR-45) do not guess what the relay did while the controller was silent |
 | Farm overview and house comparison | latest return rate looked up over the last 30 days; comparison period 30 days by default and energy estimate 90 days by default (telemetry kept 90 days, BR-36), both in whole Vietnam days, at most 366 days | Page load stays bounded on a farm with years of counts (ANALYTICS-FR-015…017) |
 | Work Order and alert text | title ≤ 200 characters; description and work note ≤ 2,000; reopen note, cancel reason, acknowledgement note, verdict note and on-site check note ≤ 1,000 | Input check; a work note is a short report, not a document (OPS-FR-001, 002, 004) |
@@ -1192,6 +1193,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.2.50 | 02/12/2026 | Section 4.5: lullaby track upload limited to 50 MB (was 10 MB in the code), so a swiftlet call of about 50 min fits (ENV-FR-013c) |
 | 4.2.49 | 01/12/2026 | THREAT-FR-013: `SENSOR_FAULT` and `RS485_BUS_FAILURE` name the sensors that did not answer |
 | 4.2.48 | 01/12/2026 | FARM-FR-013b: a rollout goes for real to every chosen controller at once; no test controllers on farms, a build is tested in the development environment before upload (Section 4.5) |
 | 4.2.47 | 01/12/2026 | FARM-FR-013, 013b: every member of a controller (owners, Domain Expert, Farm Technicians of the house) is told when a firmware update is sent and when it is not confirmed within 30 min; the Farm Owner or the Farm Technician of the house may send the same failed update again |
