@@ -7,6 +7,8 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { truncateText } from '@/utils/name.utils'
 
 const DOT_SIZE = 6
+// Nút cao khoảng 36 (lề Spacing.sm + dòng chữ 20): nới vùng chạm cho đủ 44 (MOBILE_GUIDE 3.7)
+const CHIP_HIT_SLOP = Spacing.xs
 
 interface FilterChipProps {
   label: string
@@ -23,6 +25,7 @@ export function FilterChip({ label, accessibilityLabel, onPress, hasAlert = fals
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={CHIP_HIT_SLOP}
       style={[styles.chip, { backgroundColor: palette.surface }]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}

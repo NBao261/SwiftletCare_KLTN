@@ -41,13 +41,6 @@ describe('farmPrefsStore', () => {
     togglePinnedHouse('user-a', 'house-1')
     expect(useFarmPrefsStore.getState().byUserId['user-a'].pinnedHouseIds).toEqual([])
   })
-
-  it('nhớ cách sắp thanh tỷ lệ về tổ của từng tài khoản', () => {
-    useFarmPrefsStore.getState().setHomeReturnRateOrder('user-a', 'highest-first')
-    const { byUserId } = useFarmPrefsStore.getState()
-    expect(byUserId['user-a'].homeReturnRateOrder).toBe('highest-first')
-    expect(byUserId['user-b']).toBeUndefined()
-  })
 })
 
 describe('migrateFarmPrefs', () => {

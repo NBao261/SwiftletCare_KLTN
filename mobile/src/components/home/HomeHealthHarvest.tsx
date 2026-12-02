@@ -6,7 +6,9 @@ import { SegmentedTabs } from '@/components/common/SegmentedTabs'
 import { HarvestOverviewStrip } from '@/components/harvest/HarvestOverviewStrip'
 import { HarvestRunsPanel } from '@/components/harvest/HarvestRunsPanel'
 import { HealthReportsPanel } from '@/components/health/HealthReportsPanel'
+import { RetryLine } from '@/components/common/RetryLine'
 import { HomeScopeBar } from '@/components/home/HomeScopeBar'
+import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spacing } from '@/constants/theme'
@@ -39,6 +41,18 @@ function HarvestContent({ house, onDone }: HarvestContentProps) {
   const zoneIds = (zonesQuery.data ?? []).map(zone => zone._id)
 
   if (zonesQuery.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
+  // Thiếu danh sách Zone thì sản lượng sẽ ra 0 kg: báo lỗi và cho tải lại, như HarvestRunsPanel
+  if (zonesQuery.isError) {
+    return (
+      <Card>
+        <RetryLine
+          message={t('Không tải được danh sách khu vực')}
+          onRetry={() => zonesQuery.refetch()}
+          isRetrying={zonesQuery.isFetching}
+        />
+      </Card>
+    )
+  }
   return (
     <>
       <HarvestOverviewStrip farmId={house.farm_id} zoneIds={zoneIds} />

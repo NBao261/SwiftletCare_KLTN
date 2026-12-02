@@ -170,7 +170,8 @@ mobile/
    │  │                          #   ZoneAlertRow · SensorTileGrid · CollapsibleSection · ActuatorSection · RelayControlSheet ·
    │  │                          #   DeviceDetailSheet (chi tiết thiết bị, mở từ danh sách thiết bị của Cài đặt nhà) · ActionMenuSheet (bảng thao tác của nút ⋮)
    │  │                          #   settings/ (trang Cài đặt nhà, Thông tin nhà, Cài đặt farm, Tạo farm — khung theo ảnh mẫu dạng hoá đơn, xem 3.10): SettingsSection (khung một mục) · SettingsMetaGrid ·
-   │  │                          #   SettingsTable · SettingsList/SettingsListRow (danh sách hai dòng) · SettingsInput · SettingsActionBar (thanh đen, một dòng căn giữa) · SettingsEditActions (Cập nhật hoặc Tạo mới/Huỷ) · SettingsTileButton · ComingSoonAction ·
+   │  │                          #   SettingsTable · SettingsList/SettingsListRow (danh sách hai dòng) · SettingsInput · SettingsActionBar (thanh đen, một dòng căn giữa) · SettingsEditActions (Cập nhật hoặc Tạo mới/Huỷ) · SettingsTileButton · ComingSoonAction · LullabySection (loa ru của một bộ điều khiển trong
+   │  │                          #   Cài đặt nhà: lịch phát, âm lượng, bài loa ru — ENV-FR-013b/c) ·
    │  │                          #   ThresholdSection · NumberTuningSection (dùng cho FuzzyTuningSection · DetectionTuningSection · BirdCountTuningSection · HealthLevelsSection) · HouseInfoSection ·
    │  │                          #   HouseStageSection · WeatherRulesSection + WeatherRuleSheet · CountingScheduleSection + CountingWindowSheet ·
    │  │                          #   ZoneInfoSection · DeviceListSection · ZoneSettingsTabs · AddDeviceSheet (SF-01: quét nhãn và mã tầng thứ tự nào cũng được, chọn khu vực, đăng ký, rồi DeviceWifiGuide + DeviceSetupProgress) + QrScanner · CreateItemSheet · FarmInfoSection (tên, địa chỉ, toạ độ kèm bản đồ ghim) ·
@@ -197,7 +198,7 @@ mobile/
    │  │                          #   useAlertsScope (farm, nhà, tầng, mức, loại, phán quyết; nhớ khi tắt app) · useActiveAlertList · useResolvedAlertList ·
    │  │                          #   useAlertDetail · useSetAlertVerdict · useAlertEvidence · useAlertLocations · useAlertRooms · useNewAlertIds · useSyncAlertBadge
    │  ├─ telemetry/              # useLatestTelemetryOfZones · useZoneTelemetryStream · useSocketConnection
-   │  ├─ bird-count/             # useBirdCountDaily · useBirdCountTrends · useLiveHouseBirdCount
+   │  ├─ bird-count/             # useLiveHouseBirdCount
    │  ├─ device/                 # useSensorNodes · useCameraNodes · useActiveRelayOverrides · useClearRelayOverride · useCameraStreamUrl ·
    │  │                          #   useControlRelay · useUpdateSpeakerSchedule · useAudioTracks · useSelectAudioTrack · useSetAudioTrackSynced · usePlayAudioTrack · useStopAudio · useDeleteAudioTrack (loa ru, ENV-FR-013b/c) ·
    │  │                          #   useDeviceStream (RELAY_UPDATE, DEVICE_STATUS_CHANGE) · useCameraAutoplay (Wi-Fi / dữ liệu di động, app chạy nền) ·
@@ -235,7 +236,7 @@ mobile/
    ├─ types/                     # <module>.types.ts: api · auth · farm · device · telemetry · alert ·
    │                             #   birdCount · socket · navigation · notification · healthReport · harvest — index.ts gom lại
    └─ utils/                     # <chủ đề>.utils.ts: date · number · label · validation · apiError · name · permission (canPerform) ·
-                                 #   threshold · device · returnRate · alert · severity · relay · healthDay · camera ·
+                                 #   threshold · device · speakerSchedule (khung giờ, âm lượng, tên file thẻ SD của loa ru) · alert · severity · relay · healthDay · camera ·
                                  #   pagination · harvest (sản lượng tháng của nhà, gộp theo tháng / quý / năm và loại tổ, chỉ lô đã xác nhận — BR-43, cách tính như web; gom lần thu, kiểm dòng loại yến, lập thao tác lưu, canEditHarvestRun) · houseOrder (nhà ghim lên đầu) · houseComparison (kỳ, cách sắp, định dạng số của So sánh nhà, như web) · weather (câu tình trạng trời như web) · sort (farm, zone tạo trước đứng đầu theo _id, như web) · sensorTile · farm ·
                                  #   alertList (sắp xếp, lọc, đếm theo mức, nhắc lại) · alertDetail (tự đóng, nội dung riêng theo loại) · qrCode (nhãn thiết bị, mã tầng) · settingsSection (khoá mục cài đặt, quyền sửa từng mục) · settingsValidation (khoảng hợp lệ của ngưỡng, hệ số, tham số phát hiện, toạ độ — lấy từ api-spec và backend)
 ```
