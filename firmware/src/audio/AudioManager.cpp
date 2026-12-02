@@ -8,6 +8,7 @@
  * chịu trách nhiệm áp lệnh ra relay thật.
  */
 #include "AudioManager.h"
+#include "audio/SpeakerVolume.h"
 #include "config/Config.h"
 #include <DFRobotDFPlayerMini.h>
 #include <HardwareSerial.h>
@@ -21,6 +22,13 @@ static bool inWindowLastCheck = false;
 // pollModule()). Chưa sẵn sàng thì mọi lệnh play/stop/volume/loop bị bỏ qua.
 // volatile: mqttTask (Core 0) đọc cho heartbeat, pidTask ghi
 static volatile bool dfReady = false;
+// Mức đã gửi cho module: so với Config::speakerVolume để đổi âm lượng ngay khi đang phát
+static int sentVolume = SpeakerVolume::NOT_SENT;
+
+static void sendVolume(int level) {
+  dfPlayer.volume(level);
+  sentVolume = level;
+}
 
 // Thư viện chỉ chờ 2s sau reset cho thông báo "online", nhưng thẻ lớn (32GB) có
 // thể cần 3-4s để module đọc xong hệ thống file → chờ thêm trước khi kết luận.
@@ -71,7 +79,7 @@ void begin() {
   dfReady = isStorageOnline(type) || files > 0;
 
   if (dfReady) {
-    dfPlayer.volume(Config::speakerVolume);
+    sendVolume(SpeakerVolume::clampLevel(Config::speakerVolume));
     Serial.println("[Audio] DFPlayer Mini initialized (type=" + String(type) + " files=" + String(files) + ")");
     if (files < 0) {
       Serial.println("[Audio] ⚠ Module báo có thẻ nhưng KHÔNG trả lời câu hỏi của ESP32 — nhiều khả năng dây "
@@ -100,7 +108,7 @@ static void pollModule() {
   dfPlayer.read();
   if (isStorageOnline(type) && !dfReady) {
     dfReady = true;
-    dfPlayer.volume(Config::speakerVolume);
+    sendVolume(SpeakerVolume::clampLevel(Config::speakerVolume));
     inWindowLastCheck = false; // đang trong khung giờ thì phát ngay ở chu kỳ này
     Serial.println("[Audio] DFPlayer Mini đã nhận thẻ → sẵn sàng phát");
   } else if ((type == DFPlayerCardRemoved || type == DFPlayerUSBRemoved) && dfReady) {
@@ -123,7 +131,7 @@ static const unsigned long DF_CMD_GAP_MS = 150;
  */
 static void startPlayback(int track, bool looped) {
   if (!dfReady) return;
-  dfPlayer.volume(constrain((int)Config::speakerVolume, 0, 30));
+  sendVolume(SpeakerVolume::clampLevel(Config::speakerVolume));
   delay(DF_CMD_GAP_MS);
   if (looped) dfPlayer.loop(track);
   else dfPlayer.play(track);
@@ -140,11 +148,6 @@ void stop() {
   playing = false;
 }
 
-void setVolume(int volume0to30) {
-  if (!dfReady) return;
-  dfPlayer.volume(constrain(volume0to30, 0, 30));
-}
-
 bool isPlaying() { return playing; }
 
 bool isReady() { return dfReady; }
@@ -157,6 +160,13 @@ void requestStop() { pendingStop = true; }
 
 bool updateSchedule() {
   pollModule();
+
+  // Âm lượng đổi trên web tới qua config (mqttTask); gửi cho module ở đây vì UART của DFPlayer chỉ dùng trong pidTask
+  int level = SpeakerVolume::levelToSend(Config::speakerVolume, sentVolume, dfReady && playing);
+  if (level != SpeakerVolume::NOT_SENT) {
+    sendVolume(level);
+    Serial.println("[Audio] Đổi âm lượng khi đang phát → " + String(level));
+  }
 
   // ── Nghe thử: ưu tiên hơn lịch và bỏ qua speakerScheduleEnabled ─────────
   int track = pendingPlayTrack;
