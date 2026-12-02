@@ -12,11 +12,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BlurTargetView } from 'expo-blur'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { CameraCarousel } from '@/components/home/CameraCarousel'
-import { FarmCarousel } from '@/components/home/FarmCarousel'
 import { HomeHeader } from '@/components/home/HomeHeader'
-import { HouseCarousel } from '@/components/home/HouseCarousel'
-import { LiveCameraPlayer } from '@/components/home/LiveCameraPlayer'
+import { HomeHealthHarvest } from '@/components/home/HomeHealthHarvest'
 import { NewReportCard } from '@/components/home/NewReportCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
 import { PendingTasksCard } from '@/components/home/PendingTasksCard'
@@ -25,15 +22,15 @@ import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
 import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
 import { RecommendationTasksCard } from '@/components/home/RecommendationTasksCard'
 import { RelayOverrideStrip } from '@/components/home/RelayOverrideStrip'
-import { UrgentAlertBanner } from '@/components/home/UrgentAlertBanner'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { StatusBarGlass } from '@/components/layout/StatusBarGlass'
 import { Text } from '@/components/ui/text'
+import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
-import type { CameraCardData } from '@/hooks/device/useCameraCards'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useZoneTelemetryStream } from '@/hooks/telemetry/useZoneTelemetryStream'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
@@ -42,8 +39,9 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 // Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
-/** Trang chủ: chủ trại và kỹ thuật viên xem bảng vận hành; chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm
- * việc (TaskWorkbench), không thấy thẻ farm, nhà, camera */
+/** Trang chủ: chủ trại và kỹ thuật viên xem tổng quan, việc cần làm, rồi Sức khoẻ và báo cáo, Thu hoạch theo hàng lọc Trang trại ·
+ * Nhà; chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench). Camera, cảm biến, nhà yến ở tab
+ * Trang trại; cảnh báo ở tab Cảnh báo */
 export default function HomeScreen() {
   const user = useAuthStore(state => state.user)
   return canPerform(user, 'viewExpertQueue') ? <TaskWorkbench /> : <OperationsHome />
@@ -66,8 +64,8 @@ function OperationsHome() {
   useZoneTelemetryStream([...zoneById.keys()])
   const [isRefreshing, setRefreshing] = useState(false)
   const [isScrolled, setScrolled] = useState(false)
-  // Camera đang mở trong trình phát tại chỗ; null là đã đóng
-  const [activeCamera, setActiveCamera] = useState<CameraCardData | null>(null)
+  // Ghi, sửa lần thu ở tab Thu hoạch xong thì báo bằng toast
+  const toast = useToastMessage()
   // Android chỉ làm nhoè được nội dung nằm trong BlurTargetView này
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null)
   // Chỉ chừa phần thanh tab đè lên đáy màn (MOBILE_GUIDE 3.5); vùng an toàn dưới đã nằm trong thanh tab,
@@ -114,9 +112,7 @@ function OperationsHome() {
           {/* Phần đầu trang (avatar, tên, icon) không ghim — cuộn đi cùng các khối bên dưới */}
           <HomeHeader />
           <View style={styles.content}>
-            <FarmCarousel />
             <OverviewStats />
-            <UrgentAlertBanner />
             {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): việc chờ (ngày chờ chấm — chủ trại và
                 kỹ thuật viên), Work Order sửa chữa (G-21: kỹ thuật viên — việc giao cho mình, chủ trại — việc còn mở của farm),
                 bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết định (MF-08) */}
@@ -130,9 +126,8 @@ function OperationsHome() {
             )}
             <RelayOverrideStrip />
             {canViewOwnerTasks && <NewReportCard />}
-            <HouseCarousel />
-            <CameraCarousel onOpen={setActiveCamera} />
-            {/* Các khối tiếp theo thêm dần bên dưới, theo thứ tự từ trên xuống */}
+            {/* Sức khoẻ và báo cáo, Thu hoạch của nhà chọn ở hàng lọc Trang trại · Nhà, như hai trang cùng tên của web */}
+            <HomeHealthHarvest onHarvestDone={toast.show} />
           </View>
         </ScrollView>
       </BlurTargetView>
@@ -145,12 +140,7 @@ function OperationsHome() {
           </Text>
         </View>
       )}
-      {/* Trình phát nằm ở gốc màn để cửa sổ nổi đè lên nội dung khi lướt; đổi camera thì dựng lại từ chế độ phóng to */}
-      <LiveCameraPlayer
-        key={activeCamera?.camera._id ?? 'closed'}
-        card={activeCamera}
-        onClose={() => setActiveCamera(null)}
-      />
+      {toast.message && <Toast message={toast.message} bottomOffset={TAB_BAR_OVERLAP + Spacing.lg} />}
     </View>
   )
 }

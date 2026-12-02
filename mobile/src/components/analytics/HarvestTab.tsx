@@ -11,9 +11,9 @@ import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
-import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useFarmHarvests } from '@/hooks/harvest/useFarmHarvests'
 import { usePalette } from '@/hooks/theme/usePalette'
+import type { House } from '@/types'
 import { harvestTotalsByPeriod, harvestYears, NEST_TYPES, type HarvestPeriod } from '@/utils/harvest.utils'
 import { getNestTypeLabel } from '@/utils/label.utils'
 import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
@@ -25,9 +25,14 @@ const KILOGRAM_DIGITS = 2
 type HarvestMetric = 'kilograms' | 'nests'
 
 interface HarvestTabProps {
-  scope: AnalyticsScope
+  farmId: string
+  house: House | null
+  // Các Zone của nhà: sản lượng tính cho cả nhà
+  zoneIds: string[]
   // Ngày hôm nay giờ Việt Nam (YYYY-MM-DD)
   today: string
+  // Nút "Các lần thu" mở màn /harvests; Trang chủ đã có danh sách lần thu ngay trên nên không cần
+  showRunsLink?: boolean
 }
 
 // Nhãn cột: tháng "T11", quý "Q4", năm "2026"
@@ -39,16 +44,15 @@ function formatBucket(bucket: number, period: HarvestPeriod): string {
 
 // Tab Sản lượng (ANALYTICS-FR-004, HARVEST-FR-001): đợt thu của nhà hoặc khu vực đang chọn, cột xếp chồng theo loại tổ,
 // gộp theo tháng / quý / năm, đổi giữa kg và số tổ — cùng cách tính biểu đồ năm của web
-export function HarvestTab({ scope, today }: HarvestTabProps) {
+export function HarvestTab({ farmId, house, zoneIds, today, showRunsLink = true }: HarvestTabProps) {
   const palette = usePalette()
   const currentYear = Number(today.slice(0, 4))
   const [period, setPeriod] = useState<HarvestPeriod>('month')
   const [metric, setMetric] = useState<HarvestMetric>('kilograms')
   const [year, setYear] = useState(currentYear)
-  const harvestsQuery = useFarmHarvests(scope.farm?._id ?? '')
+  const harvestsQuery = useFarmHarvests(farmId)
   const batches = harvestsQuery.data?.data ?? []
   // Sản lượng tính cho cả nhà: lần thu gắn vào Zone cũ nhất của nhà (như web), xem theo một Zone sẽ thiếu số
-  const zoneIds = scope.zones.map(zone => zone._id)
   const years = harvestYears(batches, zoneIds, currentYear)
   const selectedYear = years.includes(year) ? year : years[0]
   const yearIndex = years.indexOf(selectedYear)
@@ -58,7 +62,7 @@ export function HarvestTab({ scope, today }: HarvestTabProps) {
   const totalKilograms = sumOf(NEST_TYPES.flatMap(type => totals.kilogramsByType[type]))
   const totalNests = sumOf(NEST_TYPES.flatMap(type => totals.nestsByType[type]))
   const totalRuns = sumOf(totals.runs)
-  const scopeName = scope.house?.name ?? '_'
+  const scopeName = house?.name ?? '_'
   const kilogramsText = `${formatDecimal(totalKilograms, KILOGRAM_DIGITS)} kg`
 
   return (
@@ -163,12 +167,12 @@ export function HarvestTab({ scope, today }: HarvestTabProps) {
         </Text>
       </Card>
       {/* Danh sách lần thu của nhà: ghi, sửa lần thu (SF-04) — chuyên gia chỉ xem */}
-      {scope.house && (
+      {showRunsLink && house && (
         <Button
           label={t('Các lần thu')}
           variant="secondary"
           trailingIcon={ListBulletsIcon}
-          onPress={() => router.push({ pathname: '/harvests', params: { houseId: scope.house?._id, source: 'analytics' } })}
+          onPress={() => router.push({ pathname: '/harvests', params: { houseId: house._id, source: 'analytics' } })}
         />
       )}
     </View>

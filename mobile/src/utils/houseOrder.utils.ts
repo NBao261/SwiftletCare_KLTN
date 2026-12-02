@@ -6,11 +6,10 @@ export function sortPinnedFirst<Item extends { _id: string }>(houses: readonly I
   return [...houses.filter(house => pinned.has(house._id)), ...houses.filter(house => !pinned.has(house._id))]
 }
 
-// Nhà mở thẳng khi vào tab Farm: farm chỉ có 1 nhà thì nhà đó; nhà xem gần nhất còn tồn tại thì nhà đó; còn lại null
-export function resolveEntryHouseId(houses: House[], lastHouseId: string | undefined): string | null {
-  if (houses.length === 1) return houses[0]._id
+// Nhà mở khi bấm thẻ farm: nhà xem gần nhất của farm còn tồn tại thì nhà đó, không thì nhà đầu danh sách; farm chưa có nhà thì null
+export function resolveEntryHouseId(houses: readonly House[], lastHouseId: string | undefined): string | null {
   if (lastHouseId && houses.some(house => house._id === lastHouseId)) return lastHouseId
-  return null
+  return houses[0]?._id ?? null
 }
 
 // Một nhà trong bộ chọn nhà kèm farm của nó

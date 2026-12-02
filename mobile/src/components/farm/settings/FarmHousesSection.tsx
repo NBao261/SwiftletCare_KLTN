@@ -10,7 +10,7 @@ import { t } from '@/utils/i18n.utils'
 interface FarmHousesSectionProps {
   houses: House[]
   editor: SectionEditor
-  // Bấm một nhà: mở cài đặt của nhà đó
+  // Bấm một nhà: mở Thông tin nhà của nhà đó
   onOpenHouse: (houseId: string) => void
   // Có quyền tạo nhà thì truyền: nút "Thêm nhà"
   onAdd?: () => void
@@ -18,13 +18,13 @@ interface FarmHousesSectionProps {
 
 const SECTION_ID = 'farm-houses'
 
-// Mục "Nhà yến" của farm (FARM-FR-002): danh sách nhà theo thứ tự backend trả, bấm để vào cài đặt nhà; chủ trại thêm nhà
+// Mục "Nhà yến" của farm (FARM-FR-002): danh sách nhà theo thứ tự backend trả, bấm để vào Thông tin nhà; chủ trại thêm nhà
 export function FarmHousesSection({ houses, editor, onOpenHouse, onAdd }: FarmHousesSectionProps) {
   return (
     <SettingsSection
       icon={HouseIcon}
       title={t('Nhà yến')}
-      subtitle={t('Bấm một nhà để vào cài đặt của nhà')}
+      subtitle={t('Bấm một nhà để sửa thông tin của nhà')}
       scopeLabel={t('Trang trại')}
       isExpanded={editor.isExpanded(SECTION_ID)}
       onToggle={() => editor.toggle(SECTION_ID)}    >
@@ -37,7 +37,7 @@ export function FarmHousesSection({ houses, editor, onOpenHouse, onAdd }: FarmHo
           id: house._id,
           cells: [{ text: house.name }, { text: house.floors ? String(house.floors) : '_' }],
           onPress: () => onOpenHouse(house._id),
-          accessibilityLabel: t('{house}, {floors} tầng, mở cài đặt', { house: house.name, floors: house.floors }),
+          accessibilityLabel: t('{house}, {floors} tầng, mở thông tin nhà', { house: house.name, floors: house.floors }),
         }))}
         emptyText={t('Farm chưa có nhà yến')}
       />

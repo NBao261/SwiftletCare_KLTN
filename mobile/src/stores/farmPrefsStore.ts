@@ -6,7 +6,6 @@ import type { VerdictFilter } from '@/utils/alertList.utils'
 import type { BirdPeriod } from '@/utils/analytics.utils'
 import type { AnalyticsGroup, AnalyticsSection } from '@/utils/analyticsSection.utils'
 import type { ComparisonPeriod } from '@/utils/houseComparison.utils'
-import type { ReturnRateOrder } from '@/utils/returnRate.utils'
 import type { SeverityLevel } from '@/utils/severity.utils'
 import type { SensorMetric } from '@/utils/threshold.utils'
 
@@ -58,8 +57,6 @@ export interface FarmPrefs {
   // Zone đang xem ở Phân tích theo nhà (null cũ là "Tất cả khu vực", nay đọc như chưa chọn)
   analyticsZoneIdByHouse?: Record<string, string | null>
   alerts?: Partial<AlertsPrefs>
-  // Thanh tỷ lệ về tổ ở Trang chủ: thấy nhà thấp nhất hay cao nhất trước; chưa chọn thì thấp nhất trước
-  homeReturnRateOrder?: ReturnRateOrder
 }
 
 // Giá trị mặc định dùng chung, đông cứng để selector trả về cùng một object khi chưa có gì
@@ -72,8 +69,6 @@ export const EMPTY_FARM_PREFS: Readonly<FarmPrefs> = Object.freeze({
 
 interface FarmPrefsState {
   byUserId: Record<string, FarmPrefs>
-  // Farm đã tự mở nhà xem gần nhất trong phiên này — chỉ giữ trong bộ nhớ, không lưu xuống máy
-  autoOpenedFarmIds: string[]
   setCurrentFarm: (userId: string, farmId: string) => void
   setLastHouse: (userId: string, farmId: string, houseId: string) => void
   togglePinnedHouse: (userId: string, houseId: string) => void
@@ -83,8 +78,6 @@ interface FarmPrefsState {
   setAnalyticsPrefs: (userId: string, change: Partial<AnalyticsPrefs>) => void
   setAnalyticsZone: (userId: string, houseId: string, zoneId: string | null) => void
   setAlertsPrefs: (userId: string, change: Partial<AlertsPrefs>) => void
-  setHomeReturnRateOrder: (userId: string, order: ReturnRateOrder) => void
-  markAutoOpened: (farmId: string) => void
 }
 
 // Sửa lựa chọn của một tài khoản, giữ nguyên các tài khoản khác
@@ -120,7 +113,6 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
   persist(
     set => ({
       byUserId: {},
-      autoOpenedFarmIds: [],
       setCurrentFarm: (userId, farmId) => set(state => updatePrefs(state, userId, () => ({ currentFarmId: farmId }))),
       setLastHouse: (userId, farmId, houseId) =>
         set(state =>
@@ -152,12 +144,6 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
         ),
       setAlertsPrefs: (userId, change) =>
         set(state => updatePrefs(state, userId, prefs => ({ alerts: { ...prefs.alerts, ...change } }))),
-      setHomeReturnRateOrder: (userId, order) =>
-        set(state => updatePrefs(state, userId, () => ({ homeReturnRateOrder: order }))),
-      markAutoOpened: farmId =>
-        set(state =>
-          state.autoOpenedFarmIds.includes(farmId) ? state : { autoOpenedFarmIds: [...state.autoOpenedFarmIds, farmId] },
-        ),
     }),
     {
       name: 'farm-prefs',
@@ -166,7 +152,7 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
       version: 4,
       migrate: (persistedState, version) => migrateFarmPrefs(persistedState, version),
       storage: createJSONStorage(() => preferenceStateStorage),
-      // Chỉ lưu lựa chọn theo tài khoản; danh sách farm đã tự mở là của phiên hiện tại
+      // Chỉ lưu lựa chọn theo tài khoản
       partialize: state => ({ byUserId: state.byUserId }),
     },
   ),

@@ -10,13 +10,10 @@ import {
   harvestYears,
   limitAmountInput,
   planHarvestRunOperations,
-  summarizeHouseMonthYield,
+  summarizeHarvestOverview,
   toHarvestDateIso,
   type NestAmountCheck,
 } from '@/utils/harvest.utils'
-
-// 15/11/2026 10:00 giờ Việt Nam
-const now = new Date('2026-11-15T03:00:00.000Z').getTime()
 
 // Đợt thu tối thiểu cho test
 function buildBatch(id: string, zoneId: string, harvestDate: string, values: Partial<HarvestBatch> = {}): HarvestBatch {
@@ -31,42 +28,6 @@ function buildBatch(id: string, zoneId: string, harvestDate: string, values: Par
     ...values,
   }
 }
-
-describe('summarizeHouseMonthYield', () => {
-  it('chỉ cộng đợt của zone thuộc nhà, trong tháng này', () => {
-    const batches = [
-      buildBatch('a', 'zone-1', '2026-11-10T01:00:00.000Z', { nest_count: 40, weight_grams: 5200 }),
-      buildBatch('b', 'zone-2', '2026-11-12T01:00:00.000Z', { nest_count: 46, weight_grams: 7200 }),
-      buildBatch('c', 'zone-other', '2026-11-12T01:00:00.000Z'),
-      buildBatch('d', 'zone-1', '2026-10-20T01:00:00.000Z'),
-    ]
-    expect(summarizeHouseMonthYield(batches, ['zone-1', 'zone-2'], now)).toEqual({
-      kg: 12.4,
-      nests: 86,
-      batches: 2,
-      lastHarvestAt: '2026-11-12T01:00:00.000Z',
-    })
-  })
-
-  it('nhiều loại yến cùng zone, cùng ngày là 1 lần thu', () => {
-    const date = '2026-11-10T01:00:00.000Z'
-    const batches = [
-      buildBatch('a', 'zone-1', date, { nest_type: 'RAW' }),
-      buildBatch('b', 'zone-1', date, { nest_type: 'CLEANED' }),
-    ]
-    expect(summarizeHouseMonthYield(batches, ['zone-1'], now)?.batches).toBe(1)
-  })
-
-  it('tính tháng theo giờ Việt Nam: 17:30 UTC ngày 31/10 là 01/11 giờ Việt Nam', () => {
-    const batches = [buildBatch('a', 'zone-1', '2026-10-31T17:30:00.000Z')]
-    expect(summarizeHouseMonthYield(batches, ['zone-1'], now)?.batches).toBe(1)
-  })
-
-  it('bỏ đợt đã xoá mềm; tháng chưa thu thì null', () => {
-    const batches = [buildBatch('a', 'zone-1', '2026-11-10T01:00:00.000Z', { is_deleted: true })]
-    expect(summarizeHouseMonthYield(batches, ['zone-1'], now)).toBeNull()
-  })
-})
 
 describe('harvestTotalsByPeriod', () => {
   const batches = [
@@ -101,13 +62,13 @@ describe('harvestTotalsByPeriod', () => {
 })
 
 describe('đợt chờ xác nhận không tính vào sản lượng (BR-43)', () => {
-  it('ô sản lượng tháng và biểu đồ bỏ đợt DRAFT, giữ đợt cũ không có status', () => {
+  it('dải số đầu trang và biểu đồ bỏ đợt DRAFT, giữ đợt cũ không có status', () => {
     const batches = [
       buildBatch('a', 'zone-1', '2026-11-10T01:00:00.000Z', { status: 'CONFIRMED', weight_grams: 2000 }),
       buildBatch('b', 'zone-1', '2026-11-11T01:00:00.000Z', { status: 'DRAFT', weight_grams: 9000 }),
       buildBatch('c', 'zone-1', '2026-11-12T01:00:00.000Z', { weight_grams: 1000 }),
     ]
-    expect(summarizeHouseMonthYield(batches, ['zone-1'], now)?.kg).toBeCloseTo(3)
+    expect(summarizeHarvestOverview(batches, ['zone-1'], '2026-11-15').year.kilograms).toBeCloseTo(3)
     expect(harvestTotalsByPeriod(batches, ['zone-1'], 'month', 2026).runs[10]).toBe(2)
   })
 })
@@ -312,5 +273,56 @@ describe('limitAmountInput và giới hạn 6 chữ số', () => {
   it('checkNestAmount không chặn lần thu cũ có số từ 1.000.000 trở lên', () => {
     expect(checkNestAmount({ nests: '1000000', grams: '10' }).isFilled).toBe(true)
     expect(checkNestAmount({ nests: '999999', grams: '999999' }).isFilled).toBe(true)
+  })
+})
+
+describe('summarizeHarvestOverview', () => {
+  const zoneIds = ['zone-1']
+
+  it('lần thu gần nhất so với lần trước đó; gộp các loại yến cùng ngày thành một lần', () => {
+    const overview = summarizeHarvestOverview(
+      [
+        buildBatch('a', 'zone-1', '2026-11-10T00:00:00.000Z', { weight_grams: 1500 }),
+        buildBatch('b', 'zone-1', '2026-11-10T00:00:00.000Z', { weight_grams: 500, nest_type: 'CLEANED' }),
+        buildBatch('c', 'zone-1', '2026-10-01T00:00:00.000Z', { weight_grams: 1000 }),
+      ],
+      zoneIds,
+      '2026-12-02',
+    )
+    expect(overview.latest?.kilograms).toBe(2)
+    expect(overview.latest?.changePercent).toBe(100)
+  })
+
+  it('quý và năm hiện tại so với quý trước và năm ngoái; bỏ lô chờ xác nhận và zone khác', () => {
+    const overview = summarizeHarvestOverview(
+      [
+        buildBatch('a', 'zone-1', '2026-11-10T00:00:00.000Z', { weight_grams: 3000, nest_count: 30 }),
+        buildBatch('b', 'zone-1', '2026-08-10T00:00:00.000Z', { weight_grams: 1000 }),
+        buildBatch('c', 'zone-1', '2025-06-10T00:00:00.000Z', { weight_grams: 2000 }),
+        buildBatch('d', 'zone-1', '2026-12-01T00:00:00.000Z', { status: 'DRAFT' }),
+        buildBatch('e', 'zone-2', '2026-11-20T00:00:00.000Z'),
+      ],
+      zoneIds,
+      '2026-12-02',
+    )
+    expect(overview.quarter).toEqual({ kilograms: 3, nests: 30, runs: 1, changePercent: 200, quarter: 4, year: 2026 })
+    expect(overview.year).toEqual({ kilograms: 4, nests: 40, runs: 2, changePercent: 100, year: 2026 })
+  })
+
+  it('quý 1 so với quý 4 năm trước; chưa có lần thu thì latest null, % null', () => {
+    expect(summarizeHarvestOverview([], zoneIds, '2027-02-01')).toEqual({
+      latest: null,
+      quarter: { kilograms: 0, nests: 0, runs: 0, changePercent: null, quarter: 1, year: 2027 },
+      year: { kilograms: 0, nests: 0, runs: 0, changePercent: null, year: 2027 },
+    })
+    const overview = summarizeHarvestOverview(
+      [
+        buildBatch('a', 'zone-1', '2027-01-10T00:00:00.000Z', { weight_grams: 500 }),
+        buildBatch('b', 'zone-1', '2026-12-10T00:00:00.000Z', { weight_grams: 1000 }),
+      ],
+      zoneIds,
+      '2027-02-01',
+    )
+    expect(overview.quarter.changePercent).toBe(-50)
   })
 })

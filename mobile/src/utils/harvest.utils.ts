@@ -5,48 +5,7 @@ import { canPerform } from '@/utils/permission.utils'
 import { parseNumberInput, validateNumber, type NumberRule } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
-export interface MonthYield {
-  kg: number
-  nests: number
-  // Số lần thu: nhiều loại yến cùng zone, cùng ngày tính là 1 lần — như web (groupHarvests)
-  batches: number
-  // Lần thu gần nhất trong tháng
-  lastHarvestAt: string
-}
-
 const GRAMS_PER_KG = 1000
-
-// Năm-tháng theo giờ Việt Nam, dạng "2026-11"
-function getVietnamMonth(time: number): string {
-  return getVietnamDate(time).slice(0, 7)
-}
-
-// Sản lượng tháng này (giờ Việt Nam) của một nhà: cộng các đợt thu đã xác nhận của các zone thuộc nhà, bỏ đợt đã xoá mềm
-// (HARVEST-FR-005) và đợt còn chờ xác nhận (BR-43). Cách tính như ô "Sản lượng tháng" của web; tháng chưa thu thì null
-export function summarizeHouseMonthYield(
-  batches: HarvestBatch[],
-  zoneIds: readonly string[],
-  now: number = Date.now(),
-): MonthYield | null {
-  const zoneIdSet = new Set(zoneIds)
-  const month = getVietnamMonth(now)
-  const runKeys = new Set<string>()
-  let grams = 0
-  let nests = 0
-  let lastHarvestAt: string | null = null
-
-  for (const batch of batches) {
-    if (batch.is_deleted || batch.status === 'DRAFT' || !zoneIdSet.has(batch.zone_id)) continue
-    if (getVietnamMonth(Date.parse(batch.harvest_date)) !== month) continue
-    grams += batch.weight_grams
-    nests += batch.nest_count
-    runKeys.add(`${batch.zone_id}|${batch.harvest_date}`)
-    if (!lastHarvestAt || batch.harvest_date > lastHarvestAt) lastHarvestAt = batch.harvest_date
-  }
-
-  if (!lastHarvestAt) return null
-  return { kg: grams / GRAMS_PER_KG, nests, batches: runKeys.size, lastHarvestAt }
-}
 
 // Ba loại tổ theo thứ tự xếp chồng từ dưới lên, như web: yến trắng → hồng → huyết
 export const NEST_TYPES: readonly NestType[] = ['RAW', 'CLEANED', 'PREMIUM']
@@ -179,6 +138,87 @@ export function groupHarvestRuns(batches: HarvestBatch[], zoneIds: readonly stri
   const runs = [...runByKey.values()]
   for (const run of runs) run.nestTypes = NEST_TYPES.filter(type => run.batchByType[type])
   return runs
+}
+
+// Tổng của một khoảng (quý, năm) và % kg so với khoảng liền trước; khoảng trước không thu thì null
+export interface HarvestPeriodSummary {
+  kilograms: number
+  nests: number
+  runs: number
+  changePercent: number | null
+}
+
+// Dải số của trang Thu hoạch như web (HarvestStatsCards): lần thu gần nhất, quý hiện tại, cả năm — chỉ tính lần thu đã xác nhận
+export interface HarvestOverview {
+  latest: { run: HarvestRun; kilograms: number; changePercent: number | null } | null
+  quarter: HarvestPeriodSummary & { quarter: number; year: number }
+  year: HarvestPeriodSummary & { year: number }
+}
+
+// % thay đổi so với số trước; số trước bằng 0 thì null (không chia cho 0), như web
+function getPercentChange(current: number, previous: number): number | null {
+  if (previous <= 0) return null
+  return ((current - previous) / previous) * 100
+}
+
+// Cộng dồn gram, số tổ, số lần thu của một khoảng
+interface PeriodTotal {
+  grams: number
+  nests: number
+  runs: number
+}
+
+function addRunTo(total: PeriodTotal, run: HarvestRun): void {
+  total.grams += run.weight_grams
+  total.nests += run.nest_count
+  total.runs += 1
+}
+
+function toPeriodSummary(current: PeriodTotal, previous: PeriodTotal): HarvestPeriodSummary {
+  return {
+    kilograms: current.grams / GRAMS_PER_KG,
+    nests: current.nests,
+    runs: current.runs,
+    changePercent: getPercentChange(current.grams, previous.grams),
+  }
+}
+
+// Lần thu gần nhất (so với lần trước đó), quý và năm hiện tại theo giờ Việt Nam (so với quý trước, năm ngoái) — cùng cách tính
+// summarizeHarvestOverview của web; today là ngày hôm nay giờ Việt Nam (YYYY-MM-DD)
+export function summarizeHarvestOverview(batches: HarvestBatch[], zoneIds: readonly string[], today: string): HarvestOverview {
+  const runs = groupHarvestRuns(filterConfirmedBatches(batches, zoneIds), zoneIds)
+  const [currentYear, currentMonth] = today.split('-').map(Number)
+  const currentQuarter = Math.floor((currentMonth - 1) / MONTHS_PER_QUARTER) + 1
+  const previousQuarter =
+    currentQuarter === 1 ? { year: currentYear - 1, quarter: 4 } : { year: currentYear, quarter: currentQuarter - 1 }
+  const empty = (): PeriodTotal => ({ grams: 0, nests: 0, runs: 0 })
+  const quarterNow = empty()
+  const quarterBefore = empty()
+  const yearNow = empty()
+  const yearBefore = empty()
+  const newestFirst = [...runs].sort((first, second) => second.harvest_date.localeCompare(first.harvest_date))
+
+  for (const run of newestFirst) {
+    const harvestMonth = getVietnamYearMonth(run.harvest_date)
+    const quarter = Math.floor((harvestMonth.month - 1) / MONTHS_PER_QUARTER) + 1
+    if (harvestMonth.year === currentYear) addRunTo(yearNow, run)
+    if (harvestMonth.year === currentYear - 1) addRunTo(yearBefore, run)
+    if (harvestMonth.year === currentYear && quarter === currentQuarter) addRunTo(quarterNow, run)
+    if (harvestMonth.year === previousQuarter.year && quarter === previousQuarter.quarter) addRunTo(quarterBefore, run)
+  }
+
+  const [latest, secondLatest] = newestFirst
+  return {
+    latest: latest
+      ? {
+          run: latest,
+          kilograms: latest.weight_grams / GRAMS_PER_KG,
+          changePercent: secondLatest ? getPercentChange(latest.weight_grams, secondLatest.weight_grams) : null,
+        }
+      : null,
+    quarter: { ...toPeriodSummary(quarterNow, quarterBefore), quarter: currentQuarter, year: currentYear },
+    year: { ...toPeriodSummary(yearNow, yearBefore), year: currentYear },
+  }
 }
 
 // Kỹ thuật viên chỉ sửa, xoá lần thu khi mọi lô còn DRAFT và do chính mình nhập (HARVEST-FR-005); chủ trại sửa mọi lần thu
