@@ -42,6 +42,8 @@ export interface NumberTuningSectionProps<K extends string> {
   subtitle: string
   scopeLabel: string
   footerNote?: string
+  // Dòng "còn việc" dưới tên mục (ví dụ "2 thay đổi chờ duyệt"), xem SettingsSection
+  pendingText?: string
   // Ô vuông góc dưới phải ở chế độ xem, ví dụ "Khôi phục mặc định"; ẩn khi đang sửa
   footerTile?: SettingsTileAction
   keys: readonly K[]
@@ -200,6 +202,7 @@ export function NumberTuningSection<K extends string>(props: NumberTuningSection
     subtitle,
     scopeLabel,
     footerNote,
+    pendingText,
     footerTile,
     keys,
     rules,
@@ -235,6 +238,7 @@ export function NumberTuningSection<K extends string>(props: NumberTuningSection
       onEdit={canEdit ? () => editor.startEditing(id) : undefined}
       isEditing={isEditing}
       footerNote={footerNote}
+      pendingText={pendingText}
       footerTile={isEditing ? undefined : footerTile}
     >
       {isEditing ? (

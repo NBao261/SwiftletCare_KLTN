@@ -183,6 +183,41 @@ describe('canPerform', () => {
     }
   })
 
+  it('số việc còn chờ trên thanh tab và chuông: mọi role vào app', () => {
+    for (const role of ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'] as const) {
+      expect(canPerform(buildUser(role), 'viewPendingWork')).toBe(true)
+    }
+    expect(canPerform(null, 'viewPendingWork')).toBe(false)
+  })
+
+  it('hồ sơ cấu hình: cả hai soạn, chỉ chuyên gia duyệt, chỉ chủ trại áp; kỹ thuật viên không vào', () => {
+    const owner = buildUser('FARM_OWNER')
+    const expert = buildUser('DOMAIN_EXPERT')
+    expect(canPerform(owner, 'editConfigProfileDraft')).toBe(true)
+    expect(canPerform(expert, 'editConfigProfileDraft')).toBe(true)
+    expect(canPerform(expert, 'decideConfigProfile')).toBe(true)
+    expect(canPerform(owner, 'decideConfigProfile', { farmHasExpert: false })).toBe(false)
+    expect(canPerform(owner, 'applyConfigProfile')).toBe(true)
+    expect(canPerform(expert, 'applyConfigProfile')).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewConfigProfiles')).toBe(false)
+  })
+
+  it('luật khuyến nghị: chủ trại chỉ bật / tắt khi farm chưa có chuyên gia (BR-22 nhóm B)', () => {
+    const owner = buildUser('FARM_OWNER')
+    expect(canPerform(owner, 'editRecommendationRules')).toBe(true)
+    expect(canPerform(owner, 'activateRecommendationRule', { farmHasExpert: true })).toBe(false)
+    expect(canPerform(owner, 'activateRecommendationRule', { farmHasExpert: false })).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'activateRecommendationRule')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewRecommendationRules')).toBe(false)
+  })
+
+  it('độ khớp với người chấm: chủ trại, chuyên gia; kỹ thuật viên không (backend 403)', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewHealthEvaluation')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewHealthEvaluation')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewHealthEvaluation')).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'exportHealthReport')).toBe(true)
+  })
+
   it('xác nhận lô thu hoạch DRAFT và xem kỹ thuật viên phụ trách: chỉ chủ trại (HARVEST-FR-006, AUTH-FR-013)', () => {
     for (const action of ['confirmHarvest', 'viewHouseTechnicians'] as const) {
       expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(true)

@@ -12,6 +12,7 @@ import { DeviceDetailSheet } from '@/components/farm/DeviceDetailSheet'
 import { DeviceSection, type SelectedDevice } from '@/components/farm/DeviceSection'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
+import { HouseExpertView } from '@/components/farm/HouseExpertView'
 import { HouseYieldRow } from '@/components/farm/HouseYieldRow'
 import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
 import { OptionSheet } from '@/components/farm/OptionSheet'
@@ -26,6 +27,10 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
+import { Toast } from '@/components/ui/toast'
+import { useToastMessage } from '@/hooks/ui/useToastMessage'
+import { useAuthStore } from '@/stores/authStore'
+import { canPerform } from '@/utils/permission.utils'
 import { Spacing } from '@/constants/theme'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
 import { useFarms } from '@/hooks/farm/useFarms'
@@ -35,13 +40,16 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
-import type { CameraNode, RelayName, SensorNode } from '@/types'
+import { usePendingWork } from '@/hooks/expert-activity/usePendingWork'
+import type { CameraNode, ExpertQueueKind, RelayName, SensorNode } from '@/types'
 import type { SettingsSectionKind } from '@/utils/settingsSection.utils'
 import { t } from '@/utils/i18n.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
 
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
 const SENSOR_SKELETON_HEIGHT = 262
+// Loại việc của chuyên gia nằm trong Cài đặt nhà
+const SETTINGS_PENDING_KINDS: readonly ExpertQueueKind[] = ['parameter_review', 'coefficient_proposal', 'weather_proposal']
 
 interface RelaySelection {
   controllerId: string
@@ -64,7 +72,8 @@ function findSelectedDevice(
   return device ? { kind: 'camera', device } : null
 }
 
-export default function HouseDetailScreen() {
+// Màn B của chủ trại và kỹ thuật viên: một trang cuộn (camera ghim đầu, rồi các khối)
+function HouseOperationsView() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
@@ -103,6 +112,8 @@ export default function HouseDetailScreen() {
 
   // ‹ về màn đã mở lối tắt (Trang chủ, cảnh báo…); mở từ danh sách nhà thì về danh sách nhà của farm
   const returnBack = useReturnBack()
+  const pendingWork = usePendingWork()
+  const toast = useToastMessage()
   const goBack = returnBack ?? (() => router.dismissTo('/(tabs)/farms'))
 
   const handleSelectZone = (zoneId: string) => {
@@ -113,8 +124,7 @@ export default function HouseDetailScreen() {
   // Đổi nhà thay màn hiện tại để nút ‹ không phải bấm qua nhiều nhà
   const handleSelectHouse = (nextHouseId: string) => {
     setHouseSheetOpen(false)
-    if (nextHouseId !== houseId)
-      router.replace({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: nextHouseId } })
+    if (nextHouseId !== houseId) router.replace({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: nextHouseId } })
   }
 
   const handleRefresh = async () => {
@@ -140,6 +150,10 @@ export default function HouseDetailScreen() {
       params: { houseId, zoneId: detail.zone?._id ?? '', returnTo: buildHouseReturnTo(houseId), ...params },
     })
   const openSettings = () => router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId } })
+  // Số việc của chuyên gia nằm trong Cài đặt nhà (thay đổi chờ duyệt, gợi ý hệ số, đề xuất luật thời tiết): số trên nút ⚙
+  const settingsPendingCount = pendingWork.items.filter(
+    item => item.houseId === houseId && SETTINGS_PENDING_KINDS.includes(item.kind),
+  ).length
   // Từ nút ⋮ của khối Cài đặt zone: mở đúng mục, đúng tầng đang xem; edit = mở sẵn chế độ sửa
   const openSettingsSection = (section: SettingsSectionKind, isEditing: boolean) =>
     router.push({
@@ -157,9 +171,7 @@ export default function HouseDetailScreen() {
     if (!detail.zone) return <EmptyState message={t('Nhà chưa có khu vực')} />
     if (detail.controllers.length === 0) return <EmptyState message={t('Zone chưa có thiết bị gửi dữ liệu')} />
 
-    return (
-      <LiveSensorPanel telemetry={detail.telemetry} thresholds={detail.zone.thresholds} zoneAlerts={detail.zoneAlerts} />
-    )
+    return <LiveSensorPanel telemetry={detail.telemetry} thresholds={detail.zone.thresholds} zoneAlerts={detail.zoneAlerts} />
   }
 
   // Chưa tìm được nhà (đang tải, lỗi, hoặc nhà đã bị xoá / mất quyền)
@@ -193,16 +205,14 @@ export default function HouseDetailScreen() {
             title={house.name}
             caption={farmName}
             onPress={farmHouses.length > 1 ? () => setHouseSheetOpen(true) : undefined}
-            accessibilityLabel={
-              farmHouses.length > 1 ? t('{house}, bấm để đổi nhà', { house: house.name }) : house.name
-            }
+            accessibilityLabel={farmHouses.length > 1 ? t('{house}, bấm để đổi nhà', { house: house.name }) : house.name}
           />
         }
         right={
           <View style={styles.headerActions}>
             <BellButton />
             <IconButton icon={ChartLineIcon} label={t('Phân tích nhà yến này')} onPress={() => openAnalytics()} />
-            <IconButton icon={GearSixIcon} label={t('Cài đặt nhà')} onPress={openSettings} />
+            <IconButton icon={GearSixIcon} label={t('Cài đặt nhà')} onPress={openSettings} badgeCount={settingsPendingCount} />
           </View>
         }
       />
@@ -252,7 +262,11 @@ export default function HouseDetailScreen() {
           </View>
         )}
         {detail.zoneAlertCount > 0 && detail.zoneHighestSeverity && (
-          <ZoneAlertRow count={detail.zoneAlertCount} severity={detail.zoneHighestSeverity} onPress={() => openAlerts(detail.zone?._id)} />
+          <ZoneAlertRow
+            count={detail.zoneAlertCount}
+            severity={detail.zoneHighestSeverity}
+            onPress={() => openAlerts(detail.zone?._id)}
+          />
         )}
         {renderSensors()}
         <ActuatorSection
@@ -285,6 +299,7 @@ export default function HouseDetailScreen() {
         onClose={() => setRelaySelection(null)}
       />
       <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
+      {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>
   )
 }
@@ -299,3 +314,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   alertError: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 })
+
+/** Màn B – một nhà yến. Chuyên gia mở bản 2 tab (Giám sát · Cảnh báo & việc chờ, components/farm/HouseExpertView — ngoại lệ đã
+ * chốt, user 01/12/2026); chủ trại và kỹ thuật viên giữ một trang cuộn */
+export default function HouseDetailScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <HouseExpertView /> : <HouseOperationsView />
+}

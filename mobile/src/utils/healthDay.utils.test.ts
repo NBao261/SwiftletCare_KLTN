@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
 import type { HealthReason, HouseHealthDay } from '@/types'
 import {
+  formatAgreementIndex,
+  formatRatioPercent,
   formatHealthReason,
   formatIndicatorValue,
   formatLastRatingDay,
@@ -40,7 +42,7 @@ describe('summarizePendingTasks', () => {
   it('tổng là số việc, không phải số loại việc', () => {
     const summary = summarizePendingTasks([buildDay('house-a', '2026-10-29'), buildDay('house-b', '2026-10-29')], 1)
     expect(summary.total).toBe(3)
-    expect(summary.summary).toBe('2 nhà chờ đánh giá ngày · 1 cảnh báo chờ phán quyết')
+    expect(summary.summary).toBe('2 nhà chờ đánh giá ngày · 1 cảnh báo chờ quyết định')
   })
 
   it('đếm nhà một lần dù nhà có nhiều ngày chờ', () => {
@@ -48,8 +50,8 @@ describe('summarizePendingTasks', () => {
     expect(summary).toEqual({ total: 2, summary: '1 nhà chờ đánh giá ngày' })
   })
 
-  it('chỉ có cảnh báo chờ phán quyết', () => {
-    expect(summarizePendingTasks([], 2)).toEqual({ total: 2, summary: '2 cảnh báo chờ phán quyết' })
+  it('chỉ có cảnh báo chờ quyết định', () => {
+    expect(summarizePendingTasks([], 2)).toEqual({ total: 2, summary: '2 cảnh báo chờ quyết định' })
   })
 
   it('không có việc thì tổng 0 và câu rỗng', () => {
@@ -190,5 +192,14 @@ describe('groupPendingDaysByHouse', () => {
 
   it('không có ngày chờ thì không có nhóm', () => {
     expect(groupPendingDaysByHouse([], '2026-11-12', '2026-11-19')).toEqual([])
+  })
+})
+
+describe('formatRatioPercent, formatAgreementIndex', () => {
+  it('tỷ lệ 0–1 thành phần trăm 1 chữ số lẻ, hệ số 2 chữ số lẻ; thiếu thì "_"', () => {
+    expect(formatRatioPercent(0.825)).toBe('82,5%')
+    expect(formatRatioPercent(null)).toBe('_')
+    expect(formatAgreementIndex(0.7234)).toBe('0,72')
+    expect(formatAgreementIndex(undefined)).toBe('_')
   })
 })

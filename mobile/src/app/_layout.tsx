@@ -59,6 +59,8 @@ export default function RootLayout() {
               screenOptions={{
                 headerShown: false,
                 animation: 'slide_from_right',
+                // Không vuốt từ mép để quay lại: chỉ nút ‹ của AppHeader mới quay lại (user, 02/12/2026)
+                gestureEnabled: false,
                 contentStyle: { backgroundColor: palette.background },
               }}
             >
@@ -73,7 +75,7 @@ export default function RootLayout() {
               <Stack.Screen name="notifications/[notificationId]" />
               {/* Cài đặt thông báo: mở từ ⚙ tab Cảnh báo, ⚙ chuông và tab Tài khoản */}
               <Stack.Screen name="notification-settings/index" />
-              {/* Đánh giá ngày (mở từ Trang chủ): ngày chờ chấm theo nhà, cảnh báo chờ phán quyết */}
+              {/* Đánh giá ngày (mở từ Trang chủ): ngày chờ chấm theo nhà, cảnh báo chờ quyết định */}
               <Stack.Screen name="pending-tasks/index" />
               <Stack.Screen name="health/index" />
               <Stack.Screen name="health/[dayId]" />
@@ -86,6 +88,11 @@ export default function RootLayout() {
               <Stack.Screen name="harvests/index" />
               {/* Khuyến nghị của nhà (MF-08, G-24): chủ trại chấp nhận hoặc từ chối, ngoài các tab */}
               <Stack.Screen name="recommendations/index" />
+              <Stack.Screen name="recommendation-rules/index" />
+              <Stack.Screen name="profiles/index" />
+              <Stack.Screen name="reports/index" />
+              <Stack.Screen name="report-detail/[reportId]" />
+              <Stack.Screen name="report-preview/[reportId]" />
             </Stack>
             {/* Báo mất mạng / mất kết nối máy chủ trên mọi màn, nằm ngay dưới thanh trạng thái */}
             <ConnectionBanner />

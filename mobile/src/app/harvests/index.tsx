@@ -55,7 +55,8 @@ export default function HarvestsScreen() {
   const user = useAuthStore(state => state.user)
   // source=analytics: mở từ tab Sản lượng của Phân tích, nên không có nút sang thống kê (‹ là về đó)
   // cycleId: mở từ lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia, nhà lấy theo chu kỳ
-  const params = useLocalSearchParams<{ houseId?: string; source?: string; cycleId?: string }>()
+  // record=1: nút "Ghi lần thu" ở tab Sản lượng của Phân tích — mở sẵn sheet ghi lần thu một lần khi vào màn
+  const params = useLocalSearchParams<{ houseId?: string; source?: string; cycleId?: string; record?: string }>()
   const linkedCycle = useHarvestCycle(params.houseId ? undefined : params.cycleId)
   const allHouses = useAllHouses()
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
@@ -69,7 +70,9 @@ export default function HarvestsScreen() {
   // Nhà: chọn trên màn → tham số route (hoặc nhà của chu kỳ được nhắc) → nhà chọn lần cuối → nhà đầu tiên
   const house =
     allHouses.houses.find(
-      item => item._id === (pickedHouseId ?? params.houseId ?? linkedCycle.data?.house_id ?? (params.cycleId ? undefined : lastHouseId)),
+      item =>
+        item._id ===
+        (pickedHouseId ?? params.houseId ?? linkedCycle.data?.house_id ?? (params.cycleId ? undefined : lastHouseId)),
     ) ??
     allHouses.houses[0] ??
     null
@@ -88,6 +91,12 @@ export default function HarvestsScreen() {
   // Lần thu mới gắn vào zone tạo sớm nhất của nhà (useHouseZones đã xếp zone tạo trước đứng đầu) — như web
   const targetZoneId = zones[0]?._id ?? ''
   const canRecord = canPerform(user, 'recordHarvest')
+  // Mở sẵn sheet ghi lần thu khi vào bằng record=1, chỉ một lần và khi nhà đã có Zone để gắn đợt thu
+  const [hasAutoOpenedRecord, setAutoOpenedRecord] = useState(false)
+  if (params.record === '1' && !hasAutoOpenedRecord && canRecord && targetZoneId !== '') {
+    setAutoOpenedRecord(true)
+    setOpenSheet({ key: 1, run: null })
+  }
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -150,7 +159,9 @@ export default function HarvestsScreen() {
   const renderCycles = () => {
     if (cyclesQuery.isLoading) return <Skeleton width="100%" height={ROW_SKELETON_HEIGHT} radius={Radius.md} />
     if (cyclesQuery.isError) {
-      return <EmptyState message={t('Không tải được chu kỳ thu')} actionLabel={t('Thử lại')} onAction={() => cyclesQuery.refetch()} />
+      return (
+        <EmptyState message={t('Không tải được chu kỳ thu')} actionLabel={t('Thử lại')} onAction={() => cyclesQuery.refetch()} />
+      )
     }
     const cycles = cyclesQuery.data ?? []
     if (cycles.length === 0) {
@@ -275,9 +286,7 @@ export default function HarvestsScreen() {
           onClose={() => setOpenSheet(null)}
         />
       )}
-      {house && (
-        <HarvestRunDetailSheet run={viewedRun} houseName={house.name} onClose={() => setViewedRun(null)} />
-      )}
+      {house && <HarvestRunDetailSheet run={viewedRun} houseName={house.name} onClose={() => setViewedRun(null)} />}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>
   )

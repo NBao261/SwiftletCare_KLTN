@@ -1,7 +1,23 @@
-import type { Recommendation, RecommendationAction, RecommendationComparison } from '@/types'
+import type {
+  Recommendation,
+  RecommendationAction,
+  RecommendationComparison,
+  RecommendationIndicator,
+  RecommendationRule,
+  RecommendationRuleInput,
+  Thresholds,
+} from '@/types'
 import { t } from '@/utils/i18n.utils'
 import { getFuzzyTuningLabel, getRecommendationIndicatorLabel, getThresholdKeyLabel } from '@/utils/label.utils'
-import { formatStoredNumber } from '@/utils/settingsValidation.utils'
+import {
+  formatStoredNumber,
+  FUZZY_TUNING_RULES,
+  parseNumberInput,
+  THRESHOLD_RULES,
+  toInputText,
+  type FuzzyNumberKey,
+  type NumberRule,
+} from '@/utils/settingsValidation.utils'
 
 const COMPARISON_SIGNS: Record<RecommendationComparison, string> = { GTE: '≥', LTE: '≤' }
 
@@ -50,4 +66,126 @@ export function describeRecommendationCondition(recommendation: Recommendation):
 export function formatEvidenceValue(recommendation: Recommendation, value: number | null): string {
   if (value === null) return '_'
   return formatWithUnit(value, getRecommendationIndicatorLabel(recommendation.evidence.indicator).unit)
+}
+
+// Khoảng giá trị của chỉ số trong luật, khớp RULE_VALUE_LIMITS của backend (như web recommendationRule.validation)
+export const RULE_VALUE_LIMITS: Record<RecommendationIndicator, NumberRule> = {
+  TIME_IN_RANGE: { min: 0, max: 100 },
+  AIR_HOURS_OVER: { min: 0, max: 24 },
+  RETURN_RATE: { min: 0, max: 200 },
+  NOISE_EPISODES: { min: 0, max: 1000 },
+  MISTING_INEFFECTIVE: { min: 0, max: 1000 },
+}
+export const RULE_WINDOW_RULE: NumberRule = { min: 1, max: 30, integer: true }
+export const RULE_NAME_MAX_LENGTH = 50
+export const RULE_SOURCE_MAX_LENGTH = 500
+// Tiêu đề phiếu công việc của luật, như route /work-orders
+export const RULE_TITLE_MAX_LENGTH = 200
+
+// Bản nháp của form luật: ô số giữ chuỗi để còn biết ô bỏ trống
+export interface RuleDraft {
+  name: string
+  indicator: RecommendationIndicator
+  comparison: RecommendationComparison
+  value: string
+  windowDays: string
+  actionType: 'WORK_ORDER' | 'PARAMETER_CHANGE'
+  title: string
+  group: 'thresholds' | 'fuzzy'
+  key: string
+  actionValue: string
+  source: string
+}
+
+export type RuleDraftErrors = Partial<Record<'name' | 'value' | 'windowDays' | 'title' | 'key' | 'actionValue' | 'source', string>>
+
+const outOfRange = (text: string, rule: NumberRule): boolean => {
+  const value = parseNumberInput(text)
+  return value === null || value < rule.min || value > rule.max || (rule.integer === true && !Number.isInteger(value))
+}
+
+// Khoảng của khoá tham số mà luật đổi; khoá lạ thì null
+export function getRuleParameterRule(group: RuleDraft['group'], key: string): NumberRule | null {
+  const rules: Record<string, NumberRule> = group === 'thresholds' ? THRESHOLD_RULES : FUZZY_TUNING_RULES
+  return rules[key] ?? null
+}
+
+// Cùng luật với backend: lỗi theo ô, rỗng là hợp lệ
+export function validateRuleDraft(draft: RuleDraft): RuleDraftErrors {
+  const errors: RuleDraftErrors = {}
+  const range = (rule: NumberRule) => t('Trong khoảng {min}–{max}', { min: rule.min, max: rule.max })
+  if (!draft.name.trim()) errors.name = t('Không được để trống')
+  else if (draft.name.trim().length > RULE_NAME_MAX_LENGTH) errors.name = t('Tối đa {max} ký tự', { max: RULE_NAME_MAX_LENGTH })
+  const valueRule = RULE_VALUE_LIMITS[draft.indicator]
+  if (draft.value.trim() === '') errors.value = t('Không được để trống')
+  else if (outOfRange(draft.value, valueRule)) errors.value = range(valueRule)
+  if (draft.windowDays.trim() === '') errors.windowDays = t('Không được để trống')
+  else if (outOfRange(draft.windowDays, RULE_WINDOW_RULE)) errors.windowDays = range(RULE_WINDOW_RULE)
+  if (!draft.source.trim()) errors.source = t('Ghi luật lấy từ đâu')
+  else if (draft.source.trim().length > RULE_SOURCE_MAX_LENGTH) errors.source = t('Tối đa {max} ký tự', { max: RULE_SOURCE_MAX_LENGTH })
+  if (draft.actionType === 'WORK_ORDER') {
+    if (!draft.title.trim()) errors.title = t('Không được để trống')
+    else if (draft.title.trim().length > RULE_TITLE_MAX_LENGTH) errors.title = t('Tối đa {max} ký tự', { max: RULE_TITLE_MAX_LENGTH })
+  } else {
+    const parameterRule = getRuleParameterRule(draft.group, draft.key)
+    // Cửa sổ điều khiển là số giây nguyên, như backend
+    const rule = parameterRule && draft.key === 'fuzzy_window_sec' ? { ...parameterRule, integer: true } : parameterRule
+    if (!rule) errors.key = t('Chọn tham số')
+    else if (draft.actionValue.trim() === '') errors.actionValue = t('Không được để trống')
+    else if (outOfRange(draft.actionValue, rule)) errors.actionValue = range(rule)
+  }
+  return errors
+}
+
+// Luật mới: ô trống; hoặc bản nháp của một luật đang có
+export function createRuleDraft(rule?: RecommendationRule): RuleDraft {
+  const action = rule?.action
+  return {
+    name: rule?.name ?? '',
+    indicator: rule?.indicator ?? 'RETURN_RATE',
+    comparison: rule?.comparison ?? 'LTE',
+    value: rule ? toInputText(rule.value) : '',
+    windowDays: rule ? String(rule.window_days) : '3',
+    actionType: action?.type ?? 'WORK_ORDER',
+    title: action?.type === 'WORK_ORDER' ? action.title : '',
+    group: action?.type === 'PARAMETER_CHANGE' ? action.group : 'thresholds',
+    key: action?.type === 'PARAMETER_CHANGE' ? action.key : '',
+    actionValue: action?.type === 'PARAMETER_CHANGE' ? toInputText(action.value) : '',
+    source: rule?.source ?? '',
+  }
+}
+
+// Bản nháp đã kiểm thành thân request (api-spec RecommendationRuleInput); active bỏ trống thì backend tự quyết (POST bật, PUT giữ)
+export function ruleInputOf(draft: RuleDraft, active?: boolean): RecommendationRuleInput {
+  const base = {
+    name: draft.name.trim(),
+    indicator: draft.indicator,
+    comparison: draft.comparison,
+    value: parseNumberInput(draft.value) as number,
+    window_days: parseNumberInput(draft.windowDays) as number,
+    source: draft.source.trim(),
+    ...(active === undefined ? {} : { active }),
+  }
+  const actionValue = parseNumberInput(draft.actionValue) as number
+  if (draft.actionType === 'WORK_ORDER') return { ...base, action: { type: 'WORK_ORDER', title: draft.title.trim() } }
+  if (draft.group === 'thresholds') {
+    return { ...base, action: { type: 'PARAMETER_CHANGE', group: 'thresholds', key: draft.key as keyof Thresholds, value: actionValue } }
+  }
+  return { ...base, action: { type: 'PARAMETER_CHANGE', group: 'fuzzy', key: draft.key as FuzzyNumberKey, value: actionValue } }
+}
+
+// Bật / tắt gửi lại cả luật (PUT thay toàn bộ) với active mới
+export function toggledRuleInput(rule: RecommendationRule): RecommendationRuleInput {
+  return ruleInputOf(createRuleDraft(rule), !rule.active)
+}
+
+// Điều kiện của một luật: "Tỷ lệ về tổ ≤ 60 % trong 3 ngày liền"
+export function describeRuleCondition(rule: Pick<RecommendationRuleInput, 'indicator' | 'comparison' | 'value' | 'window_days'>): string {
+  const { label, unit } = getRecommendationIndicatorLabel(rule.indicator)
+  return t('{indicator} {sign} {value} trong {days} ngày liền', {
+    indicator: label,
+    sign: COMPARISON_SIGNS[rule.comparison],
+    value: formatWithUnit(rule.value, unit),
+    days: rule.window_days,
+  })
 }

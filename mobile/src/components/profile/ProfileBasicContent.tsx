@@ -4,7 +4,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Constants from 'expo-constants'
 import {
   BellIcon,
-  ClockCounterClockwiseIcon,
   EnvelopeSimpleIcon,
   GlobeIcon,
   IdentificationBadgeIcon,
@@ -16,6 +15,7 @@ import {
 } from 'phosphor-react-native'
 import { LogoutButton } from '@/components/auth/LogoutButton'
 import { HomeSection } from '@/components/home/HomeSection'
+import { ExpertActivityCard } from '@/components/profile/ExpertActivityCard'
 import { LanguageFlag } from '@/components/profile/LanguageFlag'
 import { ProfileAvatar } from '@/components/profile/ProfileAvatar'
 import { ProfileRow } from '@/components/profile/ProfileRow'
@@ -39,7 +39,7 @@ interface ProfileBasicContentProps {
 }
 
 // Trang Tài khoản cơ bản cho role chưa có trang đầy đủ (Domain Expert, Farm Technician) — cùng khung OwnerProfileContent (ProfileAvatar,
-// ProfileRow, LanguageFlag, Privacy): hồ sơ, hoạt động chuyên gia (chuyên gia), thông báo trong app, nhận push trên máy này (kỹ thuật
+// ProfileRow, LanguageFlag, Privacy): hồ sơ, thẻ Hoạt động chuyên gia nổi bật ngay dưới (chuyên gia), thông tin tài khoản, thông báo trong app, nhận push trên máy này (kỹ thuật
 // viên, ALERT-FR-002), đổi mật khẩu, ngôn ngữ, đăng xuất
 export function ProfileBasicContent({ user, language, isSwitching, onSwitchLanguage, bottomPadding }: ProfileBasicContentProps) {
   const palette = usePalette()
@@ -52,10 +52,7 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
   return (
     <ScrollView
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: insets.top + Spacing.lg, paddingBottom: bottomPadding },
-      ]}
+      contentContainerStyle={[styles.content, { paddingTop: insets.top + Spacing.lg, paddingBottom: bottomPadding }]}
     >
       {/* Hồ sơ: ảnh đại diện, họ tên, vai trò — đồng bộ với OwnerProfileContent */}
       <View style={styles.identity}>
@@ -68,26 +65,16 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
         </Text>
       </View>
 
+      {/* Hoạt động chuyên gia nổi bật ngay dưới thông tin cá nhân (user, 02/12/2026): tra lại lịch sử phán quyết của chính mình
+          (EXPERT-FR-009) */}
+      {canViewActivity && <ExpertActivityCard />}
+
       <Card style={styles.listCard}>
         <ProfileRow icon={EnvelopeSimpleIcon} label={t('Email')} value={user?.email || '_'} hasDivider />
         <ProfileRow icon={PhoneIcon} label={t('Điện thoại')} value={user?.phone || '_'} hasDivider />
         <ProfileRow icon={IdentificationBadgeIcon} label={t('Vai trò')} value={user ? getRoleLabel(user.role) : '_'} hasDivider />
         <ProfileRow icon={ShieldCheckIcon} label={t('Trạng thái tài khoản')} value={t('Đang hoạt động')} />
       </Card>
-
-      {/* Lịch sử quyết định của chính chuyên gia (EXPERT-FR-009), cùng màn Hoạt động chuyên gia của chủ trại */}
-      {canViewActivity && (
-        <HomeSection isCompact title={t('Chuyên môn')}>
-          <Card style={styles.listCard}>
-            <ProfileRow
-              icon={ClockCounterClockwiseIcon}
-              label={t('Hoạt động chuyên gia')}
-              caption={t('Các kết luận cảnh báo, duyệt thay đổi và gợi ý hệ số bạn đã làm')}
-              onPress={() => router.push('/(tabs)/profile/expert-activity')}
-            />
-          </Card>
-        </HomeSection>
-      )}
 
       {/* Thông báo trong app (chuông) cho mọi role; nhận push trên máy này (ALERT-FR-002) chỉ kỹ thuật viên — chuyên gia không nhận
           push, Telegram */}
@@ -110,11 +97,7 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
       {canPerform(user, 'changePassword') && (
         <HomeSection isCompact title={t('Bảo mật')}>
           <Card style={styles.listCard}>
-            <ProfileRow
-              icon={KeyIcon}
-              label={t('Đổi mật khẩu')}
-              onPress={() => router.push('/(tabs)/profile/change-password')}
-            />
+            <ProfileRow icon={KeyIcon} label={t('Đổi mật khẩu')} onPress={() => router.push('/(tabs)/profile/change-password')} />
           </Card>
         </HomeSection>
       )}

@@ -180,3 +180,25 @@ export interface HealthDisagreementsResponse {
   to: string
   days: HealthDisagreementDay[]
 }
+
+// Tỷ lệ báo động giả theo nguồn: trong các lần người chấm cho Tốt, phần hệ thống (gộp hoặc từng nguồn) báo khác Tốt
+export interface HealthFalseAlarmRate {
+  combined: number | null
+  environment: number | null
+  air: number | null
+  flock: number | null
+  noise: number | null
+}
+
+// GET /health-reports/evaluation (ANALYTICS-FR-014, NFR-14): độ khớp giữa trạng thái của hệ thống và người chấm; tỷ lệ là số 0–1,
+// null khi chưa đủ dữ liệu. App chỉ hiện các số tổng, không hiện bảng nhầm lẫn và từng lượt chấm
+export interface HealthEvaluation {
+  from: string
+  to: string
+  rated_count: number
+  insufficient_data_count: number
+  agreement: { value: number; ci_low: number; ci_high: number } | null
+  weighted_kappa: number | null
+  gwet_ac1: number | null
+  false_alarm_rate: HealthFalseAlarmRate
+}

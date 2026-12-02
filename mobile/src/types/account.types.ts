@@ -16,6 +16,15 @@ export interface Invitation {
   created_at: string
 }
 
+// Một lời mời đang chờ của người đăng nhập (GET /invitations/received); token dùng để chấp nhận / từ chối như link trong thư
+export interface ReceivedInvitation {
+  _id: string
+  token: string
+  invited_role: InvitedRole
+  expires_at: string
+  farm: { _id: string; name: string }
+}
+
 // Body của POST /farms/{id}/members
 export interface InviteMemberPayload {
   email: string

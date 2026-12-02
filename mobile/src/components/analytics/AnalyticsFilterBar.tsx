@@ -25,7 +25,7 @@ export function AnalyticsFilterBar({ scope }: AnalyticsFilterBarProps) {
       options={zoneOptions}
       selectedId={scope.selectedZoneId ?? ALL_ZONES}
       onSelect={id => scope.selectZone(id === ALL_ZONES ? null : id)}
-      disabled={scope.tab === 'birds' || scope.tab === 'reports' || scope.tab === 'verdicts'}
+      disabled={scope.tab === 'birds' || scope.tab === 'verdicts'}
       accessibilityLabel={t('Chọn khu vực')}
     />
   )

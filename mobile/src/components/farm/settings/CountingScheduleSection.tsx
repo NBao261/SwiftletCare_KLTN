@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CalendarBlankIcon } from 'phosphor-react-native'
+import { CalendarBlankIcon, CaretRightIcon } from 'phosphor-react-native'
+import { ChangeHistorySheet } from '@/components/common/ChangeHistorySheet'
 import { CountingWindowSheet, type CountingWindowTarget } from '@/components/farm/settings/CountingWindowSheet'
 import { SettingsEditActions } from '@/components/farm/settings/SettingsEditActions'
 import { SettingsList, SettingsListRow } from '@/components/farm/settings/SettingsListRow'
+import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { SettingsSection } from '@/components/farm/settings/SettingsSection'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -11,6 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { useCountingSchedule } from '@/hooks/farm/useCountingSchedule'
+import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
 import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateCountingSchedule } from '@/hooks/farm/useUpdateCountingSchedule'
@@ -19,10 +22,12 @@ import { useAuthStore } from '@/stores/authStore'
 import type { CountingDayWindows, CountingSchedule, CountingScheduleView, House } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import {
+  buildScheduleHistoryEntries,
   countDays,
   formatDateRange,
   formatDayWindowsInline,
   formatMonthDayRange,
+  isSameDayWindows,
   MAX_SCHEDULE_PROFILES,
   MAX_TEMPORARY_WINDOWS,
   validateCountingSchedule,
@@ -237,11 +242,13 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
   const user = useAuthStore(state => state.user)
   const canEdit = canPerform(user, 'editCountingSchedule')
   const reviewNote = useExpertReviewNote(house.farm_id)
+  const pendingText = useSectionPendingText(house.farm_id)('counting_schedule', { houseId: house._id })
   const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
   const scheduleQuery = useCountingSchedule(house._id)
   const id = getSettingsSectionId('counting-schedule')
   const isEditing = editor.isEditing(id)
   const [startWith, setStartWith] = useState<'profile' | 'temporary' | null>(null)
+  const [isHistoryOpen, setHistoryOpen] = useState(false)
 
   // Thêm ngay từ chế độ xem: mở chế độ sửa rồi mở sheet thêm
   const startAdding = (kind: 'profile' | 'temporary') => {
@@ -256,12 +263,19 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
     )
   }
   const view = scheduleQuery.data
+  // Lịch sửa hôm nay áp từ mai: khung ngày mai khác hôm nay thì ghi thêm một dòng để thấy thay đổi đã lưu
+  const tomorrowLine =
+    view.tomorrow && !isSameDayWindows(view.today, view.tomorrow)
+      ? `\n${t('Từ mai: {windows}', { windows: formatDayWindowsInline(view.tomorrow) })}`
+      : ''
+  const history = view.history ?? []
 
   return (
     <SettingsSection
       icon={CalendarBlankIcon}
       title={t('Lịch đếm chim')}
-      subtitle={`${formatDayWindowsInline(view.today)}\n${t('Hôm nay dùng: {source}', { source: getCountingWindowSourceLabel(view.today.source) })}`}
+      pendingText={pendingText}
+      subtitle={`${formatDayWindowsInline(view.today)}\n${t('Hôm nay dùng: {source}', { source: getCountingWindowSourceLabel(view.today.source) })}${tomorrowLine}`}
       scopeLabel={t('Nhà')}
       isExpanded={editor.isExpanded(id)}
       onToggle={() => editor.toggle(id)}
@@ -274,6 +288,13 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
       ) : (
         <>
           <ScheduleTables schedule={view.schedule} view={view} />
+          <SectionPendingReviews
+            farmId={house.farm_id}
+            houseId={house._id}
+            group="counting_schedule"
+            target={{ houseId: house._id }}
+            onDone={onSaved}
+          />
           {canEdit ? (
             <View style={styles.addRow}>
               <Button label={t('Thêm hồ sơ')} variant="outline" size="md" onPress={() => startAdding('profile')} style={styles.flex} />
@@ -290,6 +311,21 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
               {t('Bạn chỉ xem mục này')}
             </Text>
           )}
+          {history.length > 0 && (
+            <Button
+              label={t('Lịch sử sửa lịch ({count})', { count: history.length })}
+              variant="link"
+              trailingIcon={CaretRightIcon}
+              onPress={() => setHistoryOpen(true)}
+            />
+          )}
+          <ChangeHistorySheet
+            visible={isHistoryOpen}
+            onClose={() => setHistoryOpen(false)}
+            title={t('Lịch sử sửa lịch đếm')}
+            entries={buildScheduleHistoryEntries(history)}
+            emptyText={t('Chưa sửa lịch đếm lần nào')}
+          />
         </>
       )}
     </SettingsSection>

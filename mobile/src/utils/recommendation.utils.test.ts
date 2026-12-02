@@ -1,11 +1,16 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Recommendation } from '@/types'
 import {
+  createRuleDraft,
   describeRecommendationAction,
   describeRecommendationCondition,
+  describeRuleCondition,
   formatEvidenceValue,
   getRecommendationAction,
   getRecommendationRuleName,
+  ruleInputOf,
+  toggledRuleInput,
+  validateRuleDraft,
 } from '@/utils/recommendation.utils'
 
 // Khuyến nghị mẫu: thời gian trong ngưỡng thấp 3 ngày, đề xuất mở phiếu
@@ -79,5 +84,42 @@ describe('describeRecommendationCondition / formatEvidenceValue', () => {
     expect(describeRecommendationCondition(recommendation)).toBe('Thời gian trong ngưỡng ≤ 75 % trong 3 ngày liền')
     expect(formatEvidenceValue(recommendation, 70)).toBe('70 %')
     expect(formatEvidenceValue(recommendation, null)).toBe('_')
+  })
+})
+
+describe('luật khuyến nghị: kiểm form và thân request', () => {
+  it('luật mới thiếu tên, giá trị, nguồn, tiêu đề phiếu', () => {
+    const errors = validateRuleDraft(createRuleDraft())
+    expect(Object.keys(errors).sort()).toEqual(['name', 'source', 'title', 'value'])
+  })
+
+  it('giá trị ngoài khoảng của chỉ số, số ngày không nguyên, tham số chưa chọn', () => {
+    const draft = { ...createRuleDraft(), name: 'Về tổ thấp', value: '250', windowDays: '2,5', source: 'Phỏng vấn' }
+    const errors = validateRuleDraft({ ...draft, actionType: 'PARAMETER_CHANGE' })
+    expect(errors.value).toBeDefined()
+    expect(errors.windowDays).toBeDefined()
+    expect(errors.key).toBeDefined()
+  })
+
+  it('đổi tham số: dựng đúng thân request, bật / tắt gửi lại cả luật', () => {
+    const draft = {
+      ...createRuleDraft(),
+      name: 'Ẩm thấp',
+      indicator: 'TIME_IN_RANGE' as const,
+      value: '70',
+      windowDays: '3',
+      actionType: 'PARAMETER_CHANGE' as const,
+      group: 'thresholds' as const,
+      key: 'humidity_min',
+      actionValue: '78',
+      source: 'Tài liệu',
+    }
+    expect(validateRuleDraft(draft)).toEqual({})
+    const input = ruleInputOf(draft)
+    expect(input.action).toEqual({ type: 'PARAMETER_CHANGE', group: 'thresholds', key: 'humidity_min', value: 78 })
+    expect(input.active).toBeUndefined()
+    const rule = { ...input, _id: 'r1', farm_id: 'f1', author_id: 'u1', active: true, created_at: '', updated_at: '' }
+    expect(toggledRuleInput(rule).active).toBe(false)
+    expect(describeRuleCondition(rule)).toBe('Thời gian trong ngưỡng ≤ 70 % trong 3 ngày liền')
   })
 })

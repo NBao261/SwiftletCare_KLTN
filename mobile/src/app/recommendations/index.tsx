@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { CaretRightIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
@@ -25,6 +26,7 @@ import { useAcceptRecommendation } from '@/hooks/recommendation/useAcceptRecomme
 import { useRecommendations } from '@/hooks/recommendation/useRecommendations'
 import { useRejectRecommendation } from '@/hooks/recommendation/useRejectRecommendation'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import type { Recommendation, RecommendationStatus } from '@/types'
@@ -80,6 +82,8 @@ export default function RecommendationsScreen() {
   const farmQuery = useCurrentFarm(pickedFarmId)
   const farm = farmQuery.farm
   const recommendationsQuery = useRecommendations(farm?._id ?? '', FILTER_STATUSES[filter], canView)
+  // Hiện đủ danh sách, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp
+  useLoadAllPages(recommendationsQuery, canView)
   const acceptRecommendation = useAcceptRecommendation()
   const rejectRecommendation = useRejectRecommendation()
   const recommendations = recommendationsQuery.data?.pages.flatMap(page => page.data) ?? []
@@ -104,27 +108,23 @@ export default function RecommendationsScreen() {
   const accept = () => {
     if (!selected) return
     const target = selected
-    NativeAlert.alert(
-      t('Chấp nhận khuyến nghị?'),
-      describeRecommendationAction(getRecommendationAction(target)),
-      [
-        { text: t('Huỷ'), style: 'cancel' },
-        {
-          text: t('Chấp nhận'),
-          onPress: () =>
-            acceptRecommendation.mutate(target._id, {
-              onSuccess: () => {
-                setSelected(null)
-                toast.show(
-                  getRecommendationAction(target)?.type === 'WORK_ORDER'
-                    ? t('Đã chấp nhận, đã mở phiếu công việc')
-                    : t('Đã chấp nhận, tham số của nhà đã được đổi'),
-                )
-              },
-            }),
-        },
-      ],
-    )
+    NativeAlert.alert(t('Chấp nhận khuyến nghị?'), describeRecommendationAction(getRecommendationAction(target)), [
+      { text: t('Huỷ'), style: 'cancel' },
+      {
+        text: t('Chấp nhận'),
+        onPress: () =>
+          acceptRecommendation.mutate(target._id, {
+            onSuccess: () => {
+              setSelected(null)
+              toast.show(
+                getRecommendationAction(target)?.type === 'WORK_ORDER'
+                  ? t('Đã chấp nhận, đã mở phiếu công việc')
+                  : t('Đã chấp nhận, tham số của nhà đã được đổi'),
+              )
+            },
+          }),
+      },
+    ])
   }
 
   // Từ chối: đóng sheet chi tiết rồi mở sheet nhập lý do (không chồng hai bảng lên nhau)
@@ -163,13 +163,7 @@ export default function RecommendationsScreen() {
       ))
     }
     if (recommendationsQuery.isError || farmQuery.isError) {
-      return (
-        <EmptyState
-          message={t('Không tải được khuyến nghị')}
-          actionLabel={t('Thử lại')}
-          onAction={retry}
-        />
-      )
+      return <EmptyState message={t('Không tải được khuyến nghị')} actionLabel={t('Thử lại')} onAction={retry} />
     }
     if (recommendations.length === 0) {
       return (
@@ -196,20 +190,18 @@ export default function RecommendationsScreen() {
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
         {/* Thuộc từ 2 farm thì tiêu đề kèm tên farm và bấm để đổi farm */}
-        {farmQuery.hasMultipleFarms && farm ? (
-          <AppHeader
-            onBack={goBack}
-            leading={
-              <HeaderPicker
-                title={`${t('Khuyến nghị')} · ${farm.name}`}
-                onPress={() => setFarmSheetOpen(true)}
-                accessibilityLabel={t('{farm}, bấm để đổi trang trại', { farm: farm.name })}
-              />
-            }
-          />
-        ) : (
-          <AppHeader title={t('Khuyến nghị')} onBack={goBack} />
-        )}
+        {/* Tên màn ở trên, tên farm ở dưới; thuộc từ 2 farm thì chạm để đổi farm */}
+        <AppHeader
+          onBack={goBack}
+          leading={
+            <HeaderPicker
+              title={t('Khuyến nghị')}
+              subtitle={farm?.name}
+              onPress={farmQuery.hasMultipleFarms ? () => setFarmSheetOpen(true) : undefined}
+              accessibilityLabel={farm ? t('{title}, {farm}', { title: t('Khuyến nghị'), farm: farm.name }) : t('Khuyến nghị')}
+            />
+          }
+        />
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
@@ -236,13 +228,12 @@ export default function RecommendationsScreen() {
             accessibilityLabel={t('Lọc khuyến nghị')}
           />
           <Card>{renderList()}</Card>
-          {recommendationsQuery.hasNextPage && (
+          {canPerform(user, 'viewRecommendationRules') && farm && (
             <Button
-              variant="link"
-              label={t('Xem thêm')}
-              onPress={() => recommendationsQuery.fetchNextPage()}
-              loading={recommendationsQuery.isFetchingNextPage}
-              style={styles.more}
+              label={t('Luật khuyến nghị')}
+              variant="secondary"
+              trailingIcon={CaretRightIcon}
+              onPress={() => router.push({ pathname: '/recommendation-rules', params: { farmId: farm._id } })}
             />
           )}
           <Text variant="small" color={palette.textSecondary}>
@@ -300,5 +291,4 @@ export default function RecommendationsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
-  more: { alignSelf: 'center' },
 })

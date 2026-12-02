@@ -6,6 +6,9 @@ import {
   buildEnvLine,
   compareWithPrevious,
   getAxisBounds,
+  getBirdSpan,
+  getBirdSpanDays,
+  getBirdSpanSelection,
   getDayWindows,
   getRangeDays,
   getThresholdBounds,
@@ -182,11 +185,21 @@ describe('summarizeValues và getAxisBounds', () => {
   it('trục gồm cả ngưỡng và nới hai đầu', () => {
     expect(getAxisBounds([80, 90], [75, 95])).toEqual({ base: 73, top: 97 })
   })
+
+  it('số không âm thì trục không xuống dưới 0', () => {
+    expect(getAxisBounds([0, 0, 0], [])).toEqual({ base: 0, top: 1 })
+    expect(getAxisBounds([-2, 3], [])).toEqual({ base: -3, top: 4 })
+  })
 })
 
 describe('thời tiết ngoài trời (ANALYTICS-FR-013)', () => {
   const hour = (h: number) => `2026-11-20T${String(h).padStart(2, '0')}:00:00.000Z`
-  const weather = (h: number, rain: number | null) => ({ timestamp: hour(h), temperature: 30 + h, humidity: 80, precipitation_mm: rain })
+  const weather = (h: number, rain: number | null) => ({
+    timestamp: hour(h),
+    temperature: 30 + h,
+    humidity: 80,
+    precipitation_mm: rain,
+  })
 
   it('mỗi mốc lấy điểm giờ phủ nó; mốc chưa có giờ nào phủ thì null', () => {
     const times = [hour(1), '2026-11-20T01:30:00.000Z', hour(2), hour(5)]
@@ -198,5 +211,21 @@ describe('thời tiết ngoài trời (ANALYTICS-FR-013)', () => {
     expect(totalRainfall([weather(1, 0.5), weather(2, null), weather(3, 1)])).toBe(1.5)
     expect(totalRainfall([weather(1, null)])).toBeNull()
     expect(totalRainfall([])).toBeNull()
+  })
+})
+
+describe('getBirdSpan, getBirdSpanDays, getBirdSpanSelection', () => {
+  it('gộp tuần, tháng là 12 tuần, 12 tháng; gộp ngày theo khoảng, khoảng ngắn hơn 7 ngày thì 7 ngày', () => {
+    expect(getBirdSpan('30d', 'day')).toBe('30d')
+    expect(getBirdSpan('24h', 'day')).toBe('7d')
+    expect(getBirdSpan('7d', 'week')).toBe('12w')
+    expect(getBirdSpan('30d', 'month')).toBe('12m')
+  })
+
+  it('số ngày tải và cách gộp của từng lựa chọn', () => {
+    expect(['7d', '30d', '12w', '12m'].map(span => getBirdSpanDays(span as '7d'))).toEqual([7, 30, 84, 365])
+    expect(getBirdSpanSelection('30d')).toEqual({ period: 'day', range: '30d' })
+    expect(getBirdSpanSelection('12w')).toEqual({ period: 'week', range: null })
+    expect(getBirdSpanSelection('12m')).toEqual({ period: 'month', range: null })
   })
 })

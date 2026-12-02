@@ -52,3 +52,21 @@ export function validateCustomReportRange(from: string, to: string, today: strin
 export function canEditConclusion(conclusion: ExpertConclusion | null | undefined, userId: string | null): boolean {
   return !conclusion || (userId !== null && conclusion.by._id === userId)
 }
+
+// Kỳ của báo cáo ngày / tuần / tháng chứa một ngày (popup "Tạo báo cáo", user 01/12/2026): tuần từ thứ Hai tới Chủ nhật như backend
+// (ISO), tháng từ ngày 1 tới ngày cuối; ngày dạng 'YYYY-MM-DD' giờ Việt Nam
+export function getReportPeriodOf(kind: Exclude<HouseHealthReportKind, 'CUSTOM'>, date: string): { start: string; end: string } {
+  if (kind === 'DAILY') return { start: date, end: date }
+  const time = Date.parse(`${date}T00:00:00Z`)
+  if (kind === 'WEEKLY') {
+    // getUTCDay: 0 = Chủ nhật; lùi về thứ Hai của tuần
+    const offsetToMonday = (new Date(time).getUTCDay() + 6) % 7
+    const monday = time - offsetToMonday * DAY_MS
+    return { start: new Date(monday).toISOString().slice(0, 10), end: new Date(monday + 6 * DAY_MS).toISOString().slice(0, 10) }
+  }
+  const year = Number(date.slice(0, 4))
+  const month = Number(date.slice(5, 7))
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  const monthText = String(month).padStart(2, '0')
+  return { start: `${year}-${monthText}-01`, end: `${year}-${monthText}-${String(lastDay).padStart(2, '0')}` }
+}

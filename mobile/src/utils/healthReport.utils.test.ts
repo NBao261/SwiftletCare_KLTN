@@ -1,5 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
-import { canEditConclusion, countDaysInclusive, formatReportPeriod, validateCustomReportRange } from '@/utils/healthReport.utils'
+import {
+  canEditConclusion,
+  countDaysInclusive,
+  formatReportPeriod,
+  getReportPeriodOf,
+  validateCustomReportRange,
+} from '@/utils/healthReport.utils'
 
 describe('formatReportPeriod', () => {
   it('tên kỳ theo loại báo cáo', () => {
@@ -40,5 +46,16 @@ describe('canEditConclusion', () => {
     expect(canEditConclusion(conclusion, 'expert-a')).toBe(true)
     expect(canEditConclusion(conclusion, 'expert-b')).toBe(false)
     expect(canEditConclusion(conclusion, null)).toBe(false)
+  })
+})
+
+describe('getReportPeriodOf', () => {
+  it('ngày, tuần thứ Hai – Chủ nhật, tháng', () => {
+    expect(getReportPeriodOf('DAILY', '2026-12-02')).toEqual({ start: '2026-12-02', end: '2026-12-02' })
+    // 02/12/2026 là thứ Tư
+    expect(getReportPeriodOf('WEEKLY', '2026-12-02')).toEqual({ start: '2026-11-30', end: '2026-12-06' })
+    // Chủ nhật thuộc tuần bắt đầu từ thứ Hai trước đó
+    expect(getReportPeriodOf('WEEKLY', '2026-12-06')).toEqual({ start: '2026-11-30', end: '2026-12-06' })
+    expect(getReportPeriodOf('MONTHLY', '2028-02-15')).toEqual({ start: '2028-02-01', end: '2028-02-29' })
   })
 })

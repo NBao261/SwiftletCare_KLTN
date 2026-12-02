@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Alert } from '@/types'
-import { buildAlertTimeline, describeAlertDetail, getAutoCloseText } from '@/utils/alertDetail.utils'
+import { describeAlertDetail, getAlertMetrics, getAutoCloseText } from '@/utils/alertDetail.utils'
 
 // Cảnh báo tối thiểu cho test
 function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
@@ -43,51 +43,63 @@ describe('getAutoCloseText và describeAlertDetail', () => {
   })
 })
 
-describe('buildAlertTimeline', () => {
-  const noMember = () => null
-
-  it('xếp theo thời gian: tạo → nhắc lại → chuyên gia kết luận → chủ trại xác nhận', () => {
-    const alert = buildAlert('a', {
-      type: 'NOISE_ANOMALY',
-      created_at: '2026-11-11T01:00:00.000Z',
-      renotified_at: '2026-11-11T01:15:00.000Z',
-      acknowledged_at: '2026-11-11T02:00:00.000Z',
-      acknowledged_by: 'owner-1',
-      acknowledgement_note: 'Đã kiểm tra',
-      expert_verdict: {
-        result: 'CONFIRMED',
-        note: 'Kiểm tra lại van phun sương',
-        by: { _id: 'expert-1', full_name: 'Chuyên gia A' },
-        role: 'DOMAIN_EXPERT',
-        at: '2026-11-11T01:30:00.000Z',
-      },
-      status: 'ACKNOWLEDGED',
-    })
-    const timeline = buildAlertTimeline(alert, userId => (userId === 'owner-1' ? 'Chủ trại B' : null))
-    expect(timeline.map(entry => entry.key)).toEqual(['created', 'renotified', 'verdict', 'acknowledged'])
-    expect(timeline[2]).toMatchObject({ actor: 'Chuyên gia A', action: 'Kết luận: cảnh báo đúng', note: 'Kiểm tra lại van phun sương' })
-    expect(timeline[3]).toMatchObject({ actor: 'Chủ trại B', note: 'Đã kiểm tra' })
+describe('describeAlertDetail — dữ liệu cảm biến bất thường', () => {
+  it('không lặp câu chi tiết đã có trong message, vẫn ghi loại phát hiện và chỉ số', () => {
+    const detail = 'CO2 nhảy bất thường 4 lần (lớn nhất 1181) giữa 2 lần đo liền nhau.'
+    const lines = describeAlertDetail(
+      buildAlert('s', {
+        type: 'SENSOR_ANOMALY',
+        message: `${detail} Nghi nhiễu đường truyền cảm biến hoặc cảm biến hỏng.`,
+        metadata: { findings: [{ metric: 'co2_ppm', kind: 'SPIKE', detail }] },
+      }),
+    )
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).not.toContain(detail)
+    expect(lines[0]).toContain('CO2')
   })
 
-  it('bị bác bỏ thì có dòng đóng ngay sau kết luận; farm chưa có chuyên gia thì người kết luận là chủ trại', () => {
-    const alert = buildAlert('b', {
-      type: 'NOISE_ANOMALY',
-      status: 'DISMISSED',
-      expert_verdict: { result: 'REJECTED', note: 'Báo nhầm', by: null, role: 'FARM_OWNER', at: '2026-11-11T03:00:00.000Z' },
-    })
-    const timeline = buildAlertTimeline(alert, noMember)
-    expect(timeline.map(entry => entry.key)).toEqual(['created', 'verdict', 'dismissed'])
-    expect(timeline[1].actor).toBe('Chủ trại')
+  it('câu chi tiết không có trong message thì vẫn ghi', () => {
+    const lines = describeAlertDetail(
+      buildAlert('s', {
+        type: 'SENSOR_ANOMALY',
+        message: 'Dữ liệu cảm biến bất thường',
+        metadata: { findings: [{ metric: 'humidity', kind: 'STUCK', detail: 'Độ ẩm đứng yên 2 giờ' }] },
+      }),
+    )
+    expect(lines[0]).toContain('Độ ẩm đứng yên 2 giờ')
+  })
+})
+
+describe('getAlertMetrics', () => {
+  it('chỉ số cảnh báo nói tới, theo loại', () => {
+    expect(getAlertMetrics(buildAlert('n', { type: 'NOISE_ANOMALY' }))).toEqual(['sound'])
+    expect(
+      getAlertMetrics(
+        buildAlert('t', {
+          metadata: {
+            breaches: [
+              { metric: 'humidity', value: 95, limit: 90, direction: 'above' },
+              { metric: 'nh3_ppm', value: 27, limit: 25, direction: 'above' },
+            ],
+          },
+        }),
+      ),
+    ).toEqual(['humidity', 'nh3'])
+    expect(
+      getAlertMetrics(buildAlert('f', { type: 'FORECAST_BREACH', metadata: { predicted: { metric: 'temperature' } } })),
+    ).toEqual(['temperature'])
+    expect(
+      getAlertMetrics(
+        buildAlert('s', {
+          type: 'SENSOR_ANOMALY',
+          metadata: { findings: [{ metric: 'co2_ppm' }, { metric: 'co2_ppm' }, { metric: 'humidity' }] },
+        }),
+      ),
+    ).toEqual(['co2', 'humidity'])
   })
 
-  it('tự đóng không qua xác nhận thì lý do hệ thống nằm ở dòng đóng', () => {
-    const alert = buildAlert('c', {
-      status: 'RESOLVED',
-      resolved_at: '2026-11-11T04:00:00.000Z',
-      acknowledgement_note: 'Số đo đã trở lại trong ngưỡng',
-    })
-    const timeline = buildAlertTimeline(alert, noMember)
-    expect(timeline.map(entry => entry.key)).toEqual(['created', 'resolved'])
-    expect(timeline[1]).toMatchObject({ actor: 'Hệ thống', note: 'Số đo đã trở lại trong ngưỡng' })
+  it('không đọc được chỉ số nào thì null', () => {
+    expect(getAlertMetrics(buildAlert('x', { type: 'SENSOR_ANOMALY', metadata: {} }))).toBeNull()
+    expect(getAlertMetrics(buildAlert('y', { type: 'LOW_RETURN_RATE' }))).toBeNull()
   })
 })

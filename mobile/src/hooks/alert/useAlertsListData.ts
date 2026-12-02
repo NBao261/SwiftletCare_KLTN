@@ -22,13 +22,14 @@ type AlertsScope = ReturnType<typeof useAlertsScope>
 // hiệu lực", trạng thái tải và hàm thử lại.
 // Chọn một nhà: backend chưa lọc nhà gồm cả tầng nên tải đủ cảnh báo của farm rồi lọc trên máy (Known debt); còn lại
 // phân trang và lọc ở server, số trên dải mức lấy từ meta.total
-export function useAlertsListData(scope: AlertsScope, isFocused: boolean) {
+// enabled = false: không tải gì (chuyên gia dùng trang kiểm chứng, useVerdictListData)
+export function useAlertsListData(scope: AlertsScope, isFocused: boolean, enabled = true) {
   const isResolved = scope.segment === 'resolved'
   const isHouseMode = Boolean(scope.house)
   const serverFilter = { farmId: scope.farmId, zoneId: null, type: scope.type, verdict: scope.verdict }
   // Tab vẫn sống khi chuyển tab khác: chỉ tải lại định kỳ khi đang hiện
   const pollInterval = isFocused ? ACTIVE_REFRESH_INTERVAL_MS : false
-  const serverEnabled = scope.isReady && !isHouseMode
+  const serverEnabled = enabled && scope.isReady && !isHouseMode
   const pagedQuery = usePagedAlertList({
     statuses: isResolved ? CLOSED_ALERT_STATUSES : ACTIVE_ALERT_STATUSES,
     filter: serverFilter,
@@ -49,8 +50,8 @@ export function useAlertsListData(scope: AlertsScope, isFocused: boolean) {
     enabled: serverEnabled,
     refetchInterval: pollInterval,
   })
-  const activeQuery = useActiveAlertList(scope.farmId, scope.isReady && isHouseMode, isFocused)
-  const resolvedQuery = useResolvedAlertList(scope.farmId, scope.isReady && isHouseMode && isResolved)
+  const activeQuery = useActiveAlertList(scope.farmId, enabled && scope.isReady && isHouseMode, isFocused)
+  const resolvedQuery = useResolvedAlertList(scope.farmId, enabled && scope.isReady && isHouseMode && isResolved)
 
   const houseQuery = isResolved ? resolvedQuery : activeQuery
   const baseFilter = {
@@ -74,8 +75,7 @@ export function useAlertsListData(scope: AlertsScope, isFocused: boolean) {
     : activeCountsQuery.data
   const activeTotal = activeCounts ? SEVERITY_LEVELS.reduce((total, level) => total + activeCounts[level], 0) : null
   // Không tải được danh sách farm thì query cảnh báo không bao giờ chạy: báo lỗi, không quay khung xương mãi
-  const isListLoading =
-    !scope.isFarmsError && (!scope.isReady || (isHouseMode ? houseQuery.isLoading : pagedQuery.isLoading))
+  const isListLoading = !scope.isFarmsError && (!scope.isReady || (isHouseMode ? houseQuery.isLoading : pagedQuery.isLoading))
   const isListError = scope.isFarmsError || (isHouseMode ? houseQuery.isError : pagedQuery.isError)
   const retryList = () => {
     // Tải được farm thì query cảnh báo tự chạy

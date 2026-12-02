@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, Switch, View } from 'react-native'
 import { Card } from '@/components/ui/card'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
-import { CHART_HEIGHT, ChartFrame, type ChartLegendItem } from '@/components/charts/ChartFrame'
+import { CHART_HEIGHT, ChartFrame, type ChartHero, type ChartLegendItem } from '@/components/charts/ChartFrame'
 import { MetricLineChart, type LineSeries } from '@/components/charts/MetricLineChart'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
@@ -26,6 +26,7 @@ import { formatDecimal } from '@/utils/number.utils'
 import { METRIC_DECIMALS } from '@/utils/sensorTile.utils'
 import type { SensorMetric } from '@/utils/threshold.utils'
 import { t } from '@/utils/i18n.utils'
+import { getEdgeValues, hasChartData } from '@/utils/chart.utils'
 
 const METRICS: SensorMetric[] = ['temperature', 'humidity', 'light', 'nh3', 'co2', 'sound']
 // env/compare nhận tối đa 6 tầng; so sánh cũng giữ giới hạn đó
@@ -79,9 +80,7 @@ export function EnvironmentTab({ scope }: EnvironmentTabProps) {
     return { zone, byTime: new Map(points.map(point => [point.timestamp, point])) }
   })
   const historyTimes = [...new Set(lines.flatMap(line => [...line.byTime.keys()]))].sort()
-  const forecastPoints = forecast
-    ? forecast.forecast.filter(point => point.timestamp > (historyTimes.at(-1) ?? ''))
-    : []
+  const forecastPoints = forecast ? forecast.forecast.filter(point => point.timestamp > (historyTimes.at(-1) ?? '')) : []
   const times = [...historyTimes, ...forecastPoints.map(point => point.timestamp)]
   const round = (value: number) => Math.round(value * 10 ** decimals) / 10 ** decimals
 
@@ -131,6 +130,17 @@ export function EnvironmentTab({ scope }: EnvironmentTabProps) {
   const axis = getAxisBounds(allValues, [bounds.min, bounds.max])
   const focusSummary = summarizeValues(series[0]?.values ?? [])
   const metricLabel = getMetricLabel(metric)
+  // Số lớn ở đầu biểu đồ khi xem một khu vực (user, 01/12/2026): số đo mới nhất và mức đổi so với số đầu tiên của khoảng đang xem
+  const edges = !isCompare ? getEdgeValues(series[0]?.values ?? []) : null
+  const delta = edges ? round(edges.last - edges.first) : 0
+  const deltaSign = delta > 0 ? '+' : delta < 0 ? '−' : ''
+  const hero: ChartHero | undefined = edges
+    ? {
+        value: formatDecimal(edges.last, decimals),
+        unit,
+        caption: t('{delta} so với đầu kỳ', { delta: `${deltaSign}${formatDecimal(Math.abs(delta), decimals)}${unit}` }),
+      }
+    : undefined
   const summary = focusSummary
     ? t('{metric}: thấp nhất {min}, cao nhất {max}', {
         metric: metricLabel,
@@ -171,6 +181,7 @@ export function EnvironmentTab({ scope }: EnvironmentTabProps) {
       axis={axis}
       decimals={decimals}
       unit={unit}
+      showLastValue={!isCompare}
     />
   )
 
@@ -209,19 +220,16 @@ export function EnvironmentTab({ scope }: EnvironmentTabProps) {
           summary={summary}
           isLoading={summaries.isLoading}
           isError={summaries.isError}
-          isEmpty={historyTimes.length === 0}
+          // Mốc thời gian có mà mọi số đo đều trống thì hiện khung "Chưa có dữ liệu", không vẽ biểu đồ rỗng
+          isEmpty={historyTimes.length === 0 || !hasChartData(series.flatMap(line => line.values))}
           isFetching={summaries.isFetching && !summaries.isLoading}
           onRetry={() => summaries.refetch()}
-          emptyAction={
-            range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined
-          }
+          emptyAction={range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined}
           legend={legend}
+          hero={hero}
         >
           {width => renderChart(width, CHART_HEIGHT)}
         </ChartFrame>
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Chạm giữ để xem giá trị và giờ. Khoảng trống là lúc không có số đo.')}
-        </Text>
         {focusResult && (
           <Text variant="small" color={palette.textSecondary}>
             {t('Mưa ngoài trời trong khoảng xem: {rain}', {

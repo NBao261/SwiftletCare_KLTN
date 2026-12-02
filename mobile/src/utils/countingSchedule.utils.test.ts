@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals'
 import type { CountingDayWindows } from '@/types'
 import {
   countDays,
+  buildScheduleHistoryEntries,
+  isSameDayWindows,
   dayOfYear,
   formatDateRange,
   formatDayWindows,
@@ -136,5 +138,36 @@ describe('khoảng của phiên: sáng 05:00–07:00, chiều 17:00–19:00', ()
     expect(validateDayWindows(lateEvening)).toBeNull()
     const profile = { name: 'Mùa mưa', from: '06-01', to: '08-31', ...lateEvening }
     expect(validateCountingSchedule({ default_windows: lateEvening, profiles: [profile], temporary: [] })).toBeNull()
+  })
+})
+
+describe('isSameDayWindows, buildScheduleHistoryEntries', () => {
+  const windows: CountingDayWindows = { morning: { start: '05:30', end: '07:00' }, evening: { start: '17:30', end: '19:00' } }
+
+  it('so khung sáng và chiều của hai ngày', () => {
+    expect(isSameDayWindows(windows, { ...windows })).toBe(true)
+    expect(isSameDayWindows(windows, { ...windows, evening: { start: '17:00', end: '19:00' } })).toBe(false)
+  })
+
+  it('mới nhất trước: ngày áp, vai trò, số hồ sơ và khung tạm', () => {
+    const entries = buildScheduleHistoryEntries([
+      {
+        effective_from: '2026-11-10',
+        changed_by: 'u1',
+        changed_by_role: 'FARM_OWNER',
+        changed_at: '2026-11-09T01:00:00.000Z',
+        schedule: { profiles: [], temporary: [] },
+      },
+      {
+        effective_from: '2026-11-20',
+        changed_by: 'u2',
+        changed_by_role: 'DOMAIN_EXPERT',
+        changed_at: '2026-11-19T01:00:00.000Z',
+        schedule: { default_windows: windows, profiles: [{ name: 'Mùa đông', from: '12-01', to: '02-28', ...windows }], temporary: [] },
+      },
+    ])
+    expect(entries[0].title).toBe('Áp từ 20/11/2026')
+    expect(entries[0].trailing).toBe('1 hồ sơ · 0 khung tạm · khung riêng')
+    expect(entries[1].caption.startsWith('Chủ trại · ')).toBe(true)
   })
 })

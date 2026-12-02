@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { CreateItemSheet } from '@/components/farm/settings/CreateItemSheet'
 import { FarmHousesSection } from '@/components/farm/settings/FarmHousesSection'
+import { FarmExpertiseCard } from '@/components/farm/FarmExpertiseCard'
 import { FarmInfoSection } from '@/components/farm/settings/FarmInfoSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
@@ -123,6 +124,8 @@ export default function FarmSettingsScreen() {
             onAdd={canCreateHouse ? openHouseSheet : undefined}
           />
         )}
+        {/* Hồ sơ cấu hình, luật khuyến nghị của farm (EXPERT-FR-014…016): chủ trại soạn, áp hồ sơ, viết luật */}
+        <FarmExpertiseCard farmId={farm._id} />
         {canDeleteFarm && (
           <Button
             label={t('Xoá trang trại')}

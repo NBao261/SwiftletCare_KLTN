@@ -1,5 +1,7 @@
 import { SlidersHorizontalIcon } from 'phosphor-react-native'
 import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSection'
+import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
+import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
 import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateFuzzyTuning } from '@/hooks/farm/useUpdateFuzzyTuning'
@@ -27,12 +29,14 @@ export function FuzzyTuningSection({ zone, farmId, editor, onSaved }: FuzzyTunin
   const user = useAuthStore(state => state.user)
   const updateFuzzyTuning = useUpdateFuzzyTuning()
   const reviewNote = useExpertReviewNote(farmId)
+  const pendingText = useSectionPendingText(farmId)('fuzzy', { zoneId: zone._id })
 
   return (
     <NumberTuningSection
       id={getSettingsSectionId('fuzzy', zone._id)}
       icon={SlidersHorizontalIcon}
       title={t('Tự điều khiển phun sương và quạt')}
+      pendingText={pendingText}
       subtitle={t('Cách phun sương và quạt phản ứng quanh ngưỡng')}
       scopeLabel={zone.name}
       footerNote={joinFooterNotes(t('Lưu xong áp dụng ngay cho khu vực'), reviewNote)}
@@ -47,6 +51,9 @@ export function FuzzyTuningSection({ zone, farmId, editor, onSaved }: FuzzyTunin
         updateFuzzyTuning.mutateAsync({ zoneId: zone._id, tuning: { ...values, fuzzy_input_filter: inputFilter } })
       }
       savedMessage={t('Đã lưu cài đặt phun sương và quạt')}
+      extra={
+        <SectionPendingReviews farmId={farmId} houseId={zone.house_id} group="fuzzy" target={{ zoneId: zone._id }} onDone={onSaved} />
+      }
       onSaved={message => onSaved(withExpertReviewMessage(message, reviewNote))}
     />
   )

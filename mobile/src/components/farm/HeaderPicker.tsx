@@ -11,13 +11,15 @@ interface HeaderPickerProps {
   title: string
   // Dòng nhỏ phía trên tiêu đề, ví dụ tên farm phía trên tên nhà: hai tên mỗi tên một dòng thay vì ghép rồi bị cắt
   caption?: string
+  // Dòng nhỏ phía dưới tiêu đề (user, 01/12/2026): tên màn ở trên, tên farm / nhà đang xem ở dưới, không ghép "Tiêu đề · tên"
+  subtitle?: string
   // Không truyền thì chỉ là tiêu đề, không có ▾ (chỉ có một farm/nhà để chọn)
   onPress?: () => void
   accessibilityLabel: string
 }
 
 // Tiêu đề trên thanh trên kèm ▾: chạm để mở sheet chọn farm hoặc chọn nhà
-export function HeaderPicker({ title, caption, onPress, accessibilityLabel }: HeaderPickerProps) {
+export function HeaderPicker({ title, caption, subtitle, onPress, accessibilityLabel }: HeaderPickerProps) {
   const palette = usePalette()
 
   const titleRow = (
@@ -32,19 +34,26 @@ export function HeaderPicker({ title, caption, onPress, accessibilityLabel }: He
 
   return (
     <Pressable
-      style={caption ? styles.stacked : styles.picker}
+      style={caption || subtitle ? styles.stacked : styles.picker}
       onPress={onPress}
       disabled={!onPress}
       hitSlop={Spacing.xs}
       accessibilityRole={onPress ? 'button' : 'header'}
       accessibilityLabel={accessibilityLabel}
     >
-      {caption ? (
+      {caption || subtitle ? (
         <>
-          <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
-            {caption}
-          </Text>
+          {caption && (
+            <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
+              {caption}
+            </Text>
+          )}
           <View style={styles.picker}>{titleRow}</View>
+          {subtitle && (
+            <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          )}
         </>
       ) : (
         titleRow

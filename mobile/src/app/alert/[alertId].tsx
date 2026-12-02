@@ -21,13 +21,23 @@ export default function AlertDetailScreen() {
   const insets = useSafeAreaInsets()
   const toast = useToastMessage()
   const goBack = useGoBackOrHome()
-  const { alertId } = useLocalSearchParams<{ alertId: string }>()
+  // fromHouseId: mở từ màn nhà đó — bỏ nút "Đi tới khu vực" dẫn về lại chính màn nhà
+  const { alertId, verdict, fromHouseId } = useLocalSearchParams<{ alertId: string; verdict?: string; fromHouseId?: string }>()
+  // Bấm "Bác bỏ" / "Xác nhận" ngay trên hàng của trang kiểm chứng: mở trang với sheet kết luận đó mở sẵn
+  const initialVerdict = verdict === 'CONFIRMED' || verdict === 'REJECTED' ? verdict : null
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background, paddingBottom: insets.bottom }]}>
       <View key={language} style={styles.screen}>
         <AppHeader title={t('Chi tiết cảnh báo')} onBack={goBack} />
-        <AlertDetailContent alertId={alertId} isReady onMessage={toast.show} returnTo={buildAlertReturnTo(alertId)} />
+        <AlertDetailContent
+          alertId={alertId}
+          isReady
+          initialVerdict={initialVerdict}
+          fromHouseId={fromHouseId}
+          onMessage={toast.show}
+          returnTo={buildAlertReturnTo(alertId)}
+        />
       </View>
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.xxl * 2} />}
     </View>

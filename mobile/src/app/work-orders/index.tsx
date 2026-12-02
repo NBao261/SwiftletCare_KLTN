@@ -7,7 +7,6 @@ import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { WorkOrderCreateSheet, type WorkOrderCreatePrefill } from '@/components/work-order/WorkOrderCreateSheet'
 import { WorkOrderRow } from '@/components/work-order/WorkOrderRow'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
@@ -18,6 +17,7 @@ import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import { useWorkOrders } from '@/hooks/work-order/useWorkOrders'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
@@ -58,6 +58,8 @@ export default function WorkOrdersScreen() {
     },
     canPerform(user, 'viewWorkOrders'),
   )
+  // Hiện đủ danh sách, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp
+  useLoadAllPages(workOrdersQuery, canPerform(user, 'viewWorkOrders'))
   const workOrders = workOrdersQuery.data?.pages.flatMap(page => page.data) ?? []
 
   if (!canPerform(user, 'viewWorkOrders')) return <Redirect href="/(tabs)/home" />
@@ -155,15 +157,6 @@ export default function WorkOrdersScreen() {
           accessibilityLabel={t('Lọc phiếu công việc')}
         />
         <Card>{renderList()}</Card>
-        {workOrdersQuery.hasNextPage && (
-          <Button
-            variant="link"
-            label={t('Xem thêm')}
-            onPress={() => workOrdersQuery.fetchNextPage()}
-            loading={workOrdersQuery.isFetchingNextPage}
-            style={styles.more}
-          />
-        )}
         <Text variant="small" color={palette.textSecondary}>
           {t(
             'Phiếu công việc mở tự động từ cảnh báo thiết bị hoặc khi chuyên gia xác nhận cần tới nhà; chủ trại cũng mở được bằng tay. Làm xong, sự cố có dữ liệu để kiểm thì hệ thống kiểm dữ liệu phục hồi trước, rồi chủ trại duyệt.',
@@ -189,5 +182,4 @@ export default function WorkOrdersScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
-  more: { alignSelf: 'center' },
 })

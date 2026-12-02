@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  countDevicesByHouse,
   appliesMoveOnReconnect,
   formatFreeHeap,
   formatUptime,
@@ -101,5 +102,27 @@ describe('formatFreeHeap', () => {
   it('đổi byte sang KB', () => {
     expect(formatFreeHeap(145_408)).toBe('142 KB')
     expect(formatFreeHeap(undefined)).toBe('_')
+  })
+})
+
+describe('countDevicesByHouse', () => {
+  it('đếm controller theo nhà của Zone và camera theo nhà, bỏ Zone không rõ nhà', () => {
+    const houseOfZone = new Map([
+      ['zone-1', 'house-a'],
+      ['zone-2', 'house-b'],
+    ])
+    const counts = countDevicesByHouse(
+      [
+        { zone_id: 'zone-1', status: 'ONLINE' },
+        { zone_id: 'zone-1', status: 'OFFLINE' },
+        { zone_id: 'zone-2', status: 'PENDING' },
+        { zone_id: 'zone-x', status: 'ONLINE' },
+      ],
+      [{ house_id: 'house-a', status: 'ONLINE' }],
+      zoneId => houseOfZone.get(zoneId),
+    )
+    expect(counts.get('house-a')).toEqual({ online: 2, total: 3 })
+    expect(counts.get('house-b')).toEqual({ online: 0, total: 1 })
+    expect(counts.size).toBe(2)
   })
 })

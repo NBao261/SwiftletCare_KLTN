@@ -1,0 +1,303 @@
+import { useRef, useState, type ReactNode } from 'react'
+import { StyleSheet, View, type ViewInstance } from 'react-native'
+import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { useQueryClient } from '@tanstack/react-query'
+import { refetchVisibleQueries } from '@/config/queryClient'
+import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { HeaderPicker } from '@/components/farm/HeaderPicker'
+import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
+import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
+import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
+import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
+import { FuzzyTuningSection } from '@/components/farm/settings/FuzzyTuningSection'
+import { HealthLevelsSection } from '@/components/farm/settings/HealthLevelsSection'
+import { HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
+import { HouseLocationSection } from '@/components/farm/settings/HouseLocationSection'
+import { HouseStageSection } from '@/components/farm/settings/HouseStageSection'
+import { SettingsGroup } from '@/components/farm/settings/SettingsGroup'
+import { ThresholdSection } from '@/components/farm/settings/ThresholdSection'
+import { WeatherRulesSection } from '@/components/farm/settings/WeatherRulesSection'
+import { ZoneInfoSection } from '@/components/farm/settings/ZoneInfoSection'
+import { ZoneSettingsTabs } from '@/components/farm/settings/ZoneSettingsTabs'
+import { AppHeader } from '@/components/layout/AppHeader'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Toast } from '@/components/ui/toast'
+import { Spacing } from '@/constants/theme'
+import { useCameraNodes } from '@/hooks/device/useCameraNodes'
+import { useSensorNodes } from '@/hooks/device/useSensorNodes'
+import { useAllHouses } from '@/hooks/farm/useAllHouses'
+import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
+import { useFarms } from '@/hooks/farm/useFarms'
+import { useHouseZones } from '@/hooks/farm/useHouseZones'
+import { useSingleSectionEdit } from '@/hooks/farm/useSingleSectionEdit'
+import { useLanguage } from '@/hooks/i18n/useLanguage'
+import { useReturnBack } from '@/hooks/navigation/useReturnBack'
+import { usePalette } from '@/hooks/theme/usePalette'
+import { useToastMessage } from '@/hooks/ui/useToastMessage'
+import { useAuthStore } from '@/stores/authStore'
+import { canPerform } from '@/utils/permission.utils'
+import {
+  getExpertSettingsPlace,
+  getSettingsSectionId,
+  parseSettingsSectionKind,
+  SETTINGS_SECTION_EDIT_ACTION,
+  type ExpertSettingsTab,
+} from '@/utils/settingsSection.utils'
+import { t } from '@/utils/i18n.utils'
+
+const SECTION_SKELETON_HEIGHT = 76
+const SKELETON_COUNT = 4
+
+/** Cài đặt một nhà yến của chuyên gia (user, 01/12/2026): 2 tab lớn "Toàn nhà" và "Theo khu vực", mỗi tab vài nhóm accordion.
+ * Toàn nhà — Vận hành & Thuật toán (giai đoạn, mức giảm tỷ lệ về tổ, bù phun sương theo thời tiết, mức chỉ số sức khỏe), Lịch & Phần
+ * cứng (lịch đếm chim, camera chỉ xem), Hồ sơ cơ bản (thông tin nhà, vị trí). Theo khu vực (chip khu vực dính trên khi cuộn) — Điều
+ * khiển tự động (ngưỡng, hệ số fuzzy), AI & Phần cứng vùng (tham số phát hiện, controller chỉ xem, thông tin khu vực). Mỗi mục sửa
+ * và lưu riêng như bản của chủ trại; ?section= mở đúng tab, đúng nhóm rồi cuộn tới mục. Chuyên gia không thêm camera, controller,
+ * khu vực (Report 3 §2.4) nên không có sheet thêm */
+export function HouseExpertSettings() {
+  const palette = usePalette()
+  const returnBack = useReturnBack()
+  const goBack = returnBack ?? (() => router.back())
+  const language = useLanguage()
+  const insets = useSafeAreaInsets()
+  const queryClient = useQueryClient()
+  const params = useLocalSearchParams<{ houseId: string; section?: string; zoneId?: string; edit?: string }>()
+  const houseId = params.houseId
+  const user = useAuthStore(state => state.user)
+  const housesQuery = useAllHouses()
+  const house = housesQuery.houses.find(item => item._id === houseId) ?? null
+  // Nhà dùng toạ độ của trang trại chứa nó (backend chưa có toạ độ riêng của nhà)
+  const farmsQuery = useFarms()
+  const farmCoordinates = (farmsQuery.data?.data ?? []).find(item => item._id === house?.farm_id)?.coordinates ?? null
+  const hasExpert = useFarmHasExpert(house?.farm_id ?? '')
+  // Mở từ lối tắt (⋮ "Chỉnh sửa" ở màn nhà, nút ở tab Kiểm chứng): mục đó sổ sẵn, có quyền thì mở sẵn chế độ sửa
+  const targetKind = parseSettingsSectionKind(params.section)
+  const targetSectionId = targetKind ? getSettingsSectionId(targetKind, params.zoneId) : null
+  const targetPlace = targetKind ? getExpertSettingsPlace(targetKind) : null
+  const editor = useSingleSectionEdit(
+    targetKind && targetSectionId
+      ? {
+          sectionId: targetSectionId,
+          isEditing:
+            params.edit === '1' && canPerform(user, SETTINGS_SECTION_EDIT_ACTION[targetKind], { farmHasExpert: hasExpert }),
+        }
+      : null,
+  )
+  const [tab, setTab] = useState<ExpertSettingsTab>(targetPlace?.tab ?? 'house')
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null)
+  const contentRef = useRef<ViewInstance>(null)
+  const targetRef = useRef<ViewInstance>(null)
+  // Người dùng tự cuộn thì thôi cuộn tới mục được mở
+  const isUserScrolled = useRef(false)
+  const toast = useToastMessage()
+  const zonesQuery = useHouseZones(houseId)
+  const zones = zonesQuery.data ?? []
+  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(params.zoneId ?? null)
+  const zone = zones.find(item => item._id === selectedZoneId) ?? zones[0] ?? null
+  const cameraNodesQuery = useCameraNodes()
+  const sensorNodesQuery = useSensorNodes()
+  const cameras = (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === houseId)
+  const controllers = (sensorNodesQuery.data?.data ?? []).filter(node => node.zone_id === zone?._id)
+
+  const retry = () => refetchVisibleQueries(queryClient)
+
+  // Đổi tab lớn hoặc đổi tầng khi đang sửa dở thì hỏi bỏ thay đổi trước
+  const selectTab = (nextTab: ExpertSettingsTab) =>
+    editor.confirmDiscard(() => {
+      editor.finishEditing()
+      setTab(nextTab)
+    })
+  const selectZone = (zoneId: string) =>
+    editor.confirmDiscard(() => {
+      editor.finishEditing()
+      setSelectedZoneId(zoneId)
+    })
+
+  // Cuộn tới mục được mở: đo vị trí của mục so với nội dung cuộn (mục nằm trong nhóm, nhóm trong tab); các khối phía trên tải xong
+  // làm mục dời xuống thì cuộn lại, tới khi người dùng tự cuộn
+  const scrollToTarget = () => {
+    if (isUserScrolled.current || !targetRef.current || !contentRef.current) return
+    targetRef.current.measureLayout(contentRef.current, (_x, y) => {
+      // Đo so với khối nội dung: tab Theo khu vực có hàng chip dính phía trên, cuộn tới đúng y này thì mục nằm ngay dưới hàng chip
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - Spacing.sm), animated: true })
+    })
+  }
+
+  // Bọc một mục: mục được mở thì gắn ref để đo vị trí
+  const wrapSection = (sectionId: string, children: ReactNode) =>
+    sectionId === targetSectionId ? (
+      <View ref={targetRef} onLayout={scrollToTarget}>
+        {children}
+      </View>
+    ) : (
+      children
+    )
+  // Mọi nhóm mở sẵn (user, 02/12/2026: Hồ sơ cơ bản cũng mở sẵn, không phải chạm thêm), thấy ngay dấu "● n chờ duyệt" dưới tên mục
+
+  if (!house) {
+    return (
+      <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
+        <AppHeader title={t('Cài đặt nhà')} onBack={goBack} />
+        <View style={styles.content}>
+          {housesQuery.isLoading ? (
+            Array.from({ length: SKELETON_COUNT }, (_, index) => (
+              <Skeleton key={index} width="100%" height={SECTION_SKELETON_HEIGHT} delayMs={index * 75} />
+            ))
+          ) : (
+            <EmptyState
+              message={housesQuery.isError ? t('Không tải được') : t('Không tìm thấy nhà yến')}
+              actionLabel={housesQuery.isError ? t('Thử lại') : undefined}
+              onAction={housesQuery.isError ? retry : undefined}
+            />
+          )}
+        </View>
+      </View>
+    )
+  }
+
+  const renderHouseTab = () => (
+    <>
+      <SettingsGroup title={t('Vận hành & Thuật toán')} isInitiallyExpanded>
+        {wrapSection(getSettingsSectionId('stage'), <HouseStageSection house={house} editor={editor} onSaved={toast.show} />)}
+        {wrapSection(
+          getSettingsSectionId('bird-count'),
+          <BirdCountTuningSection house={house} editor={editor} onSaved={toast.show} />,
+        )}
+        {wrapSection(getSettingsSectionId('weather'), <WeatherRulesSection house={house} editor={editor} onSaved={toast.show} />)}
+        {wrapSection(
+          getSettingsSectionId('health-levels'),
+          <HealthLevelsSection house={house} editor={editor} onSaved={toast.show} />,
+        )}
+      </SettingsGroup>
+      <SettingsGroup title={t('Lịch & Phần cứng')} isInitiallyExpanded>
+        {wrapSection(
+          getSettingsSectionId('counting-schedule'),
+          <CountingScheduleSection house={house} editor={editor} onSaved={toast.show} />,
+        )}
+        <DeviceListSection id="cameras" kind="camera" devices={cameras} scopeLabel={t('Nhà')} editor={editor} />
+      </SettingsGroup>
+      <SettingsGroup title={t('Hồ sơ cơ bản')} isInitiallyExpanded>
+        <HouseInfoSection
+          house={house}
+          zones={zones}
+          otherHouseNames={housesQuery.houses.flatMap(item =>
+            item.farm_id === house.farm_id && item._id !== house._id ? [item.name] : [],
+          )}
+          editor={editor}
+          onSaved={toast.show}
+          onDeleted={() => router.dismissTo('/(tabs)/farms')}
+        />
+        <HouseLocationSection farmCoordinates={farmCoordinates} editor={editor} />
+      </SettingsGroup>
+    </>
+  )
+
+  const renderZoneSections = () => {
+    if (zonesQuery.isLoading) return <Skeleton width="100%" height={SECTION_SKELETON_HEIGHT} />
+    if (zonesQuery.isError) {
+      return <EmptyState message={t('Không tải được danh sách khu vực')} actionLabel={t('Thử lại')} onAction={retry} />
+    }
+    if (!zone) return <EmptyState message={t('Nhà chưa có khu vực')} />
+    return (
+      // key = zone: đổi tầng thì các mục dựng lại, không mang bản nháp của khu vực trước
+      <View key={zone._id} style={styles.group}>
+        <SettingsGroup title={t('Điều khiển tự động')} isInitiallyExpanded>
+          {wrapSection(
+            getSettingsSectionId('thresholds', zone._id),
+            <ThresholdSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />,
+          )}
+          {wrapSection(
+            getSettingsSectionId('fuzzy', zone._id),
+            <FuzzyTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />,
+          )}
+        </SettingsGroup>
+        <SettingsGroup title={t('AI & Phần cứng vùng')} isInitiallyExpanded>
+          {wrapSection(
+            getSettingsSectionId('detection', zone._id),
+            <DetectionTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />,
+          )}
+          <DeviceListSection
+            id={`controllers:${zone._id}`}
+            kind="controller"
+            devices={controllers}
+            scopeLabel={zone.name}
+            editor={editor}
+          />
+          <ZoneInfoSection
+            zone={zone}
+            houseFloors={house.floors}
+            otherZoneNames={zones.flatMap(item => (item._id === zone._id ? [] : [item.name]))}
+            editor={editor}
+            onSaved={toast.show}
+            onDeleted={message => {
+              setSelectedZoneId(null)
+              toast.show(message)
+            }}
+          />
+        </SettingsGroup>
+      </View>
+    )
+  }
+
+  const isZoneTab = tab === 'zone'
+
+  return (
+    <View style={[styles.screen, { backgroundColor: palette.background }]}>
+      <View key={language} style={styles.screen}>
+        <AppHeader
+          onBack={goBack}
+          leading={<HeaderPicker title={t('Cài đặt nhà')} subtitle={house.name} accessibilityLabel={t('Cài đặt nhà')} />}
+        />
+        {/* Hai tab lớn nằm ngoài vùng cuộn nên luôn thấy */}
+        <View style={styles.tabBar}>
+          <ChoiceChips
+            isFullBleed
+            options={[
+              { id: 'house', label: t('Toàn nhà') },
+              { id: 'zone', label: t('Theo khu vực') },
+            ]}
+            selectedId={tab}
+            onSelect={selectTab}
+            accessibilityLabel={t('Chọn phạm vi cài đặt')}
+          />
+        </View>
+        <KeyboardAwareScrollView
+          // Đổi tab lớn thì cuộn về đầu tab mới
+          key={tab}
+          ref={scrollRef}
+          bottomOffset={Spacing.xl}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          // Tab Theo khu vực: hàng chip khu vực dính trên khi cuộn
+          stickyHeaderIndices={isZoneTab && zones.length > 0 ? [0] : undefined}
+          onScrollBeginDrag={() => {
+            isUserScrolled.current = true
+          }}
+          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl }}
+        >
+          {isZoneTab && zones.length > 0 && (
+            <View style={[styles.stickyZones, { backgroundColor: palette.background }]}>
+              <ZoneSettingsTabs zones={zones} selectedZoneId={zone?._id ?? null} onSelect={selectZone} />
+            </View>
+          )}
+          <View ref={contentRef} style={styles.content} onLayout={scrollToTarget}>
+            {isZoneTab ? renderZoneSections() : renderHouseTab()}
+          </View>
+        </KeyboardAwareScrollView>
+      </View>
+      {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
+      {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  tabBar: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, paddingBottom: Spacing.sm },
+  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.lg },
+  group: { gap: Spacing.lg },
+  stickyZones: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
+})

@@ -39,20 +39,27 @@ export function VerdictStatsTab({ scope }: VerdictStatsTabProps) {
   if (statsQuery.isLoading) return <Skeleton width="100%" height={CARD_SKELETON_HEIGHT} radius={Radius.lg} />
   if (statsQuery.isError) {
     return (
-      <EmptyState message={t('Không tải được tỷ lệ kiểm chứng')} actionLabel={t('Thử lại')} onAction={() => statsQuery.refetch()} />
+      <EmptyState
+        message={t('Không tải được tỷ lệ kiểm chứng')}
+        actionLabel={t('Thử lại')}
+        onAction={() => statsQuery.refetch()}
+      />
     )
   }
   const stats = (statsQuery.data ?? []).filter(stat => stat.confirmed + stat.rejected + stat.pending > 0)
   if (stats.length === 0) return <EmptyState message={t('Farm chưa có cảnh báo suy luận nào')} />
 
+  // Nút tắt mở Cài đặt nhà bản chuyên gia: tự chọn tab lớn, mở nhóm, cuộn tới mục và mở sẵn chế độ sửa (getExpertSettingsPlace).
+  // Tham số phát hiện theo tầng nên cần một tầng (tầng đang chọn ở Phân tích, chưa chọn thì tầng đầu); nhà chưa có tầng thì không có nút
+  const focusZone = scope.focusZone
   const openTuning = (section: SettingsSectionKind) => {
-    if (!scope.house) return
+    if (!scope.house || (section === 'detection' && !focusZone)) return
     router.push({
       pathname: '/(tabs)/farms/[houseId]/settings',
       params: {
         houseId: scope.house._id,
         section,
-        zoneId: section === 'detection' ? (scope.focusZone?._id ?? '') : '',
+        zoneId: section === 'detection' ? (focusZone?._id ?? '') : '',
         edit: '1',
         returnTo: RETURN_TO_ANALYTICS,
       },
@@ -62,7 +69,8 @@ export function VerdictStatsTab({ scope }: VerdictStatsTabProps) {
   const renderStat = (stat: VerdictStat) => {
     const decided = stat.confirmed + stat.rejected
     const confirmedRatio = decided > 0 ? stat.confirmed / decided : 0
-    const section = TUNING_SECTION[stat.type]
+    const tuningSection = TUNING_SECTION[stat.type]
+    const section = tuningSection === 'detection' && !focusZone ? undefined : tuningSection
     return (
       <Card key={stat.type}>
         <View style={styles.titleRow}>
@@ -92,7 +100,7 @@ export function VerdictStatsTab({ scope }: VerdictStatsTabProps) {
           <Button
             label={
               section === 'detection'
-                ? t('Chỉnh tham số phát hiện của {house}', { house: scope.house.name })
+                ? t('Chỉnh tham số phát hiện của {house} › {zone}', { house: scope.house.name, zone: focusZone?.name ?? '_' })
                 : t('Chỉnh mức giảm tỷ lệ về tổ của {house}', { house: scope.house.name })
             }
             variant="secondary"

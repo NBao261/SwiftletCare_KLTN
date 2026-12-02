@@ -6,7 +6,6 @@ import { FileTextIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { AnalyticsFilterBar } from '@/components/analytics/AnalyticsFilterBar'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AnalyticsRangeChips } from '@/components/analytics/AnalyticsRangeChips'
 import { AnalyticsTabs } from '@/components/analytics/AnalyticsTabs'
 import { VerdictStatsTab } from '@/components/analytics/VerdictStatsTab'
@@ -16,9 +15,9 @@ import { EnvironmentTab } from '@/components/analytics/EnvironmentTab'
 import { HarvestTab } from '@/components/analytics/HarvestTab'
 import { KpiGrid } from '@/components/analytics/KpiGrid'
 import { KPI_TILE_HEIGHT } from '@/components/analytics/KpiTile'
-import { ReportTab } from '@/components/analytics/ReportTab'
+
+import { FarmHousePickerSheet } from '@/components/common/FarmHousePickerSheet'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { Button } from '@/components/ui/button'
@@ -41,8 +40,6 @@ import { RETURN_TO_ANALYTICS } from '@/utils/navigation.utils'
 // Qua ngày mới thì số đàn chim theo ngày tải lại
 const CLOCK_INTERVAL_MS = 60 * 1000
 const SKELETON_TILE_COUNT = 4
-// Sheet chọn nhà cao cố định khoảng 4 nhà, farm nhiều nhà hơn thì cuộn
-const HOUSE_SHEET_ROWS = 4
 
 /** Phân tích – một màn, bộ lọc chung (nhà, tầng, khoảng), 4 ô tổng quan, 4 tab nội bộ: Đàn chim · Môi trường ·
  * Điều khiển · Sản lượng (chuyên gia thêm Kiểm chứng); Báo cáo mở bằng nút ở góc phải thanh trên
@@ -63,11 +60,12 @@ export default function AnalyticsScreen() {
   const tabsY = useRef(0)
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   // Farm có nhà đang liệt kê trong sheet chọn nhà: chip farm ở đầu sheet, chạm chip đổi danh sách nhà ngay trong sheet
-  const [sheetFarmId, setSheetFarmId] = useState<string | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const house = scope.house
-  const canViewReports = canPerform(useAuthStore(state => state.user), 'viewHealthReports')
-  const isReports = scope.tab === 'reports'
+  const canViewReports = canPerform(
+    useAuthStore(state => state.user),
+    'viewHealthReports',
+  )
 
   const openTab = (tab: AnalyticsTab) => {
     scope.selectTab(tab)
@@ -86,8 +84,7 @@ export default function AnalyticsScreen() {
   const renderTabContent = () => {
     if (scope.tab === 'verdicts') return <VerdictStatsTab scope={scope} />
     if (scope.tab === 'birds') return <BirdTab scope={scope} today={today} />
-    // Báo cáo theo nhà (EXPERT-FR-005) không cần Zone; key theo báo cáo được mở để loại kỳ và báo cáo mở đặt lại khi mở báo cáo khác
-    if (scope.tab === 'reports') return <ReportTab key={scope.reportId ?? 'reports'} scope={scope} />
+
     if (scope.zones.length === 0) return <EmptyState message={t('Nhà chưa có khu vực')} />
     if (scope.tab === 'env') return <EnvironmentTab scope={scope} />
     if (scope.tab === 'control') return <ControlTab scope={scope} />
@@ -182,16 +179,8 @@ export default function AnalyticsScreen() {
     )
   }
 
-  // Farm có nhà mới làm chip trong sheet (farm chưa có nhà thì không có gì để chọn); nhà của farm đang liệt kê, nhà ghim lên đầu
-  const farmIdsWithHouses = new Set(scope.houseChoices.map(choice => choice.house.farm_id))
-  const sheetFarms = scope.farms.filter(item => farmIdsWithHouses.has(item._id))
-  const sheetHouseChoices = scope.houseChoices.filter(choice => choice.house.farm_id === sheetFarmId)
-
-  // Mở sheet ở farm của nhà đang xem
-  const openHouseSheet = () => {
-    setSheetFarmId(scope.farm?._id ?? null)
-    setHouseSheetOpen(true)
-  }
+  // Bảng chọn nhà dùng chung với tab Cảnh báo (FarmHousePickerSheet), mở ở farm của nhà đang xem
+  const openHouseSheet = () => setHouseSheetOpen(true)
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
@@ -212,47 +201,31 @@ export default function AnalyticsScreen() {
         }
         right={
           house && canViewReports ? (
-            // Đang xem báo cáo thì nút nền Ink như chip đang chọn; chạm một tab bên dưới để quay về
+            // Mở trang con Báo cáo sức khỏe của nhà đang xem
             <Button
               label={t('Báo cáo')}
               size="sm"
-              variant={isReports ? 'inverse' : 'secondary'}
+              variant="secondary"
               trailingIcon={FileTextIcon}
-              onPress={() => openTab('reports')}
+              // Báo cáo là trang con riêng có nút ‹ (user, 01/12/2026), không còn là một tab của Phân tích
+              onPress={() => router.push({ pathname: '/reports', params: { houseId: house._id } })}
               accessibilityLabel={t('Báo cáo sức khỏe của nhà')}
             />
           ) : undefined
         }
       />
       {renderBody()}
-      {/* Một sheet: chip farm ở đầu (cùng kiểu tab Trang trại), danh sách nhà của farm đó bên dưới */}
-      <OptionSheet
+      {/* Một sheet dùng chung với tab Cảnh báo: chip farm ở đầu (cùng kiểu tab Trang trại), danh sách nhà của farm đó bên dưới */}
+      <FarmHousePickerSheet
         visible={isHouseSheetOpen}
-        title={t('Chọn nhà yến')}
-        visibleRows={HOUSE_SHEET_ROWS}
-        header={
-          sheetFarms.length > 1 ? (
-            <ChoiceChips
-              options={sheetFarms.map(item => ({ id: item._id, label: item.name }))}
-              selectedId={sheetFarmId}
-              onSelect={setSheetFarmId}
-              placement="card"
-              accessibilityLabel={t('Chọn trang trại')}
-            />
-          ) : undefined
-        }
-        options={sheetHouseChoices.map(choice => ({
-          id: choice.house._id,
-          label: choice.house.name,
-          // Nhà ghim lên đầu như tab Trang trại, ghi "Đã ghim"
-          caption: choice.isPinned ? t('Đã ghim') : undefined,
-        }))}
-        selectedId={house?._id}
-        onSelect={houseId => {
-          setHouseSheetOpen(false)
-          scope.selectHouse(houseId)
-        }}
         onClose={() => setHouseSheetOpen(false)}
+        farms={scope.farms}
+        houseChoices={scope.houseChoices}
+        selectedFarmId={scope.farm?._id ?? null}
+        selectedHouseId={house?._id ?? null}
+        onSelect={(_farmId, houseId) => {
+          if (houseId) scope.selectHouse(houseId)
+        }}
       />
     </View>
   )

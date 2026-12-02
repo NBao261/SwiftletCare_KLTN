@@ -1,11 +1,16 @@
 import type {
+  ChangeHistoryEntry,
   CountingDayWindows,
   CountingSchedule,
+  CountingScheduleHistoryEntry,
   CountingTimeWindow,
+  Role,
   SeasonalCountingProfile,
   TemporaryCountingWindow,
 } from '@/types'
+import { formatDateTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
+import { getRoleLabel } from '@/utils/label.utils'
 
 // Giới hạn của lịch đếm (backend countingSchedule.util, Report 3 §4.5)
 export const MAX_SCHEDULE_PROFILES = 12
@@ -181,4 +186,39 @@ export function formatDayWindowsInline(windows: CountingDayWindows): string {
     t('Sáng {window}', { window: formatTimeWindow(windows.morning) }),
     t('Chiều {window}', { window: formatTimeWindow(windows.evening) }),
   ].join(' · ')
+}
+
+// Hai ngày dùng cùng khung sáng và chiều không
+export function isSameDayWindows(first: CountingDayWindows, second: CountingDayWindows): boolean {
+  return (
+    first.morning.start === second.morning.start &&
+    first.morning.end === second.morning.end &&
+    first.evening.start === second.evening.start &&
+    first.evening.end === second.evening.end
+  )
+}
+
+// Tên vai trò của người sửa; vai trò lạ thì giữ nguyên chữ backend trả
+export function getChangedByRoleLabel(role: string): string {
+  return ['ADMIN', 'FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'].includes(role) ? getRoleLabel(role as Role) : role
+}
+
+// Các lần sửa lịch đếm cho sheet lịch sử, mới nhất trước (backend ghi cũ trước): ngày áp, vai trò · lúc sửa, số hồ sơ và khung tạm
+export function buildScheduleHistoryEntries(history: readonly CountingScheduleHistoryEntry[]): ChangeHistoryEntry[] {
+  const entries: ChangeHistoryEntry[] = []
+  for (let index = history.length - 1; index >= 0; index--) {
+    const entry = history[index]
+    const parts = [
+      t('{count} hồ sơ', { count: entry.schedule.profiles.length }),
+      t('{count} khung tạm', { count: entry.schedule.temporary.length }),
+    ]
+    if (entry.schedule.default_windows) parts.push(t('khung riêng'))
+    entries.push({
+      key: `${entry.changed_at}-${index}`,
+      title: t('Áp từ {date}', { date: formatDateRange(entry.effective_from, entry.effective_from) }),
+      caption: `${getChangedByRoleLabel(entry.changed_by_role)} · ${formatDateTime(entry.changed_at)}`,
+      trailing: parts.join(' · '),
+    })
+  }
+  return entries
 }

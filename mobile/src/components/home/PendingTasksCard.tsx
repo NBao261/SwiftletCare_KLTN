@@ -23,7 +23,7 @@ const CARD_HEIGHT = COUNT_BOX_SIZE + Spacing.lg * 2
 
 // Khối "Đánh giá ngày": ngày chờ người dùng chấm (chủ trại, kỹ thuật viên) + cảnh báo chờ chủ phán quyết (chỉ chủ trại);
 // hết việc vẫn giữ khối, số là 0. Còn việc thì bấm mở màn "Đánh giá ngày": mọi ngày chờ chấm (chia theo nhà, mới nhất trước) và
-// cảnh báo chờ phán quyết hiện ngay, không phải chọn nhà trước
+// cảnh báo chờ quyết định hiện ngay, không phải chọn nhà trước
 export function PendingTasksCard() {
   const palette = usePalette()
   const queryClient = useQueryClient()

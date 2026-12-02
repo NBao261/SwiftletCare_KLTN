@@ -11,6 +11,7 @@ import { CreateItemSheet } from '@/components/farm/settings/CreateItemSheet'
 import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
 import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
 import { FuzzyTuningSection } from '@/components/farm/settings/FuzzyTuningSection'
+import { HouseExpertSettings } from '@/components/farm/settings/HouseExpertSettings'
 import { HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
 import { HouseLocationSection } from '@/components/farm/settings/HouseLocationSection'
 import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
@@ -54,7 +55,8 @@ const SKELETON_COUNT = 4
 
 /** Cài đặt một nhà yến: thông tin nhà, camera AI, mức giảm tỷ lệ về tổ, rồi từng tầng (ngưỡng, hệ số fuzzy, tham số phát hiện,
  * controller). Mỗi mục sửa và lưu riêng, mỗi lúc một mục (FARM-FR-002/003/004, ENV-FR-006/020/021, EXPERT-FR-008) */
-export default function HouseSettingsScreen() {
+// Cài đặt nhà của chủ trại và kỹ thuật viên: một trang cuộn, nhóm nhà rồi nhóm theo khu vực
+function HouseOperationsSettings() {
   const palette = usePalette()
   // Mở từ lối tắt ở Trang chủ (nhà chưa có thiết bị) thì ‹ về Trang chủ, không thì về màn trước
   const returnBack = useReturnBack()
@@ -80,8 +82,7 @@ export default function HouseSettingsScreen() {
       ? {
           sectionId: targetSectionId,
           isEditing:
-            params.edit === '1' &&
-            canPerform(user, SETTINGS_SECTION_EDIT_ACTION[targetKind], { farmHasExpert: hasExpert }),
+            params.edit === '1' && canPerform(user, SETTINGS_SECTION_EDIT_ACTION[targetKind], { farmHasExpert: hasExpert }),
         }
       : null,
   )
@@ -245,74 +246,72 @@ export default function HouseSettingsScreen() {
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
         <AppHeader title={t('Cài đặt nhà')} onBack={goBack} />
-          <KeyboardAwareScrollView
-            ref={scrollRef}
-            bottomOffset={Spacing.xl}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            onScrollBeginDrag={() => {
-              focusLayout.current.isUserScrolled = true
-            }}
-            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxl }]}
-          >
-            <Text variant="small" weight="semiBold" color={palette.textSecondary} style={styles.groupLabel}>
-              {house.name}
-            </Text>
-            <HouseInfoSection
-              house={house}
-              zones={zones}
-              otherHouseNames={housesQuery.houses.flatMap(item =>
-                item.farm_id === house.farm_id && item._id !== house._id ? [item.name] : [],
-              )}
-              editor={editor}
-              onSaved={toast.show}
-              // Nhà đã xoá: trang cài đặt không còn gì để xem, về danh sách nhà của tab Trang trại
-              onDeleted={() => router.dismissTo('/(tabs)/farms')}
-            />
-            <View onLayout={event => handleSectionLayout(getSettingsSectionId('stage'), event)}>
-              <HouseStageSection house={house} editor={editor} onSaved={toast.show} />
-            </View>
-            <HouseLocationSection farmCoordinates={farmCoordinates} editor={editor} />
-            <DeviceListSection
-              id="cameras"
-              kind="camera"
-              devices={cameras}
-              scopeLabel={t('Nhà')}
-              editor={editor}
-              onAdd={
-                canRegisterCamera
-                  ? () => openDeviceSheet({ kind: 'camera', houseId: house._id, name: house.name })
-                  : undefined
-              }
-              // Gỡ camera (FARM-FR-008): camera gắn nhà, không dời khu vực, không có API thay
-              manage={canRegisterCamera ? { onDone: toast.show } : undefined}
-            />
-            <View onLayout={event => handleSectionLayout(getSettingsSectionId('bird-count'), event)}>
-              <BirdCountTuningSection house={house} editor={editor} onSaved={toast.show} />
-            </View>
-            <View onLayout={event => handleSectionLayout(getSettingsSectionId('counting-schedule'), event)}>
-              <CountingScheduleSection house={house} editor={editor} onSaved={toast.show} />
-            </View>
-            <View onLayout={event => handleSectionLayout(getSettingsSectionId('weather'), event)}>
-              <WeatherRulesSection house={house} editor={editor} onSaved={toast.show} />
-            </View>
-            <View onLayout={event => handleSectionLayout(getSettingsSectionId('health-levels'), event)}>
-              <HealthLevelsSection house={house} editor={editor} onSaved={toast.show} />
-            </View>
-
-            <Text variant="small" weight="semiBold" color={palette.textSecondary} style={styles.groupLabel}>
-              {t('Theo khu vực')}
-            </Text>
-            {zones.length > 0 && (
-              <ZoneSettingsTabs
-                zones={zones}
-                selectedZoneId={zone?._id ?? null}
-                onSelect={selectZone}
-                onAdd={canCreateZone ? openZoneSheet : undefined}
-              />
+        <KeyboardAwareScrollView
+          ref={scrollRef}
+          bottomOffset={Spacing.xl}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={() => {
+            focusLayout.current.isUserScrolled = true
+          }}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxl }]}
+        >
+          <Text variant="small" weight="semiBold" color={palette.textSecondary} style={styles.groupLabel}>
+            {house.name}
+          </Text>
+          <HouseInfoSection
+            house={house}
+            zones={zones}
+            otherHouseNames={housesQuery.houses.flatMap(item =>
+              item.farm_id === house.farm_id && item._id !== house._id ? [item.name] : [],
             )}
-            {renderZoneSections()}
-          </KeyboardAwareScrollView>
+            editor={editor}
+            onSaved={toast.show}
+            // Nhà đã xoá: trang cài đặt không còn gì để xem, về danh sách nhà của tab Trang trại
+            onDeleted={() => router.dismissTo('/(tabs)/farms')}
+          />
+          <View onLayout={event => handleSectionLayout(getSettingsSectionId('stage'), event)}>
+            <HouseStageSection house={house} editor={editor} onSaved={toast.show} />
+          </View>
+          <HouseLocationSection farmCoordinates={farmCoordinates} editor={editor} />
+          <DeviceListSection
+            id="cameras"
+            kind="camera"
+            devices={cameras}
+            scopeLabel={t('Nhà')}
+            editor={editor}
+            onAdd={
+              canRegisterCamera ? () => openDeviceSheet({ kind: 'camera', houseId: house._id, name: house.name }) : undefined
+            }
+            // Gỡ camera (FARM-FR-008): camera gắn nhà, không dời khu vực, không có API thay
+            manage={canRegisterCamera ? { onDone: toast.show } : undefined}
+          />
+          <View onLayout={event => handleSectionLayout(getSettingsSectionId('bird-count'), event)}>
+            <BirdCountTuningSection house={house} editor={editor} onSaved={toast.show} />
+          </View>
+          <View onLayout={event => handleSectionLayout(getSettingsSectionId('counting-schedule'), event)}>
+            <CountingScheduleSection house={house} editor={editor} onSaved={toast.show} />
+          </View>
+          <View onLayout={event => handleSectionLayout(getSettingsSectionId('weather'), event)}>
+            <WeatherRulesSection house={house} editor={editor} onSaved={toast.show} />
+          </View>
+          <View onLayout={event => handleSectionLayout(getSettingsSectionId('health-levels'), event)}>
+            <HealthLevelsSection house={house} editor={editor} onSaved={toast.show} />
+          </View>
+
+          <Text variant="small" weight="semiBold" color={palette.textSecondary} style={styles.groupLabel}>
+            {t('Theo khu vực')}
+          </Text>
+          {zones.length > 0 && (
+            <ZoneSettingsTabs
+              zones={zones}
+              selectedZoneId={zone?._id ?? null}
+              onSelect={selectZone}
+              onAdd={canCreateZone ? openZoneSheet : undefined}
+            />
+          )}
+          {renderZoneSections()}
+        </KeyboardAwareScrollView>
 
         <AddDeviceSheet
           key={`device-${sheetKey}`}
@@ -357,3 +356,10 @@ const styles = StyleSheet.create({
   // Nhãn nhóm viết hoa như "BILL TO" trong ảnh mẫu
   groupLabel: { textTransform: 'uppercase', letterSpacing: 1, marginTop: Spacing.sm },
 })
+
+/** Cài đặt nhà. Chuyên gia mở bản 2 tab Toàn nhà / Theo khu vực có nhóm accordion (components/farm/settings/HouseExpertSettings —
+ * ngoại lệ đã chốt, user 01/12/2026); chủ trại và kỹ thuật viên giữ một trang cuộn */
+export default function HouseSettingsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <HouseExpertSettings /> : <HouseOperationsSettings />
+}

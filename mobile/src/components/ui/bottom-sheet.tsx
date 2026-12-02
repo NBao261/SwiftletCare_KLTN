@@ -97,7 +97,11 @@ export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
                 <View style={[styles.handle, { backgroundColor: palette.border }]} />
               </View>
             </GestureDetector>
+            {/* mode "layout": chỗ cho bàn phím là một khoảng trống thật ở cuối nội dung, nên bảng (cao vừa nội dung, dính đáy màn)
+                cao lên theo bàn phím và đẩy ô đang nhập lên trên. Mặc định "insets" chỉ nới vùng cuộn mà không đổi khung, bảng ngắn
+                nằm trọn sau bàn phím nên ô nhập bị che (popup kết luận cảnh báo) */}
             <KeyboardAwareScrollView
+              mode="layout"
               style={styles.scroll}
               contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + insets.bottom }]}
               bottomOffset={KEYBOARD_GAP}

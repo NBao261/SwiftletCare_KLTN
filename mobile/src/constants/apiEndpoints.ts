@@ -27,6 +27,10 @@ export const ENDPOINTS = {
   FARM_MEMBER: (farmId: string, userId: string) => `/farms/${farmId}/members/${userId}`,
   // Lời mời của farm (AUTH-FR-010): chỉ Primary Owner, lọc theo status (api-spec GET /farms/{id}/invitations)
   FARM_INVITATIONS: (farmId: string) => `/farms/${farmId}/invitations`,
+  // Lời mời đang chờ gửi tới email của người đăng nhập, mở từ thông báo ref.kind = invitation; trả lời bằng token (AUTH-FR-010)
+  INVITATIONS_RECEIVED: '/invitations/received',
+  INVITATION_ACCEPT: (token: string) => `/invitations/${token}/accept`,
+  INVITATION_DECLINE: (token: string) => `/invitations/${token}/decline`,
   // Tổng quan farm (ANALYTICS-FR-015): Farm Owner, Domain Expert
   FARM_OVERVIEW: (farmId: string) => `/farms/${farmId}/overview`,
   // Sửa (PUT) hoặc xoá mềm (DELETE) một nhà; Zone dùng ZONE_DETAIL (FARM-FR-002): chỉ Farm Owner
@@ -150,6 +154,10 @@ export const ENDPOINTS = {
   HEALTH_DAYS: '/health-reports/days',
   // Ngày có đánh giá lệch với trạng thái hệ thống (EXPERT-FR-022): Farm Owner, Domain Expert
   HEALTH_DISAGREEMENTS: '/health-reports/disagreements',
+  // Độ khớp giữa trạng thái hệ thống và người chấm (ANALYTICS-FR-014, NFR-14): Farm Owner, Domain Expert
+  HEALTH_EVALUATION: '/health-reports/evaluation',
+  // CSV chỉ số theo ngày của một nhà (EXPERT-FR-013): Farm Owner, Domain Expert, Farm Technician ở nhà được giao
+  HEALTH_DAYS_CSV: '/health-reports/days.csv',
   HEALTH_DAY_DETAIL: (dayId: string) => `/health-reports/days/${dayId}`,
   HEALTH_DAY_RATING: (dayId: string) => `/health-reports/days/${dayId}/rating`,
   HEALTH_DAY_SKIP: (dayId: string) => `/health-reports/days/${dayId}/skip`,
@@ -172,6 +180,16 @@ export const ENDPOINTS = {
 
   // Khuyến nghị của nhà (EXPERT-FR-017, 018): Farm Owner chấp nhận hoặc từ chối kèm lý do
   RECOMMENDATIONS: '/recommendations',
+  // Luật khuyến nghị và hiệu quả theo luật (EXPERT-FR-016, 019): Farm Owner, Domain Expert
+  RECOMMENDATION_RULES: '/recommendations/rules',
+  RECOMMENDATION_RULE_EFFECTS: '/recommendations/rules/effects',
+  RECOMMENDATION_RULE_DETAIL: (ruleId: string) => `/recommendations/rules/${ruleId}`,
+  // Hồ sơ cấu hình (EXPERT-FR-014, 015): xem, soạn (Farm Owner, Domain Expert), duyệt và lưu trữ (Domain Expert), áp (Farm Owner)
+  PROFILES: '/profiles',
+  PROFILE_DETAIL: (profileId: string) => `/profiles/${profileId}`,
+  PROFILE_APPROVE: (profileId: string) => `/profiles/${profileId}/approve`,
+  PROFILE_ARCHIVE: (profileId: string) => `/profiles/${profileId}/archive`,
+  PROFILE_APPLY: (profileId: string) => `/profiles/${profileId}/apply`,
   RECOMMENDATION_ACCEPT: (recommendationId: string) => `/recommendations/${recommendationId}/accept`,
   RECOMMENDATION_REJECT: (recommendationId: string) => `/recommendations/${recommendationId}/reject`,
 } as const

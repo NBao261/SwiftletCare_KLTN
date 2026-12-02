@@ -92,7 +92,7 @@ describe('buildPumpConfirmMessage', () => {
     expect(message.split('\n')).toEqual([
       'Khu vực đang có cảnh báo:',
       '• Lỗi cảm biến · Đã xác nhận',
-      '• Phun sương không hiệu quả · Mới',
+      '• Phun sương không hiệu quả · Chờ xác nhận',
       '',
       'Bơm có thể chạy không đúng. Vẫn bật bơm trong 15 phút?',
     ])

@@ -22,6 +22,7 @@ import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
+import { hasChartData } from '@/utils/chart.utils'
 
 interface ControlTabProps {
   scope: AnalyticsScope
@@ -67,9 +68,7 @@ export function ControlTab({ scope }: ControlTabProps) {
   const thresholds = performance?.thresholds
   const changes = performance?.tuning_changes ?? []
   // Mốc đổi hệ số: điểm đầu tiên từ lúc đổi trở đi
-  const markerIndexes = changes
-    .map(change => times.findIndex(time => time >= change.changed_at))
-    .filter(index => index >= 0)
+  const markerIndexes = changes.map(change => times.findIndex(time => time >= change.changed_at)).filter(index => index >= 0)
   const humiditySummary = summarizeValues(humidity)
   // Người đổi lấy từ lịch sử của zone (chỉ có vai trò, không có tên)
   const openHistory = openChange
@@ -98,17 +97,15 @@ export function ControlTab({ scope }: ControlTabProps) {
           }
           isLoading={performances.isLoading}
           isError={performances.isError}
-          isEmpty={series.length === 0 || !thresholds}
+          isEmpty={series.length === 0 || !thresholds || !hasChartData(humidity)}
           isFetching={performances.isFetching && !performances.isLoading}
           onRetry={() => performances.refetch()}
           emptyMessage={t('Chưa có dữ liệu điều khiển trong khoảng này (cần firmware từ 1.1.0)')}
-          emptyAction={
-            scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined
-          }
+          emptyAction={scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined}
           legend={[
             { label: t('Độ ẩm'), color: palette.houseHealthy },
-            { label: t('Phun sương %'), color: palette.text },
-            { label: t('Quạt %'), color: palette.textSecondary },
+            { label: t('Phun sương (0–100%)'), color: palette.text },
+            { label: t('Quạt (0–100%)'), color: palette.textSecondary },
           ]}
         >
           {width =>
@@ -148,18 +145,9 @@ export function ControlTab({ scope }: ControlTabProps) {
           </ScrollView>
         )}
         <View style={styles.stats}>
-          <StatRow
-            label={t('Độ ẩm trong ngưỡng')}
-            value={formatPercentOrBlank(performance?.stats?.humidityInRangePct)}
-          />
-          <StatRow
-            label={t('Nhiệt độ trong ngưỡng')}
-            value={formatPercentOrBlank(performance?.stats?.temperatureInRangePct)}
-          />
-          <StatRow
-            label={t('Đóng ngắt phun sương')}
-            value={formatPerHour(performance?.stats?.mistingSwitchesPerHour)}
-          />
+          <StatRow label={t('Độ ẩm trong ngưỡng')} value={formatPercentOrBlank(performance?.stats?.humidityInRangePct)} />
+          <StatRow label={t('Nhiệt độ trong ngưỡng')} value={formatPercentOrBlank(performance?.stats?.temperatureInRangePct)} />
+          <StatRow label={t('Đóng ngắt phun sương')} value={formatPerHour(performance?.stats?.mistingSwitchesPerHour)} />
           <StatRow label={t('Đóng ngắt quạt')} value={formatPerHour(performance?.stats?.ventilationSwitchesPerHour)} />
           <StatRow label={t('Thời gian tự động')} value={formatPercentOrBlank(autonomy?.auto_mode_pct)} />
         </View>

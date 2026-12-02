@@ -14,6 +14,7 @@ import {
   getDetailPreview,
   getExpertActionLabel,
   getMemberRoleLabel,
+  getProposalImpactLines,
   getProposalLines,
   humanizeChangeText,
   isReviewPending,
@@ -327,5 +328,18 @@ describe('bảng chi tiết ở màn Hoạt động chuyên gia', () => {
     const detail = buildProposalDetail(proposal, 'Nhà A › Tầng 1')
     expect(detail.title).toBe('Gợi ý hệ số')
     expect(detail.facts.map(fact => fact.label)).toEqual(['Nơi', 'Gửi lúc', 'Chuyên gia quyết định lúc'])
+  })
+})
+
+describe('getProposalImpactLines', () => {
+  it('thời gian trong ngưỡng và tần suất phun sương hiện tại → khi áp gợi ý', () => {
+    expect(
+      getProposalImpactLines({ predicted: { inRangeNow: 62, inRangeSuggested: 71, mistingNow: 30, mistingSuggested: 25 } }),
+    ).toEqual(['Thời gian trong ngưỡng dự kiến 62% → 71%', 'Tần suất phun sương dự kiến 30% → 25%'])
+  })
+
+  it('bản ghi cũ chỉ có % trong ngưỡng dự kiến; không có dự báo thì không có dòng', () => {
+    expect(getProposalImpactLines({ predicted_in_range_pct: 70 })).toEqual(['Thời gian trong ngưỡng dự kiến 70%'])
+    expect(getProposalImpactLines({})).toEqual([])
   })
 })

@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Redirect } from 'expo-router'
+import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { MaintenancePlanRow } from '@/components/maintenance/MaintenancePlanRow'
 import { MaintenancePlanSheet } from '@/components/maintenance/MaintenancePlanSheet'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,6 +17,7 @@ import { useMaintenancePlanContext } from '@/hooks/maintenance/useMaintenancePla
 import { useMaintenancePlans } from '@/hooks/maintenance/useMaintenancePlans'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import { useAuthStore } from '@/stores/authStore'
 import type { MaintenancePlan } from '@/types'
 import { canPerform } from '@/utils/permission.utils'
@@ -38,11 +38,15 @@ export default function MaintenanceScreen() {
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewMaintenance')
-  const [tab, setTab] = useState<MaintenanceTab>('due')
+  // tab=all: mở thẳng phần "Tất cả" (lịch ở Trang chủ chuyên gia mở kế hoạch chưa đến hạn, chỉ có ở phần này)
+  const params = useLocalSearchParams<{ tab?: string }>()
+  const [tab, setTab] = useState<MaintenanceTab>(params.tab === 'all' ? 'all' : 'due')
   const [openPlan, setOpenPlan] = useState<MaintenancePlan | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const dueQuery = useDueMaintenance(canView)
   const plansQuery = useMaintenancePlans(canView && tab === 'all')
+  // Hiện đủ danh sách, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp
+  useLoadAllPages(plansQuery, canView && tab === 'all')
   const { getHouseName, getUsage } = useMaintenancePlanContext()
   const plans = tab === 'due' ? (dueQuery.data ?? []) : (plansQuery.data?.pages.flatMap(page => page.data) ?? [])
   const activeQuery = tab === 'due' ? dueQuery : plansQuery
@@ -125,15 +129,6 @@ export default function MaintenanceScreen() {
           accessibilityLabel={t('Lọc kế hoạch bảo trì')}
         />
         <Card>{renderList()}</Card>
-        {tab === 'all' && plansQuery.hasNextPage && (
-          <Button
-            variant="link"
-            label={t('Xem thêm')}
-            onPress={() => plansQuery.fetchNextPage()}
-            loading={plansQuery.isFetchingNextPage}
-            style={styles.more}
-          />
-        )}
         <Text variant="small" color={palette.textSecondary}>
           {t(
             'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa cho kỹ thuật viên; làm checklist trong phiếu công việc đó. Chu kỳ do chủ trại nhập theo khuyến cáo của nhà sản xuất hoặc người nuôi.',
@@ -155,5 +150,4 @@ export default function MaintenanceScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
-  more: { alignSelf: 'center' },
 })

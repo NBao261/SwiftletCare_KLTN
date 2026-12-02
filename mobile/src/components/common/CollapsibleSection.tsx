@@ -11,13 +11,21 @@ interface CollapsibleSectionProps {
   // Tóm tắt hiện cả khi thu gọn, ví dụ "AUTO" hoặc "1 đang điều khiển tay"
   caption?: string
   captionColor?: string
+  // Mở sẵn khi vào màn; mặc định thu gọn
+  isInitiallyExpanded?: boolean
   children: ReactNode
 }
 
 // Khối thu gọn mặc định: chỉ xem tiêu đề + tóm tắt; chạm mới mở ra phần chỉnh, tránh bấm nhầm khi chỉ muốn xem
-export function CollapsibleSection({ title, caption, captionColor, children }: CollapsibleSectionProps) {
+export function CollapsibleSection({
+  title,
+  caption,
+  captionColor,
+  isInitiallyExpanded = false,
+  children,
+}: CollapsibleSectionProps) {
   const palette = usePalette()
-  const [isExpanded, setExpanded] = useState(false)
+  const [isExpanded, setExpanded] = useState(isInitiallyExpanded)
   const CaretIcon = isExpanded ? CaretDownIcon : CaretRightIcon
 
   return (

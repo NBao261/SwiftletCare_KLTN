@@ -4,8 +4,8 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
 import { DisagreementDayRow } from '@/components/health/DisagreementDayRow'
+import { HealthEvaluationCard } from '@/components/health/HealthEvaluationCard'
 import { HealthDayRow } from '@/components/health/HealthDayRow'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
@@ -28,16 +28,19 @@ import { getPendingRatingRange, shiftDate } from '@/utils/healthDay.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 
-// Bộ lọc: các ngày còn chờ chấm, 7 / 14 / 30 ngày gần nhất (backend nhận tối đa 31 ngày), hoặc ngày lệch 30 ngày gần nhất
+// Bộ lọc: các ngày còn chờ chấm, 7 / 14 / 30 ngày gần nhất (backend nhận tối đa 31 ngày), hoặc ngày lệch
 type DayFilter = 'pending' | '7' | '14' | '30' | 'disagreements'
-// Ngày lệch xem trong 30 ngày gần nhất
-const DISAGREEMENT_DAYS = 30
+// Khoảng xem ngày lệch, như web (DisagreementsSection: 7 / 14 / 30 / 90 ngày; backend nhận tới 366 ngày); mặc định 14 ngày như hàng
+// việc chờ chuyên gia
+type DisagreementRange = '7' | '14' | '30' | '90'
+const DISAGREEMENT_RANGES: readonly DisagreementRange[] = ['7', '14', '30', '90']
+const DEFAULT_DISAGREEMENT_RANGE: DisagreementRange = '14'
 const SKELETON_ROWS = 4
 const ROW_SKELETON_HEIGHT = 56
 
 /** Trạng thái ngày của một nhà (ANALYTICS-FR-012, MF-06): các ngày, luôn kèm trạng thái kể cả ngày chờ chấm (BR-31). Chuyên
- * gia, hoặc chủ trại khi farm chưa có chuyên gia (BR-22), có thêm "Ngày lệch": ngày người chấm khác hệ thống, kèm nút chỉnh mức
- * chỉ số của nhà (EXPERT-FR-022) */
+ * gia, hoặc chủ trại khi farm chưa có chuyên gia (BR-22), có thêm "Ngày lệch": ngày người chấm khác hệ thống trong 7 / 14 / 30 / 90
+ * ngày, thẻ độ khớp với người chấm (ANALYTICS-FR-014) và nút chỉnh mức chỉ số của nhà (EXPERT-FR-022) */
 export default function HealthDaysScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -45,15 +48,15 @@ export default function HealthDaysScreen() {
   const params = useLocalSearchParams<{ houseId?: string }>()
   const allHouses = useAllHouses()
   const pendingDays = usePendingHealthDays()
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
-  const { lastHouseId, rememberHouse } = useRememberFarmChoice()
-  const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
+  const { lastHouseId } = useRememberFarmChoice()
   const [filter, setFilter] = useState<DayFilter>('7')
+  const [disagreementRange, setDisagreementRange] = useState<DisagreementRange>(DEFAULT_DISAGREEMENT_RANGE)
   const [isRefreshing, setRefreshing] = useState(false)
   const user = useAuthStore(state => state.user)
-  // Nhà: chọn trên màn → tham số route → nhà chọn lần cuối → nhà đầu tiên còn ngày chờ chấm → nhà đầu tiên
+  // Màn của đúng một nhà (user, 03/12/2026): mở từ thẻ "Trạng thái ngày" bên trong nhà nên chỉ xem nhà đó, không đổi sang nhà khác.
+  // Link cũ thiếu houseId thì lấy nhà chọn lần cuối → nhà đầu tiên còn ngày chờ chấm → nhà đầu tiên
   const house =
-    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId ?? lastHouseId)) ??
+    allHouses.houses.find(item => item._id === (params.houseId ?? lastHouseId)) ??
     allHouses.houses.find(item => pendingDays.data.some(day => day.house_id === item._id)) ??
     allHouses.houses[0] ??
     null
@@ -61,7 +64,7 @@ export default function HealthDaysScreen() {
   const canReviewDisagreements = canPerform(user, 'reviewDisagreements', { farmHasExpert: hasExpert })
   const isDisagreements = filter === 'disagreements' && canReviewDisagreements
   const today = getVietnamDate()
-  const dayCount = filter === 'disagreements' ? DISAGREEMENT_DAYS : Number(filter)
+  const dayCount = filter === 'disagreements' ? Number(disagreementRange) : Number(filter)
   const range = filter === 'pending' ? getPendingRatingRange() : { from: shiftDate(today, 1 - dayCount), to: today }
   const daysQuery = useHealthDays(house?._id ?? '', range.from, range.to, filter === 'pending' ? 'PENDING' : undefined)
   const days = daysQuery.data ?? []
@@ -83,7 +86,7 @@ export default function HealthDaysScreen() {
     if (disagreementDays.length === 0) {
       return (
         <Text variant="small" color={palette.textSecondary}>
-          {t('Không có ngày nào người chấm khác hệ thống trong {days} ngày qua', { days: DISAGREEMENT_DAYS })}
+          {t('Không có ngày nào người chấm khác hệ thống trong {days} ngày qua', { days: dayCount })}
         </Text>
       )
     }
@@ -145,6 +148,20 @@ export default function HealthDaysScreen() {
           onSelect={setFilter}
           accessibilityLabel={t('Lọc các ngày')}
         />
+        {isDisagreements && (
+          <>
+            <ChoiceChips
+              isFullBleed
+              options={DISAGREEMENT_RANGES.map(value => ({ id: value, label: t('{days} ngày', { days: value }) }))}
+              selectedId={disagreementRange}
+              onSelect={setDisagreementRange}
+              accessibilityLabel={t('Chọn khoảng xem ngày lệch')}
+            />
+            {canPerform(user, 'viewHealthEvaluation') && (
+              <HealthEvaluationCard houseId={house._id} from={range.from} to={range.to} />
+            )}
+          </>
+        )}
         <Card>{renderList()}</Card>
         {isDisagreements && (
           <Button
@@ -171,13 +188,8 @@ export default function HealthDaysScreen() {
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
         onBack={() => router.back()}
-        leading={
-          <HeaderPicker
-            title={house ? house.name : t('Trạng thái ngày')}
-            onPress={allHouses.houses.length > 1 ? () => setHouseSheetOpen(true) : undefined}
-            accessibilityLabel={t('Chọn nhà yến')}
-          />
-        }
+        // Tiêu đề cố định, tên nhà ở dòng nhỏ bên dưới; không có bảng chọn nhà
+        leading={<HeaderPicker title={t('Trạng thái ngày')} subtitle={house?.name} accessibilityLabel={t('Trạng thái ngày')} />}
       />
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -193,19 +205,6 @@ export default function HealthDaysScreen() {
       >
         {renderBody()}
       </ScrollView>
-      <OptionSheet
-        visible={isHouseSheetOpen}
-        title={t('Chọn nhà yến')}
-        options={allHouses.houses.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={house?._id}
-        onSelect={id => {
-          setPickedHouseId(id)
-          setHouseSheetOpen(false)
-          const picked = allHouses.houses.find(item => item._id === id)
-          if (picked) rememberHouse(picked)
-        }}
-        onClose={() => setHouseSheetOpen(false)}
-      />
     </View>
   )
 }

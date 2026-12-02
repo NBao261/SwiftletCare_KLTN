@@ -11,7 +11,7 @@ import type {
   MyRatingState,
 } from '@/types'
 import { formatDayMonth, getVietnamDate } from '@/utils/date.utils'
-import { formatDecimal } from '@/utils/number.utils'
+import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Người chấm chấm được tới hết 7 ngày sau ngày đó (Report 3 §4.5, rating_deadline)
@@ -239,12 +239,12 @@ export interface PendingTasksSummary {
   summary: string
 }
 
-// Tổng số việc và câu tóm tắt theo từng loại: "2 nhà chờ đánh giá ngày · 1 cảnh báo chờ phán quyết"
+// Tổng số việc và câu tóm tắt theo từng loại: "2 nhà chờ đánh giá ngày · 1 cảnh báo chờ quyết định"
 export function summarizePendingTasks(pendingDays: HouseHealthDay[], pendingVerdictCount: number): PendingTasksSummary {
   const houseCount = new Set(pendingDays.map(day => day.house_id)).size
   const parts = [
     houseCount > 0 ? t('{count} nhà chờ đánh giá ngày', { count: houseCount }) : null,
-    pendingVerdictCount > 0 ? t('{count} cảnh báo chờ phán quyết', { count: pendingVerdictCount }) : null,
+    pendingVerdictCount > 0 ? t('{count} cảnh báo chờ quyết định', { count: pendingVerdictCount }) : null,
   ]
   return {
     // Đếm theo từng việc (cặp nhà + ngày), không theo số loại việc
@@ -287,4 +287,16 @@ export function getHouseDayDisplay(
   if (overview.status) return { kind: 'status', status: overview.status }
   if (overview.status_reason === 'INSUFFICIENT_DATA') return { kind: 'status', status: 'INSUFFICIENT_DATA' }
   return { kind: 'not-computed' }
+}
+
+// Tỷ lệ 0–1 của độ khớp thành phần trăm 1 chữ số lẻ ("82,5%"); thiếu thì "_"
+export function formatRatioPercent(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '_'
+  return formatPercentValue(value * 100, 1)
+}
+
+// Hệ số Kappa, Gwet's AC1: 2 chữ số lẻ ("0,72"); thiếu thì "_"
+export function formatAgreementIndex(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '_'
+  return formatDecimal(value, 2)
 }

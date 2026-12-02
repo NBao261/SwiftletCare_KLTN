@@ -74,11 +74,12 @@ function FarmManagementScreen() {
   const severityQuery = useActiveAlertCountsBySeverity(farmId)
   const [isRefreshing, setRefreshing] = useState(false)
 
+  // Thuộc từ 2 farm thì giữ danh sách để thấy hàng chip chọn farm, như tab Trang trại của chuyên gia — không tự mở nhà
   useAutoOpenLastHouse({
     farmId,
     houses: housesQuery.houses,
     isReady: !housesQuery.isLoading && !housesQuery.isError,
-    isFarmRequested: Boolean(requestedFarmId) || returnBack !== undefined,
+    isFarmRequested: Boolean(requestedFarmId) || returnBack !== undefined || farmQuery.hasMultipleFarms,
   })
 
   // Farm đang xem thành farm mở mặc định cho lần sau

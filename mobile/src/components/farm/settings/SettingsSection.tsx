@@ -11,6 +11,8 @@ import { t } from '@/utils/i18n.utils'
 const ICON_TILE_SIZE = 44
 // Nút "Sửa" thấp hơn 44 nên nới vùng chạm cho đủ 44 (MOBILE_GUIDE 3.7)
 const EDIT_HIT_SLOP = Spacing.sm
+// Chấm đỏ của dòng "còn việc" dưới tên mục
+const PENDING_DOT_SIZE = 8
 
 interface SettingsSectionProps {
   icon: Icon
@@ -28,6 +30,8 @@ interface SettingsSectionProps {
   footerNote?: string
   // Ô vuông góc dưới phải: quét QR, lấy vị trí, đặt lại mặc định
   footerTile?: SettingsTileAction
+  // Mục còn việc chờ người dùng (ví dụ "2 chờ duyệt"): chấm đỏ và chữ ngay dưới tên mục, thấy cả khi mục đang thu gọn
+  pendingText?: string
   children: ReactNode
 }
 
@@ -44,6 +48,7 @@ export function SettingsSection({
   isEditing = false,
   footerNote,
   footerTile,
+  pendingText,
   children,
 }: SettingsSectionProps) {
   const palette = usePalette()
@@ -58,7 +63,7 @@ export function SettingsSection({
         disabled={!onToggle}
         accessibilityRole={onToggle ? 'button' : 'header'}
         accessibilityState={onToggle ? { expanded: isExpanded } : undefined}
-        accessibilityLabel={subtitle ? `${title}, ${subtitle}` : title}
+        accessibilityLabel={[title, pendingText, subtitle].filter(Boolean).join(', ')}
       >
         <View style={[styles.iconTile, { backgroundColor: palette.primary }]}>
           <SectionIcon size={24} color={palette.onPrimary} />
@@ -67,6 +72,14 @@ export function SettingsSection({
           <Text variant="body" weight="semiBold" numberOfLines={2}>
             {title}
           </Text>
+          {pendingText && (
+            <View style={styles.pending}>
+              <View style={[styles.pendingDot, { backgroundColor: palette.alert }]} />
+              <Text variant="small" weight="semiBold" color={palette.alert} numberOfLines={1}>
+                {pendingText}
+              </Text>
+            </View>
+          )}
           {subtitle && (
             <Text variant="small" color={palette.textSecondary} numberOfLines={3}>
               {subtitle}
@@ -135,6 +148,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   titles: { flex: 1, minWidth: 0 },
+  pending: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  pendingDot: { width: PENDING_DOT_SIZE, height: PENDING_DOT_SIZE, borderRadius: Radius.full },
   scope: { alignItems: 'flex-end', gap: Spacing.xs, maxWidth: '40%' },
   // Nhãn viết hoa giãn chữ như "INVOICE" trong ảnh mẫu
   overline: { textTransform: 'uppercase', letterSpacing: 1 },

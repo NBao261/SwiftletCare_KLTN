@@ -217,6 +217,27 @@ export interface CountingScheduleView {
   system_default_windows?: CountingDayWindows
   // Khung đang áp hôm nay (giờ VN)
   today: CountingDayWindows & { date: string; source: CountingWindowSource }
+  // Lịch sửa hôm nay áp từ mai: khung ngày mai cho thấy thay đổi đã lưu
+  tomorrow?: CountingDayWindows & { date: string; source: CountingWindowSource }
+  // Các lần sửa lịch, cũ trước (api-spec CountingScheduleView.history)
+  history?: CountingScheduleHistoryEntry[]
+}
+
+// Một dòng của sheet lịch sử sửa (vòng đếm, lịch đếm): việc đã làm, dòng phụ (vai trò · lúc sửa), tóm tắt bên phải
+export interface ChangeHistoryEntry {
+  key: string
+  title: string
+  caption: string
+  trailing?: string
+}
+
+// Một lần sửa lịch đếm: ngày áp, ai sửa (id), vai trò, lúc sửa, lịch mới
+export interface CountingScheduleHistoryEntry {
+  effective_from: string
+  changed_by: string
+  changed_by_role: string
+  changed_at: string
+  schedule: CountingSchedule
 }
 
 // Mức của các chỉ số sức khỏe của nhà (BR-28): "nhẹ" và "rõ" của thời gian trong ngưỡng, giờ không khí vượt ngưỡng, đợt tiếng ồn

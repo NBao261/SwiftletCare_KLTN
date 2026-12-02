@@ -37,12 +37,16 @@ export function HealthDayCard({ houseId }: HealthDayCardProps) {
   const renderBody = () => {
     if (daysQuery.isError) {
       return (
-        <RetryLine message={t('Không tải được trạng thái ngày')} onRetry={() => daysQuery.refetch()} isRetrying={daysQuery.isFetching} />
+        <RetryLine
+          message={t('Không tải được trạng thái ngày')}
+          onRetry={() => daysQuery.refetch()}
+          isRetrying={daysQuery.isFetching}
+        />
       )
     }
     if (!latest) {
       return (
-        <Text variant="small" color={palette.textSecondary}>
+        <Text variant="small" color={palette.onInverseSecondary}>
           {t('Chưa có trạng thái ngày')}
         </Text>
       )
@@ -53,11 +57,11 @@ export function HealthDayCard({ houseId }: HealthDayCardProps) {
       <>
         <View style={styles.row}>
           <View style={styles.flex}>
-            <Text variant="body" weight="semiBold">
+            <Text variant="body" weight="semiBold" color={palette.onInverse}>
               {formatHealthDate(latest.date)}
             </Text>
             {caption && (
-              <Text variant="small" color={palette.textSecondary}>
+              <Text variant="small" color={palette.onInverseSecondary}>
                 {caption}
               </Text>
             )}
@@ -75,14 +79,21 @@ export function HealthDayCard({ houseId }: HealthDayCardProps) {
     )
   }
 
+  // Thẻ nền Ink, icon Lime, chữ trắng (user, 03/12/2026); lỗi tải thì về nền trắng vì dòng thử lại dùng chữ xám của nền sáng
+  const isDark = !daysQuery.isError
   return (
-    <Card onPress={openList} accessibilityLabel={t('Trạng thái ngày')} accessibilityHint={t('Mở các ngày của nhà')}>
+    <Card
+      tone={isDark ? 'inverse' : 'default'}
+      onPress={openList}
+      accessibilityLabel={t('Trạng thái ngày')}
+      accessibilityHint={t('Mở các ngày của nhà')}
+    >
       <View style={styles.row}>
-        <HeartbeatIcon size={20} color={palette.text} />
-        <Text variant="body" weight="semiBold" style={styles.flex}>
+        <HeartbeatIcon size={20} color={isDark ? palette.primary : palette.text} />
+        <Text variant="body" weight="semiBold" color={isDark ? palette.onInverse : palette.text} style={styles.flex}>
           {t('Trạng thái ngày')}
         </Text>
-        <CaretRightIcon size={16} color={palette.textSecondary} />
+        <CaretRightIcon size={16} color={isDark ? palette.onInverseSecondary : palette.textSecondary} />
       </View>
       {renderBody()}
     </Card>

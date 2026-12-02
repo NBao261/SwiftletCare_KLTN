@@ -1,17 +1,20 @@
 import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { CaretRightIcon, PackageIcon } from 'phosphor-react-native'
+import { CaretRightIcon, PackageIcon, PlusIcon } from 'phosphor-react-native'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
-import { Spacing } from '@/constants/theme'
+import { IconButton } from '@/components/ui/icon-button'
+import { BorderWidth, Spacing } from '@/constants/theme'
 import { useFarmHarvests } from '@/hooks/harvest/useFarmHarvests'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
 import { useNow } from '@/hooks/time/useNow'
 import { formatVietnamDayMonth, getVietnamDate } from '@/utils/date.utils'
 import { summarizeHouseMonthYield } from '@/utils/harvest.utils'
 import { formatDecimal } from '@/utils/number.utils'
+import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Như web: số kg hiện 2 chữ số lẻ (KILOGRAM_DIGITS)
@@ -32,6 +35,9 @@ interface HouseYieldRowProps {
 // Ô ngang dưới dải chim ra / chim về: sản lượng tháng này của nhà (HARVEST-FR-001, SF-04), cách tính như web
 export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) {
   const palette = usePalette()
+  const user = useAuthStore(state => state.user)
+  // Ghi lần thu (HARVEST-FR-001): chủ trại, kỹ thuật viên của nhà; chuyên gia chỉ xem
+  const canRecord = canPerform(user, 'recordHarvest')
   const harvestsQuery = useFarmHarvests(farmId)
   const now = useNow(CLOCK_INTERVAL_MS)
   const month = Number(getVietnamDate(now).slice(5, 7))
@@ -40,7 +46,7 @@ export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) 
   if (harvestsQuery.isLoading) return <Skeleton width="100%" height={ROW_HEIGHT} />
   if (harvestsQuery.isError) {
     return (
-      <Card style={styles.row} accessibilityLabel={t('Không tải được')}>
+      <Card style={[styles.row, { borderColor: palette.text }]} accessibilityLabel={t('Không tải được')}>
         <PackageIcon size={20} color={palette.text} />
         <Text variant="body" color={palette.textSecondary} style={styles.texts}>
           {t('Không tải được')}
@@ -62,7 +68,7 @@ export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) 
   return (
     // Mở các lần thu của nhà này (ghi, sửa lần thu — SF-04); thống kê theo tháng / quý / năm ở nút biểu đồ của màn đó
     <Card
-      style={styles.row}
+      style={[styles.row, { borderColor: palette.text }]}
       onPress={() => router.push({ pathname: '/harvests', params: { houseId } })}
       accessibilityLabel={`${title}: ${valueText}, ${detailText}`}
       accessibilityHint={t('Mở các lần thu')}
@@ -79,12 +85,27 @@ export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) 
       <Text variant="heading" weight="bold">
         {valueText}
       </Text>
+      {/* Nút + ghi lần thu ngay từ màn nhà (user, 03/12/2026): mở màn Thu hoạch với sheet ghi mở sẵn (record=1) */}
+      {canRecord && (
+        <IconButton
+          icon={PlusIcon}
+          label={t('Ghi lần thu')}
+          onPress={() => router.push({ pathname: '/harvests', params: { houseId, record: '1' } })}
+        />
+      )}
       <CaretRightIcon size={16} color={palette.textSecondary} />
     </Card>
   )
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  // Nền trắng viền Ink (user, 03/12/2026)
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderWidth: BorderWidth.strong,
+  },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
 })

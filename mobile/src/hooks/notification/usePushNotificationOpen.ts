@@ -24,7 +24,7 @@ export function usePushNotificationOpen() {
     if (target.kind === 'alert') {
       router.push({ pathname: '/alert/[alertId]', params: { alertId: target.alertId } })
     } else if (target.kind === 'report') {
-      router.navigate({ pathname: '/(tabs)/analytics', params: { tab: 'reports', reportId: target.reportId } })
+      router.push({ pathname: '/report-detail/[reportId]', params: { reportId: target.reportId } })
     } else if (target.kind === 'workOrder') {
       router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId: target.workOrderId } })
     } else if (target.kind === 'healthDay') {

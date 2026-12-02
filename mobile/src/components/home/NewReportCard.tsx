@@ -14,7 +14,6 @@ import { useMarkNotificationRead } from '@/hooks/notification/useMarkNotificatio
 import { usePalette } from '@/hooks/theme/usePalette'
 import { formatReportPeriod, getReportKindLabel } from '@/utils/healthReport.utils'
 import { t } from '@/utils/i18n.utils'
-import { RETURN_TO_HOME } from '@/utils/navigation.utils'
 
 // Chiều cao một dòng chữ body — khung xương lúc tải thay đúng chỗ dòng nội dung
 const REPORT_LINE_HEIGHT = 20
@@ -95,15 +94,8 @@ export function NewReportCard() {
 
   const openReports = () => {
     for (const item of reports) markRead.mutate(item.notificationId)
-    router.navigate({
-      pathname: '/(tabs)/analytics',
-      params: {
-        returnTo: RETURN_TO_HOME,
-        tab: 'reports',
-        houseId: report.house_id,
-        reportId: isSingle ? report._id : '',
-      },
-    })
+    if (isSingle) router.push({ pathname: '/report-detail/[reportId]', params: { reportId: report._id } })
+    else router.push({ pathname: '/reports', params: { houseId: report.house_id } })
   }
 
   return (
@@ -112,7 +104,9 @@ export function NewReportCard() {
       onPress={openReports}
       accessibilityHint={t('Mở báo cáo ở Phân tích')}
       accessibilityLabel={
-        conclusion ? t('{title}. Chuyên gia {name}: {text}', { title, name: conclusion.by.full_name, text: conclusion.text }) : title
+        conclusion
+          ? t('{title}. Chuyên gia {name}: {text}', { title, name: conclusion.by.full_name, text: conclusion.text })
+          : title
       }
     >
       <ReportHeader kindLabel={isSingle ? getReportKindLabel(report.kind) : undefined} />

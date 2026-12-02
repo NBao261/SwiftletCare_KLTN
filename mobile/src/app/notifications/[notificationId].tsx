@@ -5,6 +5,7 @@ import { ArrowRightIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { HomeSection } from '@/components/home/HomeSection'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { InvitationAnswerSection } from '@/components/notification/InvitationAnswerSection'
 import { ExpertDecisionList } from '@/components/profile/ExpertDecisionList'
 import { ReviewDecisionSheets } from '@/components/review/ReviewDecisionSheets'
 import { Button } from '@/components/ui/button'
@@ -37,7 +38,8 @@ const ACTION_SKELETON_HEIGHT = 44
 
 /** Chi tiết một thông báo (mở từ chuông): đủ tiêu đề, nội dung, thời gian; cuối thẻ là nút mở thẳng việc của thông báo — mục duyệt
  * thay đổi, gợi ý hệ số mở luôn sheet quyết định của đúng mục đó ngay trên trang này; cảnh báo, phiếu công việc, báo cáo, ngày, luật
- * thời tiết, mùa vụ mở màn của đúng mục đó. Quyết định của chuyên gia kèm mục Hoạt động chuyên gia ngay bên dưới. Mở trang là đánh
+ * thời tiết, mùa vụ mở màn của đúng mục đó; lời mời vào farm có nút Chấp nhận / Từ chối ngay trên thẻ. Quyết định của chuyên gia kèm
+ * mục Hoạt động chuyên gia ngay bên dưới. Mở trang là đánh
  * dấu đã đọc. Màn riêng ở stack gốc, ngoài các tab nên thanh tab ẩn */
 export default function NotificationDetailScreen() {
   const palette = usePalette()
@@ -116,6 +118,9 @@ export default function NotificationDetailScreen() {
     }
     // Quyết định của chuyên gia: hoạt động hiện ngay bên dưới nên không có nút
     if (target.kind === 'expertActivity') return null
+    // Lời mời vào farm: Chấp nhận / Từ chối ngay tại đây, như web
+    if (target.kind === 'invitation') return <InvitationAnswerSection invitationId={target.invitationId} onDone={toast.show} />
+
     // Mùa vụ: chuyên gia viết kết luận ở thẻ chu kỳ của màn Thu hoạch
     const label =
       target.kind === 'harvestCycle' && canPerform(user, 'writeConclusion')
