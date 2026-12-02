@@ -508,8 +508,11 @@ void pidTask(void *pvParameters) {
 
       // Loa ru (ENV-FR-013b/013c) – luôn cập nhật lịch + lệnh nghe thử cho
       // DFPlayer, nhưng chỉ áp ra Relay IN2 khi không Manual Override
-      bool shouldPlay = AudioManager::updateSchedule();
-      if (!relayState.overrides.active(RELAY_SPEAKER)) {
+      SpeakerManual speakerManual = !relayState.overrides.active(RELAY_SPEAKER) ? SpeakerManual::None
+                                    : relayState.speaker                         ? SpeakerManual::On
+                                                                                 : SpeakerManual::Off;
+      bool shouldPlay = AudioManager::updateSchedule(speakerManual);
+      if (speakerManual == SpeakerManual::None) {
         relayState.speaker = shouldPlay;
         relayState.applyRelay(PIN_RELAY_SPEAKER, shouldPlay);
       }
