@@ -11,7 +11,6 @@ void begin();
 
 void play(int track);
 void stop();
-void setVolume(int volume0to30);
 bool isPlaying();
 // THREAT-FR-006 — DFPlayer và thẻ nhớ đã trả lời: heartbeat báo để màn kiểm tra không ghi "không lỗi" khi chưa gắn loa
 bool isReady();

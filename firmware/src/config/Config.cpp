@@ -3,6 +3,7 @@
  */
 #include "Config.h"
 #include "Secrets.h" // KHÔNG commit — copy từ Secrets.h.example rồi điền giá trị thật
+#include "audio/SpeakerVolume.h"
 #include "storage/StorageManager.h" // save() gọi StorageManager::saveConfig() — không có include-cycle (StorageManager.h chỉ include sensors/SensorManager.h)
 #include <ArduinoJson.h>
 
@@ -118,7 +119,7 @@ void update(const char *jsonPayload) {
   if (doc["speaker_window2_end_hour"].is<int>())
     speakerWindow2EndHour = doc["speaker_window2_end_hour"].as<int>();
   if (doc["speaker_volume"].is<int>())
-    speakerVolume = doc["speaker_volume"].as<int>();
+    speakerVolume = SpeakerVolume::clampLevel(doc["speaker_volume"].as<int>());
   if (doc["speaker_track"].is<int>())
     speakerTrack = doc["speaker_track"].as<int>();
   // Ghi sau mọi giá trị khác: heartbeat chỉ báo phiên bản khi cả bản cấu hình đó đã được áp (ENV-FR-027)
