@@ -101,6 +101,8 @@ export function AlertDetailContent({
   const [isAcknowledgeOpen, setAcknowledgeOpen] = useState(false)
   const [isOnsiteCheckOpen, setOnsiteCheckOpen] = useState(false)
   const [verdictResult, setVerdictResult] = useState<'CONFIRMED' | 'REJECTED' | null>(initialVerdict)
+  // Đã có kết luận: thanh đáy chỉ ghi kết quả (nút mờ) và "Đổi kết luận"; bấm "Đổi kết luận" mới hiện lại hai nút (user, 03/12/2026)
+  const [isChangingVerdict, setChangingVerdict] = useState(false)
   const [isRelayPickerOpen, setRelayPickerOpen] = useState(false)
   const [relaySelection, setRelaySelection] = useState<{ controllerId: string; relay: RelayName } | null>(null)
 
@@ -323,7 +325,20 @@ export function AlertDetailContent({
         {canAcknowledge && (
           <Button label={t('Xác nhận đã biết')} size="md" onPress={() => setAcknowledgeOpen(true)} style={styles.action} />
         )}
-        {canVerdict && (
+        {canVerdict && verdict && !isChangingVerdict && (
+          <>
+            <Button
+              label={verdict.result === 'CONFIRMED' ? t('Đã xác nhận') : t('Đã bác bỏ')}
+              variant="secondary"
+              size="md"
+              onPress={() => undefined}
+              disabled
+              style={styles.action}
+            />
+            <Button label={t('Đổi kết luận')} variant="link" size="md" onPress={() => setChangingVerdict(true)} />
+          </>
+        )}
+        {canVerdict && (!verdict || isChangingVerdict) && (
           <>
             <Button
               label={t('Bác bỏ')}
@@ -371,6 +386,7 @@ export function AlertDetailContent({
         onClose={() => setVerdictResult(null)}
         onDone={needsVisit => {
           setVerdictResult(null)
+          setChangingVerdict(false)
           onMessage?.(needsVisit ? t('Đã lưu phán quyết và mở phiếu công việc cho thợ') : t('Đã lưu phán quyết'))
         }}
       />

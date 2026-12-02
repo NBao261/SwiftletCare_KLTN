@@ -2531,4 +2531,5 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Chưa có cảnh báo nào': 'No alerts yet',
   '{count} cảnh báo chờ kiểm chứng': '{count} alerts awaiting verdict',
   'Nhà không có cảnh báo nào chờ kiểm chứng': 'This house has no alerts awaiting verdict',
+  'Đổi kết luận': 'Change verdict',
 }
