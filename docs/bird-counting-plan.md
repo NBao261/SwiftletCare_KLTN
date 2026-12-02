@@ -2652,7 +2652,7 @@ Cả YOLOv8n lẫn YOLO11n ở đầu vào 640 đều quá 40 ms, chưa tính ph
    - `inference.py` gọi `ort.preload_dlls()` để nạp các DLL đó. Thiếu bước này thì ONNX Runtime âm thầm chạy CPU (đã gặp 03/11/2026). Log phải ghi `providers: ['CUDAExecutionProvider', ...]`; CUDA không nạp được thì `inference.py` báo lỗi và pipeline dừng.
    - **Chọn bản theo đời GPU.** [Từ 1.27, `onnxruntime-gpu` trên PyPI dùng CUDA 13; các bản 1.21–1.26 dùng CUDA 12.8](https://onnxruntime.ai/docs/execution-providers/CUDA-ExecutionProvider.html). CUDA 13 bỏ Maxwell, Pascal và Volta, nên:
      - Card từ Turing trở lên (RTX), như máy dev: `onnxruntime-gpu[cuda,cudnn]>=1.30,<1.31`.
-     - GTX 1050 Ti (Pascal, compute capability 6.1): `onnxruntime-gpu[cuda,cudnn]>=1.26,<1.27`.
+     - GTX 1050 Ti (Pascal, compute capability 6.1): `onnxruntime-gpu[cuda,cudnn]>=1.26,<1.27` kèm `nvidia-cudnn-cu12==9.8.0.87`. cuDNN 9.28 (bản pip tự chọn) không có mã cho Pascal: `no kernel image is available` (đo 03/12/2026).
    - [NVIDIA đã thông báo](https://www.tomshardware.com/pc-components/gpu-drivers/nvidia-to-axe-maxwell-pascal-and-volta-gpus-with-end-of-driver-support-580-series-drivers-will-be-the-last-to-support-gtx-900-and-1000-cards) nhánh driver 580 là nhánh cuối hỗ trợ Pascal. Giữ máy 1050 Ti ở nhánh 580.
    - Chưa có nguồn chính thức xác nhận bản 1.26 còn biên dịch cho compute capability 6.1, nên phải thử trên chính máy đó. Nếu CUDA không chạy thì cài `onnxruntime-directml` và đặt `["DmlExecutionProvider"]`. DirectML chạy trên mọi card hỗ trợ DirectX 12, nhưng chậm hơn CUDA.
    - Card Pascal dòng GeForce không có tensor core và chạy FP16 rất chậm, nên giữ model FP32 (không export `half=True`). Cũng không nên trông vào TensorRT trên card này.
@@ -2665,7 +2665,10 @@ Cả YOLOv8n lẫn YOLO11n ở đầu vào 640 đều quá 40 ms, chưa tính ph
      | `tools/track_clip.py`, có ghi mp4 | 22,1 FPS | 13,2 FPS |
 
      Ngay cả trên GPU, khoảng một nửa thời gian của bước theo dõi vẫn là việc của CPU. Tiền xử lý từng tốn 16 ms mỗi frame vì làm bằng numpy; đổi sang `cv2.dnn.blobFromImage` thì còn khoảng 4 ms. Vì vậy CPU của máy AI node cũng ảnh hưởng tới FPS.
-   - **Chưa có số đo trên 1050 Ti**, nên phải đo cổng 1 trên chính máy đó. Sức tính FP32 của 1050 Ti chỉ bằng khoảng một phần ba RTX 3050. Theo đó, phần chạy model (khoảng 26 ms cho 2 ô trên máy dev) có thể vượt 40 ms; đây là ước lượng, chưa đo. Có thể đo ngay bằng `yolov8n.onnx` và `yolo11n.onnx` bản COCO, không cần chờ model tự train: tốc độ gần như chỉ phụ thuộc kiến trúc, đầu ra 1 class hay 80 class chênh lệch không đáng kể.
+   - **Số đo trên nút AI GTX 1050 Ti, 03/12/2026** (Windows 10, driver 581.57, `onnxruntime-gpu` 1.26.0, cuDNN 9.8.0.87, model `yolov8n_swiftlet_v1`, 2 ô):
+     - Đoạn 120 giây của clip `20261022_morning_01` từ giây 420, không đẩy video: 24,7–25,2 FPS khi đã ổn định.
+     - Camera thật qua Internet, đẩy video 720p bằng libx264: 24,5–24,9 FPS ở 15 fps/1500k; 24,0–24,4 FPS ở 25 fps/2500k. Mẫu mới vài phút, chưa chạy đủ 24 giờ. Luồng từ camera có lúc tụt dưới 13 khung/giây trong 15–25 giây.
+     - Nén bằng `h264_nvenc`: ffmpeg 7.1.1 chạy được trên driver này (ffmpeg mới hơn đòi driver 610). Camera thật, 25 fps/2500k: đếm 24,1–24,6 FPS khi luồng ổn định (mẫu khoảng 1 phút), nhỉnh hơn libx264 không đáng kể; GPU-Util 52 %.
    - Nếu GPU vẫn chưa đạt: chạy 2 ô trong một lần gọi model (batch 2). Phải export lại với batch 2 và sửa `infer_tiles`. Chưa làm, chỉ làm khi đo thấy thiếu. Nếu vẫn thiếu thì áp dụng các bước dưới, nhất là bước 3 (giảm đầu vào xuống 480).
 
 Các bước 1–5 dưới đây dành cho máy chỉ có CPU, hoặc khi GPU vẫn chưa đạt cổng 1. Cách đạt tốc độ, áp dụng theo thứ tự. Bước nào không tốn tiền làm trước. Dừng ngay khi đạt cổng 1 (mục 19.5):

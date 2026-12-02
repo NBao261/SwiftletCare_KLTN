@@ -86,8 +86,8 @@ mqtt:
 push:                                       # đẩy hình đã vẽ khung lên MediaMTX; chỉ chạy khi có STREAM_PUSH_URL trong .env
   width: 1280                               # thu từ 1080p để nén nhẹ CPU và băng thông người xem
   height: 720
-  fps: 15                                   # chỉ là tốc độ phát cho người xem; việc đếm vẫn chạy đủ camera.fps
-  bitrate: "1500k"
+  fps: 25                                   # bằng camera cho mượt, chỉ cho người xem; việc đếm vẫn chạy đủ camera.fps
+  bitrate: "2500k"                          # tăng theo fps. Chọn tay (Report 3 §4.5)
 
 overlay:                                    # hình đã vẽ cho người xem (MediaMTX) và bản xem thử
   # Vòng đếm chỉ để đếm: người xem chỉ thấy khung và số hiệu của chim, cộng tổng trong ngày (VISION-FR-014).

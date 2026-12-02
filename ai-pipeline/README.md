@@ -10,8 +10,11 @@ Python + OpenCV + YOLO (YOLOv8n hoặc YOLO11n, chọn theo số đo ở plan §
 cd ai-pipeline
 python -m venv .venv && source .venv/bin/activate   # hoặc .venv\Scripts\activate trên Windows
 pip install -r requirements.txt                       # cần GPU NVIDIA: chỉ chạy CUDA, không lùi về CPU
-# GPU GTX 10xx (Pascal, vd nút AI GTX 1050 Ti): bản 1.30 không hỗ trợ, cài đè bản 1.26 sau dòng trên
-pip install "onnxruntime-gpu[cuda,cudnn]>=1.26,<1.27"
+# GPU GTX 10xx (Pascal, vd nút AI GTX 1050 Ti): bản 1.30 không hỗ trợ, cài đè sau dòng trên. cuDNN mới hơn 9.8
+# không có mã cho Pascal (lỗi "no kernel image"). Máy Windows cần thêm VC++ Redistributable mới (đã gặp: 14.31 làm
+# onnxruntime báo "DLL load failed", 14.44 chạy được) và driver NVIDIA nhánh 58x
+pip install "onnxruntime-gpu[cuda,cudnn]>=1.26,<1.27" "nvidia-cudnn-cu12==9.8.0.87"
+# Muốn nén video đẩy đi bằng GPU: STREAM_ENCODER=h264_nvenc trong .env; driver 58x cần ffmpeg 7.1 trở xuống
 python tools/setup_node.py --server https://<tên miền>/api   # nút AI thật: nhập mã cài đặt từ màn Kho thiết bị
 cp .env.example .env                                  # máy dev: tự điền CAMERA_RTSP_URL, CAMERA_DEVICE_ID, MQTT_PASSWORD
 python src/stream.py                                  # camera thật; xem http://127.0.0.1:8090/stream

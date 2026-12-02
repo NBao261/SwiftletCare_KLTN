@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -51,9 +52,40 @@ def test_preprocess_gives_rgb_nchw_in_0_1_with_grey_letterbox():
     assert np.allclose(blob[0, :, 0, 32], 114 / 255)           # letterbox band above the image
 
 
+def test_cuda_run_failure_never_falls_back_to_the_cpu(monkeypatch):
+    calls = []
+
+    class CudaSession:
+        def __init__(self, *args, **kwargs): pass
+        def disable_fallback(self): calls.append("disable_fallback")
+        def get_inputs(self): return [SimpleNamespace(name="images")]
+        def get_outputs(self): return [SimpleNamespace(name="output0")]
+        def get_providers(self): return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        def run(self, *args): raise RuntimeError("CUDNN_FE failure")
+
+    monkeypatch.setattr(inference.ort, "InferenceSession", CudaSession)
+    monkeypatch.setattr(inference.ort, "preload_dlls", lambda: None, raising=False)
+    engine = InferenceEngine("m.onnx", 64, 0.3, 0.45, BIRD, providers=["CUDAExecutionProvider"])
+    assert calls == ["disable_fallback"]
+    with pytest.raises(RuntimeError):
+        engine.infer(np.zeros((64, 64, 3), np.uint8))
+
+
+def test_cudnn_folder_is_put_on_the_path_once(tmp_path, monkeypatch):
+    monkeypatch.setenv("PATH", "base")
+    inference.add_cudnn_to_path(tmp_path)                       # không có wheel cuDNN: giữ nguyên
+    assert os.environ["PATH"] == "base"
+    folder = tmp_path / "nvidia" / "cudnn" / "bin"
+    folder.mkdir(parents=True)
+    inference.add_cudnn_to_path(tmp_path)
+    inference.add_cudnn_to_path(tmp_path)
+    assert os.environ["PATH"] == f"{folder}{os.pathsep}base"
+
+
 def test_missing_cuda_stops_instead_of_running_on_the_cpu(monkeypatch):
     class CpuOnlySession:
         def __init__(self, *args, **kwargs): pass
+        def disable_fallback(self): pass
         def get_inputs(self): return [SimpleNamespace(name="images")]
         def get_outputs(self): return [SimpleNamespace(name="output0")]
         def get_providers(self): return ["CPUExecutionProvider"]
