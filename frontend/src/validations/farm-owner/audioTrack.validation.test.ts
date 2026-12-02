@@ -10,12 +10,12 @@ describe('validateAudioUpload', () => {
     expect(validateAudioUpload(input())).toEqual({})
   })
 
-  it('từ chối file thiếu, sai đuôi, sai MIME, trống hoặc quá 10MB', () => {
+  it('từ chối file thiếu, sai đuôi, sai MIME, trống hoặc quá 50MB', () => {
     expect(validateAudioUpload(input({ file: null })).file).toBe('Chọn 1 file .mp3')
     expect(validateAudioUpload(input({ file: mp3(1000, 'ru.wav') })).file).toBe('Chỉ nhận file .mp3')
     expect(validateAudioUpload(input({ file: mp3(1000, 'ru.mp3', 'text/html') })).file).toBe('File không phải âm thanh MP3')
     expect(validateAudioUpload(input({ file: mp3(0) })).file).toBe('File trống')
-    expect(validateAudioUpload(input({ file: mp3(10 * 1024 * 1024 + 1) })).file).toBe('File vượt quá 10MB')
+    expect(validateAudioUpload(input({ file: mp3(50 * 1024 * 1024 + 1) })).file).toBe('File vượt quá 50MB')
   })
 
   it('tên bài từ 1 đến 100 ký tự', () => {
