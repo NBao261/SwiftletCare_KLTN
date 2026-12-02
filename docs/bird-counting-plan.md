@@ -2668,7 +2668,7 @@ Cả YOLOv8n lẫn YOLO11n ở đầu vào 640 đều quá 40 ms, chưa tính ph
    - **Số đo trên nút AI GTX 1050 Ti, 03/12/2026** (Windows 10, driver 581.57, `onnxruntime-gpu` 1.26.0, cuDNN 9.8.0.87, model `yolov8n_swiftlet_v1`, 2 ô):
      - Đoạn 120 giây của clip `20261022_morning_01` từ giây 420, không đẩy video: 24,7–25,2 FPS khi đã ổn định.
      - Camera thật qua Internet, đẩy video 720p bằng libx264: 24,5–24,9 FPS ở 15 fps/1500k; 24,0–24,4 FPS ở 25 fps/2500k. Mẫu mới vài phút, chưa chạy đủ 24 giờ. Luồng từ camera có lúc tụt dưới 13 khung/giây trong 15–25 giây.
-     - Nén bằng `h264_nvenc`: ffmpeg 7.1.1 chạy được trên driver này (ffmpeg mới hơn đòi driver 610); chưa đo FPS của pipeline khi dùng nó.
+     - Nén bằng `h264_nvenc`: ffmpeg 7.1.1 chạy được trên driver này (ffmpeg mới hơn đòi driver 610). Camera thật, 25 fps/2500k: đếm 24,1–24,6 FPS khi luồng ổn định (mẫu khoảng 1 phút), nhỉnh hơn libx264 không đáng kể; GPU-Util 52 %.
    - Nếu GPU vẫn chưa đạt: chạy 2 ô trong một lần gọi model (batch 2). Phải export lại với batch 2 và sửa `infer_tiles`. Chưa làm, chỉ làm khi đo thấy thiếu. Nếu vẫn thiếu thì áp dụng các bước dưới, nhất là bước 3 (giảm đầu vào xuống 480).
 
 Các bước 1–5 dưới đây dành cho máy chỉ có CPU, hoặc khi GPU vẫn chưa đạt cổng 1. Cách đạt tốc độ, áp dụng theo thứ tự. Bước nào không tốn tiền làm trước. Dừng ngay khi đạt cổng 1 (mục 19.5):
