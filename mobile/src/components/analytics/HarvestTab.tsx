@@ -31,7 +31,7 @@ interface HarvestTabProps {
   zoneIds: string[]
   // Ngày hôm nay giờ Việt Nam (YYYY-MM-DD)
   today: string
-  // Nút "Các lần thu" mở màn /harvests; Trang chủ đã có danh sách lần thu ngay trên nên không cần
+  // Nút "Các lần thu" mở màn /harvests; chính màn Thu hoạch đã có danh sách lần thu ngay trên nên không cần
   showRunsLink?: boolean
 }
 
@@ -172,7 +172,7 @@ export function HarvestTab({ farmId, house, zoneIds, today, showRunsLink = true 
           label={t('Các lần thu')}
           variant="secondary"
           trailingIcon={ListBulletsIcon}
-          onPress={() => router.push({ pathname: '/harvests', params: { houseId: house._id, source: 'analytics' } })}
+          onPress={() => router.push({ pathname: '/harvests', params: { houseId: house._id } })}
         />
       )}
     </View>

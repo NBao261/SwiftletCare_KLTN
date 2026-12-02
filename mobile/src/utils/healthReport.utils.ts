@@ -1,7 +1,17 @@
-import type { ExpertConclusion, HouseHealthReportKind, HouseHealthReportSummary } from '@/types'
-import { getIsoWeekNumber } from '@/utils/date.utils'
+import type {
+  AlertType,
+  ExpertConclusion,
+  HealthDayStatus,
+  HealthReportZoneSection,
+  HouseHealthReport,
+  HouseHealthReportKind,
+  HouseHealthReportSummary,
+} from '@/types'
+import { formatDateTime, formatVietnamTime, getIsoWeekNumber, getVietnamDate } from '@/utils/date.utils'
 import { formatHealthDate } from '@/utils/healthDay.utils'
 import { t } from '@/utils/i18n.utils'
+import { getAlertTypeShortLabel } from '@/utils/label.utils'
+import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 
 // Báo cáo theo yêu cầu dài tối đa 31 ngày (api-spec POST /health-reports)
 export const CUSTOM_REPORT_MAX_DAYS = 31
@@ -51,4 +61,92 @@ export function validateCustomReportRange(from: string, to: string, today: strin
 // EXPERT-FR-006 — chưa có kết luận thì chuyên gia nào cũng viết được; đã có thì chỉ người viết đầu tiên sửa (backend trả 403)
 export function canEditConclusion(conclusion: ExpertConclusion | null | undefined, userId: string | null): boolean {
   return !conclusion || (userId !== null && conclusion.by._id === userId)
+}
+
+// Tên đầy đủ của loại báo cáo, cùng web (kindTitle.*)
+const KIND_TITLES: Record<HouseHealthReportKind, string> = {
+  DAILY: 'Báo cáo ngày',
+  WEEKLY: 'Báo cáo tuần',
+  MONTHLY: 'Báo cáo tháng',
+  CUSTOM: 'Báo cáo theo yêu cầu',
+}
+
+export function getReportKindTitle(kind: HouseHealthReportKind): string {
+  return t(KIND_TITLES[kind])
+}
+
+// Thứ tự trạng thái trong ô "Trạng thái các ngày", như web
+export const REPORT_STATUSES: readonly HealthDayStatus[] = ['GOOD', 'WATCH', 'ACTION', 'INSUFFICIENT_DATA']
+
+// Lúc tạo báo cáo: tạo ngay trong ngày cuối kỳ (VD báo cáo ngày lúc 19:25) chỉ ghi giờ để khỏi lặp ngày, như web
+export function formatReportGeneratedAt(report: Pick<HouseHealthReportSummary, 'generated_at' | 'period_end'>): string {
+  const isSameDay = getVietnamDate(Date.parse(report.generated_at)) === report.period_end
+  return isSameDay ? formatVietnamTime(report.generated_at) : formatDateTime(report.generated_at)
+}
+
+// Số ngày trong kỳ thiếu phiên đếm (không tính vào tỷ lệ chim về trung bình)
+export function countIncompleteReportDays(report: Pick<HouseHealthReport, 'house_metrics'>): number {
+  return (report.house_metrics?.return_rate_trend ?? []).filter(day => !day.complete).length
+}
+
+export interface ReportFact {
+  label: string
+  value: string
+}
+
+function percentOrBlank(value: number | null): string {
+  return value === null ? '_' : formatPercentValue(value)
+}
+
+function averageAndMax(average: number | null, max: number | null): string {
+  if (average === null && max === null) return '_'
+  const format = (value: number | null) => (value === null ? '_' : formatDecimal(value, 1))
+  return `${format(average)} / ${format(max)} ppm`
+}
+
+// Số theo loại cảnh báo, bỏ loại đếm 0, mỗi loại một dòng; loại app chưa có tên gom thành "Khác N"; không có gì thì "_"
+function countsText(counts: Partial<Record<string, number>> | undefined): string {
+  const lines: string[] = []
+  let other = 0
+  for (const [type, count] of Object.entries(counts ?? {})) {
+    if (!count || count <= 0) continue
+    const label = getAlertTypeShortLabel(type as AlertType)
+    if (label) lines.push(`${label} ${formatDecimal(count)}`)
+    else other += count
+  }
+  if (other > 0) lines.push(t('Khác {n}', { n: other }))
+  return lines.length === 0 ? '_' : lines.join('\n')
+}
+
+// Cảnh báo suy luận theo kết luận của chuyên gia: chỉ phần khác 0, mỗi phần một dòng
+function inferredText(inferred: HealthReportZoneSection['inferred_alerts']): string {
+  if (!inferred) return '_'
+  const parts = [
+    inferred.confirmed > 0 ? t('{n} xác nhận', { n: inferred.confirmed }) : null,
+    inferred.dismissed > 0 ? t('{n} bác bỏ', { n: inferred.dismissed }) : null,
+    inferred.pending > 0 ? t('{n} chờ chuyên gia', { n: inferred.pending }) : null,
+  ].filter((part): part is string => part !== null)
+  return parts.length === 0 ? '_' : parts.join('\n')
+}
+
+// Số liệu một Zone của báo cáo, đúng thứ tự và chữ của web (zoneFacts)
+export function getZoneReportFacts(section: HealthReportZoneSection): ReportFact[] {
+  return [
+    { label: t('Nhiệt độ trong ngưỡng'), value: percentOrBlank(section.temp_in_range_pct) },
+    { label: t('Độ ẩm trong ngưỡng'), value: percentOrBlank(section.humidity_in_range_pct) },
+    { label: t('Thời gian tự động'), value: percentOrBlank(section.auto_mode_pct) },
+    { label: t('Lần đổi phun sương / thông gió'), value: `${formatDecimal(section.misting_switches)} / ${formatDecimal(section.ventilation_switches)}` },
+    { label: t('NH₃ trung bình / cao nhất'), value: averageAndMax(section.nh3_avg, section.nh3_max) },
+    { label: t('CO₂ trung bình / cao nhất'), value: averageAndMax(section.co2_avg, section.co2_max) },
+    { label: t('Cảnh báo'), value: countsText(section.alerts_by_type) },
+    { label: t('Cảnh báo suy luận'), value: inferredText(section.inferred_alerts) },
+    { label: t('Lỗi thiết bị'), value: countsText(section.device_faults) },
+  ]
+}
+
+// Tỷ lệ chim về của một ngày trong kỳ: "86,5 %", thiếu phiên thì kèm "(thiếu phiên)", không có số thì "_"
+export function formatReportDayReturnRate(report: Pick<HouseHealthReport, 'house_metrics'>, date: string): string {
+  const day = report.house_metrics?.return_rate_trend.find(item => item.date === date)
+  if (!day || day.return_rate === null) return '_'
+  return `${formatPercentValue(day.return_rate)}${day.complete ? '' : ` (${t('thiếu phiên')})`}`
 }

@@ -1,9 +1,13 @@
 import { describe, expect, it } from '@jest/globals'
 import type { HealthReason, HouseHealthDay } from '@/types'
 import {
+  countDisagreements,
+  formatAgreementIndex,
+  formatEvaluationRate,
   formatHealthReason,
   formatIndicatorValue,
   formatLastRatingDay,
+  getDisagreementDirection,
   getHouseDayDisplay,
   getMyRatingCaption,
   getPendingRatingRange,
@@ -190,5 +194,25 @@ describe('groupPendingDaysByHouse', () => {
 
   it('không có ngày chờ thì không có nhóm', () => {
     expect(groupPendingDaysByHouse([], '2026-11-12', '2026-11-19')).toEqual([])
+  })
+})
+
+describe('ngày lệch và độ khớp', () => {
+  it('người chấm chọn mức nặng hơn hệ thống lúc chấm là báo nặng hơn, ngược lại hệ thống báo nặng hơn', () => {
+    expect(getDisagreementDirection('ACTION', 'WATCH')).toBe('STRICTER')
+    expect(getDisagreementDirection('WATCH', 'GOOD')).toBe('STRICTER')
+    expect(getDisagreementDirection('GOOD', 'ACTION')).toBe('LENIENT')
+  })
+
+  it('đếm mọi lượt chấm lệch của các ngày', () => {
+    expect(countDisagreements([{ disagreements: ['a', 'b'] }, { disagreements: ['c'] }])).toBe(3)
+    expect(countDisagreements([])).toBe(0)
+  })
+
+  it('tỷ lệ 0–1 thành phần trăm 1 chữ số lẻ, chỉ số 2 chữ số lẻ; thiếu thì _', () => {
+    expect(formatEvaluationRate(0.875)).toBe('87,5%')
+    expect(formatEvaluationRate(null)).toBe('_')
+    expect(formatAgreementIndex(0.6234)).toBe('0,62')
+    expect(formatAgreementIndex(null)).toBe('_')
   })
 })

@@ -4,48 +4,38 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
+import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { HealthReportsPanel, isHealthTab } from '@/components/health/HealthReportsPanel'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spacing } from '@/constants/theme'
-import { useAllHouses } from '@/hooks/farm/useAllHouses'
-import { useFarms } from '@/hooks/farm/useFarms'
-import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
-import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
-import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
+import { useFarmHouseScope } from '@/hooks/farm/useFarmHouseScope'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
 import { t } from '@/utils/i18n.utils'
+import { canPerform } from '@/utils/permission.utils'
 
 const SKELETON_HEIGHT = 168
 
-/** Màn "Sức khoẻ và báo cáo" của một nhà — cùng nội dung với tab ở Trang chủ (HealthReportsPanel), mở từ Tài khoản và thông báo
- * (tham số houseId, tab). Bộ chọn nhà ở đầu màn chỉ gồm các nhà của trang trại đang xem */
+/** Màn "Sức khoẻ và báo cáo" (MF-06), như trang cùng tên của web: hàng lọc Trang trại ▾ · Nhà ▾ (có Tất cả nhà) rồi nội dung của nhà
+ * đang chọn hoặc mọi nhà của trang trại
+ * (HealthReportsPanel: trạng thái ngày, báo cáo, ngày lệch). Mở từ thẻ ở Trang chủ, từ Tài khoản; tham số houseId (mở đúng nhà)
+ * và tab (mở sẵn một tab) */
 export default function HealthAndReportsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
+  const user = useAuthStore(state => state.user)
   const params = useLocalSearchParams<{ houseId?: string; tab?: string }>()
-  const allHouses = useAllHouses()
-  const farmsQuery = useFarms()
-  const pendingDays = usePendingHealthDays()
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
-  const { lastHouseId, rememberHouse } = useRememberFarmChoice()
-  const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
+  const scope = useFarmHouseScope(params.houseId)
   const [isRefreshing, setRefreshing] = useState(false)
-  // Nhà: chọn trên màn → tham số route → nhà chọn lần cuối → nhà đầu tiên còn ngày chờ chấm → nhà đầu tiên
-  const house =
-    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId ?? lastHouseId)) ??
-    allHouses.houses.find(item => pendingDays.data.some(day => day.house_id === item._id)) ??
-    allHouses.houses[0] ??
-    null
-  const farm = (farmsQuery.data?.data ?? []).find(item => item._id === house?.farm_id) ?? null
-  // Bộ chọn nhà theo trang trại đang xem: chỉ các nhà của farm đó, nhà ghim lên đầu
-  const farmHouses = useOrderedHouses(house?.farm_id ?? '').houses
+  // "Tất cả nhà" ở hàng lọc: xem mọi nhà của trang trại, như web; chỉ trên màn này, không đổi nhà nhớ chung với tab Trang trại
+  const [isAllHouses, setAllHouses] = useState(false)
+  const farm = scope.farm
+  const house = isAllHouses ? null : scope.house
 
   // Kéo xuống: tải lại mọi khối đang hiện của tab
   const handleRefresh = async () => {
@@ -58,33 +48,52 @@ export default function HealthAndReportsScreen() {
   }
 
   const renderBody = () => {
-    if (allHouses.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
-    if (allHouses.isError) return <EmptyState message={t('Không tải được')} />
-    if (!house) return <EmptyState message={t('Chưa có nhà yến')} />
-    // key = nhà: đổi nhà thì tab và bộ lọc về mặc định
+    if (scope.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
+    if (scope.isError) return <EmptyState message={t('Không tải được')} />
+    if (!farm) {
+      return (
+        <EmptyState
+          message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa thuộc trang trại nào. Hãy nhờ chủ trại mời bạn') : t('Bạn chưa có trang trại nào')}
+        />
+      )
+    }
     return (
-      <HealthReportsPanel
-        key={house._id}
-        house={house}
-        farm={farm}
-        initialTab={isHealthTab(params.tab) ? params.tab : undefined}
-      />
+      <>
+        <FarmHouseFilterBar
+          farms={scope.farms}
+          farm={farm}
+          onSelectFarm={farmId => {
+            setAllHouses(false)
+            scope.selectFarm(farmId)
+          }}
+          houses={scope.houses}
+          house={house}
+          onSelectHouse={houseId => {
+            setAllHouses(false)
+            scope.selectHouse(houseId)
+          }}
+          allHouses={{ label: t('Tất cả nhà'), onSelect: () => setAllHouses(true) }}
+        />
+        {house || (isAllHouses && scope.houses.length > 0) ? (
+          // key = nhà: đổi nhà thì tab và bộ lọc về mặc định
+          <HealthReportsPanel
+            key={house?._id ?? 'all-houses'}
+            house={house}
+            farm={farm}
+            initialTab={isHealthTab(params.tab) ? params.tab : undefined}
+          />
+        ) : (
+          <EmptyState
+            message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa được giao nhà nào') : t('Farm chưa có nhà yến')}
+          />
+        )}
+      </>
     )
   }
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader
-        onBack={() => router.back()}
-        leading={
-          <HeaderPicker
-            title={house ? house.name : t('Sức khoẻ và báo cáo')}
-            caption={house ? (farm ? `${farm.name} · ${t('Sức khoẻ và báo cáo')}` : t('Sức khoẻ và báo cáo')) : undefined}
-            onPress={farmHouses.length > 1 ? () => setHouseSheetOpen(true) : undefined}
-            accessibilityLabel={t('Chọn nhà yến')}
-          />
-        }
-      />
+      <AppHeader title={t('Sức khoẻ và báo cáo')} onBack={() => router.back()} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
@@ -99,19 +108,6 @@ export default function HealthAndReportsScreen() {
       >
         {renderBody()}
       </ScrollView>
-      <OptionSheet
-        visible={isHouseSheetOpen}
-        title={t('Chọn nhà yến')}
-        options={farmHouses.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={house?._id}
-        onSelect={id => {
-          setPickedHouseId(id)
-          setHouseSheetOpen(false)
-          const picked = farmHouses.find(item => item._id === id)
-          if (picked) rememberHouse(picked)
-        }}
-        onClose={() => setHouseSheetOpen(false)}
-      />
     </View>
   )
 }

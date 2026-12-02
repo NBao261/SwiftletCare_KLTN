@@ -11,7 +11,7 @@ import type {
   MyRatingState,
 } from '@/types'
 import { formatDayMonth, getVietnamDate } from '@/utils/date.utils'
-import { formatDecimal } from '@/utils/number.utils'
+import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Người chấm chấm được tới hết 7 ngày sau ngày đó (Report 3 §4.5, rating_deadline)
@@ -287,4 +287,27 @@ export function getHouseDayDisplay(
   if (overview.status) return { kind: 'status', status: overview.status }
   if (overview.status_reason === 'INSUFFICIENT_DATA') return { kind: 'status', status: 'INSUFFICIENT_DATA' }
   return { kind: 'not-computed' }
+}
+
+// Thứ tự nặng nhẹ của 3 mức chấm, để biết ai báo nặng hơn
+const RATING_SEVERITY: Record<HealthRatingValue, number> = { GOOD: 0, WATCH: 1, ACTION: 2 }
+
+// Chiều lệch của một lượt chấm (EXPERT-FR-022), như web: người chấm báo nặng hơn hệ thống lúc chấm, hay hệ thống báo nặng hơn
+export function getDisagreementDirection(rating: HealthRatingValue, snapshotStatus: HealthRatingValue): 'STRICTER' | 'LENIENT' {
+  return RATING_SEVERITY[rating] > RATING_SEVERITY[snapshotStatus] ? 'STRICTER' : 'LENIENT'
+}
+
+// Tổng số lượt chấm khác hệ thống của các ngày
+export function countDisagreements(days: readonly { disagreements: readonly unknown[] }[]): number {
+  return days.reduce((total, day) => total + day.disagreements.length, 0)
+}
+
+// Tỷ lệ 0–1 của độ khớp thành phần trăm 1 chữ số lẻ ("87,5%"); chưa đủ dữ liệu (null) thì "_"
+export function formatEvaluationRate(rate: number | null | undefined): string {
+  return rate === null || rate === undefined || Number.isNaN(rate) ? '_' : formatPercentValue(rate * 100, 1)
+}
+
+// Kappa, AC1: 2 chữ số lẻ; null thì "_"
+export function formatAgreementIndex(value: number | null | undefined): string {
+  return value === null || value === undefined || Number.isNaN(value) ? '_' : formatDecimal(value, 2)
 }

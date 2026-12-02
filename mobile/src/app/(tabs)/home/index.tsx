@@ -13,7 +13,8 @@ import { BlurTargetView } from 'expo-blur'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { HomeHeader } from '@/components/home/HomeHeader'
-import { HomeHealthHarvest } from '@/components/home/HomeHealthHarvest'
+import { HarvestCard } from '@/components/home/HarvestCard'
+import { HealthReportsCard } from '@/components/home/HealthReportsCard'
 import { NewReportCard } from '@/components/home/NewReportCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
 import { PendingTasksCard } from '@/components/home/PendingTasksCard'
@@ -25,12 +26,10 @@ import { RelayOverrideStrip } from '@/components/home/RelayOverrideStrip'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { StatusBarGlass } from '@/components/layout/StatusBarGlass'
 import { Text } from '@/components/ui/text'
-import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useZoneTelemetryStream } from '@/hooks/telemetry/useZoneTelemetryStream'
 import { usePalette } from '@/hooks/theme/usePalette'
-import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
@@ -39,8 +38,8 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 // Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
-/** Trang chủ: chủ trại và kỹ thuật viên xem tổng quan, việc cần làm, rồi Sức khoẻ và báo cáo, Thu hoạch theo hàng lọc Trang trại ·
- * Nhà; chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench). Camera, cảm biến, nhà yến ở tab
+/** Trang chủ: chủ trại và kỹ thuật viên xem tổng quan, việc cần làm, rồi hai mục Sức khoẻ và báo cáo, Thu hoạch (chạm mở màn chi
+ * tiết, chọn trang trại · nhà ở đó); chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench). Camera, cảm biến, nhà yến ở tab
  * Trang trại; cảnh báo ở tab Cảnh báo */
 export default function HomeScreen() {
   const user = useAuthStore(state => state.user)
@@ -64,8 +63,6 @@ function OperationsHome() {
   useZoneTelemetryStream([...zoneById.keys()])
   const [isRefreshing, setRefreshing] = useState(false)
   const [isScrolled, setScrolled] = useState(false)
-  // Ghi, sửa lần thu ở tab Thu hoạch xong thì báo bằng toast
-  const toast = useToastMessage()
   // Android chỉ làm nhoè được nội dung nằm trong BlurTargetView này
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null)
   // Chỉ chừa phần thanh tab đè lên đáy màn (MOBILE_GUIDE 3.5); vùng an toàn dưới đã nằm trong thanh tab,
@@ -126,8 +123,11 @@ function OperationsHome() {
             )}
             <RelayOverrideStrip />
             {canViewOwnerTasks && <NewReportCard />}
-            {/* Sức khoẻ và báo cáo, Thu hoạch của nhà chọn ở hàng lọc Trang trại · Nhà, như hai trang cùng tên của web */}
-            <HomeHealthHarvest onHarvestDone={toast.show} />
+            {/* Hai mục mở màn chi tiết như hai trang cùng tên của web, bố cục như khối Khuyến nghị; tóm tắt theo nhà đang xem */}
+            <View style={styles.taskGroup}>
+              <HealthReportsCard />
+              <HarvestCard />
+            </View>
           </View>
         </ScrollView>
       </BlurTargetView>
@@ -140,7 +140,6 @@ function OperationsHome() {
           </Text>
         </View>
       )}
-      {toast.message && <Toast message={toast.message} bottomOffset={TAB_BAR_OVERLAP + Spacing.lg} />}
     </View>
   )
 }

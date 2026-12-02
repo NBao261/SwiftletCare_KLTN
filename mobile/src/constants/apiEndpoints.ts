@@ -122,6 +122,7 @@ export const ENDPOINTS = {
   // Bảo trì phòng ngừa (OPS-FR-005…008, G-22): kế hoạch, kế hoạch đến hạn hoặc quá hạn
   MAINTENANCE_PLANS: '/maintenance/plans',
   MAINTENANCE_DUE: '/maintenance/due',
+  MAINTENANCE_PLAN: (planId: string) => `/maintenance/plans/${planId}`,
   MAINTENANCE_PLAN_COMMENTS: (planId: string) => `/maintenance/plans/${planId}/comments`,
 
   // Hoạt động chuyên gia (EXPERT-FR-009/010/011)
@@ -170,6 +171,8 @@ export const ENDPOINTS = {
   HEALTH_DAYS: '/health-reports/days',
   // Ngày có đánh giá lệch với trạng thái hệ thống (EXPERT-FR-022): Farm Owner, Domain Expert
   HEALTH_DISAGREEMENTS: '/health-reports/disagreements',
+  // Độ khớp giữa hệ thống và người chấm (ANALYTICS-FR-014): Farm Owner, Domain Expert
+  HEALTH_EVALUATION: '/health-reports/evaluation',
   HEALTH_DAY_DETAIL: (dayId: string) => `/health-reports/days/${dayId}`,
   HEALTH_DAY_RATING: (dayId: string) => `/health-reports/days/${dayId}/rating`,
   HEALTH_DAY_SKIP: (dayId: string) => `/health-reports/days/${dayId}/skip`,

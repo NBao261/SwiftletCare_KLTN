@@ -14,7 +14,6 @@ import { useMarkNotificationRead } from '@/hooks/notification/useMarkNotificatio
 import { usePalette } from '@/hooks/theme/usePalette'
 import { formatReportPeriod, getReportKindLabel } from '@/utils/healthReport.utils'
 import { t } from '@/utils/i18n.utils'
-import { RETURN_TO_HOME } from '@/utils/navigation.utils'
 
 // Chiều cao một dòng chữ body — khung xương lúc tải thay đúng chỗ dòng nội dung
 const REPORT_LINE_HEIGHT = 20
@@ -95,22 +94,16 @@ export function NewReportCard() {
 
   const openReports = () => {
     for (const item of reports) markRead.mutate(item.notificationId)
-    router.navigate({
-      pathname: '/(tabs)/analytics',
-      params: {
-        returnTo: RETURN_TO_HOME,
-        tab: 'reports',
-        houseId: report.house_id,
-        reportId: isSingle ? report._id : '',
-      },
-    })
+    // Một báo cáo thì mở thẳng màn chi tiết; nhiều báo cáo thì tab Báo cáo của Sức khoẻ và báo cáo
+    if (isSingle) router.push({ pathname: '/health/report/[reportId]', params: { reportId: report._id } })
+    else router.push({ pathname: '/health', params: { tab: 'reports' } })
   }
 
   return (
-    // Mở tab Báo cáo của Phân tích, đúng nhà và báo cáo; đánh dấu thông báo đã đọc
+    // Mở báo cáo; đánh dấu thông báo đã đọc
     <Card
       onPress={openReports}
-      accessibilityHint={t('Mở báo cáo ở Phân tích')}
+      accessibilityHint={t('Mở báo cáo')}
       accessibilityLabel={
         conclusion ? t('{title}. Chuyên gia {name}: {text}', { title, name: conclusion.by.full_name, text: conclusion.text }) : title
       }
