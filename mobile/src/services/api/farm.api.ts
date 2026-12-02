@@ -2,6 +2,10 @@ import { apiClient } from '@/services/api/apiClient'
 import { ENDPOINTS } from '@/constants/apiEndpoints'
 import type {
   ApiResponse,
+  ComparisonSortKey,
+  CurrentWeatherResult,
+  HouseComparison,
+  SortOrder,
   Invitation,
   InviteMemberPayload,
   BirdCountTuning,
@@ -103,6 +107,14 @@ export const farmApi = {
 
   // Tổng quan farm hôm nay (ANALYTICS-FR-015): giai đoạn, trạng thái ngày, cảnh báo và phiếu đang mở của từng nhà
   getOverview: (farmId: string) => apiClient.get<ApiResponse<FarmOverview>>(ENDPOINTS.FARM_OVERVIEW(farmId)),
+
+  // So sánh nhà trong farm (ANALYTICS-FR-016): kỳ 7–90 ngày tính tới hôm nay, sắp theo một chỉ số
+  getHouseComparison: (farmId: string, query: { from: string; to: string; sort: ComparisonSortKey; order: SortOrder }) =>
+    apiClient.get<ApiResponse<HouseComparison>>(ENDPOINTS.FARM_COMPARISON(farmId), { params: query }),
+
+  // Trời hiện tại ở ngoài nhà yến: bối cảnh để đọc số đo trong nhà
+  getCurrentWeather: (houseId: string) =>
+    apiClient.get<ApiResponse<CurrentWeatherResult>>(ENDPOINTS.HOUSE_WEATHER_CURRENT(houseId)),
 
   // Luật bù thời tiết của nhà (ENV-FR-030): đọc kèm lần bù gần nhất; lưu là thay cả danh sách (tối đa 10 luật)
   getWeatherRules: (houseId: string) => apiClient.get<ApiResponse<WeatherRulesView>>(ENDPOINTS.HOUSE_WEATHER_RULES(houseId)),

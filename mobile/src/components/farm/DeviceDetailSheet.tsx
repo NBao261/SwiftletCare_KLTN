@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
-import type { SelectedDevice } from '@/components/farm/DeviceSection'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
@@ -17,6 +16,10 @@ import { formatFreeHeap, formatUptime, getConfigApplyStep } from '@/utils/device
 import { getConfigApplyLabel, getDeviceStatusLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
+import type { CameraNode, SensorNode } from '@/types'
+
+// Thiết bị đang mở trong sheet chi tiết
+export type SelectedDevice = { kind: 'controller'; device: SensorNode } | { kind: 'camera'; device: CameraNode }
 
 interface DeviceDetailSheetProps {
   selected: SelectedDevice | null

@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.48 (Review 2, final scope) |
+| Document version | 2.2.49 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -402,6 +402,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Weather compensation limits and rule inputs | backend `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `MAX_WEATHER_RULES`, `WEATHER_METRIC_LIMITS` (`utils/weatherCompensation.util.ts`); firmware `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `WEATHER_COMP_OFFLINE_MS` (`pid/WeatherCompensation.h`) |
 | Automatic Work Order for offline devices | backend `WORK_ORDER_OFFLINE_DELAY_MIN` |
 | On-site photos | backend `MAX_PHOTO_BYTES`, `MAX_WORK_ORDER_PHOTOS` (`workOrder.service.ts`) |
+| Lullaby track upload | backend `MAX_AUDIO_BYTES` (`audioTrack.service.ts`), web `MAX_AUDIO_BYTES` (`audioTrack.validation.ts`), nginx `client_max_body_size` (`deploy/nginx/nginx.conf`) |
 | Supply voltage of the demo loads (A-9) | backend `LOAD_SUPPLY_VOLTAGE` (`energy.service.ts`): 5 V misting, 12 V fan, as the controller board of Section 3 |
 | Recommendation expiry and effect window, rule inputs | backend `RECOMMENDATION_EXPIRY_DAYS`, `RECOMMENDATION_EFFECT_DAYS`, `RULE_VALUE_LIMITS`, `RULE_WINDOW_MIN_DAYS`, `RULE_WINDOW_MAX_DAYS`, `RULE_WORK_ORDER_TITLE_MAX` (`utils/recommendationRule.util.ts`); daily 06:30 job `recommendationEffect.job.ts` |
 | Grace before an overdue plan escalates | backend `MAINTENANCE_GRACE_DAYS` |
@@ -1921,6 +1922,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.49 | 02/12/2026 | Section 5.5: where the lullaby track upload limit of 50 MB lives (Report 3 4.2.50, ENV-FR-013c) |
 | 2.2.48 | 01/12/2026 | Section 7.2 `alert`: `sensors` names the sensors that did not answer (firmware 2.4.6, Report 3 4.2.49, THREAT-FR-013) |
 | 2.2.47 | 01/12/2026 | D21: no test controllers, a rollout goes to every chosen controller at once; the `promote` action and the rollout stage are gone (Report 3 4.2.48, FARM-FR-013b) |
 | 2.2.46 | 01/12/2026 | SENSOR_NODE `ota_pending`/`ota_failed` keep the source of the update so it can be sent again (`POST /devices/sensor-nodes/{id}/ota/retry`, Report 3 4.2.47, FARM-FR-013) |

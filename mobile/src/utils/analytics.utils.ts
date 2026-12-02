@@ -66,33 +66,6 @@ export function groupBirdDays(days: BirdCountDay[], period: BirdPeriod): BirdPer
   }))
 }
 
-// Một lựa chọn thời gian của tab Đàn chim (user, 03/12/2026: bỏ hàng Ngày / Tuần / Tháng trong biểu đồ vì trùng hàng khoảng ở trên):
-// 7, 30 ngày gộp theo ngày; 12 tuần gộp theo tuần (tỷ lệ về tổ theo tuần); 12 tháng gộp theo tháng (xu hướng đàn theo tháng) —
-// ANALYTICS-FR-002. 12 tuần, 12 tháng là lựa chọn giao diện, không có nguồn trong Report 3
-export type BirdSpan = '7d' | '30d' | '12w' | '12m'
-export const BIRD_SPANS: readonly BirdSpan[] = ['7d', '30d', '12w', '12m']
-const BIRD_SPAN_DAYS: Record<BirdSpan, number> = { '7d': 7, '30d': 30, '12w': 12 * 7, '12m': 365 }
-
-// Lựa chọn đang xem từ khoảng và cách gộp đã nhớ: gộp tuần, tháng là 12 tuần, 12 tháng; gộp ngày theo khoảng (24 giờ, 1 giờ, 6 giờ của
-// các tab khác thì 7 ngày)
-export function getBirdSpan(range: AnalyticsRange, period: BirdPeriod): BirdSpan {
-  if (period === 'week') return '12w'
-  if (period === 'month') return '12m'
-  return range === '30d' ? '30d' : '7d'
-}
-
-// Số ngày tải cho biểu đồ ra / về của một lựa chọn
-export function getBirdSpanDays(span: BirdSpan): number {
-  return BIRD_SPAN_DAYS[span]
-}
-
-// Cách gộp và khoảng (chỉ 7, 30 ngày đổi khoảng chung của màn) của một lựa chọn
-export function getBirdSpanSelection(span: BirdSpan): { period: BirdPeriod; range: AnalyticsRange | null } {
-  if (span === '12w') return { period: 'week', range: null }
-  if (span === '12m') return { period: 'month', range: null }
-  return { period: 'day', range: span }
-}
-
 // Số ngày của khoảng khi tính theo ngày (đàn chim, tương quan): 24 giờ là hôm nay
 export function getRangeDays(range: AnalyticsRange): number {
   if (range === '30d') return 30
@@ -234,4 +207,27 @@ export function getAxisBounds(values: (number | null)[], extras: (number | undef
   // Số đo không âm (ánh sáng, độ ẩm, đếm chim…) thì trục không xuống dưới 0: toàn 0 không còn ra nhãn "-1" (user, 01/12/2026)
   const base = min >= 0 ? Math.max(0, Math.floor(min - padding)) : Math.floor(min - padding)
   return { base, top: Math.ceil(max + padding) }
+}
+
+// Phần đã dùng so với mốc bảo trì, chặn trong 0–1 để vẽ thanh; mốc không dương thì coi như chưa có mốc
+export function getUsageRatio(value: number, limit: number): number {
+  if (!(limit > 0) || !(value > 0)) return 0
+  return Math.min(value / limit, 1)
+}
+
+// Đã tới hoặc vượt mốc bảo trì
+export function isUsageDue(value: number, limit: number): boolean {
+  return limit > 0 && value >= limit
+}
+
+// Số ngoài mức thấp, mức cao của ngưỡng (thiếu mức nào thì không xét mức đó)
+export function isOutsideBounds(value: number | null | undefined, bounds: { min?: number; max?: number }): boolean {
+  if (value === null || value === undefined) return false
+  return (bounds.min !== undefined && value < bounds.min) || (bounds.max !== undefined && value > bounds.max)
+}
+
+// Tổng điện của một tháng; cả hai tải không có dòng đo thì null, không phải 0
+export function sumEnergyKwh(misting: number | null, ventilation: number | null): number | null {
+  if (misting === null && ventilation === null) return null
+  return (misting ?? 0) + (ventilation ?? 0)
 }

@@ -1,5 +1,5 @@
-// cùng giới hạn với backend (multer 10MB)
-export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
+// cùng giới hạn với backend (multer 50MB)
+export const MAX_AUDIO_BYTES = 50 * 1024 * 1024
 // DFPlayer Mini đọc tối đa 255 bài/thư mục (0001.mp3 … 0255.mp3)
 export const MAX_TRACK_NUMBER = 255
 // Tên bài tối đa 100 ký tự như backend
@@ -16,7 +16,7 @@ export function validateAudioUpload(input: { file: File | null; trackNumber: str
   else if (!/\.mp3$/i.test(input.file.name)) errors.file = 'Chỉ nhận file .mp3'
   else if (!AUDIO_MIME_TYPES.includes(input.file.type)) errors.file = 'File không phải âm thanh MP3'
   else if (input.file.size === 0) errors.file = 'File trống'
-  else if (input.file.size > MAX_AUDIO_BYTES) errors.file = 'File vượt quá 10MB'
+  else if (input.file.size > MAX_AUDIO_BYTES) errors.file = 'File vượt quá 50MB'
 
   const n = Number(input.trackNumber)
   if (!Number.isInteger(n) || n < 1 || n > MAX_TRACK_NUMBER) {

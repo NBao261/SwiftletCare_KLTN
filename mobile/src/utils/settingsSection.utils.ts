@@ -2,7 +2,7 @@ import type { Role } from '@/types'
 import type { PermissionAction } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
-// Mục trong Cài đặt nhà mở thẳng tới được (khối "Cài đặt zone" ở chi tiết nhà, nút "Chỉnh mức" ở ngày lệch…)
+// Mục trong Cài đặt nhà mở thẳng tới được (nút "Chỉnh…" ở Phân tích, nút "Chỉnh mức" ở ngày lệch, thông báo…)
 export type SettingsSectionKind =
   | 'thresholds'
   | 'fuzzy'

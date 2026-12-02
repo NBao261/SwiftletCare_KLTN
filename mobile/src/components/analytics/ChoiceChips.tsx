@@ -22,7 +22,7 @@ interface ChoiceChipsProps<T extends string> {
   accessibilityLabel: string
 }
 
-// Hàng chip chọn một, cuộn ngang — cùng kiểu tab tầng của màn Farm (ZoneTabs): chip chọn nền Ink chữ trắng,
+// Hàng chip chọn một, cuộn ngang — cùng kiểu tab khu vực của Cài đặt nhà (ZoneSettingsTabs): chip chọn nền Ink chữ trắng,
 // chip khác nền trắng (trên Paper) hoặc Paper (trong card), bo tròn hết cỡ
 export function ChoiceChips<T extends string>({
   options,

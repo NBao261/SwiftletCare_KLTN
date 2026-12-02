@@ -112,12 +112,12 @@ describe('upload', () => {
     expect(putObject).not.toHaveBeenCalled()
   })
 
-  it('rejects a file over 10MB', async () => {
+  it('rejects a file over 50MB', async () => {
     const ctx = await seed()
-    const big = Buffer.alloc(10 * 1024 * 1024 + 1)
+    const big = Buffer.alloc(50 * 1024 * 1024 + 1)
     const res = await upload(ctx.node._id, ctx.ownerToken, {}, { buffer: big, filename: 'big.mp3', contentType: 'audio/mpeg' })
     expect(res.status).toBe(400)
-    expect(res.body.error.message).toMatch(/10MB/)
+    expect(res.body.error.message).toMatch(/50MB/)
   })
 
   it('rejects a track number already used on this device', async () => {

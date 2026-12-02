@@ -32,6 +32,7 @@ import type {
 import type { ConfigApplyStep } from '@/utils/device.utils'
 import type { SensorMetric, ThresholdMetric } from '@/utils/threshold.utils'
 import { t } from '@/utils/i18n.utils'
+import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { getSeverityLevel, getSeverityLevelLabel } from '@/utils/severity.utils'
 
 const DEVICE_STATUS_LABELS: Record<DeviceStatus, string> = {
@@ -200,6 +201,16 @@ export function getFuzzyTuningLabel(key: keyof FuzzyTuning): { label: string; un
   return { label: t(label), unit: t(unit) }
 }
 
+// Thứ tự hiển thị các hệ số mờ, như web
+export const FUZZY_TUNING_KEYS = Object.keys(FUZZY_TUNING_LABELS) as (keyof FuzzyTuning)[]
+
+// Giá trị một hệ số kèm đơn vị; lọc nhiễu là Bật/Tắt; thiếu thì "_"
+export function formatFuzzyTuningValue(key: keyof FuzzyTuning, value: number | boolean | undefined): string {
+  if (value === undefined) return '_'
+  if (typeof value === 'boolean') return value ? t('Bật') : t('Tắt')
+  return `${formatStoredNumber(value)}${getFuzzyTuningLabel(key).unit}`
+}
+
 // Tên và đơn vị tham số phát hiện theo Zone (EXPERT-FR-008), theo mô tả DetectionTuning trong api-spec
 const DETECTION_TUNING_LABELS: Record<keyof DetectionTuning, { label: string; unit: string }> = {
   noise_margin_db: { label: 'Ồn vượt mức nền', unit: ' dB' },
@@ -287,6 +298,11 @@ export const ALERT_TYPES = Object.keys(ALERT_TYPE_LABELS) as AlertType[]
 
 export function getAlertTypeLabel(type: AlertType): string {
   return t(ALERT_TYPE_LABELS[type])
+}
+
+// Nhãn loại cảnh báo khi loại đến từ dữ liệu tổng hợp (khoá chuỗi của báo cáo): loại backend mới chưa có nhãn thì "Loại khác"
+export function getAlertTypeLabelOrOther(type: string): string {
+  return type in ALERT_TYPE_LABELS ? t(ALERT_TYPE_LABELS[type as AlertType]) : t('Loại khác')
 }
 
 // Trạng thái cảnh báo (Report 3 §6.1)

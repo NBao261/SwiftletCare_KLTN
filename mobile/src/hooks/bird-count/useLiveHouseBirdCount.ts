@@ -9,7 +9,7 @@ export function useLiveHouseBirdCount(houseId: string | null) {
   const queryClient = useQueryClient()
 
   const query = useQuery({
-    // Cùng key với useTodayBirdCounts nên dùng chung cache
+    // Số chim hôm nay của nhà; socket BIRD_COUNT_UPDATE ghi thẳng vào cache theo key này
     queryKey: ['bird-count', 'current', houseId],
     queryFn: () => analyticsApi.getBirdCountCurrent(houseId as string).then(response => response.data),
     enabled: Boolean(houseId),

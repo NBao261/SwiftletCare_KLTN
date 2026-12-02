@@ -57,12 +57,14 @@ export function SettingsSection({
 
   return (
     <View style={[styles.card, { backgroundColor: palette.surface }]}>
+      {/* Đang sửa thì đầu mục không thu mục lại: chạm ra ngoài để đóng bàn phím từng trúng đầu mục, tắt chế độ sửa và mất nút
+          "Cập nhật". Thoát sửa bằng "Huỷ" */}
       <Pressable
         style={styles.header}
         onPress={onToggle}
-        disabled={!onToggle}
-        accessibilityRole={onToggle ? 'button' : 'header'}
-        accessibilityState={onToggle ? { expanded: isExpanded } : undefined}
+        disabled={!onToggle || isEditing}
+        accessibilityRole={onToggle && !isEditing ? 'button' : 'header'}
+        accessibilityState={onToggle && !isEditing ? { expanded: isExpanded } : undefined}
         accessibilityLabel={[title, pendingText, subtitle].filter(Boolean).join(', ')}
       >
         <View style={[styles.iconTile, { backgroundColor: palette.primary }]}>

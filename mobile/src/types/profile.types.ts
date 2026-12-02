@@ -1,14 +1,9 @@
+import type { SpeakerWindow } from '@/types/device.types'
 import type { DetectionTuning, FuzzyTuning, HouseStage, Thresholds } from '@/types/farm.types'
 
 // Hồ sơ cấu hình của farm (EXPERT-FR-014, 015; Report 3 §6.23) — khớp ConfigProfile, ConfigProfileInput trong api-spec
 
 export type ConfigProfileStatus = 'DRAFT' | 'APPROVED' | 'ARCHIVED'
-
-// Khung phát loa theo giờ tròn 'HH:00' (end tối đa '24:00', sau start)
-export interface SpeakerWindow {
-  start: string
-  end: string
-}
 
 export interface SpeakerSchedule {
   enabled: boolean

@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { ReportTab } from '@/components/analytics/ReportTab'
+import { ReportsPageContent } from '@/components/analytics/ReportsPageContent'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -18,7 +18,7 @@ const SKELETON_HEIGHT = 240
 
 /** Báo cáo sức khỏe của một nhà — trang con riêng có nút ‹ (user, 01/12/2026), không còn là tab trong màn Phân tích. Mở từ nút "Báo
  * cáo" ở Phân tích, thẻ báo cáo mới (nhiều báo cáo) ở Trang chủ, trang Tài khoản; một báo cáo cụ thể (thông báo, việc chờ) mở thẳng trang
- * chi tiết report-detail. Nội dung: ReportTab (Tạo báo cáo, nhật ký đã xuất, Chưa kết luận) */
+ * chi tiết report-detail. Nội dung: ReportsPageContent (Tạo báo cáo, nhật ký đã xuất, Chưa kết luận) */
 export default function ReportsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -53,7 +53,7 @@ export default function ReportsScreen() {
         </View>
       )
     }
-    return <ReportTab scope={scope} />
+    return <ReportsPageContent scope={scope} />
   }
 
   return (

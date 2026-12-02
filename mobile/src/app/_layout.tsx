@@ -18,7 +18,7 @@ import { startRealtimeIfReady } from '@/services/session/localSession'
 import { useAccountLanguage } from '@/hooks/i18n/useAccountLanguage'
 
 SplashScreen.preventAutoHideAsync()
-// Cả app chỉ dùng chiều dọc; riêng trình phát camera mở khoá xoay khi đang phóng to (components/home/LiveCameraPlayer.tsx)
+// Cả app chỉ dùng chiều dọc; riêng camera toàn màn ở màn nhà xoay ngang (components/farm/CameraFullscreenModal.tsx)
 ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(() => undefined)
 connectQueryToDeviceState()
 

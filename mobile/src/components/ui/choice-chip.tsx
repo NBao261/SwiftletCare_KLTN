@@ -9,7 +9,7 @@ import { truncateText } from '@/utils/name.utils'
 const CHIP_MIN_HEIGHT = 36
 const HIT_SLOP = (44 - CHIP_MIN_HEIGHT) / 2
 // Chữ trên chip tối đa ~30 ký tự rồi "…" (tên khu vực, nhà dài tới 50 ký tự): chip không phình đẩy chip khác ra khỏi hàng.
-// Dùng chung cho mọi hàng chip chọn khu vực (ZoneTabs, ZoneSettingsTabs, AlertFilterChips); trình đọc màn hình vẫn đọc đủ tên
+// Dùng chung cho mọi hàng chip chọn khu vực (ZoneSettingsTabs, AlertFilterChips, HouseZoneFilterBar); trình đọc màn hình vẫn đọc đủ tên
 export const CHIP_LABEL_MAX_LENGTH = 30
 
 interface ChoiceChipProps {

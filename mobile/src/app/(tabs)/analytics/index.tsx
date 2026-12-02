@@ -1,49 +1,32 @@
 import { useRef, useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller'
-import { router } from 'expo-router'
-import { FileTextIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { AnalyticsFilterBar } from '@/components/analytics/AnalyticsFilterBar'
-import { AnalyticsRangeChips } from '@/components/analytics/AnalyticsRangeChips'
+import { AnalyticsScopeSheet } from '@/components/analytics/AnalyticsScopeSheet'
+import { AnalyticsSectionContent } from '@/components/analytics/AnalyticsSectionContent'
 import { AnalyticsTabs } from '@/components/analytics/AnalyticsTabs'
-import { VerdictStatsTab } from '@/components/analytics/VerdictStatsTab'
-import { BirdTab } from '@/components/analytics/BirdTab'
-import { ControlTab } from '@/components/analytics/ControlTab'
-import { EnvironmentTab } from '@/components/analytics/EnvironmentTab'
-import { HarvestTab } from '@/components/analytics/HarvestTab'
-import { KpiGrid } from '@/components/analytics/KpiGrid'
-import { KPI_TILE_HEIGHT } from '@/components/analytics/KpiTile'
-
-import { FarmHousePickerSheet } from '@/components/common/FarmHousePickerSheet'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
-import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Radius, Spacing } from '@/constants/theme'
-import { useAnalyticsKpis } from '@/hooks/analytics/useAnalyticsKpis'
 import { useAnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
-import { useAuthStore } from '@/stores/authStore'
-import type { AnalyticsTab } from '@/stores/farmPrefsStore'
 import { getVietnamDate } from '@/utils/date.utils'
-import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
-import { RETURN_TO_ANALYTICS } from '@/utils/navigation.utils'
 
 // Qua ngày mới thì số đàn chim theo ngày tải lại
 const CLOCK_INTERVAL_MS = 60 * 1000
-const SKELETON_TILE_COUNT = 4
+const SKELETON_BLOCKS = [44, 36, 280]
 
-/** Phân tích – một màn, bộ lọc chung (nhà, tầng, khoảng), 4 ô tổng quan, 4 tab nội bộ: Đàn chim · Môi trường ·
- * Điều khiển · Sản lượng (chuyên gia thêm Kiểm chứng); Báo cáo mở bằng nút ở góc phải thanh trên
- * (ANALYTICS-FR-001…011, EXPERT-FR-005/006, đặc tả "Menu Phân tích") */
+/** Phân tích – một màn như trang Phân tích của web: thanh trên là phạm vi Farm › Nhà › Zone (chạm mở sheet chọn), ba nhóm
+ * Môi trường · Vận hành thiết bị · So sánh nhà, mỗi nhóm một hàng chip mục con và mỗi lần chỉ hiện một mục
+ * (ANALYTICS-FR-001…015, EXPERT-FR-005/006, đặc tả "Menu Phân tích") */
 export default function AnalyticsScreen() {
   const palette = usePalette()
   // Mở từ lối tắt (Trang chủ, màn nhà, Tài khoản…) thì có nút ‹ quay về
@@ -54,23 +37,18 @@ export default function AnalyticsScreen() {
   const now = useNow(CLOCK_INTERVAL_MS)
   const today = getVietnamDate(now)
   const scope = useAnalyticsScope()
-  const kpis = useAnalyticsKpis(scope, today)
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null)
-  // Vị trí hàng tab trong vùng cuộn: chạm ô KPI thì cuộn tới đó
-  const tabsY = useRef(0)
-  const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
-  // Farm có nhà đang liệt kê trong sheet chọn nhà: chip farm ở đầu sheet, chạm chip đổi danh sách nhà ngay trong sheet
+  const [isScopeSheetOpen, setScopeSheetOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
   const house = scope.house
-  const canViewReports = canPerform(
-    useAuthStore(state => state.user),
-    'viewHealthReports',
-  )
-
-  const openTab = (tab: AnalyticsTab) => {
-    scope.selectTab(tab)
-    scrollRef.current?.scrollTo({ y: tabsY.current, animated: true })
-  }
+  // So sánh nhà so mọi nhà của một farm: thanh trên chỉ là tên farm, chọn được farm, không chọn nhà và Zone (như web)
+  const isFarmOnly = scope.tab === 'houses'
+  // Dòng nhỏ trên tên nhà: farm (thuộc từ 2 farm) và Zone đang xem
+  const caption = isFarmOnly
+    ? t('So sánh mọi nhà của trang trại')
+    : [scope.hasMultipleFarms ? scope.farm?.name : undefined, scope.focusZone?.name].filter(Boolean).join(' · ')
+  const headerTitle = isFarmOnly ? (scope.farm?.name ?? t('Phân tích')) : (house?.name ?? t('Phân tích'))
+  const canOpenScope = isFarmOnly ? scope.hasMultipleFarms : Boolean(house)
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -81,22 +59,12 @@ export default function AnalyticsScreen() {
     }
   }
 
-  const renderTabContent = () => {
-    if (scope.tab === 'verdicts') return <VerdictStatsTab scope={scope} />
-    if (scope.tab === 'birds') return <BirdTab scope={scope} today={today} />
-
-    if (scope.zones.length === 0) return <EmptyState message={t('Nhà chưa có khu vực')} />
-    if (scope.tab === 'env') return <EnvironmentTab scope={scope} />
-    if (scope.tab === 'control') return <ControlTab scope={scope} />
-    return <HarvestTab scope={scope} today={today} />
-  }
-
   const renderBody = () => {
     if (scope.isLoading) {
       return (
         <View style={styles.content}>
-          {Array.from({ length: SKELETON_TILE_COUNT }, (_, index) => (
-            <Skeleton key={index} width="100%" height={KPI_TILE_HEIGHT} radius={Radius.md} delayMs={index * 75} />
+          {SKELETON_BLOCKS.map((height, index) => (
+            <Skeleton key={index} width="100%" height={height} radius={index < 2 ? Radius.full : Radius.lg} delayMs={index * 75} />
           ))}
         </View>
       )
@@ -119,7 +87,8 @@ export default function AnalyticsScreen() {
         </View>
       )
     }
-    if (!house) {
+    // So sánh nhà vẫn mở được với farm chưa có nhà (thẻ so sánh tự báo "chưa có nhà yến") để còn đổi farm hoặc nhóm khác
+    if (!house && !isFarmOnly) {
       return (
         <View style={styles.content}>
           <EmptyState message={t('Farm chưa có nhà yến')} />
@@ -128,14 +97,14 @@ export default function AnalyticsScreen() {
     }
 
     return (
-      // Ô kết luận của báo cáo (tab Báo cáo): ô đang nhập tự cuộn lên trên bàn phím
+      // Ô kết luận của báo cáo: ô đang nhập tự cuộn lên trên bàn phím
       <KeyboardAwareScrollView
         ref={scrollRef}
         bottomOffset={Spacing.xl}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        // Hàng tab nội bộ (phần tử thứ 3) dính đầu màn khi cuộn
-        stickyHeaderIndices={[2]}
+        // Hàng nhóm + chip mục con dính đầu màn khi cuộn
+        stickyHeaderIndices={[0]}
         contentContainerStyle={{ paddingBottom: TAB_BAR_OVERLAP + Spacing.lg }}
         refreshControl={
           <RefreshControl
@@ -146,86 +115,50 @@ export default function AnalyticsScreen() {
           />
         }
       >
-        {/* Luôn giữ phần tử này (kể cả nhà một tầng) để hàng tab vẫn là phần tử thứ 3 dính đầu màn */}
-        <View style={scope.zones.length > 1 ? styles.section : undefined}>
-          <AnalyticsFilterBar scope={scope} />
-        </View>
+        <AnalyticsTabs scope={scope} />
         <View style={styles.section}>
-          <KpiGrid
-            kpis={kpis}
-            isAllZones={scope.selectedZoneId === null}
-            onSelectTab={openTab}
-            // Tab Cảnh báo lọc sẵn nhà đang xem
-            onOpenAlerts={() =>
-              router.navigate({
-                pathname: '/(tabs)/alerts',
-                params: { houseId: house?._id ?? '', returnTo: RETURN_TO_ANALYTICS },
-              })
-            }
+          <AnalyticsSectionContent
+            scope={scope}
+            today={today}
+            onOpenHouse={houseId => {
+              scope.selectHouse(houseId)
+              scope.selectTab('env')
+              scrollRef.current?.scrollTo({ y: 0, animated: true })
+            }}
           />
         </View>
-        <View
-          onLayout={event => {
-            tabsY.current = event.nativeEvent.layout.y
-          }}
-        >
-          <AnalyticsTabs selected={scope.tab} onSelect={scope.selectTab} />
-          <View style={[styles.rangeRow, { backgroundColor: palette.background }]}>
-            <AnalyticsRangeChips scope={scope} />
-          </View>
-        </View>
-        <View style={styles.section}>{renderTabContent()}</View>
       </KeyboardAwareScrollView>
     )
   }
 
-  // Bảng chọn nhà dùng chung với tab Cảnh báo (FarmHousePickerSheet), mở ở farm của nhà đang xem
-  const openHouseSheet = () => setHouseSheetOpen(true)
-
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      {/* Tên nhà ▾, thuộc từ 2 farm thì tên farm thành dòng nhỏ phía trên (không ghép một dòng rồi bị cắt); bên phải là nút Báo cáo */}
+      {/* Tên nhà ▾ là nút phạm vi: dòng nhỏ phía trên là farm và Zone; chạm mở sheet chọn Farm › Nhà › Zone */}
       <AppHeader
         onBack={returnBack}
         leading={
           <HeaderPicker
-            title={house?.name ?? t('Phân tích')}
-            caption={house && scope.hasMultipleFarms ? scope.farm?.name : undefined}
-            onPress={scope.houseChoices.length > 1 ? openHouseSheet : undefined}
+            title={headerTitle}
+            caption={(isFarmOnly || house) && caption ? caption : undefined}
+            onPress={canOpenScope ? () => setScopeSheetOpen(true) : undefined}
             accessibilityLabel={
-              house && scope.houseChoices.length > 1
-                ? t('{house}, bấm để đổi nhà', { house: house.name })
-                : (house?.name ?? t('Phân tích'))
+              isFarmOnly
+                ? scope.hasMultipleFarms
+                  ? t('{farm}, bấm để đổi trang trại', { farm: headerTitle })
+                  : headerTitle
+                : house
+                  ? t('{house}, {caption}, bấm để đổi trang trại, nhà, Zone', { house: house.name, caption })
+                  : t('Phân tích')
             }
           />
         }
-        right={
-          house && canViewReports ? (
-            // Mở trang con Báo cáo sức khỏe của nhà đang xem
-            <Button
-              label={t('Báo cáo')}
-              size="sm"
-              variant="secondary"
-              trailingIcon={FileTextIcon}
-              // Báo cáo là trang con riêng có nút ‹ (user, 01/12/2026), không còn là một tab của Phân tích
-              onPress={() => router.push({ pathname: '/reports', params: { houseId: house._id } })}
-              accessibilityLabel={t('Báo cáo sức khỏe của nhà')}
-            />
-          ) : undefined
-        }
       />
       {renderBody()}
-      {/* Một sheet dùng chung với tab Cảnh báo: chip farm ở đầu (cùng kiểu tab Trang trại), danh sách nhà của farm đó bên dưới */}
-      <FarmHousePickerSheet
-        visible={isHouseSheetOpen}
-        onClose={() => setHouseSheetOpen(false)}
-        farms={scope.farms}
-        houseChoices={scope.houseChoices}
-        selectedFarmId={scope.farm?._id ?? null}
-        selectedHouseId={house?._id ?? null}
-        onSelect={(_farmId, houseId) => {
-          if (houseId) scope.selectHouse(houseId)
-        }}
+      <AnalyticsScopeSheet
+        scope={scope}
+        visible={isScopeSheetOpen}
+        isFarmOnly={isFarmOnly}
+        onClose={() => setScopeSheetOpen(false)}
       />
     </View>
   )
@@ -234,7 +167,5 @@ export default function AnalyticsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: Spacing.lg, gap: Spacing.md },
-  section: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md },
-  // Chip khoảng thời gian dưới hàng tab, cùng lề với hàng tab
-  rangeRow: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
+  section: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
 })

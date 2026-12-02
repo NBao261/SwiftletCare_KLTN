@@ -11,7 +11,8 @@ import { NotFoundError, BadRequestError, ConflictError } from '@/utils/appError.
 import logger from '@/utils/logger.util'
 import type { CurrentUser } from '@/types'
 
-export const MAX_AUDIO_BYTES = 10 * 1024 * 1024
+// Bài gọi yến dài vượt 10MB (50MB ≈ 50 phút ở 128 kbps); nginx cho tới 60m
+export const MAX_AUDIO_BYTES = 50 * 1024 * 1024
 // Trình duyệt/OS báo MIME mp3 khác nhau
 const MP3_MIME = ['audio/mpeg', 'audio/mp3']
 

@@ -33,6 +33,10 @@ export const ENDPOINTS = {
   INVITATION_DECLINE: (token: string) => `/invitations/${token}/decline`,
   // Tổng quan farm (ANALYTICS-FR-015): Farm Owner, Domain Expert
   FARM_OVERVIEW: (farmId: string) => `/farms/${farmId}/overview`,
+  // So sánh các nhà của farm trong kỳ 7–90 ngày (ANALYTICS-FR-016): Farm Owner, Domain Expert
+  FARM_COMPARISON: (farmId: string) => `/farms/${farmId}/comparison`,
+  // Trời hiện tại ở toạ độ farm (Open-Meteo): Farm Owner, Domain Expert, Farm Technician của nhà
+  HOUSE_WEATHER_CURRENT: (houseId: string) => `/farms/houses/${houseId}/weather/current`,
   // Sửa (PUT) hoặc xoá mềm (DELETE) một nhà; Zone dùng ZONE_DETAIL (FARM-FR-002): chỉ Farm Owner
   HOUSE_DETAIL: (houseId: string) => `/farms/houses/${houseId}`,
   HOUSE_ZONES: (houseId: string) => `/farms/houses/${houseId}/zones`,
@@ -75,6 +79,18 @@ export const ENDPOINTS = {
   RELAY_CONTROL: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/relay`,
   RELAY_OVERRIDE: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/relay-override`,
   RELAY_OVERRIDES: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/relay-overrides`,
+  // Loa ru (ENV-FR-013b/c): lịch phát và âm lượng, danh mục bài, chọn bài, đánh dấu đã chép thẻ SD, phát thử, dừng — chỉ Farm Owner
+  // sửa; danh mục đọc được với mọi role có quyền Zone
+  SPEAKER_SCHEDULE: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/speaker-schedule`,
+  AUDIO_TRACKS: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/audio-tracks`,
+  AUDIO_TRACK: (sensorNodeId: string, trackId: string) => `/devices/sensor-nodes/${sensorNodeId}/audio-tracks/${trackId}`,
+  AUDIO_TRACK_SYNC_STATUS: (sensorNodeId: string, trackId: string) =>
+    `/devices/sensor-nodes/${sensorNodeId}/audio-tracks/${trackId}/sync-status`,
+  AUDIO_TRACK_SELECT: (sensorNodeId: string, trackId: string) =>
+    `/devices/sensor-nodes/${sensorNodeId}/audio-tracks/${trackId}/select`,
+  AUDIO_TRACK_PLAY_NOW: (sensorNodeId: string, trackId: string) =>
+    `/devices/sensor-nodes/${sensorNodeId}/audio-tracks/${trackId}/play-now`,
+  AUDIO_STOP: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/audio/stop`,
   CAMERA_STREAM_TOKEN: (cameraId: string) => `/devices/camera-nodes/${cameraId}/stream-token`,
   // Vẽ vòng đếm của camera (VISION-FR-018): Domain Expert, Farm Technician nhà được giao, Farm Owner khi farm chưa có chuyên gia
   CAMERA_COUNTING_RING: (cameraId: string) => `/devices/camera-nodes/${cameraId}/counting-ring`,
@@ -137,6 +153,10 @@ export const ENDPOINTS = {
   AUTONOMY: '/analytics/autonomy',
   FORECAST: '/analytics/forecast',
   ENVIRONMENT_CORRELATION: '/analytics/correlation',
+  // Số đo trung bình của nhiều Zone (tối đa 6, `zoneIds` nối bằng dấu phẩy) trong một khoảng
+  ENV_COMPARE: '/analytics/env/compare',
+  // Điện năng ước tính của bơm và quạt theo tháng, 90 ngày gần nhất (BR-45)
+  ENERGY: '/analytics/energy',
 
   // Thông báo trong ứng dụng (EXPERT-FR-006/007)
   NOTIFICATIONS: '/notifications',
