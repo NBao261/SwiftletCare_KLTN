@@ -36,7 +36,7 @@ export function ReportsSection({ scope }: ReportsSectionProps) {
         onPress={() => setListOpen(current => !current)}
       />
       {/* key theo báo cáo được mở để loại kỳ và báo cáo mở đặt lại khi mở báo cáo khác */}
-      {isListOpen && <ReportTab key={scope.reportId ?? 'reports'} scope={scope} />}
+      {isListOpen && <ReportTab key={scope.reportId ?? 'reports'} farm={scope.farm} house={house} reportId={scope.reportId} />}
     </View>
   )
 }

@@ -21,14 +21,17 @@ describe('sortPinnedFirst', () => {
 })
 
 describe('resolveEntryHouseId', () => {
-  it('farm 1 nhà thì luôn vào nhà đó', () => {
-    expect(resolveEntryHouseId([buildHouse('a')], undefined)).toBe('a')
+  it('nhà xem gần nhất còn thì vào nhà đó', () => {
+    expect(resolveEntryHouseId(houses, 'b')).toBe('b')
   })
 
-  it('nhà xem gần nhất còn thì vào nhà đó, không còn thì ở lại danh sách', () => {
-    expect(resolveEntryHouseId(houses, 'b')).toBe('b')
-    expect(resolveEntryHouseId(houses, 'x')).toBeNull()
-    expect(resolveEntryHouseId(houses, undefined)).toBeNull()
+  it('chưa xem hoặc nhà đã xem không còn thì vào nhà đầu danh sách', () => {
+    expect(resolveEntryHouseId(houses, 'x')).toBe('a')
+    expect(resolveEntryHouseId(houses, undefined)).toBe('a')
+  })
+
+  it('farm chưa có nhà thì null', () => {
+    expect(resolveEntryHouseId([], 'b')).toBeNull()
   })
 })
 

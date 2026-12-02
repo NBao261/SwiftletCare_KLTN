@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { router } from 'expo-router'
 import { BarnIcon } from 'phosphor-react-native'
+import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { CoordinatesMapField } from '@/components/farm/settings/CoordinatesMapField'
 import { LocateRow } from '@/components/farm/settings/LocateRow'
 import { SettingsEditActions } from '@/components/farm/settings/SettingsEditActions'
@@ -59,7 +60,7 @@ export default function FarmCreateScreen() {
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader title={t('Tạo trang trại')} onBack={goBack} />
         <KeyboardAwareScrollView
-            bottomOffset={Spacing.xl}
+            bottomOffset={FORM_KEYBOARD_BOTTOM_OFFSET}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_OVERLAP + Spacing.xxl }]}
@@ -133,6 +134,7 @@ export default function FarmCreateScreen() {
             />
           </SettingsSection>
         </KeyboardAwareScrollView>
+        <FormKeyboardToolbar />
     </View>
   )
 }

@@ -1,6 +1,7 @@
 import time
 
 import numpy as np
+import pytest
 
 from stream_pusher import StreamPusher, mask_url
 
@@ -10,6 +11,19 @@ def test_mask_url_hides_password():
         "Error opening output rtsp://***@host:8554/cam-x"
     assert mask_url("rtsps://u:p@a.b:8322/x and rtsp://c:d@e/f") == "rtsps://***@a.b:8322/x and rtsp://***@e/f"
     assert mask_url("method ANNOUNCE failed: 401 (Unauthorized)") == "method ANNOUNCE failed: 401 (Unauthorized)"
+
+
+@pytest.mark.parametrize("encoder", ["libx264", "h264_nvenc"])
+def test_every_encoder_sends_webrtc_playable_video(encoder):
+    cmd = StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 25, "100k", encoder)._cmd
+    assert cmd[cmd.index("-c:v") + 1] == encoder
+    assert cmd[cmd.index("-profile:v") + 1] == "baseline"
+    assert cmd[cmd.index("-pix_fmt", cmd.index("-an")) + 1] == "yuv420p"
+
+
+def test_unknown_encoder_is_refused_at_start():
+    with pytest.raises(ValueError):
+        StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 25, "100k", "nvenc")
 
 
 def test_pusher_survives_missing_ffmpeg_and_never_blocks_update():

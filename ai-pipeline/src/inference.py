@@ -1,5 +1,7 @@
 ﻿"""YOLO ONNX inference; reads both the YOLO26 (nms=False) and the YOLOv8/11 output layouts."""
+import os
 import time
+from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
@@ -62,6 +64,14 @@ def merge_tiles(dets: List[Detection], max_overlap: float) -> List[Detection]:
     return kept
 
 
+def add_cudnn_to_path(site_packages: Path) -> None:
+    """cuDNN 9 nạp thư viện con theo tên khi chạy; preload_dlls không nạp hết, nên thư mục DLL của wheel phải
+    nằm trong PATH (Windows). Máy không có thư mục này (Linux, DirectML) thì không đổi gì."""
+    folder = site_packages / "nvidia" / "cudnn" / "bin"
+    if folder.is_dir() and str(folder) not in os.environ.get("PATH", ""):
+        os.environ["PATH"] = f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"
+
+
 class InferenceEngine:
     def __init__(self, model_path: str, input_size: int, conf_threshold: float, iou_threshold: float,
                  class_names: Dict[int, str], providers: Optional[Sequence[str]] = None):
@@ -76,8 +86,12 @@ class InferenceEngine:
         wanted = list(providers or ["CPUExecutionProvider"])
         if "CUDAExecutionProvider" in wanted:
             # CUDA/cuDNN cài qua pip không nằm trong PATH: không nạp trước thì ONNX Runtime âm thầm chạy CPU
+            add_cudnn_to_path(Path(ort.__file__).resolve().parents[1])
             ort.preload_dlls()
         self.session = ort.InferenceSession(model_path, sess_opts, providers=wanted)
+        # Mặc định ONNX Runtime tự chuyển sang CPU khi một phép tính lỗi trên GPU (đã gặp trên GTX 1050 Ti):
+        # pipeline vẫn chạy khoảng 9 khung/giây và đếm sót mà không ai biết. Cấm, để lỗi làm dừng tiến trình
+        self.session.disable_fallback()
         self.input_name  = self.session.get_inputs()[0].name
         self.output_name = self.session.get_outputs()[0].name
         used = self.session.get_providers()
@@ -101,7 +115,11 @@ class InferenceEngine:
 
     def infer(self, image: np.ndarray) -> List[Detection]:
         blob, scale, pad_x, pad_y = self.preprocess(image)
-        out = self.session.run([self.output_name], {self.input_name: blob})[0][0]
+        try:
+            out = self.session.run([self.output_name], {self.input_name: blob})[0][0]
+        except Exception as err:                    # ghi vào file log: chạy nền thì không ai thấy stderr
+            logger.error(f"Suy luận lỗi trên {self.session.get_providers()[0]}: {err}")
+            raise
         return decode(out, self.conf_thresh, self.iou_thresh, self.class_names, scale, pad_x, pad_y)
 
     def infer_tiles(self, frame: np.ndarray, tiles: Sequence[Tuple[int, int, int, int]],

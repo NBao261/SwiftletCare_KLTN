@@ -57,9 +57,13 @@ interface BottomTabBarProps extends NavigatorTabBarProps {
   tabs: readonly RoleTab[]
 }
 
-// Màn không hiện thanh tab để nội dung chiếm cả màn — chỉ chi tiết nhà yến và Cài đặt nhà (yêu cầu của Len, chủ phần
+// Màn không hiện thanh tab để nội dung chiếm cả màn — chỉ chi tiết nhà yến, Cài đặt nhà, Thông tin nhà (yêu cầu của Len, chủ phần
 // mobile Farm Owner, 2026-11-03). So cả đường dẫn để màn cùng tên ở tab khác vẫn giữ thanh tab
-const ROUTES_WITHOUT_TAB_BAR = new Set(['(tabs)/farms/[houseId]', '(tabs)/farms/[houseId]/settings'])
+const ROUTES_WITHOUT_TAB_BAR = new Set([
+  '(tabs)/farms/[houseId]',
+  '(tabs)/farms/[houseId]/settings',
+  '(tabs)/farms/[houseId]/info',
+])
 
 // Route "alerts/index" của expo-router ứng với tab name "alerts"
 function findTab(tabs: readonly RoleTab[], routeName: string): RoleTab | undefined {

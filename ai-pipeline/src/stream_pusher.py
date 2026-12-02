@@ -11,6 +11,12 @@ from loguru import logger
 
 RETRY_MAX_SEC = 30
 
+# Cả hai đều baseline, không B-frame: WebRTC bắt buộc. h264_nvenc nén trên GPU NVIDIA, nhường CPU cho việc đếm
+ENCODERS = {
+    "libx264": ["-c:v", "libx264", "-profile:v", "baseline", "-preset", "ultrafast", "-tune", "zerolatency"],
+    "h264_nvenc": ["-c:v", "h264_nvenc", "-profile:v", "baseline", "-preset", "p1", "-tune", "ull", "-bf", "0"],
+}
+
 
 def mask_url(text: str) -> str:
     """URL đẩy video chứa mật khẩu dịch vụ: không bao giờ để nó lọt vào log."""
@@ -18,16 +24,17 @@ def mask_url(text: str) -> str:
 
 
 class StreamPusher(threading.Thread):
-    def __init__(self, url: str, width: int, height: int, fps: int, bitrate: str):
+    def __init__(self, url: str, width: int, height: int, fps: int, bitrate: str, encoder: str = "libx264"):
         super().__init__(daemon=True)
+        if encoder not in ENCODERS:
+            raise ValueError(f"STREAM_ENCODER phải là một trong {', '.join(ENCODERS)}, không phải {encoder!r}")
         self._size, self._fps = (width, height), fps
         self._frame: Optional[np.ndarray] = None
         self._lock = threading.Lock()
         self._cmd = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
-            "-an", "-c:v", "libx264", "-profile:v", "baseline",
-            "-preset", "ultrafast", "-tune", "zerolatency",     # không B-frame: bắt buộc cho WebRTC
+            "-an", *ENCODERS[encoder],
             "-pix_fmt", "yuv420p", "-g", str(fps * 2),
             "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate,
             "-f", "rtsp", "-rtsp_transport", "tcp", url,

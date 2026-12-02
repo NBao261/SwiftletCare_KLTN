@@ -3,6 +3,9 @@ import type { Role, User } from '@/types'
 // Thao tác cần kiểm quyền trên mobile — thêm dần theo bảng ở MOBILE_GUIDE 2.1
 export type PermissionAction =
   | 'setupDevice'
+  | 'editSpeakerSchedule'
+  | 'manageLullabyTracks'
+  | 'viewLullaby'
   | 'controlRelay'
   | 'clearRelayOverride'
   | 'viewOwnerTasks'
@@ -70,6 +73,11 @@ export type PermissionAction =
 const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Thiết lập thiết bị bằng QR (SF-01): chỉ Farm Owner, Domain Expert chỉ xem thiết bị
   setupDevice: ['FARM_OWNER'],
+  // Lịch loa ru, âm lượng (ENV-FR-013b) và bài loa ru — chọn, đánh dấu thẻ SD, phát thử, xoá (ENV-FR-013c): chỉ Farm Owner (api-spec)
+  editSpeakerSchedule: ['FARM_OWNER'],
+  manageLullabyTracks: ['FARM_OWNER'],
+  // Xem lịch và danh mục bài loa ru: Farm Owner và kỹ thuật viên nhà được giao, như trang thiết bị của web
+  viewLullaby: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Điều khiển tay một relay (ENV-FR-016): Farm Owner và kỹ thuật viên nhà được giao, chuyên gia chỉ xem (Report 3 §2.4)
   controlRelay: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Trả relay về tự động (ENV-FR-018): cùng quyền với điều khiển tay

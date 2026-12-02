@@ -290,7 +290,8 @@ def main() -> None:
     pusher = None
     if os.getenv("STREAM_PUSH_URL"):                          # có máy chủ video (MediaMTX): đẩy hình đã vẽ khung
         p = cfg["push"]
-        pusher = StreamPusher(os.environ["STREAM_PUSH_URL"], p["width"], p["height"], p["fps"], p["bitrate"])
+        pusher = StreamPusher(os.environ["STREAM_PUSH_URL"], p["width"], p["height"], p["fps"], p["bitrate"],
+                              os.getenv("STREAM_ENCODER") or "libx264")
         pusher.start()
     logger.info(f"Nguồn: {'camera RTSP' if live else source} | xem http://{cfg['stream']['host']}:{cfg['stream']['port']}/stream"
                 f" | đẩy lên máy chủ video: {'có' if pusher else 'không'}")
