@@ -79,7 +79,8 @@ export default function MaintenanceScreen() {
   const houses = useOrderedHouses(farm?._id ?? '').houses
   // Nhà đang lọc; null là tất cả nhà của trang trại (như web)
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
-  const house = houses.find(item => item._id === pickedHouseId) ?? null
+  // Trang trại chỉ có một nhà thì "tất cả nhà" chính là nhà đó: chọn luôn để nút + tạo kế hoạch hiện ngay
+  const house = houses.find(item => item._id === pickedHouseId) ?? (houses.length === 1 ? houses[0] : null)
   const [tab, setTab] = useState<MaintenanceTab>('due')
   const [sheet, setSheet] = useState<OpenSheet | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
@@ -250,6 +251,12 @@ export default function MaintenanceScreen() {
             onSelect={setTab}
             accessibilityLabel={t('Lọc kế hoạch bảo trì')}
           />
+          {/* Như web: tạo kế hoạch cần một nhà, đang xem tất cả nhà thì nhắc chọn nhà (nút + ở tiêu đề hiện khi đã chọn) */}
+          {canManage && !house && (
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Chọn một nhà ở hàng lọc để tạo kế hoạch')}
+            </Text>
+          )}
           <View style={[styles.list, { borderTopColor: palette.divider }]}>{renderList()}</View>
         </Card>
         {tab !== 'due' && plansQuery.hasNextPage && (

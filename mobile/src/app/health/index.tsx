@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
-import { HealthReportsPanel, isHealthTab } from '@/components/health/HealthReportsPanel'
+import { HealthReportsPanel, isHealthTab, type HealthTab } from '@/components/health/HealthReportsPanel'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -34,6 +34,8 @@ export default function HealthAndReportsScreen() {
   const [isRefreshing, setRefreshing] = useState(false)
   // "Tất cả nhà" ở hàng lọc: xem mọi nhà của trang trại, như web; chỉ trên màn này, không đổi nhà nhớ chung với tab Trang trại
   const [isAllHouses, setAllHouses] = useState(false)
+  // Tab đang xem giữ ở màn: đổi nhà hoặc chọn "Tất cả nhà" dựng lại panel nhưng vẫn ở đúng tab (mở sẵn theo tham số tab)
+  const [tab, setTab] = useState<HealthTab | undefined>(isHealthTab(params.tab) ? params.tab : undefined)
   const farm = scope.farm
   const house = isAllHouses ? null : scope.house
 
@@ -80,7 +82,8 @@ export default function HealthAndReportsScreen() {
             key={house?._id ?? 'all-houses'}
             house={house}
             farm={farm}
-            initialTab={isHealthTab(params.tab) ? params.tab : undefined}
+            initialTab={tab}
+            onTabChange={setTab}
           />
         ) : (
           <EmptyState

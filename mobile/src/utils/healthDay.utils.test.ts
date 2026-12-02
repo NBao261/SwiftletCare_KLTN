@@ -13,7 +13,6 @@ import {
   getPendingRatingRange,
   groupPendingDaysByHouse,
   shiftDate,
-  summarizePendingTasks,
 } from '@/utils/healthDay.utils'
 
 // Ngày tối thiểu cho test; mặc định còn chờ chấm nhưng vẫn có đủ trạng thái (BR-31, Report 3 4.2.14)
@@ -39,27 +38,6 @@ function buildDay(houseId: string, date: string, overrides: Partial<HouseHealthD
 function reason(code: HealthReason['code'], values: Record<string, unknown> = {}, extra: Partial<HealthReason> = {}): HealthReason {
   return { code, source: null, level: null, values, ...extra }
 }
-
-describe('summarizePendingTasks', () => {
-  it('tổng là số việc, không phải số loại việc', () => {
-    const summary = summarizePendingTasks([buildDay('house-a', '2026-10-29'), buildDay('house-b', '2026-10-29')], 1)
-    expect(summary.total).toBe(3)
-    expect(summary.summary).toBe('2 nhà chờ đánh giá ngày · 1 cảnh báo chờ phán quyết')
-  })
-
-  it('đếm nhà một lần dù nhà có nhiều ngày chờ', () => {
-    const summary = summarizePendingTasks([buildDay('house-a', '2026-10-28'), buildDay('house-a', '2026-10-29')], 0)
-    expect(summary).toEqual({ total: 2, summary: '1 nhà chờ đánh giá ngày' })
-  })
-
-  it('chỉ có cảnh báo chờ phán quyết', () => {
-    expect(summarizePendingTasks([], 2)).toEqual({ total: 2, summary: '2 cảnh báo chờ phán quyết' })
-  })
-
-  it('không có việc thì tổng 0 và câu rỗng', () => {
-    expect(summarizePendingTasks([], 0)).toEqual({ total: 0, summary: '' })
-  })
-})
 
 describe('formatHealthReason', () => {
   it('lý do một chỉ số lệch kèm mức viết thường', () => {

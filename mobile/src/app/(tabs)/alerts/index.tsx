@@ -9,8 +9,7 @@ import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
 import { SeveritySummary } from '@/components/alert/SeveritySummary'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BellButton } from '@/components/common/BellButton'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
+import { ScopeFilterBar } from '@/components/common/ScopeFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { Button } from '@/components/ui/button'
@@ -33,6 +32,7 @@ import { useNow } from '@/hooks/time/useNow'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import type { Alert } from '@/types'
+import { ALERT_STATUS_TABS, type AlertStatusTab } from '@/utils/alertList.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -40,11 +40,22 @@ import { t } from '@/utils/i18n.utils'
 const CLOCK_INTERVAL_MS = 30 * 1000
 const SKELETON_ROW_COUNT = 5
 const ROW_GAP = Spacing.sm
-// Giá trị "Tất cả" trong bảng chọn farm, nhà
+// Giá trị "Tất cả" trong bảng chọn farm, nhà, khu vực
 const ALL = '__all__'
 
-/** Cảnh báo – một danh sách, một lớp chi tiết (ALERT-FR-007…009, 013…015, EXPERT-FR-003; đặc tả "Trang Cảnh báo"):
- * dải tóm tắt theo mức là bộ lọc nhanh, đang hiệu lực / đã đóng, lọc tầng, loại, phán quyết, vuốt để xác nhận */
+// Tên tab trạng thái, cùng web
+const STATUS_TAB_LABELS: Record<AlertStatusTab, string> = {
+  open: 'Đang mở',
+  ACTIVE: 'Chờ xác nhận',
+  ACKNOWLEDGED: 'Đã xác nhận',
+  RESOLVED: 'Đã xử lý',
+  DISMISSED: 'Bác bỏ',
+  all: 'Tất cả',
+}
+
+/** Cảnh báo – một danh sách, một lớp chi tiết (ALERT-FR-007…009, 013…015, EXPERT-FR-003), như trang Cảnh báo của web: hàng lọc
+ * Trang trại · Nhà · Khu vực, dải tóm tắt theo mức là bộ lọc nhanh (màu giữ của mobile), tab trạng thái Đang mở · Chờ xác nhận (số) ·
+ * Đã xác nhận · Đã xử lý · Bác bỏ · Tất cả, lọc loại, phán quyết; vuốt để xác nhận */
 export default function AlertsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -54,7 +65,7 @@ export default function AlertsScreen() {
   const toast = useToastMessage()
   const scope = useAlertsScope()
   const { locate } = useAlertLocations()
-  const isResolved = scope.segment === 'resolved'
+  const isOpenTab = scope.statusTab === 'open'
   // Tab vẫn sống khi chuyển tab khác: chỉ tải lại định kỳ khi đang hiện
   const isFocused = useIsFocused()
   // Mở từ lối tắt (Trang chủ, màn nhà, Phân tích…) thì có nút ‹ quay về
@@ -63,8 +74,6 @@ export default function AlertsScreen() {
   const newAlertIds = useNewAlertIds()
   const [acknowledgeTarget, setAcknowledgeTarget] = useState<Alert | null>(null)
   const [sheetKey, setSheetKey] = useState(0)
-  const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
-  const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
   const canEditSettings = canPerform(user, 'editNotificationSettings')
@@ -75,16 +84,13 @@ export default function AlertsScreen() {
 
   // Cảnh báo mới / xác nhận / phán quyết chỉ đánh dấu danh sách cũ (invalidateAlertQueries): tab đang hiện thì tải lại ngay
   useRefetchInvalidatedAlertLists(isFocused)
-  const hasFilter = Boolean(scope.zoneId || scope.type || scope.verdict || scope.severity)
-  // Phạm vi trên header: nhà › farm › tất cả. Đang xem mọi farm thì hàng cảnh báo ghi thêm tên farm
-  const scopeTitle = scope.house?.name ?? (scope.farmId === null ? t('Tất cả trang trại') : t('Tất cả nhà'))
+  const hasFilter = Boolean(scope.type || scope.verdict || scope.severity)
+  // Đang xem mọi farm thì hàng cảnh báo ghi thêm tên farm
   const isAllFarms = scope.farmId === null
   const getLocationText = (alert: Alert) => {
     const location = locate(alert)
     return isAllFarms && location.farmName ? `${location.farmName} › ${location.text}` : location.text
   }
-  // Header: đang ở một farm thì mở bảng nhà (có "Đổi trang trại"); đang ở mọi farm thì mở bảng farm
-  const openScopePicker = () => (isAllFarms ? setFarmSheetOpen(true) : setHouseSheetOpen(true))
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -137,20 +143,59 @@ export default function AlertsScreen() {
         />
       )
     }
-    if (isResolved) return <EmptyState message={t('Chưa có cảnh báo nào đã đóng')} />
+    if (!isOpenTab) return <EmptyState message={t('Không có cảnh báo nào ở trạng thái này')} />
     return (
       <View style={[styles.allClear, { backgroundColor: palette.surface }]}>
         <CheckCircleIcon size={32} color={palette.houseHealthy} weight="fill" />
         <Text variant="body" weight="semiBold" center>
           {t('Mọi thứ đang ổn. Không có cảnh báo nào.')}
         </Text>
-        <Button label={t('Xem đã đóng')} variant="link" onPress={() => scope.selectSegment('resolved')} />
+        <Button label={t('Xem đã xử lý')} variant="link" onPress={() => scope.selectStatusTab('RESOLVED')} />
       </View>
     )
   }
 
+  const pendingTotal = list.pendingTotal
   const header = (
     <View style={styles.header}>
+      {/* Phạm vi như bộ lọc Trang trại · Nhà · Zone của web; khu vực chọn được khi đang xem một nhà */}
+      <ScopeFilterBar
+        fields={[
+          {
+            key: 'farm',
+            label: t('Trang trại'),
+            value: scope.farm?.name ?? t('Tất cả trang trại'),
+            sheetTitle: t('Chọn trang trại'),
+            options: [
+              ...(scope.hasMultipleFarms ? [{ id: ALL, label: t('Tất cả trang trại') }] : []),
+              ...scope.farms.map(farm => ({ id: farm._id, label: farm.name })),
+            ],
+            selectedId: scope.farmId ?? ALL,
+            onSelect: id => scope.selectFarm(id === ALL ? null : id),
+            disabled: !scope.hasMultipleFarms,
+          },
+          {
+            key: 'house',
+            label: t('Nhà'),
+            value: scope.house?.name ?? t('Tất cả nhà'),
+            sheetTitle: t('Chọn nhà yến'),
+            options: [{ id: ALL, label: t('Tất cả nhà') }, ...scope.houses.map(house => ({ id: house._id, label: house.name }))],
+            selectedId: scope.house?._id ?? ALL,
+            onSelect: id => scope.selectHouse(id === ALL ? null : id),
+            disabled: scope.farmId === null || scope.houses.length === 0,
+          },
+          {
+            key: 'zone',
+            label: t('Khu vực'),
+            value: scope.zones.find(zone => zone._id === scope.zoneId)?.name ?? t('Tất cả'),
+            sheetTitle: t('Chọn khu vực'),
+            options: [{ id: ALL, label: t('Tất cả khu vực') }, ...scope.zones.map(zone => ({ id: zone._id, label: zone.name }))],
+            selectedId: scope.zoneId ?? ALL,
+            onSelect: id => scope.selectZone(id === ALL ? null : id),
+            disabled: !scope.house || scope.zones.length === 0,
+          },
+        ]}
+      />
       <SeveritySummary
         counts={list.counts}
         selected={scope.severity}
@@ -158,14 +203,18 @@ export default function AlertsScreen() {
         // Không tải được số thì dải vẫn hiện "_" và vẫn lọc được, không quay khung xương mãi
         isLoading={list.isListLoading || (list.counts === null && !list.isCountsError && !scope.isFarmsError)}
       />
+      {/* Tab trạng thái như web; số chờ xác nhận ghi ngay trên tab */}
       <ChoiceChips
         isFullBleed
-        options={[
-          { id: 'active', label: t('Đang hiệu lực ({count})', { count: list.activeTotal ?? '_' }) },
-          { id: 'resolved', label: t('Đã đóng') },
-        ]}
-        selectedId={scope.segment}
-        onSelect={scope.selectSegment}
+        options={ALERT_STATUS_TABS.map(id => ({
+          id,
+          label:
+            id === 'ACTIVE' && pendingTotal !== null && pendingTotal > 0
+              ? `${t(STATUS_TAB_LABELS[id])} (${pendingTotal})`
+              : t(STATUS_TAB_LABELS[id]),
+        }))}
+        selectedId={scope.statusTab}
+        onSelect={scope.selectStatusTab}
         accessibilityLabel={t('Trạng thái cảnh báo')}
       />
       <AlertFilterChips scope={scope} />
@@ -176,14 +225,8 @@ export default function AlertsScreen() {
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
         <AppHeader
+          title={t('Cảnh báo')}
           onBack={returnBack}
-          leading={
-            <HeaderPicker
-              title={scopeTitle}
-              onPress={openScopePicker}
-              accessibilityLabel={t('{scope}, bấm để đổi phạm vi', { scope: scopeTitle })}
-            />
-          }
           // Chuông như tab Trang trại, rồi nút cài đặt thông báo
           right={
             <View style={styles.headerActions}>
@@ -242,51 +285,6 @@ export default function AlertsScreen() {
           }
         />
 
-        <OptionSheet
-          visible={isHouseSheetOpen}
-          title={t('Chọn nhà yến')}
-          options={[
-            { id: ALL, label: t('Tất cả nhà'), caption: scope.farm?.name },
-            ...scope.houses.map(house => ({ id: house._id, label: house.name })),
-          ]}
-          selectedId={scope.house?._id ?? ALL}
-          onSelect={id => {
-            setHouseSheetOpen(false)
-            scope.selectHouse(id === ALL ? null : id)
-          }}
-          onClose={() => setHouseSheetOpen(false)}
-          footerAction={
-            scope.hasMultipleFarms
-              ? {
-                  label: t('Đổi trang trại'),
-                  onPress: () => {
-                    setHouseSheetOpen(false)
-                    setFarmSheetOpen(true)
-                  },
-                }
-              : undefined
-          }
-        />
-        <OptionSheet
-          visible={isFarmSheetOpen}
-          title={t('Chọn trang trại')}
-          options={[
-            { id: ALL, label: t('Tất cả trang trại'), caption: t('{count} trang trại', { count: scope.farms.length }) },
-            ...scope.farms.map(farm => ({ id: farm._id, label: farm.name, caption: farm.address || undefined })),
-          ]}
-          selectedId={scope.farmId ?? ALL}
-          onSelect={id => {
-            setFarmSheetOpen(false)
-            if (id === ALL) {
-              scope.selectFarm(null)
-              return
-            }
-            // Chọn một farm thì mở tiếp bảng nhà của farm đó; đóng bảng là xem mọi nhà của farm
-            scope.selectFarm(id)
-            setHouseSheetOpen(true)
-          }}
-          onClose={() => setFarmSheetOpen(false)}
-        />
         <AcknowledgeSheet
           key={sheetKey}
           alert={acknowledgeTarget}

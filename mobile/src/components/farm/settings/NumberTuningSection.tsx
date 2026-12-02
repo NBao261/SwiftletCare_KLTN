@@ -31,6 +31,8 @@ import { t } from '@/utils/i18n.utils'
 // Công tắc bật/tắt đi kèm các hệ số (bộ lọc đầu vào của bộ điều khiển fuzzy)
 export interface TuningToggle {
   label: string
+  // Câu ngắn dưới tên, ví dụ "Làm mượt số đo để rơ-le ít bật tắt vì nhiễu"
+  caption?: string
   value: boolean | undefined
 }
 
@@ -50,6 +52,8 @@ export interface NumberTuningSectionProps<K extends string> {
   validate?: (draft: NumberDraft<K>) => DraftErrors<K>
   values: Partial<Record<K, number>> | undefined
   getLabel: (key: K) => { label: string; unit: string }
+  // Giá trị gốc của từng tham số: hiện "Mặc định: …" dưới tên để so sánh, như web
+  defaults?: Partial<Record<K, number>>
   toggle?: TuningToggle
   canEdit: boolean
   editor: SectionEditor
@@ -69,27 +73,47 @@ function getColumns(): SettingsTableColumn[] {
   ]
 }
 
-// Tên kèm đơn vị: "Cửa sổ điều khiển (giây)"
+// Tên kèm đơn vị: "Chu kỳ điều khiển (giây)"
 function getRowLabel(label: string, unit: string): string {
   return unit.trim() ? `${label} (${unit.trim()})` : label
+}
+
+// Ô tên của một dòng: tên kèm đơn vị, có giá trị gốc thì thêm dòng nhỏ "Mặc định: …" bên dưới
+function NameCell({ defaultValue }: { defaultValue: number | undefined }) {
+  const palette = usePalette()
+  if (defaultValue === undefined) return null
+  return (
+    <Text variant="small" color={palette.textSecondary}>
+      {t('Mặc định: {value}', { value: formatStoredNumber(defaultValue) })}
+    </Text>
+  )
 }
 
 // Dòng tóm tắt căn phải như "Subtotal" trong ảnh mẫu: tên công tắc và Bật / Tắt, hoặc công tắc khi đang sửa
 function ToggleRow({
   label,
+  caption,
   value,
   onChange,
 }: {
   label: string
+  caption?: string
   value: boolean | undefined
   onChange?: (next: boolean) => void
 }) {
   const palette = usePalette()
   return (
     <View style={styles.toggleRow}>
-      <Text variant="body" color={palette.textSecondary} style={styles.flex}>
-        {label}
-      </Text>
+      <View style={styles.flex}>
+        <Text variant="body" color={palette.textSecondary}>
+          {label}
+        </Text>
+        {caption ? (
+          <Text variant="small" color={palette.textSecondary}>
+            {caption}
+          </Text>
+        ) : null}
+      </View>
       {onChange ? (
         <Switch
           value={Boolean(value)}
@@ -109,7 +133,7 @@ function ToggleRow({
 
 // Phần đang sửa: ô nhập cho từng tham số, khoảng hợp lệ ở cột phải, công tắc (nếu có); Lưu chỉ gửi mục này
 function NumberTuningEditor<K extends string>(props: NumberTuningSectionProps<K>) {
-  const { keys, rules, validate, values, getLabel, toggle, editor, save, savedMessage, onSaved } = props
+  const { keys, rules, validate, values, getLabel, defaults, toggle, editor, save, savedMessage, onSaved } = props
   const original: Partial<Record<K, number>> = values ?? {}
   const [draft, setDraft] = useState<NumberDraft<K>>(() => {
     const initial = {} as NumberDraft<K>
@@ -159,7 +183,7 @@ function NumberTuningEditor<K extends string>(props: NumberTuningSectionProps<K>
     return {
       id: key,
       cells: [
-        { text: rowLabel },
+        { text: rowLabel, accessory: <NameCell defaultValue={defaults?.[key]} /> },
         {
           input: {
             value: draft[key],
@@ -178,7 +202,7 @@ function NumberTuningEditor<K extends string>(props: NumberTuningSectionProps<K>
   return (
     <>
       <SettingsTable columns={getColumns()} rows={rows} />
-      {toggle && <ToggleRow label={toggle.label} value={toggleValue} onChange={changeToggle} />}
+      {toggle && <ToggleRow label={toggle.label} caption={toggle.caption} value={toggleValue} onChange={changeToggle} />}
       <SettingsEditActions
         onSave={submit}
         onCancel={editor.cancelEditing}
@@ -205,6 +229,7 @@ export function NumberTuningSection<K extends string>(props: NumberTuningSection
     rules,
     values,
     getLabel,
+    defaults,
     toggle,
     canEdit,
     editor,
@@ -219,7 +244,11 @@ export function NumberTuningSection<K extends string>(props: NumberTuningSection
     const valueText = value === undefined ? '_' : formatStoredNumber(value)
     return {
       id: key,
-      cells: [{ text: rowLabel }, { text: valueText }, { text: formatRuleRange(rules[key]), isMuted: true }],
+      cells: [
+        { text: rowLabel, accessory: <NameCell defaultValue={defaults?.[key]} /> },
+        { text: valueText },
+        { text: formatRuleRange(rules[key]), isMuted: true },
+      ],
       accessibilityLabel: `${rowLabel}: ${valueText}`,
     }
   })
@@ -242,7 +271,7 @@ export function NumberTuningSection<K extends string>(props: NumberTuningSection
       ) : (
         <>
           <SettingsTable columns={getColumns()} rows={viewRows} />
-          {toggle && <ToggleRow label={toggle.label} value={toggle.value} />}
+          {toggle && <ToggleRow label={toggle.label} caption={toggle.caption} value={toggle.value} />}
           {extra}
         </>
       )}

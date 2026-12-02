@@ -6,7 +6,7 @@ import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore, type AlertsPrefs } from '@/stores/farmPrefsStore'
-import { resolveVerdictFilter } from '@/utils/alertList.utils'
+import { parseAlertStatusTab, resolveVerdictFilter, type AlertStatusTab } from '@/utils/alertList.utils'
 import { parseSeverityLevel, type SeverityLevel } from '@/utils/severity.utils'
 import { canPerform } from '@/utils/permission.utils'
 
@@ -92,7 +92,8 @@ export function useAlertsScope() {
     severity,
     type,
     verdict,
-    segment: remembered.segment ?? 'active',
+    // Tab trạng thái như web, mặc định Đang mở
+    statusTab: parseAlertStatusTab(remembered.segment),
     isExpert,
     // Danh sách farm đã tải (mới biết "tất cả" gồm những farm nào); mở bằng ?houseId thì chờ cả danh sách nhà, để lần gọi đầu
     // không lấy nhầm phạm vi đã nhớ khi cache còn lạnh
@@ -115,8 +116,9 @@ export function useAlertsScope() {
     toggleSeverity: (next: SeverityLevel) => remember({ severity: severity === next ? null : next }, ['severity']),
     selectType: (next: AlertsPrefs['type']) => remember({ type: next }),
     selectVerdict: (next: AlertsPrefs['verdict']) => remember({ verdict: next }),
-    selectSegment: (next: AlertsPrefs['segment']) => remember({ segment: next }),
-    clearFilters: () => remember({ zoneId: null, severity: null, type: null, verdict: null }, ['zoneId', 'severity']),
+    selectStatusTab: (next: AlertStatusTab) => remember({ segment: next }),
+    // Bỏ bộ lọc mức, loại, phán quyết như nút Xoá lọc của web; phạm vi trang trại, nhà, khu vực giữ nguyên
+    clearFilters: () => remember({ severity: null, type: null, verdict: null }, ['severity']),
   }
 }
 

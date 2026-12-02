@@ -190,11 +190,11 @@ export function getControlModeLabel(mode: ControlMode): string {
 
 // Tên và đơn vị hệ số bộ điều khiển fuzzy (ENV-FR-021), theo mô tả FuzzyTuning trong api-spec
 const FUZZY_TUNING_LABELS: Record<keyof FuzzyTuning, { label: string; unit: string }> = {
-  fuzzy_humidity_band: { label: 'Dải chuyển tiếp độ ẩm', unit: '%' },
-  fuzzy_temp_band: { label: 'Dải nóng', unit: '°C' },
-  fuzzy_fan_dry_level: { label: 'Mức quạt khi nóng mà khô', unit: '%' },
-  fuzzy_window_sec: { label: 'Cửa sổ điều khiển', unit: ' giây' },
-  fuzzy_input_filter: { label: 'Lọc nhiễu đầu vào', unit: '' },
+  fuzzy_humidity_band: { label: 'Dải biên độ ẩm', unit: '%RH' },
+  fuzzy_temp_band: { label: 'Dải biên nhiệt độ', unit: '°C' },
+  fuzzy_fan_dry_level: { label: 'Mức quạt khử ẩm', unit: '%' },
+  fuzzy_window_sec: { label: 'Chu kỳ điều khiển', unit: ' giây' },
+  fuzzy_input_filter: { label: 'Lọc nhiễu số đo', unit: '' },
 }
 
 export function getFuzzyTuningLabel(key: keyof FuzzyTuning): { label: string; unit: string } {

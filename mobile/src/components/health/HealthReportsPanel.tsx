@@ -39,6 +39,8 @@ interface HealthReportsPanelProps {
   farm: Farm | null
   // Tab mở sẵn (tham số route của màn /health); không có thì Trạng thái ngày
   initialTab?: HealthTab
+  // Báo tab vừa chọn cho màn: màn dựng lại panel khi đổi nhà (key = nhà) và truyền tab này vào initialTab để không mất tab đang xem
+  onTabChange?: (tab: HealthTab) => void
 }
 
 /** Nội dung "Sức khoẻ và báo cáo" của một nhà (MF-06), như trang cùng tên của web, ở màn /health dưới hàng lọc Trang trại · Nhà.
@@ -46,7 +48,7 @@ interface HealthReportsPanelProps {
  * (ANALYTICS-FR-012, BR-31), bộ lọc ngày nằm trong thẻ danh sách; báo cáo — mọi báo cáo ngày / tuần / tháng (EXPERT-FR-005/006);
  * ngày lệch — ngày người đánh giá khác hệ thống và độ khớp (EXPERT-FR-022, ANALYTICS-FR-014), cho chủ trại dù farm có chuyên gia
  * hay không, và chuyên gia */
-export function HealthReportsPanel({ house, farm, initialTab }: HealthReportsPanelProps) {
+export function HealthReportsPanel({ house, farm, initialTab, onTabChange }: HealthReportsPanelProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const [pickedTab, setPickedTab] = useState<HealthTab | null>(null)
@@ -162,7 +164,10 @@ export function HealthReportsPanel({ house, farm, initialTab }: HealthReportsPan
       <SegmentedTabs
         options={tabs}
         selectedId={tab}
-        onSelect={setPickedTab}
+        onSelect={nextTab => {
+          setPickedTab(nextTab)
+          onTabChange?.(nextTab)
+        }}
         accessibilityLabel={t('Chọn mục sức khoẻ và báo cáo')}
       />
       {renderTab()}

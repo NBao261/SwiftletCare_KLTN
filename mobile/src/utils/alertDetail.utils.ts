@@ -1,4 +1,4 @@
-import type { Alert, AlertType, RelayName } from '@/types'
+import type { Alert, AlertType, EvidenceTelemetrySample, RelayName, Thresholds } from '@/types'
 import { readThresholdBreaches } from '@/utils/alert.utils'
 import { getMetricLabel, getMetricUnit, getRelayLabel } from '@/utils/label.utils'
 import { formatDecimal } from '@/utils/number.utils'
@@ -221,4 +221,69 @@ export function buildAlertTimeline(
 
   // sort ổn định: hai mục cùng thời điểm giữ thứ tự thêm (kết luận trước "đóng vì bị bác bỏ", xác nhận trước "đóng")
   return entries.sort((first, second) => Date.parse(first.at) - Date.parse(second.at))
+}
+
+// Chỉ số có trong mẫu bằng chứng (api-spec AlertEvidence.telemetry — không có ánh sáng), theo thứ tự hiện
+export type EvidenceMetric = Exclude<SensorMetric, 'light'>
+export const EVIDENCE_METRICS: readonly EvidenceMetric[] = ['temperature', 'humidity', 'nh3', 'co2', 'sound']
+
+// Trường của mẫu bằng chứng ứng với từng chỉ số; thiếu thì null (không vẽ về 0)
+export function readEvidenceMetric(sample: EvidenceTelemetrySample, metric: EvidenceMetric): number | null {
+  const values: Record<EvidenceMetric, number | null | undefined> = {
+    temperature: sample.temperature,
+    humidity: sample.humidity,
+    nh3: sample.nh3_ppm,
+    co2: sample.co2_ppm,
+    sound: sample.sound_db,
+  }
+  const value = values[metric]
+  return typeof value === 'number' ? value : null
+}
+
+// Chỉ số chính cảnh báo nhắc tới: vượt ngưỡng (số đo vượt), dự báo vượt ngưỡng, cảm biến bất thường (chỉ số lệch), tiếng ồn lạ
+function getAlertNamedMetrics(alert: Pick<Alert, 'type' | 'metadata'>): SensorMetric[] {
+  const metadata = alert.metadata
+  if (alert.type === 'NOISE_ANOMALY') return ['sound']
+  if (alert.type === 'THRESHOLD_BREACH') return readThresholdBreaches(metadata).map(breach => breach.metric)
+  if (alert.type === 'FORECAST_BREACH') {
+    const metric = BACKEND_METRICS[String(asRecord(metadata?.predicted)?.metric)]
+    return metric ? [metric] : []
+  }
+  if (alert.type === 'SENSOR_ANOMALY') {
+    const findings = Array.isArray(metadata?.findings) ? metadata.findings : []
+    return findings.flatMap(finding => {
+      const metric = BACKEND_METRICS[String(asRecord(finding)?.metric)]
+      return metric ? [metric] : []
+    })
+  }
+  return []
+}
+
+// Khoảng ngưỡng của Zone cho một chỉ số; tiếng ồn không có ngưỡng (THREAT-FR-005)
+function getThresholdRange(metric: EvidenceMetric, thresholds: Partial<Thresholds>): { min?: number; max?: number } | null {
+  if (metric === 'temperature') return { min: thresholds.temp_min, max: thresholds.temp_max }
+  if (metric === 'humidity') return { min: thresholds.humidity_min, max: thresholds.humidity_max }
+  if (metric === 'nh3') return { max: thresholds.nh3_max }
+  if (metric === 'co2') return { max: thresholds.co2_max }
+  return null
+}
+
+// Chỉ số cần vẽ trong bằng chứng ±30 phút: chỉ số chính cảnh báo nhắc tới, và chỉ số có số đo ra ngoài ngưỡng của Zone trong khoảng
+// đó — không vẽ cả 5 biểu đồ khi chỉ một chỉ số có vấn đề
+export function getEvidenceMetrics(
+  alert: Pick<Alert, 'type' | 'metadata'>,
+  samples: readonly EvidenceTelemetrySample[],
+  thresholds: Partial<Thresholds> | undefined,
+): EvidenceMetric[] {
+  const named = new Set(getAlertNamedMetrics(alert))
+  return EVIDENCE_METRICS.filter(metric => {
+    if (named.has(metric)) return true
+    const range = thresholds ? getThresholdRange(metric, thresholds) : null
+    if (!range) return false
+    return samples.some(sample => {
+      const value = readEvidenceMetric(sample, metric)
+      if (value === null) return false
+      return (range.min !== undefined && value < range.min) || (range.max !== undefined && value > range.max)
+    })
+  })
 }

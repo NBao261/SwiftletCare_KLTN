@@ -27,6 +27,7 @@ export type PermissionAction =
   | 'rateHealthDay'
   | 'acknowledgeAlert'
   | 'setAlertVerdict'
+  | 'viewAlertVerdicts'
   | 'editNotificationSettings'
   | 'viewOwnerProfile'
   | 'viewBell'
@@ -171,6 +172,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   viewFarmOverview: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Phán quyết cảnh báo suy luận (EXPERT-FR-003): chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22)
   setAlertVerdict: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Xem màn Kiểm chứng cảnh báo (như trang cùng tên của web, EXPERT_DECISION_ROLES): chủ trại dù farm có chuyên gia hay không — có
+  // chuyên gia thì chủ trại nhắc, không thì kết luận (setAlertVerdict) — và chuyên gia; kỹ thuật viên không
+  viewAlertVerdicts: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Gửi bộ luật thời tiết cho chuyên gia duyệt (POST …/weather-rules/proposal): chủ trại trên farm có chuyên gia (BR-22 nhóm B)
   proposeWeatherRules: ['FARM_OWNER'],
   // Nhắc chuyên gia kết luận cảnh báo suy luận, báo cáo, mùa vụ (POST /expert-activity/reminders): chủ trại trên farm có chuyên

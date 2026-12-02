@@ -240,6 +240,12 @@ describe('canPerform', () => {
     }
   })
 
+  it('xem màn Kiểm chứng cảnh báo: chủ trại dù farm có chuyên gia hay không, chuyên gia; kỹ thuật viên không', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewAlertVerdicts')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewAlertVerdicts')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewAlertVerdicts')).toBe(false)
+  })
+
   it('chưa đăng nhập thì không được thao tác nào', () => {
     expect(canPerform(null, 'setupDevice')).toBe(false)
   })

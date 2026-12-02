@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals'
 import type { CountingDayWindows } from '@/types'
 import {
+  getScheduleHistoryRows,
+  isSameDayWindows,
   countDays,
   dayOfYear,
   formatDateRange,
@@ -136,5 +138,28 @@ describe('khoảng của phiên: sáng 05:00–07:00, chiều 17:00–19:00', ()
     expect(validateDayWindows(lateEvening)).toBeNull()
     const profile = { name: 'Mùa mưa', from: '06-01', to: '08-31', ...lateEvening }
     expect(validateCountingSchedule({ default_windows: lateEvening, profiles: [profile], temporary: [] })).toBeNull()
+  })
+})
+
+describe('khung hôm nay / ngày mai và lịch sử, như web', () => {
+  const windows: CountingDayWindows = { morning: { start: '05:30', end: '07:00' }, evening: { start: '17:30', end: '19:00' } }
+
+  it('so hai ngày theo cả khung sáng và chiều', () => {
+    expect(isSameDayWindows(windows, { ...windows })).toBe(true)
+    expect(isSameDayWindows(windows, { ...windows, evening: { start: '17:00', end: '19:00' } })).toBe(false)
+  })
+
+  it('mới nhất trước; lần sửa trước trong cùng ngày áp là không được áp, ngày khác là đã áp', () => {
+    const rows = getScheduleHistoryRows([
+      { effective_from: '2026-11-10', id: 'a' },
+      { effective_from: '2026-11-12', id: 'b' },
+      { effective_from: '2026-11-12', id: 'c' },
+    ])
+    expect(rows.map(row => [row.entry.id, row.state])).toEqual([
+      ['c', 'LATEST'],
+      ['b', 'SUPERSEDED'],
+      ['a', 'APPLIED'],
+    ])
+    expect(getScheduleHistoryRows([])).toEqual([])
   })
 })

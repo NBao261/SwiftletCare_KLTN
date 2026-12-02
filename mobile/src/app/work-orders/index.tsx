@@ -89,9 +89,10 @@ export default function WorkOrdersScreen() {
   const farm = farmQuery.farm
   const { rememberFarm } = useRememberFarmChoice()
   const houses = useOrderedHouses(farm?._id ?? '').houses
-  // Nhà đang lọc; null là tất cả nhà của trang trại (như web, phiếu lọc tới nhà là tuỳ chọn)
+  // Nhà đang lọc; null là tất cả nhà của trang trại (như web, phiếu lọc tới nhà là tuỳ chọn). Trang trại chỉ có một nhà thì
+  // "tất cả nhà" chính là nhà đó: chọn luôn để nút + tạo phiếu hiện ngay
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
-  const house = houses.find(item => item._id === pickedHouseId) ?? null
+  const house = houses.find(item => item._id === pickedHouseId) ?? (houses.length === 1 ? houses[0] : null)
   const [statusFilter, setStatusFilter] = useState<WorkOrderStatusFilter>('open')
   // Kỹ thuật viên mặc định chỉ xem phiếu giao cho mình (backend assigneeId=me), như web
   const [isOnlyMine, setOnlyMine] = useState(true)
@@ -239,6 +240,12 @@ export default function WorkOrdersScreen() {
               </Text>
               <Switch value={isOnlyMine} onValueChange={setOnlyMine} accessibilityLabel={t('Chỉ phiếu giao cho tôi')} />
             </View>
+          )}
+          {/* Như web: tạo phiếu cần một nhà, đang xem tất cả nhà thì nhắc chọn nhà (nút + ở tiêu đề hiện khi đã chọn) */}
+          {canCreate && !house && (
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Chọn một nhà ở hàng lọc để tạo phiếu công việc')}
+            </Text>
           )}
           <View style={[styles.list, { borderTopColor: palette.divider }]}>{renderList()}</View>
         </Card>

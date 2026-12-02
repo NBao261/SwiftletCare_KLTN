@@ -13,11 +13,10 @@ import { BlurTargetView } from 'expo-blur'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { HomeHeader } from '@/components/home/HomeHeader'
+import { AlertVerdictsCard } from '@/components/home/AlertVerdictsCard'
 import { HarvestCard } from '@/components/home/HarvestCard'
 import { HealthReportsCard } from '@/components/home/HealthReportsCard'
-import { NewReportCard } from '@/components/home/NewReportCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
-import { PendingTasksCard } from '@/components/home/PendingTasksCard'
 import { TaskWorkbench } from '@/components/home/TaskWorkbench'
 import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
 import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
@@ -52,10 +51,8 @@ function OperationsHome() {
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
   const user = useAuthStore(state => state.user)
-  const canViewOwnerTasks = canPerform(user, 'viewOwnerTasks')
-  // Kỹ thuật viên cũng chấm ngày của nhà được giao (BR-31) nên thấy "Đánh giá ngày", chỉ phần ngày chờ chấm
-  const canViewPendingTasks = canViewOwnerTasks || canPerform(user, 'viewPendingRatings')
   const canViewWorkOrders = canPerform(user, 'viewWorkOrders')
+  const canDecideRecommendations = canPerform(user, 'decideRecommendation')
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const { zoneById } = useZoneDirectory()
@@ -110,23 +107,23 @@ function OperationsHome() {
           <HomeHeader />
           <View style={styles.content}>
             <OverviewStats />
-            {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): việc chờ (ngày chờ chấm — chủ trại và
-                kỹ thuật viên), Work Order sửa chữa (G-21: kỹ thuật viên — việc giao cho mình, chủ trại — việc còn mở của farm),
-                bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết định (MF-08) */}
-            {(canViewPendingTasks || canViewWorkOrders) && (
+            {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): Work Order sửa chữa (G-21: kỹ thuật
+                viên — việc giao cho mình, chủ trại — việc còn mở của farm), bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết
+                định (MF-08). Ngày chờ đánh giá và báo cáo xem ở mục Sức khoẻ và báo cáo bên dưới */}
+            {(canViewWorkOrders || canDecideRecommendations) && (
               <View style={styles.taskGroup}>
-                {canViewPendingTasks && <PendingTasksCard />}
                 {canViewWorkOrders && <WorkOrderTasksCard />}
                 {canViewWorkOrders && canPerform(user, 'viewMaintenance') && <MaintenanceDueCard />}
-                {canPerform(user, 'decideRecommendation') && <RecommendationTasksCard />}
+                {canDecideRecommendations && <RecommendationTasksCard />}
               </View>
             )}
             <RelayOverrideStrip />
-            {canViewOwnerTasks && <NewReportCard />}
             {/* Hai mục mở màn chi tiết như hai trang cùng tên của web, bố cục như khối Khuyến nghị; tóm tắt theo nhà đang xem */}
             <View style={styles.taskGroup}>
               <HealthReportsCard />
               <HarvestCard />
+              {/* Kiểm chứng cảnh báo suy luận như trang cùng tên của web: chủ trại (kết luận khi farm chưa có chuyên gia) */}
+              {canPerform(user, 'viewAlertVerdicts') && <AlertVerdictsCard />}
             </View>
           </View>
         </ScrollView>

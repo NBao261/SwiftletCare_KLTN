@@ -234,25 +234,6 @@ export function storeSavedHealthDay(queryClient: QueryClient, day: HouseHealthDa
   return refreshHealthDayLists(queryClient)
 }
 
-export interface PendingTasksSummary {
-  total: number
-  summary: string
-}
-
-// Tổng số việc và câu tóm tắt theo từng loại: "2 nhà chờ đánh giá ngày · 1 cảnh báo chờ phán quyết"
-export function summarizePendingTasks(pendingDays: HouseHealthDay[], pendingVerdictCount: number): PendingTasksSummary {
-  const houseCount = new Set(pendingDays.map(day => day.house_id)).size
-  const parts = [
-    houseCount > 0 ? t('{count} nhà chờ đánh giá ngày', { count: houseCount }) : null,
-    pendingVerdictCount > 0 ? t('{count} cảnh báo chờ phán quyết', { count: pendingVerdictCount }) : null,
-  ]
-  return {
-    // Đếm theo từng việc (cặp nhà + ngày), không theo số loại việc
-    total: pendingDays.length + pendingVerdictCount,
-    summary: parts.filter(Boolean).join(' · '),
-  }
-}
-
 // Một nhóm trên màn "Đánh giá ngày": một nhà và các ngày của nhà đó còn chờ người dùng chấm
 export interface PendingDayGroup {
   houseId: string

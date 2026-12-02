@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Alert } from '@/types'
-import { buildAlertTimeline, describeAlertDetail, getAutoCloseText } from '@/utils/alertDetail.utils'
+import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, getEvidenceMetrics } from '@/utils/alertDetail.utils'
 
 // Cảnh báo tối thiểu cho test
 function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
@@ -89,5 +89,27 @@ describe('buildAlertTimeline', () => {
     const timeline = buildAlertTimeline(alert, noMember)
     expect(timeline.map(entry => entry.key)).toEqual(['created', 'resolved'])
     expect(timeline[1]).toMatchObject({ actor: 'Hệ thống', note: 'Số đo đã trở lại trong ngưỡng' })
+  })
+})
+
+describe('getEvidenceMetrics: chỉ vẽ chỉ số có vấn đề', () => {
+  const thresholds = { temp_min: 26, temp_max: 30, humidity_min: 75, humidity_max: 90, nh3_max: 10, co2_max: 1500 }
+  const sample = (values: Record<string, number>) => ({ timestamp: '2026-12-03T10:00:00.000Z', ...values })
+
+  it('tiếng ồn lạ luôn vẽ tiếng ồn; chỉ thêm chỉ số ra ngoài ngưỡng của Zone', () => {
+    const samples = [sample({ temperature: 28, humidity: 70, nh3_ppm: 4, co2_ppm: 900, sound_db: 60 })]
+    expect(getEvidenceMetrics({ type: 'NOISE_ANOMALY', metadata: {} }, samples, thresholds)).toEqual(['humidity', 'sound'])
+  })
+
+  it('mọi chỉ số trong ngưỡng và cảnh báo không nhắc chỉ số nào thì không vẽ', () => {
+    const samples = [sample({ temperature: 28, humidity: 80, nh3_ppm: 4, co2_ppm: 900, sound_db: 50 })]
+    expect(getEvidenceMetrics({ type: 'SENSOR_ANOMALY', metadata: {} }, samples, thresholds)).toEqual([])
+  })
+
+  it('chỉ số cảnh báo nhắc tới vẫn vẽ dù số đo trong ngưỡng; chưa có ngưỡng thì chỉ chỉ số được nhắc', () => {
+    const metadata = { findings: [{ metric: 'co2_ppm', kind: 'STUCK' }] }
+    const samples = [sample({ temperature: 31, co2_ppm: 900 })]
+    expect(getEvidenceMetrics({ type: 'SENSOR_ANOMALY', metadata }, samples, thresholds)).toEqual(['temperature', 'co2'])
+    expect(getEvidenceMetrics({ type: 'SENSOR_ANOMALY', metadata }, samples, undefined)).toEqual(['co2'])
   })
 })

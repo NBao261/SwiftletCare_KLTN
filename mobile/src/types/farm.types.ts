@@ -226,7 +226,23 @@ export interface CountingScheduleView {
   // Khung hệ thống (BR-13), để quay về khi bỏ khung riêng của nhà
   system_default_windows?: CountingDayWindows
   // Khung đang áp hôm nay (giờ VN)
-  today: CountingDayWindows & { date: string; source: CountingWindowSource }
+  today: CountingAppliedDay
+  // Khung sẽ áp ngày mai: lịch sửa hôm nay áp từ ngày mai
+  tomorrow?: CountingAppliedDay
+  // Các lần sửa lịch, cũ trước
+  history?: CountingScheduleHistoryEntry[]
+}
+
+// Khung áp cho một ngày (giờ VN) và nguồn của khung đó
+export type CountingAppliedDay = CountingDayWindows & { date: string; source: CountingWindowSource }
+
+// Một lần sửa lịch đếm: áp từ ngày nào, ai sửa (id và vai trò), lúc nào, cả lịch lúc đó
+export interface CountingScheduleHistoryEntry {
+  effective_from: string
+  changed_by: string
+  changed_by_role?: Role
+  changed_at: string
+  schedule: CountingSchedule
 }
 
 // Mức của các chỉ số sức khỏe của nhà (BR-28): "nhẹ" và "rõ" của thời gian trong ngưỡng, giờ không khí vượt ngưỡng, đợt tiếng ồn
