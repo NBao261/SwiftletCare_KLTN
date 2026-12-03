@@ -1,7 +1,7 @@
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { CollapsibleSection } from '@/components/common/CollapsibleSection'
-import { RelayRow } from '@/components/farm/RelayRow'
+import { TechnicianRelayRow } from '@/components/farm/TechnicianRelayRow'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
@@ -34,7 +34,7 @@ function getPowerText(relay: RelayName, telemetry: TelemetryRecord | null): stri
 
 // Bản riêng của kỹ thuật viên, chép từ ActuatorSection (04/12/2026, review PR: mỗi role một màn riêng): sửa khối của chủ trại
 // không đổi màn kỹ thuật viên, và ngược lại
-// Khối "Thiết bị chấp hành" (thu gọn mặc định): mỗi relay một dòng có nút gạt BẬT/TẮT cho Farm Owner, chế độ và hạn riêng
+// Khối "Thiết bị chấp hành" (thu gọn mặc định): mỗi relay một dòng có nút gạt BẬT/TẮT cho kỹ thuật viên của nhà, chế độ và hạn riêng
 // của từng relay (BR-20); controller có từ 2 relay điều khiển tay thì thêm nút trả tất cả về AUTO
 export function TechnicianActuatorSection({ controllers, telemetry, zoneAlerts, onSelectRelay }: TechnicianActuatorSectionProps) {
   const palette = usePalette()
@@ -104,7 +104,7 @@ export function TechnicianActuatorSection({ controllers, telemetry, zoneAlerts, 
               )}
             </View>
             {RELAYS.map(relay => (
-              <RelayRow
+              <TechnicianRelayRow
                 key={relay}
                 controller={controller}
                 relay={relay}

@@ -15,7 +15,7 @@ import {
   VideoCameraIcon,
 } from 'phosphor-react-native'
 import { CameraControlColumn, type CameraControl } from '@/components/farm/CameraControlColumn'
-import { CountingRingEditor } from '@/components/farm/CountingRingEditor'
+import { TechnicianCountingRingEditor } from '@/components/farm/TechnicianCountingRingEditor'
 import { CameraFullscreenModal } from '@/components/farm/CameraFullscreenModal'
 import { CellularPlaybackPrompt } from '@/components/farm/CellularPlaybackPrompt'
 import { ZoomableView } from '@/components/common/ZoomableView'
@@ -265,7 +265,7 @@ export function TechnicianHouseCameraPanel({
         onRetry={message?.onRetry}
         onClose={() => setFullscreen(false)}
       />
-      <CountingRingEditor
+      <TechnicianCountingRingEditor
         key={`ring-${ringEditorKey}`}
         camera={isRingEditorOpen ? camera : null}
         player={player}
