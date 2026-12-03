@@ -221,9 +221,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   changePassword: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
   // Góp ý kế hoạch bảo trì (POST /maintenance/plans/{id}/comments, Report 3 §2.4 "comment"): chỉ chuyên gia
   commentMaintenancePlan: ['DOMAIN_EXPERT'],
-  // Màn riêng của kỹ thuật viên (Trang chủ, Nhà được giao, màn nhà, Thiết bị và tham số, tab Công việc, chi tiết phiếu, Khuyến
-  // nghị, Phân tích, Sức khoẻ, Thu hoạch, Đánh giá ngày): route chung chọn màn ở gốc bằng quyền này, để màn của chủ trại hay chuyên
-  // gia đổi thì màn kỹ thuật viên không đổi theo
+  // Màn riêng của kỹ thuật viên (Trang chủ, Nhà được giao, màn nhà 3 tab Việc · Thiết bị · Lịch sử, Thiết bị và tham số, tab Công
+  // việc, chi tiết phiếu, Khuyến nghị, Sức khoẻ, Thu hoạch, Đánh giá ngày; không có Phân tích): route chung chọn màn ở gốc bằng quyền
+  // này, để màn của chủ trại hay chuyên gia đổi thì màn kỹ thuật viên không đổi theo
   viewTechnicianWork: ['FARM_TECHNICIAN'],
   // Tạo, sửa, xoá kế hoạch bảo trì (POST/PUT/DELETE /maintenance/plans, OPS-FR-005): chỉ chủ trại, như web
   manageMaintenancePlans: ['FARM_OWNER'],

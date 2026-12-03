@@ -5,7 +5,7 @@ import {
   RETURN_TO_NOTIFICATIONS,
   buildAlertReturnTo,
   buildHouseReturnTo,
-  getAnalyticsPathname,
+  getBirdTrendTarget,
   isPreviousRoute,
   isRootStackReturnTo,
   isSafeReturnTo,
@@ -68,14 +68,18 @@ describe('isRootStackReturnTo', () => {
   })
 })
 
-describe('getAnalyticsPathname', () => {
+describe('getBirdTrendTarget', () => {
   // Tài khoản mẫu chỉ khác nhau ở role
   const buildUser = (role: Role) => ({ _id: 'user-1', role }) as User
 
-  it('kỹ thuật viên mở màn Phân tích riêng ở stack gốc, chủ trại và chuyên gia mở tab Phân tích (M-15)', () => {
-    expect(getAnalyticsPathname(buildUser('FARM_TECHNICIAN'))).toBe('/house-analytics')
-    expect(getAnalyticsPathname(buildUser('FARM_OWNER'))).toBe('/(tabs)/analytics')
-    expect(getAnalyticsPathname(buildUser('DOMAIN_EXPERT'))).toBe('/(tabs)/analytics')
-    expect(getAnalyticsPathname(null)).toBe('/(tabs)/analytics')
+  it('kỹ thuật viên mở tab Lịch sử của màn nhà, chủ trại và chuyên gia mở Phân tích › Đàn chim', () => {
+    expect(getBirdTrendTarget(buildUser('FARM_TECHNICIAN'), 'house-1', '/notifications')).toEqual({
+      pathname: '/(tabs)/farms/[houseId]',
+      params: { houseId: 'house-1', tab: 'history', returnTo: '/notifications' },
+    })
+    const ownerTarget = { pathname: '/(tabs)/analytics', params: { houseId: 'house-1', tab: 'birds', returnTo: '/alerts' } }
+    expect(getBirdTrendTarget(buildUser('FARM_OWNER'), 'house-1', '/alerts')).toEqual(ownerTarget)
+    expect(getBirdTrendTarget(buildUser('DOMAIN_EXPERT'), 'house-1', '/alerts')).toEqual(ownerTarget)
+    expect(getBirdTrendTarget(null, 'house-1', '/alerts')).toEqual(ownerTarget)
   })
 })

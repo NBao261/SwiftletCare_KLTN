@@ -29,7 +29,7 @@ import { useFarmDetail } from '@/hooks/farm/useFarmDetail'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
-import { getAnalyticsPathname } from '@/utils/navigation.utils'
+import { getBirdTrendTarget } from '@/utils/navigation.utils'
 import type { Alert, RelayName } from '@/types'
 import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, isEnvironmentAlert } from '@/utils/alertDetail.utils'
 import { isInferredAlert } from '@/utils/alertList.utils'
@@ -133,12 +133,12 @@ export function AlertDetailContent({
   // Vị trí như web: "Nhà › Khu vực" (cảnh báo cả nhà chỉ có tên nhà); thiết bị ở dòng riêng
   const placeText = [location?.houseName, location?.zoneName].filter(Boolean).join(' › ') || '_'
 
-  // Đi tới chỗ gây cảnh báo: tỉ lệ về tổ mở Phân tích › Đàn chim, còn lại mở màn Farm đúng nhà, đúng tầng
+  // Đi tới chỗ gây cảnh báo: tỉ lệ về tổ mở chỗ xem đàn chim (getBirdTrendTarget), còn lại mở màn Farm đúng nhà, đúng tầng
   const goToSource = () => {
     if (!houseId) return
     onLeave?.()
     if (alert.type === 'LOW_RETURN_RATE') {
-      router.navigate({ pathname: getAnalyticsPathname(user), params: { houseId, tab: 'birds', returnTo } })
+      router.navigate(getBirdTrendTarget(user, houseId, returnTo))
       return
     }
     router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId, zoneId: alert.zone_id ?? '', returnTo } })

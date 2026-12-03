@@ -8,7 +8,6 @@ const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/notifications', '/pending-task
 
 // Đường dẫn màn gốc hay dùng
 export const RETURN_TO_HOME = '/(tabs)/home'
-export const RETURN_TO_FARMS = '/(tabs)/farms'
 export const RETURN_TO_ANALYTICS = '/(tabs)/analytics'
 export const RETURN_TO_ALERTS = '/(tabs)/alerts'
 export const RETURN_TO_PROFILE = '/(tabs)/profile'
@@ -17,10 +16,19 @@ export const RETURN_TO_NOTIFICATIONS = '/notifications'
 // Việc chờ (ngày chờ chấm, việc chờ chuyên gia): màn ở stack gốc
 export const RETURN_TO_PENDING_TASKS = '/pending-tasks'
 
-// Phân tích: tab Phân tích của chủ trại và chuyên gia; kỹ thuật viên không có tab đó (M-15) nên mở màn Phân tích riêng ở stack gốc.
-// Mọi lối tắt sang Phân tích (màn nhà, thu hoạch, cảnh báo, thông báo báo cáo) lấy đường dẫn ở đây
-export function getAnalyticsPathname(user: User | null): '/(tabs)/analytics' | '/house-analytics' {
-  return canPerform(user, 'viewTechnicianWork') ? '/house-analytics' : '/(tabs)/analytics'
+// Đích xem đàn chim của một nhà (cảnh báo tỉ lệ về tổ): chủ trại, chuyên gia mở Phân tích › Đàn chim; kỹ thuật viên không có màn
+// Phân tích (M-15, user 03/12/2026) nên mở tab Lịch sử của màn nhà, nơi có đàn chim 7 ngày
+export function getBirdTrendTarget(
+  user: User | null,
+  houseId: string,
+  returnTo: string,
+):
+  | { pathname: '/(tabs)/farms/[houseId]'; params: { houseId: string; tab: 'history'; returnTo: string } }
+  | { pathname: '/(tabs)/analytics'; params: { houseId: string; tab: 'birds'; returnTo: string } } {
+  if (canPerform(user, 'viewTechnicianWork')) {
+    return { pathname: '/(tabs)/farms/[houseId]', params: { houseId, tab: 'history', returnTo } }
+  }
+  return { pathname: '/(tabs)/analytics', params: { houseId, tab: 'birds', returnTo } }
 }
 
 // Màn một nhà: '/(tabs)/farms/<houseId>'

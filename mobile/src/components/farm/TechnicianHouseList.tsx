@@ -19,7 +19,6 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
 import { t } from '@/utils/i18n.utils'
-import { RETURN_TO_FARMS } from '@/utils/navigation.utils'
 import { findCurrentAndNextShift } from '@/utils/roster.utils'
 import {
   countHousesByHealth,
@@ -28,14 +27,15 @@ import {
   type TechnicianHouseFilter,
 } from '@/utils/technicianHouse.utils'
 
-const CARD_SKELETON_HEIGHT = 168
+const CARD_SKELETON_HEIGHT = 112
 const SKELETON_CARDS = 3
 // Ca trực đổi theo phút: cập nhật "đang trong ca" mỗi phút
 const CLOCK_INTERVAL_MS = 60 * 1000
 
-/** Tab Nhà được giao của kỹ thuật viên (AUTH-FR-013, 014; như trang Nhà được giao của web): mỗi nhà một thẻ với tình trạng (cảnh
- * báo đang mở, thiết bị mất kết nối), thiết bị online và ca của tôi; nhà cần xử lý lên đầu. Lọc Tất cả · Cần xử lý · Bình thường ·
- * Chưa có thiết bị, nhiều nhà thì có ô tìm. Màn riêng của kỹ thuật viên, không dùng chung với danh sách farm của chủ trại */
+/** Tab "Nhà yến" của kỹ thuật viên — các nhà được giao (AUTH-FR-013, 014; như trang Nhà được giao của web): mỗi nhà một thẻ cùng
+ * mẫu thẻ nhà của chuyên gia — trạng thái kết nối, việc ở nhà (cảnh báo, mất kết nối, phiếu đang mở), farm và ca của tôi; nhà cần xử lý
+ * lên đầu. Lọc Tất cả · Cần xử lý · Bình thường · Chưa có thiết bị, nhiều nhà thì có ô tìm; tiêu đề và hàng lọc ghim, chỉ danh sách
+ * cuộn. Màn riêng của kỹ thuật viên, không dùng chung với danh sách farm của chủ trại */
 export function TechnicianHouseList() {
   const palette = usePalette()
   const language = useLanguage()
@@ -83,16 +83,42 @@ export function TechnicianHouseList() {
         isOnShift={row.house._id === currentShiftHouseId}
         isDetailMissing={!isDetailReady}
         onOpenHouse={() => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: row.house._id } })}
-        onOpenAlerts={() =>
-          router.navigate({ pathname: '/(tabs)/alerts', params: { houseId: row.house._id, returnTo: RETURN_TO_FARMS } })
-        }
       />
     ))
   }
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader title={t('Nhà được giao')} right={<BellButton />} />
+      <AppHeader title={t('Nhà yến')} right={<BellButton />} />
+      {/* Tiêu đề, chip lọc và ô tìm đứng yên khi cuộn (user, 04/12/2026): chỉ danh sách thẻ nhà cuộn */}
+      {(data.rows.length > 0 || hasSearch) && (
+        <View style={styles.filters}>
+          {data.rows.length > 0 && (
+            <ChoiceChips
+              isFullBleed
+              options={[
+                { id: 'all', label: withCount('Tất cả', counts.all) },
+                { id: 'attention', label: withCount('Cần xử lý', counts.attention) },
+                { id: 'normal', label: withCount('Bình thường', counts.normal) },
+                { id: 'empty', label: withCount('Chưa có thiết bị', counts.empty) },
+              ]}
+              selectedId={filter}
+              onSelect={setFilter}
+              accessibilityLabel={t('Lọc nhà theo tình trạng')}
+            />
+          )}
+          {hasSearch && (
+            <TextField
+              label={t('Tìm nhà hoặc trang trại')}
+              icon={MagnifyingGlassIcon}
+              value={search}
+              onChangeText={setSearch}
+              returnKeyType="search"
+              autoCorrect={false}
+            />
+          )}
+        </View>
+      )}
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
@@ -106,30 +132,6 @@ export function TechnicianHouseList() {
           />
         }
       >
-        {data.rows.length > 0 && (
-          <ChoiceChips
-            isFullBleed
-            options={[
-              { id: 'all', label: withCount('Tất cả', counts.all) },
-              { id: 'attention', label: withCount('Cần xử lý', counts.attention) },
-              { id: 'normal', label: withCount('Bình thường', counts.normal) },
-              { id: 'empty', label: withCount('Chưa có thiết bị', counts.empty) },
-            ]}
-            selectedId={filter}
-            onSelect={setFilter}
-            accessibilityLabel={t('Lọc nhà theo tình trạng')}
-          />
-        )}
-        {hasSearch && (
-          <TextField
-            label={t('Tìm nhà hoặc trang trại')}
-            icon={MagnifyingGlassIcon}
-            value={search}
-            onChangeText={setSearch}
-            returnKeyType="search"
-            autoCorrect={false}
-          />
-        )}
         {data.isDetailError && !data.isError && (
           <RetryLine
             message={t('Không tải được cảnh báo hoặc thiết bị của nhà')}
@@ -145,5 +147,7 @@ export function TechnicianHouseList() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  // Hàng lọc ghim dưới tiêu đề: cùng lề ngang với danh sách để chip tràn mép (isFullBleed) đúng như trước
+  filters: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm, gap: Spacing.md },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
 })

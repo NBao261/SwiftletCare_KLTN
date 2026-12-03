@@ -27,8 +27,9 @@ function getEndReasonLabel(log: RelayOverrideLog): string {
   return t('Đang chạy')
 }
 
-// Một dòng: relay và trạng thái ép, người bật, bắt đầu – kết thúc, lý do kết thúc, có xác nhận cảnh báo không
-function OverrideRow({ log, hasDivider }: { log: RelayOverrideLog; hasDivider: boolean }) {
+// Một dòng: relay và trạng thái ép, người bật, bắt đầu – kết thúc, lý do kết thúc, có xác nhận cảnh báo không. Trang Lịch sử điều
+// khiển tay (override-history) dùng lại
+export function OverrideRow({ log, hasDivider }: { log: RelayOverrideLog; hasDivider: boolean }) {
   const palette = usePalette()
   const endText = log.ended_at ? formatDateTime(log.ended_at) : t('đang chạy')
   return (
@@ -54,8 +55,14 @@ function OverrideRow({ log, hasDivider }: { log: RelayOverrideLog; hasDivider: b
   )
 }
 
-// Lịch sử điều khiển tay của một tầng (ENV-FR-019): vài lần gần nhất, "Xem tất cả" mở sheet
-export function OverrideHistoryCard({ zoneId }: { zoneId: string }) {
+interface OverrideHistoryCardProps {
+  zoneId: string
+  // Có thì "Xem tất cả" gọi hàm này (màn nhà kỹ thuật viên mở trang override-history, user 04/12/2026) thay cho mở sheet
+  onViewAll?: () => void
+}
+
+// Lịch sử điều khiển tay của một tầng (ENV-FR-019): vài lần gần nhất, "Xem tất cả" mở sheet (hoặc trang, khi có onViewAll)
+export function OverrideHistoryCard({ zoneId, onViewAll }: OverrideHistoryCardProps) {
   const palette = usePalette()
   const overridesQuery = useZoneRelayOverrides(zoneId, true)
   const [isSheetOpen, setSheetOpen] = useState(false)
@@ -85,7 +92,7 @@ export function OverrideHistoryCard({ zoneId }: { zoneId: string }) {
         <Button
           label={t('Xem tất cả ({count})', { count: overrides.length })}
           variant="link"
-          onPress={() => setSheetOpen(true)}
+          onPress={onViewAll ?? (() => setSheetOpen(true))}
         />
       )}
       <BottomSheet visible={isSheetOpen} onClose={() => setSheetOpen(false)}>

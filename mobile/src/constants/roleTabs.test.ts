@@ -22,7 +22,7 @@ describe('roleTabs', () => {
   it('kỹ thuật viên có menu riêng: tab Công việc thay Phân tích, Cảnh báo vẫn là nút nổi giữa (M-15)', () => {
     const tabs = getRoleTabs('FARM_TECHNICIAN')
     expect(tabs.map(tab => tab.name)).toEqual(['home', 'farms', 'alerts', 'work', 'profile'])
-    expect(tabs.find(tab => tab.name === 'farms')?.title).toBe('Nhà được giao')
+    expect(tabs.find(tab => tab.name === 'farms')?.title).toBe('Nhà yến')
     expect(tabs.filter(tab => tab.isFeatured).map(tab => tab.name)).toEqual(['alerts'])
     expect(getRoleTabs('FARM_OWNER').some(tab => tab.name === 'work')).toBe(false)
   })

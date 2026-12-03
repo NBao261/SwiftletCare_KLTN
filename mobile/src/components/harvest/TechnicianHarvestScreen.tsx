@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { ChartLineIcon } from 'phosphor-react-native'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { HarvestRunsPanel } from '@/components/harvest/HarvestRunsPanel'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
-import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
@@ -25,7 +23,6 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { t } from '@/utils/i18n.utils'
-import { buildHouseReturnTo } from '@/utils/navigation.utils'
 import { findCurrentAndNextShift } from '@/utils/roster.utils'
 
 // Ca đổi theo phút: nhà đang trong ca là nhà mở sẵn
@@ -34,8 +31,8 @@ const SKELETON_HEIGHT = 192
 
 /** Thu hoạch của kỹ thuật viên (SF-06, HARVEST-FR-001…006): ghi lần thu ở nhà được giao — lần thu chờ chủ trại xác nhận (DRAFT),
  * sửa hoặc xoá được lần chờ xác nhận của chính mình; chu kỳ thu chỉ xem. Mở sẵn nhà đang trong ca (nơi thợ đang đứng), rồi nhà chọn
- * lần cuối. Bảng chọn gồm mọi nhà được giao. Nút ở góc mở thống kê thu hoạch của nhà (Phân tích ngoài tab). Màn riêng của kỹ thuật
- * viên, dùng chung khối HarvestRunsPanel */
+ * lần cuối. Bảng chọn gồm mọi nhà được giao. Không có thống kê sản lượng (ANALYTICS-FR-004 là của chủ trại, chuyên gia). Màn riêng
+ * của kỹ thuật viên, dùng chung khối HarvestRunsPanel */
 export function TechnicianHarvestScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -44,7 +41,7 @@ export function TechnicianHarvestScreen() {
   const goBack = useGoBackOrHome()
   const now = useNow(CLOCK_INTERVAL_MS)
   // source=analytics: mở từ tab Sản lượng của Phân tích, nên không có nút sang thống kê (‹ là về đó)
-  const params = useLocalSearchParams<{ houseId?: string; source?: string }>()
+  const params = useLocalSearchParams<{ houseId?: string }>()
   const allHouses = useAllHouses()
   const farmsQuery = useFarms()
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
@@ -68,15 +65,6 @@ export function TechnicianHarvestScreen() {
     } finally {
       setRefreshing(false)
     }
-  }
-
-  // Kỹ thuật viên không có tab Phân tích: thống kê thu hoạch mở ở màn Phân tích ngoài tab
-  const openStatistics = () => {
-    if (!house) return
-    router.navigate({
-      pathname: '/house-analytics',
-      params: { houseId: house._id, tab: 'harvest', returnTo: buildHouseReturnTo(house._id) },
-    })
   }
 
   const renderBody = () => {
@@ -109,11 +97,6 @@ export function TechnicianHarvestScreen() {
             onPress={allHouses.houses.length > 1 ? () => setHouseSheetOpen(true) : undefined}
             accessibilityLabel={t('Chọn nhà yến')}
           />
-        }
-        right={
-          house && params.source !== 'analytics' ? (
-            <IconButton icon={ChartLineIcon} label={t('Mở thống kê thu hoạch')} onPress={openStatistics} />
-          ) : undefined
         }
       />
       <KeyboardAwareScrollView

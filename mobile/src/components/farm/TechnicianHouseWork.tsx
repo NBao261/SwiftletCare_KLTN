@@ -1,24 +1,20 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { CaretRightIcon, ClockIcon, WarningIcon, WifiSlashIcon, type Icon } from 'phosphor-react-native'
+import { CaretRightIcon, ClockIcon, type Icon } from 'phosphor-react-native'
 import { HomeSection } from '@/components/home/HomeSection'
 import { WorkOrderRow } from '@/components/work-order/WorkOrderRow'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
-import { useOpenAlertCountsOfHouses } from '@/hooks/alert/useOpenAlertCountsOfHouses'
-import { useCameraNodes } from '@/hooks/device/useCameraNodes'
-import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
 import { useWorkOrders } from '@/hooks/work-order/useWorkOrders'
-import type { House, Zone } from '@/types'
+import type { House } from '@/types'
 import { formatVietnamTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { findCurrentAndNextShift, formatShiftDay, formatShiftHours, getRosterRoleLabel } from '@/utils/roster.utils'
-import { countDevicesByHouse } from '@/utils/technicianHouse.utils'
 
 // Ca đổi theo phút: cập nhật mỗi phút
 const CLOCK_INTERVAL_MS = 60 * 1000
@@ -28,10 +24,6 @@ const ROW_SKELETON_HEIGHT = 56
 
 interface TechnicianHouseWorkProps {
   house: House
-  // Các tầng của nhà: đếm controller của cả nhà (không chỉ tầng đang xem)
-  zones: readonly Zone[]
-  onOpenAlerts: () => void
-  onOpenDevices: () => void
 }
 
 interface WorkLineProps {
@@ -77,23 +69,14 @@ function WorkLine({ icon: LineIcon, text, isUrgent = false, hasDivider, onPress,
   )
 }
 
-/** "Việc ở nhà này" ở đầu màn nhà của kỹ thuật viên: ca của tôi ở nhà (AUTH-FR-014), cảnh báo đang mở (mở tab Cảnh báo lọc sẵn
- * nhà), thiết bị mất kết nối (mở Thiết bị và tham số), rồi các phiếu công việc đang mở của nhà (OPS-FR-002). Số chưa tải được
- * hiện "_" */
-export function TechnicianHouseWork({ house, zones, onOpenAlerts, onOpenDevices }: TechnicianHouseWorkProps) {
+/** "Việc ở nhà này" ở tab Việc của màn nhà kỹ thuật viên: ca của tôi ở nhà (AUTH-FR-014) rồi các phiếu công việc đang mở của
+ * nhà (OPS-FR-002). Cảnh báo chờ xác nhận là dòng nền cam phía trên, thiết bị ở tab Thiết bị (user, 03/12/2026) */
+export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
   const palette = usePalette()
   const now = useNow(CLOCK_INTERVAL_MS)
-  const alertCounts = useOpenAlertCountsOfHouses([house._id])
-  const sensorNodesQuery = useSensorNodes()
-  const cameraNodesQuery = useCameraNodes()
   const workOrdersQuery = useWorkOrders({ houseId: house._id, open: 'true' })
   const workOrders = workOrdersQuery.data?.pages.flatMap(page => page.data) ?? []
   const workOrderTotal = workOrdersQuery.data?.pages[0]?.meta?.total ?? workOrders.length
-  const alertCount = alertCounts.countByHouse.get(house._id)
-  const devices = countDevicesByHouse(zones, sensorNodesQuery.data?.data ?? [], cameraNodesQuery.data?.data ?? []).get(house._id)
-  const isDeviceCountMissing =
-    sensorNodesQuery.isError || cameraNodesQuery.isError || sensorNodesQuery.isLoading || cameraNodesQuery.isLoading
-  const offlineCount = devices?.offline ?? 0
 
   // Ca của tôi ở nhà này: đang trong ca, ca kế tiếp, hoặc chưa xếp ca
   const shiftText = () => {
@@ -112,11 +95,6 @@ export function TechnicianHouseWork({ house, zones, onOpenAlerts, onOpenDevices 
       hours: formatShiftHours(next.shift),
       role: getRosterRoleLabel(next.shift.role),
     })
-  }
-
-  const alertText = () => {
-    if (alertCount === undefined) return alertCounts.isError ? t('Cảnh báo đang mở: _') : t('Đang tải cảnh báo')
-    return alertCount > 0 ? t('{count} cảnh báo đang mở', { count: alertCount }) : t('Không có cảnh báo đang mở')
   }
 
   const openWorkTab = () => router.navigate({ pathname: '/(tabs)/work', params: { tab: 'orders', houseId: house._id } })
@@ -160,24 +138,6 @@ export function TechnicianHouseWork({ house, zones, onOpenAlerts, onOpenDevices 
     >
       <Card>
         <WorkLine icon={ClockIcon} text={shiftText()} hasDivider />
-        <WorkLine
-          icon={WarningIcon}
-          text={alertText()}
-          isUrgent={(alertCount ?? 0) > 0}
-          hasDivider
-          onPress={(alertCount ?? 0) > 0 ? onOpenAlerts : undefined}
-          accessibilityHint={t('Mở tab Cảnh báo lọc sẵn nhà này')}
-        />
-        {!isDeviceCountMissing && offlineCount > 0 && (
-          <WorkLine
-            icon={WifiSlashIcon}
-            text={t('{count} thiết bị mất kết nối', { count: offlineCount })}
-            isUrgent
-            hasDivider
-            onPress={onOpenDevices}
-            accessibilityHint={t('Mở thiết bị của nhà')}
-          />
-        )}
         <Text variant="small" weight="semiBold" style={styles.subtitle}>
           {workOrdersQuery.isLoading || workOrdersQuery.isError
             ? t('Phiếu đang mở')

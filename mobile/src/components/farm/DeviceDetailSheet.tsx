@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
@@ -24,6 +24,8 @@ export type SelectedDevice = { kind: 'controller'; device: SensorNode } | { kind
 interface DeviceDetailSheetProps {
   selected: SelectedDevice | null
   onClose: () => void
+  // Phần thêm ở cuối sheet do màn mở truyền vào (màn nhà kỹ thuật viên: phiếu công việc đang mở của thiết bị); không truyền thì không có
+  children?: ReactNode
 }
 
 interface DetailRow {
@@ -65,7 +67,7 @@ function getDetailRows(selected: SelectedDevice): DetailRow[] {
 
 // Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013). Thiết lập, chuyển,
 // thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
-export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps) {
+export function DeviceDetailSheet({ selected, onClose, children }: DeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
@@ -162,6 +164,7 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
           {showWifiGuide && <DeviceWifiGuide deviceId={controller.device_id} afterWifiChange />}
         </View>
       )}
+      {children}
     </BottomSheet>
   )
 }

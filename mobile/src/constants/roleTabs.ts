@@ -29,10 +29,10 @@ const FARM_SIDE_TABS: readonly RoleTab[] = [
 ]
 
 // Kỹ thuật viên nhà yến (M-15): cùng mẫu thanh tab, menu theo việc hằng ngày của thợ — nhà được giao, cảnh báo, phiếu công việc
-// và bảo trì đến hạn; Phân tích của một nhà mở từ màn nhà (route house-analytics), không chiếm một tab
+// và bảo trì đến hạn; không có Phân tích: số liệu thợ cần (đàn chim, điều khiển tay, trạng thái ngày) ở tab Lịch sử của màn nhà
 const TECHNICIAN_TABS: readonly RoleTab[] = [
   { name: 'home', title: 'Trang chủ', icon: HouseIcon },
-  { name: 'farms', title: 'Nhà được giao', icon: WarehouseIcon },
+  { name: 'farms', title: 'Nhà yến', icon: WarehouseIcon },
   { name: 'alerts', title: 'Cảnh báo', icon: BellIcon, isFeatured: true },
   { name: 'work', title: 'Công việc', icon: ClipboardTextIcon },
   { name: 'profile', title: 'Tài khoản', icon: UserCircleIcon },

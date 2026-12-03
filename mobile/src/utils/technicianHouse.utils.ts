@@ -107,3 +107,19 @@ export function selectTechnicianHouses(
     )
     .map(item => item.row)
 }
+
+// Ba tab của màn nhà kỹ thuật viên (user, 03/12/2026): "Việc" (cảnh báo chờ xác nhận, ca, phiếu), "Thiết bị" (camera, cảm biến, relay,
+// thiết bị) và "Lịch sử" (xem lại, đánh giá)
+export type TechnicianHouseTab = 'work' | 'devices' | 'history'
+
+const TECHNICIAN_HOUSE_TABS: readonly TechnicianHouseTab[] = ['work', 'devices', 'history']
+
+// Tham số ?tab của route (cảnh báo tỉ lệ về tổ mở 'history'); không có hoặc giá trị lạ thì null: màn tự chọn tab theo việc còn chờ
+export function parseTechnicianHouseTab(value: string | undefined): TechnicianHouseTab | null {
+  return TECHNICIAN_HOUSE_TABS.find(tab => tab === value) ?? null
+}
+
+// Tab mở mặc định: nhà còn cảnh báo chờ xác nhận hoặc phiếu đang mở thì "Việc", không còn gì thì thẳng "Thiết bị" (không mở tab trống)
+export function pickTechnicianHouseTab(pendingWorkCount: number): TechnicianHouseTab {
+  return pendingWorkCount > 0 ? 'work' : 'devices'
+}
