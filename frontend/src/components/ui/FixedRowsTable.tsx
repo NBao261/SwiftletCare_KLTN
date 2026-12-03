@@ -84,8 +84,9 @@ export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick
         // Bảng rỗng: chữ rỗng nằm ở lớp phủ bên dưới, khung thẻ điện thoại để trống
         emptyMessage=""
       />
+      {/* Từ sm có hàng tiêu đề cột (cao 43 px): lớp phủ bắt đầu dưới hàng đó để không che tên cột */}
       {rows.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+        <div className="absolute inset-0 flex items-center justify-center overflow-hidden sm:top-[43px]">
           {emptyContent ?? <p className="text-small italic text-warmGray">{emptyNotice}</p>}
         </div>
       )}
