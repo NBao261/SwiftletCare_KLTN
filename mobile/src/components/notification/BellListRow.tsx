@@ -23,6 +23,9 @@ interface BellListRowProps {
   isFirst: boolean
   isLast: boolean
   isUnread?: boolean
+  // Cách đánh dấu đã đọc: 'dot' chấm đỏ cạnh dòng chưa đọc (mặc định); 'faded' không có chấm, dòng đã đọc mờ đi — tiêu đề, icon màu
+  // chữ phụ (kỹ thuật viên, user 04/12/2026)
+  readMarker?: 'dot' | 'faded'
   // Nhãn đứng trước tiêu đề (mức cảnh báo)
   leading?: ReactNode
   // Nút bên phải (Kết luận ›, Xác nhận ›)
@@ -43,6 +46,7 @@ export const BellListRow = memo(function BellListRow({
   isFirst,
   isLast,
   isUnread = false,
+  readMarker = 'dot',
   leading,
   trailing,
   onPress,
@@ -51,6 +55,7 @@ export const BellListRow = memo(function BellListRow({
 }: BellListRowProps) {
   const palette = usePalette()
   const swipeRef = useRef<SwipeableMethods>(null)
+  const isFadedRead = readMarker === 'faded' && !isUnread
 
   const row = (
     <Pressable
@@ -66,11 +71,17 @@ export const BellListRow = memo(function BellListRow({
       accessibilityHint={onDelete ? t('Vuốt sang trái để xoá') : undefined}
     >
       <View style={[styles.inner, !isLast && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}>
-        <RowIcon size={24} color={palette.text} />
+        <RowIcon size={24} color={isFadedRead ? palette.textSecondary : palette.text} />
         <View style={styles.texts}>
           <View style={styles.titleRow}>
             {leading}
-            <Text variant="body" weight={isUnread ? 'semiBold' : 'medium'} numberOfLines={2} style={styles.flex}>
+            <Text
+              variant="body"
+              weight={isUnread ? 'semiBold' : isFadedRead ? 'regular' : 'medium'}
+              color={isFadedRead ? palette.textSecondary : palette.text}
+              numberOfLines={2}
+              style={styles.flex}
+            >
               {title}
             </Text>
           </View>
@@ -84,7 +95,7 @@ export const BellListRow = memo(function BellListRow({
           </Text>
         </View>
         {trailing}
-        {isUnread && (
+        {isUnread && readMarker === 'dot' && (
           <View style={[styles.unreadDot, { backgroundColor: palette.notificationBadge }]} accessibilityLabel={t('Chưa đọc')} />
         )}
       </View>
