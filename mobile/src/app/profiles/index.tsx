@@ -158,9 +158,21 @@ export default function ConfigProfilesScreen() {
       { profileId: profile._id, decision: 'approve' },
       {
         onSuccess: () => {
-          if (replacesId) decideProfile.mutate({ profileId: replacesId, decision: 'archive' })
-          toast.show(replacesId ? t('Đã lưu và duyệt bản mới, bản cũ đã lưu trữ') : t('Đã lưu và duyệt hồ sơ'))
+          if (!replacesId) {
+            toast.show(t('Đã lưu và duyệt hồ sơ'))
+            return
+          }
+          // Câu "bản cũ đã lưu trữ" chỉ hiện khi lưu trữ xong thật; hỏng thì nói rõ bản mới đã duyệt, bản cũ cần lưu trữ lại
+          decideProfile.mutate(
+            { profileId: replacesId, decision: 'archive' },
+            {
+              onSuccess: () => toast.show(t('Đã lưu và duyệt bản mới, bản cũ đã lưu trữ')),
+              onError: () => toast.show(t('Đã duyệt bản mới nhưng chưa lưu trữ được bản cũ. Thử lưu trữ lại bản cũ.')),
+            },
+          )
         },
+        // Bản nháp đã lưu nhưng duyệt hỏng: báo lý do, bản nháp vẫn mở để duyệt lại
+        onError: error => toast.show(getProfileErrorMessage(error)),
       },
     )
   }
@@ -183,7 +195,7 @@ export default function ConfigProfilesScreen() {
   const copyToCurrentFarm = (profile: ConfigProfile) => {
     saveProfile.mutate(
       { farmId, input: profileInputOf(createProfileDraft(profile)) },
-      { onSuccess: copied => finishSave(copied) },
+      { onSuccess: copied => finishSave(copied), onError: error => toast.show(getProfileErrorMessage(error)) },
     )
   }
 

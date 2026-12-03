@@ -2423,6 +2423,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Lưu và duyệt': 'Save and approve',
   'Đã lưu và duyệt hồ sơ': 'Profile saved and approved',
   'Đã lưu và duyệt bản mới, bản cũ đã lưu trữ': 'New version saved and approved, the old one archived',
+  'Đã duyệt bản mới nhưng chưa lưu trữ được bản cũ. Thử lưu trữ lại bản cũ.': 'The new version is approved but the old one could not be archived. Try archiving the old version again.',
   'Chia sẻ CSV': 'Share CSV',
   'Chưa chia sẻ được báo cáo, thử lại': 'Could not share the report, try again',
   'Luật đang bật được xét mỗi ngày sau đánh giá sức khỏe của nhà. Thoả điều kiện thì mở một khuyến nghị cho chủ trại; hiệu quả đo sau 7 ngày kể từ khi chấp nhận.': 'Active rules are checked every day after the house health assessment. When one holds, a recommendation opens for the farm owner; its effect is measured 7 days after acceptance.',
