@@ -52,7 +52,7 @@ Phân công như `todo-audit-1121.md`: **backend và web do Bảo làm, mobile d
 | 3 | `fix/web-expert-layout` | Bảo (Tuấn xem) | #8…#15 | PR 2 |
 | 4 | `fix/web-technician-farms` | Bảo | #16 (W-15) | — |
 | 5 | mobile chuyên gia | Tuấn (Len làm thay, `fix/mobile-expert-audit`) | #6 · **Xong** | — |
-| 6 | mobile kỹ thuật viên | Len | #3, #4, #5 và M-15, M-16 của `todo-audit-1121.md` · **Xong**: #5 trên `fix/mobile-expert-audit` (27/11), M-16 trên `fix/mobile-farmowner-audit` (26/11), #3, #4, M-15 trên `feat/mobile-technician-work` (03/12) | — |
+| 6 | mobile kỹ thuật viên | Len | #3, #4, #5 và M-15, M-16 của `todo-audit-1121.md` · **Xong**: #5 trên `fix/mobile-expert-audit` (27/11), M-16 trên `fix/mobile-farmowner-audit` (26/11), #3, #4, M-15 trên `feat/mobile-technician-work` (03/12; cùng nhánh bố trí lại: bỏ màn Phân tích riêng, màn nhà 3 tab Việc · Thiết bị · Lịch sử) | — |
 | 7 | backend kỹ thuật viên | Kiệt | #7 | — |
 | 8 | `chore/e2e-data-cleanup` | Bảo | #17: xoá dữ liệu E2E trên Atlas, chặn chạy E2E khi `MONGODB_URI` trỏ lên Atlas | — |
 

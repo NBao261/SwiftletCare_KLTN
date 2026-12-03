@@ -158,7 +158,6 @@ mobile/
    │                             #   tab Cảnh báo ─► ExpertAlertsScreen (trang kiểm chứng) · alert/[alertId] ─► ExpertAlertDetailContent · health/ ─►
    │                             #   ExpertHealthScreen · work-orders/ ─► ExpertWorkOrdersScreen (chỉ xem) · maintenance/ ─► ExpertMaintenanceScreen ·
    │                             #   recommendations/ ─► ExpertRecommendationsScreen (chỉ xem, mở Luật khuyến nghị) · báo cáo ─► report-detail/ (ExpertHouseReportDetail)
-   │  └─ house-analytics/        # Phân tích của kỹ thuật viên (không có tab Phân tích): TechnicianAnalyticsScreen, có nút ‹
    ├─ components/
    │  ├─ ui/                     # text · button · pressable-scale · text-field · code-input · form-message · card · icon-button · bottom-sheet · skeleton · empty-state · loading-overlay · toast
    │  ├─ auth/                   # AuthScreenLayout.tsx (khung chung các màn xác thực, không cuộn; form nhích lên vừa đủ khi bàn phím mở) ·
@@ -174,7 +173,7 @@ mobile/
    │  │                          #   HarvestRunSheet (ghi / sửa một lần thu: ngày thu chọn bằng ô lịch `ui/date-field`, không quá hôm nay, bảng 3 loại yến số tổ + gram — khung SettingsTable +
    │  │                          #   SettingsEditActions như form tạo mới của trang cài đặt; lưu lỗi một phần thì giữ loại đã lưu như web; Xoá lần thu có hỏi lại)
    │  ├─ analytics/              # màn Phân tích: màn riêng của chuyên gia ExpertAnalyticsView (ExpertAnalyticsTabs, AnalyticsFilterBar, AnalyticsRangeChips, KpiGrid, ExpertBirdTab, EnvironmentTab + ExpertCorrelationCard, ExpertControlTab, ExpertHarvestTab; hook useExpertAnalyticsScope, useAnalyticsKpis) — màn của role khác: AnalyticsTabs (ba nhóm kiểu segmented như web + mục con dạng chữ gạch chân, dính khi cuộn) · AnalyticsScopeSheet (Farm › Nhà › Zone) · AnalyticsSectionContent (chọn khối theo mục) · SectionHeader + RangePickerButton (nút "24 giờ ▾" ở góc tiêu đề thẻ) · StatStrip (dải số 2×2 như web) · ChoiceChips · KpiTile (Trang chủ chuyên gia) · StatRow ·
-   │  │                          #   TechnicianAnalyticsScreen (route house-analytics, kỹ thuật viên không có tab Phân tích)
+   │  │                          #   TechnicianBirdTrendCard (đàn chim 7 ngày ở tab Lịch sử của màn nhà kỹ thuật viên)
    │  │                          #   Môi trường: CurrentWeatherStrip · EnvTrendCard (Theo thời gian, như thẻ web) · ForecastSection · ZoneCompareSection (+ ZoneCompareList) · CorrelationCard · BirdTab (BucketSheet) — Vận hành thiết bị: VerdictStatsTab · ReportsSection (WeeklyHealthCard như web + ReportTab gập: HouseReportDetail, CustomReportSheet) · ControlTab (Vận hành tự động: số tóm tắt, biểu đồ, mốc bảo trì, hệ số mờ, như web) · SuggestionCard · EnergyCard · OverrideHistoryCard — So sánh nhà: HouseComparisonTab (HouseComparisonCard) · HarvestTab
    │  ├─ alert/                  # tab Cảnh báo: SeveritySummary (dải mức = lọc nhanh) · SeverityLabel · AlertFilterChips (Tầng · Loại · Phán quyết) ·
    │  │                          #   AlertRow (vuốt trái để xác nhận) · AcknowledgeSheet (chip ghi chú nhanh) ·
@@ -183,7 +182,7 @@ mobile/
    │  ├─ notification/           # chuông: NotificationInboxList (mục Thông báo) · BellAlertList (mục Cảnh báo — tiêu đề "Chưa xác nhận" luôn ở đầu, cùng hàng bên phải là nút "Xem tất cả ›" sang tab Cảnh báo như bấm thanh tab, không kèm ‹ (tab chính; tab Cảnh báo có icon chuông ở tiêu đề để mở lại chuông); đã xác nhận còn hiệu lực ở dưới tiêu đề "Đã xác nhận" (user, 2026-11-20); bấm dòng mở trang chi tiết cảnh báo)
    │  ├─ common/                 # FormKeyboardToolbar (thanh ‹ › Xong trên bàn phím của các trang cài đặt) · ReasonSheet (nhập lý do bắt buộc: mở lại, huỷ phiếu, từ chối khuyến nghị) · ComingSoonAction (thao tác backend chưa có API, nhãn "Sắp có") · RelayIcon (icon theo loại relay — Trang chủ và tab Trang trại) · BellButton (chuông duy nhất của Trang chủ, tab Trang trại và tab Cảnh báo: số = thông báo chưa đọc + cảnh báo chưa xác nhận, mở màn chuông) · ZoomableView (zoom và chạm hiện/ẩn thanh điều khiển trên khung camera)
    │  ├─ farm/                   # tab Trang trại — Màn A: FarmCard (một farm: số nhà, khu vực, thiết bị online, cảnh báo theo cấp; bấm mở Màn B ở nhà xem gần nhất, ⋮ mở Cài đặt farm);
-   │  │                          #   Nhà được giao (kỹ thuật viên): TechnicianHouseList · TechnicianHouseCard (tình trạng, thiết bị online, ca của tôi)
+   │  │                          #   Nhà yến (kỹ thuật viên, nhà được giao): TechnicianHouseList · TechnicianHouseCard (tình trạng, thiết bị online, ca của tôi)
    │  │                          #   FarmHouseFilterBar (hàng lọc Trang trại ▾ · Nhà ▾ của màn health/, harvests/);
    │  │                          #   Màn B: HouseCameraPanel (ghim đầu, thu gọn 48 px) · CameraFullscreenModal · CameraControlColumn (cột nút dọc mép phải, nút 40 icon 24 nét rỗng — khung nhỏ và toàn màn dùng chung) · CellularPlaybackPrompt · HouseZoneFilterBar (hàng lọc Nhà ▾ · Zone ▾ dưới thanh trên) · BirdCountStrip ·
    │  │                          #   ZoneAlertRow · SensorTileGrid · CollapsibleSection · ActuatorSection · RelayControlSheet ·
@@ -270,7 +269,7 @@ mobile/
                                  #   alertList (sắp xếp, lọc, đếm theo mức, nhắc lại) · alertDetail (tự đóng, nội dung riêng theo loại) · qrCode (nhãn thiết bị, mã tầng) · settingsSection (khoá mục cài đặt, quyền sửa từng mục) · settingsValidation (khoảng hợp lệ của ngưỡng, hệ số, tham số phát hiện, toạ độ — lấy từ api-spec và backend)
 ```
 
-**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà được giao · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — Phân tích của kỹ thuật viên là route `house-analytics` ở stack gốc, mọi lối tắt lấy đường dẫn ở `getAnalyticsPathname` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
+**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà yến · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — kỹ thuật viên không có màn Phân tích: số liệu của nó ở tab Lịch sử của màn nhà, lối vào xu hướng đàn chim lấy đích ở `getBirdTrendTarget` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
 
 ### 2.1 Luồng theo role trên mobile
 
@@ -357,22 +356,48 @@ Farm Owner — (tabs)
                            hoạt động chuyên gia, thông báo trong app, đăng xuất
 
 Kỹ thuật viên — (tabs)   cùng mẫu thanh tab, menu riêng (M-15, 03/12/2026); màn riêng chọn ở gốc route bằng canPerform(user, 'viewTechnicianWork');
-                         Cảnh báo, Tài khoản, chuông dùng chung màn; Màn B, Cài đặt nhà, Thu hoạch, Sức khoẻ còn dùng chung tới nhánh sau
+                         Cảnh báo, Tài khoản, chuông dùng chung màn; Màn B, Cài đặt nhà, Thu hoạch, Sức khoẻ, Khuyến nghị, phiếu có bản riêng
 ├─ Trang chủ   home        components/home/TechnicianHome: Ca trực hôm nay (đang trong ca: nhà, giờ, trực chính / phụ, giờ hết ca; ngoài ca: ca kế
 │                          tiếp; chủ trại chưa xếp ca — AUTH-FR-014) · Việc cần làm 2×2: cảnh báo chờ xác nhận ─► Cảnh báo, phiếu giao cho tôi và
 │                          bảo trì đến hạn ─► Công việc, ngày chờ đánh giá ─► pending-tasks · relay đang chạy tay · Nhà cần xử lý (tối đa 3) ─► Màn B
-│                          · Lối tắt Thu hoạch, Sức khoẻ và báo cáo, Khuyến nghị, Phân tích
-├─ Nhà được giao  farms    components/farm/TechnicianHouseList: chip Tất cả / Cần xử lý / Bình thường / Chưa có thiết bị (kèm số), ô tìm khi quá
-│                          6 nhà, nhà cần xử lý lên đầu; thẻ nhà: tình trạng (n cảnh báo, n mất kết nối), thiết bị online x/y, "Ca của tôi"
-│                          (GET /farms/{id}/houses chỉ trả ca của chính kỹ thuật viên) ─► Màn B; "Xem n cảnh báo" ─► Cảnh báo lọc sẵn nhà
-├─ Cảnh báo    alerts      dùng chung với chủ trại: xác nhận kèm nguyên nhân tại chỗ, trả lời kiểm tra tại chỗ
-├─ Công việc   work        components/work-order/TechnicianWorkScreen: Phiếu công việc (chip "Giao cho tôi" bật sẵn; Chưa đóng / Chưa bắt đầu /
-│                          Đang làm / Đã đóng) | Bảo trì định kỳ (chỉ xem: cần bảo trì ở trên, các kế hoạch khác bên dưới, chạm mở sheet kế hoạch)
-│                          ─► work-orders/[id] = TechnicianWorkOrderDetail: bước tiếp theo, Bắt đầu làm / Báo đã làm xong, checklist, lịch sử;
-│                          không duyệt, mở lại, huỷ, giao lại. Route work-orders/ và maintenance/ của kỹ thuật viên mở cùng màn này (có nút ‹)
+│                          (không còn hàng Lối tắt, 03/12/2026: chỉ việc hôm nay)
+├─ Nhà yến       farms    components/farm/TechnicianHouseList (nhà được giao; tiêu đề + chip ghim khi cuộn): chip Tất cả / Cần xử lý / Bình thường / Chưa có thiết bị (kèm số), ô tìm khi quá
+│                          6 nhà, nhà cần xử lý lên đầu; thẻ nhà cùng mẫu thẻ nhà chuyên gia (04/12/2026): tên nhà + viên trạng thái
+│                          kết nối (Trực tuyến · Mất kết nối · Chưa có thiết bị) ›; dòng cam "n cảnh báo · n mất kết nối · n phiếu đang
+│                          mở" (xám "Không có việc"); dòng farm · ca của tôi (GET /farms/{id}/houses chỉ trả ca của chính kỹ thuật viên;
+│                          đậm "Đang trong ca"); nhà có cảnh báo: viền cam loang chạy quanh thẻ, không đổ bóng ─► Màn B
+│                Màn B (components/farm/HouseTechnicianView, 03/12/2026): không có hàng lọc đầu màn (không đổi nhà: đổi ở Nhà được giao),
+│                  ⚙, 3 tab gạch chân Việc · Thiết bị · Lịch sử (?tab=work|devices|history); không có tham số thì còn việc chờ mở
+│                  Việc, hết việc mở thẳng Thiết bị; ô cam trên tab: Việc = cảnh báo chờ xác nhận + phiếu đang mở, Thiết bị = số
+│                  thiết bị mất kết nối; tab tầng (ZoneTabs) nằm ngay trên phần đổi theo tầng
+│                  Việc: dòng "n cảnh báo chờ xác nhận" nền cam loang như màn nhà chuyên gia ─► Cảnh báo (tab Chờ xác nhận, lọc sẵn
+│                  nhà) · TechnicianHouseWork (ca của tôi, phiếu đang mở)
+│                  Thiết bị: camera mở sẵn mỗi lần vào nhà (04/12/2026; thu gọn được thành thanh 48 px) + dải chim hôm nay (chạm ─►
+│                  tab Lịch sử) · "Môi trường · tầng": tab tầng, cảnh báo tầng, cảm biến, relay điều khiển tay ·
+│                  TechnicianDeviceSection "Thiết bị của nhà":
+│                  mọi camera, bộ điều khiển của nhà (trạng thái, tín hiệu gần nhất; chạm ─► DeviceDetailSheet: Khởi động lại khi trực
+│                  tuyến, Cài lại Wi-Fi, phiếu đang mở của thiết bị — GET /work-orders?nodeId, chạm ─► chi tiết phiếu), "Quản lý" ─► ⚙;
+│                  ngay dưới danh sách, trong cùng khung: Kiểm tra kết nối (tải lại trạng thái; kết quả 3 ô cố định Trực tuyến · Mất kết
+│                  nối · Kiểm lúc + hướng dẫn tại chỗ) và Đọc lại cảm biến (tải lại số đo mới nhất từng tầng — số hiện ở mục Môi trường
+│                  phía trên, không lặp lại; ghi giờ đọc và tầng chưa có số mới trong 30 giây — backend chưa có lệnh bắt đo ngay)
+│                  Lịch sử: TechnicianHouseHistory — trạng thái ngày + đánh giá ngày (BR-31) · Đàn chim 7 ngày (ANALYTICS-FR-002, chạm cột ─►
+│                  số đếm 5 phút) · Điều khiển tay của tầng (tab tầng ngay trong mục): % chạy tự động 24 giờ + lịch sử (ENV-FR-019; Xem tất
+│                  cả ─► trang override-history/[zoneId], không mở sheet) · Khuyến nghị của nhà (3 dòng, chỉ
+│                  xem, Xem tất cả ─► recommendations) · Thu hoạch (sản lượng tháng ─► harvests); không có biểu đồ môi trường (FR-001)
+├─ Cảnh báo    alerts      dùng chung với chủ trại: xác nhận kèm nguyên nhân tại chỗ, trả lời kiểm tra tại chỗ; hàng lọc riêng
+│                          TechnicianAlertScopeBar: Nhà (mọi nhà được giao, không có ô Trang trại) · Khu vực (chọn được khi chưa chọn nhà) · ✕ xoá lọc
+├─ Công việc   work        components/work-order/TechnicianWorkScreen: hàng lọc Nhà (TechnicianHouseFilterBar, mọi nhà được giao, ✕ bỏ lọc;
+│                          dùng chung cho hai phần) · Phiếu công việc (chip "Giao cho tôi" bật sẵn; Chưa đóng / Chưa bắt đầu / Đang làm /
+│                          Chờ duyệt / Đã đóng / Tất cả) | Bảo trì định kỳ (chỉ xem: Cần bảo trì ở trên, Kế hoạch theo lịch bên dưới, chạm mở
+│                          sheet kế hoạch; ?planId mở sẵn một kế hoạch)
+│                          ─► work-orders/[id] = TechnicianWorkOrderDetail: bước tiếp theo, nhà, người được giao, người tạo, cảnh báo gốc, mốc,
+│                          checklist, kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — chạm ─► PhotoViewerModal xem lớn, vuốt qua ảnh),
+│                          lịch sử có tên người làm; Bắt đầu làm / Báo đã làm xong; không duyệt, mở lại, huỷ, giao lại. "Mở nhà yến" và "Xem kế
+│                          hoạch bảo trì" dùng router.dismissTo: về bộ tab đã có, không chồng thêm bản tab. Route work-orders/ và maintenance/ của
+│                          kỹ thuật viên mở cùng màn này (có nút ‹)
 └─ Tài khoản   profile     trang cơ bản dùng chung, thêm dòng nhận push
-   Ngoài tab: house-analytics (Phân tích của nhà được giao — không So sánh nhà, không Gợi ý hệ số; mở từ Màn B, Thu hoạch, chi tiết cảnh báo,
-   thông báo báo cáo, Trang chủ) · recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
+   Không có màn Phân tích (03/12/2026, bỏ house-analytics): số liệu nằm ở tab Lịch sử của Màn B; cảnh báo LOW_RETURN_RATE "Đi tới" mở tab
+   đó (getBirdTrendTarget), thông báo báo cáo mở health/report/[reportId]. Ngoài tab: recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
 
 Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút tròn lime Cảnh báo ở giữa); Trang chủ, Trang trại, Phân tích dựng riêng
                          cho người chủ trại giao kiểm và chỉnh nhà yến (27/11/2026), Cảnh báo và Tài khoản dùng chung màn
