@@ -4,6 +4,7 @@ import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircleIcon, GearSixIcon } from 'phosphor-react-native'
 import { ExpertAlertsScreen } from '@/components/alert/ExpertAlertsScreen'
+import { TechnicianAlertScopeBar } from '@/components/alert/TechnicianAlertScopeBar'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { AlertFilterChips } from '@/components/alert/AlertFilterChips'
 import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
@@ -78,10 +79,11 @@ function AlertsOperationsScreen() {
   const [isRefreshing, setRefreshing] = useState(false)
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
   const canEditSettings = canPerform(user, 'editNotificationSettings')
+  // Kỹ thuật viên lọc theo nhà được giao (không có ô Trang trại) và có nút ✕ xoá lọc
+  const isTechnician = canPerform(user, 'viewTechnicianWork')
   const zoneIds = scope.zones.map(zone => zone._id)
 
   useAlertRooms(scope.house?._id ?? null, zoneIds)
-
 
   // Cảnh báo mới / xác nhận / phán quyết chỉ đánh dấu danh sách cũ (invalidateAlertQueries): tab đang hiện thì tải lại ngay
   useRefetchInvalidatedAlertLists(isFocused)
@@ -127,22 +129,10 @@ function AlertsOperationsScreen() {
       )
     }
     if (list.isListError) {
-      return (
-        <EmptyState
-          message={t('Không tải được cảnh báo')}
-          actionLabel={t('Thử lại')}
-          onAction={list.retryList}
-        />
-      )
+      return <EmptyState message={t('Không tải được cảnh báo')} actionLabel={t('Thử lại')} onAction={list.retryList} />
     }
     if (hasFilter) {
-      return (
-        <EmptyState
-          message={t('Không có cảnh báo khớp bộ lọc')}
-          actionLabel={t('Xoá lọc')}
-          onAction={scope.clearFilters}
-        />
-      )
+      return <EmptyState message={t('Không có cảnh báo khớp bộ lọc')} actionLabel={t('Xoá lọc')} onAction={scope.clearFilters} />
     }
     if (!isOpenTab) return <EmptyState message={t('Không có cảnh báo nào ở trạng thái này')} />
     return (
@@ -159,44 +149,54 @@ function AlertsOperationsScreen() {
   const pendingTotal = list.pendingTotal
   const header = (
     <View style={styles.header}>
-      {/* Phạm vi như bộ lọc Trang trại · Nhà · Zone của web; khu vực chọn được khi đang xem một nhà */}
-      <ScopeFilterBar
-        fields={[
-          {
-            key: 'farm',
-            label: t('Trang trại'),
-            value: scope.farm?.name ?? t('Tất cả trang trại'),
-            sheetTitle: t('Chọn trang trại'),
-            options: [
-              ...(scope.hasMultipleFarms ? [{ id: ALL, label: t('Tất cả trang trại') }] : []),
-              ...scope.farms.map(farm => ({ id: farm._id, label: farm.name })),
-            ],
-            selectedId: scope.farmId ?? ALL,
-            onSelect: id => scope.selectFarm(id === ALL ? null : id),
-            disabled: !scope.hasMultipleFarms,
-          },
-          {
-            key: 'house',
-            label: t('Nhà'),
-            value: scope.house?.name ?? t('Tất cả nhà'),
-            sheetTitle: t('Chọn nhà yến'),
-            options: [{ id: ALL, label: t('Tất cả nhà') }, ...scope.houses.map(house => ({ id: house._id, label: house.name }))],
-            selectedId: scope.house?._id ?? ALL,
-            onSelect: id => scope.selectHouse(id === ALL ? null : id),
-            disabled: scope.farmId === null || scope.houses.length === 0,
-          },
-          {
-            key: 'zone',
-            label: t('Khu vực'),
-            value: scope.zones.find(zone => zone._id === scope.zoneId)?.name ?? t('Tất cả'),
-            sheetTitle: t('Chọn khu vực'),
-            options: [{ id: ALL, label: t('Tất cả khu vực') }, ...scope.zones.map(zone => ({ id: zone._id, label: zone.name }))],
-            selectedId: scope.zoneId ?? ALL,
-            onSelect: id => scope.selectZone(id === ALL ? null : id),
-            disabled: !scope.house || scope.zones.length === 0,
-          },
-        ]}
-      />
+      {/* Phạm vi như bộ lọc Trang trại · Nhà · Zone của web; khu vực chọn được khi đang xem một nhà. Kỹ thuật viên: Nhà · Khu vực */}
+      {isTechnician ? (
+        <TechnicianAlertScopeBar scope={scope} />
+      ) : (
+        <ScopeFilterBar
+          fields={[
+            {
+              key: 'farm',
+              label: t('Trang trại'),
+              value: scope.farm?.name ?? t('Tất cả trang trại'),
+              sheetTitle: t('Chọn trang trại'),
+              options: [
+                ...(scope.hasMultipleFarms ? [{ id: ALL, label: t('Tất cả trang trại') }] : []),
+                ...scope.farms.map(farm => ({ id: farm._id, label: farm.name })),
+              ],
+              selectedId: scope.farmId ?? ALL,
+              onSelect: id => scope.selectFarm(id === ALL ? null : id),
+              disabled: !scope.hasMultipleFarms,
+            },
+            {
+              key: 'house',
+              label: t('Nhà'),
+              value: scope.house?.name ?? t('Tất cả nhà'),
+              sheetTitle: t('Chọn nhà yến'),
+              options: [
+                { id: ALL, label: t('Tất cả nhà') },
+                ...scope.houses.map(house => ({ id: house._id, label: house.name })),
+              ],
+              selectedId: scope.house?._id ?? ALL,
+              onSelect: id => scope.selectHouse(id === ALL ? null : id),
+              disabled: scope.farmId === null || scope.houses.length === 0,
+            },
+            {
+              key: 'zone',
+              label: t('Khu vực'),
+              value: scope.zones.find(zone => zone._id === scope.zoneId)?.name ?? t('Tất cả'),
+              sheetTitle: t('Chọn khu vực'),
+              options: [
+                { id: ALL, label: t('Tất cả khu vực') },
+                ...scope.zones.map(zone => ({ id: zone._id, label: zone.name })),
+              ],
+              selectedId: scope.zoneId ?? ALL,
+              onSelect: id => scope.selectZone(id === ALL ? null : id),
+              disabled: !scope.house || scope.zones.length === 0,
+            },
+          ]}
+        />
+      )}
       <SeveritySummary
         counts={list.counts}
         selected={scope.severity}
@@ -233,7 +233,11 @@ function AlertsOperationsScreen() {
             <View style={styles.headerActions}>
               <BellButton />
               {canEditSettings && (
-                <IconButton icon={GearSixIcon} label={t('Cài đặt thông báo')} onPress={() => router.push('/notification-settings')} />
+                <IconButton
+                  icon={GearSixIcon}
+                  label={t('Cài đặt thông báo')}
+                  onPress={() => router.push('/notification-settings')}
+                />
               )}
             </View>
           }
@@ -262,12 +266,7 @@ function AlertsOperationsScreen() {
           // Phân trang ở server: cuộn gần cuối hoặc bấm "Xem thêm" thì tải trang kế (có thể sang trạng thái/mức kế tiếp)
           ListFooterComponent={
             list.hasNextPage ? (
-              <Button
-                label={t('Xem thêm')}
-                variant="link"
-                loading={list.isFetchingNextPage}
-                onPress={list.fetchNextPage}
-              />
+              <Button label={t('Xem thêm')} variant="link" loading={list.isFetchingNextPage} onPress={list.fetchNextPage} />
             ) : undefined
           }
           onEndReached={() => {
