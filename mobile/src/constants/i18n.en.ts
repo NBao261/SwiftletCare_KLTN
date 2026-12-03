@@ -3059,7 +3059,7 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Tải thêm ({count})': 'Load more ({count})',
   'Kiểm lúc': 'Checked at',
   'Không tải được lịch sử điều khiển tay': 'Could not load the manual control history',
-  '{zone} · {count} lần': '{zone} · {count} times',
+  '{zone} · {count} lần gần đây': '{zone} · {count} recent times',
   'Tải lúc {time} · số đo mới nhất đo lúc {measuredAt}, xem ở mục Môi trường phía trên':
     'Loaded at {time} · newest reading taken at {measuredAt}, shown in the Environment section above',
   'Chưa có số mới: {zones}. Bấm Tải lại trạng thái.': 'No new reading yet: {zones}. Tap Reload status.',

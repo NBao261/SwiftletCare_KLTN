@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
-import { BucketSheet } from '@/components/analytics/BucketSheet'
+import { TechnicianBucketSheet } from '@/components/analytics/TechnicianBucketSheet'
 import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { BirdBarChart } from '@/components/charts/BirdBarChart'
 import { CHART_HEIGHT, ChartFrame } from '@/components/charts/ChartFrame'
@@ -80,7 +80,7 @@ export function TechnicianBirdTrendCard({ houseId, today }: TechnicianBirdTrendC
           {t('Cột xám: ngày thiếu phiên sáng hoặc chiều, chưa tính tỉ lệ về tổ.')}
         </Text>
       )}
-      <BucketSheet
+      <TechnicianBucketSheet
         houseId={houseId}
         date={bucketDate}
         dates={dates}

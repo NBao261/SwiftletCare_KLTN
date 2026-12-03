@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
-import { DeviceDetailSheet, type SelectedDevice } from '@/components/farm/DeviceDetailSheet'
+import { TechnicianDeviceDetailSheet, type TechnicianSelectedDevice } from '@/components/farm/TechnicianDeviceDetailSheet'
 import { AddDeviceSheet, type AddDeviceTarget } from '@/components/farm/settings/AddDeviceSheet'
 import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
 import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
@@ -45,10 +45,10 @@ const SKELETON_COUNT = 4
 
 // Thiết bị đang mở trong sheet chi tiết, tra theo id trong danh sách hiện tại; thiết bị không còn (gỡ, dời) thì null, sheet đóng
 function findSelectedDevice(
-  key: { kind: SelectedDevice['kind']; id: string } | null,
+  key: { kind: TechnicianSelectedDevice['kind']; id: string } | null,
   controllers: SensorNode[],
   cameras: CameraNode[],
-): SelectedDevice | null {
+): TechnicianSelectedDevice | null {
   if (!key) return null
   if (key.kind === 'controller') {
     const device = controllers.find(controller => controller._id === key.id)
@@ -98,7 +98,7 @@ export function HouseTechnicianSettings() {
   const cameras = (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === houseId)
   const controllers = (sensorNodesQuery.data?.data ?? []).filter(node => node.zone_id === zone?._id)
   const [deviceTarget, setDeviceTarget] = useState<AddDeviceTarget | null>(null)
-  const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: SelectedDevice['kind']; id: string } | null>(null)
+  const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: TechnicianSelectedDevice['kind']; id: string } | null>(null)
   const selectedDevice = findSelectedDevice(selectedDeviceKey, controllers, cameras)
   // Mỗi lần mở sheet một key mới để sheet bắt đầu trống (không giữ mã kích hoạt của lần trước)
   const [sheetKey, setSheetKey] = useState(0)
@@ -290,7 +290,7 @@ export function HouseTechnicianSettings() {
             toast.show(message)
           }}
         />
-        <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
+        <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
       </View>
       {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}

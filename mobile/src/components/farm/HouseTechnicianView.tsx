@@ -7,19 +7,19 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { CaretRightIcon, GearSixIcon } from 'phosphor-react-native'
 import { BellButton } from '@/components/common/BellButton'
 import { RetryLine } from '@/components/common/RetryLine'
-import { ActuatorSection } from '@/components/farm/ActuatorSection'
-import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
-import { DeviceDetailSheet, type SelectedDevice } from '@/components/farm/DeviceDetailSheet'
+import { TechnicianActuatorSection } from '@/components/farm/TechnicianActuatorSection'
+import { TechnicianBirdCountStrip } from '@/components/farm/TechnicianBirdCountStrip'
+import { TechnicianDeviceDetailSheet, type TechnicianSelectedDevice } from '@/components/farm/TechnicianDeviceDetailSheet'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
-import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
-import { RelayControlSheet } from '@/components/farm/RelayControlSheet'
+import { TechnicianHouseCameraPanel } from '@/components/farm/TechnicianHouseCameraPanel'
+import { TechnicianLiveSensorPanel } from '@/components/farm/TechnicianLiveSensorPanel'
+import { TechnicianRelayControlSheet } from '@/components/farm/TechnicianRelayControlSheet'
 import { TechnicianDeviceSection } from '@/components/farm/TechnicianDeviceSection'
 import { TechnicianDeviceWorkOrders } from '@/components/farm/TechnicianDeviceWorkOrders'
 import { TechnicianHouseHistory } from '@/components/farm/TechnicianHouseHistory'
 import { TechnicianHouseWork } from '@/components/farm/TechnicianHouseWork'
-import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
-import { ZoneTabs } from '@/components/farm/ZoneTabs'
+import { TechnicianZoneAlertRow } from '@/components/farm/TechnicianZoneAlertRow'
+import { TechnicianZoneTabs } from '@/components/farm/TechnicianZoneTabs'
 import { HomeSection } from '@/components/home/HomeSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
@@ -61,13 +61,13 @@ const CLOCK_INTERVAL_MS = 60_000
 // Cao bằng dòng cảnh báo nền cam
 const ALERT_SKELETON_HEIGHT = 56
 
-// Thiết bị đang mở trong sheet chi tiết, tra theo id trong danh sách mới nhất (sau Kiểm tra kết nối trạng thái đổi theo); thiết bị không
-// còn (gỡ, dời nhà) thì null, sheet đóng
+// Thiết bị đang mở trong sheet chi tiết, tra theo id trong danh sách mới nhất (sau Tải lại trạng thái, trạng thái đổi theo);
+// thiết bị không còn (gỡ, dời nhà) thì null, sheet đóng
 function findSelectedDevice(
-  key: { kind: SelectedDevice['kind']; id: string } | null,
+  key: { kind: TechnicianSelectedDevice['kind']; id: string } | null,
   controllers: SensorNode[],
   cameras: CameraNode[],
-): SelectedDevice | null {
+): TechnicianSelectedDevice | null {
   if (!key) return null
   if (key.kind === 'controller') {
     const device = controllers.find(controller => controller._id === key.id)
@@ -150,7 +150,7 @@ export function HouseTechnicianView() {
     else if (houseAlerts && workOrderTotal !== undefined) setTab(pickTechnicianHouseTab(pendingWorkCount))
   }
   const tab: TechnicianHouseTab = chosenTab ?? 'work'
-  const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: SelectedDevice['kind']; id: string } | null>(null)
+  const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: TechnicianSelectedDevice['kind']; id: string } | null>(null)
   const selectedDevice = findSelectedDevice(
     selectedDeviceKey,
     sensorNodesQuery.data?.data ?? [],
@@ -207,7 +207,13 @@ export function HouseTechnicianView() {
         <EmptyState message={t('Zone chưa có thiết bị gửi dữ liệu')} actionLabel={t('Thêm thiết bị')} onAction={openSettings} />
       )
     }
-    return <LiveSensorPanel telemetry={detail.telemetry} thresholds={detail.zone.thresholds} zoneAlerts={detail.zoneAlerts} />
+    return (
+      <TechnicianLiveSensorPanel
+        telemetry={detail.telemetry}
+        thresholds={detail.zone.thresholds}
+        zoneAlerts={detail.zoneAlerts}
+      />
+    )
   }
 
   // Chưa tìm được nhà (đang tải, lỗi, hoặc nhà đã bị xoá / thôi được giao)
@@ -264,7 +270,7 @@ export function HouseTechnicianView() {
       )
     }
     return (
-      <ZoneAlertRow
+      <TechnicianZoneAlertRow
         count={houseAlerts.total}
         label={t('{count} cảnh báo chờ xác nhận', { count: houseAlerts.total })}
         severity={highest.severity}
@@ -276,7 +282,7 @@ export function HouseTechnicianView() {
 
   // Hàng tab tầng đặt ngay trên phần đổi theo tầng (user, 03/12/2026), không ở đầu màn; nhà chỉ có 1 tầng thì không hiện
   const zoneTabs = detail.zone ? (
-    <ZoneTabs
+    <TechnicianZoneTabs
       zones={detail.zones}
       selectedZoneId={detail.zone._id}
       alertZoneIds={detail.alertZoneIds}
@@ -297,7 +303,7 @@ export function HouseTechnicianView() {
   const renderDevicesTab = () => (
     <>
       <View style={styles.cameraBlock}>
-        <HouseCameraPanel
+        <TechnicianHouseCameraPanel
           cameras={detail.cameras}
           today={detail.today}
           isLoading={detail.isCamerasLoading}
@@ -305,7 +311,7 @@ export function HouseTechnicianView() {
           onRetry={retry}
           isActive={isFocused && !isSheetOpen && tab === 'devices'}
         />
-        <BirdCountStrip today={detail.today} onPress={() => setTab('history')} />
+        <TechnicianBirdCountStrip today={detail.today} onPress={() => setTab('history')} />
       </View>
       <HomeSection title={detail.zone ? t('Môi trường · {zone}', { zone: detail.zone.name }) : t('Môi trường')}>
         {zoneTabs}
@@ -332,14 +338,14 @@ export function HouseTechnicianView() {
         </View>
       )}
       {detail.zoneAlertCount > 0 && detail.zoneHighestSeverity && (
-        <ZoneAlertRow
+        <TechnicianZoneAlertRow
           count={detail.zoneAlertCount}
           severity={detail.zoneHighestSeverity}
           onPress={() => openAlerts(detail.zone?._id)}
         />
       )}
       {renderSensors()}
-      <ActuatorSection
+      <TechnicianActuatorSection
         controllers={detail.controllers}
         telemetry={detail.telemetry}
         zoneAlerts={detail.zoneAlerts}
@@ -389,14 +395,14 @@ export function HouseTechnicianView() {
       </ScrollView>
 
       {/* Mỗi lần chọn relay dựng lại sheet để lựa chọn BẬT/TẮT bắt đầu từ trạng thái hiện tại */}
-      <RelayControlSheet
+      <TechnicianRelayControlSheet
         key={relaySelection ? `${relaySelection.controllerId}-${relaySelection.relay}` : 'closed'}
         controller={selectedController}
         relay={relaySelection?.relay ?? null}
         onClose={() => setRelaySelection(null)}
       />
       {/* Chi tiết thiết bị: chẩn đoán, khởi động lại (kết nối lại), cài lại Wi-Fi, phiếu đang mở của thiết bị */}
-      <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)}>
+      <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)}>
         {selectedDevice && (
           <TechnicianDeviceWorkOrders
             nodeId={selectedDevice.device._id}
@@ -404,7 +410,7 @@ export function HouseTechnicianView() {
             onCloseSheet={() => setSelectedDeviceKey(null)}
           />
         )}
-      </DeviceDetailSheet>
+      </TechnicianDeviceDetailSheet>
     </View>
   )
 }

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { OverrideHistoryCard } from '@/components/analytics/OverrideHistoryCard'
+import { TechnicianOverrideHistoryCard } from '@/components/analytics/TechnicianOverrideHistoryCard'
 import { TechnicianBirdTrendCard } from '@/components/analytics/TechnicianBirdTrendCard'
 import { RetryLine } from '@/components/common/RetryLine'
-import { HouseYieldRow } from '@/components/farm/HouseYieldRow'
-import { HealthDayCard } from '@/components/health/HealthDayCard'
+import { TechnicianHouseYieldRow } from '@/components/farm/TechnicianHouseYieldRow'
+import { TechnicianHealthDayCard } from '@/components/health/TechnicianHealthDayCard'
 import { HomeSection } from '@/components/home/HomeSection'
 import { RecommendationRow } from '@/components/recommendation/RecommendationRow'
 import { Card } from '@/components/ui/card'
@@ -99,13 +99,13 @@ export function TechnicianHouseHistory({ house, zone, zones, today, zoneTabs }: 
 
   return (
     <>
-      <HealthDayCard houseId={house._id} />
+      <TechnicianHealthDayCard houseId={house._id} />
       <TechnicianBirdTrendCard houseId={house._id} today={today} />
       {zone && (
         <HomeSection title={t('Điều khiển tay · {zone}', { zone: zone.name })}>
           {zoneTabs}
           <Card>{renderAutonomy()}</Card>
-          <OverrideHistoryCard
+          <TechnicianOverrideHistoryCard
             zoneId={zone._id}
             onViewAll={() =>
               router.push({ pathname: '/override-history/[zoneId]', params: { zoneId: zone._id, zoneName: zone.name } })
@@ -122,7 +122,7 @@ export function TechnicianHouseHistory({ house, zone, zones, today, zoneTabs }: 
         <Card>{renderRecommendations()}</Card>
       </HomeSection>
       <HomeSection title={t('Thu hoạch')}>
-        <HouseYieldRow farmId={house.farm_id} houseId={house._id} zoneIds={zones.map(item => item._id)} />
+        <TechnicianHouseYieldRow farmId={house.farm_id} houseId={house._id} zoneIds={zones.map(item => item._id)} />
       </HomeSection>
     </>
   )

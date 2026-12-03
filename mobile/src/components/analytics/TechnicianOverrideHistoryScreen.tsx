@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { OverrideRow } from '@/components/analytics/OverrideHistoryCard'
+import { TechnicianOverrideRow } from '@/components/analytics/TechnicianOverrideHistoryCard'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -17,7 +17,7 @@ import { t } from '@/utils/i18n.utils'
 const SKELETON_ROWS = 4
 const ROW_SKELETON_HEIGHT = 64
 
-interface OverrideHistoryScreenProps {
+interface TechnicianOverrideHistoryScreenProps {
   zoneId: string
   // Tên tầng ghi dưới tiêu đề; không có thì bỏ
   zoneName?: string
@@ -25,7 +25,7 @@ interface OverrideHistoryScreenProps {
 
 /** Mọi lần điều khiển tay của một tầng (ENV-FR-019) trên một trang có nút ‹, thay cho sheet "Xem tất cả" (user, 04/12/2026): relay,
  * bật/tắt, người bật, bắt đầu – kết thúc, lý do kết thúc, có xác nhận cảnh báo khi bật không. Kéo xuống để tải lại */
-export function OverrideHistoryScreen({ zoneId, zoneName }: OverrideHistoryScreenProps) {
+export function TechnicianOverrideHistoryScreen({ zoneId, zoneName }: TechnicianOverrideHistoryScreenProps) {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -62,7 +62,7 @@ export function OverrideHistoryScreen({ zoneId, zoneName }: OverrideHistoryScree
     return (
       <Card>
         {overrides.map((log, index) => (
-          <OverrideRow key={log._id} log={log} hasDivider={index > 0} />
+          <TechnicianOverrideRow key={log._id} log={log} hasDivider={index > 0} />
         ))}
       </Card>
     )
@@ -73,13 +73,20 @@ export function OverrideHistoryScreen({ zoneId, zoneName }: OverrideHistoryScree
       <AppHeader title={t('Lịch sử điều khiển tay')} onBack={goBack} />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => void handleRefresh()} />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={palette.textSecondary}
+            colors={[palette.text]}
+          />
+        }
       >
         {zoneName ? (
           <Text variant="small" color={palette.textSecondary}>
             {overridesQuery.isLoading || overridesQuery.isError
               ? zoneName
-              : t('{zone} · {count} lần', { zone: zoneName, count: overrides.length })}
+              : t('{zone} · {count} lần gần đây', { zone: zoneName, count: overrides.length })}
           </Text>
         ) : null}
         {renderBody()}
