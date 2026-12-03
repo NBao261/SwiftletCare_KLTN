@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { CaretRightIcon, CpuIcon, VideoCameraIcon } from 'phosphor-react-native'
-import type { SelectedDevice } from '@/components/farm/DeviceDetailSheet'
+import type { TechnicianSelectedDevice } from '@/components/farm/TechnicianDeviceDetailSheet'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { HomeSection } from '@/components/home/HomeSection'
 import { Button } from '@/components/ui/button'
@@ -22,7 +22,7 @@ import { t } from '@/utils/i18n.utils'
 
 // "x giây trước" của tín hiệu và số đo chạy theo từng giây
 const CLOCK_INTERVAL_MS = 1000
-// Hai lần gửi số đo cách nhau quá 30 giây là mất kết nối (Report 3 §4.5, bảng hằng số): số cũ hơn thì báo chưa có số mới
+// Bộ điều khiển im quá 30 giây là mất kết nối (BR-10), và số đo cũ hơn mốc đó không còn tính (BR-34): báo tầng chưa có số mới
 const TELEMETRY_GAP_MS = 30 * 1000
 const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000
 const DOT_SIZE = 8
@@ -34,7 +34,7 @@ interface TechnicianDeviceSectionProps {
   house: House
   // Mọi tầng của nhà: bộ điều khiển và số đo của cả nhà, không chỉ tầng đang xem
   zones: readonly Zone[]
-  onOpenDevice: (selected: SelectedDevice) => void
+  onOpenDevice: (selected: TechnicianSelectedDevice) => void
   // Thêm, dời tầng, thay, gỡ thiết bị (SF-01, G-34) ở Thiết bị và tham số
   onManage: () => void
 }
@@ -46,10 +46,10 @@ function formatVietnamClock(time: number): string {
 
 /** "Thiết bị của nhà" ở tab Thiết bị của màn nhà kỹ thuật viên (user, 03/12/2026): mọi camera và bộ điều khiển của nhà với trạng
  * thái và tín hiệu gần nhất (FARM-FR-006), chạm mở chi tiết — khởi động lại để kết nối lại (FARM-FR-013, chỉ khi đang trực tuyến),
- * cài lại Wi-Fi. Hai nút ngay dưới danh sách (user, 04/12/2026): "Kiểm tra kết nối" tải lại trạng thái, kết quả là 3 ô cố định
- * (trực tuyến, mất kết nối, giờ kiểm tra) và việc làm tiếp; "Đọc lại cảm biến" tải lại số đo mới nhất từng tầng — số hiện ở mục Môi
- * trường phía trên, ở đây chỉ ghi giờ đọc và tầng chưa có số mới. Backend chưa có lệnh bắt bộ điều khiển đo ngay, nên số đọc lại là
- * lần gửi gần nhất của nó. Màn riêng của kỹ thuật viên */
+ * cài lại Wi-Fi. Hai nút ngay dưới danh sách (user, 04/12/2026): "Tải lại trạng thái" tải lại trạng thái kết nối, kết quả là 3 ô cố
+ * định (trực tuyến, mất kết nối, giờ kiểm tra) và việc làm tiếp; "Tải lại số đo" tải lại số đo mới nhất từng tầng — số hiện ở mục
+ * Môi trường phía trên, ở đây ghi giờ tải, giờ đo của số mới nhất và tầng chưa có số mới. Backend chưa có lệnh bắt bộ điều khiển đo
+ * ngay, nên nút chỉ tải lại lần gửi gần nhất của nó, không gọi là "đọc cảm biến". Màn riêng của kỹ thuật viên */
 export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }: TechnicianDeviceSectionProps) {
   const palette = usePalette()
   const queryClient = useQueryClient()
@@ -68,7 +68,7 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
   const zoneById = new Map(zones.map(zone => [zone._id, zone]))
   const controllers = (sensorNodesQuery.data?.data ?? []).filter(node => zoneById.has(node.zone_id))
   const cameras = (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === house._id)
-  const devices: SelectedDevice[] = [
+  const devices: TechnicianSelectedDevice[] = [
     ...cameras.map(device => ({ kind: 'camera' as const, device })),
     ...controllers.map(device => ({ kind: 'controller' as const, device })),
   ]
@@ -110,7 +110,7 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
   }
 
   // Dòng phụ của một thiết bị: loại, tầng (bộ điều khiển), tín hiệu gần nhất
-  const getCaption = ({ kind, device }: SelectedDevice): string => {
+  const getCaption = ({ kind, device }: TechnicianSelectedDevice): string => {
     const typeLabel = kind === 'controller' ? (zoneById.get(device.zone_id)?.name ?? t('Controller')) : t('Camera AI')
     const heartbeat = device.last_heartbeat
       ? t('tín hiệu {elapsed} trước', { elapsed: formatElapsed(now - new Date(device.last_heartbeat).getTime()) })
@@ -217,13 +217,13 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
     )
   }
 
-  // Kết quả đọc lại: số đo hiện ở mục Môi trường phía trên (cùng bộ nhớ tạm), ở đây chỉ ghi giờ đọc và tầng nào chưa có số mới
+  // Kết quả tải lại: số đo hiện ở mục Môi trường phía trên (cùng bộ nhớ tạm), ở đây ghi giờ tải, giờ đo mới nhất, tầng chưa có số mới
   const renderReadResult = () => {
     if (readAt === null) return null
     if (isReadError) {
       return (
         <Text variant="small" weight="semiBold" color={palette.alert}>
-          {t('Không đọc được số đo lúc {time}: mạng của điện thoại hoặc máy chủ có lỗi', { time: formatVietnamClock(readAt) })}
+          {t('Không tải được số đo lúc {time}: mạng của điện thoại hoặc máy chủ có lỗi', { time: formatVietnamClock(readAt) })}
         </Text>
       )
     }
@@ -234,14 +234,23 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
         return !record || now - new Date(record.timestamp).getTime() > TELEMETRY_GAP_MS
       })
       .map(zone => zone.name)
+    // Giờ đo của số mới nhất trong các tầng: cho thấy số đang xem là lúc nào, không chỉ lúc bấm tải
+    const measuredTimes = zones.flatMap(zone => {
+      const record = telemetryQuery.latestByZoneId.get(zone._id)
+      return record ? [new Date(record.timestamp).getTime()] : []
+    })
+    const measuredText = measuredTimes.length > 0 ? formatVietnamClock(Math.max(...measuredTimes)) : '_'
     return (
       <View style={styles.result}>
         <Text variant="small" weight="semiBold" style={styles.tabular}>
-          {t('Đã đọc lúc {time} · số đo ở mục Môi trường phía trên', { time: formatVietnamClock(readAt) })}
+          {t('Tải lúc {time} · số đo mới nhất đo lúc {measuredAt}, xem ở mục Môi trường phía trên', {
+            time: formatVietnamClock(readAt),
+            measuredAt: measuredText,
+          })}
         </Text>
         {staleZoneNames.length > 0 && (
           <Text variant="small" weight="semiBold" color={palette.alert}>
-            {t('Chưa có số mới: {zones}. Bấm Kiểm tra kết nối.', { zones: staleZoneNames.join(', ') })}
+            {t('Chưa có số mới: {zones}. Bấm Tải lại trạng thái.', { zones: staleZoneNames.join(', ') })}
           </Text>
         )}
       </View>
@@ -264,7 +273,7 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
         <View>{renderDevices()}</View>
         <View style={[styles.actions, { borderTopColor: palette.divider }]}>
           <Button
-            label={t('Kiểm tra kết nối')}
+            label={t('Tải lại trạng thái')}
             variant="outline"
             size="sm"
             loading={isChecking}
@@ -272,7 +281,7 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
             style={styles.action}
           />
           <Button
-            label={t('Đọc lại cảm biến')}
+            label={t('Tải lại số đo')}
             variant="outline"
             size="sm"
             loading={isReading}

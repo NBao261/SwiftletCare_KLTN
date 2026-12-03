@@ -98,16 +98,16 @@ export function TechnicianHouseCard({ row, isOnShift, isDetailMissing, onOpenHou
     connection
   ]
 
-  // Dòng việc: chỉ ghi phần đang có; phiếu chưa tải được thì bỏ khỏi dòng thay vì ghi số giả
-  const workParts = isDetailMissing
-    ? ['_']
-    : [
-        alertCount > 0 ? t('{count} cảnh báo', { count: alertCount }) : null,
-        devices.offline > 0 ? t('{count} mất kết nối', { count: devices.offline }) : null,
-        workOrderTotal ? t('{count} phiếu đang mở', { count: workOrderTotal }) : null,
-      ].filter((part): part is string => part !== null)
-  const hasWork = !isDetailMissing && workParts.length > 0
-  const workText = isDetailMissing ? '_' : hasWork ? workParts.join(' · ') : t('Không có việc')
+  // Dòng việc: chỉ ghi phần đang có. Phiếu đang tải hoặc tải lỗi thì ghi "_ phiếu đang mở", không ngầm coi là 0 phiếu
+  const isWorkOrderCountMissing = workOrdersQuery.isLoading || workOrdersQuery.isError || workOrderTotal === undefined
+  const knownWorkParts = [
+    alertCount > 0 ? t('{count} cảnh báo', { count: alertCount }) : null,
+    devices.offline > 0 ? t('{count} mất kết nối', { count: devices.offline }) : null,
+    !isWorkOrderCountMissing && workOrderTotal ? t('{count} phiếu đang mở', { count: workOrderTotal }) : null,
+  ].filter((part): part is string => part !== null)
+  const hasWork = !isDetailMissing && knownWorkParts.length > 0
+  const workParts = isWorkOrderCountMissing ? [...knownWorkParts, t('{count} phiếu đang mở', { count: '_' })] : knownWorkParts
+  const workText = isDetailMissing ? '_' : workParts.length > 0 ? workParts.join(' · ') : t('Không có việc')
 
   // Ca của tôi: backend chỉ trả ca của chính kỹ thuật viên (AUTH-FR-014); nhiều ca thì ghi ca đầu và "+n ca"
   const shiftText = isOnShift

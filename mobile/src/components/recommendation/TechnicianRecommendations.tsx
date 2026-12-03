@@ -20,7 +20,7 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { type RecommendationScope, useScopedRecommendations } from '@/hooks/recommendation/useScopedRecommendations'
 import { usePalette } from '@/hooks/theme/usePalette'
-import type { Recommendation, RecommendationStatus } from '@/types'
+import type { RecommendationStatus } from '@/types'
 import { t } from '@/utils/i18n.utils'
 
 // Mỗi chip một trạng thái, vì GET /recommendations nhận một status và phân trang ở server
@@ -52,20 +52,28 @@ export function TechnicianRecommendations() {
   const language = useLanguage()
   const insets = useSafeAreaInsets()
   const goBack = useGoBackOrHome()
-  const params = useLocalSearchParams<{ houseId?: string }>()
+  const params = useLocalSearchParams<{ houseId?: string; farmId?: string }>()
   const farmsQuery = useFarms()
   const housesQuery = useAllHouses()
   const farms = farmsQuery.data?.data ?? []
   const houses = housesQuery.houses
   const hasMultipleFarms = farms.length > 1
-  const [pickedScopeId, setPickedScopeId] = useState<string | null>(params.houseId ? `${HOUSE_PREFIX}${params.houseId}` : null)
+  // Phạm vi mở sẵn: nhà được truyền vào, rồi farm được truyền vào (thẻ khuyến nghị ở chuông mở farm có khuyến nghị đầu tiên)
+  const initialScopeId = params.houseId
+    ? `${HOUSE_PREFIX}${params.houseId}`
+    : params.farmId
+      ? `${FARM_PREFIX}${params.farmId}`
+      : null
+  const [pickedScopeId, setPickedScopeId] = useState<string | null>(initialScopeId)
   const [filter, setFilter] = useState<RecommendationFilter>('open')
-  const [selected, setSelected] = useState<Recommendation | null>(null)
+  // Giữ id thay vì cả bản ghi: danh sách tải lại thì sheet hiện bản mới nhất
+  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [isScopeSheetOpen, setScopeSheetOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
   const scopeId = pickedScopeId ?? (farms[0] ? `${FARM_PREFIX}${farms[0]._id}` : null)
   const recommendationsQuery = useScopedRecommendations(scopeId ? toScope(scopeId) : null, FILTER_STATUSES[filter])
   const recommendations = recommendationsQuery.data?.pages.flatMap(page => page.data) ?? []
+  const selected = recommendations.find(recommendation => recommendation._id === selectedId) ?? null
   const houseById = new Map(houses.map(house => [house._id, house]))
   const farmNameById = new Map(farms.map(farm => [farm._id, farm.name]))
 
@@ -126,7 +134,7 @@ export function TechnicianRecommendations() {
         hasDivider={index < recommendations.length - 1}
         // Chấp nhận hay từ chối là việc của chủ trại: kỹ thuật viên chỉ xem
         canDecide={false}
-        onPress={() => setSelected(recommendation)}
+        onPress={() => setSelectedId(recommendation._id)}
       />
     ))
   }
@@ -195,10 +203,10 @@ export function TechnicianRecommendations() {
         onAccept={() => undefined}
         onReject={() => undefined}
         onOpenWorkOrder={workOrderId => {
-          setSelected(null)
+          setSelectedId(null)
           router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId } })
         }}
-        onClose={() => setSelected(null)}
+        onClose={() => setSelectedId(null)}
       />
       <OptionSheet
         visible={isScopeSheetOpen}

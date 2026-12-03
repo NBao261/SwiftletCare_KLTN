@@ -16,6 +16,7 @@ import { Spacing } from '@/constants/theme'
 import { useHealthDay } from '@/hooks/health/useHealthDay'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
+import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { readApiError } from '@/utils/apiError.utils'
@@ -32,6 +33,8 @@ export function TechnicianHealthDayScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
+  // Mở từ thông báo đẩy (không có màn trước) thì về Trang chủ thay vì đứng yên
+  const goBack = useGoBackOrHome()
   const toast = useToastMessage()
   const { dayId } = useLocalSearchParams<{ dayId: string }>()
   const dayQuery = useHealthDay(dayId)
@@ -116,7 +119,7 @@ export function TechnicianHealthDayScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
-        <AppHeader title={t('Trạng thái ngày')} onBack={() => router.back()} />
+        <AppHeader title={t('Trạng thái ngày')} onBack={goBack} />
         <KeyboardAwareScrollView
           bottomOffset={Spacing.xl}
           showsVerticalScrollIndicator={false}

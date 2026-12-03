@@ -6,12 +6,14 @@ import { alertApi } from '@/services/api/alert.api'
 const REFRESH_INTERVAL_MS = 30 * 1000
 
 // Số cảnh báo còn hiệu lực (ACTIVE, ACKNOWLEDGED) của từng nhà: GET /alerts?houseId đã gồm cảnh báo các tầng của nhà
-// (ALERT-FR-007), mỗi nhà chỉ tải 1 dòng và đọc meta.total. Khoá bắt đầu bằng 'alerts' nên tải lại cùng danh sách cảnh báo
+// (ALERT-FR-007), mỗi nhà chỉ tải 1 dòng và đọc meta.total. Mỗi nhà một request vì backend chưa có route đếm theo nhà
+// (api-spec); kỹ thuật viên chỉ có vài nhà được giao. Khoá ['alerts', 'counts', …]: khi cảnh báo đổi, invalidateAlertQueries
+// chỉ đánh dấu cũ như các số đếm khác, không tải lại ngay mọi nhà; số mới về khi màn hiện lại hoặc sau 30 giây
 export function useOpenAlertCountsOfHouses(houseIds: string[]) {
   const isFocused = useIsFocused()
   return useQueries({
     queries: houseIds.map(houseId => ({
-      queryKey: ['alerts', 'open-count-of-house', houseId],
+      queryKey: ['alerts', 'counts', 'open-of-house', houseId],
       queryFn: () =>
         alertApi
           .list({ houseId, open: 'true', limit: '1' })

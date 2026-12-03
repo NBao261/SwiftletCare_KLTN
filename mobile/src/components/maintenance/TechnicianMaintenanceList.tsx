@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { MaintenancePlanRow } from '@/components/maintenance/MaintenancePlanRow'
 import { MaintenancePlanSheet } from '@/components/maintenance/MaintenancePlanSheet'
@@ -7,11 +7,13 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
+import { Toast } from '@/components/ui/toast'
 import { Radius, Spacing } from '@/constants/theme'
 import { useDueMaintenance } from '@/hooks/maintenance/useDueMaintenance'
 import { useMaintenancePlanContext } from '@/hooks/maintenance/useMaintenancePlanContext'
 import { useMaintenancePlans } from '@/hooks/maintenance/useMaintenancePlans'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import type { MaintenancePlan } from '@/types'
 import { t } from '@/utils/i18n.utils'
 
@@ -26,14 +28,16 @@ interface TechnicianMaintenanceListProps {
   bottomPadding: number
   // Nhà đang lọc ở hàng lọc của tab Công việc; không có là mọi nhà được giao
   houseId?: string
-  // Mở từ "Xem kế hoạch bảo trì" của chi tiết phiếu: mở sẵn kế hoạch này khi danh sách đã có; đóng sheet thì báo để xoá tham số
+  // Mở từ "Xem kế hoạch bảo trì" của chi tiết phiếu: mở sẵn kế hoạch này khi danh sách đã có; đóng sheet hoặc không tìm thấy kế
+  // hoạch thì báo để xoá tham số
   planId?: string
   onPlanClosed?: () => void
 }
 
 export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPlanClosed }: TechnicianMaintenanceListProps) {
   const palette = usePalette()
-  const [openPlan, setOpenPlan] = useState<MaintenancePlan | null>(null)
+  // Giữ id thay vì cả bản ghi: danh sách tải lại thì sheet hiện bản mới nhất
+  const [openPlanId, setOpenPlanId] = useState<string | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const scope = houseId ? { houseId } : {}
   const dueQuery = useDueMaintenance(true, scope)
@@ -44,14 +48,32 @@ export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPl
   // Kế hoạch đã nằm ở phần đến hạn thì không lặp lại ở phần dưới
   const dueIds = new Set(duePlans.map(plan => plan._id))
   const otherPlans = (plansQuery.data?.pages.flatMap(page => page.data) ?? []).filter(plan => !dueIds.has(plan._id))
+  const loadedPlans = [...duePlans, ...otherPlans]
   // Kế hoạch được yêu cầu mở (tìm trong hai nhóm đã tải) hiện khi chưa mở kế hoạch nào khác
-  const requestedPlan = planId ? [...duePlans, ...otherPlans].find(plan => plan._id === planId) : undefined
-  const shownPlan = openPlan ?? requestedPlan ?? null
+  const requestedPlan = planId ? loadedPlans.find(plan => plan._id === planId) : undefined
+  const pickedPlan = openPlanId ? loadedPlans.find(plan => plan._id === openPlanId) : undefined
+  const shownPlan = pickedPlan ?? requestedPlan ?? null
+  const toast = useToastMessage()
+  const showToast = toast.show
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = plansQuery
+  const isListSettled = !dueQuery.isLoading && !plansQuery.isLoading && !dueQuery.isError && !plansQuery.isError
   // Đóng sheet: bỏ cả tham số planId để sheet không tự mở lại
   const closePlan = () => {
-    setOpenPlan(null)
+    setOpenPlanId(null)
     if (planId) onPlanClosed?.()
   }
+
+  // Backend không có GET một kế hoạch: chưa thấy kế hoạch được yêu cầu thì tải tiếp các trang; hết trang vẫn không thấy (đã ngừng,
+  // không thuộc nhà được giao hoặc nhà đang lọc) thì báo và bỏ tham số planId. Tải lỗi thì để nút "Thử lại" của danh sách
+  useEffect(() => {
+    if (!planId || requestedPlan || !isListSettled || isFetchingNextPage) return
+    if (hasNextPage) {
+      void fetchNextPage()
+      return
+    }
+    showToast(t('Không tìm thấy kế hoạch bảo trì này'))
+    onPlanClosed?.()
+  }, [planId, requestedPlan, isListSettled, isFetchingNextPage, hasNextPage, fetchNextPage, showToast, onPlanClosed])
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -70,7 +92,7 @@ export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPl
         houseName={getHouseName(plan)}
         usage={getUsage(plan)}
         hasDivider={index < plans.length - 1}
-        onPress={() => setOpenPlan(plan)}
+        onPress={() => setOpenPlanId(plan._id)}
       />
     ))
 
@@ -177,6 +199,7 @@ export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPl
           onClose={closePlan}
         />
       )}
+      {toast.message && <Toast message={toast.message} bottomOffset={bottomPadding} />}
     </>
   )
 }
