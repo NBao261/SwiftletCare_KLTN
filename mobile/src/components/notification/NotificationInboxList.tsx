@@ -68,7 +68,8 @@ export function NotificationInboxList() {
   const openNotification = useOpenNotification()
   const getWorkState = usePendingNotificationState()
   const user = useAuthStore(state => state.user)
-  // Kỹ thuật viên: không có chấm đỏ, thông báo đã đọc mờ đi (user, 04/12/2026); vai trò khác giữ chấm đỏ
+  // Kỹ thuật viên: không có chấm đỏ, thông báo đã đọc mờ đi, nút "Cần xử lý" dưới phần chữ (user, 04/12/2026); vai trò khác
+  // giữ chấm đỏ và nút bên phải
   const fadesReadRows = canPerform(user, 'viewTechnicianWork')
   const toast = useToastMessage()
   // Bỏ mục trùng _id: thông báo mới qua socket đẩy dòng cuối trang 1 sang trang 2 trong lúc đang tải
@@ -163,6 +164,7 @@ export function NotificationInboxList() {
               isLast={index === notifications.length - 1}
               isUnread={!notification.read_at}
               readMarker={fadesReadRows ? 'faded' : 'dot'}
+              isTrailingBelow={fadesReadRows}
               onPress={() => openNotification(notification)}
               onDelete={() => deleteNotification(notification)}
               trailing={

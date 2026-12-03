@@ -30,6 +30,9 @@ interface BellListRowProps {
   leading?: ReactNode
   // Nút bên phải (Kết luận ›, Xác nhận ›)
   trailing?: ReactNode
+  // Đặt nút dưới phần chữ, sát lề trái chữ, thay cho bên phải: tiêu đề và nơi xảy ra có cả bề ngang (kỹ thuật viên,
+  // user 04/12/2026)
+  isTrailingBelow?: boolean
   onPress: () => void
   // Có thì vuốt sang trái hiện nút xoá tròn
   onDelete?: () => void
@@ -49,6 +52,7 @@ export const BellListRow = memo(function BellListRow({
   readMarker = 'dot',
   leading,
   trailing,
+  isTrailingBelow = false,
   onPress,
   onDelete,
   accessibilityLabel,
@@ -70,7 +74,13 @@ export const BellListRow = memo(function BellListRow({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={onDelete ? t('Vuốt sang trái để xoá') : undefined}
     >
-      <View style={[styles.inner, !isLast && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}>
+      <View
+        style={[
+          styles.inner,
+          isTrailingBelow && styles.innerTop,
+          !isLast && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider },
+        ]}
+      >
         <RowIcon size={24} color={isFadedRead ? palette.textSecondary : palette.text} />
         <View style={styles.texts}>
           <View style={styles.titleRow}>
@@ -93,8 +103,9 @@ export const BellListRow = memo(function BellListRow({
           <Text variant="small" color={palette.textSecondary}>
             {time}
           </Text>
+          {isTrailingBelow && trailing ? <View style={styles.trailingBelow}>{trailing}</View> : null}
         </View>
-        {trailing}
+        {isTrailingBelow ? null : trailing}
         {isUnread && readMarker === 'dot' && (
           <View style={[styles.unreadDot, { backgroundColor: palette.notificationBadge }]} accessibilityLabel={t('Chưa đọc')} />
         )}
@@ -136,7 +147,10 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg },
   last: { borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
   inner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  // Nút nằm dưới chữ: icon theo dòng đầu thay vì giữa khối
+  innerTop: { alignItems: 'flex-start' },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
+  trailingBelow: { alignSelf: 'flex-start', marginTop: Spacing.xs },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1, minWidth: 0 },
   unreadDot: { width: UNREAD_DOT_SIZE, height: UNREAD_DOT_SIZE, borderRadius: Radius.full },
