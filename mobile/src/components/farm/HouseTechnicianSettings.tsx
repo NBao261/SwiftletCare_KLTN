@@ -7,16 +7,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { TechnicianDeviceDetailSheet, type TechnicianSelectedDevice } from '@/components/farm/TechnicianDeviceDetailSheet'
-import { AddDeviceSheet, type AddDeviceTarget } from '@/components/farm/settings/AddDeviceSheet'
-import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
-import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
-import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
-import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
-import { FuzzyTuningSection } from '@/components/farm/settings/FuzzyTuningSection'
-import { LullabySection } from '@/components/farm/settings/LullabySection'
-import { ThresholdSection } from '@/components/farm/settings/ThresholdSection'
-import { WeatherRulesSection } from '@/components/farm/settings/WeatherRulesSection'
-import { ZoneSettingsTabs } from '@/components/farm/settings/ZoneSettingsTabs'
+import { TechnicianAddDeviceSheet, type TechnicianAddDeviceTarget } from '@/components/farm/settings/TechnicianAddDeviceSheet'
+import { TechnicianBirdCountTuningSection } from '@/components/farm/settings/TechnicianBirdCountTuningSection'
+import { TechnicianCountingScheduleSection } from '@/components/farm/settings/TechnicianCountingScheduleSection'
+import { TechnicianDetectionTuningSection } from '@/components/farm/settings/TechnicianDetectionTuningSection'
+import { TechnicianDeviceListSection } from '@/components/farm/settings/TechnicianDeviceListSection'
+import { TechnicianFuzzyTuningSection } from '@/components/farm/settings/TechnicianFuzzyTuningSection'
+import { TechnicianLullabySection } from '@/components/farm/settings/TechnicianLullabySection'
+import { TechnicianThresholdSection } from '@/components/farm/settings/TechnicianThresholdSection'
+import { TechnicianWeatherRulesSection } from '@/components/farm/settings/TechnicianWeatherRulesSection'
+import { TechnicianZoneSettingsTabs } from '@/components/farm/settings/TechnicianZoneSettingsTabs'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -97,7 +97,7 @@ export function HouseTechnicianSettings() {
   const sensorNodesQuery = useSensorNodes()
   const cameras = (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === houseId)
   const controllers = (sensorNodesQuery.data?.data ?? []).filter(node => node.zone_id === zone?._id)
-  const [deviceTarget, setDeviceTarget] = useState<AddDeviceTarget | null>(null)
+  const [deviceTarget, setDeviceTarget] = useState<TechnicianAddDeviceTarget | null>(null)
   const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: TechnicianSelectedDevice['kind']; id: string } | null>(null)
   const selectedDevice = findSelectedDevice(selectedDeviceKey, controllers, cameras)
   // Mỗi lần mở sheet một key mới để sheet bắt đầu trống (không giữ mã kích hoạt của lần trước)
@@ -109,7 +109,7 @@ export function HouseTechnicianSettings() {
   const canViewLullaby = canPerform(user, 'viewLullaby')
   const zoneOptions = zones.map(item => ({ _id: item._id, name: item.name }))
 
-  const openDeviceSheet = (target: AddDeviceTarget) => {
+  const openDeviceSheet = (target: TechnicianAddDeviceTarget) => {
     setSheetKey(key => key + 1)
     setDeviceTarget(target)
   }
@@ -163,7 +163,7 @@ export function HouseTechnicianSettings() {
     if (!zone) return <EmptyState message={t('Nhà chưa có khu vực. Chủ trại thêm khu vực trước khi lắp bộ điều khiển.')} />
     return (
       <View key={`devices-${zone._id}`} style={styles.group}>
-        <DeviceListSection
+        <TechnicianDeviceListSection
           id={`controllers:${zone._id}`}
           kind="controller"
           devices={controllers}
@@ -194,13 +194,12 @@ export function HouseTechnicianSettings() {
         />
         {canViewLullaby &&
           controllers.map(controller => (
-            <LullabySection
+            <TechnicianLullabySection
               key={controller._id}
               controller={controller}
               zoneName={zone.name}
               showDeviceId={controllers.length > 1}
               editor={editor}
-              onSaved={toast.show}
             />
           ))}
       </View>
@@ -216,16 +215,16 @@ export function HouseTechnicianSettings() {
           key={`thresholds-${zone._id}`}
           onLayout={event => handleSectionLayout(getSettingsSectionId('thresholds', zone._id), event)}
         >
-          <ThresholdSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />
+          <TechnicianThresholdSection zone={zone} editor={editor} />
         </View>
         <View key={`fuzzy-${zone._id}`} onLayout={event => handleSectionLayout(getSettingsSectionId('fuzzy', zone._id), event)}>
-          <FuzzyTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />
+          <TechnicianFuzzyTuningSection zone={zone} editor={editor} />
         </View>
         <View
           key={`detection-${zone._id}`}
           onLayout={event => handleSectionLayout(getSettingsSectionId('detection', zone._id), event)}
         >
-          <DetectionTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />
+          <TechnicianDetectionTuningSection zone={zone} editor={editor} />
         </View>
       </>
     )
@@ -246,10 +245,12 @@ export function HouseTechnicianSettings() {
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxl }]}
         >
           <Text variant="heading">{house.name}</Text>
-          {zones.length > 0 && <ZoneSettingsTabs zones={zones} selectedZoneId={zone?._id ?? null} onSelect={handleSelectZone} />}
+          {zones.length > 0 && (
+            <TechnicianZoneSettingsTabs zones={zones} selectedZoneId={zone?._id ?? null} onSelect={handleSelectZone} />
+          )}
 
           {renderGroupLabel(t('Thiết bị'))}
-          <DeviceListSection
+          <TechnicianDeviceListSection
             id="cameras"
             kind="camera"
             devices={cameras}
@@ -270,18 +271,18 @@ export function HouseTechnicianSettings() {
           </Text>
           {renderZoneParameters()}
           <View onLayout={event => handleSectionLayout(getSettingsSectionId('bird-count'), event)}>
-            <BirdCountTuningSection house={house} editor={editor} onSaved={toast.show} />
+            <TechnicianBirdCountTuningSection house={house} editor={editor} />
           </View>
           <View onLayout={event => handleSectionLayout(getSettingsSectionId('counting-schedule'), event)}>
-            <CountingScheduleSection house={house} editor={editor} onSaved={toast.show} />
+            <TechnicianCountingScheduleSection house={house} editor={editor} />
           </View>
           <View onLayout={event => handleSectionLayout(getSettingsSectionId('weather'), event)}>
-            <WeatherRulesSection house={house} editor={editor} onSaved={toast.show} />
+            <TechnicianWeatherRulesSection house={house} editor={editor} />
           </View>
         </KeyboardAwareScrollView>
         <FormKeyboardToolbar />
 
-        <AddDeviceSheet
+        <TechnicianAddDeviceSheet
           key={`device-${sheetKey}`}
           target={deviceTarget}
           onClose={() => setDeviceTarget(null)}
