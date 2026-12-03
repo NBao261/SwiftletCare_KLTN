@@ -1,3 +1,4 @@
+import { useCallback } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -38,6 +39,8 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
   // planId: mở từ "Xem kế hoạch bảo trì" của chi tiết phiếu — mở sẵn kế hoạch đó
   const params = useLocalSearchParams<{ tab?: string; houseId?: string; planId?: string }>()
   const houseId = params.houseId || undefined
+  // Hàm ổn định: danh sách bảo trì gọi nó trong effect khi không tìm thấy kế hoạch, hàm mới mỗi lần render sẽ làm effect chạy lại
+  const clearPlanId = useCallback(() => router.setParams({ planId: '' }), [])
   const planId = params.planId || undefined
   const section: TechnicianWorkSection = params.tab === 'maintenance' || params.tab === 'orders' ? params.tab : defaultSection
   const housesQuery = useAllHouses()
@@ -55,12 +58,7 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
       )
     }
     return section === 'maintenance' ? (
-      <TechnicianMaintenanceList
-        bottomPadding={bottomPadding}
-        houseId={houseId}
-        planId={planId}
-        onPlanClosed={() => router.setParams({ planId: '' })}
-      />
+      <TechnicianMaintenanceList bottomPadding={bottomPadding} houseId={houseId} planId={planId} onPlanClosed={clearPlanId} />
     ) : (
       // key = nhà: đổi hoặc bỏ lọc nhà thì bộ lọc của danh sách về mặc định
       <TechnicianWorkOrderList key={houseId ?? 'all-houses'} bottomPadding={bottomPadding} houseId={houseId} />

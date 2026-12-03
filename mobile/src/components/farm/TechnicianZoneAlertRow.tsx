@@ -25,7 +25,7 @@ interface TechnicianZoneAlertRowProps {
 
 // Bản riêng của kỹ thuật viên, chép từ ZoneAlertRow (04/12/2026, review PR: mỗi role một màn riêng): sửa khối của chủ trại
 // không đổi màn kỹ thuật viên, và ngược lại
-// Một hàng cảnh báo, màu theo mức cao nhất: trên lưới cảm biến ở màn nhà của chủ trại, và là mục Cảnh báo ở màn nhà chuyên gia
+// Một hàng cảnh báo, màu theo mức cao nhất: dòng cảnh báo chờ xác nhận ở tab Việc và cảnh báo của tầng ở tab Thiết bị
 export function TechnicianZoneAlertRow({
   count,
   label: customLabel,

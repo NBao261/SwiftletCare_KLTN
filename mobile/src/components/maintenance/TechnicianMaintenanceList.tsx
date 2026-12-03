@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { MaintenancePlanRow } from '@/components/maintenance/MaintenancePlanRow'
 import { MaintenancePlanSheet } from '@/components/maintenance/MaintenancePlanSheet'
@@ -57,6 +57,8 @@ export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPl
   const showToast = toast.show
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = plansQuery
   const isListSettled = !dueQuery.isLoading && !plansQuery.isLoading && !dueQuery.isError && !plansQuery.isError
+  // Kế hoạch đã báo không tìm thấy: mỗi planId chỉ báo một lần, kể cả khi effect chạy lại trước khi tham số được xoá
+  const reportedMissingPlanId = useRef<string | null>(null)
   // Đóng sheet: bỏ cả tham số planId để sheet không tự mở lại
   const closePlan = () => {
     setOpenPlanId(null)
@@ -71,6 +73,8 @@ export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPl
       void fetchNextPage()
       return
     }
+    if (reportedMissingPlanId.current === planId) return
+    reportedMissingPlanId.current = planId
     showToast(t('Không tìm thấy kế hoạch bảo trì này'))
     onPlanClosed?.()
   }, [planId, requestedPlan, isListSettled, isFetchingNextPage, hasNextPage, fetchNextPage, showToast, onPlanClosed])
