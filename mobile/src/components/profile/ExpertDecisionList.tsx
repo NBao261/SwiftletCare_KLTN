@@ -3,13 +3,13 @@ import { StyleSheet } from 'react-native'
 import { GavelIcon, PencilSimpleIcon } from 'phosphor-react-native'
 import { ActivityDetailSheet } from '@/components/profile/ActivityDetailSheet'
 import { ProfileRow } from '@/components/profile/ProfileRow'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Radius, Spacing } from '@/constants/theme'
 import { useExpertActivityList } from '@/hooks/expert-activity/useExpertActivityList'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
+import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import type { ExpertActivityEntry } from '@/types'
 import {
   type ActivityDetail,
@@ -30,13 +30,17 @@ interface ExpertDecisionListProps {
   enabled: boolean
   // Quyết định mà thông báo đang xem nói tới (ref.id của thông báo expert_decision): dòng đó ghi "Thông báo này"
   highlightedId?: string
+  // Chỉ một loại quyết định (lọc "Loại" ở màn Hoạt động chuyên gia); không truyền là mọi loại
+  actionType?: string
 }
 
 // Lịch sử quyết định của chuyên gia trên farm (EXPERT-FR-009, GET /expert-activity — gồm cả quyết định chủ trại làm thay khi
 // farm chưa có chuyên gia, BR-22), mới nhất trước, tải thêm theo trang. Dùng ở màn Hoạt động chuyên gia và dưới chi tiết thông báo
-export function ExpertDecisionList({ farmId, enabled, highlightedId }: ExpertDecisionListProps) {
+export function ExpertDecisionList({ farmId, enabled, highlightedId, actionType }: ExpertDecisionListProps) {
   const directory = useZoneDirectory()
-  const decisionsQuery = useExpertActivityList(farmId, enabled)
+  const decisionsQuery = useExpertActivityList(farmId, enabled, actionType)
+  // Hiện đủ mọi quyết định, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp, cả màn cuộn
+  useLoadAllPages(decisionsQuery, enabled)
   // Quyết định đang mở trong bảng chi tiết; null là bảng đóng
   const [openedDetail, setOpenedDetail] = useState<ActivityDetail | null>(null)
 
@@ -56,9 +60,7 @@ export function ExpertDecisionList({ farmId, enabled, highlightedId }: ExpertDec
         icon={entry.action === 'ALERT_VERDICT_SET' ? GavelIcon : PencilSimpleIcon}
         label={getExpertActionLabel(entry.action)}
         value={entry._id === highlightedId ? t('Thông báo này') : undefined}
-        caption={[`${formatDateTime(entry.created_at)} · ${getDecisionActorText(entry)}`, scopeText]
-          .filter(Boolean)
-          .join('\n')}
+        caption={[`${formatDateTime(entry.created_at)} · ${getDecisionActorText(entry)}`, scopeText].filter(Boolean).join('\n')}
         details={getDetailPreview(getDecisionLines(entry))}
         onPress={() => setOpenedDetail(buildDecisionDetail(entry, scopeText))}
         hasDivider={index < total - 1}
@@ -81,14 +83,6 @@ export function ExpertDecisionList({ farmId, enabled, highlightedId }: ExpertDec
   return (
     <>
       <Card style={styles.listCard}>{entries.map((entry, index) => renderDecision(entry, index, entries.length))}</Card>
-      {decisionsQuery.hasNextPage && (
-        <Button
-          label={t('Xem thêm')}
-          variant="link"
-          loading={decisionsQuery.isFetchingNextPage}
-          onPress={() => decisionsQuery.fetchNextPage()}
-        />
-      )}
       {openedDetail && <ActivityDetailSheet detail={openedDetail} onClose={() => setOpenedDetail(null)} />}
     </>
   )

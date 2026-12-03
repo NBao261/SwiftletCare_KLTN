@@ -13,6 +13,8 @@ export default function FarmsLayout() {
       screenOptions={{
         headerShown: false,
         animation: 'slide_from_right',
+        // Không vuốt từ mép để quay lại: chỉ nút ‹ của AppHeader mới quay lại (user, 02/12/2026)
+        gestureEnabled: false,
         contentStyle: { backgroundColor: palette.background },
       }}
     />

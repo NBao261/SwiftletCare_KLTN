@@ -183,6 +183,41 @@ describe('canPerform', () => {
     }
   })
 
+  it('số việc còn chờ trên thanh tab và chuông: mọi role vào app', () => {
+    for (const role of ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'] as const) {
+      expect(canPerform(buildUser(role), 'viewPendingWork')).toBe(true)
+    }
+    expect(canPerform(null, 'viewPendingWork')).toBe(false)
+  })
+
+  it('hồ sơ cấu hình: cả hai soạn, chỉ chuyên gia duyệt, chỉ chủ trại áp; kỹ thuật viên không vào', () => {
+    const owner = buildUser('FARM_OWNER')
+    const expert = buildUser('DOMAIN_EXPERT')
+    expect(canPerform(owner, 'editConfigProfileDraft')).toBe(true)
+    expect(canPerform(expert, 'editConfigProfileDraft')).toBe(true)
+    expect(canPerform(expert, 'decideConfigProfile')).toBe(true)
+    expect(canPerform(owner, 'decideConfigProfile', { farmHasExpert: false })).toBe(false)
+    expect(canPerform(owner, 'applyConfigProfile')).toBe(true)
+    expect(canPerform(expert, 'applyConfigProfile')).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewConfigProfiles')).toBe(false)
+  })
+
+  it('luật khuyến nghị: chủ trại chỉ bật / tắt khi farm chưa có chuyên gia (BR-22 nhóm B)', () => {
+    const owner = buildUser('FARM_OWNER')
+    expect(canPerform(owner, 'editRecommendationRules')).toBe(true)
+    expect(canPerform(owner, 'activateRecommendationRule', { farmHasExpert: true })).toBe(false)
+    expect(canPerform(owner, 'activateRecommendationRule', { farmHasExpert: false })).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'activateRecommendationRule')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewRecommendationRules')).toBe(false)
+  })
+
+  it('độ khớp với người chấm: chủ trại, chuyên gia; kỹ thuật viên không (backend 403)', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewHealthEvaluation')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewHealthEvaluation')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewHealthEvaluation')).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'exportHealthReport')).toBe(true)
+  })
+
   it('xác nhận lô thu hoạch DRAFT và xem kỹ thuật viên phụ trách: chỉ chủ trại (HARVEST-FR-006, AUTH-FR-013)', () => {
     for (const action of ['confirmHarvest', 'viewHouseTechnicians'] as const) {
       expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(true)
@@ -225,13 +260,25 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'decideRecommendation')).toBe(false)
   })
 
-  it('đặt thẳng luật thời tiết, xem ngày lệch: chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22 nhóm B, C)', () => {
-    for (const action of ['editWeatherRules', 'reviewDisagreements'] as const) {
-      expect(canPerform(buildUser('DOMAIN_EXPERT'), action, { farmHasExpert: true })).toBe(true)
-      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: false })).toBe(true)
-      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: true })).toBe(false)
-      expect(canPerform(buildUser('FARM_TECHNICIAN'), action, { farmHasExpert: false })).toBe(false)
+  it('đặt thẳng luật thời tiết: chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22 nhóm B)', () => {
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'editWeatherRules', { farmHasExpert: true })).toBe(true)
+    expect(canPerform(buildUser('FARM_OWNER'), 'editWeatherRules', { farmHasExpert: false })).toBe(true)
+    expect(canPerform(buildUser('FARM_OWNER'), 'editWeatherRules', { farmHasExpert: true })).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'editWeatherRules', { farmHasExpert: false })).toBe(false)
+  })
+
+  it('xem ngày lệch: chủ trại dù farm có chuyên gia hay không, chuyên gia; kỹ thuật viên không (api-spec, như web)', () => {
+    for (const farmHasExpert of [true, false]) {
+      expect(canPerform(buildUser('FARM_OWNER'), 'viewDisagreements', { farmHasExpert })).toBe(true)
+      expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewDisagreements', { farmHasExpert })).toBe(true)
+      expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewDisagreements', { farmHasExpert })).toBe(false)
     }
+  })
+
+  it('xem màn Kiểm chứng cảnh báo: chủ trại dù farm có chuyên gia hay không, chuyên gia; kỹ thuật viên không', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewAlertVerdicts')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewAlertVerdicts')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewAlertVerdicts')).toBe(false)
   })
 
   it('chưa đăng nhập thì không được thao tác nào', () => {

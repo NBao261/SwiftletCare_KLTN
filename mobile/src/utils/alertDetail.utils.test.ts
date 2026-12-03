@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Alert } from '@/types'
-import { buildAlertTimeline, describeAlertDetail, getAutoCloseText } from '@/utils/alertDetail.utils'
+import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, getEvidenceMetrics, getAlertMetrics } from '@/utils/alertDetail.utils'
 
 // Cảnh báo tối thiểu cho test
 function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
@@ -17,7 +17,6 @@ function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
     ...overrides,
   }
 }
-
 describe('getAutoCloseText và describeAlertDetail', () => {
   it('điều kiện tự đóng theo code backend; loại không tự đóng thì đóng khi xử lý xong', () => {
     expect(getAutoCloseText('NODE_OFFLINE')).toBe('Tự đóng khi thiết bị kết nối lại')
@@ -42,7 +41,6 @@ describe('getAutoCloseText và describeAlertDetail', () => {
     expect(describeAlertDetail(buildAlert('c', { type: 'FORECAST_BREACH', metadata: {} }))).toEqual([])
   })
 })
-
 describe('buildAlertTimeline', () => {
   const noMember = () => null
 
@@ -89,5 +87,85 @@ describe('buildAlertTimeline', () => {
     const timeline = buildAlertTimeline(alert, noMember)
     expect(timeline.map(entry => entry.key)).toEqual(['created', 'resolved'])
     expect(timeline[1]).toMatchObject({ actor: 'Hệ thống', note: 'Số đo đã trở lại trong ngưỡng' })
+  })
+})
+describe('getEvidenceMetrics: chỉ vẽ chỉ số có vấn đề', () => {
+  const thresholds = { temp_min: 26, temp_max: 30, humidity_min: 75, humidity_max: 90, nh3_max: 10, co2_max: 1500 }
+  const sample = (values: Record<string, number>) => ({ timestamp: '2026-12-03T10:00:00.000Z', ...values })
+
+  it('tiếng ồn lạ luôn vẽ tiếng ồn; chỉ thêm chỉ số ra ngoài ngưỡng của Zone', () => {
+    const samples = [sample({ temperature: 28, humidity: 70, nh3_ppm: 4, co2_ppm: 900, sound_db: 60 })]
+    expect(getEvidenceMetrics({ type: 'NOISE_ANOMALY', metadata: {} }, samples, thresholds)).toEqual(['humidity', 'sound'])
+  })
+
+  it('mọi chỉ số trong ngưỡng và cảnh báo không nhắc chỉ số nào thì không vẽ', () => {
+    const samples = [sample({ temperature: 28, humidity: 80, nh3_ppm: 4, co2_ppm: 900, sound_db: 50 })]
+    expect(getEvidenceMetrics({ type: 'SENSOR_ANOMALY', metadata: {} }, samples, thresholds)).toEqual([])
+  })
+
+  it('chỉ số cảnh báo nhắc tới vẫn vẽ dù số đo trong ngưỡng; chưa có ngưỡng thì chỉ chỉ số được nhắc', () => {
+    const metadata = { findings: [{ metric: 'co2_ppm', kind: 'STUCK' }] }
+    const samples = [sample({ temperature: 31, co2_ppm: 900 })]
+    expect(getEvidenceMetrics({ type: 'SENSOR_ANOMALY', metadata }, samples, thresholds)).toEqual(['temperature', 'co2'])
+    expect(getEvidenceMetrics({ type: 'SENSOR_ANOMALY', metadata }, samples, undefined)).toEqual(['co2'])
+  })
+})
+describe('describeAlertDetail — dữ liệu cảm biến bất thường', () => {
+  it('không lặp câu chi tiết đã có trong message, vẫn ghi loại phát hiện và chỉ số', () => {
+    const detail = 'CO2 nhảy bất thường 4 lần (lớn nhất 1181) giữa 2 lần đo liền nhau.'
+    const lines = describeAlertDetail(
+      buildAlert('s', {
+        type: 'SENSOR_ANOMALY',
+        message: `${detail} Nghi nhiễu đường truyền cảm biến hoặc cảm biến hỏng.`,
+        metadata: { findings: [{ metric: 'co2_ppm', kind: 'SPIKE', detail }] },
+      }),
+    )
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).not.toContain(detail)
+    expect(lines[0]).toContain('CO2')
+  })
+
+  it('câu chi tiết không có trong message thì vẫn ghi', () => {
+    const lines = describeAlertDetail(
+      buildAlert('s', {
+        type: 'SENSOR_ANOMALY',
+        message: 'Dữ liệu cảm biến bất thường',
+        metadata: { findings: [{ metric: 'humidity', kind: 'STUCK', detail: 'Độ ẩm đứng yên 2 giờ' }] },
+      }),
+    )
+    expect(lines[0]).toContain('Độ ẩm đứng yên 2 giờ')
+  })
+})
+describe('getAlertMetrics', () => {
+  it('chỉ số cảnh báo nói tới, theo loại', () => {
+    expect(getAlertMetrics(buildAlert('n', { type: 'NOISE_ANOMALY' }))).toEqual(['sound'])
+    expect(
+      getAlertMetrics(
+        buildAlert('t', {
+          metadata: {
+            breaches: [
+              { metric: 'humidity', value: 95, limit: 90, direction: 'above' },
+              { metric: 'nh3_ppm', value: 27, limit: 25, direction: 'above' },
+            ],
+          },
+        }),
+      ),
+    ).toEqual(['humidity', 'nh3'])
+    expect(
+      getAlertMetrics(buildAlert('f', { type: 'FORECAST_BREACH', metadata: { predicted: { metric: 'temperature' } } })),
+    ).toEqual(['temperature'])
+    expect(
+      getAlertMetrics(
+        buildAlert('s', {
+          type: 'SENSOR_ANOMALY',
+          metadata: { findings: [{ metric: 'co2_ppm' }, { metric: 'co2_ppm' }, { metric: 'humidity' }] },
+        }),
+      ),
+    ).toEqual(['co2', 'humidity'])
+  })
+
+  it('không đọc được chỉ số nào thì null', () => {
+    expect(getAlertMetrics(buildAlert('x', { type: 'SENSOR_ANOMALY', metadata: {} }))).toBeNull()
+    expect(getAlertMetrics(buildAlert('y', { type: 'LOW_RETURN_RATE' }))).toBeNull()
   })
 })

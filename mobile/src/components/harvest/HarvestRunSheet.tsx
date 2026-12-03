@@ -1,15 +1,14 @@
 import { useState } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
-import { CaretLeftIcon, CaretRightIcon } from 'phosphor-react-native'
 import { PhotoCaptureField } from '@/components/common/PhotoCaptureField'
 import { SettingsEditActions } from '@/components/farm/settings/SettingsEditActions'
 import { SettingsTable } from '@/components/farm/settings/SettingsTable'
 import { HarvestRunPhoto } from '@/components/harvest/HarvestRunPhoto'
+import { DateField } from '@/components/ui/date-field'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
+import { Spacing } from '@/constants/theme'
 import { useConfirmHarvestRun } from '@/hooks/harvest/useConfirmHarvestRun'
 import { useDeleteHarvestRun } from '@/hooks/harvest/useDeleteHarvestRun'
 import { type HarvestOperationResult, useSaveHarvestRun } from '@/hooks/harvest/useSaveHarvestRun'
@@ -31,7 +30,6 @@ import {
   type HarvestRun,
   type NestAmountText,
 } from '@/utils/harvest.utils'
-import { shiftDate } from '@/utils/healthDay.utils'
 import { getNestTypeLabel } from '@/utils/label.utils'
 import { formatDecimal } from '@/utils/number.utils'
 import { canPerform } from '@/utils/permission.utils'
@@ -90,8 +88,6 @@ export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, onDon
   const isBusy = saveRun.isPending || deleteRun.isPending || confirmRun.isPending || uploadPhoto.isPending
   // Sửa hoặc đã lưu một phần thì ngày thu cố định (PUT không đổi được ngày)
   const isDateLocked = isEdit || partialSave !== null
-  const canGoEarlier = harvestDate > HARVEST_DATE_MIN
-  const canGoLater = harvestDate < today
   const harvestDateIso = run?.harvest_date ?? partialSave?.harvestDateIso ?? toHarvestDateIso(harvestDate)
 
   // Đợt đang có = đợt của lần thu, cộng đợt đã tạo / bỏ đợt đã xoá ở lần bấm trước lỗi một phần
@@ -268,29 +264,14 @@ export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, onDon
               {formatVietnamDateOf(harvestDateIso)}
             </Text>
           ) : (
-            <View style={[styles.dateRow, { backgroundColor: palette.surfaceStrong }]}>
-              {/* IconButton không tự mờ khi khoá: mờ 0,5 như nút bị khoá (MOBILE_GUIDE 3.5) để thấy đã tới mốc */}
-              <View style={!canGoEarlier && styles.disabled}>
-                <IconButton
-                  icon={CaretLeftIcon}
-                  label={t('Ngày trước')}
-                  onPress={canGoEarlier ? () => setHarvestDate(shiftDate(harvestDate, -1)) : undefined}
-                />
-              </View>
-              <Text variant="body" weight="semiBold" center style={styles.flex} accessibilityLiveRegion="polite">
-                {harvestDate === today
-                  ? t('{date} · Hôm nay', { date: formatVietnamDateOf(harvestDateIso) })
-                  : formatVietnamDateOf(harvestDateIso)}
-              </Text>
-              {/* Backend chặn ngày sau hôm nay theo giờ Việt Nam (HARVEST-FR-001) */}
-              <View style={!canGoLater && styles.disabled}>
-                <IconButton
-                  icon={CaretRightIcon}
-                  label={t('Ngày sau')}
-                  onPress={canGoLater ? () => setHarvestDate(shiftDate(harvestDate, 1)) : undefined}
-                />
-              </View>
-            </View>
+            // Ô chọn ngày có lịch (user, 01/12/2026); backend chặn ngày sau hôm nay theo giờ Việt Nam (HARVEST-FR-001)
+            <DateField
+              label={t('Chọn ngày thu')}
+              value={harvestDate}
+              onChange={setHarvestDate}
+              minDate={HARVEST_DATE_MIN}
+              maxDate={today}
+            />
           )}
         </View>
         <View style={styles.field}>
@@ -375,9 +356,7 @@ export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, onDon
             disabled={hasUnsavedChanges || isBusy}
           />
           <Text variant="small" color={palette.textSecondary}>
-            {hasUnsavedChanges
-              ? t('Lưu thay đổi trước khi xác nhận')
-              : t('Kỹ thuật viên đã ghi lần thu này, chờ bạn xác nhận')}
+            {hasUnsavedChanges ? t('Lưu thay đổi trước khi xác nhận') : t('Kỹ thuật viên đã ghi lần thu này, chờ bạn xác nhận')}
           </Text>
         </View>
       )}
@@ -411,7 +390,5 @@ const styles = StyleSheet.create({
   scopeLabel: { maxWidth: '45%' },
   body: { gap: Spacing.lg },
   field: { gap: Spacing.sm },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.md, padding: Spacing.xs },
   center: { alignSelf: 'center' },
-  disabled: { opacity: 0.5 },
 })

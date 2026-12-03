@@ -1,5 +1,7 @@
-import type { CameraNode, CountingRing } from '@/types'
+import type { CameraNode, ChangeHistoryEntry, CountingRing, CountingRingHistoryEntry } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
+import { getChangedByRoleLabel } from '@/utils/countingSchedule.utils'
+import { formatDateTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 
 export type RingPoint = [number, number]
@@ -16,15 +18,6 @@ const DEFAULT_VIDEO_ASPECT_RATIO = 16 / 9
 const COORDINATE_DECIMALS = 1000
 // Khung vuông mới rộng 30% bề ngang khung hình — thông số giao diện, người dùng kéo góc cho ôm sát miệng lỗ
 const DEFAULT_RING_HALF_WIDTH = 0.15
-// Tâm gợi ý cho khung mới, lần lượt trái, phải, trên, dưới, để các khung vừa tạo không chồng lên nhau
-const DEFAULT_RING_CENTERS: RingPoint[] = [
-  [0.3, 0.5],
-  [0.7, 0.5],
-  [0.5, 0.25],
-  [0.5, 0.75],
-]
-// Tâm khung mới cách tâm khung đang có ít nhất ngần này (theo tỉ lệ khung hình) thì coi là chỗ trống
-const FREE_CENTER_DISTANCE = 0.2
 // Góc của vòng đang chọn tính gần hơn 20% để thắng khi chồng lên góc vòng khác
 const ACTIVE_RING_BIAS = 0.8
 
@@ -69,15 +62,6 @@ export function getRingCenter(points: RingPoint[]): RingPoint {
   if (points.length === 0) return [0.5, 0.5]
   const sum = points.reduce<RingPoint>((total, [x, y]) => [total[0] + x, total[1] + y], [0, 0])
   return [sum[0] / points.length, sum[1] / points.length]
-}
-
-// Tâm cho khung mới: tâm gợi ý đầu tiên còn trống (xa mọi khung đang có), không còn thì giữa khung hình
-export function pickFreeRingCenter(rings: readonly CountingRing[]): RingPoint {
-  const centers = rings.map(ring => getRingCenter(ring.points))
-  const free = DEFAULT_RING_CENTERS.find(candidate =>
-    centers.every(center => Math.hypot(center[0] - candidate[0], center[1] - candidate[1]) >= FREE_CENTER_DISTANCE),
-  )
-  return free ?? [0.5, 0.5]
 }
 
 // Khung vuông 4 góc (vuông trên màn hình, nên cạnh dọc theo tỉ lệ khung hình), góc trên trái rồi theo chiều kim đồng hồ
@@ -182,12 +166,6 @@ export function isRingListChanged(saved: readonly CountingRing[], drafts: readon
   )
 }
 
-// Bỏ một vòng rồi chọn vòng cuối còn lại
-export function removeRingAt(rings: readonly CountingRing[], index: number): { rings: CountingRing[]; activeIndex: number } {
-  const next = rings.filter((_, position) => position !== index)
-  return { rings: next, activeIndex: Math.max(next.length - 1, 0) }
-}
-
 // Câu báo lỗi khi lưu vòng đếm: 403 không có quyền ở camera này (nhà khác, hoặc farm đã có chuyên gia), 409 camera đã gỡ
 export function getCountingRingErrorMessage(error: unknown): string {
   return getSettingsErrorMessage(error, {
@@ -195,4 +173,120 @@ export function getCountingRingErrorMessage(error: unknown): string {
     409: t('Camera đã bị gỡ khỏi hệ thống'),
     422: t('Mỗi vòng cần từ 3 đến 12 điểm trong khung hình, hai vòng không được trùng nhau'),
   })
+}
+
+// Vòng của một bên trước / sau trong lịch sử: bản mới ghi danh sách, bản cũ ghi một vòng, null là chưa có vòng
+function ringListOf(value: CountingRing | CountingRing[] | null): CountingRing[] {
+  if (!value) return []
+  return Array.isArray(value) ? value : [value]
+}
+
+// Các lần đổi vòng của camera cho sheet lịch sử, mới nhất trước (backend ghi cũ trước): vẽ, vẽ lại hay xoá, vai trò · lúc sửa, số vòng
+export function buildRingHistoryEntries(history: readonly CountingRingHistoryEntry[]): ChangeHistoryEntry[] {
+  const entries: ChangeHistoryEntry[] = []
+  for (let index = history.length - 1; index >= 0; index--) {
+    const entry = history[index]
+    const before = ringListOf(entry.old_value)
+    const after = ringListOf(entry.new_value)
+    entries.push({
+      key: `${entry.changed_at}-${index}`,
+      title: after.length === 0 ? t('Xoá vòng đếm') : before.length > 0 ? t('Vẽ lại vòng đếm') : t('Vẽ vòng đếm'),
+      caption: `${getChangedByRoleLabel(entry.changed_by_role)} · ${formatDateTime(entry.changed_at)}`,
+      trailing: after.length > 0 ? t('{count} vòng', { count: after.length }) : t('Vòng mặc định'),
+    })
+  }
+  return entries
+}
+
+// Khung đôi (user, 01/12/2026): bấm "Thêm vòng" tạo một khung 6 điểm gồm 2 ô liền nhau, ô trái là vòng chim ra
+// (into_ring_is_exit true), ô phải là vòng chim về (false); hai điểm ở cạnh giữa dùng chung. Lưu lên backend thành 2 vòng như api-spec,
+// nên một camera có tối đa 2 khung (4 vòng)
+// Trên mobile mỗi camera chỉ một khung đếm: 1 vòng chim ra + 1 vòng chim về (user, 01/12/2026). Chỉ thêm được khi camera chưa còn
+// vòng nào — vòng vẽ trên web (vòng lẻ, nhiều khung) phải bỏ hết mới vẽ lại; RING_MAX_COUNT vẫn là giới hạn của backend
+export function canAddRingFrame(rings: readonly CountingRing[]): boolean {
+  return rings.length === 0
+}
+
+export function createRingPair(center: RingPoint, aspectRatio: number): [CountingRing, CountingRing] {
+  const halfX = DEFAULT_RING_HALF_WIDTH
+  const halfY = DEFAULT_RING_HALF_WIDTH * aspectRatio
+  const [x, y] = center
+  const left = roundCoordinate(x - halfX)
+  const middle = roundCoordinate(x)
+  const right = roundCoordinate(x + halfX)
+  const top = roundCoordinate(y - halfY)
+  const bottom = roundCoordinate(y + halfY)
+  return [
+    {
+      points: [
+        [left, top],
+        [middle, top],
+        [middle, bottom],
+        [left, bottom],
+      ],
+      into_ring_is_exit: true,
+    },
+    {
+      points: [
+        [middle, top],
+        [right, top],
+        [right, bottom],
+        [middle, bottom],
+      ],
+      into_ring_is_exit: false,
+    },
+  ]
+}
+
+// Tâm cho khung đôi mới: trên hoặc dưới khung đang có, để hai khung không chồng nhau
+export function pickFreePairCenter(rings: readonly CountingRing[]): RingPoint {
+  if (rings.length === 0) return [0.5, 0.5]
+  const centers = rings.map(ring => getRingCenter(ring.points))
+  const averageY = centers.reduce((sum, center) => sum + center[1], 0) / centers.length
+  return [0.5, averageY >= 0.5 ? 0.25 : 0.75]
+}
+
+// Số điểm hai vòng dùng chung (cùng toạ độ)
+function countSharedPoints(first: CountingRing, second: CountingRing): number {
+  return first.points.filter(([x, y]) => second.points.some(([otherX, otherY]) => otherX === x && otherY === y)).length
+}
+
+// Ô cùng khung của một vòng: vòng đứng liền trước hoặc liền sau, chiều ngược lại và dùng chung đúng 2 điểm; vòng lẻ (vẽ trên web
+// hoặc bản cũ) thì null và kéo độc lập
+export function getPairPartner(rings: readonly CountingRing[], ringIndex: number): number | null {
+  const ring = rings[ringIndex]
+  if (!ring) return null
+  for (const neighbor of [ringIndex - 1, ringIndex + 1]) {
+    const other = rings[neighbor]
+    if (other && other.into_ring_is_exit !== ring.into_ring_is_exit && countSharedPoints(ring, other) === 2) return neighbor
+  }
+  return null
+}
+
+// Các điểm đi cùng khi kéo một điểm: chính nó, và điểm trùng toạ độ ở ô cùng khung (điểm của cạnh chung)
+export function findLinkedVertices(rings: readonly CountingRing[], vertex: RingVertexRef): RingVertexRef[] {
+  const linked: RingVertexRef[] = [vertex]
+  const partner = getPairPartner(rings, vertex.ringIndex)
+  if (partner === null) return linked
+  const [x, y] = rings[vertex.ringIndex].points[vertex.pointIndex]
+  rings[partner].points.forEach(([otherX, otherY], pointIndex) => {
+    if (otherX === x && otherY === y) linked.push({ ringIndex: partner, pointIndex })
+  })
+  return linked
+}
+
+// Đổi vị trí của nhiều điểm cùng lúc (điểm đang kéo và điểm chung của ô cùng khung)
+export function moveRingVertices(
+  rings: readonly CountingRing[],
+  vertices: readonly RingVertexRef[],
+  point: RingPoint,
+): CountingRing[] {
+  return vertices.reduce<CountingRing[]>((current, vertex) => moveRingVertex(current, vertex, point), [...rings])
+}
+
+// Bỏ cả khung chứa vòng đang chọn (vòng và ô cùng khung), rồi chọn vòng cuối còn lại
+export function removeRingFrame(rings: readonly CountingRing[], index: number): { rings: CountingRing[]; activeIndex: number } {
+  const partner = getPairPartner(rings, index)
+  const next = rings.filter((_, position) => position !== index && position !== partner)
+  return { rings: next, activeIndex: Math.max(next.length - 1, 0) }
 }

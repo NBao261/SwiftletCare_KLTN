@@ -1,28 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
 import type { CountingDayWindows } from '@/types'
-import {
-  countDays,
-  dayOfYear,
-  formatDateRange,
-  formatDayWindows,
-  formatDayWindowsInline,
-  formatMonthDay,
-  formatMonthDayRange,
-  formatTimeWindow,
-  getSessionLimitError,
-  isValidDate,
-  isValidTime,
-  validateCountingSchedule,
-  validateDayWindows,
-  validateProfile,
-  validateTemporaryWindow,
-} from '@/utils/countingSchedule.utils'
+import { getScheduleHistoryRows, isSameDayWindows, countDays, dayOfYear, formatDateRange, formatDayWindows, formatDayWindowsInline, formatMonthDay, formatMonthDayRange, formatTimeWindow, getSessionLimitError, isValidDate, isValidTime, validateCountingSchedule, validateDayWindows, validateProfile, validateTemporaryWindow, buildScheduleHistoryEntries } from '@/utils/countingSchedule.utils'
 
 const WINDOWS: CountingDayWindows = {
   morning: { start: '05:30', end: '07:00' },
   evening: { start: '17:30', end: '19:00' },
 }
-
 describe('isValidTime / isValidDate / dayOfYear', () => {
   it('giờ 24 giờ dạng HH:mm', () => {
     expect(isValidTime('05:30')).toBe(true)
@@ -42,7 +25,6 @@ describe('isValidTime / isValidDate / dayOfYear', () => {
     expect(dayOfYear('13-01')).toBeNull()
   })
 })
-
 describe('validateDayWindows', () => {
   it('khung đúng thì không lỗi', () => {
     expect(validateDayWindows(WINDOWS)).toBeNull()
@@ -53,7 +35,6 @@ describe('validateDayWindows', () => {
     expect(validateDayWindows({ ...WINDOWS, morning: { start: '05:30', end: '17:30' } })).not.toBeNull()
   })
 })
-
 describe('validateProfile / validateTemporaryWindow', () => {
   it('hồ sơ cần tên và ngày MM-DD', () => {
     expect(validateProfile({ name: 'Mùa khô', from: '01-01', to: '04-30', ...WINDOWS })).toBeNull()
@@ -66,7 +47,6 @@ describe('validateProfile / validateTemporaryWindow', () => {
     expect(validateTemporaryWindow({ from: '2026-11-22', to: '2026-11-20', ...WINDOWS })).not.toBeNull()
   })
 })
-
 describe('validateCountingSchedule', () => {
   it('hồ sơ chồng ngày nhau thì lỗi, kể cả hồ sơ vắt qua năm mới', () => {
     const dry = { name: 'Khô', from: '12-01', to: '02-28', ...WINDOWS }
@@ -82,7 +62,6 @@ describe('validateCountingSchedule', () => {
     expect(validateCountingSchedule({ profiles: [], temporary: [first, { ...second, from: '2026-11-23' }] })).toBeNull()
   })
 })
-
 describe('định dạng khung và ngày', () => {
   // Bỏ dấu nối không ngắt dòng để so chữ dễ đọc
   const plain = (text: string) => text.replace(/\u2060/g, '')
@@ -109,7 +88,6 @@ describe('định dạng khung và ngày', () => {
     expect(plain(formatDayWindowsInline(WINDOWS))).toBe('Sáng 05:30–07:00 · Chiều 17:30–19:00')
   })
 })
-
 describe('validateCountingSchedule với khung mặc định của nhà', () => {
   it('khung mặc định sai thì báo lỗi; không đặt hoặc null thì bỏ qua', () => {
     const wrong = { morning: { start: '06:00', end: '18:00' }, evening: { start: '17:30', end: '19:00' } }
@@ -120,7 +98,6 @@ describe('validateCountingSchedule với khung mặc định của nhà', () => 
     expect(validateCountingSchedule({ profiles: [], temporary: [] })).toBeNull()
   })
 })
-
 describe('khoảng của phiên: sáng 05:00–07:00, chiều 17:00–19:00', () => {
   it('giờ ngoài khoảng của phiên thì báo, đúng mốc hai đầu thì hợp lệ', () => {
     expect(getSessionLimitError('04:59', 'morning')).toBe('Khung sáng trong khoảng 05:00–07:00')
@@ -136,5 +113,57 @@ describe('khoảng của phiên: sáng 05:00–07:00, chiều 17:00–19:00', ()
     expect(validateDayWindows(lateEvening)).toBeNull()
     const profile = { name: 'Mùa mưa', from: '06-01', to: '08-31', ...lateEvening }
     expect(validateCountingSchedule({ default_windows: lateEvening, profiles: [profile], temporary: [] })).toBeNull()
+  })
+})
+describe('khung hôm nay / ngày mai và lịch sử, như web', () => {
+  const windows: CountingDayWindows = { morning: { start: '05:30', end: '07:00' }, evening: { start: '17:30', end: '19:00' } }
+
+  it('so hai ngày theo cả khung sáng và chiều', () => {
+    expect(isSameDayWindows(windows, { ...windows })).toBe(true)
+    expect(isSameDayWindows(windows, { ...windows, evening: { start: '17:00', end: '19:00' } })).toBe(false)
+  })
+
+  it('mới nhất trước; lần sửa trước trong cùng ngày áp là không được áp, ngày khác là đã áp', () => {
+    const rows = getScheduleHistoryRows([
+      { effective_from: '2026-11-10', id: 'a' },
+      { effective_from: '2026-11-12', id: 'b' },
+      { effective_from: '2026-11-12', id: 'c' },
+    ])
+    expect(rows.map(row => [row.entry.id, row.state])).toEqual([
+      ['c', 'LATEST'],
+      ['b', 'SUPERSEDED'],
+      ['a', 'APPLIED'],
+    ])
+    expect(getScheduleHistoryRows([])).toEqual([])
+  })
+})
+describe('isSameDayWindows, buildScheduleHistoryEntries', () => {
+  const windows: CountingDayWindows = { morning: { start: '05:30', end: '07:00' }, evening: { start: '17:30', end: '19:00' } }
+
+  it('so khung sáng và chiều của hai ngày', () => {
+    expect(isSameDayWindows(windows, { ...windows })).toBe(true)
+    expect(isSameDayWindows(windows, { ...windows, evening: { start: '17:00', end: '19:00' } })).toBe(false)
+  })
+
+  it('mới nhất trước: ngày áp, vai trò, số hồ sơ và khung tạm', () => {
+    const entries = buildScheduleHistoryEntries([
+      {
+        effective_from: '2026-11-10',
+        changed_by: 'u1',
+        changed_by_role: 'FARM_OWNER',
+        changed_at: '2026-11-09T01:00:00.000Z',
+        schedule: { profiles: [], temporary: [] },
+      },
+      {
+        effective_from: '2026-11-20',
+        changed_by: 'u2',
+        changed_by_role: 'DOMAIN_EXPERT',
+        changed_at: '2026-11-19T01:00:00.000Z',
+        schedule: { default_windows: windows, profiles: [{ name: 'Mùa đông', from: '12-01', to: '02-28', ...windows }], temporary: [] },
+      },
+    ])
+    expect(entries[0].title).toBe('Áp từ 20/11/2026')
+    expect(entries[0].trailing).toBe('1 hồ sơ · 0 khung tạm · khung riêng')
+    expect(entries[1].caption.startsWith('Chủ trại · ')).toBe(true)
   })
 })

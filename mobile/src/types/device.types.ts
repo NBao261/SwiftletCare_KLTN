@@ -112,6 +112,15 @@ export interface CountingRing {
   into_ring_is_exit: boolean
 }
 
+// Một lần đổi vòng đếm của camera (api-spec CameraNode.counting_ring_history)
+export interface CountingRingHistoryEntry {
+  changed_by: string
+  changed_by_role: string
+  changed_at: string
+  old_value: CountingRing | CountingRing[] | null
+  new_value: CountingRing | CountingRing[]
+}
+
 // Tình trạng camera IP của camera đếm chim (CameraSourceView trong api-spec): OK đang nhận hình, NO_SOURCE chưa nhập địa chỉ,
 // AUTH_FAILED sai tài khoản, UNREACHABLE không kết nối được, NO_FRAMES kết nối được nhưng không có hình
 export type CameraStatus = 'OK' | 'NO_SOURCE' | 'AUTH_FAILED' | 'UNREACHABLE' | 'NO_FRAMES'
@@ -154,6 +163,8 @@ export interface CameraNode {
   default_rings?: CountingRing[]
   // Vòng đầu kèm người sửa và lúc sửa (bản ghi cũ chỉ có trường này)
   counting_ring?: (CountingRing & { updated_at?: string; updated_by?: string }) | null
+  // Các lần đổi vòng, cũ trước: người sửa (id), vai trò, lúc sửa, vòng cũ / mới (bản ghi cũ là 1 vòng, bản mới là danh sách)
+  counting_ring_history?: CountingRingHistoryEntry[]
   // FARM-FR-004b — tình trạng camera IP do nút AI báo trong heartbeat; null khi chưa báo
   camera_status?: CameraStatus | null
   camera_status_at?: string | null

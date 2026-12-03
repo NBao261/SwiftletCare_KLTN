@@ -1,11 +1,17 @@
 import { describe, expect, it } from '@jest/globals'
 import type { MaintenancePlan, SensorNode } from '@/types'
 import {
+  CHECKLIST_MAX_ITEMS,
   describePlanProgress,
   formatMaintenanceDate,
   getChecklistProgress,
+  getFilledChecklist,
+  getMaintenanceBases,
+  getMaintenanceTabState,
   getPlanUsage,
+  parsePlanInterval,
   sortPlansByUrgency,
+  validateMaintenancePlan,
 } from '@/utils/maintenance.utils'
 
 describe('getChecklistProgress (OPS-FR-007)', () => {
@@ -56,9 +62,9 @@ describe('getPlanUsage (BR-45)', () => {
 })
 
 describe('describePlanProgress', () => {
-  it('giờ chạy, số lần đóng cắt so với chu kỳ; theo lịch là hạn kế tiếp; chưa có số thì chu kỳ', () => {
+  it('giờ chạy, số lần bật tắt so với chu kỳ; theo lịch là hạn kế tiếp; chưa có số thì chu kỳ', () => {
     expect(describePlanProgress({ basis: 'RUN_HOURS', interval: 500 }, { used: 499 })).toBe('Đã chạy 499,0/500 giờ')
-    expect(describePlanProgress({ basis: 'SWITCHES', interval: 2000 }, { used: 40 })).toBe('Đã đóng cắt 40/2.000 lần')
+    expect(describePlanProgress({ basis: 'SWITCHES', interval: 2000 }, { used: 40 })).toBe('Đã bật tắt 40/2.000 lần')
     expect(describePlanProgress({ basis: 'CALENDAR', interval: 30, next_due_at: '2026-12-01T00:00:00+07:00' }, null)).toBe(
       'Hạn kế tiếp 01/12/2026',
     )
@@ -76,5 +82,36 @@ describe('sortPlansByUrgency', () => {
       (state, index) => ({ _id: String(index), state }) as MaintenancePlan,
     )
     expect(sortPlansByUrgency(plans).map(plan => plan._id)).toEqual(['1', '4', '2', '0', '3'])
+  })
+})
+
+describe('form kế hoạch bảo trì (OPS-FR-005), cùng luật web', () => {
+  it('bơm, quạt theo giờ chạy hoặc số lần bật tắt; việc khác theo lịch', () => {
+    expect(getMaintenanceBases('PUMP')).toEqual(['RUN_HOURS', 'SWITCHES'])
+    expect(getMaintenanceBases('FAN')).toEqual(['RUN_HOURS', 'SWITCHES'])
+    expect(getMaintenanceBases('NOZZLE')).toEqual(['CALENDAR'])
+  })
+
+  it('bỏ mục checklist trống, cắt khoảng trắng', () => {
+    expect(getFilledChecklist([' Bồn nước ', '', '  '])).toEqual(['Bồn nước'])
+  })
+
+  it('chu kỳ phải lớn hơn 0, ít nhất một mục kiểm, có nguồn; nhận dấu phẩy thập phân', () => {
+    expect(validateMaintenancePlan({ interval: '', checklist: [''], source: ' ' })).toEqual({
+      interval: 'Nhập chu kỳ lớn hơn 0',
+      checklist: 'Nhập ít nhất một mục kiểm',
+      source: 'Nhập nguồn của chu kỳ',
+    })
+    expect(validateMaintenancePlan({ interval: '0', checklist: ['a'], source: 'x' }).interval).toBeDefined()
+    expect(validateMaintenancePlan({ interval: '12,5', checklist: ['a'], source: 'x' })).toEqual({})
+    expect(parsePlanInterval('12,5')).toBe(12.5)
+    const tooMany = Array.from({ length: CHECKLIST_MAX_ITEMS + 1 }, (_, index) => `mục ${index}`)
+    expect(validateMaintenancePlan({ interval: '5', checklist: tooMany, source: 'x' }).checklist).toBe('Tối đa {max} mục kiểm')
+  })
+
+  it('tab thành trạng thái lọc: tất cả kế hoạch không gửi trạng thái', () => {
+    expect(getMaintenanceTabState('active')).toBeUndefined()
+    expect(getMaintenanceTabState('SCHEDULED')).toBe('SCHEDULED')
+    expect(getMaintenanceTabState('RETIRED')).toBe('RETIRED')
   })
 })

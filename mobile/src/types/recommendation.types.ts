@@ -62,3 +62,40 @@ export interface Recommendation {
   // Trung bình 7 ngày sau trừ 7 ngày trước ngày chấp nhận; null khi thiếu số
   effect?: { before: number | null; after: number | null; change: number | null; improved: boolean | null; measured_at: string }
 }
+
+// Luật khuyến nghị của farm (EXPERT-FR-016) — khớp RecommendationRuleInput, RecommendationRule trong api-spec
+export interface RecommendationRuleInput {
+  name: string
+  indicator: RecommendationIndicator
+  comparison: RecommendationComparison
+  value: number
+  window_days: number
+  action: RecommendationAction
+  // Luật lấy từ đâu (phỏng vấn, tài liệu)
+  source: string
+  // POST bỏ trống là bật; PUT bỏ trống thì giữ trạng thái hiện tại
+  active?: boolean
+}
+
+export interface RecommendationRule extends RecommendationRuleInput {
+  _id: string
+  farm_id: string
+  author_id: string
+  active: boolean
+  // BR-22: luật chủ trại viết trên farm có chuyên gia, đang tắt, chờ chuyên gia bật
+  pending_approval?: boolean
+  created_at: string
+  updated_at: string
+}
+
+// GET /recommendations/rules/effects: mỗi luật số khuyến nghị đã mở, đã chấp nhận, đã đo hiệu quả, có cải thiện (EXPERT-FR-019)
+export interface RecommendationRuleEffect {
+  rule_id: string
+  name: string
+  indicator: RecommendationIndicator
+  active: boolean
+  raised: number
+  accepted: number
+  measured: number
+  improved: number
+}

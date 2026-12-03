@@ -1,10 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
-import type { Alert } from '@/types'
+import type { Alert, VerdictStat } from '@/types'
 import {
   getAlertHeadline,
   getForecastMinutesAhead,
   getHighestSeverity,
   getPumpOnBlockingAlerts,
+  getSensitivityNote,
   parseConfirmationAlerts,
   pickMostUrgentAlert,
 } from '@/utils/alert.utils'
@@ -125,5 +126,34 @@ describe('parseConfirmationAlerts', () => {
   it('details không phải mảng thì rỗng', () => {
     expect(parseConfirmationAlerts({})).toEqual([])
     expect(parseConfirmationAlerts(undefined)).toEqual([])
+  })
+})
+
+describe('getSensitivityNote', () => {
+  const stat = (type: VerdictStat['type'], confirmed: number, rejected: number): VerdictStat => ({
+    type,
+    confirmed,
+    rejected,
+    pending: 0,
+    confirmedPct: null,
+  })
+
+  it('chưa có kết luận nào', () => {
+    expect(getSensitivityNote([])).toEqual({ kind: 'noVerdicts' })
+    expect(getSensitivityNote([stat('NOISE_ANOMALY', 0, 0)])).toEqual({ kind: 'noVerdicts' })
+  })
+
+  it('mọi cảnh báo đều được xác nhận đúng', () => {
+    expect(getSensitivityNote([stat('NOISE_ANOMALY', 3, 0), stat('SENSOR_ANOMALY', 2, 0)])).toEqual({ kind: 'allConfirmed', total: 5 })
+  })
+
+  it('chọn loại có tỷ lệ báo động giả cao nhất', () => {
+    expect(getSensitivityNote([stat('NOISE_ANOMALY', 1, 3), stat('SENSOR_ANOMALY', 1, 1)])).toEqual({
+      kind: 'falseAlarms',
+      type: 'NOISE_ANOMALY',
+      rejected: 3,
+      total: 4,
+      percent: 75,
+    })
   })
 })

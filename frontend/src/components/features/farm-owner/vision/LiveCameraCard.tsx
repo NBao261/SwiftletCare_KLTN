@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { ArrowsInIcon, ArrowsOutIcon, HourglassIcon, VideoCameraSlashIcon, WifiSlashIcon } from '@phosphor-icons/react'
 import SimulatedBadge from '@/components/common/SimulatedBadge'
 import StatusDot from '@/components/common/StatusDot'
@@ -14,6 +14,9 @@ import type { DeviceStatus } from '@/types'
 
 // Trạng thái camera backend trả về mà vẫn mở luồng xem (DEGRADED đã bỏ theo)
 const STREAMABLE_STATUSES = new Set<DeviceStatus>(['ONLINE'])
+
+// Tỉ lệ khung trước khi biết kích thước thật của hình (camera IP thường 16:9)
+const DEFAULT_VIDEO_RATIO = 16 / 9
 
 interface LiveCameraCardProps {
   houseId: string
@@ -43,6 +46,8 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
   const canStream = camera !== undefined && STREAMABLE_STATUSES.has(camera.status)
   const { status, retry } = useWhepStream(videoRef, canStream ? camera._id : undefined)
   const isPlaying = status === 'playing'
+  // Khung theo đúng tỉ lệ hình camera gửi về: không cắt hình, không chèn dải trống
+  const videoRatio = useVideoRatio(videoRef)
 
   // Lớp phủ giữa khung theo trạng thái backend trả về; đang phát thì không phủ
   let overlay: ReactNode = null
@@ -73,7 +78,7 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
   ]
 
   return (
-    <Card size="lg" className="flex h-full flex-col gap-4">
+    <Card size="lg" className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -99,31 +104,30 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
         </div>
       </div>
 
-      <div className={cn('relative aspect-video overflow-hidden rounded-2xl bg-graphite', expanded && 'max-h-[70vh]', !expanded && 'xl:aspect-auto xl:min-h-[240px] xl:flex-1')}>
-        <video ref={videoRef} autoPlay muted playsInline className={cn('h-full w-full object-contain', !isPlaying && 'invisible')} />
+      {/* Phóng to: cao tối đa 70% màn hình, bề ngang thu theo đúng tỉ lệ để hình vẫn kín khung */}
+      <div
+        className={cn('relative mx-auto w-full overflow-hidden rounded-2xl bg-graphite', expanded && 'max-h-[70vh]')}
+        style={{ aspectRatio: videoRatio, maxWidth: expanded ? `calc(70vh * ${videoRatio})` : undefined }}
+      >
+        <video ref={videoRef} autoPlay muted playsInline className={cn('absolute inset-0 h-full w-full object-contain', !isPlaying && 'invisible')} />
         {overlay && <div className="absolute inset-0 flex items-center justify-center p-6">{overlay}</div>}
 
-        {/* Thanh dưới khung: nhãn Trực tiếp khi đang phát, cảnh báo AI suy giảm, nút phóng to nếu trang cho phép */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-2 text-small font-medium text-white">
-          <span className="flex items-center gap-2">
-            <span className={cn('inline-flex h-8 items-center gap-1.5 rounded-full bg-charcoal/60 px-3 backdrop-blur-sm', !isPlaying && 'invisible')}>
-              <span className="h-1.5 w-1.5 rounded-full bg-accent-600" />
-              {t('camera.live')}
-            </span>
-            {/* DEGRADED đã bỏ: camera chỉ có ONLINE/OFFLINE/PENDING */}
-          </span>
-          {onToggleExpand && (
-            <button
-              type="button"
-              onClick={onToggleExpand}
-              title={expandLabel}
-              aria-label={expandLabel}
-              className="pointer-events-auto flex h-8 w-8 items-center justify-center rounded-full bg-charcoal/60 backdrop-blur-sm hover:bg-charcoal/75"
-            >
-              {expanded ? <ArrowsInIcon size={16} /> : <ArrowsOutIcon size={16} />}
-            </button>
-          )}
-        </div>
+        {/* Camera in giờ ở góc trên trái và tên ở góc dưới trái: nhãn Trực tiếp nằm góc trên phải để không che */}
+        <span className={cn('pointer-events-none absolute right-2 top-2 inline-flex h-8 items-center gap-1.5 rounded-full bg-charcoal/60 px-3 text-small font-medium text-white backdrop-blur-sm', !isPlaying && 'invisible')}>
+          <span className="h-1.5 w-1.5 rounded-full bg-accent-600" />
+          {t('camera.live')}
+        </span>
+        {onToggleExpand && (
+          <button
+            type="button"
+            onClick={onToggleExpand}
+            title={expandLabel}
+            aria-label={expandLabel}
+            className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-charcoal/60 text-white backdrop-blur-sm hover:bg-charcoal/75"
+          >
+            {expanded ? <ArrowsInIcon size={16} /> : <ArrowsOutIcon size={16} />}
+          </button>
+        )}
       </div>
 
       {params.length > 0 && (
@@ -139,6 +143,26 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
       {isPlaying && !compact && <p className="text-xs text-warmGray">{t('camera.boxesHint')}</p>}
     </Card>
   )
+}
+
+// Tỉ lệ rộng/cao của hình đang phát; đổi khi camera đổi độ phân giải giữa chừng
+function useVideoRatio(videoRef: RefObject<HTMLVideoElement>): number {
+  const [ratio, setRatio] = useState(DEFAULT_VIDEO_RATIO)
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const update = () => {
+      if (video.videoWidth > 0 && video.videoHeight > 0) setRatio(video.videoWidth / video.videoHeight)
+    }
+    update()
+    video.addEventListener('loadedmetadata', update)
+    video.addEventListener('resize', update)
+    return () => {
+      video.removeEventListener('loadedmetadata', update)
+      video.removeEventListener('resize', update)
+    }
+  }, [videoRef])
+  return ratio
 }
 
 // Thông báo trạng thái giữa khung video tối

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
@@ -33,16 +33,28 @@ import { getPendingRatingRange, groupPendingDaysByHouse } from '@/utils/healthDa
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { RETURN_TO_PENDING_TASKS } from '@/utils/navigation.utils'
+import { QUEUE_GROUP_FILTERS, parseQueueGroupFilter } from '@/utils/pendingWork.utils'
 
 // Đồng hồ cho "3 phút trước" của hàng cảnh báo
 const CLOCK_INTERVAL_MS = 30 * 1000
 const SKELETON_ROW_HEIGHT = 72
 const SKELETON_ROW_COUNT = 3
+// Giá trị "Tất cả trang trại" trong bảng chọn farm của chuyên gia
+const ALL_FARMS = '__all__'
+
+// Tham số khi mở từ ô số ở Trang chủ chuyên gia: nhóm việc và farm (mọi farm, hoặc farm duy nhất)
+interface PendingTasksParams {
+  group?: string
+  farmId?: string
+  // '1': mọi farm
+  allFarms?: string
+}
 
 /** Đánh giá ngày (mở từ khối cùng tên ở Trang chủ): mọi việc hiện ngay, không phải chọn nhà trước. Ngày chờ chấm chia theo nhà,
  * nhà có ngày mới nhất đứng đầu, trong nhà ngày mới nhất trước — chạm một ngày để chấm (BR-31). Chủ trại thấy thêm cảnh báo
- * chờ phán quyết ở farm chưa có chuyên gia (BR-22), xếp như tab Cảnh báo — chạm để mở chi tiết và phán quyết.
- * Chuyên gia (không chấm ngày) thấy việc chờ chuyên gia của một farm, đổi farm ở tiêu đề khi thuộc từ 2 farm */
+ * chờ quyết định ở farm chưa có chuyên gia (BR-22), xếp như tab Cảnh báo — chạm để mở chi tiết và phán quyết.
+ * Chuyên gia (không chấm ngày) thấy việc chờ chuyên gia của một farm hoặc mọi farm, đổi ở tiêu đề khi thuộc từ 2 farm. Mở từ ô số
+ * "Cần duyệt" / "Cần chốt số liệu" ở Trang chủ (user, 02/12/2026) thì chỉ nhóm của ô đó, mở với mọi farm như Trang chủ */
 export default function PendingTasksScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -54,10 +66,20 @@ export default function PendingTasksScreen() {
   const canDecideVerdicts = canPerform(user, 'viewOwnerTasks')
   const canRateDays = canPerform(user, 'viewPendingRatings')
   const isExpertQueue = canPerform(user, 'viewExpertQueue')
-  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(undefined)
+  const params = useLocalSearchParams<PendingTasksParams & Record<string, string>>()
+  const groupFilter = parseQueueGroupFilter(params.group)
+  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId || undefined)
+  const [isAllFarmsPicked, setAllFarmsPicked] = useState(params.allFarms === '1')
   const { rememberFarm } = useRememberFarmChoice()
   const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
   const farmQuery = useCurrentFarm(pickedFarmId)
+  const showsAllFarms = isExpertQueue && isAllFarmsPicked && farmQuery.hasMultipleFarms
+  let screenTitle = t('Đánh giá ngày')
+  if (groupFilter === 'approve') screenTitle = t('Cần duyệt')
+  else if (groupFilter === 'closing') screenTitle = t('Cần chốt số liệu')
+  else if (isExpertQueue) screenTitle = t('Việc chờ chuyên gia')
+  // Dòng dưới tiêu đề: farm đang xem (hoặc mọi farm); thuộc một farm thì không cần
+  const scopeText = farmQuery.hasMultipleFarms ? (showsAllFarms ? t('Tất cả trang trại') : farmQuery.farm?.name) : undefined
   const toast = useToastMessage()
   const pendingDays = usePendingHealthDays(canRateDays)
   const pendingVerdicts = usePendingVerdictAlerts(canDecideVerdicts)
@@ -132,7 +154,7 @@ export default function PendingTasksScreen() {
     if (pendingVerdicts.alerts.length === 0) {
       return (
         <Text variant="small" color={palette.textSecondary}>
-          {t('Không có cảnh báo nào chờ phán quyết')}
+          {t('Không có cảnh báo nào chờ quyết định')}
         </Text>
       )
     }
@@ -163,19 +185,24 @@ export default function PendingTasksScreen() {
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      {isExpertQueue && farmQuery.hasMultipleFarms && farmQuery.farm ? (
+      {isExpertQueue && farmQuery.farm && scopeText ? (
         <AppHeader
           onBack={goBack}
           leading={
             <HeaderPicker
-              title={farmQuery.farm.name}
-              onPress={() => setFarmSheetOpen(true)}
-              accessibilityLabel={t('{farm}, bấm để đổi trang trại', { farm: farmQuery.farm.name })}
+              title={screenTitle}
+              subtitle={scopeText}
+              onPress={farmQuery.hasMultipleFarms ? () => setFarmSheetOpen(true) : undefined}
+              accessibilityLabel={
+                farmQuery.hasMultipleFarms
+                  ? t('{farm}, bấm để đổi trang trại', { farm: scopeText })
+                  : `${screenTitle}, ${scopeText}`
+              }
             />
           }
         />
       ) : (
-        <AppHeader title={isExpertQueue ? t('Việc chờ chuyên gia') : t('Đánh giá ngày')} onBack={goBack} />
+        <AppHeader title={screenTitle} onBack={goBack} />
       )}
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -192,10 +219,11 @@ export default function PendingTasksScreen() {
         {isExpertQueue &&
           (farmQuery.farm ? (
             <ExpertQueueSections
-              key={farmQuery.farm._id}
-              farmIds={[farmQuery.farm._id]}
+              key={showsAllFarms ? 'all-farms' : farmQuery.farm._id}
+              farmIds={showsAllFarms ? farmQuery.farms.map(farm => farm._id) : [farmQuery.farm._id]}
               onDone={toast.show}
               returnTo={RETURN_TO_PENDING_TASKS}
+              groupIds={groupFilter ? QUEUE_GROUP_FILTERS[groupFilter] : undefined}
             />
           ) : farmQuery.isLoading ? (
             renderSkeleton(SKELETON_ROW_HEIGHT)
@@ -219,8 +247,8 @@ export default function PendingTasksScreen() {
           <HomeSection
             title={
               pendingVerdicts.isLoading
-                ? t('Cảnh báo chờ phán quyết')
-                : t('Cảnh báo chờ phán quyết ({count})', {
+                ? t('Cảnh báo chờ quyết định')
+                : t('Cảnh báo chờ quyết định ({count})', {
                     count: pendingVerdicts.total,
                   })
             }
@@ -232,10 +260,15 @@ export default function PendingTasksScreen() {
       <OptionSheet
         visible={isFarmSheetOpen}
         title={t('Chọn trang trại')}
-        options={farmQuery.farms.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={farmQuery.farm?._id}
+        options={[
+          { id: ALL_FARMS, label: t('Tất cả trang trại') },
+          ...farmQuery.farms.map(item => ({ id: item._id, label: item.name })),
+        ]}
+        selectedId={showsAllFarms ? ALL_FARMS : farmQuery.farm?._id}
         onSelect={farmId => {
           setFarmSheetOpen(false)
+          setAllFarmsPicked(farmId === ALL_FARMS)
+          if (farmId === ALL_FARMS) return
           setPickedFarmId(farmId)
           rememberFarm(farmId)
         }}

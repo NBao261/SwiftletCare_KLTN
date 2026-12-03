@@ -5,7 +5,7 @@ import type { Alert } from '@/types'
 import { sortAlerts } from '@/utils/alertList.utils'
 import { farmHasExpert } from '@/utils/farm.utils'
 
-// Một lần tải tối đa ngần này cảnh báo chờ phán quyết mỗi farm; còn nữa thì xem ở tab Cảnh báo
+// Một lần tải tối đa ngần này cảnh báo chờ quyết định mỗi farm; còn nữa thì xem ở tab Cảnh báo
 const PENDING_VERDICT_PAGE_SIZE = 50
 
 // Cảnh báo suy luận đang mở chờ chủ trại phán quyết ở các farm chưa có chuyên gia (BR-22), cùng phạm vi với số ở khối

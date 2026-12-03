@@ -10,11 +10,12 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { Alert } from '@/types'
 import { getRenotifyState, isInferredAlert } from '@/utils/alertList.utils'
 import { formatDateTime, formatTimeAgo } from '@/utils/date.utils'
-import { getAlertStatusLabel, getAlertTypeLabel, getSeverityLabel } from '@/utils/label.utils'
+import { getAlertStatusLabel, getAlertTypeLabel, getAlertVerdictLabel, getSeverityLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Hàng cao cố định để danh sách dài cuộn mượt (đặc tả §8)
-export const ALERT_ROW_HEIGHT = 112
+// 4 dòng chữ (tiêu đề + 3 dòng nhỏ) cộng lề; cỡ chữ nội dung tăng 1 pt (02/12/2026) nên cao thêm 8 cho còn khoảng thở
+export const ALERT_ROW_HEIGHT = 120
 const ACTION_WIDTH = 96
 
 interface AlertRowProps {
@@ -30,7 +31,7 @@ interface AlertRowProps {
 }
 
 // Một hàng cảnh báo (đặc tả §2.5): mức + loại, vị trí, trạng thái, thời gian gần nhất, số lần lặp,
-// "Chờ phán quyết" của loại suy luận, đếm ngược nhắc lại (ALERT-FR-015). memo: danh sách vẽ lại (mở sheet, tải lại 30 giây)
+// "Chờ quyết định" của loại suy luận, đếm ngược nhắc lại (ALERT-FR-015). memo: danh sách vẽ lại (mở sheet, tải lại 30 giây)
 // thì hàng nào không đổi props không vẽ lại
 export const AlertRow = memo(function AlertRow({
   alert,
@@ -46,7 +47,8 @@ export const AlertRow = memo(function AlertRow({
   const latest = alert.last_seen_at ?? alert.created_at
   const occurrences = alert.occurrence_count ?? 1
   const renotify = getRenotifyState(alert, now)
-  const isPendingVerdict = isInferredAlert(alert) && !alert.expert_verdict
+  const isInferred = isInferredAlert(alert)
+  const verdictTag = isInferred && !alert.expert_verdict ? getAlertVerdictLabel(undefined) : null
   const canSwipe = Boolean(onAcknowledge) && alert.status === 'ACTIVE'
 
   const meta = [
@@ -76,8 +78,11 @@ export const AlertRow = memo(function AlertRow({
         getAlertTypeLabel(alert.type),
         locationText,
         getAlertStatusLabel(alert.status),
+        verdictTag,
         formatTimeAgo(latest),
-      ].join(', ')}
+      ]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityHint={canSwipe ? t('Vuốt sang trái để xác nhận, hoặc mở chi tiết') : t('Mở chi tiết cảnh báo')}
     >
       <View style={styles.titleRow}>
@@ -93,10 +98,10 @@ export const AlertRow = memo(function AlertRow({
         <Text variant="small" numberOfLines={1} style={styles.flex}>
           {meta}
         </Text>
-        {isPendingVerdict && (
+        {verdictTag && (
           <View style={[styles.tag, { backgroundColor: palette.surfaceStrong }]}>
             <Text variant="small" weight="semiBold">
-              {t('Chờ phán quyết')}
+              {verdictTag}
             </Text>
           </View>
         )}

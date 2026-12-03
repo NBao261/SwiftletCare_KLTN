@@ -12,7 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
-import { Radius, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
 
@@ -34,12 +34,17 @@ interface BottomSheetProps {
   visible: boolean
   onClose: () => void
   children: ReactNode
+  // Nút luôn thấy ở đáy bảng, ngoài vùng cuộn (ví dụ Từ chối / Chấp nhận của khuyến nghị). Chỉ dùng cho bảng không có ô nhập:
+  // bảng có ô nhập đặt nút ngay dưới ô trong nội dung để nút nâng lên cùng ô khi bàn phím mở
+  footer?: ReactNode
 }
 
 // Bảng trượt từ đáy màn lên: nền mờ hiện dần, bảng trắng bo 2 góc trên. Đóng bằng chạm nền mờ, nút Back hoặc kéo thanh nắm
-// xuống. Nội dung cuộn trong bảng (bảng cao tối đa tới dưới thanh trạng thái); bàn phím mở thì ô đang nhập tự cuộn lên trên bàn
-// phím (react-native-keyboard-controller theo dõi được bàn phím cả trong Modal), nút bấm được ngay lần chạm đầu
-export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
+// xuống. Nội dung cuộn trong bảng (bảng cao tối đa tới dưới thanh trạng thái). Bàn phím mở thì cuối nội dung có thêm một khoảng
+// đúng bằng bàn phím (mode "layout" của react-native-keyboard-controller, theo dõi được bàn phím cả trong Modal): bảng cao lên nên
+// ô đang nhập và nút gửi nằm trên bàn phím, kể cả bảng ngắn; bảng chạm trần thì ô đang nhập tự cuộn lên. Nút bấm được ngay lần
+// chạm đầu
+export function BottomSheet({ visible, onClose, children, footer }: BottomSheetProps) {
   const palette = usePalette()
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
@@ -99,14 +104,26 @@ export function BottomSheet({ visible, onClose, children }: BottomSheetProps) {
             </GestureDetector>
             <KeyboardAwareScrollView
               style={styles.scroll}
-              contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + insets.bottom }]}
+              contentContainerStyle={[styles.content, { paddingBottom: footer ? Spacing.lg : Spacing.lg + insets.bottom }]}
               bottomOffset={KEYBOARD_GAP}
+              // Chế độ mặc định "insets" chỉ cuộn trong bảng, không đẩy bảng lên: bảng ngắn ở đáy màn bị bàn phím che ô nhập
+              mode="layout"
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               bounces={false}
             >
               {children}
             </KeyboardAwareScrollView>
+            {footer && (
+              <View
+                style={[
+                  styles.footer,
+                  { paddingBottom: Spacing.lg + insets.bottom, borderTopColor: palette.divider },
+                ]}
+              >
+                {footer}
+              </View>
+            )}
           </Animated.View>
         </Animated.View>
       </GestureHandlerRootView>
@@ -129,4 +146,5 @@ const styles = StyleSheet.create({
   // Bảng cao vừa nội dung, chỉ cuộn khi nội dung dài hơn chiều cao tối đa
   scroll: { flexGrow: 0, flexShrink: 1 },
   content: { paddingHorizontal: Spacing.lg, gap: Spacing.lg },
+  footer: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, gap: Spacing.sm, borderTopWidth: BorderWidth.hairline },
 })

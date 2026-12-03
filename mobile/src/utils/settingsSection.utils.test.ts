@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  getExpertSettingsPlace,
   getSettingsSectionId,
   getExpertReviewNote,
   joinFooterNotes,
@@ -61,5 +62,15 @@ describe('joinFooterNotes', () => {
   it('ghép các dòng có chữ, bỏ dòng trống; không còn dòng nào thì undefined', () => {
     expect(joinFooterNotes('Một', null, 'Hai')).toBe('Một\nHai')
     expect(joinFooterNotes(null, undefined)).toBeUndefined()
+  })
+})
+
+describe('getExpertSettingsPlace', () => {
+  it('mục của cả nhà ở tab Toàn nhà, mục theo tầng ở tab Theo khu vực', () => {
+    expect(getExpertSettingsPlace('stage')).toEqual({ tab: 'house', group: 'house-operation' })
+    expect(getExpertSettingsPlace('bird-count')).toEqual({ tab: 'house', group: 'house-operation' })
+    expect(getExpertSettingsPlace('counting-schedule')).toEqual({ tab: 'house', group: 'house-schedule' })
+    expect(getExpertSettingsPlace('thresholds')).toEqual({ tab: 'zone', group: 'zone-control' })
+    expect(getExpertSettingsPlace('detection')).toEqual({ tab: 'zone', group: 'zone-ai' })
   })
 })

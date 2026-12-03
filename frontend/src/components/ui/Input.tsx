@@ -25,7 +25,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
       <div className="flex flex-col gap-1.5">
         {label && (
           <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={inputId} className="label-caption shrink-0">
+            {/* Nhãn dài xuống dòng trong ô hẹp; chỉ giữ một dòng khi câu báo lỗi đứng cùng hàng */}
+            <label htmlFor={inputId} className={cn('label-caption', errorInLabel ? 'shrink-0' : 'min-w-0 break-words')}>
               {label}
               {props.required && <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>}
             </label>

@@ -6,6 +6,7 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { AnalyticsScopeSheet } from '@/components/analytics/AnalyticsScopeSheet'
 import { AnalyticsSectionContent } from '@/components/analytics/AnalyticsSectionContent'
 import { AnalyticsTabs } from '@/components/analytics/AnalyticsTabs'
+import { ExpertAnalyticsView } from '@/components/analytics/ExpertAnalyticsView'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
@@ -17,7 +18,9 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
+import { useAuthStore } from '@/stores/authStore'
 import { getVietnamDate } from '@/utils/date.utils'
+import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Qua ngày mới thì số đàn chim theo ngày tải lại
@@ -27,7 +30,7 @@ const SKELETON_BLOCKS = [44, 36, 280]
 /** Phân tích – một màn như trang Phân tích của web: thanh trên là phạm vi Farm › Nhà › Zone (chạm mở sheet chọn), ba nhóm
  * Môi trường · Vận hành thiết bị · So sánh nhà, mỗi nhóm một hàng chip mục con và mỗi lần chỉ hiện một mục
  * (ANALYTICS-FR-001…015, EXPERT-FR-005/006, đặc tả "Menu Phân tích") */
-export default function AnalyticsScreen() {
+function AnalyticsOperationsView() {
   const palette = usePalette()
   // Mở từ lối tắt (Trang chủ, màn nhà, Tài khoản…) thì có nút ‹ quay về
   const returnBack = useReturnBack()
@@ -169,3 +172,10 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.md },
   section: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.md },
 })
+
+// Chuyên gia có màn Phân tích riêng (tab Kiểm chứng, Đàn chim, Môi trường, Điều khiển, Sản lượng, nút Báo cáo — user, 03/12/2026);
+// chủ trại, kỹ thuật viên dùng màn theo nhóm như web
+export default function AnalyticsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertAnalyticsView /> : <AnalyticsOperationsView />
+}

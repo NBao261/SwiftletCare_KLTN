@@ -11,6 +11,16 @@ import { t } from '@/utils/i18n.utils'
 export const CHART_HEIGHT = 220
 const LEGEND_SWATCH_WIDTH = 14
 const LEGEND_SWATCH_HEIGHT = 3
+// Khung rỗng: 4 vạch ngang chia đều, vạch cuối là đường đáy
+const EMPTY_FRAME_LINES = 4
+
+// Số lớn ở đầu khung (user, 01/12/2026, như ảnh mẫu "Weight trend"): số mới nhất + đơn vị nhỏ, câu ngắn góc phải (mức đổi so với
+// đầu kỳ)
+export interface ChartHero {
+  value: string
+  unit?: string
+  caption?: string
+}
 
 export interface ChartLegendItem {
   label: string
@@ -38,6 +48,7 @@ interface ChartFrameProps {
   emptyMessage?: string
   legend?: ChartLegendItem[]
   headerRight?: ReactNode
+  hero?: ChartHero
   // Vẽ biểu đồ theo chiều rộng đo được của khung
   children: (width: number) => ReactNode
 }
@@ -57,6 +68,7 @@ export function ChartFrame({
   emptyMessage,
   legend,
   headerRight,
+  hero,
   children,
 }: ChartFrameProps) {
   const palette = usePalette()
@@ -77,22 +89,26 @@ export function ChartFrame({
       )
     }
     if (isEmpty) {
+      // Không có số đo vẫn giữ khung biểu đồ (user, 01/12/2026, như web): vài vạch ngang mờ và đường đáy, chữ xám ở giữa khung
       return (
-        <View style={[styles.message, { height }]}>
-          <Text variant="small" color={palette.textSecondary} center>
-            {emptyMessage ?? t('Chưa có dữ liệu trong khoảng này')}
-          </Text>
-          {emptyAction && <Button label={emptyAction.label} variant="link" onPress={emptyAction.onPress} />}
+        <View style={[styles.emptyFrame, { height }]}>
+          {Array.from({ length: EMPTY_FRAME_LINES }, (_, index) => (
+            <View
+              key={index}
+              style={[styles.emptyLine, { borderColor: index === EMPTY_FRAME_LINES - 1 ? palette.border : palette.divider }]}
+            />
+          ))}
+          <View style={styles.emptyOverlay} pointerEvents="box-none">
+            <Text variant="small" color={palette.textSecondary} center>
+              {emptyMessage ?? t('Chưa có dữ liệu trong khoảng này')}
+            </Text>
+            {emptyAction && <Button label={emptyAction.label} variant="link" onPress={emptyAction.onPress} />}
+          </View>
         </View>
       )
     }
     return (
-      <View
-        style={[{ height }, isFetching && styles.fetching]}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={summary}
-      >
+      <View style={[{ height }, isFetching && styles.fetching]} accessible accessibilityRole="image" accessibilityLabel={summary}>
         {width > 0 ? children(width) : null}
       </View>
     )
@@ -100,16 +116,39 @@ export function ChartFrame({
 
   return (
     <View style={styles.frame}>
-      {(title || headerRight) && (
+      {(title || headerRight || hero?.caption) && (
         <View style={styles.header}>
           {title ? (
-            <Text variant="body" weight="semiBold" style={styles.flex}>
+            // Có số lớn thì tiêu đề nhỏ màu xám phía trên số, như ảnh mẫu
+            <Text
+              variant={hero ? 'small' : 'body'}
+              weight={hero ? 'regular' : 'semiBold'}
+              color={hero ? palette.textSecondary : palette.text}
+              style={styles.flex}
+            >
               {title}
             </Text>
           ) : (
             <View style={styles.flex} />
           )}
-          {headerRight}
+          {headerRight ??
+            (hero?.caption ? (
+              <Text variant="small" color={palette.textSecondary} numberOfLines={1} style={styles.caption}>
+                {hero.caption}
+              </Text>
+            ) : null)}
+        </View>
+      )}
+      {hero && !isLoading && !isError && !isEmpty && (
+        <View style={styles.hero} accessible accessibilityLabel={[hero.value, hero.unit, hero.caption].filter(Boolean).join(' ')}>
+          <Text variant="title" weight="semiBold">
+            {hero.value}
+          </Text>
+          {hero.unit && (
+            <Text variant="body" color={palette.textSecondary}>
+              {hero.unit}
+            </Text>
+          )}
         </View>
       )}
       {legend && legend.length > 0 && (
@@ -148,6 +187,9 @@ export function ChartFrame({
 const styles = StyleSheet.create({
   frame: { gap: Spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  caption: { flexShrink: 1 },
+  // Số lớn + đơn vị nhỏ canh theo đường chân chữ
+  hero: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.xs },
   flex: { flex: 1 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', columnGap: Spacing.md, rowGap: Spacing.xs },
   // Tên khu vực dài trong chú giải xuống dòng trong bề ngang của biểu đồ
@@ -157,4 +199,18 @@ const styles = StyleSheet.create({
   swatch: { width: LEGEND_SWATCH_WIDTH, height: LEGEND_SWATCH_HEIGHT, borderRadius: BorderWidth.strong },
   message: { alignItems: 'center', justifyContent: 'center', gap: Spacing.xs, paddingHorizontal: Spacing.lg },
   fetching: { opacity: 0.5 },
+  // Khung rỗng: các vạch chia đều chiều cao, chữ nằm giữa đè lên
+  emptyFrame: { justifyContent: 'space-between', paddingTop: Spacing.sm },
+  emptyLine: { borderTopWidth: BorderWidth.regular },
+  emptyOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.lg,
+  },
 })
