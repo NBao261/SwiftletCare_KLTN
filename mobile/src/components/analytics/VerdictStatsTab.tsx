@@ -26,7 +26,8 @@ const TUNING_SECTION: Partial<Record<AlertType, SettingsSectionKind>> = {
 }
 
 interface VerdictStatsTabProps {
-  scope: AnalyticsScope
+  // Chỉ cần farm, nhà, tầng đang xem: dùng được cả ở màn Phân tích chuyên gia
+  scope: Pick<AnalyticsScope, 'farm' | 'house' | 'focusZone'>
 }
 
 /** Tab Kiểm chứng của chuyên gia: mỗi loại cảnh báo suy luận ở farm đang xem có bao nhiêu được xác nhận đúng, bị bác bỏ, còn chờ, và
