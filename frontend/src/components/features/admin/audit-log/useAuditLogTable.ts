@@ -110,6 +110,7 @@ export function useAuditLogTable(pageSize: number, initial: { action?: string; s
     page, setPage,
     visible, total, isLoading, isError, error, refetch,
     hasFilter: !!(actorId || action || datePreset || search.trim()) || sortDir === 'asc',
+    filterCount: [actorId, action, datePreset, search.trim(), sortDir === 'asc'].filter(Boolean).length,
     clearFilters: () => {
       setActorId(ALL); setAction(ALL); setDatePreset(ALL); setSearch(''); setSortDir('desc'); setPage(1)
     },

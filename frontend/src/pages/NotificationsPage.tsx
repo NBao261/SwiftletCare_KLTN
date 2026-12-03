@@ -66,8 +66,9 @@ export default function NotificationsPage(): JSX.Element {
   }
 
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-5">
+    <div className="flex w-full flex-1 flex-col gap-5">
       <SectionCard
+        className="flex-1"
         description={t('notifPage.subtitle')}
         action={(unreadCount > 0 || readCount > 0) && (
           <div className="flex flex-wrap gap-2">

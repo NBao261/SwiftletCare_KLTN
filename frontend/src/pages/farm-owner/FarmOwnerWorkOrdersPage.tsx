@@ -14,8 +14,8 @@ import {
   type WorkOrderActor,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
 import HeaderActions from '@/components/layouts/HeaderActions';
-import StatusTabs from '@/components/common/StatusTabs';
-import { Button, ConfirmModal, EmptyState, FilterChip, LoadingSkeleton, NoteActionModal, SectionCard } from '@/components/ui';
+import { Button, ClearFiltersButton, ConfirmModal, EmptyState, FilterChip, LoadingSkeleton, NoteActionModal, SectionCard } from '@/components/ui';
+import ChoiceChips from '@/components/ui/ChoiceChips';
 import NoHouseAssignedState from '@/components/common/NoHouseAssignedState';
 import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
@@ -35,7 +35,9 @@ const NOTE_MAX_LENGTH = 1000;
 // Lời giải thích của trang theo người xem
 const HELP_KEY = { owner: 'list.subtitle', technician: 'list.subtitleTechnician', reader: 'list.subtitleExpert' } as const;
 
-// Tab trạng thái: việc còn làm trước, đã đóng sau; huỷ và đang kiểm dữ liệu xem ở "Tất cả"
+// Lựa chọn của ô Trạng thái: việc còn làm trước, đã đóng sau; huỷ và đang kiểm dữ liệu xem ở "Tất cả"
+// Mặc định xem phiếu chưa đóng
+const DEFAULT_STATUS: StatusFilter = 'open';
 const STATUS_TABS = ['open', 'OPEN', 'IN_PROGRESS', 'AWAITING_APPROVAL', 'CLOSED', 'all'] as const satisfies readonly StatusFilter[];
 
 // Chủ nhà yến thao tác mọi việc, kỹ thuật viên làm phiếu của nhà được giao, chuyên gia chỉ xem
@@ -55,9 +57,11 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
   // Số phiếu chờ duyệt ghi trên tab (chỉ chủ nhà yến duyệt)
   const awaiting = useAwaitingApproval(scope.farmId, scope.houseId, actor === 'owner');
 
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('open');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(DEFAULT_STATUS);
   // Kỹ thuật viên mặc định chỉ xem phiếu giao cho mình (backend assigneeId=me)
   const [isOnlyMine, setIsOnlyMine] = useState(true);
+  // Số điều kiện đổi khỏi mặc định, ghi trên nút Huỷ lọc
+  const changedFilters = Number(statusFilter !== DEFAULT_STATUS) + Number(isTechnician && !isOnlyMine);
   const query = {
     ...(scope.houseId ? { houseId: scope.houseId } : scope.farmId ? { farmId: scope.farmId } : {}),
     ...statusFilterQuery(statusFilter),
@@ -132,21 +136,14 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
         <ScopeFilter scope={scope} lockZone />
       </HeaderActions>
 
-      <SectionCard description={t('list.short')} help={t(HELP_KEY[actor])}>
-        <StatusTabs
-          variant="underline"
-          ariaLabel={t('list.filterStatus')}
-          value={statusFilter}
-          onChange={setStatusFilter}
-          tabs={STATUS_TABS.map(id => ({ id, label: t(`tab.${id}`), badge: id === 'AWAITING_APPROVAL' ? awaiting.data?.total : undefined }))}
-        />
-
-        {/* Bộ lọc "giao cho tôi" bên trái, nút mở tay bên phải (chỉ Farm Owner) */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {isTechnician && (
-            <FilterChip active={isOnlyMine} label={t('filter.mine')} onClick={() => setIsOnlyMine(current => !current)} />
-          )}
-          {canManage && (
+      {/* Khung trắng giãn tới cuối trang như trang Cảnh báo; nút tạo phiếu ở góc trên bên phải như trang Thiết bị */}
+      <SectionCard
+        className="flex-1"
+        description={t('list.short')}
+        help={t(HELP_KEY[actor])}
+        action={canManage && (
+          <div className="flex items-center gap-2">
+            {!selectedHouse && <span className="text-small text-warmGray">{t('list.needHouseShort')}</span>}
             <Button
               size="sm"
               disabled={!selectedHouse}
@@ -156,8 +153,27 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
               <PlusIcon size={14} weight="bold" aria-hidden />
               {t('list.create')}
             </Button>
+          </div>
+        )}
+      >
+        {/* Hàng lọc như trang Cảnh báo: trạng thái, "giao cho tôi" (Kỹ thuật viên), Huỷ lọc ở cuối hàng */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Trạng thái dàn thành hàng chip, chip đang chọn nền đen (như trang Duyệt & đề xuất) */}
+          <ChoiceChips
+            ariaLabel={t('list.filterStatus')}
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={STATUS_TABS.map(id => {
+              const awaitingCount = id === 'AWAITING_APPROVAL' ? awaiting.data?.total ?? 0 : 0;
+              return { value: id, label: awaitingCount > 0 ? `${t(`tab.${id}`)} (${awaitingCount})` : t(`tab.${id}`) };
+            })}
+          />
+          {isTechnician && (
+            <FilterChip active={isOnlyMine} label={t('filter.mine')} onClick={() => setIsOnlyMine(current => !current)} />
           )}
-          {canManage && !selectedHouse && <span className="text-small text-warmGray">{t('list.needHouseShort')}</span>}
+          {changedFilters > 0 && (
+            <ClearFiltersButton count={changedFilters} onClick={() => { setStatusFilter(DEFAULT_STATUS); setIsOnlyMine(true); }} />
+          )}
         </div>
 
         {isLoading ? (
@@ -165,7 +181,8 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
         ) : isError ? (
           <LoadError title={t('list.errorTitle')} error={error} onRetry={() => void refetch()} />
         ) : workOrders.length === 0 ? (
-          <div className="flex items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 py-12">
+          // Khung viền đứt tới gần đáy thẻ như trang Cảnh báo
+          <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 pb-10 pt-20">
             <TableEmptyState title={t('list.emptyTitle')} description={t(emptyHintKey)} />
           </div>
         ) : (

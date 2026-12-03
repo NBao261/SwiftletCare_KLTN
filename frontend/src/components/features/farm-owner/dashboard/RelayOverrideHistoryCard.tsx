@@ -1,6 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
-import { Button, DataTable, EmptyState, LoadingSkeleton, type DataTableColumn } from '@/components/ui';
+import { Button, ClearFiltersButton, DataTable, EmptyState, LoadingSkeleton, Pagination, SelectMenu, SortChips, type DataTableColumn } from '@/components/ui';
 import SimulatedBadge from '@/components/common/SimulatedBadge';
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame';
 import { OVERRIDE_HISTORY_LIMIT } from '@/components/features/farm-owner/analytics/analytics.constants';
@@ -11,7 +11,7 @@ import { useTranslation } from '@/hooks/common/useTranslation';
 import { useZoneRelayOverrides } from '@/hooks/farm-owner/useAnalytics';
 import { useSensorNodes } from '@/hooks/shared/useDevices';
 import { cn } from '@/lib/cn';
-import type { RelayOverrideLog, Role } from '@/types';
+import type { RelayOverrideLog, Role, SortDirection } from '@/types';
 
 // Dưới độ rộng này bảng cuộn ngang thay vì bóp 4 cột
 const TABLE_MIN_WIDTH = 560;
@@ -19,13 +19,22 @@ const TABLE_MIN_WIDTH = 560;
 // Huy hiệu cùng cỡ badge chung (FE_Design 1.1)
 const BADGE_CLASS = 'inline-flex items-center rounded-full px-2.5 py-0.5 text-small font-semibold';
 
+// Bộ lọc: thiết bị, lệnh bật/tắt, còn đang giữ hay đã kết thúc; mặc định mới nhất trước
+type RelayFilter = RelayOverrideLog['relay'] | 'all';
+type CommandFilter = 'on' | 'off' | 'all';
+type StateFilter = 'active' | 'ended' | 'all';
+const RELAYS: RelayOverrideLog['relay'][] = ['misting', 'ventilation', 'speaker'];
+const DEFAULT_SORT_DIR: SortDirection = 'desc';
+const PAGE_SIZE = 5;
+
 interface RelayOverrideHistoryCardProps {
   // 1 Zone, hoặc mọi Zone trong phạm vi đang lọc
   zoneIds: string[];
+  className?: string;
 }
 
 // Lịch sử can thiệp tay của các thiết bị trong Zone, nguồn tính tỷ lệ thời gian tự động
-export default function RelayOverrideHistoryCard({ zoneIds }: RelayOverrideHistoryCardProps): JSX.Element {
+export default function RelayOverrideHistoryCard({ zoneIds, className }: RelayOverrideHistoryCardProps): JSX.Element {
   const { t, dateTime, hourMinute } = useTranslation(analyticsDict);
   const { t: translateRole } = useTranslation(roleDict);
   const { data: allNodes, isLoading: isLoadingNodes, isError: isNodesError, refetch: refetchNodes } = useSensorNodes();
@@ -37,6 +46,31 @@ export default function RelayOverrideHistoryCard({ zoneIds }: RelayOverrideHisto
   const nodeIds = useMemo(() => nodes.map(node => node._id), [nodes]);
   const nodeById = useMemo(() => new Map(nodes.map(node => [node._id, node])), [nodes]);
   const overrides = useZoneRelayOverrides(nodeIds, OVERRIDE_HISTORY_LIMIT);
+  const [relayFilter, setRelayFilter] = useState<RelayFilter>('all');
+  const [commandFilter, setCommandFilter] = useState<CommandFilter>('all');
+  const [stateFilter, setStateFilter] = useState<StateFilter>('all');
+  const [sortDir, setSortDir] = useState<SortDirection>(DEFAULT_SORT_DIR);
+  const [page, setPage] = useState(1);
+
+  // Lọc rồi xếp theo lúc bắt đầu, trên các lần gần nhất đã tải
+  const visibleLogs = useMemo(() => {
+    const filtered = overrides.logs.filter(log => (relayFilter === 'all' || log.relay === relayFilter)
+      && (commandFilter === 'all' || log.state === (commandFilter === 'on'))
+      && (stateFilter === 'all' || (stateFilter === 'active') === !log.ended_at));
+    return filtered.sort((a, b) => (Date.parse(a.started_at) - Date.parse(b.started_at)) * (sortDir === 'asc' ? 1 : -1));
+  }, [overrides.logs, relayFilter, commandFilter, stateFilter, sortDir]);
+  const shownLogs = visibleLogs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Số điều kiện đổi khỏi mặc định, kể cả chiều sắp xếp
+  const changedFilters = Number(relayFilter !== 'all') + Number(commandFilter !== 'all') + Number(stateFilter !== 'all') + Number(sortDir !== DEFAULT_SORT_DIR);
+  // Đổi bộ lọc thì về trang 1
+  const withReset = <V,>(setter: (value: V) => void) => (value: V) => { setter(value); setPage(1); };
+  const clearFilters = () => {
+    setRelayFilter('all');
+    setCommandFilter('all');
+    setStateFilter('all');
+    setSortDir(DEFAULT_SORT_DIR);
+    setPage(1);
+  };
 
   // Nhãn vai trò chỉ khi backend trả đúng mã vai trò frontend biết, không hiện mã thô
   const roleLabel = (role: string | undefined): string => {
@@ -104,13 +138,57 @@ export default function RelayOverrideHistoryCard({ zoneIds }: RelayOverrideHisto
 
   // Thân khung theo trạng thái tải, lỗi, chưa có thiết bị, chưa có lần nào
   let body = (
-    <DataTable
-      columns={columns}
-      rows={overrides.logs}
-      getRowKey={log => log._id}
-      emptyMessage={t('override.empty')}
-      minTableWidth={TABLE_MIN_WIDTH}
-    />
+    <>
+      {/* Hàng lọc như các trang khác: thiết bị, lệnh, trạng thái, xếp theo lúc bắt đầu, Huỷ lọc ở cuối hàng */}
+      {overrides.logs.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectMenu
+            ariaLabel={t('override.filterRelay')}
+            value={relayFilter}
+            onChange={withReset(setRelayFilter)}
+            options={[{ value: 'all', label: t('override.allRelays') }, ...RELAYS.map(relay => ({ value: relay, label: t(`relay.${relay}`) }))]}
+          />
+          <SelectMenu
+            ariaLabel={t('override.filterCommand')}
+            value={commandFilter}
+            onChange={withReset(setCommandFilter)}
+            options={[
+              { value: 'all', label: t('override.allCommands') },
+              { value: 'on', label: t('override.forcedOn') },
+              { value: 'off', label: t('override.forcedOff') },
+            ]}
+          />
+          <SelectMenu
+            ariaLabel={t('override.filterState')}
+            value={stateFilter}
+            onChange={withReset(setStateFilter)}
+            options={[
+              { value: 'all', label: t('override.allStates') },
+              { value: 'active', label: t('override.active') },
+              { value: 'ended', label: t('override.ended') },
+            ]}
+          />
+          <SortChips
+            fields={[{ key: 'started_at', label: t('override.colStart') }]}
+            sortBy="started_at"
+            sortDir={sortDir}
+            onChange={() => { setSortDir(current => (current === 'desc' ? 'asc' : 'desc')); setPage(1); }}
+            changed={sortDir !== DEFAULT_SORT_DIR}
+          />
+          {changedFilters > 0 && <ClearFiltersButton count={changedFilters} onClick={clearFilters} />}
+        </div>
+      )}
+      <DataTable
+        columns={columns}
+        rows={shownLogs}
+        getRowKey={log => log._id}
+        emptyMessage={t(overrides.logs.length > 0 ? 'override.emptyFiltered' : 'override.empty')}
+        minTableWidth={TABLE_MIN_WIDTH}
+      />
+      {visibleLogs.length > PAGE_SIZE && (
+        <Pagination variant="full" page={page} limit={PAGE_SIZE} total={visibleLogs.length} onChange={setPage} />
+      )}
+    </>
   );
   if (allNodes && nodes.length === 0) body = <EmptyState title={t('override.noDevice')} />;
   if (isLoadingNodes || overrides.isLoading) body = <LoadingSkeleton count={4} className="h-12 w-full" />;
@@ -128,7 +206,7 @@ export default function RelayOverrideHistoryCard({ zoneIds }: RelayOverrideHisto
   }
 
   return (
-    <FarmFrame title={t('override.title')} description={t('override.subtitle')}>
+    <FarmFrame title={t('override.title')} description={t('override.subtitle')} className={className}>
       {body}
     </FarmFrame>
   );

@@ -73,6 +73,10 @@ const vi = {
   'scope.farmLabel': 'Chọn trang trại',
   'scope.filterLabel': 'Lọc theo trang trại, nhà yến và Zone',
   'scope.warning': 'Có Zone vượt ngưỡng hoặc thiết bị, camera lỗi',
+  'scope.lock.pageFarm': 'Trang này tính chung cả trang trại, không chọn riêng nhà hay Zone',
+  'scope.lock.pageHouse': 'Trang này tính theo cả nhà, không chia riêng từng Zone',
+  'scope.lock.needFarm': 'Chọn trang trại trước rồi mới chọn nhà',
+  'scope.lock.needHouse': 'Chọn nhà trước rồi mới chọn Zone',
   'env.pickHouse': 'Chọn 1 nhà yến ở bộ lọc góc trên để xem số liệu cảm biến',
 
 
@@ -205,6 +209,10 @@ const en: Record<DashboardKey, string> = {
   'scope.farmLabel': 'Select farm',
   'scope.filterLabel': 'Filter by farm, house and Zone',
   'scope.warning': 'A Zone is outside its threshold or a device or camera is faulty',
+  'scope.lock.pageFarm': 'This page covers the whole farm, so no single house or Zone is chosen',
+  'scope.lock.pageHouse': 'This page covers the whole house, not each Zone',
+  'scope.lock.needFarm': 'Choose a farm first, then a house',
+  'scope.lock.needHouse': 'Choose a house first, then a Zone',
   'env.pickHouse': 'Pick a house in the filter at the top to see sensor readings',
 
 

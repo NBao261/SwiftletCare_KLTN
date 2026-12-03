@@ -410,7 +410,7 @@ function TelegramCard() {
           <p className="text-center text-small text-graphite">
             {t('Quét mã hoặc mở liên kết, bấm Start trong Telegram, rồi bấm "Tôi đã bấm Start". Liên kết hết hạn lúc {{time}}.', { time: formatHourMinute(link.expires_at) })}
           </p>
-          <a href={link.deep_link} target="_blank" rel="noopener noreferrer" className="text-body font-semibold text-charcoal underline">
+          <a href={link.deep_link} target="_blank" rel="noopener noreferrer" className="text-body font-semibold text-infoBlue underline underline-offset-2 hover:text-infoBlue/80">
             {t('Mở Telegram')}
           </a>
           <Button className="w-full" loading={checkTelegramLink.isPending} onClick={handleCheck}>{t('Tôi đã bấm Start')}</Button>

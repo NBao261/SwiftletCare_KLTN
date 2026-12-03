@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 import ScopeFilter from '@/components/common/ScopeFilter';
 import StatusTabs from '@/components/common/StatusTabs';
+import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import HeaderActions from '@/components/layouts/HeaderActions';
 import DeviceListTable from '@/components/features/farm-owner/devices/DeviceListTable';
 import { listDeviceRows, type DeviceRow } from '@/components/features/farm-owner/devices/deviceInventory';
@@ -86,14 +87,15 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
       {openItems.isError && (
         <ErrorNotice onRetry={openItems.refetch}>{apiErrorMessage(openItems.error, t('open.loadFailed'))}</ErrorNotice>
       )}
-      <StatusTabs
-        variant="underline"
-        ariaLabel={t('list.filterStatus')}
-        value={statusTab}
-        onChange={setChosenTab}
-        tabs={STATUS_TABS.map(id => ({ id, label: t(`tab.${id}`), badge: id === 'attention' ? counts.attention : undefined }))}
-      />
-      <DeviceListTable rows={visibleRows} hasAnyDevice={allRows.length > 0} onOpen={openDetail} />
+      {/* Danh sách trống: khung viền đứt như trang Cảnh báo; đang ở tab khác "Tất cả" thì có nút xem tất cả */}
+      {visibleRows.length === 0 ? (
+        <FilteredEmptyState
+          title={t(allRows.length > 0 ? 'list.emptyTab' : 'list.noDevice')}
+          onShowAll={statusTab !== 'all' && allRows.length > 0 ? () => setChosenTab('all') : undefined}
+        />
+      ) : (
+        <DeviceListTable rows={visibleRows} hasAnyDevice={allRows.length > 0} onOpen={openDetail} />
+      )}
     </>
   );
   // Kỹ thuật viên chưa có tab mặc định thì chờ, kẻo thấy "Tất cả" rồi bị chuyển sang "Cần xử lý"
@@ -109,13 +111,23 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5">
       {/* Khung lọc trên header, dưới xl xuống hàng riêng */}
       <HeaderActions>
         <ScopeFilter scope={scope} />
       </HeaderActions>
 
+      {/* Tab trạng thái trên khung, như trang Cảnh báo; số cần xử lý ghi ngay trên tab */}
+      <StatusTabs
+        ariaLabel={t('list.filterStatus')}
+        value={statusTab}
+        onChange={setChosenTab}
+        tabs={STATUS_TABS.map(id => ({ id, label: t(`tab.${id}`), badge: id === 'attention' ? counts.attention : undefined }))}
+      />
+
+      {/* Khung trắng giãn tới cuối trang dù danh sách ngắn, như trang Cảnh báo */}
       <SectionCard
+        className="flex-1"
         description={t('list.short')}
         help={t('list.help')}
         action={canSetUp && (

@@ -9,7 +9,8 @@ import EmptyState from '@/components/ui/EmptyState'
 import ErrorNotice from '@/components/ui/ErrorNotice'
 import LoadError from '@/components/ui/LoadError'
 import SectionCard from '@/components/ui/SectionCard'
-import StatusTabs from '@/components/common/StatusTabs'
+import ChoiceChips from '@/components/ui/ChoiceChips'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import { useZoneStore } from '@/stores/zoneStore'
 import { useToastStore } from '@/stores/toastStore'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -114,10 +115,20 @@ export default function DomainExpertProfilesPage() {
     }
     if (!profiles || profiles.length === 0) {
       const filterLabel = STATUS_FILTERS.find(f => f.value === statusFilter)?.label ?? ''
+      if (statusFilter !== 'ALL') {
+        return (
+          <FilteredEmptyState
+            title={t('Không có hồ sơ ở trạng thái "{{status}}"', { status: t(filterLabel) })}
+            description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')}
+            onShowAll={() => setStatusFilter('ALL')}
+          />
+        )
+      }
       return (
-        <p className="py-6 text-center text-sm text-warmGray">
-          {statusFilter === 'ALL' ? t('Chưa có hồ sơ nào. Tạo hồ sơ đầu tiên.') : t('Không có hồ sơ ở trạng thái "{{status}}".', { status: t(filterLabel) })}
-        </p>
+        <FilteredEmptyState
+          title={t('Chưa có hồ sơ nào')}
+          description={canEditParameters ? t('Bấm "Tạo hồ sơ" để tạo hồ sơ đầu tiên.') : undefined}
+        />
       )
     }
     return (
@@ -140,9 +151,10 @@ export default function DomainExpertProfilesPage() {
   }
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      {/* Khung giống các tab cùng nhóm Tham số điều khiển: một card, tên trang đã ở header nên không có h1 riêng */}
+    <div className="flex w-full flex-1 flex-col gap-6">
+      {/* Khung giống các tab cùng nhóm Tham số điều khiển: một card giãn đầy trang, tên trang đã ở header nên không có h1 riêng */}
       <SectionCard
+        className="flex-1"
         description={t('Bộ ngưỡng và hệ số mẫu để áp cho nhiều nhà')}
         help={t('Soạn hồ sơ bản nháp rồi duyệt; chủ nhà yến áp hồ sơ cho các nhà')}
         action={canEditParameters ? (
@@ -151,12 +163,12 @@ export default function DomainExpertProfilesPage() {
           </Button>
         ) : undefined}
       >
-        <StatusTabs
-          variant="underline"
+        {/* Lọc trạng thái dàn thành hàng chip như trang Duyệt & đề xuất */}
+        <ChoiceChips
           ariaLabel={t('Lọc hồ sơ theo trạng thái')}
           value={statusFilter}
           onChange={setStatusFilter}
-          tabs={STATUS_FILTERS.map(f => ({ id: f.value, label: t(f.label) }))}
+          options={STATUS_FILTERS.map(f => ({ value: f.value, label: t(f.label) }))}
         />
 
         {error && <ErrorNotice>{error}</ErrorNotice>}

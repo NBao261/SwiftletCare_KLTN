@@ -70,7 +70,7 @@ export default function HouseComparisonTable({ rows, sort, order, onSort }: Hous
     const value = row[metric];
     return (
       <div className="flex flex-col gap-1.5">
-        <span className={cn('text-base font-bold leading-5 tabular-nums', value === null ? 'text-warmGray' : 'text-charcoal')}>
+        <span className={cn('whitespace-nowrap text-base font-bold leading-5 tabular-nums', value === null ? 'text-warmGray' : 'text-charcoal')}>
           {value === null ? NO_VALUE : format[metric](value)}
         </span>
         {PERCENT_METRICS.has(metric) && (
@@ -124,11 +124,11 @@ export default function HouseComparisonTable({ rows, sort, order, onSort }: Hous
                 {sortButton('name', t('col.name'))}
               </th>
               {GROUPS.map(group => (
-                <th key={group.key} scope="colgroup" colSpan={group.metrics.length} className="border-l border-warmGray/10 px-3 pb-1 pt-3 text-xs font-semibold text-warmGray">
+                <th key={group.key} scope="colgroup" colSpan={group.metrics.length} className="whitespace-nowrap border-l border-warmGray/10 px-3 pb-1 pt-3 text-xs font-semibold text-warmGray">
                   {t(group.header)}
                 </th>
               ))}
-              <th scope="col" rowSpan={2} className="min-w-[11rem] border-l border-warmGray/10 px-3 py-3 align-bottom text-small font-semibold text-warmGray">{t('group.siteCauses')}</th>
+              <th scope="col" rowSpan={2} className="min-w-[11rem] whitespace-nowrap border-l border-warmGray/10 px-3 py-3 align-bottom text-small font-semibold text-warmGray">{t('group.siteCauses')}</th>
             </tr>
             <tr className="border-b border-warmGray/15 bg-warmGray/[0.04]">
               {GROUPS.flatMap(group => group.metrics.map((metric, index) => (

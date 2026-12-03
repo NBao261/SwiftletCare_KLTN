@@ -10,6 +10,8 @@ import { Badge, Button, EmptyState, InfoTip, Input, LoadingSkeleton, SectionCard
 import { countingScheduleDict, type CountingScheduleKey } from '@/constants/countingSchedule.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
+import { cn } from '@/lib/cn'
+import TableEmptyState from '@/components/common/TableEmptyState'
 import { useCountingSchedule, useUpdateCountingSchedule } from '@/hooks/domain-expert/useCountingSchedule'
 import { useToastStore } from '@/stores/toastStore'
 import { useZoneStore } from '@/stores/zoneStore'
@@ -153,36 +155,37 @@ export default function DomainExpertCountingSchedulePage() {
           />
           {showErrors && <RowError error={errors.defaults} />}
         </div>
-      </SectionCard>
+        {/* Hồ sơ theo mùa và khung tạm: cùng khung với khung mặc định vì cả lịch lưu một lần; nút Thêm theo tab đang mở, quy tắc dài trong nút (i) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-warmGray/10 pt-5">
+          <p className="flex min-w-0 items-center gap-1 text-body text-graphite">
+            {listTab === 'profiles'
+              ? t('profiles.count', { n: schedule.profiles.length, max: MAX_SCHEDULE_PROFILES })
+              : t('temporary.count', { n: schedule.temporary.length, max: MAX_TEMPORARY_WINDOWS })}
+            <InfoTip>{listTab === 'profiles' ? t('profiles.hint', { max: MAX_SCHEDULE_PROFILES }) : t('temporary.hint', { max: MAX_TEMPORARY_WINDOWS })}</InfoTip>
+          </p>
+          {listTab === 'profiles' ? (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={schedule.profiles.length >= MAX_SCHEDULE_PROFILES || save.isPending}
+              onClick={() => edit({ ...schedule, profiles: [...schedule.profiles, { name: '', from: '01-01', to: '12-31', ...defaults }] })}
+            >
+              <PlusIcon size={14} weight="bold" aria-hidden />
+              {t('profiles.add')}
+            </Button>
+          ) : (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={schedule.temporary.length >= MAX_TEMPORARY_WINDOWS || save.isPending}
+              onClick={() => edit({ ...schedule, temporary: [...schedule.temporary, { from: tomorrow, to: tomorrow, ...defaults }] })}
+            >
+              <PlusIcon size={14} weight="bold" aria-hidden />
+              {t('temporary.add')}
+            </Button>
+          )}
+        </div>
 
-      {/* Hồ sơ theo mùa và khung tạm: một thẻ hai tab, nút Thêm theo tab đang mở, quy tắc dài nằm trong nút (i) */}
-      <SectionCard
-        description={listTab === 'profiles'
-          ? t('profiles.count', { n: schedule.profiles.length, max: MAX_SCHEDULE_PROFILES })
-          : t('temporary.count', { n: schedule.temporary.length, max: MAX_TEMPORARY_WINDOWS })}
-        help={listTab === 'profiles' ? t('profiles.hint', { max: MAX_SCHEDULE_PROFILES }) : t('temporary.hint', { max: MAX_TEMPORARY_WINDOWS })}
-        action={listTab === 'profiles' ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={schedule.profiles.length >= MAX_SCHEDULE_PROFILES || save.isPending}
-            onClick={() => edit({ ...schedule, profiles: [...schedule.profiles, { name: '', from: '01-01', to: '12-31', ...defaults }] })}
-          >
-            <PlusIcon size={14} weight="bold" aria-hidden />
-            {t('profiles.add')}
-          </Button>
-        ) : (
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={schedule.temporary.length >= MAX_TEMPORARY_WINDOWS || save.isPending}
-            onClick={() => edit({ ...schedule, temporary: [...schedule.temporary, { from: tomorrow, to: tomorrow, ...defaults }] })}
-          >
-            <PlusIcon size={14} weight="bold" aria-hidden />
-            {t('temporary.add')}
-          </Button>
-        )}
-      >
         <StatusTabs
           variant="underline"
           ariaLabel={t('profiles.title')}
@@ -196,7 +199,9 @@ export default function DomainExpertCountingSchedulePage() {
 
         {listTab === 'profiles' ? (
           <div className="flex flex-col divide-y divide-warmGray/10">
-            {schedule.profiles.length === 0 && <p className="py-2 text-sm italic text-warmGray">{t('profiles.empty')}</p>}
+            {schedule.profiles.length === 0 && (
+              <ListEmpty title={t('profiles.empty')} description={`${t('profiles.emptyHint')}${canEditParameters ? ` ${t('profiles.emptyAdd')}` : ''}`} />
+            )}
             {schedule.profiles.map((profile, index) => (
               <div key={index} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
                 <div className="grid gap-3 lg:grid-cols-[1fr_12rem_12rem_auto] lg:items-end">
@@ -241,7 +246,9 @@ export default function DomainExpertCountingSchedulePage() {
           </div>
         ) : (
           <div className="flex flex-col divide-y divide-warmGray/10">
-            {schedule.temporary.length === 0 && <p className="py-2 text-sm italic text-warmGray">{t('temporary.empty')}</p>}
+            {schedule.temporary.length === 0 && (
+              <ListEmpty title={t('temporary.empty')} description={`${t('temporary.emptyHint')}${canEditParameters ? ` ${t('temporary.emptyAdd')}` : ''}`} />
+            )}
             {schedule.temporary.map((window, index) => (
               <div key={index} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
                 <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
@@ -274,23 +281,41 @@ export default function DomainExpertCountingSchedulePage() {
             ))}
           </div>
         )}
+        {/* Chân khung: một nút Lưu cho cả lịch (khung mặc định, hồ sơ theo mùa, khung tạm); luôn có mặt với người được sửa để trang không nhảy */}
+        {canEditParameters && (
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-warmGray/10 pt-4">
+            <p className={cn('text-small', draft ? 'font-semibold text-charcoal' : 'text-warmGray')}>
+              {t(draft ? 'save.pending' : 'save.none')}
+            </p>
+            {/* Chưa có gì để lưu thì ẩn nút; ô nút giữ chiều cao của nút nên hiện nút lên không làm khung nhảy */}
+            <div className="flex min-h-9 items-center gap-2 max-sm:min-h-11">
+              {draft && (
+                <>
+                  <Button variant="secondary" size="sm" disabled={save.isPending} onClick={() => { setDraftState(null); setShowErrors(false) }}>
+                    {t('save.discard')}
+                  </Button>
+                  <Button size="sm" loading={save.isPending} onClick={submit}>{t('save.submit')}</Button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </SectionCard>
-
-      {/* Một thanh lưu chung cho mọi khung, dính đáy, chỉ hiện khi có thay đổi */}
-      {draft && (
-        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-end gap-2 rounded-2xl border border-warmGray/15 bg-white px-4 py-3 shadow-dock max-lg:bottom-24">
-          <Button variant="secondary" size="sm" disabled={save.isPending} onClick={() => { setDraftState(null); setShowErrors(false) }}>
-            {t('save.discard')}
-          </Button>
-          <Button size="sm" loading={save.isPending} onClick={submit}>{t('save.submit')}</Button>
-        </div>
-      )}
       </fieldset>
 
       {/* Lịch sử các lần sửa, mới nhất trước */}
-      <SectionCard title={t('history.title')}>
+      <SectionCard title={t('history.title')} description={t('history.subtitle')}>
         <ScheduleHistoryList history={data.history} />
       </SectionCard>
+    </div>
+  )
+}
+
+// Danh sách hồ sơ hoặc khung tạm trống: khung trống chuẩn của hệ thống (hình minh hoạ trong khung viền đứt); đệm trên dày vì vòng tròn minh hoạ tràn lên 40px
+function ListEmpty({ title, description }: { title: string; description: string }) {
+  return (
+    <div className="flex items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 pb-8 pt-16">
+      <TableEmptyState title={title} description={description} />
     </div>
   )
 }

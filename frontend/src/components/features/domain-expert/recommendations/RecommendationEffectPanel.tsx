@@ -11,23 +11,28 @@ export default function RecommendationEffectPanel({ effects }: { effects: Recomm
   const columns: DataTableColumn<RecommendationRuleEffect>[] = [
     {
       key: 'rule',
-      header: t('col.rule'),
+      header: t('effects.rule'),
+      // Tên luật và nhãn "đang tắt" của luật; chỉ số theo dõi tách sang cột riêng
       render: row => (
-        <div className="flex min-w-0 flex-col gap-1">
+        <span className="flex items-center gap-1.5">
           <span className="truncate text-small font-semibold text-charcoal">{row.name}</span>
-          <span className="flex flex-wrap items-center gap-1.5 text-caption text-warmGray">
-            {t(`indicator.${row.indicator}`)}
-            {!row.active && <Badge tone="neutral">{t('effects.off')}</Badge>}
-          </span>
-        </div>
+          {!row.active && <Badge tone="neutral">{t('effects.off')}</Badge>}
+        </span>
       ),
     },
-    { key: 'raised', header: t('effects.raised'), align: 'right', render: row => countCell(row.raised) },
-    { key: 'accepted', header: t('effects.accepted'), align: 'right', render: row => countCell(row.accepted) },
-    { key: 'measured', header: t('effects.measured'), align: 'right', render: row => countCell(row.measured) },
+    {
+      key: 'indicator',
+      header: t('effects.indicator'),
+      className: 'whitespace-nowrap',
+      render: row => <span className="text-small text-graphite">{t(`indicator.${row.indicator}`)}</span>,
+    },
+    { key: 'raised', header: t('effects.raised'), align: 'right', className: 'w-32 whitespace-nowrap', render: row => countCell(row.raised) },
+    { key: 'accepted', header: t('effects.accepted'), align: 'right', className: 'w-32 whitespace-nowrap', render: row => countCell(row.accepted) },
+    { key: 'measured', header: t('effects.measured'), align: 'right', className: 'w-32 whitespace-nowrap', render: row => countCell(row.measured) },
     {
       key: 'improved',
       header: t('effects.improved'),
+      className: 'w-32 whitespace-nowrap',
       align: 'right',
       render: row => <span className="text-small font-semibold tabular-nums text-accent-800">{num(row.improved)}</span>,
     },

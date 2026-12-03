@@ -85,7 +85,8 @@ export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick
         emptyMessage=""
       />
       {rows.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
+        // Phủ phần thân bảng, chừa hàng tiêu đề (cao khoảng 48px); đệm trên 40px vì vòng tròn minh hoạ của TableEmptyState tràn lên 40px
+        <div className="absolute inset-x-0 bottom-0 top-12 flex items-center justify-center overflow-hidden pt-10">
           {emptyContent ?? <p className="text-small italic text-warmGray">{emptyNotice}</p>}
         </div>
       )}

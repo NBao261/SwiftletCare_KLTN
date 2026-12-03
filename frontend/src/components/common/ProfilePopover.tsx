@@ -62,7 +62,7 @@ export default function ProfilePopover() {
         <div
           role="menu"
           aria-label={t('profile.aria')}
-          className="absolute right-0 z-30 mt-2 w-[260px] animate-fade-in overflow-hidden rounded-2xl glass-panel"
+          className="absolute right-0 z-30 mt-2 w-[260px] animate-fade-in overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover"
         >
           <div className="flex items-center gap-3 border-b border-gray-200 p-4">
             <Avatar name={user.full_name} />

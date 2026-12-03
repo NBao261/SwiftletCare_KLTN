@@ -74,7 +74,7 @@ test.describe('DS-07, DS-08 Kiểm chứng cảnh báo suy luận', () => {
     await expect(zoneFilter).toBeVisible();
     await zoneFilter.click();
     await page.getByRole('option', { name: zoneB.name }).click();
-    await expect(page.getByText('Không có cảnh báo nào phù hợp bộ lọc.')).toBeVisible();
+    await expect(page.getByText('Không có cảnh báo nào phù hợp bộ lọc', { exact: true })).toBeVisible();
     await expect(page.getByText('độ ẩm không tăng', { exact: false })).toHaveCount(0);
   });
 });
