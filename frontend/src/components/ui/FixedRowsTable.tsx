@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import DataTable, { type DataTableColumn } from '@/components/ui/DataTable'
 import Pagination, { type PaginationLabels } from '@/components/ui/Pagination'
+import { cn } from '@/lib/cn'
 
 const DEFAULT_PAGE_SIZE = 10
 // Bảng rỗng cao bằng chừng này dòng: đủ chỗ cho hình minh hoạ trạng thái rỗng, không chiếm cả trang
@@ -70,10 +71,14 @@ export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick
     [columns],
   )
 
+  const emptyNode = emptyContent ?? <p className="text-small italic text-warmGray">{emptyNotice}</p>
+  // Điện thoại có mobileCard: không có bảng, trạng thái rỗng nằm trong khung riêng cao theo nội dung để không bị cắt
+  const hasMobileEmptyFrame = rows.length === 0 && mobileCard !== undefined
+
   return (
     <div className="flex flex-col gap-3">
       {/* Bảng rỗng: thông báo nằm giữa khung bảng, không nhét vào ô cột đầu */}
-      <div className="relative">
+      <div className={cn('relative', hasMobileEmptyFrame && 'max-sm:hidden')}>
       <DataTable
         columns={paddedColumns}
         rows={displayRows}
@@ -81,16 +86,21 @@ export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick
         onRowClick={onRowClick ? row => { if (!isPlaceholder(row)) onRowClick(row) } : undefined}
         rowHeight={rows.length === 0 ? rowHeight * Math.min(pageSize, EMPTY_ROWS) : rowHeight}
         mobileCard={mobileCard ? row => (isPlaceholder(row) ? null : mobileCard(row)) : undefined}
-        // Bảng rỗng: chữ rỗng nằm ở lớp phủ bên dưới, khung thẻ điện thoại để trống
+        // Bảng rỗng: chữ rỗng nằm ở lớp phủ bên dưới
         emptyMessage=""
       />
-      {/* Từ sm có hàng tiêu đề cột (cao 43 px): lớp phủ bắt đầu dưới hàng đó để không che tên cột */}
+      {/* Lớp phủ bắt đầu dưới hàng tên cột của DataTable (cao 43 px) để không che tên cột */}
       {rows.length === 0 && (
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden sm:top-[43px]">
-          {emptyContent ?? <p className="text-small italic text-warmGray">{emptyNotice}</p>}
+        <div className="absolute inset-0 top-[43px] flex items-center justify-center overflow-hidden">
+          {emptyNode}
         </div>
       )}
       </div>
+      {hasMobileEmptyFrame && (
+        <div className="flex items-center justify-center rounded-2xl border border-warmGray/15 bg-white px-4 py-6 shadow-card sm:hidden">
+          {emptyNode}
+        </div>
+      )}
       <Pagination
         page={serverPagination?.page ?? safePage}
         limit={pageSize}
