@@ -3,6 +3,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { HealthReportDetailPage } from '@/components/analytics/HealthReportDetailPage'
 import { HouseReportDetail } from '@/components/analytics/HouseReportDetail'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -24,7 +25,7 @@ const SKELETON_HEIGHT = 420
 /** Chi tiết một báo cáo sức khoẻ theo nhà (EXPERT-FR-005/006), màn riêng như trang chi tiết báo cáo của web: mở từ danh sách Báo cáo,
  * thông báo báo cáo mới, khối "Báo cáo mới" ở Trang chủ và việc chờ chuyên gia. Chuyên gia viết hoặc sửa kết luận ngay trên màn;
  * chủ trại trên farm có chuyên gia nhắc chuyên gia một lần (BR-22). Tải PDF ở web */
-export default function HealthReportScreen() {
+function HealthReportOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -93,3 +94,12 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
 })
+
+/** Chuyên gia mở trang báo cáo riêng của mình (HealthReportDetailPage, như report-detail/); chủ trại và kỹ thuật viên mở màn trên */
+export default function HealthReportScreen() {
+  const language = useLanguage()
+  const user = useAuthStore(state => state.user)
+  const { reportId = '' } = useLocalSearchParams<{ reportId?: string }>()
+  if (canPerform(user, 'viewExpertQueue')) return <HealthReportDetailPage key={language} reportId={reportId} />
+  return <HealthReportOperationsScreen />
+}
