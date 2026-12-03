@@ -68,7 +68,7 @@ export function Drawer({ open, onClose, title, children, side = 'right' }: Drawe
       >
         <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-warmGray/10 px-6">
           {/* Thanh tiêu đề cao cố định: tên dài cắt "…", rê chuột xem đủ */}
-          {title && <h2 title={typeof title === 'string' ? title : undefined} className="min-w-0 truncate text-lg font-bold text-charcoal">{title}</h2>}
+          {title && <h2 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 break-words text-lg font-bold text-charcoal">{title}</h2>}
           <Button variant="icon" size="sm" onClick={onClose} aria-label="Đóng">
             <CloseIcon />
           </Button>
