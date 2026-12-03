@@ -231,3 +231,10 @@ export function sumEnergyKwh(misting: number | null, ventilation: number | null)
   if (misting === null && ventilation === null) return null
   return (misting ?? 0) + (ventilation ?? 0)
 }
+
+// Phạm vi đếm ô "Cảnh báo" của Phân tích chuyên gia: GET /alerts?houseId đã gồm cảnh báo các Zone của nhà (backend lọc house_id hoặc
+// zone thuộc nhà), nên cả nhà chỉ gọi { houseId } để không đếm trùng; chọn một Zone thì chỉ Zone đó; chưa có nhà thì không gọi
+export function getKpiAlertScopes(houseId: string, selectedZoneId: string | null): ({ houseId: string } | { zoneId: string })[] {
+  if (!houseId) return []
+  return selectedZoneId ? [{ zoneId: selectedZoneId }] : [{ houseId }]
+}

@@ -6,6 +6,7 @@ import {
   buildEnvLine,
   compareWithPrevious,
   getAxisBounds,
+  getKpiAlertScopes,
   getDayWindows,
   getRangeDays,
   getThresholdBounds,
@@ -259,5 +260,19 @@ describe('sumEnergyKwh', () => {
   })
   it('cả hai không có dòng đo thì null, không phải 0', () => {
     expect(sumEnergyKwh(null, null)).toBeNull()
+  })
+})
+
+describe('getKpiAlertScopes', () => {
+  it('cả nhà chỉ gọi houseId (backend đã gồm cảnh báo các Zone), không cộng thêm từng Zone', () => {
+    expect(getKpiAlertScopes('house-1', null)).toEqual([{ houseId: 'house-1' }])
+  })
+
+  it('chọn một Zone thì chỉ đếm Zone đó', () => {
+    expect(getKpiAlertScopes('house-1', 'zone-a')).toEqual([{ zoneId: 'zone-a' }])
+  })
+
+  it('chưa có nhà thì không gọi', () => {
+    expect(getKpiAlertScopes('', null)).toEqual([])
   })
 })

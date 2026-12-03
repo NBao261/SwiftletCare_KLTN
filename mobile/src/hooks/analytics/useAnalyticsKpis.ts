@@ -5,7 +5,7 @@ import { useControlPerformances } from '@/hooks/analytics/useControlPerformances
 import type { ExpertAnalyticsScope } from '@/hooks/analytics/useExpertAnalyticsScope'
 import type { AlertSeverity } from '@/types'
 import { getHighestSeverity } from '@/utils/alert.utils'
-import { averageReturnRate, compareWithPrevious, getRangeDays, type Trend } from '@/utils/analytics.utils'
+import { averageReturnRate, compareWithPrevious, getKpiAlertScopes, getRangeDays, type Trend } from '@/utils/analytics.utils'
 
 export interface InRangeKpi {
   // Số thấp hơn giữa % độ ẩm và % nhiệt độ trong ngưỡng — đều là số backend trả (ANALYTICS-FR-008)
@@ -30,7 +30,9 @@ export function useAnalyticsKpis(scope: ExpertAnalyticsScope, today: string) {
   const birdQuery = useBirdDaily(houseId, getRangeDays(scope.range), today)
   const performances = useControlPerformances(zoneIds, scope.range)
   const autonomies = useAutonomies(zoneIds, scope.range)
-  const alerts = useActiveAlertsOfScopes(houseId ? [{ houseId }, ...scope.zones.map(zone => ({ zoneId: zone._id }))] : [])
+  // Một phạm vi duy nhất: cả nhà ({ houseId } đã gồm cảnh báo các Zone) hoặc Zone đang chọn
+  const alertScopes = getKpiAlertScopes(houseId, scope.selectedZoneId)
+  const alerts = useActiveAlertsOfScopes(alertScopes)
 
   const currentRate = birdQuery.data ? averageReturnRate(birdQuery.data.current) : null
   const previousRate = birdQuery.data ? averageReturnRate(birdQuery.data.previous) : null
@@ -60,15 +62,10 @@ export function useAnalyticsKpis(scope: ExpertAnalyticsScope, today: string) {
   }
   if (auto) auto = { ...auto, overrideCount }
 
-  const scopeAlerts = houseId
-    ? [{ houseId }, ...scope.zones.map(zone => ({ zoneId: zone._id }))].map(item => alerts.byScopeKey.get(getScopeKey(item)))
-    : []
-  // Một phạm vi chưa có số (đang tải hoặc lỗi) thì chưa biết tổng: null để ô hiện "_", không hiện 0 giả
-  const alertTotal =
-    houseId && scopeAlerts.every(item => item !== undefined)
-      ? scopeAlerts.reduce((total, item) => total + (item?.total ?? 0), 0)
-      : null
-  const highestSeverity: AlertSeverity | null = getHighestSeverity(scopeAlerts.flatMap(item => item?.alerts ?? []))
+  const scopeAlerts = alertScopes.length > 0 ? alerts.byScopeKey.get(getScopeKey(alertScopes[0])) : undefined
+  // Chưa có số (đang tải hoặc lỗi) thì null để ô hiện "_", không hiện 0 giả
+  const alertTotal = scopeAlerts?.total ?? null
+  const highestSeverity: AlertSeverity | null = getHighestSeverity(scopeAlerts?.alerts ?? [])
 
   return {
     returnRate: { value: currentRate, previous: previousRate, trend: rateTrend },
