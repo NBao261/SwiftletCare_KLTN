@@ -175,11 +175,8 @@ export function getQueueItemHref(
         params: { houseId: item.id, section: 'weather', returnTo },
       }
     case 'report_conclusion':
-      if (!houseId) return null
-      return {
-        pathname: '/(tabs)/analytics',
-        params: { tab: 'reports', houseId, reportId: item.id, returnTo },
-      }
+      // Màn chi tiết báo cáo tự đọc nhà của báo cáo
+      return { pathname: '/health/report/[reportId]', params: { reportId: item.id } }
     case 'season_conclusion':
       // id của việc là id chu kỳ thu; màn Thu hoạch tự tìm nhà của chu kỳ
       return { pathname: '/harvests', params: { cycleId: item.id } }

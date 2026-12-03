@@ -3,9 +3,11 @@ import type { Recommendation } from '@/types'
 import {
   describeRecommendationAction,
   describeRecommendationCondition,
+  formatEvidenceChange,
   formatEvidenceValue,
   getRecommendationAction,
   getRecommendationRuleName,
+  getRecommendationStatusQuery,
 } from '@/utils/recommendation.utils'
 
 // Khuyến nghị mẫu: thời gian trong ngưỡng thấp 3 ngày, đề xuất mở phiếu
@@ -79,5 +81,20 @@ describe('describeRecommendationCondition / formatEvidenceValue', () => {
     expect(describeRecommendationCondition(recommendation)).toBe('Thời gian trong ngưỡng ≤ 75 % trong 3 ngày liền')
     expect(formatEvidenceValue(recommendation, 70)).toBe('70 %')
     expect(formatEvidenceValue(recommendation, null)).toBe('_')
+  })
+})
+
+describe('formatEvidenceChange / getRecommendationStatusQuery', () => {
+  it('mức thay đổi có dấu và đơn vị; thiếu số là "_"', () => {
+    const recommendation = buildRecommendation()
+    expect(formatEvidenceChange(recommendation, 2.5)).toBe('+2,5 %')
+    expect(formatEvidenceChange(recommendation, -4)).toBe('−4 %')
+    expect(formatEvidenceChange(recommendation, 0)).toBe('0 %')
+    expect(formatEvidenceChange(recommendation, null)).toBe('_')
+  })
+
+  it('tab Tất cả không gửi trạng thái, tab khác gửi đúng trạng thái', () => {
+    expect(getRecommendationStatusQuery('all')).toBeUndefined()
+    expect(getRecommendationStatusQuery('OPEN')).toBe('OPEN')
   })
 })

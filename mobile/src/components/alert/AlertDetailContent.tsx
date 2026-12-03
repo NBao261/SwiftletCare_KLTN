@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
+import { Image } from 'expo-image'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { AlertEvidence } from '@/components/alert/AlertEvidence'
+import { AlertStatusLabel } from '@/components/alert/AlertStatusLabel'
 import { AlertTimeline } from '@/components/alert/AlertTimeline'
 import { ExpertVerdictCard } from '@/components/alert/ExpertVerdictCard'
 import { OnsiteCheckCard } from '@/components/alert/OnsiteCheckCard'
@@ -19,7 +21,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { AlertWorkOrderCard } from '@/components/work-order/AlertWorkOrderCard'
-import { BorderWidth, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useAlertDetail } from '@/hooks/alert/useAlertDetail'
 import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
 import { useSensorNodes } from '@/hooks/device/useSensorNodes'
@@ -32,7 +34,7 @@ import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, isEnvironmen
 import { isInferredAlert } from '@/utils/alertList.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { withSimulatedLabel } from '@/utils/device.utils'
-import { getAlertStatusLabel, getAlertTypeLabel, getRelayLabel, getSiteCauseLabel } from '@/utils/label.utils'
+import { getAlertTypeLabel, getRelayLabel, getSeverityLabel, getSiteCauseLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { getPendingOnsiteCheck } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
@@ -40,6 +42,7 @@ import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const RELAYS: RelayName[] = ['misting', 'ventilation', 'speaker']
 const DETAIL_SKELETON_HEIGHT = 240
+const PHOTO_SIZE = 96
 
 interface AlertDetailContentProps {
   alertId: string
@@ -122,7 +125,12 @@ export function AlertDetailContent({
   const selectedController = controllers.find(node => node._id === relaySelection?.controllerId) ?? null
   const detailLines = describeAlertDetail(alert)
   const occurrences = alert.occurrence_count ?? 1
+  const lastSeen = alert.last_seen_at ?? alert.created_at
   const verdict = alert.expert_verdict
+  const typeLabel = getAlertTypeLabel(alert.type)
+  const alertTitle = alert.title ? translateNotificationText(alert.title) : ''
+  // Vị trí như web: "Nhà › Khu vực" (cảnh báo cả nhà chỉ có tên nhà); thiết bị ở dòng riêng
+  const placeText = [location?.houseName, location?.zoneName].filter(Boolean).join(' › ') || '_'
 
   // Đi tới chỗ gây cảnh báo: tỉ lệ về tổ mở Phân tích › Đàn chim, còn lại mở màn Farm đúng nhà, đúng tầng
   const goToSource = () => {
@@ -138,14 +146,15 @@ export function AlertDetailContent({
   return (
     <View style={styles.screen}>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        {/* Tên loại là tiêu đề như khung chi tiết của web; ngay dưới là mức và trạng thái */}
         <View style={styles.titleBlock}>
-          <SeverityLabel severity={alert.severity} />
           <Text variant="title" weight="semiBold">
-            {getAlertTypeLabel(alert.type)}
+            {typeLabel}
           </Text>
-          <Text variant="body" color={palette.textSecondary}>
-            {location?.text ?? '_'}
-          </Text>
+          <View style={styles.badgeRow}>
+            <SeverityLabel severity={alert.severity} />
+            <AlertStatusLabel status={alert.status} />
+          </View>
         </View>
 
         {/* Kết luận của chuyên gia nổi ở đầu: chủ trại đọc hướng dẫn trước khi xác nhận */}
@@ -154,39 +163,78 @@ export function AlertDetailContent({
         {/* Chuyên gia kết luận dựa trên điều thợ thấy tại nhà (MF-04): đặt kết quả kiểm tại chỗ ngay dưới tiêu đề */}
         {onsiteCheck && isOnsiteFirst && <OnsiteCheckCard check={onsiteCheck} />}
 
+        {/* Các dòng nhãn: giá trị như web (mức, trạng thái, lúc tạo, vị trí, thiết bị), thêm lần gần nhất, tự đóng, lúc đóng */}
         <Card>
-          <StatRow label={t('Trạng thái')} value={getAlertStatusLabel(alert.status)} />
-          <StatRow label={t('Lần đầu')} value={formatDateTime(alert.created_at)} />
-          <StatRow
-            label={t('Gần nhất')}
-            value={
-              occurrences > 1
-                ? t('{time} · lặp {count} lần', {
-                    time: formatDateTime(alert.last_seen_at ?? alert.created_at),
-                    count: occurrences,
-                  })
-                : formatDateTime(alert.last_seen_at ?? alert.created_at)
-            }
-          />
+          <StatRow label={t('Mức độ')} value={getSeverityLabel(alert.severity)} />
+          <StatRow label={t('Tạo lúc')} value={formatDateTime(alert.created_at)} />
+          {(occurrences > 1 || (alert.last_seen_at && alert.last_seen_at !== alert.created_at)) && (
+            <StatRow
+              label={t('Gần nhất')}
+              value={
+                occurrences > 1
+                  ? t('{time} · lặp {count} lần', { time: formatDateTime(lastSeen), count: occurrences })
+                  : formatDateTime(lastSeen)
+              }
+            />
+          )}
+          <StatRow label={t('Vị trí')} value={placeText} />
+          {location?.deviceName && <StatRow label={t('Thiết bị')} value={location.deviceName} />}
           <StatRow label={t('Tự đóng')} value={getAutoCloseText(alert.type)} />
           {alert.resolved_at && <StatRow label={t('Đã đóng lúc')} value={formatDateTime(alert.resolved_at)} />}
-          {/* Nguyên nhân tìm thấy tại chỗ, khi xác nhận hoặc khi Work Order làm xong (ALERT-FR-018) */}
-          {alert.site_cause && (
-            <StatRow label={t('Nguyên nhân tại chỗ')} value={getSiteCauseLabel(alert.site_cause.cause)} />
-          )}
           {alert.escalated_at && (
             <StatRow label={t('Đã báo chủ trại')} value={formatDateTime(alert.escalated_at)} isWarning />
           )}
         </Card>
 
-        <Card>
-          <Text variant="body">{translateNotificationText(alert.message)}</Text>
+        {/* Nội dung như mục "Nội dung" của web: tiêu đề cảnh báo, lời nhắn, số vượt ngưỡng / dòng điện / lý do khởi động lại */}
+        <Card style={styles.section}>
+          <Text variant="body" weight="semiBold">
+            {t('Nội dung')}
+          </Text>
+          {alertTitle && alertTitle !== typeLabel ? (
+            <Text variant="body" weight="semiBold">
+              {alertTitle}
+            </Text>
+          ) : null}
+          <Text variant="body" color={palette.textSecondary}>
+            {translateNotificationText(alert.message)}
+          </Text>
           {detailLines.map(line => (
-            <Text key={line} variant="small" color={palette.textSecondary}>
+            <Text key={line} variant="small">
               {line}
             </Text>
           ))}
         </Card>
+
+        {/* Nguyên nhân tìm thấy tại chỗ, khi xác nhận hoặc khi phiếu công việc làm xong (ALERT-FR-018), kèm ảnh như web */}
+        {alert.site_cause && (
+          <Card style={styles.section}>
+            <Text variant="body" weight="semiBold">
+              {t('Nguyên nhân tại nhà')}
+            </Text>
+            <Text variant="body" weight="semiBold">
+              {getSiteCauseLabel(alert.site_cause.cause)}
+            </Text>
+            {alert.site_cause.at && (
+              <Text variant="small" color={palette.textSecondary}>
+                {t('Ghi lúc {time}', { time: formatDateTime(alert.site_cause.at) })}
+              </Text>
+            )}
+            {(alert.site_cause.photo_urls?.length ?? 0) > 0 && (
+              <View style={styles.photos}>
+                {alert.site_cause.photo_urls?.map((url, index) => (
+                  <Image
+                    key={url}
+                    source={{ uri: url }}
+                    style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
+                    contentFit="cover"
+                    accessibilityLabel={t('Ảnh {n}', { n: index + 1 })}
+                  />
+                ))}
+              </View>
+            )}
+          </Card>
+        )}
 
         {isInferred && canPerform(user, 'viewAlertEvidence') && (
           <Card>
@@ -342,7 +390,11 @@ export function AlertDetailContent({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: Spacing.lg, gap: Spacing.md },
-  titleBlock: { gap: Spacing.sm, alignItems: 'flex-start' },
+  titleBlock: { gap: Spacing.sm },
+  badgeRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.lg },
+  section: { gap: Spacing.sm },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: Radius.sm },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',

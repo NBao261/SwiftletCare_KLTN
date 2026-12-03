@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { preferenceStateStorage } from '@/services/storage/preferenceStorage'
 import type { AlertType, AnalyticsRange, ComparisonSortKey, SortOrder } from '@/types'
-import type { VerdictFilter } from '@/utils/alertList.utils'
+import type { AlertStatusTab, VerdictFilter } from '@/utils/alertList.utils'
 import type { BirdPeriod } from '@/utils/analytics.utils'
 import type { AnalyticsGroup, AnalyticsSection } from '@/utils/analyticsSection.utils'
 import type { ComparisonPeriod } from '@/utils/houseComparison.utils'
@@ -20,7 +20,8 @@ export type AnalyticsTab = AnalyticsSection
 // Bộ lọc tab Cảnh báo, nhớ khi tắt app (đặc tả Trang Cảnh báo §8). Phạm vi riêng của tab, không theo tab Farm:
 // farmId null là mọi farm, houseId null là mọi nhà của farm đang chọn, zoneId null là mọi tầng — chưa chọn gì là tất cả
 export interface AlertsPrefs {
-  segment: 'active' | 'resolved'
+  // Tab trạng thái; bản cũ lưu 'active' / 'resolved', đọc qua parseAlertStatusTab
+  segment: AlertStatusTab | 'active' | 'resolved'
   farmId: string | null
   houseId: string | null
   zoneId: string | null

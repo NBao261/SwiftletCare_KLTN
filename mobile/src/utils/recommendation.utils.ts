@@ -1,4 +1,4 @@
-import type { Recommendation, RecommendationAction, RecommendationComparison } from '@/types'
+import type { Recommendation, RecommendationAction, RecommendationComparison, RecommendationStatus } from '@/types'
 import { t } from '@/utils/i18n.utils'
 import { getFuzzyTuningLabel, getRecommendationIndicatorLabel, getThresholdKeyLabel } from '@/utils/label.utils'
 import { formatStoredNumber } from '@/utils/settingsValidation.utils'
@@ -50,4 +50,27 @@ export function describeRecommendationCondition(recommendation: Recommendation):
 export function formatEvidenceValue(recommendation: Recommendation, value: number | null): string {
   if (value === null) return '_'
   return formatWithUnit(value, getRecommendationIndicatorLabel(recommendation.evidence.indicator).unit)
+}
+
+// Mức thay đổi của hiệu quả kèm dấu và đơn vị: "+2,5 %", "−1 giờ"; thiếu số thì "_"
+export function formatEvidenceChange(recommendation: Recommendation, value: number | null): string {
+  if (value === null) return '_'
+  const sign = value > 0 ? '+' : value < 0 ? '−' : ''
+  return `${sign}${formatEvidenceValue(recommendation, Math.abs(value))}`
+}
+
+// Tab trạng thái như web: chờ quyết định trước, 'all' = mọi trạng thái
+export type RecommendationStatusFilter = RecommendationStatus | 'all'
+export const RECOMMENDATION_STATUS_FILTERS: readonly RecommendationStatusFilter[] = [
+  'OPEN',
+  'ACCEPTED',
+  'MEASURED',
+  'REJECTED',
+  'EXPIRED',
+  'all',
+]
+
+// Trạng thái gửi lên GET /recommendations của một tab; 'all' không gửi
+export function getRecommendationStatusQuery(filter: RecommendationStatusFilter): RecommendationStatus | undefined {
+  return filter === 'all' ? undefined : filter
 }

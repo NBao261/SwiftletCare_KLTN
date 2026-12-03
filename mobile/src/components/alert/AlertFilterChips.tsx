@@ -41,27 +41,20 @@ function getVerdictLabel(verdict: VerdictFilter): string {
   return t('Đã bác bỏ')
 }
 
-type OpenSheet = 'zone' | 'type' | 'verdict' | null
+type OpenSheet = 'type' | 'verdict' | null
 
 interface AlertFilterChipsProps {
   scope: AlertsScope
 }
 
-// Bộ lọc phụ thu gọn thành chip Tầng ▾ · Loại ▾ · Phán quyết ▾ (đặc tả §2.4), chạm thì mở bảng chọn; đang lọc thì có "Xoá lọc"
+// Bộ lọc phụ như hai ô chọn Loại · Ý kiến chuyên gia của web, thu gọn thành chip Loại ▾ · Phán quyết ▾, chạm thì mở bảng chọn;
+// đang lọc (cả mức ở dải tóm tắt) thì có "Xoá lọc". Phạm vi trang trại, nhà, khu vực ở hàng lọc phía trên
 export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
   const palette = usePalette()
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null)
-  const zoneName = scope.zones.find(zone => zone._id === scope.zoneId)?.name
-  const hasFilter = Boolean(scope.zoneId || scope.type || scope.verdict || scope.severity)
+  const hasFilter = Boolean(scope.type || scope.verdict || scope.severity)
 
   const chips: { id: Exclude<OpenSheet, null>; label: string; isActive: boolean; isVisible: boolean }[] = [
-    {
-      id: 'zone',
-      label: zoneName ?? t('Tất cả khu vực'),
-      isActive: Boolean(scope.zoneId),
-      // Chỉ lọc tầng khi đang xem một nhà có từ 2 tầng
-      isVisible: Boolean(scope.house) && scope.zones.length > 1,
-    },
     {
       id: 'type',
       label: scope.type ? getAlertTypeLabel(scope.type) : t('Loại'),
@@ -105,20 +98,6 @@ export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
         {hasFilter && <Button label={t('Xoá lọc')} variant="link" onPress={scope.clearFilters} />}
       </ScrollView>
 
-      <OptionSheet
-        visible={openSheet === 'zone'}
-        title={t('Chọn khu vực')}
-        options={[
-          { id: ALL, label: t('Tất cả khu vực') },
-          ...scope.zones.map(zone => ({ id: zone._id, label: zone.name })),
-        ]}
-        selectedId={scope.zoneId ?? ALL}
-        onSelect={id => {
-          setOpenSheet(null)
-          scope.selectZone(id === ALL ? null : id)
-        }}
-        onClose={() => setOpenSheet(null)}
-      />
       <OptionSheet
         visible={openSheet === 'type'}
         title={t('Loại cảnh báo')}

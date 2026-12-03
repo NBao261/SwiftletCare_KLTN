@@ -158,6 +158,8 @@ export interface HealthDisagreementItem {
   rating: HealthRatingValue
   snapshot_status: HealthRatingValue
   snapshot_reasons: HealthReason[]
+  // Mức từng nguồn lúc chấm; nguồn không xét thì null hoặc không có
+  snapshot_levels?: Partial<Record<HealthSource, HealthIndicatorLevel | null>>
   note: string | null
   at: string
 }
@@ -171,6 +173,8 @@ export interface HealthDisagreementDay {
   date: string
   current_status: HealthDayStatus
   current_reasons: HealthReason[]
+  // Bốn chỉ số thực đo của ngày
+  indicators?: Partial<Record<HealthSource, HealthIndicator>>
   disagreements: HealthDisagreementItem[]
 }
 
@@ -179,4 +183,19 @@ export interface HealthDisagreementsResponse {
   from: string
   to: string
   days: HealthDisagreementDay[]
+}
+
+// GET /health-reports/evaluation (ANALYTICS-FR-014, NFR-14): mọi tỷ lệ là số 0–1, null khi chưa đủ dữ liệu để tính
+export interface HealthEvaluation {
+  from: string
+  to: string
+  // Số cặp (ngày × người chấm) đưa vào độ khớp
+  rated_count: number
+  insufficient_data_count: number
+  // Tỷ lệ khớp kèm khoảng tin cậy Wilson 95 %
+  agreement: { value: number; ci_low: number; ci_high: number } | null
+  weighted_kappa: number | null
+  gwet_ac1: number | null
+  // Trong các lần người chấm cho Tốt, phần trạng thái gộp hoặc từng nguồn báo khác Tốt
+  false_alarm_rate: Record<'combined' | HealthSource, number | null>
 }

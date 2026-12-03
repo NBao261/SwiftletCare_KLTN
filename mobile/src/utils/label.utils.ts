@@ -26,6 +26,7 @@ import type {
   Role,
   SiteCause,
   Thresholds,
+  WorkOrder,
   WorkOrderOrigin,
   WorkOrderStatus,
 } from '@/types'
@@ -189,11 +190,11 @@ export function getControlModeLabel(mode: ControlMode): string {
 
 // Tên và đơn vị hệ số bộ điều khiển fuzzy (ENV-FR-021), theo mô tả FuzzyTuning trong api-spec
 const FUZZY_TUNING_LABELS: Record<keyof FuzzyTuning, { label: string; unit: string }> = {
-  fuzzy_humidity_band: { label: 'Dải chuyển tiếp độ ẩm', unit: '%' },
-  fuzzy_temp_band: { label: 'Dải nóng', unit: '°C' },
-  fuzzy_fan_dry_level: { label: 'Mức quạt khi nóng mà khô', unit: '%' },
-  fuzzy_window_sec: { label: 'Cửa sổ điều khiển', unit: ' giây' },
-  fuzzy_input_filter: { label: 'Lọc nhiễu đầu vào', unit: '' },
+  fuzzy_humidity_band: { label: 'Dải biên độ ẩm', unit: '%RH' },
+  fuzzy_temp_band: { label: 'Dải biên nhiệt độ', unit: '°C' },
+  fuzzy_fan_dry_level: { label: 'Mức quạt khử ẩm', unit: '%' },
+  fuzzy_window_sec: { label: 'Chu kỳ điều khiển', unit: ' giây' },
+  fuzzy_input_filter: { label: 'Lọc nhiễu số đo', unit: '' },
 }
 
 export function getFuzzyTuningLabel(key: keyof FuzzyTuning): { label: string; unit: string } {
@@ -396,8 +397,19 @@ export function getMaintenanceEquipmentLabel(equipment: MaintenanceEquipment): s
 // Chu kỳ của kế hoạch kèm đơn vị theo cách tính: giờ chạy, số lần đóng cắt, số ngày
 export function formatMaintenanceInterval(basis: MaintenanceBasis, value: number): string {
   if (basis === 'RUN_HOURS') return t('{n} giờ chạy', { n: value })
-  if (basis === 'SWITCHES') return t('{n} lần đóng cắt', { n: value })
+  if (basis === 'SWITCHES') return t('{n} lần bật tắt', { n: value })
   return t('{n} ngày', { n: value })
+}
+
+// Cách tính hạn của kế hoạch bảo trì, cùng chữ với web (maintenance.i18n basis.*)
+const MAINTENANCE_BASIS_LABELS: Record<MaintenanceBasis, string> = {
+  RUN_HOURS: 'Theo giờ chạy',
+  SWITCHES: 'Theo số lần bật tắt',
+  CALENDAR: 'Theo lịch',
+}
+
+export function getMaintenanceBasisLabel(basis: MaintenanceBasis): string {
+  return t(MAINTENANCE_BASIS_LABELS[basis])
 }
 
 // Trạng thái kế hoạch bảo trì (Report 3 §6.20, SM-20), cùng chữ với web
@@ -420,6 +432,17 @@ const CHECKLIST_RESULT_LABELS: Record<ChecklistResult, string> = {
 
 export function getChecklistResultLabel(result: ChecklistResult): string {
   return t(CHECKLIST_RESULT_LABELS[result])
+}
+
+// Kết quả của phiếu công việc khi đóng, cùng chữ với web (enumLabels workOrderResultDict)
+const WORK_ORDER_RESULT_LABELS: Record<NonNullable<WorkOrder['result']>, string> = {
+  REPAIRED: 'Đã sửa',
+  SELF_RECOVERED: 'Tự phục hồi trước khi sửa',
+  DONE: 'Đã bảo trì',
+}
+
+export function getWorkOrderResultLabel(result: NonNullable<WorkOrder['result']>): string {
+  return t(WORK_ORDER_RESULT_LABELS[result])
 }
 
 // Chỉ số theo ngày mà luật khuyến nghị xét (EXPERT-FR-016) kèm đơn vị

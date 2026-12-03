@@ -182,3 +182,31 @@ export function formatDayWindowsInline(windows: CountingDayWindows): string {
     t('Chiều {window}', { window: formatTimeWindow(windows.evening) }),
   ].join(' · ')
 }
+
+// Hai ngày cùng khung sáng và chiều (để không lặp dòng "Từ mai" khi ngày mai giữ khung hôm nay)
+export function isSameDayWindows(first: CountingDayWindows, second: CountingDayWindows): boolean {
+  return (
+    formatTimeWindow(first.morning) === formatTimeWindow(second.morning) &&
+    formatTimeWindow(first.evening) === formatTimeWindow(second.evening)
+  )
+}
+
+// Trạng thái một lần sửa, như web: mới nhất; đã áp; không được áp (bị lần sửa sau trong cùng ngày thay trước khi áp)
+export type ScheduleHistoryState = 'LATEST' | 'APPLIED' | 'SUPERSEDED'
+
+// Các lần sửa lịch, mới nhất trước, kèm trạng thái: mỗi ngày áp chỉ dùng lần sửa cuối của ngày đó (cùng historyRows của web)
+export function getScheduleHistoryRows<Entry extends { effective_from: string }>(
+  history: readonly Entry[],
+): { entry: Entry; state: ScheduleHistoryState }[] {
+  const seenDates = new Set<string>()
+  const rows: { entry: Entry; state: ScheduleHistoryState }[] = []
+  for (let index = history.length - 1; index >= 0; index--) {
+    const entry = history[index]
+    let state: ScheduleHistoryState = 'APPLIED'
+    if (index === history.length - 1) state = 'LATEST'
+    else if (seenDates.has(entry.effective_from)) state = 'SUPERSEDED'
+    seenDates.add(entry.effective_from)
+    rows.push({ entry, state })
+  }
+  return rows
+}

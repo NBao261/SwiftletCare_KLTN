@@ -10,7 +10,7 @@ export function openAlertFromBell(alertId: string) {
   router.push({ pathname: '/alert/[alertId]', params: { alertId } })
 }
 
-// Mở đúng màn có việc của một thông báo (nút ở trang chi tiết thông báo): cảnh báo ở trang chi tiết cảnh báo, báo cáo ở tab Phân tích,
+// Mở đúng màn có việc của một thông báo (nút ở trang chi tiết thông báo): cảnh báo ở trang chi tiết cảnh báo, báo cáo ở màn chi tiết báo cáo,
 // phiếu công việc, ngày đánh giá, luật thời tiết ở Cài đặt nhà, mùa vụ ở màn Thu hoạch, quyết định của chuyên gia ở Hoạt động chuyên
 // gia. Mục duyệt và gợi ý hệ số mở thẳng sheet ngay trên trang chi tiết nên không đi qua đây
 export function openNotificationTarget(target: NotificationTarget) {
@@ -19,10 +19,7 @@ export function openNotificationTarget(target: NotificationTarget) {
     return
   }
   if (target.kind === 'report') {
-    router.navigate({
-      pathname: '/(tabs)/analytics',
-      params: { tab: 'reports', reportId: target.reportId, returnTo: RETURN_TO_NOTIFICATIONS },
-    })
+    router.push({ pathname: '/health/report/[reportId]', params: { reportId: target.reportId } })
     return
   }
   if (target.kind === 'workOrder') {

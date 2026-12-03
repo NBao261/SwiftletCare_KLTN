@@ -55,10 +55,9 @@ describe('expertQueue.utils', () => {
       params: { houseId: 'item-1', section: 'weather', returnTo: '/(tabs)/home' },
     })
     expect(getQueueItemHref('report_conclusion', item, 'house-1', '/pending-tasks')).toEqual({
-      pathname: '/(tabs)/analytics',
-      params: { tab: 'reports', houseId: 'house-1', reportId: 'item-1', returnTo: '/pending-tasks' },
+      pathname: '/health/report/[reportId]',
+      params: { reportId: 'item-1' },
     })
-    expect(getQueueItemHref('report_conclusion', item, undefined, '/pending-tasks')).toBeNull()
     expect(getQueueItemHref('season_conclusion', item, undefined, '/pending-tasks')).toEqual({
       pathname: '/harvests',
       params: { cycleId: 'item-1' },
