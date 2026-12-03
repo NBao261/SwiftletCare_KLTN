@@ -390,7 +390,12 @@ Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút trò
 
 **Quy tắc luồng:**
 
-- **Một màn cho mọi role.** Hai role đi chung route, chung component, chung style; role chỉ quyết định nút thao tác nào hiện. Cấm tạo route hay component riêng theo role (`expert/zone/…`, `ZoneCardExpert`, `OwnerAlertDetail`). Ngoại lệ đã chốt (người dùng, 27/11/2026): Trang chủ và màn A của tab Trang trại của chuyên gia là bàn làm việc riêng (`components/home/TaskWorkbench`, `components/farm/HouseCheckBoard`) — vẫn chung route, màn chọn bằng `canPerform(user, 'viewExpertQueue')`, tên theo nghiệp vụ, dựng bằng component dùng chung.
+- **Mỗi role một màn, chỉ dùng chung khung và bộ lọc** (người dùng, 03/12/2026, thay quy tắc "một màn cho mọi role"). Chủ trại, kỹ thuật viên và chuyên gia làm ba nghiệp vụ khác nhau nên mỗi role có màn riêng, file riêng: sửa màn của role này không được làm đổi màn của role khác. Chỉ dùng chung:
+  - khung điều hướng: `components/layout/AppHeader`, thanh tab `components/layout/BottomTabBar` (menu từng role ở `constants/roleTabs.ts`);
+  - bảng / danh sách, bộ lọc, sắp xếp, tìm kiếm: hàng danh sách (ví dụ `WorkOrderRow`, `RecommendationRow`, `AlertRow`), hàng lọc (ví dụ `ChoiceChips`, `OptionSheet`, `HeaderPicker`);
+  - primitive `components/ui/`, hook, util, type, service (logic và dữ liệu không phải màn).
+
+  Route vẫn chung một file (Expo Router), màn chọn ở gốc route bằng `canPerform` (`viewExpertQueue` cho chuyên gia, một quyền của kỹ thuật viên cho kỹ thuật viên); màn của chuyên gia đặt tên `Expert…` hoặc theo việc của nó (`components/home/TaskWorkbench`, `components/farm/HouseCheckBoard`), của kỹ thuật viên `Technician…` / `HouseTechnician…`; màn của chủ trại giữ tên gốc. Không dùng `user.role === …` trong màn; quyền thao tác vẫn đi qua `utils/permission.utils.ts`.
 - **Quyền lấy từ một chỗ:** `src/utils/permission.utils.ts` (tạo khi màn đầu tiên cần), hàm `canPerform(user, action, { farmHasExpert })` theo bảng trên, có test. Màn hình không tự so `user.role === '…'`. Ngoại lệ duy nhất: menu trong `constants/roleTabs.ts`.
 - Ẩn nút không phải bảo mật (backend chặn), nhưng app không đưa ra thao tác mà backend sẽ từ chối.
 - **Role nào cũng phải có tab Tài khoản** (`profile`) để đăng xuất và đổi mật khẩu — `roleTabs.test.ts` kiểm tra điều này. Nút đăng xuất là `components/auth/LogoutButton.tsx`: hỏi xác nhận, khoá nút khi request chạy; không viết lại ở màn khác.
