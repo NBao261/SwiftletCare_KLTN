@@ -9,47 +9,64 @@ import { Radius, Spacing } from '@/constants/theme'
 import type { AlertsScope } from '@/hooks/alert/useAlertsScope'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { AlertType } from '@/types'
-import { FILTERABLE_ALERT_TYPES, isInferredAlert, VERDICT_FILTERS, type VerdictFilter } from '@/utils/alertList.utils'
+import { isInferredAlert, type VerdictFilter } from '@/utils/alertList.utils'
 import { getAlertTypeLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { truncateText } from '@/utils/name.utils'
 
-// Giá trị "Tất cả" trong hàng chip / bảng chọn
+// Giá trị "Tất cả" trong bảng chọn
 const ALL = '__all__'
 
+const ALERT_TYPES: AlertType[] = [
+  'RS485_BUS_FAILURE',
+  'UNEXPECTED_RESTART',
+  'SPEAKER_FAILURE',
+  'NODE_OFFLINE',
+  'ACTUATOR_FAULT',
+  'THRESHOLD_BREACH',
+  'CONFIG_MISMATCH',
+  'NOISE_ANOMALY',
+  'SENSOR_FAULT',
+  'SENSOR_ANOMALY',
+  'MISTING_INEFFECTIVE',
+  'EDGE_AI_DEGRADED',
+  'LOW_RETURN_RATE',
+  'FORECAST_BREACH',
+  'MAINTENANCE_DUE',
+]
+
 function getVerdictLabel(verdict: VerdictFilter): string {
-  if (verdict === 'any') return t('Mọi cảnh báo suy luận')
-  if (verdict === 'pending') return t('Chờ quyết định')
+  if (verdict === 'pending') return t('Chờ phán quyết')
   if (verdict === 'confirmed') return t('Đã xác nhận đúng')
   return t('Đã bác bỏ')
 }
 
-type OpenSheet = 'zone' | 'type' | 'verdict' | null
+type OpenSheet = 'type' | 'verdict' | null
 
 interface AlertFilterChipsProps {
   scope: AlertsScope
 }
 
-// Bộ lọc phụ của tab Cảnh báo (đặc tả §2.4) cho chủ trại và kỹ thuật viên: ba chip Tầng ▾ · Loại ▾ · Phán quyết ▾ mở bảng chọn;
-// mặc định là tất cả; đang lọc thì có "Xoá lọc". Chuyên gia dùng trang kiểm chứng (VerdictFilterBar)
+// Bộ lọc phụ như hai ô chọn Loại · Ý kiến chuyên gia của web, thu gọn thành chip Loại ▾ · Phán quyết ▾, chạm thì mở bảng chọn;
+// đang lọc (cả mức ở dải tóm tắt) thì có "Xoá lọc". Phạm vi trang trại, nhà, khu vực ở hàng lọc phía trên
 export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
   const palette = usePalette()
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null)
-  const zoneName = scope.zoneId ? scope.zones.find(zone => zone._id === scope.zoneId)?.name : undefined
-  const hasFilter = Boolean(scope.zoneId || scope.type || scope.verdict || scope.severity)
-  // Chỉ lọc tầng khi đang xem một nhà có từ 2 tầng
-  const hasZoneFilter = Boolean(scope.house) && scope.zones.length > 1
-  // Đang lọc loại không suy luận thì không có gì để phán quyết (resolveVerdictFilter)
-  const hasVerdictFilter = !scope.type || isInferredAlert({ type: scope.type })
+  const hasFilter = Boolean(scope.type || scope.verdict || scope.severity)
 
   const chips: { id: Exclude<OpenSheet, null>; label: string; isActive: boolean; isVisible: boolean }[] = [
-    { id: 'zone', label: zoneName ?? t('Tất cả khu vực'), isActive: Boolean(scope.zoneId), isVisible: hasZoneFilter },
-    { id: 'type', label: scope.type ? getAlertTypeLabel(scope.type) : t('Loại'), isActive: Boolean(scope.type), isVisible: true },
+    {
+      id: 'type',
+      label: scope.type ? getAlertTypeLabel(scope.type) : t('Loại'),
+      isActive: Boolean(scope.type),
+      isVisible: true,
+    },
     {
       id: 'verdict',
       label: scope.verdict ? getVerdictLabel(scope.verdict) : t('Phán quyết'),
       isActive: Boolean(scope.verdict),
-      isVisible: hasVerdictFilter,
+      // Đang lọc loại không suy luận thì không có gì để phán quyết (resolveVerdictFilter)
+      isVisible: !scope.type || isInferredAlert({ type: scope.type }),
     },
   ]
 
@@ -67,7 +84,12 @@ export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
               accessibilityRole="button"
               accessibilityLabel={chip.label}
             >
-              <Text variant="body" weight="semiBold" color={chip.isActive ? palette.onInverse : palette.text} numberOfLines={1}>
+              <Text
+                variant="body"
+                weight="semiBold"
+                color={chip.isActive ? palette.onInverse : palette.text}
+                numberOfLines={1}
+              >
                 {truncateText(chip.label, CHIP_LABEL_MAX_LENGTH)}
               </Text>
               <CaretDownIcon size={14} color={chip.isActive ? palette.onInverse : palette.text} weight="bold" />
@@ -77,22 +99,11 @@ export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
       </ScrollView>
 
       <OptionSheet
-        visible={openSheet === 'zone'}
-        title={t('Chọn khu vực')}
-        options={[{ id: ALL, label: t('Tất cả khu vực') }, ...scope.zones.map(zone => ({ id: zone._id, label: zone.name }))]}
-        selectedId={scope.zoneId ?? ALL}
-        onSelect={id => {
-          setOpenSheet(null)
-          scope.selectZone(id === ALL ? null : id)
-        }}
-        onClose={() => setOpenSheet(null)}
-      />
-      <OptionSheet
         visible={openSheet === 'type'}
         title={t('Loại cảnh báo')}
         options={[
           { id: ALL, label: t('Tất cả loại') },
-          ...FILTERABLE_ALERT_TYPES.map(type => ({ id: type, label: getAlertTypeLabel(type) })),
+          ...ALERT_TYPES.map(type => ({ id: type, label: getAlertTypeLabel(type) })),
         ]}
         selectedId={scope.type ?? ALL}
         onSelect={id => {
@@ -106,7 +117,10 @@ export function AlertFilterChips({ scope }: AlertFilterChipsProps) {
         title={t('Phán quyết (cảnh báo suy luận)')}
         options={[
           { id: ALL, label: t('Tất cả') },
-          ...VERDICT_FILTERS.map(verdict => ({ id: verdict, label: getVerdictLabel(verdict) })),
+          ...(['pending', 'confirmed', 'rejected'] as const).map(verdict => ({
+            id: verdict,
+            label: getVerdictLabel(verdict),
+          })),
         ]}
         selectedId={scope.verdict ?? ALL}
         onSelect={id => {

@@ -62,7 +62,7 @@ export function ReportsPageContent({ scope }: ReportsPageContentProps) {
   const canWrite = canPerform(user, 'writeConclusion')
   // Tab "Chưa kết luận" của người viết kết luận (số lấy từ việc chờ, cùng số với Trang chủ)
   const [isOnlyPending, setOnlyPending] = useState(false)
-  const pendingReportsQuery = useHealthReports(houseId, undefined, canWrite && isOnlyPending, true)
+  const pendingReportsQuery = useHealthReports({ houseId }, { hasConclusion: false }, canWrite && isOnlyPending)
   // Danh sách chưa kết luận hiện đủ, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp, cả trang cuộn
   useLoadAllPages(pendingReportsQuery, canWrite && isOnlyPending)
   const pendingWork = usePendingWork()

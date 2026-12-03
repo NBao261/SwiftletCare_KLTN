@@ -1,36 +1,74 @@
 import { useState } from 'react'
 import { RefreshControl, StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { ChartLineIcon } from 'phosphor-react-native'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
+import { HarvestTab } from '@/components/analytics/HarvestTab'
+import { RetryLine } from '@/components/common/RetryLine'
+import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
+import { HarvestOverviewStrip } from '@/components/harvest/HarvestOverviewStrip'
 import { HarvestRunsPanel } from '@/components/harvest/HarvestRunsPanel'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
-import { useAllHouses } from '@/hooks/farm/useAllHouses'
+import { useFarmHouseScope } from '@/hooks/farm/useFarmHouseScope'
+import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useHarvestCycle } from '@/hooks/harvest/useHarvestCycle'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
-import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useAuthStore } from '@/stores/authStore'
-import { canPerform } from '@/utils/permission.utils'
+import type { House } from '@/types'
+import { getVietnamDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
-import { buildHouseReturnTo } from '@/utils/navigation.utils'
+import { canPerform } from '@/utils/permission.utils'
 
 const SKELETON_HEIGHT = 192
 
-/** Các lần thu của một nhà (SF-04, HARVEST-FR-001…006) — cùng nội dung với tab Thu hoạch ở Trang chủ (HarvestRunsPanel). Màn riêng
- * ở stack gốc, mở từ tab Sản lượng của Phân tích và lời nhắc kết luận mùa vụ (cycleId: mở sẵn Chu kỳ thu) */
+interface HarvestContentProps {
+  house: House
+  onDone: (message: string) => void
+  // Mở từ lời nhắc kết luận mùa vụ của nhà này: mở sẵn tab Chu kỳ thu
+  opensCycles: boolean
+}
+
+// Nội dung của một nhà, như trang Thu hoạch của web: dải số (đợt gần nhất, quý, năm), các lần thu và chu kỳ thu (ghi, sửa, xác nhận),
+// biểu đồ sản lượng theo tháng / quý / năm và tỷ lệ từng loại tổ — đều cho cả nhà
+function HarvestContent({ house, onDone, opensCycles }: HarvestContentProps) {
+  const zonesQuery = useHouseZones(house._id)
+  const zoneIds = (zonesQuery.data ?? []).map(zone => zone._id)
+
+  if (zonesQuery.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
+  // Thiếu danh sách Zone thì sản lượng sẽ ra 0 kg: báo lỗi và cho tải lại, như HarvestRunsPanel
+  if (zonesQuery.isError) {
+    return (
+      <Card>
+        <RetryLine
+          message={t('Không tải được danh sách khu vực')}
+          onRetry={() => zonesQuery.refetch()}
+          isRetrying={zonesQuery.isFetching}
+        />
+      </Card>
+    )
+  }
+  return (
+    <>
+      <HarvestOverviewStrip farmId={house.farm_id} zoneIds={zoneIds} />
+      <HarvestRunsPanel house={house} onDone={onDone} initialTab={opensCycles ? 'cycles' : 'runs'} />
+      <HarvestTab farmId={house.farm_id} house={house} zoneIds={zoneIds} today={getVietnamDate()} showRunsLink={false} />
+    </>
+  )
+}
+
+/** Màn "Thu hoạch" (SF-06, HARVEST-FR-001…007), như trang Thu hoạch của web: hàng lọc Trang trại ▾ · Nhà ▾ rồi nội dung của nhà đang
+ * chọn. Mở từ thẻ ở Trang chủ, nút "Các lần thu" của Phân tích (houseId) và lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia
+ * (cycleId: chọn nhà của chu kỳ, mở sẵn Chu kỳ thu) */
 export default function HarvestsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -38,23 +76,14 @@ export default function HarvestsScreen() {
   const queryClient = useQueryClient()
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
-  // source=analytics: mở từ tab Sản lượng của Phân tích, nên không có nút sang thống kê (‹ là về đó)
-  // cycleId: mở từ lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia, nhà lấy theo chu kỳ
-  const params = useLocalSearchParams<{ houseId?: string; source?: string; cycleId?: string }>()
+  const params = useLocalSearchParams<{ houseId?: string; cycleId?: string }>()
   const linkedCycle = useHarvestCycle(params.houseId ? undefined : params.cycleId)
-  const allHouses = useAllHouses()
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
-  const { lastHouseId, rememberHouse } = useRememberFarmChoice()
-  const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
+  const cycleHouseId = linkedCycle.data?.house_id
+  const scope = useFarmHouseScope(params.houseId ?? cycleHouseId)
   const [isRefreshing, setRefreshing] = useState(false)
   const toast = useToastMessage()
-  // Nhà: chọn trên màn → tham số route (hoặc nhà của chu kỳ được nhắc) → nhà chọn lần cuối → nhà đầu tiên
-  const house =
-    allHouses.houses.find(
-      item => item._id === (pickedHouseId ?? params.houseId ?? linkedCycle.data?.house_id ?? (params.cycleId ? undefined : lastHouseId)),
-    ) ??
-    allHouses.houses[0] ??
-    null
+  const { farm, house } = scope
+  const isLoading = scope.isLoading || linkedCycle.isLoading
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -65,52 +94,46 @@ export default function HarvestsScreen() {
     }
   }
 
-  const openStatistics = () => {
-    if (!house) return
-    router.navigate({
-      pathname: '/(tabs)/analytics',
-      params: { houseId: house._id, tab: 'harvest', returnTo: buildHouseReturnTo(house._id) },
-    })
-  }
-
   const renderBody = () => {
-    if (allHouses.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
-    if (allHouses.isError) return <EmptyState message={t('Không tải được')} />
-    if (!house) {
+    if (isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
+    if (scope.isError) return <EmptyState message={t('Không tải được')} />
+    if (!farm) {
       return (
         <EmptyState
-          message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa được giao nhà nào') : t('Chưa có nhà yến')}
+          message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa thuộc trang trại nào. Hãy nhờ chủ trại mời bạn') : t('Bạn chưa có trang trại nào')}
         />
       )
     }
-    // key = nhà: đổi nhà thì tab về mặc định, sheet đóng
     return (
-      <HarvestRunsPanel
-        key={house._id}
-        house={house}
-        onDone={toast.show}
-        initialTab={params.cycleId && !pickedHouseId ? 'cycles' : 'runs'}
-      />
+      <>
+        <FarmHouseFilterBar
+          farms={scope.farms}
+          farm={farm}
+          onSelectFarm={scope.selectFarm}
+          houses={scope.houses}
+          house={house}
+          onSelectHouse={scope.selectHouse}
+        />
+        {house ? (
+          // key = nhà: đổi nhà thì tab về mặc định, sheet đóng
+          <HarvestContent
+            key={house._id}
+            house={house}
+            onDone={toast.show}
+            opensCycles={Boolean(params.cycleId) && house._id === cycleHouseId}
+          />
+        ) : (
+          <EmptyState
+            message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa được giao nhà nào') : t('Farm chưa có nhà yến')}
+          />
+        )}
+      </>
     )
   }
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader
-        onBack={goBack}
-        leading={
-          <HeaderPicker
-            title={house ? house.name : t('Thu hoạch')}
-            onPress={allHouses.houses.length > 1 ? () => setHouseSheetOpen(true) : undefined}
-            accessibilityLabel={t('Chọn nhà yến')}
-          />
-        }
-        right={
-          house && params.source !== 'analytics' ? (
-            <IconButton icon={ChartLineIcon} label={t('Mở thống kê thu hoạch')} onPress={openStatistics} />
-          ) : undefined
-        }
-      />
+      <AppHeader title={t('Thu hoạch')} onBack={goBack} />
       {/* Ô kết luận mùa vụ trên thẻ chu kỳ: ô đang nhập tự cuộn lên trên bàn phím */}
       <KeyboardAwareScrollView
         bottomOffset={Spacing.xl}
@@ -128,19 +151,6 @@ export default function HarvestsScreen() {
       >
         {renderBody()}
       </KeyboardAwareScrollView>
-      <OptionSheet
-        visible={isHouseSheetOpen}
-        title={t('Chọn nhà yến')}
-        options={allHouses.houses.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={house?._id}
-        onSelect={id => {
-          setPickedHouseId(id)
-          setHouseSheetOpen(false)
-          const picked = allHouses.houses.find(item => item._id === id)
-          if (picked) rememberHouse(picked)
-        }}
-        onClose={() => setHouseSheetOpen(false)}
-      />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>
   )

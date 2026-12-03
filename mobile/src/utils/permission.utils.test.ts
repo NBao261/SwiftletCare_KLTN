@@ -260,13 +260,25 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'decideRecommendation')).toBe(false)
   })
 
-  it('đặt thẳng luật thời tiết, xem ngày lệch: chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22 nhóm B, C)', () => {
-    for (const action of ['editWeatherRules', 'reviewDisagreements'] as const) {
-      expect(canPerform(buildUser('DOMAIN_EXPERT'), action, { farmHasExpert: true })).toBe(true)
-      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: false })).toBe(true)
-      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: true })).toBe(false)
-      expect(canPerform(buildUser('FARM_TECHNICIAN'), action, { farmHasExpert: false })).toBe(false)
+  it('đặt thẳng luật thời tiết: chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22 nhóm B)', () => {
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'editWeatherRules', { farmHasExpert: true })).toBe(true)
+    expect(canPerform(buildUser('FARM_OWNER'), 'editWeatherRules', { farmHasExpert: false })).toBe(true)
+    expect(canPerform(buildUser('FARM_OWNER'), 'editWeatherRules', { farmHasExpert: true })).toBe(false)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'editWeatherRules', { farmHasExpert: false })).toBe(false)
+  })
+
+  it('xem ngày lệch: chủ trại dù farm có chuyên gia hay không, chuyên gia; kỹ thuật viên không (api-spec, như web)', () => {
+    for (const farmHasExpert of [true, false]) {
+      expect(canPerform(buildUser('FARM_OWNER'), 'viewDisagreements', { farmHasExpert })).toBe(true)
+      expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewDisagreements', { farmHasExpert })).toBe(true)
+      expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewDisagreements', { farmHasExpert })).toBe(false)
     }
+  })
+
+  it('xem màn Kiểm chứng cảnh báo: chủ trại dù farm có chuyên gia hay không, chuyên gia; kỹ thuật viên không', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewAlertVerdicts')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewAlertVerdicts')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewAlertVerdicts')).toBe(false)
   })
 
   it('chưa đăng nhập thì không được thao tác nào', () => {

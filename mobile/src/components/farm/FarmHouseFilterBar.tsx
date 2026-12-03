@@ -1,0 +1,57 @@
+import { ScopeFilterBar } from '@/components/common/ScopeFilterBar'
+import type { Farm, House } from '@/types'
+import { t } from '@/utils/i18n.utils'
+
+// Dòng "Tất cả nhà" trong bảng chọn nhà; id không trùng id Mongo của nhà nào
+const ALL_HOUSES_ID = 'all-houses'
+
+interface FarmHouseFilterBarProps {
+  farms: Farm[]
+  farm: Farm
+  onSelectFarm: (farmId: string) => void
+  houses: House[]
+  // null: farm chưa có nhà (ô Nhà ghi chưa có nhà, không bấm được), hoặc đang xem tất cả nhà khi có allHouses
+  house: House | null
+  onSelectHouse: (houseId: string) => void
+  // Cho chọn "Tất cả nhà" (màn Phiếu công việc lọc theo trang trại, nhà là tuỳ chọn như web)
+  allHouses?: { label: string; onSelect: () => void }
+}
+
+// Hàng lọc Trang trại ▾ · Nhà ▾ dưới tiêu đề màn Sức khoẻ và báo cáo, màn Thu hoạch (phạm vi lấy từ useFarmHouseScope), màn Phiếu công
+// việc, Bảo trì định kỳ, Khuyến nghị (thêm "Tất cả nhà"), như bộ lọc phạm vi của web: hai ô bằng nhau của ScopeFilterBar
+export function FarmHouseFilterBar({ farms, farm, onSelectFarm, houses, house, onSelectHouse, allHouses }: FarmHouseFilterBarProps) {
+  const canPickHouse = houses.length > 0 && (house !== null || allHouses !== undefined)
+  const houseText = house ? house.name : allHouses && houses.length > 0 ? allHouses.label : t('Chưa có nhà')
+
+  return (
+    <ScopeFilterBar
+      fields={[
+        {
+          key: 'farm',
+          label: t('Trang trại đang xem'),
+          value: farm.name,
+          sheetTitle: t('Chọn trang trại'),
+          options: farms.map(item => ({ id: item._id, label: item.name })),
+          selectedId: farm._id,
+          onSelect: onSelectFarm,
+        },
+        {
+          key: 'house',
+          label: t('Nhà đang xem'),
+          value: houseText,
+          sheetTitle: t('Chọn nhà yến'),
+          options: [
+            ...(allHouses ? [{ id: ALL_HOUSES_ID, label: allHouses.label }] : []),
+            ...houses.map(item => ({ id: item._id, label: item.name })),
+          ],
+          selectedId: house?._id ?? (allHouses ? ALL_HOUSES_ID : undefined),
+          onSelect: houseId => {
+            if (houseId === ALL_HOUSES_ID) allHouses?.onSelect()
+            else onSelectHouse(houseId)
+          },
+          disabled: !canPickHouse,
+        },
+      ]}
+    />
+  )
+}

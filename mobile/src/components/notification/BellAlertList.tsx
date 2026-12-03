@@ -1,10 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CaretRightIcon, CheckCircleIcon, WarningCircleIcon } from 'phosphor-react-native'
 import { SeverityLabel } from '@/components/alert/SeverityLabel'
-import { VerdictAlertRow } from '@/components/alert/VerdictAlertRow'
 import { ActionPill } from '@/components/common/ActionPill'
 import { BellListRow } from '@/components/notification/BellListRow'
 import { Button } from '@/components/ui/button'
@@ -20,7 +19,6 @@ import { useRefetchInvalidatedAlertLists } from '@/hooks/alert/useRefetchInvalid
 import { useFarms } from '@/hooks/farm/useFarms'
 import { openAlertFromBell } from '@/hooks/notification/useOpenNotification'
 import { usePalette } from '@/hooks/theme/usePalette'
-import { useNow } from '@/hooks/time/useNow'
 import { useAuthStore } from '@/stores/authStore'
 import type { Alert } from '@/types'
 import { buildBellAlertRows, type BellAlertRow, type ServerAlertFilter } from '@/utils/alertList.utils'
@@ -32,12 +30,10 @@ import { t } from '@/utils/i18n.utils'
 // Cảnh báo đang hiệu lực của mọi farm: chưa xác nhận (ACTIVE) trước, đã xác nhận (ACKNOWLEDGED) sau — như tab Cảnh báo.
 // Số trên chip "Cảnh báo" của chuông vẫn chỉ đếm phần chưa xác nhận
 const BELL_ALERT_STATUSES: Alert['status'][] = ['ACTIVE', 'ACKNOWLEDGED']
-const ALL_FARMS_FILTER: ServerAlertFilter = { farmId: null, zoneId: null, type: null, verdict: null }
+const ALL_FARMS_FILTER: ServerAlertFilter = { farmId: null, houseId: null, zoneId: null, type: null, verdict: null }
 const SKELETON_ROW_COUNT = 4
 const SKELETON_ROW_HEIGHT = 88
 const ROW_GAP = Spacing.sm
-// Đồng hồ cho "4 giờ trước" trên hàng của chuyên gia
-const CLOCK_INTERVAL_MS = 30 * 1000
 
 // Mục "Cảnh báo" của chuông: cảnh báo chưa xác nhận ở trên, cảnh báo đã xác nhận (vẫn hiệu lực) dưới tiêu đề riêng — xác nhận
 // xong cảnh báo không mất khỏi chuông mà chuyển xuống nhóm dưới. Mỗi nhóm mới nhất trước, phân trang ở server. Bấm một dòng là
@@ -52,7 +48,6 @@ export function BellAlertList() {
   const insets = useSafeAreaInsets()
   const isFocused = useIsFocused()
   const { locate } = useAlertLocations()
-  const now = useNow(CLOCK_INTERVAL_MS)
   const user = useAuthStore(state => state.user)
   const hasAlertsTab = user ? getRoleTabs(user.role).some(tab => tab.name === 'alerts') : false
   const isExpert = canPerform(user, 'viewExpertQueue')
@@ -82,12 +77,6 @@ export function BellAlertList() {
   }, [isExpert, pages, verdictAlerts])
   // Hàm cố định cho mọi hàng để AlertRow (memo) không vẽ lại khi danh sách vẽ lại
   const openAlert = useCallback((alert: Alert) => openAlertFromBell(alert._id), [])
-  // Chuyên gia: nút "Bác bỏ" / "Xác nhận" vào chi tiết với sheet kết luận mở sẵn, như menu Cảnh báo
-  const openVerdict = useCallback(
-    (alert: Alert, result: 'CONFIRMED' | 'REJECTED') =>
-      router.push({ pathname: '/alert/[alertId]', params: { alertId: alert._id, verdict: result } }),
-    [],
-  )
   const list = isExpert
     ? {
         isLoading: farmsQuery.isLoading || verdictsQuery.isLoading,
@@ -132,7 +121,7 @@ export function BellAlertList() {
           return (
             <View style={[styles.header, item.group === 'acknowledged' && styles.laterHeader]}>
               <Text variant="body" weight="semiBold" accessibilityRole="header">
-                {isExpert ? t('Chờ kiểm chứng') : item.group === 'pending' ? t('Chưa xác nhận') : t('Đã xác nhận')}
+                {isExpert ? t('Chờ kết luận') : item.group === 'pending' ? t('Chưa xác nhận') : t('Đã xác nhận')}
               </Text>
               {item.group === 'pending' && hasAlertsTab && (
                 <Button
@@ -160,22 +149,6 @@ export function BellAlertList() {
         }
         const location = locate(item.alert)
         const alert = item.alert
-        // Chuyên gia: cùng hàng của menu Cảnh báo (user, 03/12/2026) — mức + loại, giờ; farm › nhà › tầng; 2 nút Bác bỏ / Xác nhận
-        if (isExpert) {
-          const placeText = [location.farmName, location.houseName, location.zoneName].filter(Boolean).join(' › ') || '_'
-          return (
-            <View style={styles.cardRow}>
-              <VerdictAlertRow
-                alert={alert}
-                placeText={placeText}
-                now={now}
-                showsVerdict={false}
-                onPress={openAlert}
-                onVerdict={openVerdict}
-              />
-            </View>
-          )
-        }
         const typeLabel = getAlertTypeLabel(alert.type)
         const locationText = location.farmName ? `${location.farmName} › ${location.text}` : location.text
         const actionLabel = isExpert ? t('Kết luận') : canAcknowledge && alert.status === 'ACTIVE' ? t('Xác nhận') : undefined
@@ -192,21 +165,21 @@ export function BellAlertList() {
             onPress={() => openAlert(alert)}
             trailing={
               actionLabel ? (
-                <ActionPill
-                  label={actionLabel}
-                  onPress={() => openAlert(alert)}
-                  accessibilityLabel={`${actionLabel}: ${typeLabel}`}
-                />
+                <ActionPill label={actionLabel} onPress={() => openAlert(alert)} accessibilityLabel={`${actionLabel}: ${typeLabel}`} />
               ) : undefined
             }
             accessibilityLabel={[getSeverityLabel(alert.severity), typeLabel, locationText].join(', ')}
           />
         )
       }}
-      // Cuộn gần cuối thì tự tải trang kế, không có nút "Xem thêm" (user, 02/12/2026); đang tải thì vòng quay ở cuối
       ListFooterComponent={
-        !isExpert && pagedList.isFetchingNextPage ? (
-          <ActivityIndicator style={styles.footerSpinner} color={palette.textSecondary} />
+        !isExpert && pagedList.hasNextPage ? (
+          <Button
+            label={t('Xem thêm')}
+            variant="link"
+            loading={pagedList.isFetchingNextPage}
+            onPress={() => pagedList.fetchNextPage()}
+          />
         ) : isExpert && verdictsQuery.data && verdictsQuery.data.total > verdictsQuery.data.alerts.length ? (
           <Text variant="small" color={palette.textSecondary} center>
             {t('Đang hiện {shown}/{total}, phần còn lại xem ở tab Cảnh báo', {
@@ -222,12 +195,7 @@ export function BellAlertList() {
       onEndReachedThreshold={0.5}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl
-          refreshing={isRefreshing}
-          onRefresh={handleRefresh}
-          tintColor={palette.textSecondary}
-          colors={[palette.text]}
-        />
+        <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={palette.textSecondary} colors={[palette.text]} />
       }
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
     />
@@ -235,21 +203,12 @@ export function BellAlertList() {
 }
 
 const styles = StyleSheet.create({
-  footerSpinner: { paddingVertical: Spacing.lg },
   content: { padding: Spacing.lg },
   list: { gap: ROW_GAP },
-  // Hàng của chuyên gia là thẻ riêng như menu Cảnh báo, cách nhau một khoảng
-  cardRow: { marginBottom: ROW_GAP },
   allClear: { alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.lg, padding: Spacing.xl },
   // Tiêu đề nhóm: cách nhóm trên rộng hơn khoảng giữa các dòng
   // Tiêu đề nhóm một hàng: chữ bên trái, nút "Xem tất cả" (nếu có) bên phải
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    paddingBottom: Spacing.sm,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, paddingBottom: Spacing.sm },
   // Tiêu đề nhóm dưới cách nhóm trên rộng hơn khoảng giữa các dòng
   laterHeader: { paddingTop: Spacing.lg },
   // Nút "Xem tất cả ›" giữ đủ rộng, không bị tiêu đề ép co

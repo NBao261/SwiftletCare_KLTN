@@ -12,6 +12,8 @@ import type {
   MyRatingState,
 } from '@/types'
 
+// Phạm vi của ngày lệch và độ khớp: một nhà hoặc mọi nhà của một farm
+export type HealthScope = { houseId: string } | { farmId: string }
 // Phạm vi các ngày: một nhà hoặc mọi nhà của một farm; ngày YYYY-MM-DD giờ Việt Nam, tối đa 31 ngày
 export interface HealthDaysParams {
   houseId?: string
@@ -20,11 +22,11 @@ export interface HealthDaysParams {
   to?: string
   myRatingState?: MyRatingState
 }
-
+// Một nhà hoặc mọi nhà của farm; không có kind = mọi loại; hasConclusion lọc theo kết luận của chuyên gia
 export interface HouseReportsParams {
-  houseId: string
+  houseId?: string
+  farmId?: string
   kind?: HouseHealthReportKind
-  // false: chỉ báo cáo chưa có kết luận; không gửi: mọi báo cáo
   hasConclusion?: boolean
   // 'YYYY-MM-DD' giờ VN: báo cáo có kỳ kết thúc từ from, kỳ bắt đầu tới to (api-spec GET /health-reports)
   from?: string
@@ -32,11 +34,11 @@ export interface HouseReportsParams {
   page: number
   limit: number
 }
-
 // API trạng thái ngày và báo cáo sức khỏe theo nhà (ANALYTICS-FR-012, EXPERT-FR-005/006/012)
 export const healthReportApi = {
   // Các ngày của nhà, mới nhất trước; có đủ trạng thái kể cả ngày người gọi chưa chấm (BR-31)
-  listDays: (params: HealthDaysParams) => apiClient.get<ApiResponse<HouseHealthDay[]>>(ENDPOINTS.HEALTH_DAYS, { params }),
+  listDays: (params: HealthDaysParams) =>
+    apiClient.get<ApiResponse<HouseHealthDay[]>>(ENDPOINTS.HEALTH_DAYS, { params }),
 
   getDay: (dayId: string) => apiClient.get<ApiResponse<HouseHealthDay>>(ENDPOINTS.HEALTH_DAY_DETAIL(dayId)),
 
@@ -52,10 +54,14 @@ export const healthReportApi = {
     apiClient.patch<ApiResponse<HouseHealthDay>>(ENDPOINTS.HEALTH_DAY_RATING_NOTE(dayId), { note }),
 
   // Báo cáo của một nhà, mới nhất trước — danh sách chỉ có phần tóm tắt
-  listHouseReports: ({ houseId, kind, hasConclusion, from, to, page, limit }: HouseReportsParams) =>
+  listHouseReports: ({ houseId, farmId, kind, hasConclusion, from, to, page, limit }: HouseReportsParams) =>
     apiClient.get<ApiResponse<HouseHealthReportSummary[]>>(ENDPOINTS.HEALTH_REPORTS, {
-      params: { houseId, kind, hasConclusion, from, to, page, limit },
+      params: { houseId, farmId: houseId ? undefined : farmId, kind, hasConclusion, from, to, page, limit },
     }),
+
+  // CSV chỉ số theo ngày của một nhà trong from…to, chữ theo ngôn ngữ đang chọn
+  getDaysCsv: (houseId: string, from: string, to: string, lang: 'vi' | 'en') =>
+    apiClient.get<string>(ENDPOINTS.HEALTH_DAYS_CSV, { params: { houseId, from, to, lang }, responseType: 'text' }),
 
   // Báo cáo chưa có kết luận của mọi nhà trong farm, mới nhất trước (việc chờ chuyên gia; meta.total = số báo cáo chờ kết luận)
   listFarmPendingReports: (farmId: string, page: number, limit: number) =>
@@ -63,7 +69,8 @@ export const healthReportApi = {
       params: { farmId, hasConclusion: false, page, limit },
     }),
 
-  getHouseReport: (reportId: string) => apiClient.get<ApiResponse<HouseHealthReport>>(ENDPOINTS.HEALTH_REPORT_DETAIL(reportId)),
+  getHouseReport: (reportId: string) =>
+    apiClient.get<ApiResponse<HouseHealthReport>>(ENDPOINTS.HEALTH_REPORT_DETAIL(reportId)),
 
   // Báo cáo theo yêu cầu của 1 nhà, tối đa 31 ngày; cùng khoảng thì backend tính lại bản cũ
   createCustomReport: (houseId: string, from: string, to: string) =>
@@ -77,15 +84,11 @@ export const healthReportApi = {
   listDisagreements: (houseId: string, from: string, to: string) =>
     apiClient.get<ApiResponse<HealthDisagreementsResponse>>(ENDPOINTS.HEALTH_DISAGREEMENTS, { params: { houseId, from, to } }),
 
-  // CSV chỉ số theo ngày của một nhà trong from…to, chữ theo ngôn ngữ đang chọn
-  getDaysCsv: (houseId: string, from: string, to: string, lang: 'vi' | 'en') =>
-    apiClient.get<string>(ENDPOINTS.HEALTH_DAYS_CSV, { params: { houseId, from, to, lang }, responseType: 'text' }),
-
-  // Độ khớp của hệ thống với người chấm ở một nhà trong khoảng from…to (YYYY-MM-DD giờ VN)
-  getEvaluation: (houseId: string, from: string, to: string) =>
-    apiClient.get<ApiResponse<HealthEvaluation>>(ENDPOINTS.HEALTH_EVALUATION, { params: { houseId, from, to } }),
-
   // Ngày lệch của mọi nhà trong farm
   listFarmDisagreements: (farmId: string, from: string, to: string) =>
     apiClient.get<ApiResponse<HealthDisagreementsResponse>>(ENDPOINTS.HEALTH_DISAGREEMENTS, { params: { farmId, from, to } }),
+
+  // Độ khớp giữa hệ thống và người chấm của một nhà hoặc cả farm (ANALYTICS-FR-014)
+  getEvaluation: (scope: HealthScope, from: string, to: string) =>
+    apiClient.get<ApiResponse<HealthEvaluation>>(ENDPOINTS.HEALTH_EVALUATION, { params: { ...scope, from, to } }),
 }

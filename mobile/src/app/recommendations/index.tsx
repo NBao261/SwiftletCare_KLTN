@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { CaretRightIcon } from 'phosphor-react-native'
+import { useQueryClient } from '@tanstack/react-query'
+import { ExpertRecommendationsScreen } from '@/components/recommendation/ExpertRecommendationsScreen'
+import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
+import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { RecommendationRow } from '@/components/recommendation/RecommendationRow'
 import { RecommendationSheet } from '@/components/recommendation/RecommendationSheet'
@@ -16,95 +17,96 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
-import { Radius, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
+import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
-import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { useAcceptRecommendation } from '@/hooks/recommendation/useAcceptRecommendation'
+import { useRecommendationCount } from '@/hooks/recommendation/useRecommendationCount'
 import { useRecommendations } from '@/hooks/recommendation/useRecommendations'
 import { useRejectRecommendation } from '@/hooks/recommendation/useRejectRecommendation'
 import { usePalette } from '@/hooks/theme/usePalette'
-import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
-import type { Recommendation, RecommendationStatus } from '@/types'
+import type { Recommendation } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
+import { getRecommendationStatusLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
-import { describeRecommendationAction, getRecommendationAction } from '@/utils/recommendation.utils'
+import {
+  RECOMMENDATION_STATUS_FILTERS,
+  describeRecommendationAction,
+  getRecommendationAction,
+  getRecommendationStatusQuery,
+  type RecommendationStatusFilter,
+} from '@/utils/recommendation.utils'
 import { t } from '@/utils/i18n.utils'
 
-// Bộ lọc: mỗi chip một trạng thái, vì GET /recommendations nhận một status và danh sách phân trang ở server
-type RecommendationFilter = 'open' | 'accepted' | 'measured' | 'rejected' | 'expired'
-const FILTER_STATUSES: Record<RecommendationFilter, RecommendationStatus> = {
-  open: 'OPEN',
-  accepted: 'ACCEPTED',
-  measured: 'MEASURED',
-  rejected: 'REJECTED',
-  expired: 'EXPIRED',
-}
 const SKELETON_ROWS = 3
-const ROW_SKELETON_HEIGHT = 72
+const ROW_SKELETON_HEIGHT = 120
 
 // Câu lỗi khi quyết định: 409 là khuyến nghị vừa hết hạn hoặc đã được quyết định (danh sách đã tải lại)
 function getDecisionErrorMessage(error: unknown): string {
   return getSettingsErrorMessage(error, {
-    409: t('Khuyến nghị không còn chờ quyết định (đã quyết định hoặc đã hết hạn)'),
+    409: t('Khuyến nghị này đã được quyết định hoặc đã hết hạn. Danh sách vừa được tải lại.'),
     400: t('Nhà chưa có khu vực, hoặc giá trị mới không hợp với ngưỡng hiện tại của một khu vực'),
   })
 }
 
-/** Khuyến nghị của các nhà (MF-08, EXPERT-FR-017…019): luật của chuyên gia thoả trên dữ liệu của nhà thì mở một khuyến nghị; chủ
- * trại chấp nhận (mở phiếu công việc hoặc đổi tham số mọi khu vực của nhà) hoặc từ chối kèm lý do; chuyên gia chỉ xem.
- * Khuyến nghị đang mở hết hạn sau 7 ngày. Xem theo một farm (thuộc từ 2 farm thì đổi ở tiêu đề), tải thêm theo trang. Màn riêng ở
- * stack gốc, mở từ khối "Khuyến nghị" ở Trang chủ */
-export default function RecommendationsScreen() {
+/** Khuyến nghị (MF-08, EXPERT-FR-017…019), như trang Khuyến nghị của web: hàng lọc Trang trại ▾ · Nhà ▾ (có Tất cả nhà), tab Chờ quyết
+ * định (kèm số, với chủ trại) · Đã chấp nhận · Đã đo hiệu quả · Đã từ chối · Hết hạn · Tất cả. Chủ trại chấp nhận (mở phiếu công việc
+ * hoặc đổi tham số mọi Zone của nhà) hoặc từ chối kèm lý do; chuyên gia chỉ xem. Khuyến nghị đang mở hết hạn sau 7 ngày. Màn riêng ở
+ * stack gốc, mở từ khối "Khuyến nghị" ở Trang chủ (farmId: farm đầu tiên còn khuyến nghị mở) */
+function RecommendationsOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
+  const queryClient = useQueryClient()
   const goBack = useGoBackOrHome()
   const toast = useToastMessage()
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewRecommendations')
   const canDecide = canPerform(user, 'decideRecommendation')
-  const [filter, setFilter] = useState<RecommendationFilter>('open')
+  const params = useLocalSearchParams<{ farmId?: string }>()
+  // Farm đang xem: chọn trên màn → farm truyền từ khối ở Trang chủ → farm đang xem ở tab Trang trại → farm đầu tiên
+  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId)
+  const { rememberFarm } = useRememberFarmChoice()
+  const farmQuery = useCurrentFarm(pickedFarmId)
+  const farm = farmQuery.farm
+  const houses = useOrderedHouses(farm?._id ?? '').houses
+  // Nhà đang lọc; null là tất cả nhà của trang trại (như web)
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const house = houses.find(item => item._id === pickedHouseId) ?? null
+  // Mặc định chỉ hiện khuyến nghị chờ quyết định, như web
+  const [statusFilter, setStatusFilter] = useState<RecommendationStatusFilter>('OPEN')
   const [selected, setSelected] = useState<Recommendation | null>(null)
   // Sheet nhập lý do từ chối: key mới mỗi lần mở để ô nhập trống
   const [rejectTarget, setRejectTarget] = useState<{ recommendation: Recommendation; key: number } | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
-  const { houseById } = useZoneDirectory()
-  // Farm đang xem: chọn trên màn → farm truyền từ khối ở Trang chủ → farm đang xem ở tab Trang trại → farm đầu tiên
-  const params = useLocalSearchParams<{ farmId?: string }>()
-  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId)
-  const { rememberFarm } = useRememberFarmChoice()
-  const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
-  const farmQuery = useCurrentFarm(pickedFarmId)
-  const farm = farmQuery.farm
-  const recommendationsQuery = useRecommendations(farm?._id ?? '', FILTER_STATUSES[filter], canView)
-  // Hiện đủ danh sách, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp
-  useLoadAllPages(recommendationsQuery, canView)
+  const scope = house ? { houseId: house._id } : { farmId: farm?._id }
+  const recommendationsQuery = useRecommendations(scope, getRecommendationStatusQuery(statusFilter), canView)
+  // Số khuyến nghị chờ quyết định ghi trên tab đầu, theo đúng phạm vi đang lọc (chủ trại quyết định)
+  const openCount = useRecommendationCount(scope, 'OPEN', canView && canDecide)
   const acceptRecommendation = useAcceptRecommendation()
   const rejectRecommendation = useRejectRecommendation()
   const recommendations = recommendationsQuery.data?.pages.flatMap(page => page.data) ?? []
+  const houseNameById = new Map(houses.map(item => [item._id, item.name]))
 
   if (!canView) return <Redirect href="/(tabs)/home" />
 
-  const houseNameOf = (recommendation: Recommendation) => houseById.get(recommendation.house_id)?.name ?? '_'
-
-  // Chưa có farm thì query khuyến nghị đang tắt (refetch() bỏ qua enabled, gọi farmId rỗng sẽ nhận 422), nên thử lại danh sách farm
-  const retry = () => (farm ? recommendationsQuery.refetch() : farmQuery.refetch())
+  const houseNameOf = (recommendation: Recommendation) => houseNameById.get(recommendation.house_id) ?? '_'
 
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      await retry()
+      await refetchVisibleQueries(queryClient)
     } finally {
       setRefreshing(false)
     }
   }
 
-  // Chấp nhận: hỏi lại, nói rõ việc sẽ xảy ra
+  // Chấp nhận: hỏi lại, nói rõ việc hệ thống sẽ làm
   const accept = () => {
     if (!selected) return
     const target = selected
@@ -150,7 +152,7 @@ export default function RecommendationsScreen() {
   }
 
   const renderList = () => {
-    if (recommendationsQuery.isLoading || farmQuery.isLoading) {
+    if (recommendationsQuery.isLoading) {
       return Array.from({ length: SKELETON_ROWS }, (_, index) => (
         <Skeleton
           key={index}
@@ -162,14 +164,26 @@ export default function RecommendationsScreen() {
         />
       ))
     }
-    if (recommendationsQuery.isError || farmQuery.isError) {
-      return <EmptyState message={t('Không tải được khuyến nghị')} actionLabel={t('Thử lại')} onAction={retry} />
+    if (recommendationsQuery.isError) {
+      return (
+        <EmptyState
+          message={t('Không tải được khuyến nghị')}
+          actionLabel={t('Thử lại')}
+          onAction={() => recommendationsQuery.refetch()}
+        />
+      )
     }
     if (recommendations.length === 0) {
+      const isAll = statusFilter === 'all'
       return (
-        <Text variant="small" color={palette.textSecondary}>
-          {filter === 'open' ? t('Không có khuyến nghị nào chờ quyết định') : t('Chưa có khuyến nghị nào')}
-        </Text>
+        <View style={styles.empty}>
+          <Text variant="body" weight="semiBold">
+            {isAll ? t('Chưa có khuyến nghị') : t('Không có khuyến nghị khớp bộ lọc')}
+          </Text>
+          <Text variant="small" color={palette.textSecondary}>
+            {isAll ? t('Khuyến nghị xuất hiện khi một nhà yến gặp tình huống của luật chuyên gia.') : t('Thử chọn trạng thái khác.')}
+          </Text>
+        </View>
       )
     }
     return recommendations.map((recommendation, index) => (
@@ -178,6 +192,7 @@ export default function RecommendationsScreen() {
         recommendation={recommendation}
         houseName={houseNameOf(recommendation)}
         hasDivider={index < recommendations.length - 1}
+        canDecide={canDecide}
         onPress={() => {
           acceptRecommendation.reset()
           setSelected(recommendation)
@@ -186,22 +201,63 @@ export default function RecommendationsScreen() {
     ))
   }
 
+  const renderBody = () => {
+    if (farmQuery.isLoading) return <Skeleton width="100%" height={ROW_SKELETON_HEIGHT * 2} radius={Radius.lg} />
+    if (farmQuery.isError) {
+      return <EmptyState message={t('Không tải được')} actionLabel={t('Thử lại')} onAction={() => farmQuery.refetch()} />
+    }
+    if (!farm) return <EmptyState message={t('Bạn chưa có trang trại nào')} />
+    const awaiting = openCount.data ?? 0
+    return (
+      <>
+        <FarmHouseFilterBar
+          farms={farmQuery.farms}
+          farm={farm}
+          onSelectFarm={farmId => {
+            setPickedHouseId(null)
+            setPickedFarmId(farmId)
+            rememberFarm(farmId)
+          }}
+          houses={houses}
+          house={house}
+          onSelectHouse={setPickedHouseId}
+          allHouses={{ label: t('Tất cả nhà'), onSelect: () => setPickedHouseId(null) }}
+        />
+        <Card>
+          <ChoiceChips
+            placement="card"
+            options={RECOMMENDATION_STATUS_FILTERS.map(id => {
+              const label = id === 'all' ? t('Tất cả') : getRecommendationStatusLabel(id)
+              return { id, label: id === 'OPEN' && awaiting > 0 ? `${label} (${awaiting})` : label }
+            })}
+            selectedId={statusFilter}
+            onSelect={setStatusFilter}
+            accessibilityLabel={t('Lọc trạng thái')}
+          />
+          <View style={[styles.list, { borderTopColor: palette.divider }]}>{renderList()}</View>
+        </Card>
+        {recommendationsQuery.hasNextPage && (
+          <Button
+            variant="link"
+            label={t('Xem thêm')}
+            onPress={() => recommendationsQuery.fetchNextPage()}
+            loading={recommendationsQuery.isFetchingNextPage}
+            style={styles.more}
+          />
+        )}
+        <Text variant="small" color={palette.textSecondary}>
+          {t(
+            'Mỗi ngày sau khi đánh giá, hệ thống xem các luật của chuyên gia; nhà nào gặp tình huống của luật thì có khuyến nghị. Chấp nhận thì hệ thống mở phiếu công việc hoặc đổi tham số mọi Zone của nhà, và đo hiệu quả sau 7 ngày.',
+          )}
+        </Text>
+      </>
+    )
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
-        {/* Thuộc từ 2 farm thì tiêu đề kèm tên farm và bấm để đổi farm */}
-        {/* Tên màn ở trên, tên farm ở dưới; thuộc từ 2 farm thì chạm để đổi farm */}
-        <AppHeader
-          onBack={goBack}
-          leading={
-            <HeaderPicker
-              title={t('Khuyến nghị')}
-              subtitle={farm?.name}
-              onPress={farmQuery.hasMultipleFarms ? () => setFarmSheetOpen(true) : undefined}
-              accessibilityLabel={farm ? t('{title}, {farm}', { title: t('Khuyến nghị'), farm: farm.name }) : t('Khuyến nghị')}
-            />
-          }
-        />
+        <AppHeader title={t('Khuyến nghị')} onBack={goBack} />
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
@@ -214,33 +270,7 @@ export default function RecommendationsScreen() {
             />
           }
         >
-          <ChoiceChips
-            isFullBleed
-            options={[
-              { id: 'open', label: t('Chờ quyết định') },
-              { id: 'accepted', label: t('Đã chấp nhận') },
-              { id: 'measured', label: t('Đã đo hiệu quả') },
-              { id: 'rejected', label: t('Đã từ chối') },
-              { id: 'expired', label: t('Hết hạn') },
-            ]}
-            selectedId={filter}
-            onSelect={setFilter}
-            accessibilityLabel={t('Lọc khuyến nghị')}
-          />
-          <Card>{renderList()}</Card>
-          {canPerform(user, 'viewRecommendationRules') && farm && (
-            <Button
-              label={t('Luật khuyến nghị')}
-              variant="secondary"
-              trailingIcon={CaretRightIcon}
-              onPress={() => router.push({ pathname: '/recommendation-rules', params: { farmId: farm._id } })}
-            />
-          )}
-          <Text variant="small" color={palette.textSecondary}>
-            {t(
-              'Khuyến nghị mở khi luật của chuyên gia thoả trên dữ liệu của nhà. Chấp nhận thì hệ thống mở phiếu công việc hoặc đổi tham số mọi khu vực của nhà, và đo hiệu quả sau 7 ngày. Khuyến nghị chờ quá 7 ngày thì hết hạn.',
-            )}
-          </Text>
+          {renderBody()}
         </ScrollView>
       </View>
       <RecommendationSheet
@@ -257,25 +287,13 @@ export default function RecommendationsScreen() {
         }}
         onClose={() => setSelected(null)}
       />
-      <OptionSheet
-        visible={isFarmSheetOpen}
-        title={t('Chọn trang trại')}
-        options={farmQuery.farms.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={farm?._id}
-        onSelect={farmId => {
-          setFarmSheetOpen(false)
-          setPickedFarmId(farmId)
-          rememberFarm(farmId)
-        }}
-        onClose={() => setFarmSheetOpen(false)}
-      />
       {rejectTarget && (
         <ReasonSheet
           key={rejectTarget.key}
           visible
           title={t('Từ chối khuyến nghị')}
           description={t('Ghi lý do để chuyên gia xem lại luật.')}
-          placeholder={t('Lý do từ chối')}
+          placeholder={t('Vì sao không làm theo khuyến nghị này…')}
           submitLabel={t('Từ chối')}
           isSubmitting={rejectRecommendation.isPending}
           error={rejectRecommendation.error ? getDecisionErrorMessage(rejectRecommendation.error) : null}
@@ -291,4 +309,13 @@ export default function RecommendationsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
+  list: { borderTopWidth: BorderWidth.hairline },
+  empty: { gap: Spacing.xs, paddingVertical: Spacing.lg },
+  more: { alignSelf: 'center' },
 })
+
+/** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertRecommendationsScreen); chủ trại và kỹ thuật viên mở màn trên */
+export default function RecommendationsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertRecommendationsScreen /> : <RecommendationsOperationsScreen />
+}

@@ -126,6 +126,7 @@ export const ENDPOINTS = {
   // Bảo trì phòng ngừa (OPS-FR-005…008, G-22): kế hoạch, kế hoạch đến hạn hoặc quá hạn
   MAINTENANCE_PLANS: '/maintenance/plans',
   MAINTENANCE_DUE: '/maintenance/due',
+  MAINTENANCE_PLAN: (planId: string) => `/maintenance/plans/${planId}`,
   MAINTENANCE_PLAN_COMMENTS: (planId: string) => `/maintenance/plans/${planId}/comments`,
 
   // Hoạt động chuyên gia (EXPERT-FR-009/010/011)

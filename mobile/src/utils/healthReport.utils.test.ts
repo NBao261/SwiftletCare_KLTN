@@ -1,11 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
-import {
-  canEditConclusion,
-  countDaysInclusive,
-  formatReportPeriod,
-  getReportPeriodOf,
-  validateCustomReportRange,
-} from '@/utils/healthReport.utils'
+import type { HealthReportZoneSection } from '@/types'
+import { canEditConclusion, countDaysInclusive, countIncompleteReportDays, formatReportDayReturnRate, formatReportGeneratedAt, formatReportPeriod, getZoneReportFacts, validateCustomReportRange, getReportPeriodOf } from '@/utils/healthReport.utils'
 
 describe('formatReportPeriod', () => {
   it('tên kỳ theo loại báo cáo', () => {
@@ -17,7 +12,6 @@ describe('formatReportPeriod', () => {
     expect(formatReportPeriod({ kind: 'CUSTOM', period_start: '2026-11-01', period_end: '2026-11-10' })).toBe('01/11 – 10/11')
   })
 })
-
 describe('validateCustomReportRange', () => {
   const today = '2026-11-11'
 
@@ -33,7 +27,6 @@ describe('validateCustomReportRange', () => {
     expect(validateCustomReportRange('2026-11-05', '2026-11-12', today)).toBe('Ngày cuối không được sau hôm nay')
   })
 })
-
 describe('canEditConclusion', () => {
   const conclusion = { text: 'Ổn định', by: { _id: 'expert-a', full_name: 'Chuyên gia A' }, at: '2026-11-10T08:00:00Z' }
 
@@ -48,7 +41,58 @@ describe('canEditConclusion', () => {
     expect(canEditConclusion(conclusion, null)).toBe(false)
   })
 })
+describe('chi tiết báo cáo, cùng web', () => {
+  const metrics = {
+    avg_return_rate: 80,
+    weather: null,
+    return_rate_trend: [
+      { date: '2026-11-01', return_rate: 86.5, complete: true },
+      { date: '2026-11-02', return_rate: 40, complete: false },
+      { date: '2026-11-03', return_rate: null, complete: false },
+    ],
+  }
 
+  it('đếm ngày thiếu phiên và ghi tỷ lệ chim về từng ngày', () => {
+    expect(countIncompleteReportDays({ house_metrics: metrics })).toBe(2)
+    expect(formatReportDayReturnRate({ house_metrics: metrics }, '2026-11-01')).toBe('86,5%')
+    expect(formatReportDayReturnRate({ house_metrics: metrics }, '2026-11-02')).toBe('40,0% (thiếu phiên)')
+    expect(formatReportDayReturnRate({ house_metrics: metrics }, '2026-11-03')).toBe('_')
+  })
+
+  it('tạo trong ngày cuối kỳ thì chỉ ghi giờ, không thì ghi cả ngày', () => {
+    expect(formatReportGeneratedAt({ generated_at: '2026-11-02T12:25:00.000Z', period_end: '2026-11-02' })).toBe('19:25')
+    expect(formatReportGeneratedAt({ generated_at: '2026-11-03T00:00:00.000Z', period_end: '2026-11-02' })).toContain('03/11/2026')
+  })
+
+  it('số liệu Zone đúng thứ tự web, bỏ loại đếm 0, mỗi loại một dòng', () => {
+    const section: HealthReportZoneSection = {
+      zone_id: 'zone-1',
+      zone_name: 'Tầng 1',
+      sample_count: 288,
+      temp_in_range_pct: 92.5,
+      humidity_in_range_pct: null,
+      auto_mode_pct: 100,
+      misting_switches: 12,
+      ventilation_switches: 3,
+      alerts_by_type: { THRESHOLD_BREACH: 2, NODE_OFFLINE: 0 },
+      inferred_alerts: { confirmed: 1, dismissed: 0, pending: 2 },
+      device_faults: {},
+      nh3_avg: 4.2,
+      nh3_max: null,
+      co2_avg: null,
+      co2_max: null,
+    }
+    const facts = getZoneReportFacts(section)
+    expect(facts.map(fact => fact.label)[0]).toBe('Nhiệt độ trong ngưỡng')
+    expect(facts[1].value).toBe('_')
+    expect(facts[3].value).toBe('12 / 3')
+    expect(facts[4].value).toBe('4,2 / _ ppm')
+    expect(facts[5].value).toBe('_')
+    expect(facts[6].value.split('\n')).toHaveLength(1)
+    expect(facts[7].value).toBe('1 xác nhận\n2 chờ chuyên gia')
+    expect(facts[8].value).toBe('_')
+  })
+})
 describe('getReportPeriodOf', () => {
   it('ngày, tuần thứ Hai – Chủ nhật, tháng', () => {
     expect(getReportPeriodOf('DAILY', '2026-12-02')).toEqual({ start: '2026-12-02', end: '2026-12-02' })

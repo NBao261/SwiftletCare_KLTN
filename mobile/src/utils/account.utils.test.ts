@@ -106,7 +106,7 @@ describe('describeActivityChanges', () => {
         action: 'FUZZY_TUNING_UPDATED',
         metadata: { source: 'SUGGESTION_APPROVED', before: { fuzzy_input_filter: true }, after: { fuzzy_input_filter: false } },
       }),
-    ).toEqual(['Áp gợi ý hệ số của hệ thống', 'Lọc nhiễu đầu vào: Bật → Tắt'])
+    ).toEqual(['Áp gợi ý hệ số của hệ thống', 'Lọc nhiễu số đo: Bật → Tắt'])
   })
 
   it('tham số phát hiện, mức giảm tỷ lệ về tổ dùng đúng tên trên màn cài đặt; khoá lạ không hiện mã thô', () => {
@@ -137,7 +137,7 @@ describe('describeActivityChanges', () => {
 describe('humanizeChangeText', () => {
   it('đổi mã trường trong nội dung thông báo sang tên chỉ số kèm đơn vị, giữ phần chữ khác và khoá lạ', () => {
     expect(humanizeChangeText('Khu vực "Tầng 2" — 11/11/2026 14:30. humidity_min 75 → 80, fuzzy_input_filter true → false')).toBe(
-      'Khu vực "Tầng 2" — 11/11/2026 14:30. Độ ẩm thấp nhất: 75% → 80%, Lọc nhiễu đầu vào: Bật → Tắt',
+      'Khu vực "Tầng 2" — 11/11/2026 14:30. Độ ẩm thấp nhất: 75% → 80%, Lọc nhiễu số đo: Bật → Tắt',
     )
     expect(humanizeChangeText('temp_max null → 33.5')).toBe('Nhiệt độ cao nhất: 33,5°C')
     expect(humanizeChangeText('la_ma 1 → 2')).toBe('la_ma 1 → 2')

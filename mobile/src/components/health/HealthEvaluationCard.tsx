@@ -22,7 +22,7 @@ interface HealthEvaluationCardProps {
 // chấm, % khớp kèm khoảng tin cậy 95 %, Kappa và Gwet's AC1, tỷ lệ báo động giả gộp và theo từng nguồn. Số thiếu ghi "_"
 export function HealthEvaluationCard({ houseId, from, to }: HealthEvaluationCardProps) {
   const palette = usePalette()
-  const evaluationQuery = useHealthEvaluation(houseId, from, to, true)
+  const evaluationQuery = useHealthEvaluation({ houseId }, from, to)
 
   if (evaluationQuery.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} radius={Radius.lg} />
   if (evaluationQuery.isError || !evaluationQuery.data) {

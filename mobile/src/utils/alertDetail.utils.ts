@@ -1,4 +1,4 @@
-import type { Alert, AlertType, RelayName } from '@/types'
+import type { Alert, AlertType, EvidenceTelemetrySample, RelayName, Thresholds } from '@/types'
 import { readThresholdBreaches } from '@/utils/alert.utils'
 import { getMetricLabel, getMetricUnit, getRelayLabel } from '@/utils/label.utils'
 import { formatDecimal } from '@/utils/number.utils'
@@ -15,7 +15,6 @@ const BACKEND_METRICS: Record<string, SensorMetric> = {
   co2_ppm: 'co2',
   sound_db: 'sound',
 }
-
 // Điều kiện tự đóng theo đúng code backend (alert.service, device.service, forecast, sensorAnomaly, birdCount)
 const AUTO_CLOSE_TEXTS: Partial<Record<AlertType, string>> = {
   THRESHOLD_BREACH: 'Tự đóng khi số đo trở lại trong ngưỡng 5 phút',
@@ -28,54 +27,25 @@ const AUTO_CLOSE_TEXTS: Partial<Record<AlertType, string>> = {
   LOW_RETURN_RATE: 'Tự đóng khi tỉ lệ về tổ trở lại trong giới hạn',
   MAINTENANCE_DUE: 'Đóng khi chủ trại xác nhận đã bảo trì (bộ đếm giờ chạy về 0)',
 }
-
 const ANOMALY_KIND_LABELS: Record<string, string> = {
   STUCK: 'Số đứng yên',
   SPIKE: 'Số nhảy vọt',
   DRIFT: 'Lệch giữa các thiết bị',
 }
-
 // Câu tự đóng của một loại; backend không tự đóng thì nói đóng khi sự cố được xử lý
 export function getAutoCloseText(type: AlertType): string {
   return t(AUTO_CLOSE_TEXTS[type] ?? 'Đóng khi sự cố được xử lý')
 }
-
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
 }
-
 function asNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
-
 // Số kèm đơn vị của một chỉ số, số lẻ gọn
 function formatMetricValue(metric: SensorMetric, value: number): string {
   return `${formatDecimal(value, Number.isInteger(value) ? 0 : 1)}${getMetricUnit(metric)}`
 }
-
-// Chỉ số cảm biến mà cảnh báo nói tới, để khối bằng chứng chỉ vẽ biểu đồ của chỉ số đó thay vì đủ mọi cảm biến (như web): tiếng ồn
-// là âm thanh, vượt ngưỡng là các chỉ số vượt, dự báo vượt ngưỡng là chỉ số được dự báo, dữ liệu bất thường là các chỉ số có phát
-// hiện. Không đọc được chỉ số nào từ metadata thì null (khối bằng chứng vẽ đủ như cũ)
-export function getAlertMetrics(alert: Alert): SensorMetric[] | null {
-  const metadata = alert.metadata
-  let metrics: SensorMetric[] = []
-  if (alert.type === 'NOISE_ANOMALY') metrics = ['sound']
-  if (alert.type === 'THRESHOLD_BREACH') metrics = readThresholdBreaches(metadata).map(breach => breach.metric)
-  if (alert.type === 'FORECAST_BREACH') {
-    const metric = BACKEND_METRICS[String(asRecord(metadata?.predicted)?.metric)]
-    if (metric) metrics = [metric]
-  }
-  if (alert.type === 'SENSOR_ANOMALY') {
-    const findings = Array.isArray(metadata?.findings) ? metadata.findings : []
-    for (const finding of findings) {
-      const metric = BACKEND_METRICS[String(asRecord(finding)?.metric)]
-      if (metric) metrics.push(metric)
-    }
-  }
-  const unique = [...new Set(metrics)]
-  return unique.length > 0 ? unique : null
-}
-
 // Nội dung riêng theo loại trong chi tiết (đặc tả §4) — chỉ từ metadata backend thật sự gửi; không có thì mảng rỗng
 export function describeAlertDetail(alert: Alert): string[] {
   const metadata = alert.metadata
@@ -147,7 +117,8 @@ export function describeAlertDetail(alert: Alert): string[] {
           hours: formatDecimal(hours, 1),
           limitHours: asNumber(record.limit_hours) === null ? '_' : formatDecimal(record.limit_hours as number),
           switches: formatDecimal(switches),
-          limitSwitches: asNumber(record.limit_switches) === null ? '_' : formatDecimal(record.limit_switches as number),
+          limitSwitches:
+            asNumber(record.limit_switches) === null ? '_' : formatDecimal(record.limit_switches as number),
         }),
       )
     }
@@ -168,19 +139,158 @@ export function describeAlertDetail(alert: Alert): string[] {
       )
     }
     if (drop !== null && limit !== null) {
-      lines.push(t('Giảm {drop}%, giới hạn cho phép {limit}%', { drop: formatDecimal(drop, 1), limit: formatDecimal(limit, 1) }))
+      lines.push(
+        t('Giảm {drop}%, giới hạn cho phép {limit}%', { drop: formatDecimal(drop, 1), limit: formatDecimal(limit, 1) }),
+      )
     }
   }
 
   return lines
 }
-
 // Cảnh báo môi trường: chủ trại có thể mở điều khiển tay của khu vực (ENV-FR-016)
 export function isEnvironmentAlert(alert: Pick<Alert, 'type' | 'zone_id'>): boolean {
   return Boolean(alert.zone_id) && ['THRESHOLD_BREACH', 'FORECAST_BREACH', 'MISTING_INEFFECTIVE'].includes(alert.type)
 }
-
+// Một mục trong lịch sử xử lý của cảnh báo
+export interface AlertTimelineEntry {
+  key: string
+  at: string
+  actor: string
+  action: string
+  note?: string
+}
 // Người kết luận: tên backend populate; thiếu tên thì gọi theo vai trò (farm chưa có chuyên gia thì chủ trại kết luận, BR-22)
 export function getVerdictActorName(verdict: NonNullable<Alert['expert_verdict']>): string {
   return verdict.by?.full_name ?? (verdict.role === 'FARM_OWNER' ? t('Chủ trại') : t('Chuyên gia'))
+}
+// Lịch sử xử lý của một cảnh báo theo thời gian, cũ trước: hệ thống tạo → nhắc lại → kết luận → chủ trại xác nhận → đóng.
+// Chỉ dựng từ trường cảnh báo backend trả; expert_verdict chỉ giữ lần kết luận mới nhất. resolveMemberName: tên người xác
+// nhận theo id (thành viên farm), không có thì "Chủ trại"
+export function buildAlertTimeline(
+  alert: Alert,
+  resolveMemberName: (userId: string | undefined) => string | null,
+): AlertTimelineEntry[] {
+  const system = t('Hệ thống')
+  const verdict = alert.expert_verdict
+  const entries: AlertTimelineEntry[] = [{ key: 'created', at: alert.created_at, actor: system, action: t('Tạo cảnh báo') }]
+
+  if (alert.renotified_at) {
+    entries.push({ key: 'renotified', at: alert.renotified_at, actor: system, action: t('Nhắc lại vì chưa ai xác nhận') })
+  }
+  if (verdict) {
+    entries.push({
+      key: 'verdict',
+      at: verdict.at,
+      actor: getVerdictActorName(verdict),
+      action: verdict.result === 'CONFIRMED' ? t('Kết luận: cảnh báo đúng') : t('Kết luận: bác bỏ cảnh báo'),
+      ...(verdict.note ? { note: verdict.note } : {}),
+    })
+    if (alert.status === 'DISMISSED' && verdict.result === 'REJECTED') {
+      entries.push({ key: 'dismissed', at: verdict.at, actor: getVerdictActorName(verdict), action: t('Đóng vì bị bác bỏ') })
+    }
+  }
+  // acknowledgement_note là ghi chú của chủ trại khi xác nhận, hoặc lý do hệ thống ghi khi tự đóng
+  if (alert.acknowledged_at) {
+    entries.push({
+      key: 'acknowledged',
+      at: alert.acknowledged_at,
+      actor: resolveMemberName(alert.acknowledged_by) ?? t('Chủ trại'),
+      action: t('Xác nhận đã biết'),
+      ...(alert.acknowledgement_note ? { note: alert.acknowledgement_note } : {}),
+    })
+  }
+  if (alert.status === 'RESOLVED' && alert.resolved_at) {
+    entries.push({
+      key: 'resolved',
+      at: alert.resolved_at,
+      actor: system,
+      action: t('Đóng cảnh báo'),
+      ...(!alert.acknowledged_at && alert.acknowledgement_note ? { note: alert.acknowledgement_note } : {}),
+    })
+  }
+
+  // sort ổn định: hai mục cùng thời điểm giữ thứ tự thêm (kết luận trước "đóng vì bị bác bỏ", xác nhận trước "đóng")
+  return entries.sort((first, second) => Date.parse(first.at) - Date.parse(second.at))
+}
+// Chỉ số có trong mẫu bằng chứng (api-spec AlertEvidence.telemetry — không có ánh sáng), theo thứ tự hiện
+export type EvidenceMetric = Exclude<SensorMetric, 'light'>
+export const EVIDENCE_METRICS: readonly EvidenceMetric[] = ['temperature', 'humidity', 'nh3', 'co2', 'sound']
+// Trường của mẫu bằng chứng ứng với từng chỉ số; thiếu thì null (không vẽ về 0)
+export function readEvidenceMetric(sample: EvidenceTelemetrySample, metric: EvidenceMetric): number | null {
+  const values: Record<EvidenceMetric, number | null | undefined> = {
+    temperature: sample.temperature,
+    humidity: sample.humidity,
+    nh3: sample.nh3_ppm,
+    co2: sample.co2_ppm,
+    sound: sample.sound_db,
+  }
+  const value = values[metric]
+  return typeof value === 'number' ? value : null
+}
+// Chỉ số chính cảnh báo nhắc tới: vượt ngưỡng (số đo vượt), dự báo vượt ngưỡng, cảm biến bất thường (chỉ số lệch), tiếng ồn lạ
+function getAlertNamedMetrics(alert: Pick<Alert, 'type' | 'metadata'>): SensorMetric[] {
+  const metadata = alert.metadata
+  if (alert.type === 'NOISE_ANOMALY') return ['sound']
+  if (alert.type === 'THRESHOLD_BREACH') return readThresholdBreaches(metadata).map(breach => breach.metric)
+  if (alert.type === 'FORECAST_BREACH') {
+    const metric = BACKEND_METRICS[String(asRecord(metadata?.predicted)?.metric)]
+    return metric ? [metric] : []
+  }
+  if (alert.type === 'SENSOR_ANOMALY') {
+    const findings = Array.isArray(metadata?.findings) ? metadata.findings : []
+    return findings.flatMap(finding => {
+      const metric = BACKEND_METRICS[String(asRecord(finding)?.metric)]
+      return metric ? [metric] : []
+    })
+  }
+  return []
+}
+// Khoảng ngưỡng của Zone cho một chỉ số; tiếng ồn không có ngưỡng (THREAT-FR-005)
+function getThresholdRange(metric: EvidenceMetric, thresholds: Partial<Thresholds>): { min?: number; max?: number } | null {
+  if (metric === 'temperature') return { min: thresholds.temp_min, max: thresholds.temp_max }
+  if (metric === 'humidity') return { min: thresholds.humidity_min, max: thresholds.humidity_max }
+  if (metric === 'nh3') return { max: thresholds.nh3_max }
+  if (metric === 'co2') return { max: thresholds.co2_max }
+  return null
+}
+// Chỉ số cần vẽ trong bằng chứng ±30 phút: chỉ số chính cảnh báo nhắc tới, và chỉ số có số đo ra ngoài ngưỡng của Zone trong khoảng
+// đó — không vẽ cả 5 biểu đồ khi chỉ một chỉ số có vấn đề
+export function getEvidenceMetrics(
+  alert: Pick<Alert, 'type' | 'metadata'>,
+  samples: readonly EvidenceTelemetrySample[],
+  thresholds: Partial<Thresholds> | undefined,
+): EvidenceMetric[] {
+  const named = new Set(getAlertNamedMetrics(alert))
+  return EVIDENCE_METRICS.filter(metric => {
+    if (named.has(metric)) return true
+    const range = thresholds ? getThresholdRange(metric, thresholds) : null
+    if (!range) return false
+    return samples.some(sample => {
+      const value = readEvidenceMetric(sample, metric)
+      if (value === null) return false
+      return (range.min !== undefined && value < range.min) || (range.max !== undefined && value > range.max)
+    })
+  })
+}
+// Chỉ số cảm biến mà cảnh báo nói tới, để khối bằng chứng chỉ vẽ biểu đồ của chỉ số đó thay vì đủ mọi cảm biến (như web): tiếng ồn
+// là âm thanh, vượt ngưỡng là các chỉ số vượt, dự báo vượt ngưỡng là chỉ số được dự báo, dữ liệu bất thường là các chỉ số có phát
+// hiện. Không đọc được chỉ số nào từ metadata thì null (khối bằng chứng vẽ đủ như cũ)
+export function getAlertMetrics(alert: Alert): SensorMetric[] | null {
+  const metadata = alert.metadata
+  let metrics: SensorMetric[] = []
+  if (alert.type === 'NOISE_ANOMALY') metrics = ['sound']
+  if (alert.type === 'THRESHOLD_BREACH') metrics = readThresholdBreaches(metadata).map(breach => breach.metric)
+  if (alert.type === 'FORECAST_BREACH') {
+    const metric = BACKEND_METRICS[String(asRecord(metadata?.predicted)?.metric)]
+    if (metric) metrics = [metric]
+  }
+  if (alert.type === 'SENSOR_ANOMALY') {
+    const findings = Array.isArray(metadata?.findings) ? metadata.findings : []
+    for (const finding of findings) {
+      const metric = BACKEND_METRICS[String(asRecord(finding)?.metric)]
+      if (metric) metrics.push(metric)
+    }
+  }
+  const unique = [...new Set(metrics)]
+  return unique.length > 0 ? unique : null
 }

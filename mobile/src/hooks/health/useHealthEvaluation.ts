@@ -1,12 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { healthReportApi } from '@/services/api/healthReport.api'
+import { healthReportApi, type HealthScope } from '@/services/api/healthReport.api'
 
-// Độ khớp giữa trạng thái hệ thống và người chấm của một nhà (ANALYTICS-FR-014, NFR-14); from…to là YYYY-MM-DD giờ VN. Khoá bắt đầu
-// bằng 'health-disagreements' như danh sách ngày lệch nên chấm ngày xong cả hai cùng tải lại
-export function useHealthEvaluation(houseId: string | undefined, from: string, to: string, enabled: boolean) {
+// Độ khớp giữa hệ thống và người chấm (ANALYTICS-FR-014, NFR-14) của một nhà hoặc cả farm trong from…to (YYYY-MM-DD giờ Việt
+// Nam): số lượt chấm, tỷ lệ khớp, kappa, AC1, tỷ lệ báo nhầm theo nguồn — dải số đầu tab Ngày lệch, như web
+export function useHealthEvaluation(scope: HealthScope, from: string, to: string) {
   return useQuery({
-    queryKey: ['health-disagreements', 'evaluation', houseId, from, to],
-    queryFn: () => healthReportApi.getEvaluation(houseId ?? '', from, to).then(response => response.data.data),
-    enabled: enabled && Boolean(houseId),
+    queryKey: ['health-evaluation', scope, from, to],
+    queryFn: () => healthReportApi.getEvaluation(scope, from, to).then(response => response.data.data),
   })
 }

@@ -41,6 +41,15 @@ export const FUZZY_TUNING_RULES: Record<FuzzyNumberKey, NumberRule> = {
   fuzzy_window_sec: { min: 60, max: 600, integer: true },
 }
 
+// Hệ số mờ gốc của một Zone mới: khớp backend DEFAULT_FUZZY_TUNING, firmware Config.h (DEFAULT_FUZZY_*) và web; màn chỉ hiện để
+// người sửa so sánh, không tự áp
+export const DEFAULT_FUZZY_TUNING: Record<FuzzyNumberKey, number> = {
+  fuzzy_humidity_band: 8,
+  fuzzy_temp_band: 4,
+  fuzzy_fan_dry_level: 40,
+  fuzzy_window_sec: 120,
+}
+
 // Khoảng của schema DetectionTuning trong api-spec (EXPERT-FR-008) — giới hạn kỹ thuật, không phải khuyến nghị nuôi yến
 export const DETECTION_TUNING_RULES: Record<keyof DetectionTuning, NumberRule> = {
   noise_margin_db: { min: 5, max: 30 },

@@ -1,25 +1,31 @@
 import { useCallback } from 'react'
 import { router } from 'expo-router'
 import { useMarkNotificationRead } from '@/hooks/notification/useMarkNotificationRead'
+import { useAuthStore } from '@/stores/authStore'
 import type { InAppNotification } from '@/types'
 import { RETURN_TO_NOTIFICATIONS } from '@/utils/navigation.utils'
 import type { NotificationTarget } from '@/utils/notification.utils'
+import { canPerform } from '@/utils/permission.utils'
 
 // Mở trang chi tiết của đúng cảnh báo đó, chồng lên chuông nên nút ‹ quay về chuông
 export function openAlertFromBell(alertId: string) {
   router.push({ pathname: '/alert/[alertId]', params: { alertId } })
 }
 
-// Mở đúng màn có việc của một thông báo (nút ở trang chi tiết thông báo): cảnh báo ở trang chi tiết cảnh báo, báo cáo ở tab Phân tích,
-// phiếu công việc, ngày đánh giá, luật thời tiết ở Cài đặt nhà, mùa vụ ở màn Thu hoạch, hồ sơ cấu hình, luật khuyến nghị, quyết định
-// của chuyên gia ở Hoạt động chuyên gia. Mục duyệt và gợi ý hệ số mở thẳng sheet ngay trên trang chi tiết nên không đi qua đây
+// Mở đúng màn có việc của một thông báo (nút ở trang chi tiết thông báo): cảnh báo ở trang chi tiết cảnh báo, báo cáo ở màn chi tiết báo cáo
+// (chuyên gia: trang báo cáo riêng có kết luận), phiếu công việc, ngày đánh giá, luật thời tiết ở Cài đặt nhà, mùa vụ ở màn Thu hoạch,
+// hồ sơ cấu hình, luật khuyến nghị, quyết định của chuyên gia ở Hoạt động chuyên gia. Mục duyệt và gợi ý hệ số mở thẳng sheet ngay trên trang chi tiết nên không đi qua đây
 export function openNotificationTarget(target: NotificationTarget) {
   if (target.kind === 'alert') {
     openAlertFromBell(target.alertId)
     return
   }
   if (target.kind === 'report') {
-    router.push({ pathname: '/report-detail/[reportId]', params: { reportId: target.reportId } })
+    if (canPerform(useAuthStore.getState().user, 'viewExpertQueue')) {
+      router.push({ pathname: '/report-detail/[reportId]', params: { reportId: target.reportId } })
+      return
+    }
+    router.push({ pathname: '/health/report/[reportId]', params: { reportId: target.reportId } })
     return
   }
   if (target.kind === 'workOrder') {

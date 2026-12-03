@@ -28,7 +28,7 @@ export function HealthDayCard({ houseId }: HealthDayCardProps) {
   const user = useAuthStore(state => state.user)
   const today = getVietnamDate()
   // Ngày được đánh giá sau phiên chiều (19:15), nên trước giờ đó ngày gần nhất là hôm qua
-  const daysQuery = useHealthDays(houseId, shiftDate(today, -1), today)
+  const daysQuery = useHealthDays({ houseId }, shiftDate(today, -1), today)
   const latest = daysQuery.data?.[0] ?? null
   const openList = () => router.push({ pathname: '/health', params: { houseId } })
 

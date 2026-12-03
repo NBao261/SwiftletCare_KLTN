@@ -8,10 +8,10 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
-import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
+import { ExpertCountingScheduleSection } from '@/components/farm/settings/ExpertCountingScheduleSection'
 import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
 import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
-import { FuzzyTuningSection } from '@/components/farm/settings/FuzzyTuningSection'
+import { ExpertFuzzyTuningSection } from '@/components/farm/settings/ExpertFuzzyTuningSection'
 import { HealthLevelsSection } from '@/components/farm/settings/HealthLevelsSection'
 import { HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
 import { HouseLocationSection } from '@/components/farm/settings/HouseLocationSection'
@@ -175,7 +175,7 @@ export function HouseExpertSettings() {
       <SettingsGroup title={t('Lịch & Phần cứng')} isInitiallyExpanded>
         {wrapSection(
           getSettingsSectionId('counting-schedule'),
-          <CountingScheduleSection house={house} editor={editor} onSaved={toast.show} />,
+          <ExpertCountingScheduleSection house={house} editor={editor} onSaved={toast.show} />,
         )}
         <DeviceListSection id="cameras" kind="camera" devices={cameras} scopeLabel={t('Nhà')} editor={editor} />
       </SettingsGroup>
@@ -211,7 +211,7 @@ export function HouseExpertSettings() {
           )}
           {wrapSection(
             getSettingsSectionId('fuzzy', zone._id),
-            <FuzzyTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />,
+            <ExpertFuzzyTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />,
           )}
         </SettingsGroup>
         <SettingsGroup title={t('AI & Phần cứng vùng')} isInitiallyExpanded>

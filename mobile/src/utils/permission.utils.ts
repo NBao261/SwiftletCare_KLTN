@@ -27,6 +27,7 @@ export type PermissionAction =
   | 'rateHealthDay'
   | 'acknowledgeAlert'
   | 'setAlertVerdict'
+  | 'viewAlertVerdicts'
   | 'editNotificationSettings'
   | 'viewOwnerProfile'
   | 'viewBell'
@@ -56,7 +57,7 @@ export type PermissionAction =
   | 'editWeatherRules'
   | 'editCountingSchedule'
   | 'editHealthLevels'
-  | 'reviewDisagreements'
+  | 'viewDisagreements'
   | 'viewHealthLevels'
   | 'viewFarmOverview'
   | 'proposeWeatherRules'
@@ -77,6 +78,7 @@ export type PermissionAction =
   | 'reviewWeatherProposal'
   | 'changePassword'
   | 'commentMaintenancePlan'
+  | 'manageMaintenancePlans'
 
 // Role được làm từng thao tác (Report 3 §2.4); Admin không vào app. Farm Technician (G-20) chỉ thấy và thao tác trên nhà được
 // giao — backend chỉ trả nhà, tầng, thiết bị, cảnh báo của các nhà đó và trả 403 ở nhà khác (AUTH-FR-013)
@@ -166,18 +168,23 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Chấp nhận hoặc từ chối khuyến nghị (EXPERT-FR-018): chỉ chủ trại
   decideRecommendation: ['FARM_OWNER'],
   // Luật bù thời tiết (ENV-FR-030): chuyên gia đặt; chủ trại đặt thẳng chỉ khi farm chưa có chuyên gia, có thì gửi đề xuất
-  // (BR-22 nhóm B). Lịch đếm (VISION-FR-019), mức chỉ số sức khỏe: chuyên gia và chủ trại (nhóm A). Xem ngày lệch
-  // (EXPERT-FR-022): chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia. Kỹ thuật viên chỉ xem luật và lịch
+  // (BR-22 nhóm B). Lịch đếm (VISION-FR-019), mức chỉ số sức khỏe: chuyên gia và chủ trại (nhóm A). Kỹ thuật viên chỉ xem luật
+  // và lịch
   editWeatherRules: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   editCountingSchedule: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   editHealthLevels: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  reviewDisagreements: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Xem ngày lệch và độ khớp (EXPERT-FR-022, ANALYTICS-FR-014): chủ trại dù farm có chuyên gia hay không (api-spec, như web),
+  // chuyên gia; kỹ thuật viên 403
+  viewDisagreements: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Xem mức chỉ số sức khỏe của nhà (GET health-levels): chủ trại, chuyên gia; kỹ thuật viên 403
   viewHealthLevels: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Tổng quan farm hôm nay trên thẻ nhà (ANALYTICS-FR-015): chủ trại và chuyên gia (đọc); kỹ thuật viên 403
   viewFarmOverview: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Phán quyết cảnh báo suy luận (EXPERT-FR-003): chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22)
   setAlertVerdict: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Xem màn Kiểm chứng cảnh báo (như trang cùng tên của web, EXPERT_DECISION_ROLES): chủ trại dù farm có chuyên gia hay không — có
+  // chuyên gia thì chủ trại nhắc, không thì kết luận (setAlertVerdict) — và chuyên gia; kỹ thuật viên không
+  viewAlertVerdicts: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Gửi bộ luật thời tiết cho chuyên gia duyệt (POST …/weather-rules/proposal): chủ trại trên farm có chuyên gia (BR-22 nhóm B)
   proposeWeatherRules: ['FARM_OWNER'],
   // Nhắc chuyên gia kết luận cảnh báo suy luận, báo cáo, mùa vụ (POST /expert-activity/reminders): chủ trại trên farm có chuyên
@@ -211,6 +218,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   changePassword: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
   // Góp ý kế hoạch bảo trì (POST /maintenance/plans/{id}/comments, Report 3 §2.4 "comment"): chỉ chuyên gia
   commentMaintenancePlan: ['DOMAIN_EXPERT'],
+  // Tạo, sửa, xoá kế hoạch bảo trì (POST/PUT/DELETE /maintenance/plans, OPS-FR-005): chỉ chủ trại, như web
+  manageMaintenancePlans: ['FARM_OWNER'],
   // Kênh push, Telegram, giờ yên lặng (ALERT-FR-005, 006, 013): chủ trại và kỹ thuật viên (nhận cảnh báo đầu tiên của nhà được
   // giao); chuyên gia không nhận push, Telegram
   editNotificationSettings: ['FARM_OWNER', 'FARM_TECHNICIAN'],
@@ -242,7 +251,6 @@ const FARM_OWNER_WITHOUT_EXPERT: ReadonlySet<PermissionAction> = new Set([
   'applyCoefficientSuggestion',
   'setAlertVerdict',
   'editWeatherRules',
-  'reviewDisagreements',
 ])
 
 // Thao tác chủ trại chỉ làm khi farm có chuyên gia (BR-22): gửi chuyên gia duyệt, nhắc chuyên gia; farm chưa có thì chủ tự quyết

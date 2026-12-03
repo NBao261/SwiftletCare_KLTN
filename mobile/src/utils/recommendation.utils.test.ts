@@ -1,17 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Recommendation } from '@/types'
-import {
-  createRuleDraft,
-  describeRecommendationAction,
-  describeRecommendationCondition,
-  describeRuleCondition,
-  formatEvidenceValue,
-  getRecommendationAction,
-  getRecommendationRuleName,
-  ruleInputOf,
-  toggledRuleInput,
-  validateRuleDraft,
-} from '@/utils/recommendation.utils'
+import { describeRecommendationAction, describeRecommendationCondition, formatEvidenceChange, formatEvidenceValue, getRecommendationAction, getRecommendationRuleName, getRecommendationStatusQuery, createRuleDraft, describeRuleCondition, ruleInputOf, toggledRuleInput, validateRuleDraft } from '@/utils/recommendation.utils'
 
 // Khuyến nghị mẫu: thời gian trong ngưỡng thấp 3 ngày, đề xuất mở phiếu
 function buildRecommendation(overrides: Partial<Recommendation> = {}): Recommendation {
@@ -36,7 +25,6 @@ function buildRecommendation(overrides: Partial<Recommendation> = {}): Recommend
     ...overrides,
   }
 }
-
 describe('getRecommendationRuleName / getRecommendationAction', () => {
   it('ưu tiên bản chụp của luật lúc mở', () => {
     const recommendation = buildRecommendation({
@@ -59,7 +47,6 @@ describe('getRecommendationRuleName / getRecommendationAction', () => {
     expect(getRecommendationRuleName(buildRecommendation({ rule_id: 'rule-1' }))).toBe('_')
   })
 })
-
 describe('describeRecommendationAction', () => {
   it('mở phiếu thì ghi tiêu đề phiếu', () => {
     expect(describeRecommendationAction({ type: 'WORK_ORDER', title: 'Kiểm béc phun' })).toBe(
@@ -77,7 +64,6 @@ describe('describeRecommendationAction', () => {
     expect(describeRecommendationAction(null)).toBe('_')
   })
 })
-
 describe('describeRecommendationCondition / formatEvidenceValue', () => {
   it('ghi điều kiện của luật và giá trị từng ngày, ngày thiếu số là "_"', () => {
     const recommendation = buildRecommendation()
@@ -86,7 +72,20 @@ describe('describeRecommendationCondition / formatEvidenceValue', () => {
     expect(formatEvidenceValue(recommendation, null)).toBe('_')
   })
 })
+describe('formatEvidenceChange / getRecommendationStatusQuery', () => {
+  it('mức thay đổi có dấu và đơn vị; thiếu số là "_"', () => {
+    const recommendation = buildRecommendation()
+    expect(formatEvidenceChange(recommendation, 2.5)).toBe('+2,5 %')
+    expect(formatEvidenceChange(recommendation, -4)).toBe('−4 %')
+    expect(formatEvidenceChange(recommendation, 0)).toBe('0 %')
+    expect(formatEvidenceChange(recommendation, null)).toBe('_')
+  })
 
+  it('tab Tất cả không gửi trạng thái, tab khác gửi đúng trạng thái', () => {
+    expect(getRecommendationStatusQuery('all')).toBeUndefined()
+    expect(getRecommendationStatusQuery('OPEN')).toBe('OPEN')
+  })
+})
 describe('luật khuyến nghị: kiểm form và thân request', () => {
   it('luật mới thiếu tên, giá trị, nguồn, tiêu đề phiếu', () => {
     const errors = validateRuleDraft(createRuleDraft())

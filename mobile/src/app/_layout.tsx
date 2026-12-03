@@ -79,6 +79,8 @@ export default function RootLayout() {
               <Stack.Screen name="pending-tasks/index" />
               <Stack.Screen name="health/index" />
               <Stack.Screen name="health/[dayId]" />
+              {/* Chi tiết một báo cáo sức khoẻ, như trang chi tiết báo cáo của web */}
+              <Stack.Screen name="health/report/[reportId]" />
               {/* Work Order sửa chữa (G-21): danh sách và chi tiết, ngoài các tab */}
               <Stack.Screen name="work-orders/index" />
               <Stack.Screen name="work-orders/[workOrderId]" />
@@ -93,6 +95,8 @@ export default function RootLayout() {
               <Stack.Screen name="reports/index" />
               <Stack.Screen name="report-detail/[reportId]" />
               <Stack.Screen name="report-preview/[reportId]" />
+              {/* Kiểm chứng cảnh báo suy luận (MF-04), mở từ Trang chủ, ngoài các tab */}
+              <Stack.Screen name="alert-verdicts/index" />
             </Stack>
             {/* Báo mất mạng / mất kết nối máy chủ trên mọi màn, nằm ngay dưới thanh trạng thái */}
             <ConnectionBanner />
