@@ -104,14 +104,16 @@ function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProp
   if (isAnomaly) footer = t('control.tooHot')
   else if (hasFuzzy) footer = t('control.output', { percent: fuzzyPercent })
 
+  // Màn rộng: thẻ ở cột hẹp cạnh Thời tiết nên vòng đo nằm trên chữ để tên rơ-le hiện đủ
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-warmGray/15 p-4">
+    <div className="flex items-center gap-4 rounded-2xl border border-warmGray/15 p-4 xl:flex-col xl:items-start xl:gap-3">
       <RadialGauge percent={gaugePercent} size={60} strokeWidth={6} trackClassName="stroke-warmGray/10" className={GAUGE_CLASS[tone]}>
         <Icon width={20} height={20} className={ICON_CLASS[tone]} />
       </RadialGauge>
-      <div className="min-w-0">
+      {/* Chữ in hoa có dấu (TẮT, BẬT) cần khoảng trên để dấu không chạm nhãn */}
+      <div className="flex min-w-0 flex-col gap-1">
         <p className="label-caption truncate">{t(item.labelKey)}</p>
-        <p className={cn('text-xl font-extrabold leading-tight', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
+        <p className={cn('text-xl font-extrabold leading-snug', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
         {footer && <p className={cn('text-small font-medium', isAnomaly ? 'text-climateOrange' : 'text-warmGray')}>{footer}</p>}
       </div>
     </div>
