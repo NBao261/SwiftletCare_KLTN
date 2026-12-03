@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert as NativeAlert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { Image } from 'expo-image'
 import { InfoIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatRow } from '@/components/analytics/StatRow'
+import { PhotoViewerModal } from '@/components/common/PhotoViewerModal'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
 import { WorkOrderDoneSheet } from '@/components/work-order/WorkOrderDoneSheet'
@@ -24,9 +25,16 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useStartWorkOrder } from '@/hooks/work-order/useStartWorkOrder'
 import { useWorkOrderDetail } from '@/hooks/work-order/useWorkOrderDetail'
+import { useAuthStore } from '@/stores/authStore'
 import { getSettingsErrorMessage, readApiError } from '@/utils/apiError.utils'
 import { formatDateTime } from '@/utils/date.utils'
-import { getAlertTypeLabel, getSiteCauseLabel, getWorkOrderOriginLabel, getWorkOrderStatusLabel } from '@/utils/label.utils'
+import {
+  getAlertTypeLabel,
+  getSiteCauseLabel,
+  getWorkOrderOriginLabel,
+  getWorkOrderResultLabel,
+  getWorkOrderStatusLabel,
+} from '@/utils/label.utils'
 import { getChecklistProgress } from '@/utils/maintenance.utils'
 import { t } from '@/utils/i18n.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
@@ -35,15 +43,18 @@ import {
   getTechnicianStepHint,
   getWorkOrderActions,
   getWorkOrderMilestones,
+  getWorkOrderPersonNames,
   getWorkOrderTitle,
 } from '@/utils/workOrder.utils'
 
 const DETAIL_SKELETON_HEIGHT = 240
 const PHOTO_SIZE = 96
 
-/** Chi tiết phiếu công việc của kỹ thuật viên (OPS-FR-002, ALERT-FR-018): đầu màn là bước tiếp theo, rồi nhà, cảnh báo gốc, các
- * mốc, checklist (phiếu phòng ngừa), kết quả tại chỗ và lịch sử; thanh dưới chỉ có "Bắt đầu làm" hoặc "Báo đã làm xong". Không có
- * duyệt, mở lại, huỷ, giao lại — việc của chủ trại (OPS-FR-004). Màn riêng của kỹ thuật viên */
+/** Chi tiết phiếu công việc của kỹ thuật viên (OPS-FR-002, ALERT-FR-018): đầu màn là bước tiếp theo, rồi nhà, người tạo, cảnh báo
+ * gốc, các mốc, checklist (phiếu phòng ngừa), kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — chạm để xem lớn) và lịch sử có
+ * tên người làm, như chi tiết phiếu của web; thanh dưới chỉ có "Bắt đầu làm" hoặc "Báo đã làm xong". Không có duyệt, mở lại, huỷ,
+ * giao lại — việc của chủ trại (OPS-FR-004). Sang nhà yến, kế hoạch bảo trì bằng dismissTo: quay về màn đã có, không chồng thêm một
+ * bộ tab. Màn riêng của kỹ thuật viên */
 export function TechnicianWorkOrderDetail() {
   const palette = usePalette()
   const language = useLanguage()
@@ -56,6 +67,9 @@ export function TechnicianWorkOrderDetail() {
   const startWorkOrder = useStartWorkOrder()
   const { houseById } = useZoneDirectory()
   const [isDoneOpen, setDoneOpen] = useState(false)
+  // Ảnh tại chỗ đang xem cỡ lớn; null là đóng
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null)
+  const user = useAuthStore(state => state.user)
   const [isRefreshing, setRefreshing] = useState(false)
   const workOrder = detailQuery.data ?? null
   // Kỹ thuật viên chỉ có một việc mỗi trạng thái: bắt đầu (mới mở) hoặc báo xong (đang làm)
@@ -104,6 +118,10 @@ export function TechnicianWorkOrderDetail() {
     }
     const house = houseById.get(workOrder.house_id)
     const photoUrls = workOrder.photo_urls ?? []
+    const isCancelled = workOrder.status === 'CANCELLED'
+    // Tên người cho diễn biến: kỹ thuật viên chỉ đọc được bản ghi thành viên của chính mình (GET /farms/{id}), nên lấy tên mình,
+    // người được giao và người tạo của phiếu; người khác không có tên thì "_"
+    const personNames = getWorkOrderPersonNames(workOrder, user ? [{ user_id: user._id, full_name: user.full_name }] : [])
     return (
       <>
         <View style={styles.titleBlock}>
@@ -129,6 +147,7 @@ export function TechnicianWorkOrderDetail() {
         <Card>
           <StatRow label={t('Nhà yến')} value={house?.name ?? '_'} />
           <StatRow label={t('Người được giao')} value={workOrder.assignee?.full_name ?? t('Chủ trại xử lý')} />
+          <StatRow label={t('Người tạo')} value={workOrder.opened_by?.full_name ?? t('Hệ thống')} />
           {workOrder.alert_type && <StatRow label={t('Cảnh báo')} value={getAlertTypeLabel(workOrder.alert_type)} />}
           {getWorkOrderMilestones(workOrder).map(item => (
             <StatRow key={item.label} label={item.label} value={formatDateTime(item.time)} />
@@ -156,11 +175,18 @@ export function TechnicianWorkOrderDetail() {
           </Card>
         ) : null}
 
-        {(workOrder.cause || workOrder.work_note || photoUrls.length > 0) && (
+        {(workOrder.cause || workOrder.work_note || photoUrls.length > 0 || workOrder.result || isCancelled) && (
           <Card style={styles.gap}>
             <Text variant="body" weight="semiBold">
               {t('Kết quả tại chỗ')}
             </Text>
+            {isCancelled && (
+              <StatRow
+                label={t('Lý do huỷ')}
+                value={workOrder.cancel_reason ? translateNotificationText(workOrder.cancel_reason) : '_'}
+              />
+            )}
+            {workOrder.result && <StatRow label={t('Kết quả')} value={getWorkOrderResultLabel(workOrder.result)} />}
             {workOrder.cause && <StatRow label={t('Nguyên nhân')} value={getSiteCauseLabel(workOrder.cause)} />}
             {workOrder.work_note ? (
               <Text variant="small" color={palette.textSecondary}>
@@ -170,13 +196,19 @@ export function TechnicianWorkOrderDetail() {
             {photoUrls.length > 0 && (
               <View style={styles.photos}>
                 {photoUrls.map((url, index) => (
-                  <Image
+                  <Pressable
                     key={url}
-                    source={{ uri: url }}
-                    style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
-                    contentFit="cover"
+                    onPress={() => setPhotoIndex(index)}
+                    accessibilityRole="imagebutton"
                     accessibilityLabel={t('Ảnh {n}', { n: index + 1 })}
-                  />
+                    accessibilityHint={t('Xem ảnh cỡ lớn')}
+                  >
+                    <Image
+                      source={{ uri: url }}
+                      style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
+                      contentFit="cover"
+                    />
+                  </Pressable>
                 ))}
               </View>
             )}
@@ -189,7 +221,8 @@ export function TechnicianWorkOrderDetail() {
             <Button
               label={t('Mở nhà yến')}
               variant="secondary"
-              onPress={() => router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: house._id } })}
+              // Mở từ màn nhà này thì quay lại đúng màn đó, không mở thêm một màn nhà
+              onPress={() => router.dismissTo({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: house._id } })}
             />
           )}
           {workOrder.alert_id && (
@@ -204,7 +237,13 @@ export function TechnicianWorkOrderDetail() {
             <Button
               label={t('Xem kế hoạch bảo trì')}
               variant="secondary"
-              onPress={() => router.navigate({ pathname: '/(tabs)/work', params: { tab: 'maintenance' } })}
+              // Về tab Công việc, phần Bảo trì định kỳ lọc nhà của phiếu, mở sẵn kế hoạch của phiếu
+              onPress={() =>
+                router.dismissTo({
+                  pathname: '/(tabs)/work',
+                  params: { tab: 'maintenance', planId: workOrder.plan_id as string, houseId: workOrder.house_id },
+                })
+              }
             />
           )}
         </View>
@@ -223,10 +262,10 @@ export function TechnicianWorkOrderDetail() {
                 ]}
               >
                 <Text variant="small" weight="semiBold">
-                  {getWorkOrderStatusLabel(entry.to)}
+                  {entry.from === entry.to ? t('Giao lại') : getWorkOrderStatusLabel(entry.to)}
                 </Text>
                 <Text variant="small" color={palette.textSecondary}>
-                  {entry.by ? formatDateTime(entry.at) : t('{time} · hệ thống', { time: formatDateTime(entry.at) })}
+                  {`${formatDateTime(entry.at)} · ${entry.by ? (personNames.get(entry.by) ?? '_') : t('Hệ thống')}`}
                 </Text>
                 {entry.note ? (
                   <Text variant="small" color={palette.textSecondary}>
@@ -290,6 +329,7 @@ export function TechnicianWorkOrderDetail() {
           }}
         />
       )}
+      <PhotoViewerModal photoUrls={detailQuery.data?.photo_urls ?? []} index={photoIndex} onClose={() => setPhotoIndex(null)} />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.xxl * 2} />}
     </View>
   )

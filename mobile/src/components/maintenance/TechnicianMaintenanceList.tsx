@@ -18,25 +18,40 @@ import { t } from '@/utils/i18n.utils'
 const SKELETON_ROWS = 3
 const ROW_SKELETON_HEIGHT = 72
 
-/** Bảo trì định kỳ của kỹ thuật viên (OPS-FR-005…008), chỉ xem: một danh sách, kế hoạch đến hạn hoặc quá hạn ở trên, các kế hoạch
- * còn lại bên dưới — không chồng thêm một tầng tab. Chạm một kế hoạch để xem chu kỳ, checklist mẫu, lịch sử ghi bảo trì */
+/** Bảo trì định kỳ của kỹ thuật viên (OPS-FR-005…008), chỉ xem: một danh sách theo nhà đang lọc, kế hoạch đến hạn hoặc quá hạn ở
+ * trên, kế hoạch theo lịch bên dưới (hai nhóm như tab "Cần bảo trì", "Theo lịch" của web) — không chồng thêm một tầng tab. Chạm một kế
+ * hoạch để xem chu kỳ, checklist mẫu, lịch sử ghi bảo trì, góp ý của chuyên gia */
 interface TechnicianMaintenanceListProps {
   // Khoảng đệm cuối danh sách: chừa thanh tab nổi (trong tab) hoặc vùng an toàn (stack gốc)
   bottomPadding: number
+  // Nhà đang lọc ở hàng lọc của tab Công việc; không có là mọi nhà được giao
+  houseId?: string
+  // Mở từ "Xem kế hoạch bảo trì" của chi tiết phiếu: mở sẵn kế hoạch này khi danh sách đã có; đóng sheet thì báo để xoá tham số
+  planId?: string
+  onPlanClosed?: () => void
 }
 
-export function TechnicianMaintenanceList({ bottomPadding }: TechnicianMaintenanceListProps) {
+export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPlanClosed }: TechnicianMaintenanceListProps) {
   const palette = usePalette()
   const [openPlan, setOpenPlan] = useState<MaintenancePlan | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
-  const dueQuery = useDueMaintenance()
+  const scope = houseId ? { houseId } : {}
+  const dueQuery = useDueMaintenance(true, scope)
   // Mọi kế hoạch chưa xoá của các nhà được giao (backend chỉ trả nhà được giao)
-  const plansQuery = useMaintenancePlans({})
+  const plansQuery = useMaintenancePlans(scope)
   const { getHouseName, getUsage } = useMaintenancePlanContext()
   const duePlans = dueQuery.data ?? []
   // Kế hoạch đã nằm ở phần đến hạn thì không lặp lại ở phần dưới
   const dueIds = new Set(duePlans.map(plan => plan._id))
   const otherPlans = (plansQuery.data?.pages.flatMap(page => page.data) ?? []).filter(plan => !dueIds.has(plan._id))
+  // Kế hoạch được yêu cầu mở (tìm trong hai nhóm đã tải) hiện khi chưa mở kế hoạch nào khác
+  const requestedPlan = planId ? [...duePlans, ...otherPlans].find(plan => plan._id === planId) : undefined
+  const shownPlan = openPlan ?? requestedPlan ?? null
+  // Đóng sheet: bỏ cả tham số planId để sheet không tự mở lại
+  const closePlan = () => {
+    setOpenPlan(null)
+    if (planId) onPlanClosed?.()
+  }
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -106,7 +121,7 @@ export function TechnicianMaintenanceList({ bottomPadding }: TechnicianMaintenan
     if (otherPlans.length === 0) {
       return (
         <Text variant="small" color={palette.textSecondary}>
-          {t('Không còn kế hoạch nào khác')}
+          {t('Không có kế hoạch nào theo lịch')}
         </Text>
       )
     }
@@ -135,7 +150,7 @@ export function TechnicianMaintenanceList({ bottomPadding }: TechnicianMaintenan
         </View>
         <View style={styles.section}>
           <Text variant="body" weight="semiBold" accessibilityRole="header">
-            {t('Các kế hoạch khác')}
+            {t('Kế hoạch theo lịch')}
           </Text>
           <Card>{renderOthers()}</Card>
           {plansQuery.hasNextPage && (
@@ -154,12 +169,12 @@ export function TechnicianMaintenanceList({ bottomPadding }: TechnicianMaintenan
           )}
         </Text>
       </ScrollView>
-      {openPlan && (
+      {shownPlan && (
         <MaintenancePlanSheet
-          plan={openPlan}
-          houseName={getHouseName(openPlan)}
-          usage={getUsage(openPlan)}
-          onClose={() => setOpenPlan(null)}
+          plan={shownPlan}
+          houseName={getHouseName(shownPlan)}
+          usage={getUsage(shownPlan)}
+          onClose={closePlan}
         />
       )}
     </>

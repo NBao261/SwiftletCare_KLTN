@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BellButton } from '@/components/common/BellButton'
 import { SegmentedTabs } from '@/components/common/SegmentedTabs'
+import { TechnicianHouseFilterBar } from '@/components/farm/TechnicianHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { TechnicianMaintenanceList } from '@/components/maintenance/TechnicianMaintenanceList'
@@ -33,9 +34,11 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
   const language = useLanguage()
   const insets = useSafeAreaInsets()
   const goBack = useGoBackOrHome()
-  // houseId: mở từ "Xem tất cả phiếu" của màn nhà — danh sách phiếu lọc sẵn nhà đó
-  const params = useLocalSearchParams<{ tab?: string; houseId?: string }>()
+  // houseId: nhà đang lọc (mở từ "Xem tất cả phiếu" của màn nhà, hoặc chọn ở hàng lọc) — dùng chung cho phiếu và bảo trì;
+  // planId: mở từ "Xem kế hoạch bảo trì" của chi tiết phiếu — mở sẵn kế hoạch đó
+  const params = useLocalSearchParams<{ tab?: string; houseId?: string; planId?: string }>()
   const houseId = params.houseId || undefined
+  const planId = params.planId || undefined
   const section: TechnicianWorkSection = params.tab === 'maintenance' || params.tab === 'orders' ? params.tab : defaultSection
   const housesQuery = useAllHouses()
   const hasNoHouse = !housesQuery.isLoading && !housesQuery.isError && housesQuery.houses.length === 0
@@ -52,15 +55,15 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
       )
     }
     return section === 'maintenance' ? (
-      <TechnicianMaintenanceList bottomPadding={bottomPadding} />
-    ) : (
-      // key = nhà: đổi hoặc bỏ lọc nhà thì bộ lọc của danh sách về mặc định
-      <TechnicianWorkOrderList
-        key={houseId ?? 'all-houses'}
+      <TechnicianMaintenanceList
         bottomPadding={bottomPadding}
         houseId={houseId}
-        onClearHouse={() => router.setParams({ houseId: '' })}
+        planId={planId}
+        onPlanClosed={() => router.setParams({ planId: '' })}
       />
+    ) : (
+      // key = nhà: đổi hoặc bỏ lọc nhà thì bộ lọc của danh sách về mặc định
+      <TechnicianWorkOrderList key={houseId ?? 'all-houses'} bottomPadding={bottomPadding} houseId={houseId} />
     )
   }
 
@@ -77,6 +80,12 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
           onSelect={id => router.setParams({ tab: id })}
           accessibilityLabel={t('Chọn phiếu công việc hoặc bảo trì định kỳ')}
         />
+        {!hasNoHouse && (
+          <TechnicianHouseFilterBar
+            houseId={houseId ?? null}
+            onSelectHouse={nextHouseId => router.setParams({ houseId: nextHouseId ?? '' })}
+          />
+        )}
       </View>
       {renderBody()}
     </View>
@@ -85,6 +94,6 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  tabs: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
+  tabs: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm, gap: Spacing.sm },
   message: { padding: Spacing.lg },
 })

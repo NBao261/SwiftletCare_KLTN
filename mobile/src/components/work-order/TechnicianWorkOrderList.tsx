@@ -16,8 +16,9 @@ import { useWorkOrders } from '@/hooks/work-order/useWorkOrders'
 import type { WorkOrderListParams } from '@/services/api/workOrder.api'
 import { t } from '@/utils/i18n.utils'
 
-// Lọc theo bước làm của thợ: chưa đóng (mặc định), chưa bắt đầu, đang làm, đã đóng
-type TechnicianWorkOrderFilter = 'open' | 'notStarted' | 'inProgress' | 'closed'
+// Lọc theo bước làm của thợ: chưa đóng (mặc định), chưa bắt đầu, đang làm, chờ chủ trại duyệt, đã đóng, tất cả (gồm đang kiểm dữ liệu,
+// đã huỷ) — như các tab trạng thái của web
+type TechnicianWorkOrderFilter = 'open' | 'notStarted' | 'inProgress' | 'awaiting' | 'closed' | 'all'
 const SKELETON_ROWS = 4
 const ROW_SKELETON_HEIGHT = 72
 
@@ -26,7 +27,9 @@ const FILTER_PARAMS: Record<TechnicianWorkOrderFilter, Omit<WorkOrderListParams,
   open: { open: 'true' },
   notStarted: { status: 'OPEN' },
   inProgress: { status: 'IN_PROGRESS' },
+  awaiting: { status: 'AWAITING_APPROVAL' },
   closed: { open: 'false' },
+  all: {},
 }
 
 // Câu khi danh sách trống, theo bộ lọc
@@ -34,7 +37,9 @@ const EMPTY_MESSAGES: Record<TechnicianWorkOrderFilter, string> = {
   open: 'Không có phiếu công việc nào đang mở',
   notStarted: 'Không có phiếu nào chờ bắt đầu',
   inProgress: 'Không có phiếu nào đang làm',
+  awaiting: 'Không có phiếu nào chờ chủ trại duyệt',
   closed: 'Chưa có phiếu công việc đã đóng',
+  all: 'Chưa có phiếu công việc nào',
 }
 
 // Danh sách phiếu công việc của kỹ thuật viên: backend chỉ trả phiếu của nhà được giao; chip "Giao cho tôi" bật sẵn, tắt thì thấy
@@ -42,19 +47,17 @@ const EMPTY_MESSAGES: Record<TechnicianWorkOrderFilter, string> = {
 interface TechnicianWorkOrderListProps {
   // Khoảng đệm cuối danh sách: chừa thanh tab nổi (trong tab) hoặc vùng an toàn (stack gốc)
   bottomPadding: number
-  // Mở từ màn nhà ("Xem tất cả phiếu"): chỉ phiếu của nhà đó, mặc định cả phiếu của người khác
+  // Nhà đang lọc ở hàng lọc của tab Công việc: chỉ phiếu của nhà đó, mặc định cả phiếu của người khác
   houseId?: string
-  onClearHouse?: () => void
 }
 
-export function TechnicianWorkOrderList({ bottomPadding, houseId, onClearHouse }: TechnicianWorkOrderListProps) {
+export function TechnicianWorkOrderList({ bottomPadding, houseId }: TechnicianWorkOrderListProps) {
   const palette = usePalette()
   const [filter, setFilter] = useState<TechnicianWorkOrderFilter>('open')
   const [isOnlyMine, setOnlyMine] = useState(!houseId)
   const [isRefreshing, setRefreshing] = useState(false)
   const { houseById } = useZoneDirectory()
   const workOrdersQuery = useWorkOrders({ ...FILTER_PARAMS[filter], houseId, assigneeId: isOnlyMine ? 'me' : undefined })
-  const filteredHouseName = houseId ? (houseById.get(houseId)?.name ?? '_') : null
   const workOrders = workOrdersQuery.data?.pages.flatMap(page => page.data) ?? []
 
   const handleRefresh = async () => {
@@ -122,14 +125,6 @@ export function TechnicianWorkOrderList({ bottomPadding, houseId, onClearHouse }
         />
       }
     >
-      {filteredHouseName !== null && (
-        <View style={styles.houseFilter}>
-          <Text variant="small" weight="semiBold" style={styles.flex} numberOfLines={1}>
-            {t('Phiếu của {house}', { house: filteredHouseName })}
-          </Text>
-          {onClearHouse && <Button variant="link" size="sm" label={t('Xem mọi nhà')} onPress={onClearHouse} />}
-        </View>
-      )}
       <View style={styles.filters}>
         <ChoiceChip
           label={t('Giao cho tôi')}
@@ -146,7 +141,9 @@ export function TechnicianWorkOrderList({ bottomPadding, houseId, onClearHouse }
               { id: 'open', label: t('Chưa đóng') },
               { id: 'notStarted', label: t('Chưa bắt đầu') },
               { id: 'inProgress', label: t('Đang làm') },
+              { id: 'awaiting', label: t('Chờ duyệt') },
               { id: 'closed', label: t('Đã đóng') },
+              { id: 'all', label: t('Tất cả') },
             ]}
             selectedId={filter}
             onSelect={setFilter}
@@ -174,8 +171,6 @@ export function TechnicianWorkOrderList({ bottomPadding, houseId, onClearHouse }
 const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, gap: Spacing.md },
   filters: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  houseFilter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  flex: { flex: 1 },
   separator: { width: 1, height: Spacing.lg },
   statusChips: { flex: 1 },
   more: { alignSelf: 'center' },
