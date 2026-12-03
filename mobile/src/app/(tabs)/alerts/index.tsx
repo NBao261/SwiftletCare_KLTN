@@ -3,6 +3,7 @@ import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircleIcon, GearSixIcon } from 'phosphor-react-native'
+import { ExpertAlertsScreen } from '@/components/alert/ExpertAlertsScreen'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { AlertFilterChips } from '@/components/alert/AlertFilterChips'
 import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
@@ -56,7 +57,7 @@ const STATUS_TAB_LABELS: Record<AlertStatusTab, string> = {
 /** Cảnh báo – một danh sách, một lớp chi tiết (ALERT-FR-007…009, 013…015, EXPERT-FR-003), như trang Cảnh báo của web: hàng lọc
  * Trang trại · Nhà · Khu vực, dải tóm tắt theo mức là bộ lọc nhanh (màu giữ của mobile), tab trạng thái Đang mở · Chờ xác nhận (số) ·
  * Đã xác nhận · Đã xử lý · Bác bỏ · Tất cả, lọc loại, phán quyết; vuốt để xác nhận */
-export default function AlertsScreen() {
+function AlertsOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const queryClient = useQueryClient()
@@ -310,3 +311,9 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   allClear: { alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.lg, padding: Spacing.xl },
 })
+
+/** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertAlertsScreen); chủ trại và kỹ thuật viên mở màn trên */
+export default function AlertsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertAlertsScreen /> : <AlertsOperationsScreen />
+}

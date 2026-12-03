@@ -1,25 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Alert } from '@/types'
-import {
-  ACTIVE_ALERT_STATUSES,
-  type AlertChainLink,
-  buildAlertChain,
-  buildBellAlertRows,
-  fetchAlertChainPage,
-  getNextAlertChainPage,
-  getRenotifyState,
-  isInferredAlert,
-  resolveVerdictFilter,
-  sortAlerts,
-  sumLevelCounts,
-  toAlertQueryParams,
-  uniqueById,
-  getAlertTabStatuses,
-  isLiveAlertTab,
-  parseAlertStatusTab,
-  buildVerdictStatsSummary,
-  toInferredAlertParams,
-} from '@/utils/alertList.utils'
+import { ACTIVE_ALERT_STATUSES, type AlertChainLink, buildAlertChain, buildBellAlertRows, fetchAlertChainPage, getNextAlertChainPage, getRenotifyState, isInferredAlert, resolveVerdictFilter, sortAlerts, sumLevelCounts, toAlertQueryParams, uniqueById, getAlertTabStatuses, isLiveAlertTab, parseAlertStatusTab, buildVerdictStatsSummary, toInferredAlertParams, isAlertHandled, splitHandledAlerts, summarizeVerdictRates, toVerdictQueryParams } from '@/utils/alertList.utils'
 
 // Cảnh báo tối thiểu cho test
 function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
@@ -36,7 +17,6 @@ function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
     ...overrides,
   }
 }
-
 describe('sortAlerts', () => {
   it('mức nặng trước, chưa xác nhận trước đã xác nhận, rồi mới nhất trước', () => {
     const sorted = sortAlerts([
@@ -49,7 +29,6 @@ describe('sortAlerts', () => {
     expect(sorted.map(alert => alert._id)).toEqual(['critical', 'medium-new', 'medium-old', 'medium-ack', 'low'])
   })
 })
-
 describe('resolveVerdictFilter', () => {
   it('loại không suy luận thì bỏ phán quyết, tránh backend trả 400', () => {
     expect(resolveVerdictFilter('THRESHOLD_BREACH', 'pending')).toBeNull()
@@ -62,14 +41,12 @@ describe('resolveVerdictFilter', () => {
     expect(resolveVerdictFilter(null, null)).toBeNull()
   })
 })
-
 describe('isInferredAlert', () => {
   it('4 loại suy luận như backend', () => {
     expect(isInferredAlert({ type: 'FORECAST_BREACH' })).toBe(true)
     expect(isInferredAlert({ type: 'THRESHOLD_BREACH' })).toBe(false)
   })
 })
-
 describe('uniqueById', () => {
   it('ghép nhiều trang: cảnh báo trùng id chỉ giữ một lần, đúng thứ tự gặp đầu tiên', () => {
     const merged = uniqueById([buildAlert('a'), buildAlert('b'), buildAlert('a', { status: 'ACKNOWLEDGED' }), buildAlert('c')])
@@ -77,7 +54,6 @@ describe('uniqueById', () => {
     expect(merged[0]?.status).toBe('ACTIVE')
   })
 })
-
 describe('getRenotifyState', () => {
   const created = Date.parse('2026-11-01T01:00:00.000Z')
 
@@ -99,7 +75,6 @@ describe('getRenotifyState', () => {
     expect(getRenotifyState(buildAlert('c', { severity: 'HIGH', status: 'ACKNOWLEDGED' }), created)).toBeNull()
   })
 })
-
 describe('chuỗi trang phân trang ở server', () => {
   it('chưa xác nhận trước đã xác nhận; lọc một cấp thì gửi đúng mức backend của cấp đó trong từng trạng thái', () => {
     expect(buildAlertChain(ACTIVE_ALERT_STATUSES, null)).toEqual([
@@ -251,7 +226,6 @@ describe('chuỗi trang phân trang ở server', () => {
     expect(sumLevelCounts({ CRITICAL: 1, HIGH: 2, MEDIUM: 3, LOW: 4 })).toEqual({ P1: 1, P2: 2, P3: 3, P4: 4 })
   })
 })
-
 describe('buildBellAlertRows', () => {
   const pending = buildAlert('p1')
   const acknowledged = buildAlert('k1', { status: 'ACKNOWLEDGED' })
@@ -270,7 +244,6 @@ describe('buildBellAlertRows', () => {
     expect(kinds([])).toEqual(['header-pending', 'all-clear'])
   })
 })
-
 describe('kiểm chứng cảnh báo, như web', () => {
   it('tham số chỉ gồm bộ lọc đang dùng; lọc tầng thì bỏ nhà', () => {
     expect(toInferredAlertParams({ farmId: 'f', houseId: 'h', verdict: 'pending' }, 1, 20)).toEqual({
@@ -298,5 +271,83 @@ describe('kiểm chứng cảnh báo, như web', () => {
       ),
     ).toBe('NOISE_ANOMALY 60% • FORECAST_BREACH 25%')
     expect(buildVerdictStatsSummary([], label)).toBe('')
+  })
+})
+describe('toVerdictQueryParams', () => {
+  const base = { farmId: 'farm-1', houseId: null, zoneId: null, type: null, level: null }
+
+  it('Zone thắng nhà, nhà thắng farm; mọi farm thì không gửi phạm vi', () => {
+    expect(toVerdictQueryParams({ ...base, houseId: 'house-1', zoneId: 'zone-1' }, 'pending', 1, 20)).toEqual({
+      zoneId: 'zone-1',
+      verdict: 'pending',
+      page: '1',
+      limit: '20',
+    })
+    // Tab "Tất cả": không gửi verdict, có mọi loại cảnh báo (cả cảnh báo thiết bị)
+    expect(toVerdictQueryParams({ ...base, houseId: 'house-1' }, 'any', 2, 20)).toEqual({
+      houseId: 'house-1',
+      page: '2',
+      limit: '20',
+    })
+    expect(toVerdictQueryParams({ ...base, farmId: null }, 'rejected', 1, 20)).toEqual({
+      verdict: 'rejected',
+      page: '1',
+      limit: '20',
+    })
+  })
+
+  it('gửi loại và mức backend của cấp đang lọc', () => {
+    expect(toVerdictQueryParams({ ...base, type: 'NOISE_ANOMALY', level: 'P4' }, 'confirmed', 1, 20)).toEqual({
+      farmId: 'farm-1',
+      verdict: 'confirmed',
+      type: 'NOISE_ANOMALY',
+      severity: 'LOW',
+      page: '1',
+      limit: '20',
+    })
+  })
+})
+describe('summarizeVerdictRates', () => {
+  it('chỉ loại đã có kết luận; thiếu confirmedPct thì tự tính', () => {
+    expect(
+      summarizeVerdictRates([
+        { type: 'NOISE_ANOMALY', confirmed: 3, rejected: 1, pending: 2, confirmedPct: 75 },
+        { type: 'SENSOR_ANOMALY', confirmed: 0, rejected: 0, pending: 4, confirmedPct: null },
+        { type: 'LOW_RETURN_RATE', confirmed: 1, rejected: 2, pending: 0, confirmedPct: null },
+      ]),
+    ).toEqual([
+      { type: 'NOISE_ANOMALY', percent: 75 },
+      { type: 'LOW_RETURN_RATE', percent: 33 },
+    ])
+  })
+})
+describe('isAlertHandled, splitHandledAlerts', () => {
+  const verdictBy = { _id: 'u', full_name: 'Chuyên gia A' }
+  const pending = buildAlert('p', { type: 'NOISE_ANOMALY' })
+  const concluded = buildAlert('c', {
+    type: 'NOISE_ANOMALY',
+    expert_verdict: { result: 'CONFIRMED', by: verdictBy, at: '2026-12-01T02:00:00.000Z' },
+  })
+  const openDevice = buildAlert('o', { type: 'SENSOR_FAULT', status: 'ACTIVE' })
+  const acknowledgedDevice = buildAlert('a', { type: 'SENSOR_FAULT', status: 'ACKNOWLEDGED' })
+  const resolvedDevice = buildAlert('r', { type: 'SENSOR_FAULT', status: 'RESOLVED' })
+  // Suy luận đã tự đóng mà chưa kết luận vẫn là việc của chuyên gia
+  const closedPending = buildAlert('x', { type: 'FORECAST_BREACH', status: 'RESOLVED' })
+
+  it('suy luận: đã xử lý khi có kết luận; loại khác: khi không còn chờ xác nhận', () => {
+    expect([pending, concluded, closedPending, openDevice, acknowledgedDevice, resolvedDevice].map(isAlertHandled)).toEqual([
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+    ])
+  })
+
+  it('còn hoạt động trước, đã xử lý sau, giữ thứ tự', () => {
+    const { active, handled } = splitHandledAlerts([concluded, pending, resolvedDevice, openDevice, acknowledgedDevice])
+    expect(active.map(alert => alert._id)).toEqual(['p', 'o'])
+    expect(handled.map(alert => alert._id)).toEqual(['c', 'r', 'a'])
   })
 })

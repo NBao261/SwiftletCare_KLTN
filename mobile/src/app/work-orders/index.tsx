@@ -4,6 +4,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { PlusIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
+import { ExpertWorkOrdersScreen } from '@/components/work-order/ExpertWorkOrdersScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
@@ -73,7 +74,7 @@ const HELP_TEXT: Record<WorkOrderActor, string> = {
  * trạng thái (Chưa đóng mặc định, Chờ duyệt kèm số phiếu với chủ trại), kỹ thuật viên có "Chỉ phiếu giao cho tôi" (bật sẵn). Mỗi
  * phiếu có nút việc chính (bắt đầu, báo xong, duyệt) và nút ⋯ (mở lại, giao lại, huỷ); chủ trại có nút + tạo phiếu cho nhà đang lọc,
  * ẩn khi xem tất cả nhà (mở từ cảnh báo thì có tham số create, houseId, alertId, title để mở sẵn sheet). Màn riêng ở stack gốc, ngoài các tab */
-export default function WorkOrdersScreen() {
+function WorkOrdersOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -323,3 +324,9 @@ const styles = StyleSheet.create({
   empty: { gap: Spacing.xs, paddingVertical: Spacing.lg },
   more: { alignSelf: 'center' },
 })
+
+/** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertWorkOrdersScreen); chủ trại và kỹ thuật viên mở màn trên */
+export default function WorkOrdersScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertWorkOrdersScreen /> : <WorkOrdersOperationsScreen />
+}

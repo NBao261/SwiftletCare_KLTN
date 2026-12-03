@@ -1,15 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { HealthReportZoneSection } from '@/types'
-import {
-  canEditConclusion,
-  countDaysInclusive,
-  countIncompleteReportDays,
-  formatReportDayReturnRate,
-  formatReportGeneratedAt,
-  formatReportPeriod,
-  getZoneReportFacts,
-  validateCustomReportRange,
-} from '@/utils/healthReport.utils'
+import { canEditConclusion, countDaysInclusive, countIncompleteReportDays, formatReportDayReturnRate, formatReportGeneratedAt, formatReportPeriod, getZoneReportFacts, validateCustomReportRange, getReportPeriodOf } from '@/utils/healthReport.utils'
 
 describe('formatReportPeriod', () => {
   it('tên kỳ theo loại báo cáo', () => {
@@ -21,7 +12,6 @@ describe('formatReportPeriod', () => {
     expect(formatReportPeriod({ kind: 'CUSTOM', period_start: '2026-11-01', period_end: '2026-11-10' })).toBe('01/11 – 10/11')
   })
 })
-
 describe('validateCustomReportRange', () => {
   const today = '2026-11-11'
 
@@ -37,7 +27,6 @@ describe('validateCustomReportRange', () => {
     expect(validateCustomReportRange('2026-11-05', '2026-11-12', today)).toBe('Ngày cuối không được sau hôm nay')
   })
 })
-
 describe('canEditConclusion', () => {
   const conclusion = { text: 'Ổn định', by: { _id: 'expert-a', full_name: 'Chuyên gia A' }, at: '2026-11-10T08:00:00Z' }
 
@@ -52,7 +41,6 @@ describe('canEditConclusion', () => {
     expect(canEditConclusion(conclusion, null)).toBe(false)
   })
 })
-
 describe('chi tiết báo cáo, cùng web', () => {
   const metrics = {
     avg_return_rate: 80,
@@ -103,5 +91,15 @@ describe('chi tiết báo cáo, cùng web', () => {
     expect(facts[6].value.split('\n')).toHaveLength(1)
     expect(facts[7].value).toBe('1 xác nhận\n2 chờ chuyên gia')
     expect(facts[8].value).toBe('_')
+  })
+})
+describe('getReportPeriodOf', () => {
+  it('ngày, tuần thứ Hai – Chủ nhật, tháng', () => {
+    expect(getReportPeriodOf('DAILY', '2026-12-02')).toEqual({ start: '2026-12-02', end: '2026-12-02' })
+    // 02/12/2026 là thứ Tư
+    expect(getReportPeriodOf('WEEKLY', '2026-12-02')).toEqual({ start: '2026-11-30', end: '2026-12-06' })
+    // Chủ nhật thuộc tuần bắt đầu từ thứ Hai trước đó
+    expect(getReportPeriodOf('WEEKLY', '2026-12-06')).toEqual({ start: '2026-11-30', end: '2026-12-06' })
+    expect(getReportPeriodOf('MONTHLY', '2028-02-15')).toEqual({ start: '2028-02-01', end: '2028-02-29' })
   })
 })

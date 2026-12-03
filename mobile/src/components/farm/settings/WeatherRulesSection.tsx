@@ -52,6 +52,16 @@ function formatCondition(rule: WeatherRule): string {
   return `${label} ≥ ${formatStoredNumber(rule.min)} ${unit}`
 }
 
+// Số dự báo đã khớp luật ở lần bù gần nhất, như web: "Dự báo: nhiệt 34 °C · ẩm 80 % · mưa 2 mm"; số nào thiếu thì bỏ, thiếu cả thì null
+function getForecastText(forecast: NonNullable<WeatherRulesView['last_compensation']>['forecast']): string | null {
+  const parts = [
+    forecast.temperature_max !== null ? t('nhiệt {value} °C', { value: formatStoredNumber(forecast.temperature_max) }) : null,
+    forecast.humidity_max !== null ? t('ẩm {value} %', { value: formatStoredNumber(forecast.humidity_max) }) : null,
+    forecast.rain_mm !== null ? t('mưa {value} mm', { value: formatStoredNumber(forecast.rain_mm) }) : null,
+  ].filter(Boolean)
+  return parts.length > 0 ? t('Dự báo: {parts}', { parts: parts.join(' · ') }) : null
+}
+
 // Mức bù của luật: "Bù +5 % · 30 phút"
 function formatOffset(rule: WeatherRule): string {
   const sign = rule.offset_pct > 0 ? '+' : ''
@@ -284,6 +294,8 @@ export function WeatherRulesSection({ house, editor, onSaved }: WeatherRulesSect
       icon={CloudSunIcon}
       title={t('Bù phun sương theo thời tiết')}
       subtitle={view.proposal ? `${rulesSummary} · ${t('có đề xuất chờ duyệt')}` : rulesSummary}
+      // Đề xuất của chủ trại là việc của chuyên gia: chấm đỏ dưới tên mục, thấy cả khi mục đang thu gọn
+      pendingText={view.proposal && canReviewProposal ? t('1 đề xuất chờ duyệt') : undefined}
       scopeLabel={t('Nhà')}
       isExpanded={editor.isExpanded(id)}
       onToggle={() => editor.toggle(id)}
@@ -319,6 +331,11 @@ export function WeatherRulesSection({ house, editor, onSaved }: WeatherRulesSect
                 })
               : t('Chưa bù lần nào')}
           </Text>
+          {last && getForecastText(last.forecast) && (
+            <Text variant="small" color={palette.textSecondary}>
+              {getForecastText(last.forecast)}
+            </Text>
+          )}
           {view.proposal && (
             <>
               <Text variant="small" weight="semiBold">

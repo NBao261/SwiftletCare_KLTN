@@ -64,6 +64,16 @@ export type PermissionAction =
   | 'remindExpert'
   | 'editQuietHours'
   | 'viewExpertQueue'
+  | 'viewPendingWork'
+  | 'viewHealthEvaluation'
+  | 'exportHealthReport'
+  | 'viewConfigProfiles'
+  | 'editConfigProfileDraft'
+  | 'decideConfigProfile'
+  | 'applyConfigProfile'
+  | 'viewRecommendationRules'
+  | 'editRecommendationRules'
+  | 'activateRecommendationRule'
   | 'viewExpertActivity'
   | 'reviewWeatherProposal'
   | 'changePassword'
@@ -180,8 +190,26 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Nhắc chuyên gia kết luận cảnh báo suy luận, báo cáo, mùa vụ (POST /expert-activity/reminders): chủ trại trên farm có chuyên
   // gia (BR-22 nhóm C)
   remindExpert: ['FARM_OWNER'],
-  // Việc chờ chuyên gia (GET /expert-activity/queue): chỉ chuyên gia; tab Cảnh báo của chuyên gia mặc định lọc "Chờ phán quyết"
+  // Việc chờ chuyên gia (GET /expert-activity/queue): chỉ chuyên gia; tab Cảnh báo của chuyên gia mặc định lọc "Chờ quyết định"
   viewExpertQueue: ['DOMAIN_EXPERT'],
+  // Số việc còn chờ trên thanh tab (Trang chủ, Trang trại) và nhãn "Cần xử lý" của thông báo (user, 01/12/2026): mọi role vào app,
+  // mỗi role đếm việc của chính nó
+  viewPendingWork: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
+  // Độ khớp của hệ thống với người chấm (GET /health-reports/evaluation, ANALYTICS-FR-014): chủ trại, chuyên gia; kỹ thuật viên 403
+  viewHealthEvaluation: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Chia sẻ báo cáo sức khỏe ra PDF / CSV (EXPERT-FR-013): chủ trại, chuyên gia; kỹ thuật viên ở nhà được giao (backend lọc nhà)
+  exportHealthReport: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
+  // Hồ sơ cấu hình (EXPERT-FR-014, 015): chủ trại và chuyên gia xem, soạn bản nháp; chỉ chuyên gia duyệt và lưu trữ (kể cả farm chưa
+  // có chuyên gia, backend 403 với chủ trại); chỉ chủ trại áp hồ sơ cho các nhà
+  viewConfigProfiles: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  editConfigProfileDraft: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  decideConfigProfile: ['DOMAIN_EXPERT'],
+  applyConfigProfile: ['FARM_OWNER'],
+  // Luật khuyến nghị (EXPERT-FR-016): chủ trại và chuyên gia xem, viết, sửa; farm có chuyên gia thì luật của chủ trại tắt, chờ chuyên
+  // gia bật (BR-22 nhóm B), nên chủ trại chỉ bật / tắt được khi farm chưa có chuyên gia
+  viewRecommendationRules: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  editRecommendationRules: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  activateRecommendationRule: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Lịch sử quyết định của chuyên gia (EXPERT-FR-009): chủ trại xem để biết, chuyên gia xem việc của chính mình
   viewExpertActivity: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Duyệt, từ chối đề xuất luật thời tiết của chủ trại (POST …/weather-rules/proposal/approve|reject, BR-22 nhóm B): chuyên gia
@@ -219,6 +247,7 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
 // Thao tác chủ trại chỉ được làm khi farm chưa có chuyên gia (BR-22 nhóm B, C); có chuyên gia thì chuyên gia duyệt hoặc kết luận.
 // Nhóm A (tham số, lịch đếm, vòng đếm) chủ trại luôn sửa được, farm có chuyên gia thì backend mở mục duyệt
 const FARM_OWNER_WITHOUT_EXPERT: ReadonlySet<PermissionAction> = new Set([
+  'activateRecommendationRule',
   'applyCoefficientSuggestion',
   'setAlertVerdict',
   'editWeatherRules',

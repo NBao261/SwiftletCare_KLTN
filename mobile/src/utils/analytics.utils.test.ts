@@ -6,6 +6,7 @@ import {
   buildEnvLine,
   compareWithPrevious,
   getAxisBounds,
+  getKpiAlertScopes,
   getDayWindows,
   getRangeDays,
   getThresholdBounds,
@@ -186,11 +187,21 @@ describe('summarizeValues và getAxisBounds', () => {
   it('trục gồm cả ngưỡng và nới hai đầu', () => {
     expect(getAxisBounds([80, 90], [75, 95])).toEqual({ base: 73, top: 97 })
   })
+
+  it('số không âm thì trục không xuống dưới 0', () => {
+    expect(getAxisBounds([0, 0, 0], [])).toEqual({ base: 0, top: 1 })
+    expect(getAxisBounds([-2, 3], [])).toEqual({ base: -3, top: 4 })
+  })
 })
 
 describe('thời tiết ngoài trời (ANALYTICS-FR-013)', () => {
   const hour = (h: number) => `2026-11-20T${String(h).padStart(2, '0')}:00:00.000Z`
-  const weather = (h: number, rain: number | null) => ({ timestamp: hour(h), temperature: 30 + h, humidity: 80, precipitation_mm: rain })
+  const weather = (h: number, rain: number | null) => ({
+    timestamp: hour(h),
+    temperature: 30 + h,
+    humidity: 80,
+    precipitation_mm: rain,
+  })
 
   it('mỗi mốc lấy điểm giờ phủ nó; mốc chưa có giờ nào phủ thì null', () => {
     const times = [hour(1), '2026-11-20T01:30:00.000Z', hour(2), hour(5)]
@@ -249,5 +260,19 @@ describe('sumEnergyKwh', () => {
   })
   it('cả hai không có dòng đo thì null, không phải 0', () => {
     expect(sumEnergyKwh(null, null)).toBeNull()
+  })
+})
+
+describe('getKpiAlertScopes', () => {
+  it('cả nhà chỉ gọi houseId (backend đã gồm cảnh báo các Zone), không cộng thêm từng Zone', () => {
+    expect(getKpiAlertScopes('house-1', null)).toEqual([{ houseId: 'house-1' }])
+  })
+
+  it('chọn một Zone thì chỉ đếm Zone đó', () => {
+    expect(getKpiAlertScopes('house-1', 'zone-a')).toEqual([{ zoneId: 'zone-a' }])
+  })
+
+  it('chưa có nhà thì không gọi', () => {
+    expect(getKpiAlertScopes('', null)).toEqual([])
   })
 })

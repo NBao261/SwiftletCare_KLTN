@@ -5,8 +5,8 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { NestType } from '@/types'
 import { NEST_TYPES } from '@/utils/harvest.utils'
 import { formatDecimal } from '@/utils/number.utils'
+import { getYAxisLabelWidth } from '@/utils/chart.utils'
 
-const Y_AXIS_WIDTH = 40
 const NO_OF_SECTIONS = 4
 // Bo đỉnh đoạn trên cùng của cột như web
 const TOP_RADIUS = 4
@@ -36,11 +36,13 @@ export function HarvestStackedChart({ width, height, labels, valuesByType, decim
     CLEANED: palette.nestPink,
     PREMIUM: palette.nestBlood,
   }
-  const plotWidth = Math.max(width - Y_AXIS_WIDTH - Spacing.sm, 1)
+  const totals = labels.map((_label, index) => NEST_TYPES.reduce((total, type) => total + valuesByType[type][index], 0))
+  const niceMax = getNiceMax(Math.max(...totals, 0))
+  const yAxisWidth = getYAxisLabelWidth(niceMax, decimals)
+  const plotWidth = Math.max(width - yAxisWidth - Spacing.sm, 1)
   const slotWidth = plotWidth / Math.max(labels.length, 1)
   const barWidth = Math.max(4, Math.min(28, slotWidth * 0.6))
   const spacing = Math.max(2, slotWidth - barWidth)
-  const totals = labels.map((_label, index) => NEST_TYPES.reduce((total, type) => total + valuesByType[type][index], 0))
   const textStyle = [styles.axisText, { color: palette.textSecondary }]
 
   const stackData: stackDataItem[] = labels.map((label, index) => {
@@ -72,10 +74,10 @@ export function HarvestStackedChart({ width, height, labels, valuesByType, decim
       barWidth={barWidth}
       initialSpacing={spacing / 2}
       endSpacing={0}
-      maxValue={getNiceMax(Math.max(...totals, 0))}
+      maxValue={niceMax}
       noOfSections={NO_OF_SECTIONS}
       formatYLabel={label => formatDecimal(Number(label), Number(label) % 1 === 0 ? 0 : decimals)}
-      yAxisLabelWidth={Y_AXIS_WIDTH}
+      yAxisLabelWidth={yAxisWidth}
       yAxisThickness={0}
       yAxisColor="transparent"
       xAxisColor={palette.border}

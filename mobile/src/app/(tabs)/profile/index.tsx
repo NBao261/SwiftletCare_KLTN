@@ -54,7 +54,6 @@ import { formatDate } from '@/utils/date.utils'
 import { getRoleLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t, translate } from '@/utils/i18n.utils'
-import { RETURN_TO_PROFILE } from '@/utils/navigation.utils'
 
 const HOUR_MS = 60 * 60 * 1000
 
@@ -101,10 +100,7 @@ export default function ProfileScreen() {
       </View>
 
       {/* Câu chờ viết bằng ngôn ngữ đang đổi sang */}
-      <LoadingOverlay
-        visible={switchingTo !== null}
-        message={translate('Đang đổi ngôn ngữ...', switchingTo ?? language)}
-      />
+      <LoadingOverlay visible={switchingTo !== null} message={translate('Đang đổi ngôn ngữ...', switchingTo ?? language)} />
       {switchedTo && <Toast message={SWITCHED_MESSAGES[switchedTo]} bottomOffset={TAB_BAR_OVERLAP + Spacing.lg} />}
     </View>
   )
@@ -149,7 +145,9 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
   const confirmDeletionRequest = () => {
     Alert.alert(
       t('Yêu cầu xoá tài khoản'),
-      t('Quản trị viên sẽ xoá tài khoản và dữ liệu cá nhân của bạn trong 30 ngày. Farm bạn là chủ chính sẽ chuyển cho đồng sở hữu vào sớm nhất, không có thì bị xoá. Gửi yêu cầu?'),
+      t(
+        'Quản trị viên sẽ xoá tài khoản và dữ liệu cá nhân của bạn trong 30 ngày. Farm bạn là chủ chính sẽ chuyển cho đồng sở hữu vào sớm nhất, không có thì bị xoá. Gửi yêu cầu?',
+      ),
       [
         { text: t('Huỷ'), style: 'cancel' },
         {
@@ -158,8 +156,7 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
           onPress: () =>
             requestDeletion.mutate(undefined, {
               onSuccess: () => toast.show(t('Đã gửi yêu cầu xoá tài khoản')),
-              onError: error =>
-                toast.show(getSettingsErrorMessage(error, { 409: t('Bạn đã có yêu cầu xoá đang chờ xử lý') })),
+              onError: error => toast.show(getSettingsErrorMessage(error, { 409: t('Bạn đã có yêu cầu xoá đang chờ xử lý') })),
             }),
         },
       ],
@@ -179,7 +176,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
       },
     ])
   }
-
 
   return (
     <>
@@ -203,7 +199,12 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
         <Card style={styles.listCard}>
           <ProfileRow icon={EnvelopeSimpleIcon} label={t('Email')} value={user?.email || '_'} hasDivider />
           <ProfileRow icon={PhoneIcon} label={t('Điện thoại')} value={user?.phone || '_'} hasDivider />
-          <ProfileRow icon={IdentificationBadgeIcon} label={t('Vai trò')} value={user ? getRoleLabel(user.role) : '_'} hasDivider />
+          <ProfileRow
+            icon={IdentificationBadgeIcon}
+            label={t('Vai trò')}
+            value={user ? getRoleLabel(user.role) : '_'}
+            hasDivider
+          />
           <ProfileRow
             icon={ShieldCheckIcon}
             label={t('Trạng thái tài khoản')}
@@ -227,7 +228,7 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
               icon={ChartLineIcon}
               title={t('Báo cáo sức khỏe')}
               caption={t('Ngày, tuần, tháng')}
-              onPress={() => router.navigate({ pathname: '/(tabs)/analytics', params: { tab: 'reports', returnTo: RETURN_TO_PROFILE } })}
+              onPress={() => router.push('/reports')}
             />
             <ProfileShortcutCard
               icon={ClipboardTextIcon}
@@ -244,9 +245,7 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
               icon={ListChecksIcon}
               title={t('Quyết định chuyên gia')}
               caption={
-                pendingReviewQuery.data === undefined
-                  ? '_'
-                  : t('{count} mục chờ duyệt', { count: pendingReviewQuery.data })
+                pendingReviewQuery.data === undefined ? '_' : t('{count} mục chờ duyệt', { count: pendingReviewQuery.data })
               }
               onPress={() => router.push('/(tabs)/profile/expert-activity')}
             />
@@ -271,11 +270,7 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
             <ProfileRow
               icon={UsersThreeIcon}
               label={t('Thành viên farm')}
-              caption={
-                farm
-                  ? t('{farm} · {count} thành viên', { farm: farm.name, count: memberCount ?? 0 })
-                  : t('Chưa có farm')
-              }
+              caption={farm ? t('{farm} · {count} thành viên', { farm: farm.name, count: memberCount ?? 0 }) : t('Chưa có farm')}
               onPress={farm ? () => router.push('/(tabs)/profile/members') : undefined}
             />
           </Card>
@@ -317,7 +312,11 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
               label={t('Ngôn ngữ')}
               onPress={isSwitching ? undefined : onSwitchLanguage}
               trailing={<LanguageFlag language={language} />}
-              accessibilityLabel={language === 'vi' ? 'Ngôn ngữ: Tiếng Việt. Chạm để chuyển sang English' : 'Language: English. Tap to switch to Tiếng Việt'}
+              accessibilityLabel={
+                language === 'vi'
+                  ? 'Ngôn ngữ: Tiếng Việt. Chạm để chuyển sang English'
+                  : 'Language: English. Tap to switch to Tiếng Việt'
+              }
               hasDivider
             />
             <ProfileRow

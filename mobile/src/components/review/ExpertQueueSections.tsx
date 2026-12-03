@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, type Href } from 'expo-router'
 import {
@@ -15,12 +15,12 @@ import { RetryLine } from '@/components/common/RetryLine'
 import { HomeSection } from '@/components/home/HomeSection'
 import { ProfileRow } from '@/components/profile/ProfileRow'
 import { ReviewDecisionSheets } from '@/components/review/ReviewDecisionSheets'
-import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { useAllFarmsPendingVerdicts } from '@/hooks/alert/useAllFarmsPendingVerdicts'
 import { useFarmPendingReports } from '@/hooks/analytics/useFarmPendingReports'
 import { useFarmsPendingWork } from '@/hooks/analytics/useFarmsPendingWork'
 import { useExpertQueue } from '@/hooks/expert-activity/useExpertQueue'
@@ -31,11 +31,12 @@ import { useProposalList } from '@/hooks/expert-activity/useProposalList'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useFarmHealthDisagreements } from '@/hooks/health/useFarmHealthDisagreements'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import type { CoefficientProposal, ExpertQueueItem, ExpertQueueKind, ParameterReview } from '@/types'
 import { describeReviewChanges, getDetailPreview, getProposalLines } from '@/utils/account.utils'
 import { formatDateTime, formatTimeAgo, getVietnamDate } from '@/utils/date.utils'
 import {
-  countExpertQueue,
+  alertToQueueItem,
   disagreementToQueueItem,
   findQueueGroup,
   getDisagreementWindow,
@@ -44,6 +45,7 @@ import {
   mergeQueueGroups,
   reportToQueueItem,
 } from '@/utils/expertQueue.utils'
+import { PENDING_KIND_ORDER, QUEUE_GROUPS, getQueueGroupOf, type QueueGroupId } from '@/utils/pendingWork.utils'
 import { getParameterReviewGroupLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
@@ -55,26 +57,34 @@ const LIST_SKELETON_HEIGHT = 120
 const QUEUE_LINK_KINDS: readonly ExpertQueueKind[] = [
   'alert_verdict',
   'weather_proposal',
+  'profile_draft',
+  'recommendation_rule',
   'report_conclusion',
   'disagreeing_day',
   'season_conclusion',
 ]
-// Nhóm luôn có khung (cùng 4 ô đếm ở Trang chủ), hết việc thì khung báo "không có" như khung cảnh báo; nhóm khác hết việc thì ẩn
-const ALWAYS_SHOWN_KINDS: ReadonlySet<ExpertQueueKind> = new Set([
-  'alert_verdict',
-  'parameter_review',
-  'report_conclusion',
-  'disagreeing_day',
-])
-// Câu khi nhóm không còn việc nào
-const EMPTY_TEXTS: Partial<Record<ExpertQueueKind, string>> = {
+// Câu khi một loại việc không còn việc nào: một câu đầy đủ, đọc là hiểu (user, 02/12/2026)
+const EMPTY_TEXTS: Record<ExpertQueueKind, string> = {
   alert_verdict: 'Không có cảnh báo nào chờ bạn kết luận',
+  parameter_review: 'Không có thay đổi nào của chủ trại chờ duyệt',
+  coefficient_proposal: 'Không có gợi ý hệ số nào chờ duyệt',
   report_conclusion: 'Không có báo cáo nào chờ kết luận',
   disagreeing_day: 'Không có ngày lệch nào',
   weather_proposal: 'Không có đề xuất luật thời tiết nào',
   season_conclusion: 'Không có mùa vụ nào chờ kết luận',
+  profile_draft: 'Không có hồ sơ nào chờ duyệt',
+  recommendation_rule: 'Không có luật nào chờ bật',
 }
 
+// Câu trong khung trắng của nhóm không còn việc (user, 02/12/2026: nhóm trống vẫn hiện, báo bằng khung trắng; không còn khung
+// "Các mục đã hết việc" vì web không có)
+const GROUP_EMPTY_TEXTS: Record<QueueGroupId, string> = {
+  config_review: 'Không có thay đổi, hồ sơ hay luật nào chờ duyệt',
+  algorithm_tuning: 'Không có gợi ý hệ số hay đề xuất luật thời tiết nào chờ duyệt',
+  periodic_closing: 'Không có báo cáo, ngày lệch hay mùa vụ nào chờ kết luận',
+}
+
+// Icon của từng loại việc trong danh sách việc chờ
 const KIND_ICONS: Record<ExpertQueueKind, Icon> = {
   alert_verdict: WarningCircleIcon,
   parameter_review: SlidersHorizontalIcon,
@@ -92,17 +102,19 @@ interface ExpertQueueSectionsProps {
   farmIds: string[]
   // Câu báo kết quả, màn hiện bằng Toast
   onDone: (message: string) => void
-  // Trang chủ của chuyên gia tự vẽ cảnh báo chờ kết luận (kèm kết quả kiểm tại chỗ) nên bỏ nhóm đó ở đây
-  hidesAlertGroup?: boolean
-  // Màn đang chứa danh sách (Trang chủ hoặc Việc chờ): màn mở từ đây bấm ‹ thì về đúng màn này
+  // Màn đang chứa danh sách (Việc chờ, màn nhà yến): màn mở từ đây bấm ‹ thì về đúng màn này
   returnTo: string
+  // Chỉ việc của một nhà (nhà đang xem ở Trang chủ khi mở màn Việc chờ, hoặc màn nhà yến); không truyền là mọi nhà
+  houseId?: string | null
+  // Chỉ các nhóm này (màn "Cần duyệt" / "Cần chốt số liệu" mở từ ô số ở Trang chủ, user 02/12/2026); không truyền là mọi nhóm
+  groupIds?: readonly QueueGroupId[]
 }
 
 // Việc chờ chuyên gia của một farm (GET /expert-activity/queue, BR-22): cảnh báo suy luận chờ kết luận, thay đổi của chủ trại chờ
 // duyệt (đủ 7 nhóm, theo cả farm — không lọc Zone nên mục của nhà và camera không bị giấu), gợi ý hệ số, đề xuất luật thời tiết,
 // báo cáo chờ kết luận, ngày lệch, mùa vụ chờ kết luận (mở thẻ chu kỳ ở màn Thu hoạch). Mục duyệt và gợi ý hệ số quyết định ngay
-// trong sheet; việc khác mở màn xử lý. Hồ sơ, luật khuyến nghị chỉ có trên web (Report 4 §5.4) nên chỉ báo số
-export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, returnTo }: ExpertQueueSectionsProps) {
+// trong sheet; việc khác mở màn xử lý, kể cả hồ sơ cấu hình bản nháp và luật khuyến nghị chờ bật (màn profiles/, recommendation-rules/)
+export function ExpertQueueSections({ farmIds, onDone, returnTo, houseId = null, groupIds }: ExpertQueueSectionsProps) {
   const palette = usePalette()
   const isCombined = farmIds.length > 1
   // Một farm: danh sách tải thêm theo trang; nhiều farm: mỗi farm một trang lớn rồi gộp
@@ -117,7 +129,9 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
         data:
           combinedQueues.isLoading || combinedQueues.isError
             ? undefined
-            : { groups: mergeQueueGroups([...combinedQueues.groupsByFarmId.values()]) },
+            : {
+                groups: mergeQueueGroups([...combinedQueues.groupsByFarmId.values()]),
+              },
       }
     : singleQueueQuery
   const singleReviewsQuery = useParameterReviewList(farmId, !isCombined, 'PENDING_REVIEW')
@@ -147,8 +161,9 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
   const queueGroups = queueQuery.data?.groups ?? []
   const reportGroup = findQueueGroup(queueGroups, 'report_conclusion')
   const dayGroup = findQueueGroup(queueGroups, 'disagreeing_day')
-  const needsAllReports = Boolean(reportGroup && reportGroup.total > reportGroup.items.length)
-  const needsAllDays = Boolean(dayGroup && dayGroup.total > dayGroup.items.length)
+  // Lọc theo một nhà thì cần đủ danh sách, không chỉ 5 việc đầu, mới biết nhà đó còn việc nào
+  const needsAllReports = Boolean(reportGroup && (houseId ? reportGroup.total > 0 : reportGroup.total > reportGroup.items.length))
+  const needsAllDays = Boolean(dayGroup && (houseId ? dayGroup.total > 0 : dayGroup.total > dayGroup.items.length))
   const pendingReportsQuery = useFarmPendingReports(farmId, !isCombined && needsAllReports)
   const disagreementWindow = getDisagreementWindow(getVietnamDate())
   const disagreementsQuery = useFarmHealthDisagreements(
@@ -163,6 +178,13 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
     disagreementWindow.to,
     isCombined && (needsAllReports || needsAllDays),
   )
+  // Danh sách tải theo trang hiện đủ, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp; nhiều dòng thì khung
+  // cuộn bên trong (CappedList)
+  useLoadAllPages(pendingReportsQuery, !isCombined && needsAllReports)
+  useLoadAllPages(singleReviewsQuery, !isCombined)
+  useLoadAllPages(singleProposalsQuery, !isCombined)
+  // Cảnh báo chờ kết luận đầy đủ (tối đa 50 mỗi farm, cùng khoá với usePendingWork nên không gọi thêm), kể cả cảnh báo đã đóng
+  const verdictsQuery = useAllFarmsPendingVerdicts(farmIds, true)
   const directory = useZoneDirectory()
   const [openedReview, setOpenedReview] = useState<ParameterReview | null>(null)
   const [openedProposal, setOpenedProposal] = useState<CoefficientProposal | null>(null)
@@ -179,7 +201,6 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
   }
 
   const groups = queueQuery.data.groups
-  const { webOnlyTotal } = countExpertQueue(groups)
   const reviews = isCombined ? combinedDecisions.reviews : flattenUniquePages(singleReviewsQuery.data?.pages)
   const proposals = isCombined ? combinedDecisions.proposals : flattenUniquePages(singleProposalsQuery.data?.pages)
   // Nhà theo tên (tên nhà không trùng trong một farm; gộp nhiều farm thì hai farm trùng tên nhà hiếm gặp, lấy nhà gặp trước): hàng
@@ -189,14 +210,26 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
   )
 
   // Nhà › Zone của một mục, tra tên từ danh sách đã tải
-  const getScopeText = (zoneId?: string | null, houseId?: string | null): string => {
+  const getScopeText = (zoneId?: string | null, itemHouseId?: string | null): string => {
     const zone = zoneId ? directory.zoneById.get(zoneId) : undefined
-    const house = directory.houseById.get(houseId ?? zone?.house_id ?? '')
+    const house = directory.houseById.get(itemHouseId ?? zone?.house_id ?? '')
     return [house?.name, zone?.name].filter(Boolean).join(' › ')
   }
 
   const openHref = (href: Href | null) => {
     if (href) router.push(href)
+  }
+
+  // Nhà của một mục duyệt hoặc gợi ý hệ số: mục theo nhà ghi house_id, mục theo Zone tra nhà của Zone
+  const houseOfZone = (zoneId?: string | null): string | null =>
+    (zoneId ? directory.zoneById.get(zoneId)?.house_id : undefined) ?? null
+  // Việc của hàng việc chờ có thuộc nhà đang lọc không; không lọc thì việc nào cũng giữ
+  const isItemInHouse = (kind: ExpertQueueKind, item: ExpertQueueItem): boolean => {
+    // Hồ sơ cấu hình, luật khuyến nghị thuộc cả farm: luôn hiện, không lọc theo nhà
+    if (!houseId || kind === 'profile_draft' || kind === 'recommendation_rule') return true
+    // Đề xuất luật thời tiết: id của việc là id nhà
+    if (kind === 'weather_proposal') return item.id === houseId
+    return item.house_name ? houseIdByName.get(item.house_name) === houseId : false
   }
 
   // Việc của một nhóm: danh sách đầy đủ khi đã tải (báo cáo, ngày lệch), không thì 5 việc đầu của hàng việc chờ
@@ -213,14 +246,36 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
       )
     }
     if (kind === 'disagreeing_day' && disagreementsQuery.data) return disagreementsQuery.data.map(disagreementToQueueItem)
+    if (kind === 'alert_verdict' && verdictsQuery.data) {
+      return verdictsQuery.data.alerts.map(alert => {
+        const alertHouseId = alert.house_id ?? houseOfZone(alert.zone_id)
+        return alertToQueueItem(alert, (alertHouseId && directory.houseById.get(alertHouseId)?.name) || null)
+      })
+    }
     return queueItems
   }
 
-  // Một nhóm: tối đa 5 dòng, nhiều hơn thì cuộn trong khung; chạm mở màn xử lý
-  const renderLinkGroup = (kind: ExpertQueueKind) => {
+  // Việc của một nhóm sau khi lọc nhà, và số trên tiêu đề
+  const linkGroupOf = (kind: ExpertQueueKind) => {
     const group = findQueueGroup(groups, kind) ?? { kind, total: 0, items: [] }
-    if (group.total === 0 && !ALWAYS_SHOWN_KINDS.has(kind)) return null
-    const items = getGroupItems(kind, group.items)
+    const items = getGroupItems(kind, group.items).filter(item => isItemInHouse(kind, item))
+    const isFarmLevel = kind === 'profile_draft' || kind === 'recommendation_rule'
+    return { items, isFarmLevel, shownTotal: houseId && !isFarmLevel ? items.length : group.total }
+  }
+
+  // Khung của một loại việc: tiêu đề phụ nhỏ bên trong khung nhóm
+  const renderKindFrame = (key: string, title: string, children: ReactNode) => (
+    <View key={key} style={styles.kindBlock}>
+      <Text variant="body" weight="semiBold" accessibilityRole="header">
+        {title}
+      </Text>
+      {children}
+    </View>
+  )
+
+  // Một nhóm còn việc: tối đa 5 dòng, nhiều hơn thì cuộn trong khung; chạm mở màn xử lý
+  const renderLinkGroup = (kind: ExpertQueueKind) => {
+    const { items, isFarmLevel, shownTotal } = linkGroupOf(kind)
     const KindIcon = KIND_ICONS[kind]
     const caption = (item: ExpertQueueItem) =>
       [
@@ -230,18 +285,19 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
       ]
         .filter(Boolean)
         .join(' · ')
-    return (
-      <HomeSection
-        key={kind}
-        title={t('{label} ({count})', {
-          label: getExpertQueueKindLabel(kind),
-          count: group.total,
-        })}
-      >
+    return renderKindFrame(
+      kind,
+      t('{label} ({count})', {
+        label: isFarmLevel
+          ? t('{label} · cả trang trại', { label: getExpertQueueKindLabel(kind) })
+          : getExpertQueueKindLabel(kind),
+        count: shownTotal,
+      }),
+      <>
         <Card style={styles.listCard}>
           <CappedList
             cardPaddingVertical={Spacing.xs}
-            emptyText={t(EMPTY_TEXTS[kind] ?? 'Không còn việc nào trong mục này')}
+            emptyText={t(EMPTY_TEXTS[kind])}
             rows={items.map((item, index) => {
               const href = getQueueItemHref(
                 kind,
@@ -262,55 +318,86 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
             })}
           />
         </Card>
-        {kind === 'report_conclusion' && pendingReportsQuery.hasNextPage && (
-          <Button
-            label={t('Xem thêm')}
-            variant="link"
-            loading={pendingReportsQuery.isFetchingNextPage}
-            onPress={() => pendingReportsQuery.fetchNextPage()}
-          />
-        )}
-        {group.total > items.length && !(kind === 'report_conclusion' && pendingReportsQuery.hasNextPage) && (
+        {shownTotal > items.length && !(kind === 'report_conclusion' && pendingReportsQuery.hasNextPage) && (
           <Text variant="small" color={palette.textSecondary}>
             {kind === 'alert_verdict'
-              ? t('Đang hiện {shown}/{total}, phần còn lại xem ở tab Cảnh báo', { shown: items.length, total: group.total })
+              ? t('Đang hiện {shown}/{total}, phần còn lại xem ở tab Cảnh báo', { shown: items.length, total: shownTotal })
               : t('Đang hiện {shown}/{total} việc mới nhất', {
                   shown: items.length,
-                  total: group.total,
+                  total: shownTotal,
                 })}
           </Text>
         )}
-      </HomeSection>
+      </>,
     )
   }
 
-  const reviewTotal = findQueueGroup(groups, 'parameter_review')?.total ?? reviews.length
-  const proposalTotal = findQueueGroup(groups, 'coefficient_proposal')?.total ?? proposals.length
+  // Lọc theo nhà đang chọn; không lọc thì số trên tiêu đề là tổng của hàng việc chờ (có thể nhiều hơn số đã tải)
+  const shownReviews = houseId ? reviews.filter(review => (review.house_id ?? houseOfZone(review.zone_id)) === houseId) : reviews
+  const shownProposals = houseId ? proposals.filter(proposal => houseOfZone(proposal.zone_id) === houseId) : proposals
+  const reviewTotal = houseId ? shownReviews.length : (findQueueGroup(groups, 'parameter_review')?.total ?? reviews.length)
+  const proposalTotal = houseId
+    ? shownProposals.length
+    : (findQueueGroup(groups, 'coefficient_proposal')?.total ?? proposals.length)
 
   // Danh sách tải đủ theo trang của mục duyệt hoặc gợi ý hệ số: khung xương khi tải, dòng Thử lại khi lỗi
   const renderListState = (query: { isLoading: boolean; isError: boolean; refetch: () => unknown }, message: string) => {
     if (query.isLoading) return <Skeleton width="100%" height={LIST_SKELETON_HEIGHT} radius={Radius.lg} />
-    if (query.isError) return <RetryLine message={message} onRetry={() => void query.refetch()} />
+    if (query.isError) {
+      return (
+        <Card style={styles.emptyCard}>
+          <RetryLine message={message} onRetry={() => void query.refetch()} />
+        </Card>
+      )
+    }
     return null
   }
 
-  return (
-    <View style={styles.sections}>
-      {!hidesAlertGroup && renderLinkGroup('alert_verdict')}
-      {/* Thay đổi chờ duyệt luôn có khung; hết việc thì khung báo không có */}
-      <HomeSection
-        title={t('{label} ({count})', {
-          label: getExpertQueueKindLabel('parameter_review'),
-          count: reviewTotal,
-        })}
-      >
+  // Loại việc được hiện: mọi loại, hoặc chỉ loại của các nhóm đã chọn (cảnh báo chờ kết luận không thuộc nhóm nào nên không có)
+  const allowedKinds = groupIds
+    ? new Set(QUEUE_GROUPS.filter(group => groupIds.includes(group.id)).flatMap(group => group.kinds))
+    : null
+  const isAllowed = (kind: ExpertQueueKind) => !allowedKinds || allowedKinds.has(kind)
+  const linkKinds = QUEUE_LINK_KINDS.filter(kind => isAllowed(kind))
+  const allSections: { kind: ExpertQueueKind; hasWork: boolean; count: number; render: () => ReactNode }[] = [
+    ...linkKinds.map(kind => {
+      const shownTotal = linkGroupOf(kind).shownTotal
+      return { kind, hasWork: shownTotal > 0, count: shownTotal, render: () => renderLinkGroup(kind) }
+    }),
+    {
+      kind: 'parameter_review' as const,
+      // Hàng việc chờ báo 0 thì không có việc, kể cả khi danh sách tải lỗi (không hiện dòng lỗi thừa)
+      hasWork:
+        findQueueGroup(groups, 'parameter_review')?.total !== 0 &&
+        (reviewsQuery.isLoading || reviewsQuery.isError || reviewTotal > 0),
+      count: reviewTotal,
+      render: () => renderReviews(),
+    },
+    {
+      kind: 'coefficient_proposal' as const,
+      hasWork:
+        findQueueGroup(groups, 'coefficient_proposal')?.total !== 0 &&
+        (proposalsQuery.isLoading || proposalsQuery.isError || proposalTotal > 0),
+      count: proposalTotal,
+      render: () => renderProposals(),
+    },
+  ]
+  const sections = allSections.filter(section => isAllowed(section.kind))
+  const order = (kind: ExpertQueueKind) => PENDING_KIND_ORDER.indexOf(kind)
+  const workSections = sections.filter(section => section.hasWork).sort((first, second) => order(first.kind) - order(second.kind))
+
+  function renderReviews() {
+    return renderKindFrame(
+      'parameter_review',
+      t('{label} ({count})', { label: getExpertQueueKindLabel('parameter_review'), count: reviewTotal }),
+      <>
         {renderListState(reviewsQuery, t('Không tải được thay đổi chờ duyệt'))}
         {!reviewsQuery.isLoading && !reviewsQuery.isError && (
           <Card style={styles.listCard}>
             <CappedList
               cardPaddingVertical={Spacing.xs}
               emptyText={t('Không có thay đổi nào chờ duyệt')}
-              rows={reviews.map((review, index) => (
+              rows={shownReviews.map((review, index) => (
                 <ProfileRow
                   key={review._id}
                   icon={SlidersHorizontalIcon}
@@ -320,65 +407,93 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
                     .join('\n')}
                   details={getDetailPreview(describeReviewChanges(review))}
                   onPress={() => setOpenedReview(review)}
-                  hasDivider={index < reviews.length - 1}
+                  hasDivider={index < shownReviews.length - 1}
                 />
               ))}
             />
           </Card>
         )}
-        {reviewsQuery.hasNextPage && (
-          <Button
-            label={t('Xem thêm')}
-            variant="link"
-            loading={reviewsQuery.isFetchingNextPage}
-            onPress={() => reviewsQuery.fetchNextPage()}
-          />
-        )}
-      </HomeSection>
-      {proposalTotal > 0 && (
-        <HomeSection
-          title={t('{label} ({count})', {
-            label: getExpertQueueKindLabel('coefficient_proposal'),
-            count: proposalTotal,
-          })}
-        >
-          {renderListState(proposalsQuery, t('Không tải được gợi ý hệ số'))}
-          {!proposalsQuery.isLoading && !proposalsQuery.isError && (
-            <Card style={styles.listCard}>
-              <CappedList
-                cardPaddingVertical={Spacing.xs}
-                emptyText={t('Không còn gợi ý hệ số nào chờ duyệt')}
-                rows={proposals.map((proposal, index) => (
-                  <ProfileRow
-                    key={proposal._id}
-                    icon={SlidersHorizontalIcon}
-                    label={getScopeText(proposal.zone_id) || t('Gợi ý hệ số')}
-                    caption={formatDateTime(proposal.created_at)}
-                    details={getDetailPreview(getProposalLines(proposal))}
-                    onPress={() => setOpenedProposal(proposal)}
-                    hasDivider={index < proposals.length - 1}
-                  />
-                ))}
-              />
-            </Card>
-          )}
-          {proposalsQuery.hasNextPage && (
-            <Button
-              label={t('Xem thêm')}
-              variant="link"
-              loading={proposalsQuery.isFetchingNextPage}
-              onPress={() => proposalsQuery.fetchNextPage()}
+      </>,
+    )
+  }
+
+  function renderProposals() {
+    return renderKindFrame(
+      'coefficient_proposal',
+      t('{label} ({count})', { label: getExpertQueueKindLabel('coefficient_proposal'), count: proposalTotal }),
+      <>
+        {renderListState(proposalsQuery, t('Không tải được gợi ý hệ số'))}
+        {!proposalsQuery.isLoading && !proposalsQuery.isError && (
+          <Card style={styles.listCard}>
+            <CappedList
+              cardPaddingVertical={Spacing.xs}
+              emptyText={t('Không còn gợi ý hệ số nào chờ duyệt')}
+              rows={shownProposals.map((proposal, index) => (
+                <ProfileRow
+                  key={proposal._id}
+                  icon={SlidersHorizontalIcon}
+                  label={getScopeText(proposal.zone_id) || t('Gợi ý hệ số')}
+                  caption={formatDateTime(proposal.created_at)}
+                  details={getDetailPreview(getProposalLines(proposal))}
+                  onPress={() => setOpenedProposal(proposal)}
+                  hasDivider={index < shownProposals.length - 1}
+                />
+              ))}
             />
+          </Card>
+        )}
+      </>,
+    )
+  }
+
+  const renderEmptyCard = (text: string) => (
+    <Card style={styles.emptyCard}>
+      <Text variant="body" color={palette.textSecondary}>
+        {text}
+      </Text>
+    </Card>
+  )
+
+  // Các khung từ trên xuống: loại việc không thuộc nhóm nào (cảnh báo chờ kết luận ở màn Việc chờ), rồi 3 nhóm (QUEUE_GROUPS, hoặc
+  // chỉ các nhóm đã chọn). Khung nào hết việc vẫn hiện, báo bằng khung trắng; giữa các khung có đường kẻ mảnh (user, 02/12/2026)
+  const blocks: { key: string; node: ReactNode }[] = []
+  for (const section of sections.filter(item => !getQueueGroupOf(item.kind))) {
+    blocks.push({
+      key: section.kind,
+      node: section.hasWork
+        ? section.render()
+        : renderKindFrame(
+            section.kind,
+            t('{label} ({count})', { label: getExpertQueueKindLabel(section.kind), count: 0 }),
+            renderEmptyCard(t(EMPTY_TEXTS[section.kind])),
+          ),
+    })
+  }
+  for (const group of QUEUE_GROUPS.filter(item => !groupIds || groupIds.includes(item.id))) {
+    const groupSections = workSections.filter(section => group.kinds.includes(section.kind))
+    const groupTotal = groupSections.reduce((sum, section) => sum + section.count, 0)
+    blocks.push({
+      key: group.id,
+      node: (
+        <HomeSection title={t('{label} ({count})', { label: t(group.title), count: groupTotal })}>
+          {groupSections.length > 0 ? (
+            <View style={styles.groupBody}>{groupSections.map(section => section.render())}</View>
+          ) : (
+            renderEmptyCard(t(GROUP_EMPTY_TEXTS[group.id]))
           )}
         </HomeSection>
-      )}
-      {QUEUE_LINK_KINDS.filter(kind => kind !== 'alert_verdict').map(renderLinkGroup)}
-      {webOnlyTotal > 0 && (
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Còn {count} việc xử lý trên bản web: hồ sơ cấu hình, luật khuyến nghị.', { count: webOnlyTotal })}
-        </Text>
-      )}
+      ),
+    })
+  }
 
+  return (
+    <View style={styles.sections}>
+      {blocks.map((block, index) => (
+        <Fragment key={block.key}>
+          {index > 0 && <View style={[styles.divider, { backgroundColor: palette.divider }]} />}
+          {block.node}
+        </Fragment>
+      ))}
       <ReviewDecisionSheets
         review={openedReview}
         proposal={openedProposal}
@@ -392,7 +507,13 @@ export function ExpertQueueSections({ farmIds, onDone, hidesAlertGroup = false, 
 }
 
 const styles = StyleSheet.create({
-  sections: { gap: Spacing.xl },
+  sections: { gap: Spacing.lg },
   // overflow hidden: dòng cuộn trong khung bị cắt theo góc bo của card
   listCard: { paddingVertical: Spacing.xs, overflow: 'hidden' },
+  emptyCard: { paddingVertical: Spacing.md },
+  // Đường kẻ mảnh giữa các khung
+  divider: { height: BorderWidth.hairline },
+  // Khung nhóm: các loại việc cách nhau rõ hơn dòng trong một loại
+  groupBody: { gap: Spacing.lg },
+  kindBlock: { gap: Spacing.sm },
 })

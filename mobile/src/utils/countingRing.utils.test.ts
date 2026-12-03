@@ -2,6 +2,14 @@ import { describe, expect, it } from '@jest/globals'
 import type { CountingRing } from '@/types'
 import {
   areRingsComplete,
+  buildRingHistoryEntries,
+  canAddRingFrame,
+  createRingPair,
+  findLinkedVertices,
+  getPairPartner,
+  moveRingVertices,
+  pickFreePairCenter,
+  removeRingFrame,
   createSquareRing,
   dragRingPoint,
   findNearestVertex,
@@ -11,8 +19,6 @@ import {
   isRingComplete,
   isRingListChanged,
   moveRingVertex,
-  pickFreeRingCenter,
-  removeRingAt,
   ringsOfCamera,
   type RingPoint,
   toRingPoint,
@@ -74,11 +80,6 @@ describe('khung vuông mặc định', () => {
     ])
     expect(ring.into_ring_is_exit).toBe(false)
   })
-
-  it('tâm khung mới chọn chỗ còn trống, lần lượt trái rồi phải', () => {
-    expect(pickFreeRingCenter([])).toEqual([0.3, 0.5])
-    expect(pickFreeRingCenter([createSquareRing([0.3, 0.5], 16 / 9, true)])).toEqual([0.7, 0.5])
-  })
 })
 
 describe('kéo góc và chọn khung', () => {
@@ -124,12 +125,6 @@ describe('nhiều vòng (VISION-FR-018)', () => {
     expect(areRingsComplete([])).toBe(true)
   })
 
-  it('bỏ một vòng thì chọn vòng cuối còn lại', () => {
-    const second = { ...square, into_ring_is_exit: false }
-    expect(removeRingAt([square, second, square], 0)).toEqual({ rings: [second, square], activeIndex: 1 })
-    expect(removeRingAt([square], 0)).toEqual({ rings: [], activeIndex: 0 })
-  })
-
   it('bản ghi cũ chỉ có counting_ring vẫn đọc được', () => {
     expect(ringsOfCamera({ counting_ring: { ...square, updated_at: 'x' } })).toEqual([square])
     expect(ringsOfCamera({ counting_rings: [], counting_ring: square })).toEqual([])
@@ -160,5 +155,102 @@ describe('dragRingPoint', () => {
 
   it('kéo quá mép thì kẹp trong khung', () => {
     expect(dragRingPoint([0.9, 0.1], { x: 400, y: -400 }, frame)).toEqual([1, 0])
+  })
+})
+
+describe('buildRingHistoryEntries', () => {
+  it('mới nhất trước: vẽ, vẽ lại, xoá vòng; bản ghi cũ là một vòng', () => {
+    const ring: CountingRing = {
+      points: [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ],
+      into_ring_is_exit: true,
+    }
+    const entries = buildRingHistoryEntries([
+      {
+        changed_by: 'u1',
+        changed_by_role: 'FARM_TECHNICIAN',
+        changed_at: '2026-11-01T01:00:00.000Z',
+        old_value: null,
+        new_value: ring,
+      },
+      {
+        changed_by: 'u2',
+        changed_by_role: 'DOMAIN_EXPERT',
+        changed_at: '2026-11-02T01:00:00.000Z',
+        old_value: ring,
+        new_value: [ring, ring],
+      },
+      {
+        changed_by: 'u2',
+        changed_by_role: 'DOMAIN_EXPERT',
+        changed_at: '2026-11-03T01:00:00.000Z',
+        old_value: [ring],
+        new_value: [],
+      },
+    ])
+    expect(entries.map(entry => entry.title)).toEqual(['Xoá vòng đếm', 'Vẽ lại vòng đếm', 'Vẽ vòng đếm'])
+    expect(entries.map(entry => entry.trailing)).toEqual(['Vòng mặc định', '2 vòng', '1 vòng'])
+    expect(entries[2].caption.startsWith('Kỹ thuật viên nhà yến · ')).toBe(true)
+  })
+})
+
+describe('khung đôi', () => {
+  it('createRingPair: 2 ô liền nhau, ô trái chim ra, ô phải chim về, chung 2 điểm cạnh giữa', () => {
+    const [exitRing, entryRing] = createRingPair([0.5, 0.5], 1)
+    expect(exitRing.into_ring_is_exit).toBe(true)
+    expect(entryRing.into_ring_is_exit).toBe(false)
+    expect(exitRing.points).toEqual([
+      [0.35, 0.35],
+      [0.5, 0.35],
+      [0.5, 0.65],
+      [0.35, 0.65],
+    ])
+    expect(entryRing.points).toEqual([
+      [0.5, 0.35],
+      [0.65, 0.35],
+      [0.65, 0.65],
+      [0.5, 0.65],
+    ])
+    expect(getPairPartner([exitRing, entryRing], 0)).toBe(1)
+    expect(getPairPartner([exitRing, entryRing], 1)).toBe(0)
+  })
+
+  it('vòng lẻ không có ô cùng khung', () => {
+    const single = createSquareRing([0.3, 0.5], 1, true)
+    const [exitRing, entryRing] = createRingPair([0.5, 0.75], 1)
+    expect(getPairPartner([single, exitRing, entryRing], 0)).toBeNull()
+    expect(getPairPartner([single, exitRing, entryRing], 2)).toBe(1)
+  })
+
+  it('kéo điểm của cạnh chung thì cả hai ô cùng đổi; điểm ngoài chỉ đổi một ô', () => {
+    const pair = createRingPair([0.5, 0.5], 1)
+    const shared = findLinkedVertices(pair, { ringIndex: 0, pointIndex: 1 })
+    expect(shared).toEqual([
+      { ringIndex: 0, pointIndex: 1 },
+      { ringIndex: 1, pointIndex: 0 },
+    ])
+    const moved = moveRingVertices(pair, shared, [0.55, 0.3])
+    expect(moved[0].points[1]).toEqual([0.55, 0.3])
+    expect(moved[1].points[0]).toEqual([0.55, 0.3])
+    expect(findLinkedVertices(pair, { ringIndex: 0, pointIndex: 0 })).toEqual([{ ringIndex: 0, pointIndex: 0 }])
+  })
+
+  it('bỏ khung thì bỏ cả hai ô; khung mới đặt tránh khung đang có', () => {
+    const first = createRingPair([0.5, 0.5], 1)
+    const second = createRingPair(pickFreePairCenter(first), 1)
+    const rings = [...first, ...second]
+    expect(removeRingFrame(rings, 3)).toEqual({ rings: first, activeIndex: 1 })
+    expect(pickFreePairCenter([])).toEqual([0.5, 0.5])
+  })
+})
+
+describe('canAddRingFrame', () => {
+  it('chỉ thêm khung khi camera chưa còn vòng nào', () => {
+    expect(canAddRingFrame([])).toBe(true)
+    expect(canAddRingFrame(createRingPair([0.5, 0.5], 16 / 9))).toBe(false)
+    expect(canAddRingFrame([createRingPair([0.5, 0.5], 16 / 9)[0]])).toBe(false)
   })
 })

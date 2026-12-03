@@ -7,6 +7,8 @@ import { usePalette } from '@/hooks/theme/usePalette'
 
 interface HomeSectionProps {
   title: string
+  // Dòng nhỏ xám dưới tiêu đề, nói khối này tính trên phạm vi nào (Trang chủ chuyên gia: mọi trang trại, nhà yến đang quản lý)
+  caption?: string
   // Chữ nút bên phải tiêu đề, ví dụ "Xem tất cả"; không truyền thì không hiện
   actionLabel?: string
   onAction?: () => void
@@ -18,19 +20,30 @@ interface HomeSectionProps {
 }
 
 // Một khối của Trang chủ: tiêu đề + nút phụ bên phải + nội dung bên dưới
-export function HomeSection({ title, actionLabel, onAction, hasChevron = false, isCompact = false, children }: HomeSectionProps) {
+export function HomeSection({
+  title,
+  caption,
+  actionLabel,
+  onAction,
+  hasChevron = false,
+  isCompact = false,
+  children,
+}: HomeSectionProps) {
   const palette = usePalette()
 
   return (
     <View style={[styles.section, isCompact && styles.compactSection]}>
       <View style={[styles.header, isCompact && styles.compactHeader]}>
-        <Text
-          variant={isCompact ? 'body' : 'heading'}
-          weight="semiBold"
-          accessibilityRole="header"
-        >
-          {title}
-        </Text>
+        <View style={styles.titleBlock}>
+          <Text variant={isCompact ? 'body' : 'heading'} weight="semiBold" accessibilityRole="header">
+            {title}
+          </Text>
+          {caption && (
+            <Text variant="small" color={palette.textSecondary}>
+              {caption}
+            </Text>
+          )}
+        </View>
         {actionLabel && onAction && (
           <Pressable
             accessibilityRole="button"
@@ -60,5 +73,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   compactHeader: { paddingHorizontal: Spacing.xs },
+  // Tiêu đề và dòng phụ chiếm phần còn lại, nút bên phải không bị đẩy ra ngoài
+  titleBlock: { flex: 1, minWidth: 0, gap: 2 },
   action: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
 })

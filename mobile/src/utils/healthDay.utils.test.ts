@@ -1,19 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { HealthReason, HouseHealthDay } from '@/types'
-import {
-  countDisagreements,
-  formatAgreementIndex,
-  formatEvaluationRate,
-  formatHealthReason,
-  formatIndicatorValue,
-  formatLastRatingDay,
-  getDisagreementDirection,
-  getHouseDayDisplay,
-  getMyRatingCaption,
-  getPendingRatingRange,
-  groupPendingDaysByHouse,
-  shiftDate,
-} from '@/utils/healthDay.utils'
+import { countDisagreements, formatAgreementIndex, formatEvaluationRate, formatHealthReason, formatIndicatorValue, formatLastRatingDay, getDisagreementDirection, getHouseDayDisplay, getMyRatingCaption, getPendingRatingRange, groupPendingDaysByHouse, shiftDate, formatRatioPercent, summarizePendingTasks } from '@/utils/healthDay.utils'
 
 // Ngày tối thiểu cho test; mặc định còn chờ chấm nhưng vẫn có đủ trạng thái (BR-31, Report 3 4.2.14)
 function buildDay(houseId: string, date: string, overrides: Partial<HouseHealthDay> = {}): HouseHealthDay {
@@ -34,11 +21,9 @@ function buildDay(houseId: string, date: string, overrides: Partial<HouseHealthD
     ...overrides,
   }
 }
-
 function reason(code: HealthReason['code'], values: Record<string, unknown> = {}, extra: Partial<HealthReason> = {}): HealthReason {
   return { code, source: null, level: null, values, ...extra }
 }
-
 describe('formatHealthReason', () => {
   it('lý do một chỉ số lệch kèm mức viết thường', () => {
     expect(
@@ -97,7 +82,6 @@ describe('formatHealthReason', () => {
     expect(formatHealthReason(reason('NOISE_EPISODES', {}, { source: 'noise' }))).toBe('Tiếng ồn:  đợt ồn bất thường ()')
   })
 })
-
 describe('formatIndicatorValue', () => {
   it('đơn vị theo nguồn, thiếu thì "_"', () => {
     expect(formatIndicatorValue('environment', 92.4)).toBe('92,4 %')
@@ -106,7 +90,6 @@ describe('formatIndicatorValue', () => {
     expect(formatIndicatorValue('flock', null)).toBe('_')
   })
 })
-
 describe('ngày và hạn chấm', () => {
   it('cộng trừ ngày qua tháng', () => {
     expect(shiftDate('2026-11-01', -1)).toBe('2026-10-31')
@@ -134,7 +117,6 @@ describe('ngày và hạn chấm', () => {
     expect(getMyRatingCaption({ my_rating_state: null, rating_deadline: '2026-11-08T17:00:00.000Z' })).toBeNull()
   })
 })
-
 describe('getHouseDayDisplay', () => {
   const overview = { status: 'WATCH' as const, status_reason: null }
 
@@ -151,7 +133,6 @@ describe('getHouseDayDisplay', () => {
     expect(getHouseDayDisplay({ status: null, status_reason: 'NOT_COMPUTED' })).toEqual({ kind: 'not-computed' })
   })
 })
-
 describe('groupPendingDaysByHouse', () => {
   it('nhà có ngày chờ mới nhất đứng đầu, trong nhà ngày mới nhất trước, bỏ ngày ngoài khoảng', () => {
     const groups = groupPendingDaysByHouse(
@@ -174,7 +155,6 @@ describe('groupPendingDaysByHouse', () => {
     expect(groupPendingDaysByHouse([], '2026-11-12', '2026-11-19')).toEqual([])
   })
 })
-
 describe('ngày lệch và độ khớp', () => {
   it('người chấm chọn mức nặng hơn hệ thống lúc chấm là báo nặng hơn, ngược lại hệ thống báo nặng hơn', () => {
     expect(getDisagreementDirection('ACTION', 'WATCH')).toBe('STRICTER')
@@ -192,5 +172,33 @@ describe('ngày lệch và độ khớp', () => {
     expect(formatEvaluationRate(null)).toBe('_')
     expect(formatAgreementIndex(0.6234)).toBe('0,62')
     expect(formatAgreementIndex(null)).toBe('_')
+  })
+})
+describe('summarizePendingTasks', () => {
+  it('tổng là số việc, không phải số loại việc', () => {
+    const summary = summarizePendingTasks([buildDay('house-a', '2026-10-29'), buildDay('house-b', '2026-10-29')], 1)
+    expect(summary.total).toBe(3)
+    expect(summary.summary).toBe('2 nhà chờ đánh giá ngày · 1 cảnh báo chờ quyết định')
+  })
+
+  it('đếm nhà một lần dù nhà có nhiều ngày chờ', () => {
+    const summary = summarizePendingTasks([buildDay('house-a', '2026-10-28'), buildDay('house-a', '2026-10-29')], 0)
+    expect(summary).toEqual({ total: 2, summary: '1 nhà chờ đánh giá ngày' })
+  })
+
+  it('chỉ có cảnh báo chờ quyết định', () => {
+    expect(summarizePendingTasks([], 2)).toEqual({ total: 2, summary: '2 cảnh báo chờ quyết định' })
+  })
+
+  it('không có việc thì tổng 0 và câu rỗng', () => {
+    expect(summarizePendingTasks([], 0)).toEqual({ total: 0, summary: '' })
+  })
+})
+describe('formatRatioPercent, formatAgreementIndex', () => {
+  it('tỷ lệ 0–1 thành phần trăm 1 chữ số lẻ, hệ số 2 chữ số lẻ; thiếu thì "_"', () => {
+    expect(formatRatioPercent(0.825)).toBe('82,5%')
+    expect(formatRatioPercent(null)).toBe('_')
+    expect(formatAgreementIndex(0.7234)).toBe('0,72')
+    expect(formatAgreementIndex(undefined)).toBe('_')
   })
 })

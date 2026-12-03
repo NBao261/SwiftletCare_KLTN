@@ -3,6 +3,7 @@ import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } fr
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
+import { ExpertRecommendationsScreen } from '@/components/recommendation/ExpertRecommendationsScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
@@ -57,7 +58,7 @@ function getDecisionErrorMessage(error: unknown): string {
  * định (kèm số, với chủ trại) · Đã chấp nhận · Đã đo hiệu quả · Đã từ chối · Hết hạn · Tất cả. Chủ trại chấp nhận (mở phiếu công việc
  * hoặc đổi tham số mọi Zone của nhà) hoặc từ chối kèm lý do; chuyên gia chỉ xem. Khuyến nghị đang mở hết hạn sau 7 ngày. Màn riêng ở
  * stack gốc, mở từ khối "Khuyến nghị" ở Trang chủ (farmId: farm đầu tiên còn khuyến nghị mở) */
-export default function RecommendationsScreen() {
+function RecommendationsOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -312,3 +313,9 @@ const styles = StyleSheet.create({
   empty: { gap: Spacing.xs, paddingVertical: Spacing.lg },
   more: { alignSelf: 'center' },
 })
+
+/** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertRecommendationsScreen); chủ trại và kỹ thuật viên mở màn trên */
+export default function RecommendationsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertRecommendationsScreen /> : <RecommendationsOperationsScreen />
+}

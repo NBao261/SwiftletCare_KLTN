@@ -4,6 +4,7 @@ import { Redirect } from 'expo-router'
 import { ChatCircleTextIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
+import { ExpertMaintenanceScreen } from '@/components/maintenance/ExpertMaintenanceScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
@@ -62,7 +63,7 @@ type OpenSheet =
 /** Bảo trì định kỳ (OPS-FR-005…008, G-22), như trang Bảo trì định kỳ của web: hàng lọc Trang trại ▾ · Nhà ▾ (có Tất cả nhà), tab Cần
  * bảo trì (kèm số) · Đã lên lịch · Tất cả kế hoạch · Đã xoá. Chủ trại tạo kế hoạch cho nhà đang lọc (nút + ẩn khi xem tất cả nhà),
  * sửa, xoá ở nút ⋯; chuyên gia góp ý; kỹ thuật viên chỉ xem, làm checklist trong phiếu công việc phòng ngừa. Màn riêng ở stack gốc */
-export default function MaintenanceScreen() {
+function MaintenanceOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -379,3 +380,9 @@ const styles = StyleSheet.create({
   empty: { gap: Spacing.xs, paddingVertical: Spacing.lg },
   more: { alignSelf: 'center' },
 })
+
+/** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertMaintenanceScreen); chủ trại và kỹ thuật viên mở màn trên */
+export default function MaintenanceScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertMaintenanceScreen /> : <MaintenanceOperationsScreen />
+}

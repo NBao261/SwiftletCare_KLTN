@@ -1,6 +1,6 @@
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
-import { CollapsibleSection } from '@/components/farm/CollapsibleSection'
+import { CollapsibleSection } from '@/components/common/CollapsibleSection'
 import { RelayRow } from '@/components/farm/RelayRow'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'

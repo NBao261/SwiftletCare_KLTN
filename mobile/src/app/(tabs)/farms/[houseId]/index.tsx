@@ -31,6 +31,9 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { RelayName } from '@/types'
 import { t } from '@/utils/i18n.utils'
+import { HouseExpertView } from '@/components/farm/HouseExpertView'
+import { useAuthStore } from '@/stores/authStore'
+import { canPerform } from '@/utils/permission.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
 
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
@@ -45,7 +48,7 @@ interface RelaySelection {
  * nay, 6 ô cảm biến và relay của Zone đang chọn (VISION-FR-012/013, ENV-FR-005). Thiết bị và cài đặt ở ⚙ (Cài đặt nhà); sức khoẻ,
  * báo cáo và thu hoạch ở Trang chủ */
 
-export default function HouseDetailScreen() {
+function HouseOperationsView() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
@@ -253,3 +256,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   alertError: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 })
+
+/** Màn B – một nhà yến. Chuyên gia mở bản 2 tab (Giám sát · Cảnh báo & việc chờ, components/farm/HouseExpertView — ngoại lệ đã
+ * chốt, user 01/12/2026); chủ trại và kỹ thuật viên giữ màn trên */
+export default function HouseDetailScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <HouseExpertView /> : <HouseOperationsView />
+}

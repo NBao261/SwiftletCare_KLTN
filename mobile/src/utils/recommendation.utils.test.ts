@@ -1,14 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Recommendation } from '@/types'
-import {
-  describeRecommendationAction,
-  describeRecommendationCondition,
-  formatEvidenceChange,
-  formatEvidenceValue,
-  getRecommendationAction,
-  getRecommendationRuleName,
-  getRecommendationStatusQuery,
-} from '@/utils/recommendation.utils'
+import { describeRecommendationAction, describeRecommendationCondition, formatEvidenceChange, formatEvidenceValue, getRecommendationAction, getRecommendationRuleName, getRecommendationStatusQuery, createRuleDraft, describeRuleCondition, ruleInputOf, toggledRuleInput, validateRuleDraft } from '@/utils/recommendation.utils'
 
 // Khuyến nghị mẫu: thời gian trong ngưỡng thấp 3 ngày, đề xuất mở phiếu
 function buildRecommendation(overrides: Partial<Recommendation> = {}): Recommendation {
@@ -33,7 +25,6 @@ function buildRecommendation(overrides: Partial<Recommendation> = {}): Recommend
     ...overrides,
   }
 }
-
 describe('getRecommendationRuleName / getRecommendationAction', () => {
   it('ưu tiên bản chụp của luật lúc mở', () => {
     const recommendation = buildRecommendation({
@@ -56,7 +47,6 @@ describe('getRecommendationRuleName / getRecommendationAction', () => {
     expect(getRecommendationRuleName(buildRecommendation({ rule_id: 'rule-1' }))).toBe('_')
   })
 })
-
 describe('describeRecommendationAction', () => {
   it('mở phiếu thì ghi tiêu đề phiếu', () => {
     expect(describeRecommendationAction({ type: 'WORK_ORDER', title: 'Kiểm béc phun' })).toBe(
@@ -74,7 +64,6 @@ describe('describeRecommendationAction', () => {
     expect(describeRecommendationAction(null)).toBe('_')
   })
 })
-
 describe('describeRecommendationCondition / formatEvidenceValue', () => {
   it('ghi điều kiện của luật và giá trị từng ngày, ngày thiếu số là "_"', () => {
     const recommendation = buildRecommendation()
@@ -83,7 +72,6 @@ describe('describeRecommendationCondition / formatEvidenceValue', () => {
     expect(formatEvidenceValue(recommendation, null)).toBe('_')
   })
 })
-
 describe('formatEvidenceChange / getRecommendationStatusQuery', () => {
   it('mức thay đổi có dấu và đơn vị; thiếu số là "_"', () => {
     const recommendation = buildRecommendation()
@@ -96,5 +84,41 @@ describe('formatEvidenceChange / getRecommendationStatusQuery', () => {
   it('tab Tất cả không gửi trạng thái, tab khác gửi đúng trạng thái', () => {
     expect(getRecommendationStatusQuery('all')).toBeUndefined()
     expect(getRecommendationStatusQuery('OPEN')).toBe('OPEN')
+  })
+})
+describe('luật khuyến nghị: kiểm form và thân request', () => {
+  it('luật mới thiếu tên, giá trị, nguồn, tiêu đề phiếu', () => {
+    const errors = validateRuleDraft(createRuleDraft())
+    expect(Object.keys(errors).sort()).toEqual(['name', 'source', 'title', 'value'])
+  })
+
+  it('giá trị ngoài khoảng của chỉ số, số ngày không nguyên, tham số chưa chọn', () => {
+    const draft = { ...createRuleDraft(), name: 'Về tổ thấp', value: '250', windowDays: '2,5', source: 'Phỏng vấn' }
+    const errors = validateRuleDraft({ ...draft, actionType: 'PARAMETER_CHANGE' })
+    expect(errors.value).toBeDefined()
+    expect(errors.windowDays).toBeDefined()
+    expect(errors.key).toBeDefined()
+  })
+
+  it('đổi tham số: dựng đúng thân request, bật / tắt gửi lại cả luật', () => {
+    const draft = {
+      ...createRuleDraft(),
+      name: 'Ẩm thấp',
+      indicator: 'TIME_IN_RANGE' as const,
+      value: '70',
+      windowDays: '3',
+      actionType: 'PARAMETER_CHANGE' as const,
+      group: 'thresholds' as const,
+      key: 'humidity_min',
+      actionValue: '78',
+      source: 'Tài liệu',
+    }
+    expect(validateRuleDraft(draft)).toEqual({})
+    const input = ruleInputOf(draft)
+    expect(input.action).toEqual({ type: 'PARAMETER_CHANGE', group: 'thresholds', key: 'humidity_min', value: 78 })
+    expect(input.active).toBeUndefined()
+    const rule = { ...input, _id: 'r1', farm_id: 'f1', author_id: 'u1', active: true, created_at: '', updated_at: '' }
+    expect(toggledRuleInput(rule).active).toBe(false)
+    expect(describeRuleCondition(rule)).toBe('Thời gian trong ngưỡng ≤ 70 % trong 3 ngày liền')
   })
 })

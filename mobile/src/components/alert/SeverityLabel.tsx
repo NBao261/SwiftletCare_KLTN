@@ -17,12 +17,17 @@ export function getSeverityStyle(level: SeverityLevel, palette: ReturnType<typeo
 
 interface SeverityLabelProps {
   severity: AlertSeverity
+  // Cảnh báo đã kết luận / đã đóng (chuyên gia, user 01/12/2026): viên xám đặc chữ trắng (màu "Đã xử lý"), khác hẳn viên xám nhạt
+  // của mức Thấp, để nhìn là biết cảnh báo không còn hiệu lực
+  isMuted?: boolean
 }
 
 // Nhãn mức nghiêm trọng: chấm màu + chữ viết hoa trong viên bo tròn
-export function SeverityLabel({ severity }: SeverityLabelProps) {
+export function SeverityLabel({ severity, isMuted = false }: SeverityLabelProps) {
   const palette = usePalette()
-  const style = getSeverityStyle(getSeverityLevel(severity), palette)
+  const style = isMuted
+    ? { background: palette.statusResolved, text: palette.onInverse, dot: palette.onInverse }
+    : getSeverityStyle(getSeverityLevel(severity), palette)
 
   return (
     <View style={[styles.pill, { backgroundColor: style.background }]}>

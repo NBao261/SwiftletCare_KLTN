@@ -308,14 +308,33 @@ export function getAlertTypeLabelOrOther(type: string): string {
 
 // Trạng thái cảnh báo (Report 3 §6.1)
 const ALERT_STATUS_LABELS: Record<AlertStatus, string> = {
-  ACTIVE: 'Mới',
+  // Cùng chữ với web (alertStatusDict), user 03/12/2026
+  ACTIVE: 'Chờ xác nhận',
   ACKNOWLEDGED: 'Đã xác nhận',
-  DISMISSED: 'Bị bác bỏ',
-  RESOLVED: 'Đã tự hết',
+  DISMISSED: 'Bác bỏ',
+  RESOLVED: 'Đã xử lý',
 }
 
 export function getAlertStatusLabel(status: AlertStatus): string {
   return t(ALERT_STATUS_LABELS[status])
+}
+
+// Tab kết luận của trang kiểm chứng, cùng chữ với web (TAB_LABEL của alertFilters, user 03/12/2026)
+const VERDICT_TAB_LABELS: Record<'any' | 'pending' | 'confirmed' | 'rejected', string> = {
+  any: 'Tất cả',
+  pending: 'Chờ kiểm chứng',
+  confirmed: 'Đã xác nhận',
+  rejected: 'Đã bác bỏ',
+}
+
+export function getVerdictTabLabel(verdict: keyof typeof VERDICT_TAB_LABELS): string {
+  return t(VERDICT_TAB_LABELS[verdict])
+}
+
+// Kết luận hiện tại của một cảnh báo suy luận, nhãn trên hàng của trang kiểm chứng
+export function getAlertVerdictLabel(verdict: { result: 'CONFIRMED' | 'REJECTED' } | undefined): string {
+  if (!verdict) return t(VERDICT_TAB_LABELS.pending)
+  return t(verdict.result === 'CONFIRMED' ? VERDICT_TAB_LABELS.confirmed : VERDICT_TAB_LABELS.rejected)
 }
 
 // Nguyên nhân tìm thấy tại chỗ (ALERT-FR-018), cùng chữ với todo G-21: nước, béc phun, bơm, quạt, cửa, cảm biến, loa, khác

@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router'
 import type {
+  Alert,
   ExpertQueueGroup,
   ExpertQueueItem,
   ExpertQueueKind,
@@ -18,13 +19,12 @@ export const MOBILE_QUEUE_KINDS: readonly ExpertQueueKind[] = [
   'parameter_review',
   'coefficient_proposal',
   'weather_proposal',
+  'profile_draft',
+  'recommendation_rule',
   'report_conclusion',
   'disagreeing_day',
   'season_conclusion',
 ]
-
-// Hồ sơ cấu hình, luật khuyến nghị của chuyên gia chỉ có trên web (Report 4 §5.4)
-const WEB_ONLY_KINDS: readonly ExpertQueueKind[] = ['profile_draft', 'recommendation_rule']
 
 const KIND_LABELS: Record<ExpertQueueKind, string> = {
   alert_verdict: 'Cảnh báo chờ kết luận',
@@ -47,7 +47,6 @@ export function findQueueGroup(groups: readonly ExpertQueueGroup[], kind: Expert
   return groups.find(group => group.kind === kind)
 }
 
-// Tổng việc chờ làm trên mobile (số ở khối Trang chủ) và số việc chỉ làm được trên web
 // Cùng khoảng ngày lệch của hàng việc chờ (backend expertQueue.service DISAGREEMENT_DAYS)
 export const QUEUE_DISAGREEMENT_DAYS = 14
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -59,7 +58,12 @@ export function getDisagreementWindow(today: string): { from: string; to: string
 }
 
 // Tiêu đề viết như hàng việc chờ của backend (tiếng Việt), rồi dịch lúc hiện như các việc khác
-const REPORT_KIND_TEXT: Record<HouseHealthReportKind, string> = { DAILY: 'ngày', WEEKLY: 'tuần', MONTHLY: 'tháng', CUSTOM: 'theo yêu cầu' }
+const REPORT_KIND_TEXT: Record<HouseHealthReportKind, string> = {
+  DAILY: 'ngày',
+  WEEKLY: 'tuần',
+  MONTHLY: 'tháng',
+  CUSTOM: 'theo yêu cầu',
+}
 const toDayLabel = (date: string) => date.split('-').reverse().join('/')
 
 // Một báo cáo chờ kết luận của danh sách đầy đủ → một việc; "đã nhắc" lấy từ hàng việc chờ (danh sách báo cáo không có)
@@ -73,9 +77,27 @@ export function reportToQueueItem(report: HouseHealthReportSummary, reminded: bo
   }
 }
 
+// Một cảnh báo chờ kết luận của danh sách đầy đủ → một việc (hàng việc chờ chỉ có 5 việc đầu; cảnh báo đã đóng chưa kết luận vẫn là
+// việc, nên tab Việc của màn nhà lấy danh sách này để số trên tab khớp nội dung — user, 02/12/2026)
+export function alertToQueueItem(alert: Alert, houseName: string | null): ExpertQueueItem {
+  return {
+    id: alert._id,
+    title: alert.title,
+    house_name: houseName,
+    at: alert.last_seen_at ?? alert.created_at,
+    reminded: Boolean(alert.expert_reminded_at),
+  }
+}
+
 // Một ngày lệch của danh sách đầy đủ → một việc
 export function disagreementToQueueItem(day: HealthDisagreementDay): ExpertQueueItem {
-  return { id: day.day_id, title: `Ngày ${toDayLabel(day.date)} lệch đánh giá`, house_name: day.house_name, at: day.date, reminded: false }
+  return {
+    id: day.day_id,
+    title: `Ngày ${toDayLabel(day.date)} lệch đánh giá`,
+    house_name: day.house_name,
+    at: day.date,
+    reminded: false,
+  }
 }
 
 // Gộp việc chờ của nhiều farm (chip "Tất cả trang trại"): mỗi nhóm cộng tổng số, việc của mọi farm vào chung một danh sách
@@ -98,12 +120,6 @@ export function mergeQueueGroups(groupsList: readonly (readonly ExpertQueueGroup
 function compareQueueItems(first: ExpertQueueItem, second: ExpertQueueItem): number {
   if (first.reminded !== second.reminded) return first.reminded ? -1 : 1
   return second.at.localeCompare(first.at)
-}
-
-export function countExpertQueue(groups: readonly ExpertQueueGroup[]): { mobileTotal: number; webOnlyTotal: number } {
-  const sum = (kinds: readonly ExpertQueueKind[]) =>
-    kinds.reduce((total, kind) => total + (findQueueGroup(groups, kind)?.total ?? 0), 0)
-  return { mobileTotal: sum(MOBILE_QUEUE_KINDS), webOnlyTotal: sum(WEB_ONLY_KINDS) }
 }
 
 // Câu tóm tắt dưới khối Trang chủ: hai nhóm đông nhất kèm số, ví dụ "3 cảnh báo chờ kết luận · 1 thay đổi chờ duyệt"
@@ -175,11 +191,16 @@ export function getQueueItemHref(
         params: { houseId: item.id, section: 'weather', returnTo },
       }
     case 'report_conclusion':
-      // Màn chi tiết báo cáo tự đọc nhà của báo cáo
-      return { pathname: '/health/report/[reportId]', params: { reportId: item.id } }
+      // Mở thẳng trang chi tiết báo cáo để viết kết luận
+      return { pathname: '/report-detail/[reportId]', params: { reportId: item.id } }
     case 'season_conclusion':
       // id của việc là id chu kỳ thu; màn Thu hoạch tự tìm nhà của chu kỳ
       return { pathname: '/harvests', params: { cycleId: item.id } }
+    case 'profile_draft':
+      // Mở thẳng hồ sơ bản nháp đó, danh sách lọc sẵn bản nháp
+      return { pathname: '/profiles', params: { profileId: item.id, status: 'DRAFT' } }
+    case 'recommendation_rule':
+      return { pathname: '/recommendation-rules', params: { ruleId: item.id } }
     default:
       return null
   }

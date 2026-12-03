@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, G, Polygon, Text as SvgText } from 'react-native-svg'
 import { useEvent } from 'expo'
 import { VideoView, type VideoPlayer } from 'expo-video'
-import { PlusIcon, TrashIcon } from 'phosphor-react-native'
+import { CaretRightIcon, PlusIcon, TrashIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { ChangeHistorySheet } from '@/components/common/ChangeHistorySheet'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
@@ -17,18 +18,21 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { CameraNode, CountingRing } from '@/types'
 import {
   areRingsComplete,
-  createSquareRing,
+  buildRingHistoryEntries,
+  createRingPair,
   dragRingPoint,
+  findLinkedVertices,
   findNearestVertex,
   findRingAt,
   getCountingRingErrorMessage,
+  getPairPartner,
   getRingCenter,
   getVideoAspectRatio,
   isRingListChanged,
-  moveRingVertex,
-  pickFreeRingCenter,
-  removeRingAt,
-  RING_MAX_COUNT,
+  moveRingVertices,
+  pickFreePairCenter,
+  removeRingFrame,
+  canAddRingFrame,
   ringsOfCamera,
   type RingPoint,
   type RingVertexRef,
@@ -59,10 +63,11 @@ interface CountingRingEditorProps {
   onClose: () => void
 }
 
-// Trình vẽ vòng đếm trên khung hình live (VISION-FR-018): mỗi vòng là một khung vuông có sẵn, kéo 4 góc cho ôm sát miệng lỗ ra
-// vào. Tối đa 4 vòng, mỗi vòng có chiều riêng — vòng chim ra (chim bay vào vòng là ra khỏi nhà) nét lime, vòng chim về nét xanh —
-// và kéo độc lập với nhau. Chạm vào một khung để chọn; vòng đang chọn có góc to hơn. Camera chưa có vòng riêng thì mở sẵn một
-// khung vuông; vòng mặc định của camera đếm chim hiện nét đứt để tham khảo
+// Trình vẽ vòng đếm trên khung hình live (VISION-FR-018): bấm "Thêm vòng" tạo một khung 6 điểm gồm 2 ô liền nhau (user, 01/12/2026) —
+// ô vòng chim ra (chim bay vào vòng là ra khỏi nhà) nét lime, ô vòng chim về nét xanh — lưu lên backend thành 2 vòng như api-spec.
+// Kéo từng điểm cho ôm sát miệng lỗ ra vào; hai điểm ở cạnh giữa dùng chung nên kéo thì cả hai ô cùng đổi. Tối đa 2 khung (4 vòng).
+// Vòng lẻ vẽ trên web vẫn sửa được, kéo độc lập. Camera chưa có vòng riêng thì mở sẵn một khung; vòng mặc định của camera đếm chim
+// hiện nét đứt để tham khảo
 export function CountingRingEditor({ camera, player, videoMessage, reviewNote, onClose }: CountingRingEditorProps) {
   const palette = usePalette()
   const insets = useSafeAreaInsets()
@@ -74,18 +79,19 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
   const frameHeight = frameWidth / aspectRatio
   const savedRings = useMemo(() => (camera ? ringsOfCamera(camera) : []), [camera])
   const defaultRings = camera?.default_rings ?? []
-  // Chưa có vòng riêng thì mở sẵn một khung vuông, chiều theo vòng mặc định của camera (không có thì vòng chim ra)
+  // Chưa có vòng riêng thì mở sẵn một khung đôi ở giữa khung hình
   const [rings, setRings] = useState<CountingRing[]>(() =>
-    savedRings.length > 0
-      ? savedRings
-      : [createSquareRing(pickFreeRingCenter([]), aspectRatio, defaultRings[0]?.into_ring_is_exit ?? true)],
+    savedRings.length > 0 ? savedRings : createRingPair(pickFreePairCenter([]), aspectRatio),
   )
   const [activeIndex, setActiveIndex] = useState(0)
   // Người dùng đã chạm vào bản nháp chưa: chỉ hỏi "bỏ thay đổi" khi đã chỉnh, không hỏi khi chỉ mở ra xem
   const [isTouched, setTouched] = useState(false)
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
-  // Góc đang kéo và vị trí của nó lúc bắt đầu kéo; ghi ngay trong onBegin để lần cập nhật đầu đã có, không đợi state
-  const dragStart = useRef<{ vertex: RingVertexRef; origin: RingPoint } | null>(null)
+  const [isHistoryOpen, setHistoryOpen] = useState(false)
+  // Các lần đổi vòng, mới nhất trước (backend ghi cũ trước)
+  const ringHistory = useMemo(() => buildRingHistoryEntries(camera?.counting_ring_history ?? []), [camera])
+  // Điểm đang kéo (kèm điểm chung của ô cùng khung) và vị trí lúc bắt đầu kéo; ghi ngay trong onBegin để lần cập nhật đầu đã có
+  const dragStart = useRef<{ vertices: RingVertexRef[]; origin: RingPoint } | null>(null)
   const isChanged = isRingListChanged(savedRings, rings)
   // Camera chưa có vòng riêng: khung vuông mở sẵn chỉ là gợi ý, người dùng phải chỉnh nó (hoặc thêm vòng) rồi mới lưu được
   const canSave = isChanged && areRingsComplete(rings) && (savedRings.length > 0 || isTouched)
@@ -109,7 +115,10 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
     onBegin: event => {
       const vertex = findNearestVertex(rings, { x: event.x, y: event.y }, frame, TOUCH_RADIUS, activeIndex)
       if (vertex) {
-        dragStart.current = { vertex, origin: rings[vertex.ringIndex].points[vertex.pointIndex] }
+        dragStart.current = {
+          vertices: findLinkedVertices(rings, vertex),
+          origin: rings[vertex.ringIndex].points[vertex.pointIndex],
+        }
         setActiveIndex(vertex.ringIndex)
         return
       }
@@ -122,22 +131,20 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
       const point = dragRingPoint(drag.origin, { x: event.translationX, y: event.translationY }, frame)
       setSavedMessage(null)
       setTouched(true)
-      setRings(previous => moveRingVertex(previous, drag.vertex, point))
+      setRings(previous => moveRingVertices(previous, drag.vertices, point))
     },
     onFinalize: () => {
       dragStart.current = null
     },
   })
 
-  // Thêm một khung vuông ở chỗ còn trống, chiều do người dùng chọn
-  const addRing = (intoRingIsExit: boolean) =>
-    editRings([...rings, createSquareRing(pickFreeRingCenter(rings), aspectRatio, intoRingIsExit)], rings.length)
+  // Thêm một khung đôi (2 vòng) ở chỗ còn trống; còn chỗ cho 2 vòng nữa mới thêm được
+  const canAddFrame = canAddRingFrame(rings)
+  const addFrame = () => editRings([...rings, ...createRingPair(pickFreePairCenter(rings), aspectRatio)], rings.length)
 
-  const setActiveDirection = (intoRingIsExit: boolean) =>
-    editRings(rings.map((ring, index) => (index === activeIndex ? { ...ring, into_ring_is_exit: intoRingIsExit } : ring)))
-
-  const removeActiveRing = () => {
-    const result = removeRingAt(rings, activeIndex)
+  // Bỏ cả khung chứa vòng đang chọn (vòng lẻ thì chỉ vòng đó)
+  const removeActiveFrame = () => {
+    const result = removeRingFrame(rings, activeIndex)
     editRings(result.rings, result.activeIndex)
   }
 
@@ -282,15 +289,12 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
             />
           </GestureDetector>
         </View>
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }}
-          showsVerticalScrollIndicator={false}
-        >
+        <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }} showsVerticalScrollIndicator={false}>
           <View style={styles.content}>
             <Text variant="small" color={palette.textSecondary}>
-              {t('Kéo 4 góc của khung cho ôm sát miệng lỗ ra vào. Chạm vào một khung để chọn. Tối đa {max} vòng.', {
-                max: RING_MAX_COUNT,
-              })}
+              {t(
+                'Mỗi camera chỉ một khung gồm 2 ô liền nhau: ô chim ra và ô chim về. Kéo các điểm cho ôm sát miệng lỗ ra vào; hai điểm ở giữa dùng chung cho hai ô.',
+              )}
             </Text>
             <View style={styles.legend}>
               <View style={styles.legendItem}>
@@ -326,50 +330,28 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
                 </Text>
               )}
               {activeRing && (
-                <>
-                  <Text variant="small" color={palette.textSecondary}>
-                    {t('Vòng {n} đếm', { n: activeIndex + 1 })}
-                  </Text>
-                  <ChoiceChips
-                    options={[
-                      { id: 'exit', label: t('Chim ra') },
-                      { id: 'entry', label: t('Chim về') },
-                    ]}
-                    selectedId={activeRing.into_ring_is_exit ? 'exit' : 'entry'}
-                    onSelect={value => setActiveDirection(value === 'exit')}
-                    placement="card"
-                    accessibilityLabel={t('Chiều của vòng đang chọn')}
-                  />
-                  <Button
-                    label={t('Bỏ vòng này')}
-                    variant="link"
-                    color={palette.alert}
-                    trailingIcon={TrashIcon}
-                    onPress={removeActiveRing}
-                    style={styles.start}
-                  />
-                </>
+                <Button
+                  label={getPairPartner(rings, activeIndex) === null ? t('Bỏ vòng này') : t('Bỏ khung này')}
+                  variant="link"
+                  color={palette.alert}
+                  trailingIcon={TrashIcon}
+                  onPress={removeActiveFrame}
+                  style={styles.start}
+                />
               )}
-              <View style={styles.addRow}>
-                <Button
-                  label={t('Vòng chim ra')}
-                  variant="outline"
-                  size="sm"
-                  trailingIcon={PlusIcon}
-                  disabled={rings.length >= RING_MAX_COUNT}
-                  onPress={() => addRing(true)}
-                  style={styles.flex}
-                />
-                <Button
-                  label={t('Vòng chim về')}
-                  variant="outline"
-                  size="sm"
-                  trailingIcon={PlusIcon}
-                  disabled={rings.length >= RING_MAX_COUNT}
-                  onPress={() => addRing(false)}
-                  style={styles.flex}
-                />
-              </View>
+              <Button
+                label={t('Thêm vòng')}
+                variant="outline"
+                size="sm"
+                trailingIcon={PlusIcon}
+                disabled={!canAddFrame}
+                onPress={addFrame}
+              />
+              {!canAddFrame && (
+                <Text variant="small" color={palette.textSecondary}>
+                  {t('Camera đã có vòng đếm. Bỏ hết vòng để vẽ khung mới.')}
+                </Text>
+              )}
             </View>
             <Text variant="small" color={palette.textSecondary}>
               {savedRings.length === 0
@@ -384,6 +366,22 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
             <Text variant="small" color={palette.textSecondary}>
               {t('Đổi vòng thì số đếm trước và sau khi đổi không so sánh được với nhau.')}
             </Text>
+            {ringHistory.length > 0 && (
+              <Button
+                label={t('Lịch sử vòng đếm ({count})', { count: ringHistory.length })}
+                variant="link"
+                trailingIcon={CaretRightIcon}
+                onPress={() => setHistoryOpen(true)}
+                style={styles.centerButton}
+              />
+            )}
+            <ChangeHistorySheet
+              visible={isHistoryOpen}
+              onClose={() => setHistoryOpen(false)}
+              title={t('Lịch sử vòng đếm')}
+              entries={ringHistory}
+              emptyText={t('Chưa đổi vòng đếm lần nào')}
+            />
             {reviewNote && (
               <Text variant="small" color={palette.textSecondary}>
                 {reviewNote}
@@ -427,7 +425,6 @@ const styles = StyleSheet.create({
   legend: { gap: Spacing.xs },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   swatch: { width: SWATCH_SIZE, height: SWATCH_SIZE, borderRadius: Radius.full },
-  addRow: { flexDirection: 'row', gap: Spacing.sm },
   flex: { flex: 1 },
   start: { alignSelf: 'flex-start' },
   centerButton: { alignSelf: 'center' },

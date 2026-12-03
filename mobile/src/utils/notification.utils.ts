@@ -13,8 +13,8 @@ export const ALERT_BADGE_KEY = ['alerts', 'badge'] as const
 
 // Bấm một thông báo thì đi đâu: cảnh báo mở đúng cảnh báo ở tab Cảnh báo, báo cáo mở tab Phân tích, Work Order mở trang chi tiết
 // Work Order (G-21), ngày đánh giá mở health/[dayId] (MF-06), thay đổi chờ duyệt và gợi ý hệ số (chỉ gửi chuyên gia) mở Việc chờ
-// chuyên gia, luật bù thời tiết mở mục đó trong Cài đặt nhà (id là nhà), còn lại (config_profile, recommendation_rule,
-// harvest_cycle chưa có màn trên mobile) mở trang chi tiết thông báo
+// chuyên gia, luật bù thời tiết mở mục đó trong Cài đặt nhà (id là nhà), mùa vụ mở màn Thu hoạch, hồ sơ cấu hình và luật khuyến
+// nghị mở đúng hồ sơ / luật đó (01/12/2026), còn lại mở trang chi tiết thông báo
 export type NotificationTarget =
   | { kind: 'alert'; alertId: string }
   | { kind: 'report'; reportId: string }
@@ -23,7 +23,10 @@ export type NotificationTarget =
   | { kind: 'expertQueue' }
   | { kind: 'weatherRules'; houseId: string }
   | { kind: 'harvestCycle'; cycleId: string }
+  | { kind: 'configProfile'; profileId: string }
+  | { kind: 'recommendationRule'; ruleId: string }
   | { kind: 'expertActivity' }
+  | { kind: 'invitation'; invitationId: string }
   | { kind: 'detail'; notificationId: string }
 
 export function getNotificationTarget(notification: InAppNotification): NotificationTarget {
@@ -34,7 +37,11 @@ export function getNotificationTarget(notification: InAppNotification): Notifica
   if (notification.ref?.kind === 'parameter_review' || notification.ref?.kind === 'coefficient_proposal') return { kind: 'expertQueue' }
   if (notification.ref?.kind === 'weather_rules') return { kind: 'weatherRules', houseId: notification.ref.id }
   if (notification.ref?.kind === 'harvest_cycle') return { kind: 'harvestCycle', cycleId: notification.ref.id }
+  if (notification.ref?.kind === 'config_profile') return { kind: 'configProfile', profileId: notification.ref.id }
+  if (notification.ref?.kind === 'recommendation_rule') return { kind: 'recommendationRule', ruleId: notification.ref.id }
   if (notification.ref?.kind === 'expert_decision') return { kind: 'expertActivity' }
+  // Lời mời vào farm: trả lời ngay trên trang chi tiết thông báo (Chấp nhận / Từ chối), như web
+  if (notification.ref?.kind === 'invitation') return { kind: 'invitation', invitationId: notification.ref.id }
   return { kind: 'detail', notificationId: notification._id }
 }
 
@@ -101,6 +108,10 @@ export function getNotificationActionLabel(target: NotificationTarget): string |
       return t('Xem luật')
     case 'harvestCycle':
       return t('Xem mùa vụ')
+    case 'configProfile':
+      return t('Xem hồ sơ')
+    case 'recommendationRule':
+      return t('Xem luật')
     case 'expertActivity':
       return t('Xem hoạt động chuyên gia')
     default:

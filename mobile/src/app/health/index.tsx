@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
+import { ExpertHealthScreen } from '@/components/health/ExpertHealthScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { HealthReportsPanel, isHealthTab, type HealthTab } from '@/components/health/HealthReportsPanel'
@@ -23,7 +24,7 @@ const SKELETON_HEIGHT = 168
  * đang chọn hoặc mọi nhà của trang trại
  * (HealthReportsPanel: trạng thái ngày, báo cáo, ngày lệch). Mở từ thẻ ở Trang chủ, từ Tài khoản; tham số houseId (mở đúng nhà)
  * và tab (mở sẵn một tab) */
-export default function HealthAndReportsScreen() {
+function HealthOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -119,3 +120,9 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
 })
+
+/** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertHealthScreen); chủ trại và kỹ thuật viên mở màn trên */
+export default function HealthAndReportsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <ExpertHealthScreen /> : <HealthOperationsScreen />
+}

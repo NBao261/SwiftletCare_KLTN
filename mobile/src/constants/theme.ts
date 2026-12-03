@@ -122,8 +122,9 @@ export const Typography = {
   display: { fontFamily: FontFamily.medium, fontSize: 48, lineHeight: 52, letterSpacing: -0.96 }, // tiêu đề rất lớn ("CART")
   title: { fontFamily: FontFamily.medium, fontSize: 28, lineHeight: 34, letterSpacing: -0.56 },   // tiêu đề màn, số lớn ("€ 104")
   heading: { fontFamily: FontFamily.medium, fontSize: 20, lineHeight: 26, letterSpacing: -0.4 },  // tên mục, tên khối
-  body: { fontFamily: FontFamily.regular, fontSize: 14, lineHeight: 20 },                          // nội dung
-  small: { fontFamily: FontFamily.regular, fontSize: 12, lineHeight: 16 },                         // mô tả, giá trị phụ
-  label: { fontFamily: FontFamily.medium, fontSize: 12, lineHeight: 16 },                          // nhãn nhấn màu primary ("Tech Specs")
-  button: { fontFamily: FontFamily.bold, fontSize: 14, lineHeight: 20 },                           // chữ trên nút — đậm theo yêu cầu
+  // Chữ nội dung tăng 1 pt cho dễ đọc trên điện thoại (user, 02/12/2026); các cỡ tiêu đề (display, title, heading) giữ nguyên
+  body: { fontFamily: FontFamily.regular, fontSize: 15, lineHeight: 22 },                          // nội dung
+  small: { fontFamily: FontFamily.regular, fontSize: 13, lineHeight: 18 },                         // mô tả, giá trị phụ
+  label: { fontFamily: FontFamily.medium, fontSize: 13, lineHeight: 18 },                          // nhãn nhấn màu primary ("Tech Specs")
+  button: { fontFamily: FontFamily.bold, fontSize: 15, lineHeight: 22 },                           // chữ trên nút — đậm theo yêu cầu
 } as const;

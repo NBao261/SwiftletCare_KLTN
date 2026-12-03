@@ -7,6 +7,47 @@ import { t } from '@/utils/i18n.utils'
 
 const GRAMS_PER_KG = 1000
 
+export interface MonthYield {
+  kg: number
+  nests: number
+  // Số lần thu: nhiều loại yến cùng zone, cùng ngày tính là 1 lần — như web (groupHarvests)
+  batches: number
+  // Lần thu gần nhất trong tháng
+  lastHarvestAt: string
+}
+
+// Năm-tháng theo giờ Việt Nam, dạng "2026-11"
+function getVietnamMonth(time: number): string {
+  return getVietnamDate(time).slice(0, 7)
+}
+
+// Sản lượng tháng này (giờ Việt Nam) của một nhà: cộng các đợt thu đã xác nhận của các zone thuộc nhà, bỏ đợt đã xoá mềm
+// (HARVEST-FR-005) và đợt còn chờ xác nhận (BR-43). Thẻ "Sản lượng tháng" ở màn nhà chuyên gia; tháng chưa thu thì null
+export function summarizeHouseMonthYield(
+  batches: HarvestBatch[],
+  zoneIds: readonly string[],
+  now: number = Date.now(),
+): MonthYield | null {
+  const zoneIdSet = new Set(zoneIds)
+  const month = getVietnamMonth(now)
+  const runKeys = new Set<string>()
+  let grams = 0
+  let nests = 0
+  let lastHarvestAt: string | null = null
+
+  for (const batch of batches) {
+    if (batch.is_deleted || batch.status === 'DRAFT' || !zoneIdSet.has(batch.zone_id)) continue
+    if (getVietnamMonth(Date.parse(batch.harvest_date)) !== month) continue
+    grams += batch.weight_grams
+    nests += batch.nest_count
+    runKeys.add(`${batch.zone_id}|${batch.harvest_date}`)
+    if (!lastHarvestAt || batch.harvest_date > lastHarvestAt) lastHarvestAt = batch.harvest_date
+  }
+
+  if (!lastHarvestAt) return null
+  return { kg: grams / GRAMS_PER_KG, nests, batches: runKeys.size, lastHarvestAt }
+}
+
 // Ba loại tổ theo thứ tự xếp chồng từ dưới lên, như web: yến trắng → hồng → huyết
 export const NEST_TYPES: readonly NestType[] = ['RAW', 'CLEANED', 'PREMIUM']
 

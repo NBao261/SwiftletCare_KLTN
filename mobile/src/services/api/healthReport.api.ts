@@ -14,7 +14,6 @@ import type {
 
 // Phạm vi của ngày lệch và độ khớp: một nhà hoặc mọi nhà của một farm
 export type HealthScope = { houseId: string } | { farmId: string }
-
 // Phạm vi các ngày: một nhà hoặc mọi nhà của một farm; ngày YYYY-MM-DD giờ Việt Nam, tối đa 31 ngày
 export interface HealthDaysParams {
   houseId?: string
@@ -23,17 +22,18 @@ export interface HealthDaysParams {
   to?: string
   myRatingState?: MyRatingState
 }
-
 // Một nhà hoặc mọi nhà của farm; không có kind = mọi loại; hasConclusion lọc theo kết luận của chuyên gia
 export interface HouseReportsParams {
   houseId?: string
   farmId?: string
   kind?: HouseHealthReportKind
   hasConclusion?: boolean
+  // 'YYYY-MM-DD' giờ VN: báo cáo có kỳ kết thúc từ from, kỳ bắt đầu tới to (api-spec GET /health-reports)
+  from?: string
+  to?: string
   page: number
   limit: number
 }
-
 // API trạng thái ngày và báo cáo sức khỏe theo nhà (ANALYTICS-FR-012, EXPERT-FR-005/006/012)
 export const healthReportApi = {
   // Các ngày của nhà, mới nhất trước; có đủ trạng thái kể cả ngày người gọi chưa chấm (BR-31)
@@ -54,10 +54,14 @@ export const healthReportApi = {
     apiClient.patch<ApiResponse<HouseHealthDay>>(ENDPOINTS.HEALTH_DAY_RATING_NOTE(dayId), { note }),
 
   // Báo cáo của một nhà, mới nhất trước — danh sách chỉ có phần tóm tắt
-  listHouseReports: ({ houseId, farmId, kind, hasConclusion, page, limit }: HouseReportsParams) =>
+  listHouseReports: ({ houseId, farmId, kind, hasConclusion, from, to, page, limit }: HouseReportsParams) =>
     apiClient.get<ApiResponse<HouseHealthReportSummary[]>>(ENDPOINTS.HEALTH_REPORTS, {
-      params: { houseId, farmId: houseId ? undefined : farmId, kind, hasConclusion, page, limit },
+      params: { houseId, farmId: houseId ? undefined : farmId, kind, hasConclusion, from, to, page, limit },
     }),
+
+  // CSV chỉ số theo ngày của một nhà trong from…to, chữ theo ngôn ngữ đang chọn
+  getDaysCsv: (houseId: string, from: string, to: string, lang: 'vi' | 'en') =>
+    apiClient.get<string>(ENDPOINTS.HEALTH_DAYS_CSV, { params: { houseId, from, to, lang }, responseType: 'text' }),
 
   // Báo cáo chưa có kết luận của mọi nhà trong farm, mới nhất trước (việc chờ chuyên gia; meta.total = số báo cáo chờ kết luận)
   listFarmPendingReports: (farmId: string, page: number, limit: number) =>

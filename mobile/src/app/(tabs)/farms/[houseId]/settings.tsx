@@ -44,6 +44,7 @@ import {
   SETTINGS_SECTION_EDIT_ACTION,
 } from '@/utils/settingsSection.utils'
 import { t } from '@/utils/i18n.utils'
+import { HouseExpertSettings } from '@/components/farm/settings/HouseExpertSettings'
 
 const SECTION_SKELETON_HEIGHT = 76
 const SKELETON_COUNT = 4
@@ -67,7 +68,7 @@ function findSelectedDevice(
  * của Zone đang chọn ở hàng lọc màn nhà (ngưỡng, hệ số fuzzy, tham số phát hiện, bộ điều khiển). Thông tin nhà, giai đoạn, vị trí
  * và khu vực (thêm, sửa, xoá) ở màn "Thông tin nhà". Mỗi mục sửa và lưu riêng, mỗi lúc một mục (FARM-FR-003/004/013,
  * ENV-FR-006/020/021, EXPERT-FR-008) */
-export default function HouseSettingsScreen() {
+function HouseOperationsSettings() {
   const palette = usePalette()
   // Mở từ lối tắt (Trang chủ, Phân tích, thông báo…) thì ‹ về màn đó, không thì về màn trước
   const returnBack = useReturnBack()
@@ -325,3 +326,10 @@ const styles = StyleSheet.create({
   // Nhãn nhóm viết hoa như "BILL TO" trong ảnh mẫu
   groupLabel: { textTransform: 'uppercase', letterSpacing: 1, marginTop: Spacing.sm },
 })
+
+/** Cài đặt nhà. Chuyên gia mở bản 2 tab Toàn nhà / Theo khu vực có nhóm accordion (components/farm/settings/HouseExpertSettings —
+ * ngoại lệ đã chốt, user 01/12/2026); chủ trại và kỹ thuật viên giữ màn trên */
+export default function HouseSettingsScreen() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewExpertQueue') ? <HouseExpertSettings /> : <HouseOperationsSettings />
+}
