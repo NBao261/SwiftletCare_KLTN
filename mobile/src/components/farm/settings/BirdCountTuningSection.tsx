@@ -1,6 +1,8 @@
 import { Alert as NativeAlert } from 'react-native'
 import { ArrowCounterClockwiseIcon, BirdIcon } from 'phosphor-react-native'
 import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSection'
+import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
+import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
 import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import { useResetBirdCountTuning } from '@/hooks/farm/useResetBirdCountTuning'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
@@ -28,6 +30,7 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
   const user = useAuthStore(state => state.user)
   const canEdit = canPerform(user, 'editBirdCountTuning')
   const reviewNote = useExpertReviewNote(house.farm_id)
+  const pendingText = useSectionPendingText(house.farm_id)('return_rate_drop', { houseId: house._id })
   const updateBirdCountTuning = useUpdateBirdCountTuning()
   const resetBirdCountTuning = useResetBirdCountTuning()
   const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
@@ -55,6 +58,7 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
       id={getSettingsSectionId('bird-count')}
       icon={BirdIcon}
       title={t('Mức giảm tỷ lệ về tổ')}
+      pendingText={pendingText}
       subtitle={t('Giảm quá mức này so với 7 ngày trước thì cảnh báo')}
       scopeLabel={t('Nhà')}
       footerNote={canEdit ? joinFooterNotes(t('Áp dụng cho cả nhà'), reviewNote) : undefined}
@@ -76,6 +80,15 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
       editor={editor}
       save={values => updateBirdCountTuning.mutateAsync({ houseId: house._id, tuning: values })}
       savedMessage={t('Đã lưu mức giảm tỷ lệ về tổ')}
+      extra={
+        <SectionPendingReviews
+          farmId={house.farm_id}
+          houseId={house._id}
+          group="return_rate_drop"
+          target={{ houseId: house._id }}
+          onDone={onSaved}
+        />
+      }
       onSaved={showSaved}
     />
   )

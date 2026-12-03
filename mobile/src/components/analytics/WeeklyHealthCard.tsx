@@ -45,7 +45,7 @@ function formatOneDecimal(value: number | null | undefined): string {
 // cảnh báo), khí NH3, CO2, tỷ lệ chim về và kết luận của chuyên gia — chỉ đọc. Chưa có báo cáo vẫn hiện đủ khung với "_"
 export function WeeklyHealthCard({ houseId, zoneId }: WeeklyHealthCardProps) {
   const palette = usePalette()
-  const listQuery = useHealthReports(houseId, 'WEEKLY', true)
+  const listQuery = useHealthReports({ houseId }, { kind: 'WEEKLY' }, true)
   const latestId = listQuery.data?.pages[0]?.data[0]?._id ?? ''
   const reportQuery = useHouseHealthReport(latestId)
   const report = latestId ? reportQuery.data : undefined

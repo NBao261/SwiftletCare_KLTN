@@ -27,14 +27,31 @@ export function isWorkOrderOpen(status: WorkOrderStatus): boolean {
   return OPEN_STATUSES.has(status)
 }
 
-// Bước tiếp theo người làm bấm được trên mobile (OPS-FR-002): OPEN → bắt đầu, IN_PROGRESS → báo xong; duyệt, mở lại, huỷ, giao
-// lại là việc của Farm Owner trên web (OPS-FR-004)
-export type WorkOrderAction = 'start' | 'done'
+// Ai thao tác trên phiếu, như web: chủ trại mọi việc, kỹ thuật viên bắt đầu và báo xong phiếu của nhà được giao, chuyên gia chỉ đọc
+export type WorkOrderActor = 'owner' | 'technician' | 'reader'
 
-export function getWorkOrderAction(status: WorkOrderStatus): WorkOrderAction | null {
-  if (status === 'OPEN') return 'start'
-  if (status === 'IN_PROGRESS') return 'done'
-  return null
+// Thao tác trên một phiếu (OPS-FR-002, 004), cùng tên với web
+export type WorkOrderAction = 'start' | 'done' | 'approve' | 'reopen' | 'reassign' | 'cancel'
+
+// Việc chính, hiện thành nút trên dòng danh sách; các việc còn lại nằm trong nút ⋯ (như bảng của web)
+export const PRIMARY_WORK_ORDER_ACTIONS: readonly WorkOrderAction[] = ['start', 'done', 'approve']
+
+// Thao tác theo trạng thái và người xem, đúng trạng thái backend nhận (cùng workOrderActions của web): chờ duyệt thì duyệt, mở lại;
+// mới mở thì bắt đầu, giao lại, huỷ; đang làm thì báo xong, giao lại, huỷ; đang kiểm phục hồi chỉ huỷ. Phiếu phòng ngừa không huỷ
+// được (backend 409, xoá kế hoạch ở web). Kỹ thuật viên chỉ bắt đầu và báo xong
+export function getWorkOrderActions(workOrder: Pick<WorkOrder, 'status' | 'kind'>, actor: WorkOrderActor): WorkOrderAction[] {
+  const { status } = workOrder
+  if (actor === 'reader') return []
+  if (actor === 'technician') {
+    if (status === 'OPEN') return ['start']
+    return status === 'IN_PROGRESS' ? ['done'] : []
+  }
+  let actions: WorkOrderAction[] = []
+  if (status === 'AWAITING_APPROVAL') actions = ['approve', 'reopen']
+  if (status === 'OPEN') actions = ['start', 'reassign', 'cancel']
+  if (status === 'IN_PROGRESS') actions = ['done', 'reassign', 'cancel']
+  if (status === 'VERIFYING') actions = ['cancel']
+  return workOrder.kind === 'PREVENTIVE' ? actions.filter(action => action !== 'cancel') : actions
 }
 
 // Câu nhắc bước tiếp theo của kỹ thuật viên trên chi tiết phiếu (OPS-FR-002, BR-39…41); phiếu đã đóng hoặc huỷ thì không nhắc
@@ -55,17 +72,24 @@ export function getTechnicianStepHint(workOrder: Pick<WorkOrder, 'status' | 'kin
   }
 }
 
-// Quyết định của chủ trại trên một phiếu (OPS-FR-004), theo đúng trạng thái backend nhận: duyệt, mở lại khi chờ duyệt; huỷ phiếu
-// sửa chữa khi mới mở, đang làm, đang kiểm phục hồi (phiếu phòng ngừa thì xoá kế hoạch ở web); giao lại khi mới mở, đang làm
-export type OwnerWorkOrderAction = 'approve' | 'reopen' | 'cancel' | 'reassign'
+// Lọc trạng thái như tab của web: 'open' = chưa đóng, chưa huỷ (mặc định); 'all' = mọi phiếu; hoặc một trạng thái
+export type WorkOrderStatusFilter = 'open' | 'all' | WorkOrderStatus
 
-export function getOwnerWorkOrderActions(workOrder: Pick<WorkOrder, 'status' | 'kind'>): OwnerWorkOrderAction[] {
-  const { status, kind } = workOrder
-  if (status === 'AWAITING_APPROVAL') return ['approve', 'reopen']
-  const actions: OwnerWorkOrderAction[] = []
-  if (kind === 'REPAIR' && (status === 'OPEN' || status === 'IN_PROGRESS' || status === 'VERIFYING')) actions.push('cancel')
-  if (status === 'OPEN' || status === 'IN_PROGRESS') actions.push('reassign')
-  return actions
+// Thứ tự tab: việc còn làm trước, đã đóng sau; đang kiểm dữ liệu và đã huỷ xem ở "Tất cả"
+export const WORK_ORDER_STATUS_FILTERS: readonly WorkOrderStatusFilter[] = [
+  'open',
+  'OPEN',
+  'IN_PROGRESS',
+  'AWAITING_APPROVAL',
+  'CLOSED',
+  'all',
+]
+
+// Tham số GET /work-orders của một tab
+export function getStatusFilterQuery(filter: WorkOrderStatusFilter): { status?: WorkOrderStatus; open?: 'true' } {
+  if (filter === 'open') return { open: 'true' }
+  if (filter === 'all') return {}
+  return { status: filter }
 }
 
 // Phiếu sửa chữa chờ duyệt mà hệ thống không kiểm phục hồi bằng dữ liệu (BR-41): chủ trại phải kiểm tại nhà trước khi duyệt.
@@ -184,4 +208,20 @@ export function getWorkOrderTitle(workOrder: Pick<WorkOrder, 'title' | 'kind' | 
   const equipment = EQUIPMENT_KEYWORDS.find(([keyword]) => equipmentText.includes(keyword))?.[1]
   if (!equipment) return title
   return t('Đến hạn {equipment} · {place}', { equipment: getMaintenanceEquipmentLabel(equipment), place: due[2] })
+}
+
+// Tên người theo id cho diễn biến của phiếu, như web: thành viên farm (GET /farms/{id}), rồi người làm, người tạo của chính phiếu —
+// để kỹ thuật viên (không đọc được tên thành viên khác) vẫn thấy tên những người này
+export function getWorkOrderPersonNames(
+  workOrder: Pick<WorkOrder, 'assignee' | 'opened_by'>,
+  members: { user_id: string; full_name?: string }[],
+): Map<string, string> {
+  const names = new Map<string, string>()
+  for (const member of members) {
+    if (member.full_name) names.set(member.user_id, member.full_name)
+  }
+  for (const person of [workOrder.assignee, workOrder.opened_by]) {
+    if (person?.full_name && !names.has(person._id)) names.set(person._id, person.full_name)
+  }
+  return names
 }

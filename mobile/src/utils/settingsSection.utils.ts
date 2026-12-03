@@ -79,3 +79,23 @@ export function joinFooterNotes(...notes: (string | null | undefined)[]): string
   const lines = notes.filter((note): note is string => Boolean(note))
   return lines.length > 0 ? lines.join('\n') : undefined
 }
+
+// Nhóm của Cài đặt nhà bản chuyên gia (user, 01/12/2026): 2 tab lớn, mỗi tab vài nhóm accordion
+export type ExpertSettingsTab = 'house' | 'zone'
+export type ExpertSettingsGroup = 'house-operation' | 'house-schedule' | 'house-profile' | 'zone-control' | 'zone-ai'
+
+const EXPERT_GROUP_OF_KIND: Record<SettingsSectionKind, ExpertSettingsGroup> = {
+  stage: 'house-operation',
+  'bird-count': 'house-operation',
+  weather: 'house-operation',
+  'health-levels': 'house-operation',
+  'counting-schedule': 'house-schedule',
+  thresholds: 'zone-control',
+  fuzzy: 'zone-control',
+  detection: 'zone-ai',
+}
+
+// Tab và nhóm chứa một mục: lối tắt ?section= mở đúng tab, mở sẵn đúng nhóm rồi cuộn tới mục
+export function getExpertSettingsPlace(kind: SettingsSectionKind): { tab: ExpertSettingsTab; group: ExpertSettingsGroup } {
+  return { tab: isHouseSectionKind(kind) ? 'house' : 'zone', group: EXPERT_GROUP_OF_KIND[kind] }
+}

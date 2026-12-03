@@ -8,18 +8,20 @@ interface ActionPillProps {
   label: string
   onPress: () => void
   accessibilityLabel?: string
+  // pending: việc chờ người dùng xử lý — nền cam (user, 01/12/2026: cam cho cảnh báo, sự cố và việc chờ bạn)
+  tone?: 'default' | 'pending'
 }
 
 // Nút nhỏ dạng viên "Kết luận ›", "Xác nhận ›", "Mở phiếu ›" trong một dòng của chuông: chuyển tới đúng màn có thao tác đó.
 // Nền Ink chữ trắng để nổi trên dòng trắng mà vẫn gọn
-export function ActionPill({ label, onPress, accessibilityLabel }: ActionPillProps) {
+export function ActionPill({ label, onPress, accessibilityLabel, tone = 'default' }: ActionPillProps) {
   const palette = usePalette()
 
   return (
     <Pressable
       onPress={onPress}
       hitSlop={Spacing.sm}
-      style={[styles.pill, { backgroundColor: palette.inverse }]}
+      style={[styles.pill, { backgroundColor: tone === 'pending' ? palette.alert : palette.inverse }]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
     >

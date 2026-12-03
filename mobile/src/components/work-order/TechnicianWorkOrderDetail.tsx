@@ -33,7 +33,7 @@ import { translateNotificationText } from '@/utils/notificationText.utils'
 import {
   getDeviceLeftLabel,
   getTechnicianStepHint,
-  getWorkOrderAction,
+  getWorkOrderActions,
   getWorkOrderMilestones,
   getWorkOrderTitle,
 } from '@/utils/workOrder.utils'
@@ -58,7 +58,8 @@ export function TechnicianWorkOrderDetail() {
   const [isDoneOpen, setDoneOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
   const workOrder = detailQuery.data ?? null
-  const action = workOrder ? getWorkOrderAction(workOrder.status) : null
+  // Kỹ thuật viên chỉ có một việc mỗi trạng thái: bắt đầu (mới mở) hoặc báo xong (đang làm)
+  const action = workOrder ? (getWorkOrderActions(workOrder, 'technician')[0] ?? null) : null
   // Phiếu phòng ngừa chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
   const checklistProgress = getChecklistProgress(workOrder?.checklist)
   const stepHint = workOrder ? getTechnicianStepHint(workOrder) : null

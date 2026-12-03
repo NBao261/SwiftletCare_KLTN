@@ -13,10 +13,10 @@ import { BlurTargetView } from 'expo-blur'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { HomeHeader } from '@/components/home/HomeHeader'
-import { HomeHealthHarvest } from '@/components/home/HomeHealthHarvest'
-import { NewReportCard } from '@/components/home/NewReportCard'
+import { AlertVerdictsCard } from '@/components/home/AlertVerdictsCard'
+import { HarvestCard } from '@/components/home/HarvestCard'
+import { HealthReportsCard } from '@/components/home/HealthReportsCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
-import { PendingTasksCard } from '@/components/home/PendingTasksCard'
 import { TaskWorkbench } from '@/components/home/TaskWorkbench'
 import { TechnicianHome } from '@/components/home/TechnicianHome'
 import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
@@ -26,12 +26,10 @@ import { RelayOverrideStrip } from '@/components/home/RelayOverrideStrip'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { StatusBarGlass } from '@/components/layout/StatusBarGlass'
 import { Text } from '@/components/ui/text'
-import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useZoneTelemetryStream } from '@/hooks/telemetry/useZoneTelemetryStream'
 import { usePalette } from '@/hooks/theme/usePalette'
-import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
@@ -40,9 +38,10 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 // Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
-/** Trang chủ: chủ trại xem tổng quan, việc cần làm, rồi Sức khoẻ và báo cáo, Thu hoạch theo hàng lọc Trang trại · Nhà; chuyên gia —
- * người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench); kỹ thuật viên có Trang chủ riêng (ca trực,
- * việc cần làm, nhà cần xử lý — TechnicianHome). Camera, cảm biến, nhà yến ở tab Trang trại; cảnh báo ở tab Cảnh báo */
+/** Trang chủ: chủ trại xem tổng quan, việc cần làm, rồi hai mục Sức khoẻ và báo cáo, Thu hoạch (chạm mở màn chi tiết, chọn trang
+ * trại · nhà ở đó); chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench); kỹ thuật viên
+ * có Trang chủ riêng (ca trực, việc cần làm, nhà cần xử lý — TechnicianHome). Camera, cảm biến, nhà yến ở tab Trang trại; cảnh báo ở
+ * tab Cảnh báo */
 export default function HomeScreen() {
   const user = useAuthStore(state => state.user)
   if (canPerform(user, 'viewExpertQueue')) return <TaskWorkbench />
@@ -56,10 +55,8 @@ function OperationsHome() {
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
   const user = useAuthStore(state => state.user)
-  const canViewOwnerTasks = canPerform(user, 'viewOwnerTasks')
-  // Kỹ thuật viên cũng chấm ngày của nhà được giao (BR-31) nên thấy "Đánh giá ngày", chỉ phần ngày chờ chấm
-  const canViewPendingTasks = canViewOwnerTasks || canPerform(user, 'viewPendingRatings')
   const canViewWorkOrders = canPerform(user, 'viewWorkOrders')
+  const canDecideRecommendations = canPerform(user, 'decideRecommendation')
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const { zoneById } = useZoneDirectory()
@@ -67,8 +64,6 @@ function OperationsHome() {
   useZoneTelemetryStream([...zoneById.keys()])
   const [isRefreshing, setRefreshing] = useState(false)
   const [isScrolled, setScrolled] = useState(false)
-  // Ghi, sửa lần thu ở tab Thu hoạch xong thì báo bằng toast
-  const toast = useToastMessage()
   // Android chỉ làm nhoè được nội dung nằm trong BlurTargetView này
   const blurTargetRef = useRef<ComponentRef<typeof View>>(null)
   // Chỉ chừa phần thanh tab đè lên đáy màn (MOBILE_GUIDE 3.5); vùng an toàn dưới đã nằm trong thanh tab,
@@ -116,21 +111,24 @@ function OperationsHome() {
           <HomeHeader />
           <View style={styles.content}>
             <OverviewStats />
-            {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): việc chờ (ngày chờ chấm — chủ trại và
-                kỹ thuật viên), Work Order sửa chữa (G-21: kỹ thuật viên — việc giao cho mình, chủ trại — việc còn mở của farm),
-                bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết định (MF-08) */}
-            {(canViewPendingTasks || canViewWorkOrders) && (
+            {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): Work Order sửa chữa (G-21: kỹ thuật
+                viên — việc giao cho mình, chủ trại — việc còn mở của farm), bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết
+                định (MF-08). Ngày chờ đánh giá và báo cáo xem ở mục Sức khoẻ và báo cáo bên dưới */}
+            {(canViewWorkOrders || canDecideRecommendations) && (
               <View style={styles.taskGroup}>
-                {canViewPendingTasks && <PendingTasksCard />}
                 {canViewWorkOrders && <WorkOrderTasksCard />}
                 {canViewWorkOrders && canPerform(user, 'viewMaintenance') && <MaintenanceDueCard />}
-                {canPerform(user, 'decideRecommendation') && <RecommendationTasksCard />}
+                {canDecideRecommendations && <RecommendationTasksCard />}
               </View>
             )}
             <RelayOverrideStrip />
-            {canViewOwnerTasks && <NewReportCard />}
-            {/* Sức khoẻ và báo cáo, Thu hoạch của nhà chọn ở hàng lọc Trang trại · Nhà, như hai trang cùng tên của web */}
-            <HomeHealthHarvest onHarvestDone={toast.show} />
+            {/* Hai mục mở màn chi tiết như hai trang cùng tên của web, bố cục như khối Khuyến nghị; tóm tắt theo nhà đang xem */}
+            <View style={styles.taskGroup}>
+              <HealthReportsCard />
+              <HarvestCard />
+              {/* Kiểm chứng cảnh báo suy luận như trang cùng tên của web: chủ trại (kết luận khi farm chưa có chuyên gia) */}
+              {canPerform(user, 'viewAlertVerdicts') && <AlertVerdictsCard />}
+            </View>
           </View>
         </ScrollView>
       </BlurTargetView>
@@ -143,7 +141,6 @@ function OperationsHome() {
           </Text>
         </View>
       )}
-      {toast.message && <Toast message={toast.message} bottomOffset={TAB_BAR_OVERLAP + Spacing.lg} />}
     </View>
   )
 }

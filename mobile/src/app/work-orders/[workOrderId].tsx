@@ -1,17 +1,14 @@
 import { useState } from 'react'
-import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { Image } from 'expo-image'
-import { ArrowsLeftRightIcon, DotsThreeVerticalIcon, WarningIcon, XCircleIcon } from 'phosphor-react-native'
+import { DotsThreeVerticalIcon, WarningIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatRow } from '@/components/analytics/StatRow'
-import { ReasonSheet } from '@/components/common/ReasonSheet'
-import { ActionMenuSheet, type MenuAction } from '@/components/farm/ActionMenuSheet'
-import { OptionSheet } from '@/components/farm/OptionSheet'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
 import { TechnicianWorkOrderDetail } from '@/components/work-order/TechnicianWorkOrderDetail'
-import { WorkOrderDoneSheet } from '@/components/work-order/WorkOrderDoneSheet'
+import { WorkOrderActionSheets } from '@/components/work-order/WorkOrderActionSheets'
 import { WorkOrderStatusLabel } from '@/components/work-order/WorkOrderStatusLabel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -28,32 +25,29 @@ import { usePushOrBack } from '@/hooks/navigation/usePushOrBack'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
-import { useApproveWorkOrder } from '@/hooks/work-order/useApproveWorkOrder'
-import { useCancelWorkOrder } from '@/hooks/work-order/useCancelWorkOrder'
-import { useReassignWorkOrder } from '@/hooks/work-order/useReassignWorkOrder'
-import { useReopenWorkOrder } from '@/hooks/work-order/useReopenWorkOrder'
-import { useStartWorkOrder } from '@/hooks/work-order/useStartWorkOrder'
+import { useWorkOrderActionFlow } from '@/hooks/work-order/useWorkOrderActionFlow'
+import { useWorkOrderActor } from '@/hooks/work-order/useWorkOrderActor'
 import { useWorkOrderDetail } from '@/hooks/work-order/useWorkOrderDetail'
 import { useAuthStore } from '@/stores/authStore'
-import { getSettingsErrorMessage, readApiError } from '@/utils/apiError.utils'
+import type { WorkOrder } from '@/types'
 import { formatDateTime } from '@/utils/date.utils'
-import { getHouseTechnicianNames } from '@/utils/farm.utils'
 import {
   getAlertTypeLabel,
   getSiteCauseLabel,
   getWorkOrderOriginLabel,
+  getWorkOrderResultLabel,
   getWorkOrderStatusLabel,
 } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { getChecklistProgress } from '@/utils/maintenance.utils'
 import {
-  getOwnerWorkOrderActions,
-  getReassignCandidates,
-  getWorkOrderAction,
   getDeviceLeftLabel,
+  getWorkOrderActions,
   getWorkOrderMilestones,
-  isApprovalUnverified,
+  getWorkOrderPersonNames,
   getWorkOrderTitle,
+  isApprovalUnverified,
+  type WorkOrderAction,
 } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
@@ -61,16 +55,19 @@ import { translateNotificationText } from '@/utils/notificationText.utils'
 const DETAIL_SKELETON_HEIGHT = 240
 const PHOTO_SIZE = 96
 
+// Nút ở thanh dưới, như khung chi tiết của web: việc chính; chờ duyệt thì "Mở lại" đứng cạnh "Duyệt và đóng". Còn lại ở nút ⋮
+const BAR_ACTIONS: readonly WorkOrderAction[] = ['reopen', 'start', 'done', 'approve']
+
+/** Chi tiết một Work Order (OPS-FR-001…004, ALERT-FR-018), như khung chi tiết của web: việc, trạng thái, mô tả; nhà, nguồn, cảnh báo,
+ * người làm, người tạo, các mốc; checklist của phiếu phòng ngừa (G-22); kết quả tại nhà (nguyên nhân, kết quả, việc đã làm, ảnh;
+ * phiếu huỷ thì lý do huỷ); diễn biến từ cũ đến mới kèm người làm. Thanh dưới có việc chính theo trạng thái và người xem, cùng web
+ * (getWorkOrderActions); giao lại, huỷ ở nút ⋮. Tham số action=done (từ nút "Báo xong" của danh sách) mở sẵn bảng báo xong */
 // Chi tiết phiếu công việc: kỹ thuật viên có màn riêng (bước tiếp theo, Bắt đầu / Báo xong), chủ trại và chuyên gia dùng màn bên dưới
 export default function WorkOrderDetailRoute() {
   const user = useAuthStore(state => state.user)
   return canPerform(user, 'viewTechnicianWork') ? <TechnicianWorkOrderDetail /> : <WorkOrderDetailScreen />
 }
 
-/** Chi tiết một Work Order (OPS-FR-001…004, ALERT-FR-018): nguồn, nhà, cảnh báo gốc, người được giao, các mốc, nguyên nhân, việc đã
- * làm, ảnh, lịch sử trạng thái; Work Order phòng ngừa có thêm checklist (G-22). Kỹ thuật viên nhà được giao và chủ trại bấm "Bắt đầu"
- * (OPEN) hoặc "Báo đã làm xong" (IN_PROGRESS, phòng ngừa thì khi đủ checklist). Chủ trại duyệt hoặc mở lại phiếu chờ duyệt ở thanh
- * dưới (chưa xác minh bằng dữ liệu thì nhắc kiểm tại nhà, BR-41); giao lại, huỷ ở nút ⋮ */
 function WorkOrderDetailScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -78,24 +75,26 @@ function WorkOrderDetailScreen() {
   const goBack = useGoBackOrHome()
   const pushOrBack = usePushOrBack()
   const toast = useToastMessage()
-  const { workOrderId = '' } = useLocalSearchParams<{ workOrderId?: string }>()
+  const { workOrderId = '', action: linkedAction } = useLocalSearchParams<{ workOrderId?: string; action?: string }>()
   const user = useAuthStore(state => state.user)
+  const actor = useWorkOrderActor()
   const detailQuery = useWorkOrderDetail(workOrderId)
-  const startWorkOrder = useStartWorkOrder()
   const { houseById } = useZoneDirectory()
-  const [isDoneOpen, setDoneOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
-  const approveWorkOrder = useApproveWorkOrder()
-  const reopenWorkOrder = useReopenWorkOrder()
-  const cancelWorkOrder = useCancelWorkOrder()
-  const reassignWorkOrder = useReassignWorkOrder()
-  const [isMenuOpen, setMenuOpen] = useState(false)
-  const [isReassignOpen, setReassignOpen] = useState(false)
-  // Sheet nhập lý do: mở lại hoặc huỷ; key mới mỗi lần mở để ô nhập trống
-  const [reasonSheet, setReasonSheet] = useState<{ kind: 'reopen' | 'cancel'; key: number } | null>(null)
+  const flow = useWorkOrderActionFlow(toast.show)
   const workOrder = detailQuery.data ?? null
-  const canDecide = canPerform(user, 'decideWorkOrder')
-  const farmQuery = useFarmDetail(canDecide && workOrder ? workOrder.farm_id : '')
+  // Tên người trong diễn biến từ thành viên farm; kỹ thuật viên không đọc được farm (backend 403) nên chỉ có tên của chính phiếu
+  const farmQuery = useFarmDetail(workOrder && actor !== 'technician' ? workOrder.farm_id : '')
+  const actions = workOrder ? getWorkOrderActions(workOrder, actor) : []
+  // Phiếu phòng ngừa chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
+  const checklistProgress = getChecklistProgress(workOrder?.checklist)
+  const canReportDone = actions.includes('done') && checklistProgress.isComplete
+  // Mở bảng báo xong một lần cho link action=done, khi phiếu đã tải và còn báo xong được
+  const [handledLinkFor, setHandledLinkFor] = useState<string | null>(null)
+  if (workOrder && linkedAction === 'done' && handledLinkFor !== workOrder._id) {
+    setHandledLinkFor(workOrder._id)
+    if (canReportDone) flow.request('done', workOrder)
+  }
 
   if (!canPerform(user, 'viewWorkOrders')) return <Redirect href="/(tabs)/home" />
 
@@ -108,79 +107,73 @@ function WorkOrderDetailScreen() {
     }
   }
 
-  const start = () => {
-    if (!workOrder) return
-    startWorkOrder.mutate(workOrder._id, {
-      onSuccess: () => toast.show(t('Đã bắt đầu làm')),
-      // Hook đã tải lại Work Order khi gặp 409; ở đây chỉ báo
-      onError: error => {
-        if (readApiError(error).status === 409) {
-          toast.show(t('Phiếu công việc đã đổi trạng thái, đã tải lại'))
-          return
-        }
-        NativeAlert.alert(
-          t('Không bắt đầu được'),
-          getSettingsErrorMessage(error, { 403: t('Chỉ kỹ thuật viên được giao nhà này hoặc chủ trại mới làm được') }),
-        )
-      },
-    })
-  }
-
-  // Lỗi khi chủ trại quyết định trên phiếu: 409 là phiếu vừa đổi trạng thái (hook đã tải lại)
-  const getDecisionErrorMessage = (error: unknown) =>
-    getSettingsErrorMessage(error, { 409: t('Phiếu công việc đã đổi trạng thái, đã tải lại') })
-
-  // Duyệt phiếu chờ duyệt: hỏi lại, chưa xác minh bằng dữ liệu thì nhắc kiểm tại nhà trước
-  const approve = () => {
-    if (!workOrder) return
-    NativeAlert.alert(
-      t('Duyệt phiếu công việc?'),
-      isApprovalUnverified(workOrder)
-        ? t('Dữ liệu chưa xác nhận sự cố đã hết. Chỉ duyệt khi bạn đã kiểm tại nhà. Duyệt xong phiếu và cảnh báo gắn kèm được đóng.')
-        : t('Duyệt xong phiếu và cảnh báo gắn kèm được đóng.'),
-      [
-        { text: t('Huỷ'), style: 'cancel' },
-        {
-          text: t('Duyệt'),
-          onPress: () =>
-            approveWorkOrder.mutate(workOrder._id, {
-              onSuccess: () => toast.show(t('Đã duyệt phiếu công việc')),
-              onError: error => NativeAlert.alert(t('Không duyệt được'), getDecisionErrorMessage(error)),
-            }),
-        },
-      ],
-    )
-  }
-
-  // Gửi lý do mở lại hoặc huỷ
-  const submitReason = (reason: string) => {
-    if (!workOrder || !reasonSheet) return
-    const onSuccess = () => {
-      setReasonSheet(null)
-      toast.show(reasonSheet.kind === 'reopen' ? t('Đã mở lại phiếu công việc') : t('Đã huỷ phiếu công việc'))
+  const renderRecord = (item: WorkOrder) => {
+    if (item.status === 'CANCELLED') {
+      return <StatRow label={t('Lý do huỷ')} value={item.cancel_reason ? translateNotificationText(item.cancel_reason) : '_'} />
     }
-    if (reasonSheet.kind === 'reopen') reopenWorkOrder.mutate({ workOrderId: workOrder._id, note: reason }, { onSuccess })
-    else cancelWorkOrder.mutate({ workOrderId: workOrder._id, reason }, { onSuccess })
+    if (!item.done_at && !item.result) {
+      return (
+        <Text variant="small" color={palette.textSecondary}>
+          {t('Kỹ thuật viên chưa báo xong.')}
+        </Text>
+      )
+    }
+    return (
+      <>
+        <StatRow label={t('Nguyên nhân')} value={item.cause ? getSiteCauseLabel(item.cause) : '_'} />
+        <StatRow label={t('Kết quả')} value={item.result ? getWorkOrderResultLabel(item.result) : '_'} />
+        {item.work_note ? (
+          <View style={styles.note}>
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Việc đã làm')}
+            </Text>
+            <Text variant="small">{item.work_note}</Text>
+          </View>
+        ) : null}
+        {(item.photo_urls?.length ?? 0) > 0 && (
+          <View style={styles.photos}>
+            {item.photo_urls?.map((url, index) => (
+              <Image
+                key={url}
+                source={{ uri: url }}
+                style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
+                contentFit="cover"
+                accessibilityLabel={t('Ảnh {n}', { n: index + 1 })}
+              />
+            ))}
+          </View>
+        )}
+      </>
+    )
   }
 
-  // Giao lại cho kỹ thuật viên được chọn
-  const reassign = (assigneeId: string) => {
-    if (!workOrder) return
-    setReassignOpen(false)
-    reassignWorkOrder.mutate(
-      { workOrderId: workOrder._id, assigneeId },
-      {
-        onSuccess: () => toast.show(t('Đã giao lại phiếu công việc')),
-        onError: error =>
-          NativeAlert.alert(
-            t('Không giao lại được'),
-            getSettingsErrorMessage(error, {
-              400: t('Người nhận phải là kỹ thuật viên đang được giao nhà này'),
-              409: t('Phiếu công việc đã đổi trạng thái, đã tải lại'),
-            }),
-          ),
-      },
-    )
+  const renderHistory = (item: WorkOrder) => {
+    const personNames = getWorkOrderPersonNames(item, farmQuery.data?.data.members ?? [])
+    // Cũ trước, như web
+    return (item.history ?? []).map((entry, index) => {
+      // Trạng thái không đổi là một lần giao lại; ghi chú chỉ hiện khi do người bấm, không hiện câu hệ thống
+      const isReassign = entry.from === entry.to
+      const note = entry.by && !isReassign ? entry.note : null
+      const who = entry.by ? (personNames.get(entry.by) ?? '_') : t('Hệ thống')
+      return (
+        <View
+          key={`${entry.at}-${entry.to}-${index}`}
+          style={[styles.historyRow, index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider }]}
+        >
+          <Text variant="small" weight="semiBold">
+            {isReassign ? t('Giao lại') : getWorkOrderStatusLabel(entry.to)}
+          </Text>
+          <Text variant="small" color={palette.textSecondary}>
+            {`${formatDateTime(entry.at)} · ${who}`}
+          </Text>
+          {note ? (
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Ghi chú: {note}', { note: translateNotificationText(note) })}
+            </Text>
+          ) : null}
+        </View>
+      )
+    })
   }
 
   const renderBody = () => {
@@ -198,7 +191,7 @@ function WorkOrderDetailScreen() {
     return (
       <>
         {/* Chờ duyệt mà dữ liệu chưa xác nhận phục hồi (BR-41): chủ trại kiểm tại nhà trước khi duyệt */}
-        {canDecide && isApprovalUnverified(workOrder) && (
+        {actor === 'owner' && isApprovalUnverified(workOrder) && (
           <Card style={styles.warning}>
             <WarningIcon size={20} color={palette.alert} weight="fill" />
             <Text variant="small" style={styles.flex}>
@@ -211,94 +204,68 @@ function WorkOrderDetailScreen() {
           <Text variant="title" weight="semiBold">
             {getWorkOrderTitle(workOrder)}
           </Text>
-          <Text variant="body" color={palette.textSecondary}>
-            {getWorkOrderOriginLabel(workOrder.origin)}
-          </Text>
+          {workOrder.description ? (
+            <Text variant="body" color={palette.textSecondary}>
+              {translateNotificationText(workOrder.description)}
+            </Text>
+          ) : null}
         </View>
 
         <Card>
           <StatRow label={t('Nhà yến')} value={houseName} />
-          <StatRow label={t('Người được giao')} value={workOrder.assignee?.full_name ?? t('Chủ trại xử lý')} />
+          <StatRow label={t('Nguồn')} value={getWorkOrderOriginLabel(workOrder.origin)} />
           {workOrder.alert_type && <StatRow label={t('Cảnh báo')} value={getAlertTypeLabel(workOrder.alert_type)} />}
+          <StatRow label={t('Người làm')} value={workOrder.assignee?.full_name ?? t('Chưa giao')} />
+          <StatRow label={t('Người tạo')} value={workOrder.opened_by?.full_name ?? t('Hệ thống')} />
           {getWorkOrderMilestones(workOrder).map(item => (
             <StatRow key={item.label} label={item.label} value={formatDateTime(item.time)} />
           ))}
           {workOrder.escalated_at && (
-            <StatRow label={t('Đã báo chủ trại')} value={formatDateTime(workOrder.escalated_at)} isWarning />
-          )}
-          {/* Thiết bị đã rời chỗ: chủ trại kiểm tại nhà yến rồi duyệt hoặc huỷ */}
-          {workOrder.device_left && (
-            <StatRow label={getDeviceLeftLabel(workOrder) ?? ''} value={formatDateTime(workOrder.device_left.at)} isWarning />
+            <StatRow label={t('Đã báo chủ trại lúc')} value={formatDateTime(workOrder.escalated_at)} isWarning />
           )}
         </Card>
+
+        {/* Thiết bị đã rời chỗ: chủ trại kiểm tại nhà yến rồi duyệt hoặc huỷ */}
+        {workOrder.device_left && (
+          <Card style={styles.gap}>
+            <StatRow label={getDeviceLeftLabel(workOrder) ?? ''} value={formatDateTime(workOrder.device_left.at)} isWarning />
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Hệ thống không còn tự kiểm phục hồi bằng dữ liệu. Kiểm tại nhà yến rồi duyệt, hoặc huỷ phiếu nếu không cần sửa nữa.')}
+            </Text>
+          </Card>
+        )}
 
         {/* Work Order phòng ngừa (G-22): checklist chép từ kế hoạch bảo trì, ghi từng mục khi đang làm */}
         {workOrder.kind === 'PREVENTIVE' && (workOrder.checklist?.length ?? 0) > 0 && (
           <ChecklistSection
             workOrderId={workOrder._id}
             checklist={workOrder.checklist ?? []}
-            isEditable={workOrder.status === 'IN_PROGRESS' && canPerform(user, 'workOnWorkOrder')}
+            isEditable={workOrder.status === 'IN_PROGRESS' && actor !== 'reader'}
             onMessage={toast.show}
           />
         )}
 
-        {workOrder.description ? (
-          <Card>
-            <Text variant="body">{translateNotificationText(workOrder.description)}</Text>
-          </Card>
-        ) : null}
-
-        {(workOrder.cause || workOrder.work_note || (workOrder.photo_urls?.length ?? 0) > 0) && (
-          <Card style={styles.gap}>
-            <Text variant="body" weight="semiBold">
-              {t('Kết quả tại chỗ')}
-            </Text>
-            {workOrder.cause && <StatRow label={t('Nguyên nhân')} value={getSiteCauseLabel(workOrder.cause)} />}
-            {workOrder.work_note ? (
-              <Text variant="small" color={palette.textSecondary}>
-                {workOrder.work_note}
-              </Text>
-            ) : null}
-            {(workOrder.photo_urls?.length ?? 0) > 0 && (
-              <View style={styles.photos}>
-                {workOrder.photo_urls?.map((url, index) => (
-                  <Image
-                    key={url}
-                    source={{ uri: url }}
-                    style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
-                    contentFit="cover"
-                    accessibilityLabel={t('Ảnh {n}', { n: index + 1 })}
-                  />
-                ))}
-              </View>
-            )}
-          </Card>
-        )}
+        <Card style={styles.gap}>
+          <Text variant="body" weight="semiBold">
+            {t('Kết quả tại nhà')}
+          </Text>
+          {renderRecord(workOrder)}
+        </Card>
 
         {(workOrder.history?.length ?? 0) > 0 && (
           <Card style={styles.gap}>
             <Text variant="body" weight="semiBold">
-              {t('Lịch sử')}
+              {t('Diễn biến')}
             </Text>
-            {[...(workOrder.history ?? [])].reverse().map((entry, index) => (
-              <View
-                key={`${entry.at}-${entry.to}`}
-                style={[styles.historyRow, index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider }]}
-              >
-                <Text variant="small" weight="semiBold">
-                  {getWorkOrderStatusLabel(entry.to)}
-                </Text>
-                <Text variant="small" color={palette.textSecondary}>
-                  {entry.by ? formatDateTime(entry.at) : t('{time} · hệ thống', { time: formatDateTime(entry.at) })}
-                </Text>
-                {entry.note ? (
-                  <Text variant="small" color={palette.textSecondary}>
-                    {translateNotificationText(entry.note)}
-                  </Text>
-                ) : null}
-              </View>
-            ))}
+            {renderHistory(workOrder)}
           </Card>
+        )}
+
+        {/* Phiếu bảo trì chưa đóng không huỷ được: chỉ chủ trại xoá kế hoạch nên chỉ họ thấy lối này, như web */}
+        {actor === 'owner' && workOrder.kind === 'PREVENTIVE' && (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS') && (
+          <Text variant="small" color={palette.textSecondary}>
+            {t('Phiếu bảo trì không huỷ được. Nếu không cần bảo trì nữa, hãy xoá kế hoạch ở màn Bảo trì.')}
+          </Text>
         )}
 
         {workOrder.plan_id && (
@@ -317,44 +284,50 @@ function WorkOrderDetailScreen() {
     )
   }
 
-  const action = workOrder && canPerform(user, 'workOnWorkOrder') ? getWorkOrderAction(workOrder.status) : null
-  const ownerActions = workOrder && canDecide ? getOwnerWorkOrderActions(workOrder) : []
-  const house = workOrder ? houseById.get(workOrder.house_id) : undefined
-  const reassignCandidates =
-    house && workOrder
-      ? getReassignCandidates(getHouseTechnicianNames(house, farmQuery.data?.data.members ?? []), workOrder.assignee?._id)
-      : []
-  // Thao tác trong nút ⋮: giao lại (khi nhà còn kỹ thuật viên khác), huỷ phiếu
-  const menuActions: MenuAction[] = [
-    ...(ownerActions.includes('reassign') && reassignCandidates.length > 0
-      ? [
-          {
-            icon: ArrowsLeftRightIcon,
-            label: t('Giao lại'),
-            caption: t('Chọn kỹ thuật viên khác của nhà'),
-            onPress: () => setReassignOpen(true),
-          },
-        ]
-      : []),
-    ...(ownerActions.includes('cancel')
-      ? [
-          {
-            icon: XCircleIcon,
-            label: t('Huỷ phiếu'),
-            caption: t('Ghi lý do; phiếu đóng lại, không làm nữa'),
-            // Bỏ lỗi của lần huỷ trước để sheet mới không hiện dòng lỗi cũ
-            onPress: () => {
-              cancelWorkOrder.reset()
-              setReasonSheet(current => ({ kind: 'cancel', key: (current?.key ?? 0) + 1 }))
-            },
-          },
-        ]
-      : []),
-  ]
-  const isAwaitingApproval = ownerActions.includes('approve')
-  const activeReasonMutation = reasonSheet?.kind === 'reopen' ? reopenWorkOrder : cancelWorkOrder
-  // Work Order phòng ngừa chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
-  const checklistProgress = getChecklistProgress(workOrder?.checklist)
+  const barActions = actions.filter(action => BAR_ACTIONS.includes(action))
+  const menuActions = actions.filter(action => !BAR_ACTIONS.includes(action))
+
+  const renderBarButton = (action: WorkOrderAction, item: WorkOrder) => {
+    if (action === 'reopen') {
+      return (
+        <Button
+          key={action}
+          label={t('Mở lại')}
+          variant="secondary"
+          onPress={() => flow.request('reopen', item)}
+          disabled={flow.isPending('approve')}
+          style={styles.flex}
+        />
+      )
+    }
+    if (action === 'done') {
+      return (
+        <Button
+          key={action}
+          label={
+            checklistProgress.isComplete
+              ? t('Báo xong')
+              : t('Ghi đủ checklist để báo xong ({done}/{total})', {
+                  done: checklistProgress.done,
+                  total: checklistProgress.total,
+                })
+          }
+          onPress={() => flow.request('done', item)}
+          disabled={!checklistProgress.isComplete}
+          style={styles.flex}
+        />
+      )
+    }
+    return (
+      <Button
+        key={action}
+        label={action === 'start' ? t('Bắt đầu làm') : t('Duyệt và đóng')}
+        onPress={() => flow.request(action, item)}
+        loading={flow.isPending(action)}
+        style={styles.flex}
+      />
+    )
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background, paddingBottom: insets.bottom }]}>
@@ -363,8 +336,12 @@ function WorkOrderDetailScreen() {
           title={t('Chi tiết phiếu công việc')}
           onBack={goBack}
           right={
-            menuActions.length > 0 ? (
-              <IconButton icon={DotsThreeVerticalIcon} label={t('Thao tác khác')} onPress={() => setMenuOpen(true)} />
+            workOrder && menuActions.length > 0 ? (
+              <IconButton
+                icon={DotsThreeVerticalIcon}
+                label={t('Thao tác khác')}
+                onPress={() => flow.openMenu(workOrder, menuActions)}
+              />
             ) : undefined
           }
         />
@@ -382,90 +359,13 @@ function WorkOrderDetailScreen() {
         >
           {renderBody()}
         </ScrollView>
-        {isAwaitingApproval && (
-          <View
-            style={[styles.actions, styles.actionRow, { backgroundColor: palette.background, borderTopColor: palette.divider }]}
-          >
-            <Button
-              label={t('Mở lại')}
-              variant="secondary"
-              // Bỏ lỗi của lần mở lại trước để sheet mới không hiện dòng lỗi cũ
-              onPress={() => {
-                reopenWorkOrder.reset()
-                setReasonSheet(current => ({ kind: 'reopen', key: (current?.key ?? 0) + 1 }))
-              }}
-              disabled={approveWorkOrder.isPending}
-              style={styles.flex}
-            />
-            <Button label={t('Duyệt')} onPress={approve} loading={approveWorkOrder.isPending} style={styles.flex} />
-          </View>
-        )}
-        {action && (
+        {workOrder && barActions.length > 0 && (
           <View style={[styles.actions, { backgroundColor: palette.background, borderTopColor: palette.divider }]}>
-            {action === 'start' ? (
-              <Button label={t('Bắt đầu làm')} onPress={start} loading={startWorkOrder.isPending} />
-            ) : (
-              <Button
-                label={
-                  checklistProgress.isComplete
-                    ? t('Báo đã làm xong')
-                    : t('Ghi đủ checklist để báo xong ({done}/{total})', {
-                        done: checklistProgress.done,
-                        total: checklistProgress.total,
-                      })
-                }
-                onPress={() => setDoneOpen(true)}
-                disabled={!checklistProgress.isComplete}
-              />
-            )}
+            {barActions.map(action => renderBarButton(action, workOrder))}
           </View>
         )}
       </View>
-      {isDoneOpen && (
-        <WorkOrderDoneSheet
-          workOrder={workOrder}
-          onClose={() => setDoneOpen(false)}
-          onDone={message => {
-            setDoneOpen(false)
-            toast.show(message)
-          }}
-        />
-      )}
-      <ActionMenuSheet
-        visible={isMenuOpen}
-        title={workOrder ? getWorkOrderTitle(workOrder) : ''}
-        actions={menuActions}
-        onClose={() => setMenuOpen(false)}
-      />
-      <OptionSheet
-        visible={isReassignOpen}
-        title={t('Giao lại cho')}
-        options={reassignCandidates.map(technician => ({
-          id: technician.userId,
-          label: technician.name,
-          caption: technician.isPrimary ? t('Kỹ thuật viên chính') : undefined,
-        }))}
-        onSelect={reassign}
-        onClose={() => setReassignOpen(false)}
-      />
-      {reasonSheet && (
-        <ReasonSheet
-          key={reasonSheet.key}
-          visible
-          title={reasonSheet.kind === 'reopen' ? t('Mở lại phiếu công việc') : t('Huỷ phiếu công việc')}
-          description={
-            reasonSheet.kind === 'reopen'
-              ? t('Ghi điều chưa đạt để kỹ thuật viên làm tiếp; phiếu về trạng thái Đang làm.')
-              : t('Ghi lý do huỷ; phiếu đóng lại và không làm nữa.')
-          }
-          placeholder={reasonSheet.kind === 'reopen' ? t('Ghi chú mở lại') : t('Lý do huỷ')}
-          submitLabel={reasonSheet.kind === 'reopen' ? t('Mở lại') : t('Huỷ phiếu')}
-          isSubmitting={activeReasonMutation.isPending}
-          error={activeReasonMutation.error ? getDecisionErrorMessage(activeReasonMutation.error) : null}
-          onSubmit={submitReason}
-          onClose={() => setReasonSheet(null)}
-        />
-      )}
+      <WorkOrderActionSheets flow={flow} />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.xxl * 2} />}
     </View>
   )
@@ -476,11 +376,11 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.md },
   titleBlock: { gap: Spacing.sm, alignItems: 'flex-start' },
   gap: { gap: Spacing.sm },
+  note: { gap: Spacing.xs },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: Radius.sm },
   historyRow: { gap: Spacing.xs, paddingTop: Spacing.sm },
-  actions: { padding: Spacing.lg, borderTopWidth: BorderWidth.hairline },
-  actionRow: { flexDirection: 'row', gap: Spacing.sm },
+  actions: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.lg, borderTopWidth: BorderWidth.hairline },
   flex: { flex: 1 },
   warning: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 })

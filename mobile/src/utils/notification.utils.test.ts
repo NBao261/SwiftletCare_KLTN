@@ -56,6 +56,12 @@ describe('getNotificationTarget', () => {
     expect(getNotificationTarget(buildNotification('d'))).toEqual({ kind: 'detail', notificationId: 'd' })
   })
 
+  it('lời mời vào farm trả lời ngay trên trang chi tiết, không có nút mở màn khác', () => {
+    const target = getNotificationTarget(buildNotification('i', { ref: { kind: 'invitation', id: 'invitation-1' } }))
+    expect(target).toEqual({ kind: 'invitation', invitationId: 'invitation-1' })
+    expect(getNotificationActionLabel(target)).toBeNull()
+  })
+
   it('việc chờ chuyên gia duyệt mở Việc chờ chuyên gia; luật bù thời tiết mở mục đó của nhà', () => {
     for (const kind of ['parameter_review', 'coefficient_proposal'] as const) {
       expect(getNotificationTarget(buildNotification('e', { ref: { kind, id: 'item-1' } }))).toEqual({ kind: 'expertQueue' })
@@ -65,8 +71,8 @@ describe('getNotificationTarget', () => {
       houseId: 'house-1',
     })
     expect(getNotificationTarget(buildNotification('g', { ref: { kind: 'config_profile', id: 'profile-1' } }))).toEqual({
-      kind: 'detail',
-      notificationId: 'g',
+      kind: 'configProfile',
+      profileId: 'profile-1',
     })
   })
 
@@ -168,13 +174,12 @@ describe('getPushTarget', () => {
     })
   })
 
-  it('hồ sơ cấu hình, luật khuyến nghị (việc trên web) không có màn trên mobile: push mở chuông, không lỗi', () => {
-    const kinds = ['config_profile', 'recommendation_rule'] as const
-    for (const kind of kinds) {
-      expect(getNotificationTarget(buildNotification(kind, { ref: { kind, id: 'target-1' } }))).toEqual({
-        kind: 'detail',
-        notificationId: kind,
-      })
+  it('hồ sơ cấu hình, luật khuyến nghị mở đúng hồ sơ / luật đó; push vẫn mở chuông', () => {
+    expect(getNotificationTarget(buildNotification('r', { ref: { kind: 'recommendation_rule', id: 'rule-1' } }))).toEqual({
+      kind: 'recommendationRule',
+      ruleId: 'rule-1',
+    })
+    for (const kind of ['config_profile', 'recommendation_rule'] as const) {
       expect(getPushTarget({ kind, id: 'target-1' })).toEqual({ kind: 'bell' })
     }
   })

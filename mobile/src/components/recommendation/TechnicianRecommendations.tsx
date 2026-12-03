@@ -124,6 +124,8 @@ export function TechnicianRecommendations() {
         recommendation={recommendation}
         houseName={houseById.get(recommendation.house_id)?.name ?? '_'}
         hasDivider={index < recommendations.length - 1}
+        // Chấp nhận hay từ chối là việc của chủ trại: kỹ thuật viên chỉ xem
+        canDecide={false}
         onPress={() => setSelected(recommendation)}
       />
     ))

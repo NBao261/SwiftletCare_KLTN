@@ -30,7 +30,7 @@ import { t } from '@/utils/i18n.utils'
 // Cảnh báo đang hiệu lực của mọi farm: chưa xác nhận (ACTIVE) trước, đã xác nhận (ACKNOWLEDGED) sau — như tab Cảnh báo.
 // Số trên chip "Cảnh báo" của chuông vẫn chỉ đếm phần chưa xác nhận
 const BELL_ALERT_STATUSES: Alert['status'][] = ['ACTIVE', 'ACKNOWLEDGED']
-const ALL_FARMS_FILTER: ServerAlertFilter = { farmId: null, zoneId: null, type: null, verdict: null }
+const ALL_FARMS_FILTER: ServerAlertFilter = { farmId: null, houseId: null, zoneId: null, type: null, verdict: null }
 const SKELETON_ROW_COUNT = 4
 const SKELETON_ROW_HEIGHT = 88
 const ROW_GAP = Spacing.sm

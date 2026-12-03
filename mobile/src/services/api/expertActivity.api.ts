@@ -16,14 +16,17 @@ export interface ExpertActivityPageParams {
   page?: number
   limit?: number
   status?: string
+  // Một loại hành động của lịch sử quyết định (enum type của GET /expert-activity)
+  type?: string
 }
 
-function toQuery({ farmId, page, limit, status }: ExpertActivityPageParams): Record<string, string> {
+function toQuery({ farmId, page, limit, status, type }: ExpertActivityPageParams): Record<string, string> {
   return {
     farmId,
     ...(page ? { page: String(page) } : {}),
     ...(limit ? { limit: String(limit) } : {}),
     ...(status ? { status } : {}),
+    ...(type ? { type } : {}),
   }
 }
 

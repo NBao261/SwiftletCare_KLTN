@@ -3,14 +3,15 @@ import type { OnsiteCheck, WorkOrder } from '@/types'
 import { useLanguageStore } from '@/stores/languageStore'
 import {
   buildPhotoPart,
-  getOwnerWorkOrderActions,
   getReassignCandidates,
   getTechnicianStepHint,
+  getStatusFilterQuery,
   isApprovalUnverified,
   getPendingOnsiteCheck,
   getRemainingPhotoSlots,
-  getWorkOrderAction,
+  getWorkOrderActions,
   getWorkOrderMilestones,
+  getWorkOrderPersonNames,
   getDeviceLeftLabel,
   getWorkOrderTitle,
   hasRecoveryCheck,
@@ -42,12 +43,17 @@ describe('trạng thái Work Order (SM-19)', () => {
     expect(isWorkOrderOpen('CANCELLED')).toBe(false)
   })
 
-  it('người làm chỉ bấm bắt đầu khi OPEN, báo xong khi IN_PROGRESS; các bước sau là của hệ thống và chủ trại', () => {
-    expect(getWorkOrderAction('OPEN')).toBe('start')
-    expect(getWorkOrderAction('IN_PROGRESS')).toBe('done')
-    expect(getWorkOrderAction('VERIFYING')).toBeNull()
-    expect(getWorkOrderAction('AWAITING_APPROVAL')).toBeNull()
-    expect(getWorkOrderAction('CLOSED')).toBeNull()
+  it('kỹ thuật viên chỉ bắt đầu khi OPEN, báo xong khi IN_PROGRESS; chuyên gia chỉ đọc', () => {
+    expect(getWorkOrderActions({ status: 'OPEN', kind: 'REPAIR' }, 'technician')).toEqual(['start'])
+    expect(getWorkOrderActions({ status: 'IN_PROGRESS', kind: 'REPAIR' }, 'technician')).toEqual(['done'])
+    expect(getWorkOrderActions({ status: 'AWAITING_APPROVAL', kind: 'REPAIR' }, 'technician')).toEqual([])
+    expect(getWorkOrderActions({ status: 'OPEN', kind: 'REPAIR' }, 'reader')).toEqual([])
+  })
+
+  it('tab trạng thái thành tham số lọc như web', () => {
+    expect(getStatusFilterQuery('open')).toEqual({ open: 'true' })
+    expect(getStatusFilterQuery('all')).toEqual({})
+    expect(getStatusFilterQuery('AWAITING_APPROVAL')).toEqual({ status: 'AWAITING_APPROVAL' })
   })
 })
 
@@ -162,24 +168,25 @@ describe('buildPhotoPart', () => {
   })
 })
 
-describe('getOwnerWorkOrderActions', () => {
+describe('getWorkOrderActions của chủ trại (như web)', () => {
   it('chờ duyệt thì duyệt hoặc mở lại', () => {
-    expect(getOwnerWorkOrderActions({ status: 'AWAITING_APPROVAL', kind: 'REPAIR' })).toEqual(['approve', 'reopen'])
+    expect(getWorkOrderActions({ status: 'AWAITING_APPROVAL', kind: 'REPAIR' }, 'owner')).toEqual(['approve', 'reopen'])
   })
 
-  it('phiếu sửa chữa mới mở, đang làm: huỷ và giao lại; đang kiểm phục hồi chỉ huỷ', () => {
-    expect(getOwnerWorkOrderActions({ status: 'OPEN', kind: 'REPAIR' })).toEqual(['cancel', 'reassign'])
-    expect(getOwnerWorkOrderActions({ status: 'IN_PROGRESS', kind: 'REPAIR' })).toEqual(['cancel', 'reassign'])
-    expect(getOwnerWorkOrderActions({ status: 'VERIFYING', kind: 'REPAIR' })).toEqual(['cancel'])
+  it('mới mở: bắt đầu, giao lại, huỷ; đang làm: báo xong, giao lại, huỷ; đang kiểm phục hồi chỉ huỷ', () => {
+    expect(getWorkOrderActions({ status: 'OPEN', kind: 'REPAIR' }, 'owner')).toEqual(['start', 'reassign', 'cancel'])
+    expect(getWorkOrderActions({ status: 'IN_PROGRESS', kind: 'REPAIR' }, 'owner')).toEqual(['done', 'reassign', 'cancel'])
+    expect(getWorkOrderActions({ status: 'VERIFYING', kind: 'REPAIR' }, 'owner')).toEqual(['cancel'])
   })
 
-  it('phiếu phòng ngừa không huỷ được, vẫn giao lại được', () => {
-    expect(getOwnerWorkOrderActions({ status: 'OPEN', kind: 'PREVENTIVE' })).toEqual(['reassign'])
+  it('phiếu phòng ngừa không huỷ được, vẫn bắt đầu và giao lại được', () => {
+    expect(getWorkOrderActions({ status: 'OPEN', kind: 'PREVENTIVE' }, 'owner')).toEqual(['start', 'reassign'])
+    expect(getWorkOrderActions({ status: 'VERIFYING', kind: 'PREVENTIVE' }, 'owner')).toEqual([])
   })
 
   it('phiếu đã đóng hoặc đã huỷ thì không còn thao tác', () => {
-    expect(getOwnerWorkOrderActions({ status: 'CLOSED', kind: 'REPAIR' })).toEqual([])
-    expect(getOwnerWorkOrderActions({ status: 'CANCELLED', kind: 'REPAIR' })).toEqual([])
+    expect(getWorkOrderActions({ status: 'CLOSED', kind: 'REPAIR' }, 'owner')).toEqual([])
+    expect(getWorkOrderActions({ status: 'CANCELLED', kind: 'REPAIR' }, 'owner')).toEqual([])
   })
 })
 
@@ -240,5 +247,20 @@ describe('getWorkOrderTitle', () => {
     expect(getTechnicianStepHint({ status: 'AWAITING_APPROVAL', kind: 'REPAIR' })).toBe('Đã báo xong. Đang chờ chủ trại duyệt.')
     expect(getTechnicianStepHint({ status: 'CLOSED', kind: 'REPAIR' })).toBeNull()
     expect(getTechnicianStepHint({ status: 'CANCELLED', kind: 'PREVENTIVE' })).toBeNull()
+  })
+})
+
+describe('getWorkOrderPersonNames', () => {
+  it('lấy tên thành viên farm, thêm người làm và người tạo của phiếu; bỏ người không có tên', () => {
+    const names = getWorkOrderPersonNames(
+      { assignee: { _id: 'tech', full_name: 'Thợ An' }, opened_by: { _id: 'owner' } },
+      [
+        { user_id: 'owner', full_name: 'Chủ Bình' },
+        { user_id: 'expert' },
+      ],
+    )
+    expect(names.get('owner')).toBe('Chủ Bình')
+    expect(names.get('tech')).toBe('Thợ An')
+    expect(names.has('expert')).toBe(false)
   })
 })

@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CaretLeftIcon, CaretRightIcon } from 'phosphor-react-native'
+import { DateField } from '@/components/ui/date-field'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
-import { IconButton } from '@/components/ui/icon-button'
 import { Text } from '@/components/ui/text'
 import { TextField } from '@/components/ui/text-field'
-import { Radius, Spacing } from '@/constants/theme'
+import { Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { CountingDayWindows, CountingTimeWindow, SeasonalCountingProfile, TemporaryCountingWindow } from '@/types'
 import {
@@ -19,7 +18,6 @@ import {
   validateProfile,
   validateTemporaryWindow,
 } from '@/utils/countingSchedule.utils'
-import { shiftDate } from '@/utils/healthDay.utils'
 import {
   formatMonthDayInput,
   formatTimeInput,
@@ -46,31 +44,6 @@ interface CountingWindowSheetProps {
   // Chỉ có khi sửa mục đã có; khung mặc định thì là "Dùng khung hệ thống"
   onDelete?: () => void
   onClose: () => void
-}
-
-
-// Ngày YYYY-MM-DD thành dd/MM/yyyy
-function formatFullDate(date: string): string {
-  return date.split('-').reverse().join('/')
-}
-
-// Một dòng chọn ngày bằng ‹ › (chưa có thư viện chọn ngày, như ngày thu hoạch)
-function DateStepper({ label, date, onChange }: { label: string; date: string; onChange: (date: string) => void }) {
-  const palette = usePalette()
-  return (
-    <View style={styles.field}>
-      <Text variant="small" weight="semiBold" color={palette.textSecondary}>
-        {label}
-      </Text>
-      <View style={[styles.dateRow, { backgroundColor: palette.surfaceStrong }]}>
-        <IconButton icon={CaretLeftIcon} label={t('Ngày trước')} onPress={() => onChange(shiftDate(date, -1))} />
-        <Text variant="body" weight="semiBold" center style={styles.flex} accessibilityLiveRegion="polite">
-          {formatFullDate(date)}
-        </Text>
-        <IconButton icon={CaretRightIcon} label={t('Ngày sau')} onPress={() => onChange(shiftDate(date, 1))} />
-      </View>
-    </View>
-  )
 }
 
 // Giờ ngoài khoảng của phiên chỉ báo ở ô người dùng vừa sửa: giờ đã lưu từ trước (kể cả lưu trên web) vẫn lưu lại được
@@ -174,12 +147,7 @@ export function CountingWindowSheet({
   const morningErrors = getWindowFieldErrors(windows.morning, initialWindows.morning, 'morning')
   const eveningErrors = getWindowFieldErrors(windows.evening, initialWindows.evening, 'evening')
   const hasLiveError = Boolean(
-    monthFromError ||
-      monthToError ||
-      morningErrors.start ||
-      morningErrors.end ||
-      eveningErrors.start ||
-      eveningErrors.end,
+    monthFromError || monthToError || morningErrors.start || morningErrors.end || eveningErrors.start || eveningErrors.end,
   )
 
   const submit = () => {
@@ -228,7 +196,14 @@ export function CountingWindowSheet({
       <View style={styles.body}>
         {isDefault ? null : isProfile ? (
           <>
-            <TextField isOnSurface showsTitle label={t('Tên hồ sơ')} value={name} onChangeText={setName} maxLength={PROFILE_NAME_MAX_LENGTH} />
+            <TextField
+              isOnSurface
+              showsTitle
+              label={t('Tên hồ sơ')}
+              value={name}
+              onChangeText={setName}
+              maxLength={PROFILE_NAME_MAX_LENGTH}
+            />
             <View style={styles.fieldRow}>
               <TextField
                 isOnSurface
@@ -256,8 +231,8 @@ export function CountingWindowSheet({
           </>
         ) : (
           <>
-            <DateStepper label={t('Từ ngày')} date={dateFrom} onChange={setDateFrom} />
-            <DateStepper label={t('Đến ngày')} date={dateTo} onChange={setDateTo} />
+            <DateField label={t('Từ ngày')} value={dateFrom} onChange={setDateFrom} />
+            <DateField label={t('Đến ngày')} value={dateTo} onChange={setDateTo} />
           </>
         )}
         <WindowFields
@@ -280,12 +255,7 @@ export function CountingWindowSheet({
       <FormMessage message={error} />
       <Button label={t('Xong')} onPress={submit} disabled={hasLiveError} />
       {onDelete && (
-        <Button
-          label={isDefault ? t('Dùng khung hệ thống') : t('Xoá')}
-          variant="link"
-          onPress={onDelete}
-          style={styles.center}
-        />
+        <Button label={isDefault ? t('Dùng khung hệ thống') : t('Xoá')} variant="link" onPress={onDelete} style={styles.center} />
       )}
     </BottomSheet>
   )
@@ -297,6 +267,5 @@ const styles = StyleSheet.create({
   // Hai ô cạnh nhau, ô có câu lỗi cao hơn thì ô kia vẫn thẳng mép trên
   fieldRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm },
   flex: { flex: 1 },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.md, padding: Spacing.xs },
   center: { alignSelf: 'center' },
 })

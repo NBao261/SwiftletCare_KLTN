@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals'
+import { preferenceStateStorage } from '@/services/storage/preferenceStorage'
 import { EMPTY_FARM_PREFS, migrateFarmPrefs, useFarmPrefsStore } from '@/stores/farmPrefsStore'
 
 // Kho file cần module native: trong test thay bằng kho trong bộ nhớ
@@ -44,30 +45,34 @@ describe('farmPrefsStore', () => {
 })
 
 describe('migrateFarmPrefs', () => {
-  it('bản 2: giữ mọi lựa chọn, bộ lọc Cảnh báo chưa có farmId thì nhà/tầng về "tất cả", bỏ cấp đã nhớ', () => {
+  it('bản cũ: giữ mọi lựa chọn, bỏ bộ lọc tab Cảnh báo đã lưu (từ bản 5 không lưu nữa); cũ hơn bản 2 thì bỏ hết', () => {
     const migrated = migrateFarmPrefs(
       {
         byUserId: {
           'user-1': {
             ...EMPTY_FARM_PREFS,
             pinnedHouseIds: ['house-1'],
-            alerts: { houseId: 'house-1', zoneId: 'zone-1', severity: 'P1' },
+            alerts: { farmId: 'farm-1', houseId: 'house-1', verdict: 'pending' },
           },
         },
       },
-      2,
+      4,
     )
     const prefs = migrated.byUserId['user-1']
     expect(prefs?.pinnedHouseIds).toEqual(['house-1'])
-    expect(prefs?.alerts).toEqual({ houseId: null, zoneId: null, severity: null })
-  })
-
-  it('đã có farmId thì giữ phạm vi; bản 3 bỏ cấp P1…P3 cũ, bản 4 giữ cấp; bản cũ hơn 2 thì bỏ hết', () => {
-    const alerts = { farmId: 'farm-1', houseId: 'house-1', zoneId: null, severity: 'P2' as const }
-    const migrate = (version: number) =>
-      migrateFarmPrefs({ byUserId: { 'user-1': { ...EMPTY_FARM_PREFS, alerts } } }, version).byUserId['user-1']?.alerts
-    expect(migrate(3)).toEqual({ ...alerts, severity: null })
-    expect(migrate(4)).toEqual(alerts)
+    expect(prefs?.alerts).toBeUndefined()
     expect(migrateFarmPrefs({ byUserId: { 'user-1': EMPTY_FARM_PREFS } }, 1)).toEqual({ byUserId: {} })
+  })
+})
+
+describe('lưu xuống máy', () => {
+  it('bộ lọc tab Cảnh báo chỉ giữ trong phiên, không ghi xuống máy; lựa chọn khác vẫn lưu', () => {
+    const { setAlertsPrefs, togglePinnedHouse } = useFarmPrefsStore.getState()
+    togglePinnedHouse('user-a', 'house-1')
+    setAlertsPrefs('user-a', { verdict: 'pending' })
+    expect(useFarmPrefsStore.getState().byUserId['user-a'].alerts).toEqual({ verdict: 'pending' })
+    const saved = JSON.parse(preferenceStateStorage.getItem('farm-prefs') as string)
+    expect(saved.state.byUserId['user-a'].pinnedHouseIds).toEqual(['house-1'])
+    expect(saved.state.byUserId['user-a'].alerts).toBeUndefined()
   })
 })

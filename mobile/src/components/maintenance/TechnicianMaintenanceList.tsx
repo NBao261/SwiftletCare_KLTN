@@ -30,7 +30,8 @@ export function TechnicianMaintenanceList({ bottomPadding }: TechnicianMaintenan
   const [openPlan, setOpenPlan] = useState<MaintenancePlan | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const dueQuery = useDueMaintenance()
-  const plansQuery = useMaintenancePlans()
+  // Mọi kế hoạch chưa xoá của các nhà được giao (backend chỉ trả nhà được giao)
+  const plansQuery = useMaintenancePlans({})
   const { getHouseName, getUsage } = useMaintenancePlanContext()
   const duePlans = dueQuery.data ?? []
   // Kế hoạch đã nằm ở phần đến hạn thì không lặp lại ở phần dưới

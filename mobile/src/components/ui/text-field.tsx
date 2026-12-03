@@ -125,6 +125,9 @@ export function TextField({
         <Text variant="small" color={palette.textSecondary} style={styles.note}>
           {helperText}
         </Text>
+      ) : error !== undefined ? (
+        // Ô có kiểm lỗi (truyền error, kể cả null): giữ sẵn chỗ một dòng lỗi để lỗi hiện / mất khi gõ không đẩy các ô bên dưới
+        <View style={styles.notePlaceholder} />
       ) : null}
     </View>
   )
@@ -158,4 +161,6 @@ const styles = StyleSheet.create({
   },
   // Thụt vào thẳng mép chữ trong ô bo tròn
   note: { paddingHorizontal: Spacing.lg },
+  // Cao bằng một dòng chữ small (Typography.small.lineHeight)
+  notePlaceholder: { height: Typography.small.lineHeight },
 })

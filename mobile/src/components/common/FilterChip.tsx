@@ -16,17 +16,19 @@ interface FilterChipProps {
   onPress: () => void
   // Chấm cam cạnh tên, ví dụ có Zone đang có cảnh báo
   hasAlert?: boolean
+  // Nút nằm trên nền Paper (hàng lọc của màn) hay trong card trắng: trong card thì nền Paper để vẫn thấy nút, như ChoiceChip
+  placement?: 'screen' | 'card'
 }
 
 // Nút lọc bo tròn: tên đang chọn và ▾, bấm mở bảng chọn (kể cả khi chỉ có một lựa chọn) — hàng lọc Nhà · Zone của màn nhà và
 // Trang trại · Nhà của Trang chủ, cùng kiểu hàng lọc của tab Cảnh báo
-export function FilterChip({ label, accessibilityLabel, onPress, hasAlert = false }: FilterChipProps) {
+export function FilterChip({ label, accessibilityLabel, onPress, hasAlert = false, placement = 'screen' }: FilterChipProps) {
   const palette = usePalette()
   return (
     <Pressable
       onPress={onPress}
       hitSlop={CHIP_HIT_SLOP}
-      style={[styles.chip, { backgroundColor: palette.surface }]}
+      style={[styles.chip, { backgroundColor: placement === 'card' ? palette.surfaceStrong : palette.surface }]}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >

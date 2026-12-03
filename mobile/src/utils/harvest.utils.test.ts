@@ -11,6 +11,7 @@ import {
   limitAmountInput,
   planHarvestRunOperations,
   summarizeHarvestOverview,
+  summarizeHouseMonthYield,
   toHarvestDateIso,
   type NestAmountCheck,
 } from '@/utils/harvest.utils'
@@ -324,5 +325,42 @@ describe('summarizeHarvestOverview', () => {
       '2027-02-01',
     )
     expect(overview.quarter.changePercent).toBe(-50)
+  })
+})
+
+describe('summarizeHouseMonthYield', () => {
+  const now = Date.parse('2026-11-20T03:00:00.000Z')
+  const batch = (id: string, zoneId: string, harvestDate: string, values: Partial<HarvestBatch> = {}) =>
+    ({
+      _id: id,
+      zone_id: zoneId,
+      harvest_date: harvestDate,
+      nest_count: 10,
+      weight_grams: 1000,
+      nest_type: 'RAW',
+      status: 'CONFIRMED',
+      is_deleted: false,
+      ...values,
+    }) as unknown as HarvestBatch
+
+  it('chỉ cộng đợt đã xác nhận của zone thuộc nhà, trong tháng này; cùng zone cùng ngày là 1 lần thu', () => {
+    const batches = [
+      batch('a', 'zone-1', '2026-11-10T01:00:00.000Z', { nest_count: 40, weight_grams: 5200 }),
+      batch('b', 'zone-1', '2026-11-10T01:00:00.000Z', { nest_count: 6, weight_grams: 800, nest_type: 'CLEANED' }),
+      batch('c', 'zone-2', '2026-11-12T01:00:00.000Z', { nest_count: 40, weight_grams: 6400 }),
+      batch('d', 'zone-other', '2026-11-12T01:00:00.000Z'),
+      batch('e', 'zone-1', '2026-10-20T01:00:00.000Z'),
+      batch('f', 'zone-1', '2026-11-15T01:00:00.000Z', { status: 'DRAFT' }),
+    ]
+    expect(summarizeHouseMonthYield(batches, ['zone-1', 'zone-2'], now)).toEqual({
+      kg: 12.4,
+      nests: 86,
+      batches: 2,
+      lastHarvestAt: '2026-11-12T01:00:00.000Z',
+    })
+  })
+
+  it('tháng chưa thu thì null', () => {
+    expect(summarizeHouseMonthYield([], ['zone-1'], now)).toBeNull()
   })
 })

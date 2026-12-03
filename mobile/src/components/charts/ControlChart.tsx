@@ -1,4 +1,5 @@
-import { StyleSheet } from 'react-native'
+import { StyleSheet, View } from 'react-native'
+import { ChartTimeAxis, TIME_AXIS_HEIGHT } from '@/components/charts/ChartTimeAxis'
 import { LineChart, type DataSet, type lineDataItem } from 'react-native-gifted-charts'
 import { Spacing, Typography } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -6,7 +7,8 @@ import { formatDecimal } from '@/utils/number.utils'
 
 const Y_AXIS_WIDTH = 40
 const NO_OF_SECTIONS = 4
-const MAX_X_LABELS = 4
+// Quá 48 điểm thì đường độ ẩm thẳng nối điểm, như MetricLineChart
+const CURVE_MAX_POINTS = 48
 // Vùng công suất loang: đậm ở trên, nhạt dần xuống trục, để đường độ ẩm vẫn rõ
 const AREA_START_OPACITY = 0.3
 const AREA_END_OPACITY = 0.02
@@ -27,12 +29,7 @@ interface ControlChartProps {
 }
 
 // Một chuỗi thành điểm vẽ; null để trống
-function toItems(
-  values: (number | null)[],
-  shift: number,
-  markerIndexes: number[],
-  markerColor: string,
-): lineDataItem[] {
+function toItems(values: (number | null)[], shift: number, markerIndexes: number[], markerColor: string): lineDataItem[] {
   return values.map((value, index) => ({
     value: value === null ? undefined : value - shift,
     hideDataPoint: true,
@@ -57,18 +54,19 @@ export function ControlChart({
   markerIndexes,
 }: ControlChartProps) {
   const palette = usePalette()
-  const plotWidth = Math.max(width - Y_AXIS_WIDTH * 2 - Spacing.sm, 1)
+  // Trục phải không in số nên chỉ chừa một khoảng nhỏ bên phải
+  const plotWidth = Math.max(width - Y_AXIS_WIDTH - Spacing.sm * 2, 1)
   const spacing = plotWidth / Math.max(times.length - 1, 1)
-  const labelEvery = Math.max(1, Math.ceil(times.length / MAX_X_LABELS))
   const textStyle = [styles.axisText, { color: palette.textSecondary }]
   const referenceConfig = { color: palette.textSecondary, thickness: 1, dashWidth: 4, dashGap: 4 }
+  const isCurved = times.length <= CURVE_MAX_POINTS
 
   const dataSet: DataSet[] = [
     {
       data: toItems(humidity, axis.base, markerIndexes, palette.text),
       color: palette.houseHealthy,
       thickness: 2,
-      curved: true,
+      curved: isCurved,
     },
     {
       data: toItems(misting, 0, [], palette.text),
@@ -79,7 +77,7 @@ export function ControlChart({
       endFillColor: palette.text,
       startOpacity: AREA_START_OPACITY,
       endOpacity: AREA_END_OPACITY,
-      curved: true,
+      curved: false,
       isSecondary: true,
     },
     {
@@ -91,52 +89,55 @@ export function ControlChart({
       endFillColor: palette.textSecondary,
       startOpacity: AREA_START_OPACITY,
       endOpacity: AREA_END_OPACITY,
-      curved: true,
+      curved: false,
       isSecondary: true,
     },
   ]
 
   return (
-    <LineChart
-      dataSet={dataSet}
-      curved
-      width={plotWidth}
-      height={height - Spacing.xl}
-      spacing={spacing}
-      initialSpacing={0}
-      endSpacing={0}
-      maxValue={axis.top - axis.base}
-      noOfSections={NO_OF_SECTIONS}
-      formatYLabel={label => `${formatDecimal(Number(label) + axis.base)}%`}
-      secondaryYAxis={{
-        maxValue: 100,
-        noOfSections: NO_OF_SECTIONS,
-        yAxisColor: 'transparent',
-        yAxisThickness: 0,
-        yAxisTextStyle: textStyle,
-        yAxisLabelWidth: Y_AXIS_WIDTH,
-        yAxisLabelSuffix: '%',
-      }}
-      yAxisLabelWidth={Y_AXIS_WIDTH}
-      yAxisThickness={0}
-      yAxisColor="transparent"
-      xAxisColor={palette.border}
-      xAxisThickness={1}
-      rulesColor={palette.divider}
-      rulesType="solid"
-      yAxisTextStyle={textStyle}
-      xAxisLabelTexts={times.map((time, index) => (index % labelEvery === 0 ? formatTime(time) : ''))}
-      xAxisLabelTextStyle={textStyle}
-      interpolateMissingValues={false}
-      disableScroll
-      isAnimated={false}
-      showReferenceLine1
-      referenceLine1Position={humidityBounds.max - axis.base}
-      referenceLine1Config={referenceConfig}
-      showReferenceLine2
-      referenceLine2Position={humidityBounds.min - axis.base}
-      referenceLine2Config={referenceConfig}
-    />
+    <View>
+      <LineChart
+        dataSet={dataSet}
+        curved={isCurved}
+        width={plotWidth}
+        // Chừa chỗ cho hàng nhãn thời gian tự vẽ bên dưới (ChartTimeAxis)
+        height={height - Spacing.sm - TIME_AXIS_HEIGHT}
+        spacing={spacing}
+        initialSpacing={0}
+        endSpacing={0}
+        maxValue={axis.top - axis.base}
+        noOfSections={NO_OF_SECTIONS}
+        formatYLabel={label => `${formatDecimal(Number(label) + axis.base)}%`}
+        secondaryYAxis={{
+          maxValue: 100,
+          noOfSections: NO_OF_SECTIONS,
+          yAxisColor: 'transparent',
+          yAxisThickness: 0,
+          // Công suất 0–100% vẫn vẽ theo thang riêng nhưng không in số ở trục phải (user, 01/12/2026: hai bên đều "%" gây nhầm); chú
+          // thích ghi "(0–100%)"
+          hideYAxisText: true,
+          yAxisLabelWidth: Spacing.sm,
+        }}
+        yAxisLabelWidth={Y_AXIS_WIDTH}
+        yAxisThickness={0}
+        yAxisColor="transparent"
+        xAxisColor={palette.border}
+        xAxisThickness={1}
+        hideRules
+        yAxisTextStyle={textStyle}
+        xAxisLabelsHeight={0}
+        interpolateMissingValues={false}
+        disableScroll
+        isAnimated={false}
+        showReferenceLine1
+        referenceLine1Position={humidityBounds.max - axis.base}
+        referenceLine1Config={referenceConfig}
+        showReferenceLine2
+        referenceLine2Position={humidityBounds.min - axis.base}
+        referenceLine2Config={referenceConfig}
+      />
+      <ChartTimeAxis width={width} offsetLeft={Y_AXIS_WIDTH} plotWidth={plotWidth} times={times} formatTime={formatTime} />
+    </View>
   )
 }
 

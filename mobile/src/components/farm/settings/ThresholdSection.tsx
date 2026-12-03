@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert as NativeAlert } from 'react-native'
 import { ArrowCounterClockwiseIcon, ThermometerIcon } from 'phosphor-react-native'
 import { SettingsEditActions } from '@/components/farm/settings/SettingsEditActions'
+import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { SettingsSection } from '@/components/farm/settings/SettingsSection'
 import {
   SettingsTable,
@@ -9,6 +10,7 @@ import {
   type SettingsTableRow,
 } from '@/components/farm/settings/SettingsTable'
 import { useResetThresholds } from '@/hooks/farm/useResetThresholds'
+import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
 import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateThresholds } from '@/hooks/farm/useUpdateThresholds'
@@ -143,6 +145,7 @@ export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSec
   const user = useAuthStore(state => state.user)
   const canEdit = canPerform(user, 'editThresholds')
   const reviewNote = useExpertReviewNote(farmId)
+  const pendingText = useSectionPendingText(farmId)('thresholds', { zoneId: zone._id })
   // Chủ trại trên farm có chuyên gia: câu báo đã lưu kèm lời nhắc chuyên gia sẽ xem lại (BR-22 nhóm A)
   const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
   const resetThresholds = useResetThresholds()
@@ -187,6 +190,7 @@ export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSec
     <SettingsSection
       icon={ThermometerIcon}
       title={t('Ngưỡng môi trường')}
+      pendingText={pendingText}
       subtitle={t('Vượt mức thì cảnh báo và tự bật phun sương, quạt')}
       scopeLabel={zone.name}
       isExpanded={editor.isExpanded(id)}
@@ -208,7 +212,16 @@ export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSec
       {isEditing ? (
         <ThresholdEditor zone={zone} editor={editor} onSaved={showSaved} />
       ) : (
-        <SettingsTable columns={getColumns()} rows={viewRows} />
+        <>
+          <SettingsTable columns={getColumns()} rows={viewRows} />
+          <SectionPendingReviews
+            farmId={farmId}
+            houseId={zone.house_id}
+            group="thresholds"
+            target={{ zoneId: zone._id }}
+            onDone={onSaved}
+          />
+        </>
       )}
     </SettingsSection>
   )
