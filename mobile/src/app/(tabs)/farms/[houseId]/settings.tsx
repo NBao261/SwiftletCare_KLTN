@@ -7,6 +7,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { DeviceDetailSheet, type SelectedDevice } from '@/components/farm/DeviceDetailSheet'
+import { HouseTechnicianSettings } from '@/components/farm/HouseTechnicianSettings'
 import { AddDeviceSheet, type AddDeviceTarget } from '@/components/farm/settings/AddDeviceSheet'
 import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
 import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
@@ -63,11 +64,18 @@ function findSelectedDevice(
   return device ? { kind: 'camera', device } : null
 }
 
+// Cài đặt nhà: kỹ thuật viên có màn "Thiết bị và tham số" riêng (thiết bị trước, tham số chỉ xem); chủ trại và chuyên gia dùng
+// màn bên dưới
+export default function HouseSettingsRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <HouseTechnicianSettings /> : <HouseSettingsScreen />
+}
+
 /** Cài đặt một nhà yến (⚙ ở màn nhà): camera AI, mức giảm tỷ lệ về tổ, lịch đếm, luật thời tiết, mức chỉ số sức khỏe, rồi các mục
  * của Zone đang chọn ở hàng lọc màn nhà (ngưỡng, hệ số fuzzy, tham số phát hiện, bộ điều khiển). Thông tin nhà, giai đoạn, vị trí
  * và khu vực (thêm, sửa, xoá) ở màn "Thông tin nhà". Mỗi mục sửa và lưu riêng, mỗi lúc một mục (FARM-FR-003/004/013,
  * ENV-FR-006/020/021, EXPERT-FR-008) */
-export default function HouseSettingsScreen() {
+function HouseSettingsScreen() {
   const palette = usePalette()
   // Mở từ lối tắt (Trang chủ, Phân tích, thông báo…) thì ‹ về màn đó, không thì về màn trước
   const returnBack = useReturnBack()

@@ -5,6 +5,7 @@ import { PlusIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { TechnicianWorkScreen } from '@/components/work-order/TechnicianWorkScreen'
 import { WorkOrderCreateSheet, type WorkOrderCreatePrefill } from '@/components/work-order/WorkOrderCreateSheet'
 import { WorkOrderRow } from '@/components/work-order/WorkOrderRow'
 import { Button } from '@/components/ui/button'
@@ -28,10 +29,17 @@ type WorkOrderFilter = 'mine' | 'awaiting' | 'open' | 'closed'
 const SKELETON_ROWS = 4
 const ROW_SKELETON_HEIGHT = 72
 
+// Danh sách phiếu công việc: kỹ thuật viên thấy màn Công việc của mình (cùng màn với tab Công việc, có nút ‹), link cũ từ thông
+// báo, Trang chủ vẫn tới đúng chỗ; chủ trại và chuyên gia dùng màn bên dưới
+export default function WorkOrdersRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianWorkScreen isStacked /> : <WorkOrdersScreen />
+}
+
 /** Danh sách Work Order sửa chữa (OPS-FR-001…004, G-21): kỹ thuật viên thấy việc của nhà được giao, mặc định việc giao cho mình;
  * chủ trại, chuyên gia thấy cả farm; chủ trại có lọc "Chờ duyệt" và nút + mở phiếu bằng tay (mở từ cảnh báo thì có tham số
  * create, houseId, alertId, title để mở sẵn sheet). Màn riêng ở stack gốc, ngoài các tab */
-export default function WorkOrdersScreen() {
+function WorkOrdersScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

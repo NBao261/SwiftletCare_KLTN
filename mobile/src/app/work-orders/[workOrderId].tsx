@@ -10,6 +10,7 @@ import { ActionMenuSheet, type MenuAction } from '@/components/farm/ActionMenuSh
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
+import { TechnicianWorkOrderDetail } from '@/components/work-order/TechnicianWorkOrderDetail'
 import { WorkOrderDoneSheet } from '@/components/work-order/WorkOrderDoneSheet'
 import { WorkOrderStatusLabel } from '@/components/work-order/WorkOrderStatusLabel'
 import { Button } from '@/components/ui/button'
@@ -60,11 +61,17 @@ import { translateNotificationText } from '@/utils/notificationText.utils'
 const DETAIL_SKELETON_HEIGHT = 240
 const PHOTO_SIZE = 96
 
+// Chi tiết phiếu công việc: kỹ thuật viên có màn riêng (bước tiếp theo, Bắt đầu / Báo xong), chủ trại và chuyên gia dùng màn bên dưới
+export default function WorkOrderDetailRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianWorkOrderDetail /> : <WorkOrderDetailScreen />
+}
+
 /** Chi tiết một Work Order (OPS-FR-001…004, ALERT-FR-018): nguồn, nhà, cảnh báo gốc, người được giao, các mốc, nguyên nhân, việc đã
  * làm, ảnh, lịch sử trạng thái; Work Order phòng ngừa có thêm checklist (G-22). Kỹ thuật viên nhà được giao và chủ trại bấm "Bắt đầu"
  * (OPEN) hoặc "Báo đã làm xong" (IN_PROGRESS, phòng ngừa thì khi đủ checklist). Chủ trại duyệt hoặc mở lại phiếu chờ duyệt ở thanh
  * dưới (chưa xác minh bằng dữ liệu thì nhắc kiểm tại nhà, BR-41); giao lại, huỷ ở nút ⋮ */
-export default function WorkOrderDetailScreen() {
+function WorkOrderDetailScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

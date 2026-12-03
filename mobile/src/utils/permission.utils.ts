@@ -67,12 +67,14 @@ export type PermissionAction =
   | 'reviewWeatherProposal'
   | 'changePassword'
   | 'commentMaintenancePlan'
+  | 'viewTechnicianWork'
 
 // Role được làm từng thao tác (Report 3 §2.4); Admin không vào app. Farm Technician (G-20) chỉ thấy và thao tác trên nhà được
 // giao — backend chỉ trả nhà, tầng, thiết bị, cảnh báo của các nhà đó và trả 403 ở nhà khác (AUTH-FR-013)
 const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
-  // Thiết lập thiết bị bằng QR (SF-01): chỉ Farm Owner, Domain Expert chỉ xem thiết bị
-  setupDevice: ['FARM_OWNER'],
+  // Thiết lập thiết bị bằng QR, dời tầng, thay, gỡ, khôi phục controller (SF-01, FARM-FR-007b/008): Farm Owner và kỹ thuật viên
+  // ở nhà được giao (G-34, backend 403 ở nhà khác); Domain Expert chỉ xem thiết bị
+  setupDevice: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Lịch loa ru, âm lượng (ENV-FR-013b) và bài loa ru — chọn, đánh dấu thẻ SD, phát thử, xoá (ENV-FR-013c): chỉ Farm Owner (api-spec)
   editSpeakerSchedule: ['FARM_OWNER'],
   manageLullabyTracks: ['FARM_OWNER'],
@@ -89,8 +91,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Tạo trang trại, nhà yến (FARM-FR-001, 002): chỉ chủ trại — Admin không tạo farm thay chủ (Report 3 §8)
   createFarm: ['FARM_OWNER'],
   createHouse: ['FARM_OWNER'],
-  // Đăng ký camera AI cho nhà (FARM-FR-004, MF-06): chủ trại; chuyên gia chỉ xem
-  registerCamera: ['FARM_OWNER'],
+  // Đăng ký, gỡ camera AI và nhập địa chỉ camera IP của nhà (FARM-FR-004, 004b, MF-06): chủ trại và kỹ thuật viên ở nhà được
+  // giao (G-34); chuyên gia chỉ xem
+  registerCamera: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Sửa thông tin, toạ độ farm (FARM-FR-001): chỉ chủ trại
   editFarm: ['FARM_OWNER'],
   // Xoá farm: chỉ chủ trại, và backend chỉ cho chủ chính (màn kiểm thêm owner_id)
@@ -150,9 +153,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   createWorkOrder: ['FARM_OWNER'],
   // Duyệt, mở lại, huỷ, giao lại phiếu (OPS-FR-004): chỉ chủ trại; kỹ thuật viên làm phiếu, chuyên gia chỉ đọc
   decideWorkOrder: ['FARM_OWNER'],
-  // Xem khuyến nghị của farm (EXPERT-FR-017): chủ trại, chuyên gia. Kỹ thuật viên chỉ được gọi GET /recommendations theo houseId
-  // nhà được giao (theo farmId thì 403) nên chưa mở màn này cho kỹ thuật viên
-  viewRecommendations: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Xem khuyến nghị (EXPERT-FR-017): chủ trại, chuyên gia xem cả farm; kỹ thuật viên chỉ xem nhà được giao (backend lọc theo
+  // houseId hoặc farmId), không quyết
+  viewRecommendations: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
   // Chấp nhận hoặc từ chối khuyến nghị (EXPERT-FR-018): chỉ chủ trại
   decideRecommendation: ['FARM_OWNER'],
   // Luật bù thời tiết (ENV-FR-030): chuyên gia đặt; chủ trại đặt thẳng chỉ khi farm chưa có chuyên gia, có thì gửi đề xuất
@@ -183,6 +186,10 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   changePassword: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
   // Góp ý kế hoạch bảo trì (POST /maintenance/plans/{id}/comments, Report 3 §2.4 "comment"): chỉ chuyên gia
   commentMaintenancePlan: ['DOMAIN_EXPERT'],
+  // Màn riêng của kỹ thuật viên (Trang chủ, Nhà được giao, màn nhà, Thiết bị và tham số, tab Công việc, chi tiết phiếu, Khuyến
+  // nghị, Phân tích, Sức khoẻ, Thu hoạch, Đánh giá ngày): route chung chọn màn ở gốc bằng quyền này, để màn của chủ trại hay chuyên
+  // gia đổi thì màn kỹ thuật viên không đổi theo
+  viewTechnicianWork: ['FARM_TECHNICIAN'],
   // Kênh push, Telegram, giờ yên lặng (ALERT-FR-005, 006, 013): chủ trại và kỹ thuật viên (nhận cảnh báo đầu tiên của nhà được
   // giao); chuyên gia không nhận push, Telegram
   editNotificationSettings: ['FARM_OWNER', 'FARM_TECHNICIAN'],

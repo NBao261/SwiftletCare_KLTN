@@ -9,6 +9,7 @@ import { OptionSheet } from '@/components/farm/OptionSheet'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { RecommendationRow } from '@/components/recommendation/RecommendationRow'
 import { RecommendationSheet } from '@/components/recommendation/RecommendationSheet'
+import { TechnicianRecommendations } from '@/components/recommendation/TechnicianRecommendations'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -53,11 +54,17 @@ function getDecisionErrorMessage(error: unknown): string {
   })
 }
 
+// Khuyến nghị: kỹ thuật viên có màn riêng (theo nhà được giao, chỉ xem); chủ trại và chuyên gia dùng màn bên dưới
+export default function RecommendationsRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianRecommendations /> : <RecommendationsScreen />
+}
+
 /** Khuyến nghị của các nhà (MF-08, EXPERT-FR-017…019): luật của chuyên gia thoả trên dữ liệu của nhà thì mở một khuyến nghị; chủ
  * trại chấp nhận (mở phiếu công việc hoặc đổi tham số mọi khu vực của nhà) hoặc từ chối kèm lý do; chuyên gia chỉ xem.
  * Khuyến nghị đang mở hết hạn sau 7 ngày. Xem theo một farm (thuộc từ 2 farm thì đổi ở tiêu đề), tải thêm theo trang. Màn riêng ở
  * stack gốc, mở từ khối "Khuyến nghị" ở Trang chủ */
-export default function RecommendationsScreen() {
+function RecommendationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

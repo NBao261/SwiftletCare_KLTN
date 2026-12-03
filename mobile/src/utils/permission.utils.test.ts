@@ -18,6 +18,7 @@ function buildUser(role: Role): User {
 describe('canPerform', () => {
   it('chỉ Farm Owner được thiết lập thiết bị bằng QR (SF-01)', () => {
     expect(canPerform(buildUser('FARM_OWNER'), 'setupDevice')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'setupDevice')).toBe(true)
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'setupDevice')).toBe(false)
   })
 
@@ -31,7 +32,7 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'clearRelayOverride')).toBe(false)
   })
 
-  it('chỉ Farm Owner tạo trang trại, nhà yến, đăng ký camera và xác nhận cảnh báo (BZ-16)', () => {
+  it('chuyên gia không tạo trang trại, nhà yến, không đăng ký camera, không xác nhận cảnh báo (BZ-16)', () => {
     for (const action of ['createFarm', 'createHouse', 'registerCamera', 'acknowledgeAlert'] as const) {
       expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(true)
       expect(canPerform(buildUser('DOMAIN_EXPERT'), action)).toBe(false)
@@ -155,8 +156,9 @@ describe('canPerform', () => {
     expect(canPerform(technician, 'editThresholds')).toBe(false)
     expect(canPerform(technician, 'editFuzzyTuning')).toBe(false)
     expect(canPerform(technician, 'editDetectionTuning', { farmHasExpert: false })).toBe(false)
-    expect(canPerform(technician, 'setupDevice')).toBe(false)
-    expect(canPerform(technician, 'registerCamera')).toBe(false)
+    // Lắp, dời, thay, gỡ thiết bị và địa chỉ camera ở nhà được giao (G-34)
+    expect(canPerform(technician, 'setupDevice')).toBe(true)
+    expect(canPerform(technician, 'registerCamera')).toBe(true)
     expect(canPerform(technician, 'createHouse')).toBe(false)
     expect(canPerform(technician, 'createZone')).toBe(false)
     expect(canPerform(technician, 'viewOwnerProfile')).toBe(false)
@@ -217,8 +219,8 @@ describe('canPerform', () => {
     }
   })
 
-  it('khuyến nghị: chủ trại, chuyên gia xem (kỹ thuật viên chỉ xem được theo nhà, chưa mở); chỉ chủ trại quyết (EXPERT-FR-018)', () => {
-    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewRecommendations')).toBe(false)
+  it('khuyến nghị: mọi role xem (kỹ thuật viên chỉ nhà được giao); chỉ chủ trại quyết (EXPERT-FR-017, 018)', () => {
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewRecommendations')).toBe(true)
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewRecommendations')).toBe(true)
     expect(canPerform(buildUser('FARM_OWNER'), 'decideRecommendation')).toBe(true)
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'decideRecommendation')).toBe(false)
@@ -232,6 +234,12 @@ describe('canPerform', () => {
       expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: true })).toBe(false)
       expect(canPerform(buildUser('FARM_TECHNICIAN'), action, { farmHasExpert: false })).toBe(false)
     }
+  })
+
+  it('màn riêng của kỹ thuật viên chỉ chọn cho kỹ thuật viên', () => {
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewTechnicianWork')).toBe(true)
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewTechnicianWork', { farmHasExpert: false })).toBe(false)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewTechnicianWork')).toBe(false)
   })
 
   it('chưa đăng nhập thì không được thao tác nào', () => {

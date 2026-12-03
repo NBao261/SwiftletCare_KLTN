@@ -9,6 +9,7 @@ import { ChartLineIcon } from 'phosphor-react-native'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { HarvestRunsPanel } from '@/components/harvest/HarvestRunsPanel'
+import { TechnicianHarvestScreen } from '@/components/harvest/TechnicianHarvestScreen'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
@@ -25,13 +26,20 @@ import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
-import { buildHouseReturnTo } from '@/utils/navigation.utils'
+import { buildHouseReturnTo, getAnalyticsPathname } from '@/utils/navigation.utils'
 
 const SKELETON_HEIGHT = 192
 
+// Thu hoạch: kỹ thuật viên có màn riêng (mở sẵn nhà đang trong ca, lần thu chờ chủ trại xác nhận); chủ trại và chuyên gia dùng
+// màn bên dưới
+export default function HarvestsRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianHarvestScreen /> : <HarvestsScreen />
+}
+
 /** Các lần thu của một nhà (SF-04, HARVEST-FR-001…006) — cùng nội dung với tab Thu hoạch ở Trang chủ (HarvestRunsPanel). Màn riêng
  * ở stack gốc, mở từ tab Sản lượng của Phân tích và lời nhắc kết luận mùa vụ (cycleId: mở sẵn Chu kỳ thu) */
-export default function HarvestsScreen() {
+function HarvestsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
@@ -68,7 +76,7 @@ export default function HarvestsScreen() {
   const openStatistics = () => {
     if (!house) return
     router.navigate({
-      pathname: '/(tabs)/analytics',
+      pathname: getAnalyticsPathname(user),
       params: { houseId: house._id, tab: 'harvest', returnTo: buildHouseReturnTo(house._id) },
     })
   }

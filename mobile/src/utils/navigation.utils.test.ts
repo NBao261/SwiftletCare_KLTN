@@ -1,9 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
+import type { Role, User } from '@/types'
 import {
   RETURN_TO_HOME,
   RETURN_TO_NOTIFICATIONS,
   buildAlertReturnTo,
   buildHouseReturnTo,
+  getAnalyticsPathname,
   isPreviousRoute,
   isRootStackReturnTo,
   isSafeReturnTo,
@@ -63,5 +65,17 @@ describe('isRootStackReturnTo', () => {
     expect(isRootStackReturnTo(RETURN_TO_NOTIFICATIONS)).toBe(true)
     expect(isRootStackReturnTo(RETURN_TO_HOME)).toBe(false)
     expect(isRootStackReturnTo(buildHouseReturnTo('house-1'))).toBe(false)
+  })
+})
+
+describe('getAnalyticsPathname', () => {
+  // Tài khoản mẫu chỉ khác nhau ở role
+  const buildUser = (role: Role) => ({ _id: 'user-1', role }) as User
+
+  it('kỹ thuật viên mở màn Phân tích riêng ở stack gốc, chủ trại và chuyên gia mở tab Phân tích (M-15)', () => {
+    expect(getAnalyticsPathname(buildUser('FARM_TECHNICIAN'))).toBe('/house-analytics')
+    expect(getAnalyticsPathname(buildUser('FARM_OWNER'))).toBe('/(tabs)/analytics')
+    expect(getAnalyticsPathname(buildUser('DOMAIN_EXPERT'))).toBe('/(tabs)/analytics')
+    expect(getAnalyticsPathname(null)).toBe('/(tabs)/analytics')
   })
 })

@@ -17,8 +17,8 @@ Phân công như `todo-audit-1121.md`: **backend và web do Bảo làm, mobile d
 |---|---|---|---|
 | 1 | "Hàng đợi việc" chỉ liệt kê cảnh báo chờ kết luận; ba ô còn lại (thay đổi chờ duyệt, ngày lệch, báo cáo chờ kết luận) chỉ có số. Thiếu các việc chờ chuyên gia: đề xuất luật thời tiết, hồ sơ nháp chờ duyệt, luật khuyến nghị do Farm Owner viết, mùa vụ chờ kết luận, lời nhắc của Farm Owner. Phạm vi lẫn lộn: cảnh báo lọc theo Zone, báo cáo theo nhà, mục duyệt theo trại. Ô "Thay đổi chờ duyệt" ghi "ngưỡng & hệ số mờ" dù có 7 nhóm | Report 4 §5.4 (work queue), BR-22, EXPERT-FR-010, 015, 017, 022 | web |
 | 2 | Thẻ duyệt lịch đếm hiện tên trường `default_windows` và "đã đổi"; bỏ khung riêng thì thẻ không hiện thay đổi | VISION-FR-019, FE_Design §6.4 | web (lỗi của #230) · **Xong** (#231) |
-| 3 | Kỹ thuật viên trên mobile không xem được ca trực của mình (`GET …/roster` chưa gọi) | Report 3 §2.4 "read own roster" | mobile |
-| 4 | Kỹ thuật viên trên mobile không xem khuyến nghị: app gọi `GET /recommendations?farmId` (403) thay vì theo `houseId` | Report 3 §2.4 (đọc khuyến nghị) | mobile |
+| 3 | Kỹ thuật viên trên mobile không xem được ca trực của mình (`GET …/roster` chưa gọi) | Report 3 §2.4 "read own roster" | mobile · **Xong** (Len, 03/12, `feat/mobile-technician-work`): đọc `roster` có sẵn trong `GET /farms/{id}/houses` (backend chỉ trả ca của chính kỹ thuật viên); Trang chủ có "Ca trực hôm nay" (đang trong ca, giờ hết ca, hoặc ca kế tiếp theo giờ Việt Nam, kể cả ca qua đêm), thẻ nhà ở tab Nhà được giao có "Ca của tôi" |
+| 4 | Kỹ thuật viên trên mobile không xem khuyến nghị: app gọi `GET /recommendations?farmId` (403) thay vì theo `houseId` | Report 3 §2.4 (đọc khuyến nghị) | mobile · **Xong** (Len, 03/12, `feat/mobile-technician-work`): màn Khuyến nghị riêng của kỹ thuật viên gọi `GET /recommendations` theo `houseId` hoặc `farmId` (trả nhà được giao), chọn mọi nhà được giao hoặc một nhà, lọc 5 trạng thái, sheet chỉ xem, mở phiếu công việc đã tạo |
 | 5 | Màn vòng đếm mobile mới vẽ một vòng | VISION-FR-018 (Report 3 4.2.18) | mobile (đã ở G-16) · **Xong** (Len, 27/11, `fix/mobile-expert-audit`): tối đa 4 vòng, vòng mặc định hiện như vòng thường, xoá / vẽ lại từng vòng, gửi `{ rings }` |
 | 6 | Hàng đợi mobile của chuyên gia chưa đủ 7 nhóm duyệt, bộ lọc Zone giấu mục của nhà và camera; trang Tài khoản của chuyên gia còn bản cơ bản | EXPERT-FR-010, Report 4 §5.4 | mobile (Tuấn) · **Xong** (Len làm thay, 27/11, `fix/mobile-expert-audit`): chuyên gia dùng cùng 5 tab và thanh tab với chủ trại; "Việc chờ chuyên gia" theo cả farm, đủ 7 nhóm; Tài khoản thêm Hoạt động chuyên gia, thông báo trong app, đổi mật khẩu |
 | 7 | `/alerts/{id}/evidence` và `/analytics/control/suggestion` chưa mở cho kỹ thuật viên ở nhà được giao | Report 3 §2.4 (đọc ngưỡng, hệ số) | backend (Kiệt, đã ghi ở `mobile/CLAUDE.md`) |
@@ -52,7 +52,7 @@ Phân công như `todo-audit-1121.md`: **backend và web do Bảo làm, mobile d
 | 3 | `fix/web-expert-layout` | Bảo (Tuấn xem) | #8…#15 | PR 2 |
 | 4 | `fix/web-technician-farms` | Bảo | #16 (W-15) | — |
 | 5 | mobile chuyên gia | Tuấn (Len làm thay, `fix/mobile-expert-audit`) | #6 · **Xong** | — |
-| 6 | mobile kỹ thuật viên | Len | #3, #4, #5 và M-15, M-16 của `todo-audit-1121.md` | — |
+| 6 | mobile kỹ thuật viên | Len | #3, #4, #5 và M-15, M-16 của `todo-audit-1121.md` · **Xong**: #5 trên `fix/mobile-expert-audit` (27/11), M-16 trên `fix/mobile-farmowner-audit` (26/11), #3, #4, M-15 trên `feat/mobile-technician-work` (03/12) | — |
 | 7 | backend kỹ thuật viên | Kiệt | #7 | — |
 | 8 | `chore/e2e-data-cleanup` | Bảo | #17: xoá dữ liệu E2E trên Atlas, chặn chạy E2E khi `MONGODB_URI` trỏ lên Atlas | — |
 

@@ -1,4 +1,6 @@
 import type { Href } from 'expo-router'
+import type { User } from '@/types'
+import { canPerform } from '@/utils/permission.utils'
 
 // Màn mở từ lối tắt nhận param returnTo = đường dẫn màn gốc, để hiện nút ‹ quay về đúng chỗ (MOBILE_GUIDE §2.3).
 // Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chuông hoặc việc chờ — không nhận link ngoài hay chuỗi lạ từ deep link
@@ -14,6 +16,12 @@ export const RETURN_TO_PROFILE = '/(tabs)/profile'
 export const RETURN_TO_NOTIFICATIONS = '/notifications'
 // Việc chờ (ngày chờ chấm, việc chờ chuyên gia): màn ở stack gốc
 export const RETURN_TO_PENDING_TASKS = '/pending-tasks'
+
+// Phân tích: tab Phân tích của chủ trại và chuyên gia; kỹ thuật viên không có tab đó (M-15) nên mở màn Phân tích riêng ở stack gốc.
+// Mọi lối tắt sang Phân tích (màn nhà, thu hoạch, cảnh báo, thông báo báo cáo) lấy đường dẫn ở đây
+export function getAnalyticsPathname(user: User | null): '/(tabs)/analytics' | '/house-analytics' {
+  return canPerform(user, 'viewTechnicianWork') ? '/house-analytics' : '/(tabs)/analytics'
+}
 
 // Màn một nhà: '/(tabs)/farms/<houseId>'
 export function buildHouseReturnTo(houseId: string): string {

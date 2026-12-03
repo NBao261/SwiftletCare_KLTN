@@ -6,6 +6,7 @@ import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { MaintenancePlanRow } from '@/components/maintenance/MaintenancePlanRow'
 import { MaintenancePlanSheet } from '@/components/maintenance/MaintenancePlanSheet'
+import { TechnicianWorkScreen } from '@/components/work-order/TechnicianWorkScreen'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -28,10 +29,16 @@ type MaintenanceTab = 'due' | 'all'
 const SKELETON_ROWS = 3
 const ROW_SKELETON_HEIGHT = 72
 
+// Bảo trì: kỹ thuật viên thấy màn Công việc của mình mở sẵn phần bảo trì định kỳ (có nút ‹); chủ trại và chuyên gia dùng màn bên dưới
+export default function MaintenanceRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianWorkScreen isStacked defaultSection="maintenance" /> : <MaintenanceScreen />
+}
+
 /** Bảo trì phòng ngừa (OPS-FR-005…008, G-22): kế hoạch đến hạn / quá hạn kèm Work Order phòng ngừa đang mở, và mọi kế hoạch với
  * tiến độ giờ chạy hoặc hạn kế tiếp; chạm một kế hoạch để xem chu kỳ, checklist mẫu, lịch sử ghi bảo trì. Kỹ thuật viên chỉ thấy nhà
  * được giao. Chỉ đọc — làm checklist trong Work Order phòng ngừa, sửa kế hoạch trên web. Màn riêng ở stack gốc, ngoài các tab */
-export default function MaintenanceScreen() {
+function MaintenanceScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

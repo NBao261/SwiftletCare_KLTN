@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { HealthDayDetail } from '@/components/health/HealthDayDetail'
 import { HealthRatingForm } from '@/components/health/HealthRatingForm'
+import { TechnicianHealthDayScreen } from '@/components/health/TechnicianHealthDayScreen'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,9 +21,15 @@ import { t } from '@/utils/i18n.utils'
 
 const SKELETON_HEIGHT = 320
 
+// Một ngày của một nhà: kỹ thuật viên có màn riêng (chấm xong sang ngày chờ kế tiếp); chủ trại và chuyên gia dùng màn bên dưới
+export default function HealthDayRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianHealthDayScreen /> : <HealthDayScreen />
+}
+
 /** Một ngày của một nhà: còn chờ chấm thì hiện trạng thái của hệ thống rồi hỏi người dùng xác nhận hoặc sửa (EXPERT-FR-012,
  * BR-31, BR-37); còn lại hiện trạng thái, lý do, chỉ số và các đánh giá (ANALYTICS-FR-012) */
-export default function HealthDayScreen() {
+function HealthDayScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

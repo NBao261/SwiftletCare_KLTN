@@ -1,8 +1,9 @@
 import { useCallback } from 'react'
 import { router } from 'expo-router'
 import { useMarkNotificationRead } from '@/hooks/notification/useMarkNotificationRead'
+import { useAuthStore } from '@/stores/authStore'
 import type { InAppNotification } from '@/types'
-import { RETURN_TO_NOTIFICATIONS } from '@/utils/navigation.utils'
+import { getAnalyticsPathname, RETURN_TO_NOTIFICATIONS } from '@/utils/navigation.utils'
 import type { NotificationTarget } from '@/utils/notification.utils'
 
 // Mở trang chi tiết của đúng cảnh báo đó, chồng lên chuông nên nút ‹ quay về chuông
@@ -20,7 +21,7 @@ export function openNotificationTarget(target: NotificationTarget) {
   }
   if (target.kind === 'report') {
     router.navigate({
-      pathname: '/(tabs)/analytics',
+      pathname: getAnalyticsPathname(useAuthStore.getState().user),
       params: { tab: 'reports', reportId: target.reportId, returnTo: RETURN_TO_NOTIFICATIONS },
     })
     return

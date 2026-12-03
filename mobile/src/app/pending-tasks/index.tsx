@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
 import { HealthDayRow } from '@/components/health/HealthDayRow'
+import { TechnicianPendingRatings } from '@/components/health/TechnicianPendingRatings'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { HomeSection } from '@/components/home/HomeSection'
@@ -39,11 +40,17 @@ const CLOCK_INTERVAL_MS = 30 * 1000
 const SKELETON_ROW_HEIGHT = 72
 const SKELETON_ROW_COUNT = 3
 
+// Đánh giá ngày: kỹ thuật viên có màn riêng (chỉ ngày chờ chấm, nút bắt đầu chấm); chủ trại và chuyên gia dùng màn bên dưới
+export default function PendingTasksRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianPendingRatings /> : <PendingTasksScreen />
+}
+
 /** Đánh giá ngày (mở từ khối cùng tên ở Trang chủ): mọi việc hiện ngay, không phải chọn nhà trước. Ngày chờ chấm chia theo nhà,
  * nhà có ngày mới nhất đứng đầu, trong nhà ngày mới nhất trước — chạm một ngày để chấm (BR-31). Chủ trại thấy thêm cảnh báo
  * chờ phán quyết ở farm chưa có chuyên gia (BR-22), xếp như tab Cảnh báo — chạm để mở chi tiết và phán quyết.
  * Chuyên gia (không chấm ngày) thấy việc chờ chuyên gia của một farm, đổi farm ở tiêu đề khi thuộc từ 2 farm */
-export default function PendingTasksScreen() {
+function PendingTasksScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

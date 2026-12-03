@@ -5,6 +5,7 @@ import {
   buildPhotoPart,
   getOwnerWorkOrderActions,
   getReassignCandidates,
+  getTechnicianStepHint,
   isApprovalUnverified,
   getPendingOnsiteCheck,
   getRemainingPhotoSlots,
@@ -228,5 +229,16 @@ describe('getWorkOrderTitle', () => {
     )
     expect(getWorkOrderTitle({ title: 'Kiểm tra hệ thống phun sương', kind: 'REPAIR', alert_type: null })).toBe('Kiểm tra hệ thống phun sương')
     setLanguage('vi')
+  })
+
+  it('nhắc bước tiếp theo của kỹ thuật viên theo trạng thái phiếu; phiếu đã đóng, huỷ thì không nhắc', () => {
+    expect(getTechnicianStepHint({ status: 'OPEN', kind: 'REPAIR' })).toBe('Tới nhà thì bấm Bắt đầu làm.')
+    expect(getTechnicianStepHint({ status: 'IN_PROGRESS', kind: 'REPAIR' })).toBe('Làm xong thì báo kèm nguyên nhân và ảnh.')
+    expect(getTechnicianStepHint({ status: 'IN_PROGRESS', kind: 'PREVENTIVE' })).toBe(
+      'Ghi từng mục checklist, đủ mục thì báo đã làm xong.',
+    )
+    expect(getTechnicianStepHint({ status: 'AWAITING_APPROVAL', kind: 'REPAIR' })).toBe('Đã báo xong. Đang chờ chủ trại duyệt.')
+    expect(getTechnicianStepHint({ status: 'CLOSED', kind: 'REPAIR' })).toBeNull()
+    expect(getTechnicianStepHint({ status: 'CANCELLED', kind: 'PREVENTIVE' })).toBeNull()
   })
 })

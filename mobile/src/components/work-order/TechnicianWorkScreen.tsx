@@ -1,0 +1,90 @@
+import { StyleSheet, View } from 'react-native'
+import { router, useLocalSearchParams } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { BellButton } from '@/components/common/BellButton'
+import { SegmentedTabs } from '@/components/common/SegmentedTabs'
+import { AppHeader } from '@/components/layout/AppHeader'
+import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
+import { TechnicianMaintenanceList } from '@/components/maintenance/TechnicianMaintenanceList'
+import { TechnicianWorkOrderList } from '@/components/work-order/TechnicianWorkOrderList'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Spacing } from '@/constants/theme'
+import { useAllHouses } from '@/hooks/farm/useAllHouses'
+import { useLanguage } from '@/hooks/i18n/useLanguage'
+import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
+import { usePalette } from '@/hooks/theme/usePalette'
+import { t } from '@/utils/i18n.utils'
+
+// Hai phần của màn: phiếu công việc và bảo trì định kỳ; param tab chọn phần (?tab=maintenance)
+export type TechnicianWorkSection = 'orders' | 'maintenance'
+
+interface TechnicianWorkScreenProps {
+  // Mở ở stack gốc (route /work-orders, /maintenance từ thông báo, chi tiết phiếu): có nút ‹, không có thanh tab bên dưới
+  isStacked?: boolean
+  // Phần mở sẵn khi chưa có param tab
+  defaultSection?: TechnicianWorkSection
+}
+
+/** Công việc của kỹ thuật viên (M-15, OPS-FR-001…008): việc hằng ngày của thợ ở một chỗ — phiếu công việc của nhà được giao
+ * (mặc định phiếu giao cho mình) và kế hoạch bảo trì định kỳ (chỉ xem; làm checklist trong phiếu phòng ngừa). Là tab Công việc,
+ * và cũng là màn của route /work-orders, /maintenance khi kỹ thuật viên mở. Màn riêng của kỹ thuật viên */
+export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orders' }: TechnicianWorkScreenProps) {
+  const palette = usePalette()
+  const language = useLanguage()
+  const insets = useSafeAreaInsets()
+  const goBack = useGoBackOrHome()
+  // houseId: mở từ "Xem tất cả phiếu" của màn nhà — danh sách phiếu lọc sẵn nhà đó
+  const params = useLocalSearchParams<{ tab?: string; houseId?: string }>()
+  const houseId = params.houseId || undefined
+  const section: TechnicianWorkSection = params.tab === 'maintenance' || params.tab === 'orders' ? params.tab : defaultSection
+  const housesQuery = useAllHouses()
+  const hasNoHouse = !housesQuery.isLoading && !housesQuery.isError && housesQuery.houses.length === 0
+  // Trong tab thì chừa chỗ cho thanh tab nổi; ở stack gốc chỉ chừa vùng an toàn
+  const bottomPadding = (isStacked ? insets.bottom : TAB_BAR_OVERLAP) + Spacing.lg
+
+  const renderBody = () => {
+    // Chưa được giao nhà thì không có phiếu hay kế hoạch nào để xem (AUTH-FR-013)
+    if (hasNoHouse) {
+      return (
+        <View style={styles.message}>
+          <EmptyState message={t('Bạn chưa được giao nhà nào')} />
+        </View>
+      )
+    }
+    return section === 'maintenance' ? (
+      <TechnicianMaintenanceList bottomPadding={bottomPadding} />
+    ) : (
+      // key = nhà: đổi hoặc bỏ lọc nhà thì bộ lọc của danh sách về mặc định
+      <TechnicianWorkOrderList
+        key={houseId ?? 'all-houses'}
+        bottomPadding={bottomPadding}
+        houseId={houseId}
+        onClearHouse={() => router.setParams({ houseId: '' })}
+      />
+    )
+  }
+
+  return (
+    <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
+      <AppHeader title={t('Công việc')} onBack={isStacked ? goBack : undefined} right={<BellButton />} />
+      <View style={styles.tabs}>
+        <SegmentedTabs
+          options={[
+            { id: 'orders', label: t('Phiếu công việc') },
+            { id: 'maintenance', label: t('Bảo trì định kỳ') },
+          ]}
+          selectedId={section}
+          onSelect={id => router.setParams({ tab: id })}
+          accessibilityLabel={t('Chọn phiếu công việc hoặc bảo trì định kỳ')}
+        />
+      </View>
+      {renderBody()}
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  tabs: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm },
+  message: { padding: Spacing.lg },
+})

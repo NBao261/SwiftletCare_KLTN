@@ -10,6 +10,7 @@ import { ActuatorSection } from '@/components/farm/ActuatorSection'
 import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
+import { HouseTechnicianView } from '@/components/farm/HouseTechnicianView'
 import { HouseZoneFilterBar } from '@/components/farm/HouseZoneFilterBar'
 import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
 import { RelayControlSheet } from '@/components/farm/RelayControlSheet'
@@ -28,10 +29,12 @@ import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { RelayName } from '@/types'
 import { t } from '@/utils/i18n.utils'
-import { buildHouseReturnTo } from '@/utils/navigation.utils'
+import { buildHouseReturnTo, getAnalyticsPathname } from '@/utils/navigation.utils'
+import { canPerform } from '@/utils/permission.utils'
 
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
 const SENSOR_SKELETON_HEIGHT = 262
@@ -41,11 +44,17 @@ interface RelaySelection {
   relay: RelayName
 }
 
+// Màn nhà: kỹ thuật viên có màn riêng (việc ở nhà này trước, rồi giám sát và điều khiển tay); chủ trại và chuyên gia dùng màn
+// bên dưới
+export default function HouseDetailRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <HouseTechnicianView /> : <HouseDetailScreen />
+}
+
 /** Màn B – nhà yến của một farm (mở bằng thẻ farm): tên farm ở thanh trên, hàng lọc Nhà ▾ · Zone ▾, camera ghim đầu, đàn chim hôm
  * nay, 6 ô cảm biến và relay của Zone đang chọn (VISION-FR-012/013, ENV-FR-005). Thiết bị và cài đặt ở ⚙ (Cài đặt nhà); sức khoẻ,
  * báo cáo và thu hoạch ở Trang chủ */
-
-export default function HouseDetailScreen() {
+function HouseDetailScreen() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
@@ -54,6 +63,7 @@ export default function HouseDetailScreen() {
   const insets = useSafeAreaInsets()
   const { houseId, zoneId: requestedZoneId } = useLocalSearchParams<{ houseId: string; zoneId?: string }>()
   const { userId } = useFarmPrefs()
+  const user = useAuthStore(state => state.user)
   const setLastZone = useFarmPrefsStore(state => state.setLastZone)
   const [selectedZoneId, setSelectedZoneId] = useState<string | undefined>(requestedZoneId)
   // Mở lại cùng nhà với tầng khác (thẻ Trang chủ, hàng cảnh báo tầng): màn không dựng lại nên đổi tầng theo tham số mới,
@@ -111,7 +121,8 @@ export default function HouseDetailScreen() {
   // Phân tích đúng nhà và tầng đang xem: dải chim mở tab Đàn chim, nút ở đầu màn mở tab đã xem lần trước
   const openAnalytics = (params: { tab?: 'birds' } = {}) =>
     router.navigate({
-      pathname: '/(tabs)/analytics',
+      // Kỹ thuật viên không có tab Phân tích: mở màn Phân tích riêng ở stack gốc
+      pathname: getAnalyticsPathname(user),
       params: { houseId, zoneId: detail.zone?._id ?? '', returnTo: buildHouseReturnTo(houseId), ...params },
     })
   // Cài đặt nhà mở với Zone đang chọn ở hàng lọc: các mục ngưỡng, hệ số, tham số phát hiện, bộ điều khiển là của Zone đó

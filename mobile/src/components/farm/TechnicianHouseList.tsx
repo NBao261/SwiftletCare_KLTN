@@ -1,0 +1,149 @@
+import { useState } from 'react'
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
+import { MagnifyingGlassIcon } from 'phosphor-react-native'
+import { useQueryClient } from '@tanstack/react-query'
+import { refetchVisibleQueries } from '@/config/queryClient'
+import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { BellButton } from '@/components/common/BellButton'
+import { RetryLine } from '@/components/common/RetryLine'
+import { TechnicianHouseCard } from '@/components/farm/TechnicianHouseCard'
+import { AppHeader } from '@/components/layout/AppHeader'
+import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Skeleton } from '@/components/ui/skeleton'
+import { TextField } from '@/components/ui/text-field'
+import { Radius, Spacing } from '@/constants/theme'
+import { useTechnicianHouseRows } from '@/hooks/farm/useTechnicianHouseRows'
+import { useLanguage } from '@/hooks/i18n/useLanguage'
+import { usePalette } from '@/hooks/theme/usePalette'
+import { useNow } from '@/hooks/time/useNow'
+import { t } from '@/utils/i18n.utils'
+import { RETURN_TO_FARMS } from '@/utils/navigation.utils'
+import { findCurrentAndNextShift } from '@/utils/roster.utils'
+import {
+  countHousesByHealth,
+  HOUSE_SEARCH_FROM,
+  selectTechnicianHouses,
+  type TechnicianHouseFilter,
+} from '@/utils/technicianHouse.utils'
+
+const CARD_SKELETON_HEIGHT = 168
+const SKELETON_CARDS = 3
+// Ca trực đổi theo phút: cập nhật "đang trong ca" mỗi phút
+const CLOCK_INTERVAL_MS = 60 * 1000
+
+/** Tab Nhà được giao của kỹ thuật viên (AUTH-FR-013, 014; như trang Nhà được giao của web): mỗi nhà một thẻ với tình trạng (cảnh
+ * báo đang mở, thiết bị mất kết nối), thiết bị online và ca của tôi; nhà cần xử lý lên đầu. Lọc Tất cả · Cần xử lý · Bình thường ·
+ * Chưa có thiết bị, nhiều nhà thì có ô tìm. Màn riêng của kỹ thuật viên, không dùng chung với danh sách farm của chủ trại */
+export function TechnicianHouseList() {
+  const palette = usePalette()
+  const language = useLanguage()
+  const queryClient = useQueryClient()
+  const now = useNow(CLOCK_INTERVAL_MS)
+  const data = useTechnicianHouseRows()
+  const [filter, setFilter] = useState<TechnicianHouseFilter>('all')
+  const [search, setSearch] = useState('')
+  const [isRefreshing, setRefreshing] = useState(false)
+  const hasSearch = data.rows.length > HOUSE_SEARCH_FROM
+  // Ô tìm ẩn thì bỏ từ khoá cũ để danh sách không bị lọc ngầm
+  const visibleRows = selectTechnicianHouses(data.rows, filter, hasSearch ? search : '')
+  const counts = countHousesByHealth(data.rows)
+  const currentShiftHouseId = findCurrentAndNextShift(data.houses, now).current?.house._id
+  // Số cảnh báo, thiết bị chưa có thì không đếm nhóm (tránh số sai), thẻ hiện "_"
+  const isDetailReady = !data.isDetailLoading && !data.isDetailError
+
+  const handleRefresh = async () => {
+    setRefreshing(true)
+    try {
+      await refetchVisibleQueries(queryClient)
+    } finally {
+      setRefreshing(false)
+    }
+  }
+
+  const withCount = (label: string, count: number) => (isDetailReady ? `${t(label)} (${count})` : t(label))
+
+  const renderBody = () => {
+    if (data.isLoading || data.isDetailLoading) {
+      return Array.from({ length: SKELETON_CARDS }, (_, index) => (
+        <Skeleton key={index} width="100%" height={CARD_SKELETON_HEIGHT} radius={Radius.lg} delayMs={index * 75} />
+      ))
+    }
+    if (data.isError) {
+      return <EmptyState message={t('Không tải được nhà yến')} actionLabel={t('Thử lại')} onAction={handleRefresh} />
+    }
+    // Danh sách trống là chưa được giao nhà, không phải farm chưa có nhà (AUTH-FR-013)
+    if (data.rows.length === 0) return <EmptyState message={t('Bạn chưa được giao nhà nào')} />
+    if (visibleRows.length === 0) return <EmptyState message={t('Không có nhà nào khớp bộ lọc')} />
+    return visibleRows.map(row => (
+      <TechnicianHouseCard
+        key={row.house._id}
+        row={row}
+        isOnShift={row.house._id === currentShiftHouseId}
+        isDetailMissing={!isDetailReady}
+        onOpenHouse={() => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: row.house._id } })}
+        onOpenAlerts={() =>
+          router.navigate({ pathname: '/(tabs)/alerts', params: { houseId: row.house._id, returnTo: RETURN_TO_FARMS } })
+        }
+      />
+    ))
+  }
+
+  return (
+    <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
+      <AppHeader title={t('Nhà được giao')} right={<BellButton />} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_OVERLAP + Spacing.lg }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={palette.textSecondary}
+            colors={[palette.text]}
+          />
+        }
+      >
+        {data.rows.length > 0 && (
+          <ChoiceChips
+            isFullBleed
+            options={[
+              { id: 'all', label: withCount('Tất cả', counts.all) },
+              { id: 'attention', label: withCount('Cần xử lý', counts.attention) },
+              { id: 'normal', label: withCount('Bình thường', counts.normal) },
+              { id: 'empty', label: withCount('Chưa có thiết bị', counts.empty) },
+            ]}
+            selectedId={filter}
+            onSelect={setFilter}
+            accessibilityLabel={t('Lọc nhà theo tình trạng')}
+          />
+        )}
+        {hasSearch && (
+          <TextField
+            label={t('Tìm nhà hoặc trang trại')}
+            icon={MagnifyingGlassIcon}
+            value={search}
+            onChangeText={setSearch}
+            returnKeyType="search"
+            autoCorrect={false}
+          />
+        )}
+        {data.isDetailError && !data.isError && (
+          <RetryLine
+            message={t('Không tải được cảnh báo hoặc thiết bị của nhà')}
+            onRetry={handleRefresh}
+            isRetrying={isRefreshing}
+          />
+        )}
+        {renderBody()}
+      </ScrollView>
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
+})

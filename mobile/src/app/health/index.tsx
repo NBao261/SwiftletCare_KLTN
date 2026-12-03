@@ -7,6 +7,7 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { HealthReportsPanel, isHealthTab } from '@/components/health/HealthReportsPanel'
+import { TechnicianHealthScreen } from '@/components/health/TechnicianHealthScreen'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -18,13 +19,21 @@ import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
 import { t } from '@/utils/i18n.utils'
+import { canPerform } from '@/utils/permission.utils'
 
 const SKELETON_HEIGHT = 168
 
+// Sức khoẻ và báo cáo: kỹ thuật viên có màn riêng (mọi nhà được giao, nhắc ngày chờ chấm); chủ trại và chuyên gia dùng màn bên dưới
+export default function HealthRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianHealthScreen /> : <HealthAndReportsScreen />
+}
+
 /** Màn "Sức khoẻ và báo cáo" của một nhà — cùng nội dung với tab ở Trang chủ (HealthReportsPanel), mở từ Tài khoản và thông báo
  * (tham số houseId, tab). Bộ chọn nhà ở đầu màn chỉ gồm các nhà của trang trại đang xem */
-export default function HealthAndReportsScreen() {
+function HealthAndReportsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

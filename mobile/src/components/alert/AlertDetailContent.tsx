@@ -27,6 +27,7 @@ import { useFarmDetail } from '@/hooks/farm/useFarmDetail'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
+import { getAnalyticsPathname } from '@/utils/navigation.utils'
 import type { Alert, RelayName } from '@/types'
 import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, isEnvironmentAlert } from '@/utils/alertDetail.utils'
 import { isInferredAlert } from '@/utils/alertList.utils'
@@ -129,7 +130,7 @@ export function AlertDetailContent({
     if (!houseId) return
     onLeave?.()
     if (alert.type === 'LOW_RETURN_RATE') {
-      router.navigate({ pathname: '/(tabs)/analytics', params: { houseId, tab: 'birds', returnTo } })
+      router.navigate({ pathname: getAnalyticsPathname(user), params: { houseId, tab: 'birds', returnTo } })
       return
     }
     router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId, zoneId: alert.zone_id ?? '', returnTo } })

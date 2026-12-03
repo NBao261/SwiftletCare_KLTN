@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
 import { router } from 'expo-router'
 import { notificationsModule } from '@/services/notification/notificationsModule'
+import { useAuthStore } from '@/stores/authStore'
+import { getAnalyticsPathname } from '@/utils/navigation.utils'
 import { getPushTarget } from '@/utils/notification.utils'
 
 // Mỗi thông báo đẩy chỉ mở một lần, kể cả khi màn gắn hook dựng lại (đổi tài khoản, mở lại tab)
@@ -24,7 +26,10 @@ export function usePushNotificationOpen() {
     if (target.kind === 'alert') {
       router.push({ pathname: '/alert/[alertId]', params: { alertId: target.alertId } })
     } else if (target.kind === 'report') {
-      router.navigate({ pathname: '/(tabs)/analytics', params: { tab: 'reports', reportId: target.reportId } })
+      router.navigate({
+        pathname: getAnalyticsPathname(useAuthStore.getState().user),
+        params: { tab: 'reports', reportId: target.reportId },
+      })
     } else if (target.kind === 'workOrder') {
       router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId: target.workOrderId } })
     } else if (target.kind === 'healthDay') {
