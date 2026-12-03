@@ -65,7 +65,7 @@ export default function FarmOwnerVisionPage(): JSX.Element {
     const scopeLabel = houseName || t('page.allHouses');
     const today: ReactNode = (
       <>
-        <div className={cn('grid grid-cols-1 gap-5', houseId && !isCameraExpanded && 'xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]')}>
+        <div className={cn('grid grid-cols-1 gap-5', houseId && !isCameraExpanded && 'xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] xl:items-start')}>
           {houseId && (
             <LiveCameraCard
               houseId={houseId}
