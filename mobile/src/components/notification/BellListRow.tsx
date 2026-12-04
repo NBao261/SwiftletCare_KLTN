@@ -10,7 +10,6 @@ import { t } from '@/utils/i18n.utils'
 
 const DELETE_BUTTON_SIZE = 56
 const DELETE_ACTION_WIDTH = DELETE_BUTTON_SIZE + Spacing.lg * 2
-const UNREAD_DOT_SIZE = 8
 
 interface BellListRowProps {
   icon: Icon
@@ -22,17 +21,13 @@ interface BellListRowProps {
   // Vị trí trong khung chung: dòng đầu bo góc trên, dòng cuối bo góc dưới và không có đường kẻ
   isFirst: boolean
   isLast: boolean
+  // Chưa đọc: tiêu đề đậm, màu như thường. Đã đọc: dòng mờ đi (tiêu đề, icon màu chữ phụ), không có chấm tròn — một mẫu cho mọi
+  // role (user, 04/12/2026)
   isUnread?: boolean
-  // Cách đánh dấu đã đọc: 'dot' chấm đỏ cạnh dòng chưa đọc (mặc định); 'faded' không có chấm, dòng đã đọc mờ đi — tiêu đề, icon màu
-  // chữ phụ (kỹ thuật viên, user 04/12/2026)
-  readMarker?: 'dot' | 'faded'
   // Nhãn đứng trước tiêu đề (mức cảnh báo)
   leading?: ReactNode
-  // Nút bên phải (Kết luận ›, Xác nhận ›)
+  // Nút dưới phần chữ, sát lề trái chữ (Kết luận ›, Xác nhận ›, Cần xử lý ›): tiêu đề và nơi xảy ra có cả bề ngang
   trailing?: ReactNode
-  // Đặt nút dưới phần chữ, sát lề trái chữ, thay cho bên phải: tiêu đề và nơi xảy ra có cả bề ngang (kỹ thuật viên,
-  // user 04/12/2026)
-  isTrailingBelow?: boolean
   onPress: () => void
   // Có thì vuốt sang trái hiện nút xoá tròn
   onDelete?: () => void
@@ -49,17 +44,14 @@ export const BellListRow = memo(function BellListRow({
   isFirst,
   isLast,
   isUnread = false,
-  readMarker = 'dot',
   leading,
   trailing,
-  isTrailingBelow = false,
   onPress,
   onDelete,
   accessibilityLabel,
 }: BellListRowProps) {
   const palette = usePalette()
   const swipeRef = useRef<SwipeableMethods>(null)
-  const isFadedRead = readMarker === 'faded' && !isUnread
 
   const row = (
     <Pressable
@@ -77,18 +69,17 @@ export const BellListRow = memo(function BellListRow({
       <View
         style={[
           styles.inner,
-          isTrailingBelow && styles.innerTop,
           !isLast && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider },
         ]}
       >
-        <RowIcon size={24} color={isFadedRead ? palette.textSecondary : palette.text} />
+        <RowIcon size={24} color={isUnread ? palette.text : palette.textSecondary} />
         <View style={styles.texts}>
           <View style={styles.titleRow}>
             {leading}
             <Text
               variant="body"
-              weight={isUnread ? 'semiBold' : isFadedRead ? 'regular' : 'medium'}
-              color={isFadedRead ? palette.textSecondary : palette.text}
+              weight={isUnread ? 'semiBold' : 'regular'}
+              color={isUnread ? palette.text : palette.textSecondary}
               numberOfLines={2}
               style={styles.flex}
             >
@@ -103,12 +94,8 @@ export const BellListRow = memo(function BellListRow({
           <Text variant="small" color={palette.textSecondary}>
             {time}
           </Text>
-          {isTrailingBelow && trailing ? <View style={styles.trailingBelow}>{trailing}</View> : null}
+          {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
         </View>
-        {isTrailingBelow ? null : trailing}
-        {isUnread && readMarker === 'dot' && (
-          <View style={[styles.unreadDot, { backgroundColor: palette.notificationBadge }]} accessibilityLabel={t('Chưa đọc')} />
-        )}
       </View>
     </Pressable>
   )
@@ -146,14 +133,12 @@ const styles = StyleSheet.create({
   row: { paddingHorizontal: Spacing.lg },
   first: { borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg },
   last: { borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
-  inner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
-  // Nút nằm dưới chữ: icon theo dòng đầu thay vì giữa khối
-  innerTop: { alignItems: 'flex-start' },
+  // Icon theo dòng đầu (nút nằm dưới chữ nên khối chữ cao hơn icon)
+  inner: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, paddingVertical: Spacing.md },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
-  trailingBelow: { alignSelf: 'flex-start', marginTop: Spacing.xs },
+  trailing: { alignSelf: 'flex-start', marginTop: Spacing.xs },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1, minWidth: 0 },
-  unreadDot: { width: UNREAD_DOT_SIZE, height: UNREAD_DOT_SIZE, borderRadius: Radius.full },
   deleteArea: { width: DELETE_ACTION_WIDTH, alignItems: 'center', justifyContent: 'center' },
   deleteButton: {
     width: DELETE_BUTTON_SIZE,

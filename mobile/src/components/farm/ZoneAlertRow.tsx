@@ -19,7 +19,8 @@ interface ZoneAlertRowProps {
   label?: string
   severity: AlertSeverity
   onPress: () => void
-  // Nền cam loang (user, 03/12/2026, màn nhà chuyên gia) thay cho nền màu theo mức; cùng cặp màu với banner cảnh báo khẩn
+  // Nền cam loang (user: 03/12/2026 màn nhà chuyên gia, 04/12/2026 cả màn nhà chủ trại) thay cho nền màu theo mức; cùng cặp màu với
+  // banner cảnh báo khẩn
   isGradient?: boolean
 }
 

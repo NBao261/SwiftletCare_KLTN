@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react'
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CaretRightIcon, CheckCircleIcon, WarningCircleIcon } from 'phosphor-react-native'
@@ -41,7 +41,8 @@ const ROW_GAP = Spacing.sm
 // mục Đã đóng — như bấm tab đó trên thanh tab, nên không kèm nút ‹ (tab chính; về chuông bằng icon chuông ở tiêu đề tab Cảnh
 // báo); chỉ role có tab Cảnh báo mới thấy. Danh sách tự tải lại khi có cảnh báo mới, xác nhận hoặc phán quyết (invalidateAlertQueries) lúc màn đang hiện
 // Chuyên gia (không xác nhận cảnh báo) thấy cảnh báo suy luận chờ mình kết luận ở mọi farm, mức nặng trước; mỗi dòng có nút "Kết luận"
-// mở trang chi tiết (bằng chứng, hai nút kết luận). Chủ trại, kỹ thuật viên: dòng chưa xác nhận có nút "Xác nhận" mở trang chi tiết
+// mở trang chi tiết (bằng chứng, hai nút kết luận). Chủ trại, kỹ thuật viên: dòng chưa xác nhận có nút "Xác nhận" mở trang chi tiết.
+// Mọi role cùng một mẫu dòng (user, 04/12/2026): nút dưới phần chữ, cảnh báo còn chờ mình thì đậm, đã xác nhận / đã kết luận thì mờ
 export function BellAlertList() {
   const palette = usePalette()
   // Màn chuông không có thanh tab: chừa vùng an toàn dưới đáy máy
@@ -52,9 +53,6 @@ export function BellAlertList() {
   const hasAlertsTab = user ? getRoleTabs(user.role).some(tab => tab.name === 'alerts') : false
   const isExpert = canPerform(user, 'viewExpertQueue')
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
-  // Kỹ thuật viên (user, 04/12/2026): nút Xác nhận dưới phần chữ của dòng, cảnh báo đã xác nhận thì dòng mờ đi (tiêu đề, icon xám),
-  // chưa xác nhận thì đậm; vai trò khác giữ nút bên phải và dòng như cũ
-  const isTechnician = canPerform(user, 'viewTechnicianWork')
   const farmsQuery = useFarms()
   const farmIds = farmsQuery.data?.data.map(farm => farm._id) ?? []
   const verdictsQuery = useAllFarmsPendingVerdicts(farmIds, isExpert)
@@ -133,7 +131,9 @@ export function BellAlertList() {
                   label={t('Xem tất cả')}
                   trailingIcon={CaretRightIcon}
                   accessibilityLabel={t('Mở tab Cảnh báo')}
-                  onPress={() => router.navigate('/(tabs)/alerts')}
+                  // Về đúng bản tab đang có dưới chuông (gỡ chuông) thay vì chồng thêm một bản tab: bấm chuông ở tab Cảnh báo rồi lại
+                  // "Xem tất cả" không làm stack dài mãi
+                  onPress={() => router.dismissTo('/(tabs)/alerts')}
                   style={styles.viewAll}
                 />
               )}
@@ -166,9 +166,8 @@ export function BellAlertList() {
             isFirst={rows[index - 1]?.kind !== 'alert'}
             isLast={rows[index + 1]?.kind !== 'alert'}
             onPress={() => openAlert(alert)}
-            isTrailingBelow={isTechnician}
-            isUnread={isTechnician && alert.status === 'ACTIVE'}
-            readMarker={isTechnician ? 'faded' : 'dot'}
+            // Còn chờ mình: chuyên gia là chưa kết luận, chủ trại và kỹ thuật viên là chưa xác nhận
+            isUnread={isExpert ? !alert.expert_verdict : alert.status === 'ACTIVE'}
             trailing={
               actionLabel ? (
                 <ActionPill label={actionLabel} onPress={() => openAlert(alert)} accessibilityLabel={`${actionLabel}: ${typeLabel}`} />
@@ -178,14 +177,10 @@ export function BellAlertList() {
           />
         )
       }}
+      // Cuộn gần cuối thì tự tải trang kế, không có nút "Xem thêm" (MOBILE_GUIDE 3.1); đang tải thì vòng quay ở cuối
       ListFooterComponent={
-        !isExpert && pagedList.hasNextPage ? (
-          <Button
-            label={t('Xem thêm')}
-            variant="link"
-            loading={pagedList.isFetchingNextPage}
-            onPress={() => pagedList.fetchNextPage()}
-          />
+        !isExpert && pagedList.isFetchingNextPage ? (
+          <ActivityIndicator style={styles.footerSpinner} color={palette.textSecondary} />
         ) : isExpert && verdictsQuery.data && verdictsQuery.data.total > verdictsQuery.data.alerts.length ? (
           <Text variant="small" color={palette.textSecondary} center>
             {t('Đang hiện {shown}/{total}, phần còn lại xem ở tab Cảnh báo', {
@@ -219,4 +214,5 @@ const styles = StyleSheet.create({
   laterHeader: { paddingTop: Spacing.lg },
   // Nút "Xem tất cả ›" giữ đủ rộng, không bị tiêu đề ép co
   viewAll: { flexShrink: 0 },
+  footerSpinner: { paddingVertical: Spacing.md },
 })

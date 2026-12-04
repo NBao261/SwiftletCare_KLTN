@@ -17,6 +17,9 @@ import { t } from '@/utils/i18n.utils'
 // 4 dòng chữ (tiêu đề + 3 dòng nhỏ) cộng lề; cỡ chữ nội dung tăng 1 pt (02/12/2026) nên cao thêm 8 cho còn khoảng thở
 export const ALERT_ROW_HEIGHT = 120
 const ACTION_WIDTH = 96
+// Cảnh báo đã qua bước của chủ trại / kỹ thuật viên (đã xác nhận, đã xử lý, bác bỏ) thì hàng mờ đi, cùng mức với hàng đã xử lý ở
+// trang kiểm chứng của chuyên gia (VerdictAlertRow) và nút bị khoá — không thêm màu
+const HANDLED_OPACITY = 0.5
 
 interface AlertRowProps {
   alert: Alert
@@ -31,8 +34,9 @@ interface AlertRowProps {
 }
 
 // Một hàng cảnh báo (đặc tả §2.5): mức + loại, vị trí, trạng thái, thời gian gần nhất, số lần lặp,
-// "Chờ quyết định" của loại suy luận, đếm ngược nhắc lại (ALERT-FR-015). memo: danh sách vẽ lại (mở sheet, tải lại 30 giây)
-// thì hàng nào không đổi props không vẽ lại
+// "Chờ quyết định" của loại suy luận, đếm ngược nhắc lại (ALERT-FR-015). Còn chờ xác nhận thì hàng như thường, đã xác nhận / đã xử lý /
+// bác bỏ thì cả hàng mờ: nhãn mức xám, tên chữ xám (user, 04/12/2026). memo: danh sách vẽ lại (mở sheet, tải lại 30 giây) thì hàng
+// nào không đổi props không vẽ lại
 export const AlertRow = memo(function AlertRow({
   alert,
   locationText,
@@ -49,7 +53,8 @@ export const AlertRow = memo(function AlertRow({
   const renotify = getRenotifyState(alert, now)
   const isInferred = isInferredAlert(alert)
   const verdictTag = isInferred && !alert.expert_verdict ? getAlertVerdictLabel(undefined) : null
-  const canSwipe = Boolean(onAcknowledge) && alert.status === 'ACTIVE'
+  const isHandled = alert.status !== 'ACTIVE'
+  const canSwipe = Boolean(onAcknowledge) && !isHandled
 
   const meta = [
     getAlertStatusLabel(alert.status),
@@ -71,7 +76,11 @@ export const AlertRow = memo(function AlertRow({
     <Pressable
       onPress={() => onPress(alert)}
       onLongPress={() => setFullTime(current => !current)}
-      style={[styles.row, { backgroundColor: palette.surface, borderColor: isNew ? palette.alert : 'transparent' }]}
+      style={[
+        styles.row,
+        { backgroundColor: palette.surface, borderColor: isNew ? palette.alert : 'transparent' },
+        isHandled && styles.handled,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={[
         getSeverityLabel(alert.severity),
@@ -86,8 +95,14 @@ export const AlertRow = memo(function AlertRow({
       accessibilityHint={canSwipe ? t('Vuốt sang trái để xác nhận, hoặc mở chi tiết') : t('Mở chi tiết cảnh báo')}
     >
       <View style={styles.titleRow}>
-        <SeverityLabel severity={alert.severity} />
-        <Text variant="body" weight="semiBold" numberOfLines={1} style={styles.flex}>
+        <SeverityLabel severity={alert.severity} isMuted={isHandled} />
+        <Text
+          variant="body"
+          weight="semiBold"
+          color={isHandled ? palette.textSecondary : palette.text}
+          numberOfLines={1}
+          style={styles.flex}
+        >
           {getAlertTypeLabel(alert.type)}
         </Text>
       </View>
@@ -153,6 +168,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     justifyContent: 'space-between',
   },
+  handled: { opacity: HANDLED_OPACITY },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1 },

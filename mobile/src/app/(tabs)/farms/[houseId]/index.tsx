@@ -222,8 +222,14 @@ function HouseOperationsView() {
             <Button variant="link" size="sm" label={t('Thử lại')} onPress={retry} />
           </View>
         )}
+        {/* Nền cam loang như hàng cảnh báo ở màn nhà của chuyên gia và kỹ thuật viên (user, 04/12/2026) */}
         {detail.zoneAlertCount > 0 && detail.zoneHighestSeverity && (
-          <ZoneAlertRow count={detail.zoneAlertCount} severity={detail.zoneHighestSeverity} onPress={() => openAlerts(detail.zone?._id)} />
+          <ZoneAlertRow
+            count={detail.zoneAlertCount}
+            severity={detail.zoneHighestSeverity}
+            onPress={() => openAlerts(detail.zone?._id)}
+            isGradient
+          />
         )}
         {renderSensors()}
         <ActuatorSection
