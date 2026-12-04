@@ -25,7 +25,6 @@ import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useAlertDetail } from '@/hooks/alert/useAlertDetail'
 import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
 import { useSensorNodes } from '@/hooks/device/useSensorNodes'
-import { useFarmDetail } from '@/hooks/farm/useFarmDetail'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
@@ -76,8 +75,6 @@ export function AlertDetailContent({
   const { locate } = useAlertLocations()
   const location = alert ? locate(alert) : null
   const houseId = location?.houseId ?? null
-  const farmQuery = useFarmDetail(alert?.farm_id ?? '')
-  const farm = farmQuery.data?.data ?? null
   // Theo has_active_expert của GET /farms (GET /farms/{id} không có cờ này, chuyên gia bị khoá không tính)
   const farmHasActiveExpert = useFarmHasExpert(alert?.farm_id ?? '')
   const sensorNodesQuery = useSensorNodes()
@@ -98,8 +95,6 @@ export function AlertDetailContent({
     )
   }
 
-  const memberName = (userId: string | undefined) =>
-    farm?.members.find(member => member.user_id === userId)?.full_name ?? null
   const isInferred = isInferredAlert(alert)
   const canAcknowledge = canPerform(user, 'acknowledgeAlert') && alert.status === 'ACTIVE'
   // Yêu cầu kiểm tra tại chỗ còn chờ: chỉ thợ được giao nhà trả lời (EXPERT-FR-021); backend tạo một yêu cầu mỗi cảnh báo suy luận
@@ -261,7 +256,7 @@ export function AlertDetailContent({
         )}
 
         <AlertTimeline
-          entries={buildAlertTimeline(alert, memberName)}
+          entries={buildAlertTimeline(alert)}
           footer={
             isInferred && !verdict ? (
               <View style={styles.pendingVerdict}>

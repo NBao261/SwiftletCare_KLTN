@@ -44,7 +44,9 @@ export interface Alert {
   details?: AlertDetails | null
   status: AlertStatus; created_at: string
   previous_status?: 'ACTIVE' | 'ACKNOWLEDGED'
-  acknowledged_at?: string; acknowledged_by?: string; acknowledgement_note?: string
+  acknowledged_at?: string; acknowledgement_note?: string
+  // người xác nhận, backend populate kèm tên như expert_verdict.by
+  acknowledged_by?: { _id: string; full_name: string } | null
   // nguyên nhân tìm thấy tại chỗ, ghi khi xác nhận hoặc khi Work Order làm xong
   site_cause?: { cause: SiteCause; photo_urls?: string[]; by: string; at: string } | null
   // yêu cầu kiểm tra tại chỗ của cảnh báo suy luận gửi thợ của nhà (tối đa 1)
