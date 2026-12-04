@@ -7,7 +7,6 @@ import { usePermission } from '@/hooks/common/usePermission'
 // allow quyết định ai vào; Technician chỉ Trang trại
 const FarmOwnerDashboardPage = lazy(() => import('@/pages/farm-owner/FarmOwnerDashboardPage'))
 const FarmOwnerScadaPage = lazy(() => import('@/pages/farm-owner/FarmOwnerScadaPage'))
-const FarmOwnerDeviceDetailPage = lazy(() => import('@/pages/farm-owner/FarmOwnerDeviceDetailPage'))
 const FarmOwnerDeviceSetupPage = lazy(() => import('@/pages/farm-owner/FarmOwnerDeviceSetupPage'))
 const FarmOwnerAnalyticsPage = lazy(() => import('@/pages/farm-owner/FarmOwnerAnalyticsPage'))
 const FarmOwnerVisionPage = lazy(() => import('@/pages/farm-owner/FarmOwnerVisionPage'))
@@ -45,14 +44,6 @@ export const farmOwnerRoutes = (
       element={
         <RequireRole allow={RELAY_CONTROL_ROLES}>
           <FarmOwnerScadaPage />
-        </RequireRole>
-      }
-    />
-    <Route
-      path="devices/detail"
-      element={
-        <RequireRole allow={FARM_WORK_ROLES}>
-          <FarmOwnerDeviceDetailPage />
         </RequireRole>
       }
     />

@@ -6,8 +6,8 @@ import type { Role } from '@/types';
 
 const ROLES: Role[] = ['ADMIN', 'FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'];
 
-// Trang mở từ chỗ khác nên không có mục menu: chi tiết, lắp thiết bị (từ trang thiết bị), cài đặt (menu ảnh đại diện)
-const OPENED_ELSEWHERE = ['/devices/detail', '/devices/onboarding', '/settings'];
+// Trang mở từ chỗ khác nên không có mục menu: lắp thiết bị (từ trang thiết bị), cài đặt (menu ảnh đại diện)
+const OPENED_ELSEWHERE = ['/devices/onboarding', '/settings'];
 
 // Vai trò vẫn mở được các trang này bằng đường dẫn nhưng menu cố ý không hiện: chuyên gia chỉ giữ việc chuyên môn và ba trang số liệu, kỹ thuật viên chỉ giữ việc tại nhà yến
 const HIDDEN_FROM_MENU: Partial<Record<Role, string[]>> = {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PlusIcon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 
@@ -6,10 +6,10 @@ import ScopeFilter from '@/components/common/ScopeFilter';
 import StatusTabs from '@/components/common/StatusTabs';
 import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import HeaderActions from '@/components/layouts/HeaderActions';
+import DeviceDetailDrawer from '@/components/features/farm-owner/devices/DeviceDetailDrawer';
 import DeviceListTable from '@/components/features/farm-owner/devices/DeviceListTable';
-import { listDeviceRows, type DeviceRow } from '@/components/features/farm-owner/devices/deviceInventory';
+import { listDeviceRows } from '@/components/features/farm-owner/devices/deviceInventory';
 import { compareAttention, needsAttention, NO_OPEN_ITEMS } from '@/components/features/farm-owner/devices/deviceWork';
-import { DEVICE_DETAIL_PATH, type DeviceDetailState } from '@/components/features/farm-owner/devices/devices.constants';
 import RemovedDevicesSection from '@/components/features/farm-owner/devices/RemovedDevicesSection';
 import { Button, EmptyState, ErrorNotice, LoadingSkeleton, SectionCard } from '@/components/ui';
 import { devicesDict } from '@/constants/devices.i18n';
@@ -76,11 +76,9 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
     return allRows.filter(row => row.device.status === statusTab);
   }, [allRows, attentionRows, statusTab]);
 
-  // Id truyền qua history state, không đưa lên URL
-  const openDetail = useCallback((row: DeviceRow) => {
-    const state: DeviceDetailState = { houseId: row.house._id, deviceId: row.device.id };
-    navigate(DEVICE_DETAIL_PATH, { state });
-  }, [navigate]);
+  // Bấm một dòng mở khung chi tiết bên phải; giữ id rồi tra lại dòng để khung theo số mới nhất, thiết bị gỡ đi thì khung tự đóng
+  const [openDeviceId, setOpenDeviceId] = useState<string>();
+  const openRow = useMemo(() => allRows.find(row => row.device.id === openDeviceId), [allRows, openDeviceId]);
 
   let body = (
     <>
@@ -94,7 +92,7 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
           onShowAll={statusTab !== 'all' && allRows.length > 0 ? () => setChosenTab('all') : undefined}
         />
       ) : (
-        <DeviceListTable rows={visibleRows} hasAnyDevice={allRows.length > 0} onOpen={openDetail} />
+        <DeviceListTable rows={visibleRows} hasAnyDevice={allRows.length > 0} onOpen={row => setOpenDeviceId(row.device.id)} />
       )}
     </>
   );
@@ -141,6 +139,8 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
       </SectionCard>
       {/* thiết bị gỡ nhầm khôi phục được trong 24 giờ */}
       <RemovedDevicesSection />
+      {/* key theo thiết bị: thiết bị biến mất hay đổi sang thiết bị khác thì khung dựng lại, popup con đang mở không sót sang */}
+      <DeviceDetailDrawer key={openRow?.device.id ?? 'closed'} row={openRow} onClose={() => setOpenDeviceId(undefined)} />
     </div>
   );
 }

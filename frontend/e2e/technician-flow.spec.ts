@@ -122,7 +122,7 @@ test('T3 — xác nhận cảnh báo kèm nguyên nhân tìm thấy tại chỗ 
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 
-test('T4 — thiết bị của nhà được giao: danh sách của Farm Owner, mở chi tiết nhà, nút khởi động lại khoá kèm lý do khi thiết bị chưa online (FARM-FR-013, 015)', async ({ page }) => {
+test('T4 — thiết bị của nhà được giao: danh sách của Farm Owner, mở khung chi tiết thiết bị, nút khởi động lại khoá kèm lý do khi thiết bị chưa online (FARM-FR-013, 015)', async ({ page }) => {
   const crashes = await openAsTechnician(page, '/devices', { farmId, houseId: houseA, zoneId: zoneA });
 
   // Mở thẳng tab "Cần xử lý" khi có việc; xem "Tất cả" cho chắc thấy hết thiết bị
@@ -131,11 +131,13 @@ test('T4 — thiết bị của nhà được giao: danh sách của Farm Owner,
   await expect(page.getByText('A · Nhà điều khiển', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('A · Tầng 1', { exact: true }).first()).toBeVisible();
 
-  // Bấm một thiết bị mở chi tiết của nhà; bộ điều khiển demo chưa từng kết nối nên nút khởi động lại bị khoá và ghi lý do
+  // Bấm một thiết bị mở khung chi tiết bên phải, vẫn ở /devices; bộ điều khiển demo chưa từng kết nối nên nút khởi động lại bị khoá và ghi lý do
   await page.getByRole('button', { name: /demo-ctl-a1/ }).first().click();
-  await expect(page).toHaveURL(/\/devices\/detail$/);
-  await expect(page.getByRole('heading', { name: 'A · Nhà điều khiển' })).toBeVisible();
-  const restart = page.getByRole('button', { name: 'Khởi động lại' }).first();
+  const drawer = page.getByRole('dialog', { name: 'demo-ctl-a1' });
+  await expect(drawer).toBeVisible();
+  await expect(page).toHaveURL(/\/devices$/);
+  await expect(drawer.getByText(/A · Nhà điều khiển/)).toBeVisible();
+  const restart = drawer.getByRole('button', { name: 'Khởi động lại' });
   await expect(restart).toBeDisabled();
   await expect(restart).toHaveAttribute('title', /chỉ khởi động lại từ xa được khi đang online/);
   expect(crashes, crashes.join('\n')).toHaveLength(0);

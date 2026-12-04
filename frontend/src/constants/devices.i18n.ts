@@ -4,10 +4,6 @@ import { alertTypeDict, deviceStatusDict, prefixLabels, workOrderStatusDict } fr
 // Từ điển trang Thiết bị của Farm Owner (/devices) và trang chi tiết thiết bị của 1 nhà (chỉ xem)
 const vi = {
   // Danh sách theo nhà yến
-  'list.noZone': 'Nhà yến này chưa có Zone',
-  'list.zoneEmpty': 'Zone này chưa có thiết bị',
-  'list.zoneCount': '{n} thiết bị',
-  'list.cameraGroup': 'Camera cửa thu chim · cả nhà',
   'list.kitName': 'Bộ điều khiển {id}',
   'list.cameraName': 'Camera {id}',
   'list.errorTitle': 'Không tải được danh sách thiết bị',
@@ -246,9 +242,7 @@ const vi = {
 
   // Thiết bị
   'device.sensor': 'Bộ điều khiển',
-  'device.sensorModel': '5 cảm biến',
   'device.camera': 'Camera đếm chim',
-  'device.cameraModel': 'Camera IP',
   'device.firmware': 'Firmware',
   'device.model': 'Mô hình đếm chim',
   ...prefixLabels('status.', deviceStatusDict.vi),
@@ -258,20 +252,6 @@ const vi = {
   'wifi.weak': 'Yếu',
 
   // Trang chi tiết
-  'detail.back': 'Thiết bị',
-  'detail.subtitle': '{farm} · Chỉ xem',
-  'detail.missingTitle': 'Chưa chọn nhà yến',
-  'detail.missingDesc': 'Mở trang Thiết bị và bấm "Chi tiết" ở 1 nhà yến.',
-  'detail.goList': 'Về Thiết bị',
-  'detail.kpiZones': 'Zone',
-  'detail.kpiZonesSub': 'trong nhà yến',
-  'detail.kpiTotal': 'Tổng thiết bị',
-  'detail.kpiTotalSub': '{sensors} cảm biến · {cameras} camera',
-  'detail.kpiOnline': 'Đang online',
-  'detail.kpiOnlineSub': 'kết nối đều',
-  'detail.kpiFaulty': 'Lỗi hoặc mất kết nối',
-  'detail.kpiFaultySub': '{n} chờ kết nối lần đầu',
-  'detail.readOnly': 'Chủ nhà yến đặt lịch và bài loa ru, dời, thay, gỡ bộ điều khiển ở "Thao tác khác" trên thẻ thiết bị; ngưỡng của Zone sửa ở trang Ngưỡng & hệ số mờ. Quản trị viên đẩy cấu hình và cập nhật firmware.',
   'detail.sectionStatus': 'Trạng thái',
   'detail.sectionHeartbeat': 'Kết nối',
   'detail.sectionNetwork': 'Mạng',
@@ -301,7 +281,6 @@ const vi = {
   'report.component': '{component} của bộ điều khiển {id}: {status}',
   'report.kit': 'Bộ điều khiển {id}: {status}',
   'report.camera': 'Camera {id}: {status}',
-  'detail.noDevices': 'Nhà yến này chưa có thiết bị nào',
 
   // Camera IP của nút AI (FARM-FR-004b)
   'action.cameraSource': 'Cài đặt camera',
@@ -386,10 +365,6 @@ const vi = {
 export type DevicesKey = keyof typeof vi;
 
 const en: Record<DevicesKey, string> = {
-  'list.noZone': 'This house has no Zone yet',
-  'list.zoneEmpty': 'This Zone has no device yet',
-  'list.zoneCount': '{n} devices',
-  'list.cameraGroup': 'Bird entrance camera · whole house',
   'list.kitName': 'Controller {id}',
   'list.cameraName': 'Camera {id}',
   'list.errorTitle': 'Could not load the devices',
@@ -624,9 +599,7 @@ const en: Record<DevicesKey, string> = {
   'group.note': 'Status is derived from the readings of the 15 minutes before the check, the relay / speaker state of the node and the open alerts.',
 
   'device.sensor': 'Controller',
-  'device.sensorModel': '5 sensors',
   'device.camera': 'AI bird-count camera',
-  'device.cameraModel': 'IP camera · AI counting node',
   'device.firmware': 'Firmware',
   'device.model': 'AI model',
   ...prefixLabels('status.', deviceStatusDict.en),
@@ -635,20 +608,6 @@ const en: Record<DevicesKey, string> = {
   'wifi.fair': 'Fair',
   'wifi.weak': 'Weak',
 
-  'detail.back': 'Devices',
-  'detail.subtitle': '{farm} · View only',
-  'detail.missingTitle': 'No house selected',
-  'detail.missingDesc': 'Open Devices and click "Details" on a house.',
-  'detail.goList': 'Go to Devices',
-  'detail.kpiZones': 'Zones',
-  'detail.kpiZonesSub': 'in this house',
-  'detail.kpiTotal': 'Total devices',
-  'detail.kpiTotalSub': '{sensors} sensors · {cameras} cameras',
-  'detail.kpiOnline': 'Online',
-  'detail.kpiOnlineSub': 'connected steadily',
-  'detail.kpiFaulty': 'Faulty / offline',
-  'detail.kpiFaultySub': '{n} waiting for the first connection',
-  'detail.readOnly': 'Farm Owners set the lullaby schedule and tracks and move, replace or remove a controller under "More actions" on its card; Zone thresholds are edited on the Thresholds & fuzzy coefficients page. The Administrator pushes the configuration and updates the firmware.',
   'detail.sectionStatus': 'Status',
   'detail.sectionHeartbeat': 'Connection',
   'detail.sectionNetwork': 'Network',
@@ -678,7 +637,6 @@ const en: Record<DevicesKey, string> = {
   'report.component': '{component} of kit {id}: {status}',
   'report.kit': 'Controller {id}: {status}',
   'report.camera': 'Camera {id}: {status}',
-  'detail.noDevices': 'This house has no device yet',
 
   'action.cameraSource': 'Camera settings',
   'detail.cameraStatus': 'IP camera',
