@@ -2,7 +2,7 @@
   "expo": {
     "name": "SwiftletCare",
     "slug": "swiftletcare",
-    "owner": "vulen",
+    "owner": "swiftletcare",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
