@@ -19,8 +19,8 @@ export type CompareMetricKey = typeof COMPARE_METRICS[number]['key'];
 // Backend chặn quá 6 Zone mỗi lần so sánh
 export const MAX_COMPARE_ZONES = 6;
 
-// Số lần can thiệp tay hiện trong lịch sử
-export const OVERRIDE_HISTORY_LIMIT = 8;
+// Số lần can thiệp tay gần nhất tải về cho lịch sử (lọc, xếp, chia trang trên máy; API cho tối đa 100)
+export const OVERRIDE_HISTORY_LIMIT = 50;
 
 // Số tuần xem tỷ lệ chim về
 export const BIRD_WEEK_OPTIONS = [4, 12] as const;

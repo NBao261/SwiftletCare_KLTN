@@ -39,11 +39,12 @@ const vi = {
   'col.where': 'Nhà và người làm',
   'col.status': 'Trạng thái',
   'col.openedAt': 'Tạo lúc',
+  'col.actions': 'Thao tác',
   'cell.unassigned': 'Chưa có kỹ thuật viên',
 
   // Thao tác
   'action.view': 'Xem chi tiết',
-  'action.open': 'Xem',
+  'action.open': 'Xem chi tiết',
   'action.start': 'Bắt đầu làm',
   'action.done': 'Báo xong',
   'start.done': 'Đã bắt đầu phiếu công việc',
@@ -200,10 +201,11 @@ const en: Record<WorkOrderKey, string> = {
   'col.where': 'House and assignee',
   'col.status': 'Status',
   'col.openedAt': 'Created',
+  'col.actions': 'Actions',
   'cell.unassigned': 'No technician',
 
   'action.view': 'View details',
-  'action.open': 'Open',
+  'action.open': 'View details',
   'action.start': 'Start work',
   'action.done': 'Mark done',
   'start.done': 'Work order started',

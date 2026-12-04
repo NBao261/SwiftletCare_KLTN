@@ -28,6 +28,7 @@ import type { House } from '@/types'
 import { getVietnamDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
+import { TechnicianHarvestScreen } from '@/components/harvest/TechnicianHarvestScreen'
 
 const SKELETON_HEIGHT = 192
 
@@ -69,7 +70,14 @@ function HarvestContent({ house, onDone, opensCycles }: HarvestContentProps) {
 /** Màn "Thu hoạch" (SF-06, HARVEST-FR-001…007), như trang Thu hoạch của web: hàng lọc Trang trại ▾ · Nhà ▾ rồi nội dung của nhà đang
  * chọn. Mở từ thẻ ở Trang chủ, nút "Các lần thu" của Phân tích (houseId) và lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia
  * (cycleId: chọn nhà của chu kỳ, mở sẵn Chu kỳ thu) */
-export default function HarvestsScreen() {
+// Thu hoạch: kỹ thuật viên có màn riêng (mở sẵn nhà đang trong ca, lần thu chờ chủ trại xác nhận); chủ trại và chuyên gia dùng
+// màn bên dưới
+export default function HarvestsRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianHarvestScreen /> : <HarvestsScreen />
+}
+
+function HarvestsScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

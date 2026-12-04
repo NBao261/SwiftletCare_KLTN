@@ -51,6 +51,18 @@ export interface House {
   // Backend mặc định OCCUPIED; nhà tạo trước FARM-FR-014 có thể chưa có
   stage?: HouseStage
   technicians?: HouseTechnician[]
+  // Lịch trực theo tuần (AUTH-FR-014): chủ trại nhận cả lịch, kỹ thuật viên chỉ ca của mình, chuyên gia không có trường này
+  roster?: RosterShift[]
+}
+
+// Một ca trực của nhà (AUTH-FR-014): weekdays 0 = Chủ nhật … 6 = thứ Bảy; giờ "HH:mm" giờ Việt Nam, end trước start là ca qua
+// nửa đêm, tính cho ngày bắt đầu
+export interface RosterShift {
+  technician_id: string
+  role: 'PRIMARY' | 'BACKUP'
+  weekdays: number[]
+  start: string
+  end: string
 }
 export interface Thresholds {
   temp_min: number

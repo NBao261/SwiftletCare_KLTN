@@ -45,6 +45,7 @@ import {
 } from '@/utils/settingsSection.utils'
 import { t } from '@/utils/i18n.utils'
 import { HouseExpertSettings } from '@/components/farm/settings/HouseExpertSettings'
+import { HouseTechnicianSettings } from '@/components/farm/HouseTechnicianSettings'
 
 const SECTION_SKELETON_HEIGHT = 76
 const SKELETON_COUNT = 4
@@ -331,5 +332,8 @@ const styles = StyleSheet.create({
  * ngoại lệ đã chốt, user 01/12/2026); chủ trại và kỹ thuật viên giữ màn trên */
 export default function HouseSettingsScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <HouseExpertSettings /> : <HouseOperationsSettings />
+  if (canPerform(user, 'viewExpertQueue')) return <HouseExpertSettings />
+  // Kỹ thuật viên: "Thiết bị và tham số" riêng (thiết bị trước, tham số chỉ xem)
+  if (canPerform(user, 'viewTechnicianWork')) return <HouseTechnicianSettings />
+  return <HouseOperationsSettings />
 }

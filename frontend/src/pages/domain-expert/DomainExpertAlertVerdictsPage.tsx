@@ -2,6 +2,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LoadError, SectionCard } from '@/components/ui';
+import TableEmptyState from '@/components/common/TableEmptyState';
 import StatusTabs from '@/components/common/StatusTabs';
 import SelectMenu from '@/components/ui/SelectMenu';
 import ClearFiltersButton from '@/components/ui/ClearFiltersButton';
@@ -117,14 +118,15 @@ export default function DomainExpertAlertVerdictsPage() {
 
   return (
     <div className="relative flex w-full flex-1 flex-col gap-6">
-      <SectionCard description={t('Hệ thống suy luận cảnh báo từ số liệu; chuyên gia kết luận là sự cố thật hay báo động giả')}>
-        <StatusTabs
-          variant="underline"
-          ariaLabel={t('Lọc cảnh báo theo kết luận')}
-          value={filters.tab}
-          onChange={setTab}
-          tabs={TAB_ORDER.map(id => ({ id, label: t(TAB_LABEL[id]), badge: id === 'PENDING' ? kpiCounts.pending : undefined }))}
-        />
+      {/* Tab trạng thái dạng viên tròn trên khung, như trang Cảnh báo */}
+      <StatusTabs
+        ariaLabel={t('Lọc cảnh báo theo kết luận')}
+        value={filters.tab}
+        onChange={setTab}
+        tabs={TAB_ORDER.map(id => ({ id, label: t(TAB_LABEL[id]), badge: id === 'PENDING' ? kpiCounts.pending : undefined }))}
+      />
+
+      <SectionCard className="flex-1" description={t('Hệ thống suy luận cảnh báo từ số liệu; chuyên gia kết luận là sự cố thật hay báo động giả')}>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {zoneOptions.length > 1 && (
@@ -152,6 +154,7 @@ export default function DomainExpertAlertVerdictsPage() {
           />
           {isFiltered && (
             <ClearFiltersButton
+              count={[filters.type !== 'ALL', filters.severity !== 'ALL', filterZoneId !== undefined].filter(Boolean).length}
               onClick={() => {
                 setType('ALL');
                 setSeverity('ALL');
@@ -170,6 +173,14 @@ export default function DomainExpertAlertVerdictsPage() {
 
         {isError ? (
           <LoadError title={t('Không tải được danh sách cảnh báo')} error={error} onRetry={() => void refetch()} />
+        ) : !isLoading && paginatedAlerts.length === 0 ? (
+          // Trống: khung viền đứt có hình minh hoạ như trang Cảnh báo; đệm trên dày vì vòng tròn minh hoạ tràn lên 40px
+          <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 pb-10 pt-20">
+            <TableEmptyState
+              title={isFiltered ? t('Không có cảnh báo nào phù hợp bộ lọc') : t('Chưa có cảnh báo nào ở mục này')}
+              description={isFiltered ? t('Đổi bộ lọc hoặc bấm Huỷ lọc.') : undefined}
+            />
+          </div>
         ) : (
           <InferredAlertsTable
             alerts={paginatedAlerts}

@@ -59,7 +59,8 @@ export default function ControlSubsystemPanel({ zoneName, relayStates, controlMo
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      {/* Luôn 3 ô một hàng; dưới lg mỗi ô dựng dọc cho vừa màn hẹp */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {RELAY_ITEMS.map(item => (
           <RelayTile
             key={item.key}
@@ -81,7 +82,7 @@ interface RelayTileProps {
   isAnomaly: boolean
 }
 
-// 1 ô relay: vòng công suất bên trái, tên + BẬT/TẮT bên phải, dòng dưới là cảnh báo nhiệt hoặc công suất
+// 1 ô relay: dưới lg vòng ở trên, chữ căn giữa; từ lg vòng bên trái, chữ bên phải; từ xl (cột hẹp cạnh Thời tiết) vòng ở trên, chữ căn trái
 function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProps) {
   const { t } = useTranslation(dashboardDict)
   const Icon = item.icon
@@ -104,16 +105,15 @@ function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProp
   if (isAnomaly) footer = t('control.tooHot')
   else if (hasFuzzy) footer = t('control.output', { percent: fuzzyPercent })
 
-  // Màn rộng: thẻ ở cột hẹp cạnh Thời tiết nên vòng đo nằm trên chữ để tên rơ-le hiện đủ
   return (
-    <div className="flex items-center gap-4 rounded-2xl border border-warmGray/15 p-4 xl:flex-col xl:items-start xl:gap-3">
-      <RadialGauge percent={gaugePercent} size={60} strokeWidth={6} trackClassName="stroke-warmGray/10" className={GAUGE_CLASS[tone]}>
+    <div className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-warmGray/15 p-2 text-center sm:p-3 lg:flex-row lg:gap-4 lg:p-4 lg:text-left xl:flex-col xl:items-start xl:gap-3">
+      <RadialGauge percent={gaugePercent} size={56} strokeWidth={6} trackClassName="stroke-warmGray/10" className={GAUGE_CLASS[tone]}>
         <Icon width={20} height={20} className={ICON_CLASS[tone]} />
       </RadialGauge>
       {/* Chữ in hoa có dấu (TẮT, BẬT) cần khoảng trên để dấu không chạm nhãn */}
-      <div className="flex min-w-0 flex-col gap-1">
-        <p className="label-caption truncate">{t(item.labelKey)}</p>
-        <p className={cn('text-xl font-extrabold leading-snug', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
+      <div className="flex w-full min-w-0 flex-col gap-1 lg:w-auto xl:w-full">
+        <p className="label-caption break-words lg:truncate">{t(item.labelKey)}</p>
+        <p className={cn('text-lg font-extrabold leading-snug lg:text-xl', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
         {footer && <p className={cn('text-small font-medium', isAnomaly ? 'text-climateOrange' : 'text-warmGray')}>{footer}</p>}
       </div>
     </div>

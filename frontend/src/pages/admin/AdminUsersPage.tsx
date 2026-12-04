@@ -119,7 +119,7 @@ export default function AdminUsersPage() {
             options={[{ value: '' as const, label: 'Tất cả trạng thái' }, ...FILTERABLE_STATUSES.map(s => ({ value: s, label: STATUS_LABEL[s] }))]}
           />
           {hasActiveFilters && (
-            <ClearFiltersButton onClick={clearFilters} />
+            <ClearFiltersButton count={Number(status !== undefined) + Number(search !== '')} onClick={clearFilters} />
           )}
         </div>
 

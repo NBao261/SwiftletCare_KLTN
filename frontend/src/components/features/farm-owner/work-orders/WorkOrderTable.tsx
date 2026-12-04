@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { WORK_ORDER_STATUS_TONE, workOrderActions, type OwnerAction, type WorkOrderActor } from '@/components/features/farm-owner/work-orders/workOrder.utils';
-import { ActionsMenu, Badge, Button, type DataTableColumn } from '@/components/ui';
+import { ActionsMenu, Badge, type DataTableColumn } from '@/components/ui';
 import FixedRowsTable from '@/components/ui/FixedRowsTable';
 import { NO_VALUE } from '@/constants/display';
 import { workOrderDict } from '@/constants/workOrders.i18n';
@@ -13,7 +13,7 @@ import type { WorkOrder } from '@/types';
 // Cùng chiều cao dòng các bảng trang Sức khỏe
 const ROW_HEIGHT = 72;
 
-// Việc làm ngay trên dòng; thao tác còn lại (mở lại, giao lại, huỷ) nằm trong menu ⋯
+// Việc chính đứng đầu menu, sau mục xem chi tiết
 const PRIMARY_ACTIONS: OwnerAction[] = ['start', 'done', 'approve'];
 
 interface WorkOrderTableProps {
@@ -27,7 +27,7 @@ interface WorkOrderTableProps {
   onAction: (action: OwnerAction, workOrder: WorkOrder) => void;
 }
 
-// bảng Work Order (phân trang server): việc, nhà và người làm, trạng thái, lúc mở, 1 nút việc chính
+// bảng Work Order (phân trang server): việc, nhà và người làm, trạng thái, lúc mở, menu thao tác
 export default function WorkOrderTable({
   workOrders, page, total, onPageChange, houseNames, actor, onView, onAction,
 }: WorkOrderTableProps): JSX.Element {
@@ -38,7 +38,7 @@ export default function WorkOrderTable({
     {
       key: 'title',
       header: t('col.title'),
-      className: 'w-[32%]',
+      className: 'w-[34%]',
       render: workOrder => (
         <div className="flex min-w-0 flex-col">
           <span title={localizeWorkOrderTitle(workOrder, lang)} className="truncate text-sm font-semibold text-charcoal">{localizeWorkOrderTitle(workOrder, lang)}</span>
@@ -65,7 +65,8 @@ export default function WorkOrderTable({
     {
       key: 'status',
       header: t('col.status'),
-      className: 'w-[14%] whitespace-nowrap',
+      // Rộng đủ cho nhãn dài nhất ("Đang kiểm dữ liệu") để badge không bị cắt chữ
+      className: 'w-[18%] whitespace-nowrap',
       render: workOrder => <Badge tone={WORK_ORDER_STATUS_TONE[workOrder.status]}>{t(`status.${workOrder.status}`)}</Badge>,
     },
     // Dòng trên: cách đây bao lâu; dòng dưới: ngày giờ chính xác
@@ -80,26 +81,24 @@ export default function WorkOrderTable({
         </div>
       ),
     },
+    // Mọi thao tác gộp vào một menu ⋮: xem chi tiết, việc chính (bắt đầu, báo xong, duyệt) rồi tới mở lại, giao lại, huỷ
     {
       key: 'actions',
-      header: '',
+      header: t('col.actions'),
       align: 'right',
-      className: 'w-[18%] whitespace-nowrap',
+      className: 'w-[10%] whitespace-nowrap',
       render: workOrder => {
         const actions = workOrderActions(workOrder, actor);
-        const primary = actions.find(action => PRIMARY_ACTIONS.includes(action));
-        const rest = actions.filter(action => action !== primary);
+        const ordered = [...actions.filter(action => PRIMARY_ACTIONS.includes(action)), ...actions.filter(action => !PRIMARY_ACTIONS.includes(action))];
         return (
-          // Bấm nút hoặc menu (kể cả mục trong portal) không mở chi tiết của dòng
-          <div className="flex items-center justify-end gap-1" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
-            <Button size="sm" variant={primary ? 'primary' : 'secondary'} onClick={() => (primary ? onAction(primary, workOrder) : onView(workOrder))}>
-              {t(primary ? `action.${primary}` : 'action.open')}
-            </Button>
-            {rest.length > 0 && (
-              <ActionsMenu
-                items={rest.map(action => ({ label: t(`action.${action}`), onClick: () => onAction(action, workOrder), danger: action === 'cancel' }))}
-              />
-            )}
+          // Bấm menu (kể cả mục trong portal) không mở chi tiết của dòng
+          <div className="flex items-center justify-end" onClick={event => event.stopPropagation()} onKeyDown={event => event.stopPropagation()}>
+            <ActionsMenu
+              items={[
+                { label: t('action.open'), onClick: () => onView(workOrder) },
+                ...ordered.map(action => ({ label: t(`action.${action}`), onClick: () => onAction(action, workOrder), danger: action === 'cancel' })),
+              ]}
+            />
           </div>
         );
       },
@@ -123,7 +122,7 @@ export default function WorkOrderTable({
             <p className="text-small text-warmGray">{houseNames.get(workOrder.house_id) ?? NO_VALUE} · {ago(workOrder.opened_at)}</p>
             <div><Badge tone={WORK_ORDER_STATUS_TONE[workOrder.status]}>{t(`status.${workOrder.status}`)}</Badge></div>
           </div>
-          {/* Cùng nút việc chính và menu với cột cuối */}
+          {/* Cùng menu thao tác với cột cuối */}
           {columns[columns.length - 1].render(workOrder, 0)}
         </div>
       )}

@@ -120,7 +120,8 @@ export default function NotificationPopover() {
       >
         <IconBell />
         {badgeCount > 0 && (
-          <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-alertRed px-1 text-small font-bold text-white">
+          // Huy hiệu ngồi trên viền góc trên phải của vòng tròn, không đè lên chuông
+          <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-alertRed px-1 text-small font-bold leading-none text-white ring-2 ring-white">
             {badgeCount > 9 ? '9+' : badgeCount}
           </span>
         )}
@@ -130,7 +131,7 @@ export default function NotificationPopover() {
         <div
           role="menu"
           onWheel={e => e.stopPropagation()}
-          className="absolute right-0 z-30 mt-2 flex w-[360px] animate-fade-in flex-col overflow-hidden rounded-2xl glass-panel"
+          className="absolute right-0 z-30 mt-2 flex w-[360px] animate-fade-in flex-col overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover"
         >
           {/* Đầu: hai tab, hoặc tiêu đề khi role chỉ có hộp thông báo; không lặp chữ "Thông báo" ở hai chỗ */}
           <div className="shrink-0 border-b border-charcoal/10 px-3 py-2.5">

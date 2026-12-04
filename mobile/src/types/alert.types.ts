@@ -48,7 +48,9 @@ export interface Alert {
   status: AlertStatus
   created_at: string
   acknowledged_at?: string
-  acknowledged_by?: string
+  // Người xác nhận: backend populate { _id, full_name } như expert_verdict.by (api-spec Alert.acknowledged_by) — kỹ thuật viên và
+  // chuyên gia không đọc được tên thành viên farm
+  acknowledged_by?: { _id: string; full_name?: string } | null
   // Cũng chứa lý do hệ thống ghi khi tự đóng cảnh báo
   acknowledgement_note?: string
   // Lần gặp gần nhất và số lần lặp lại (ALERT-FR-008)

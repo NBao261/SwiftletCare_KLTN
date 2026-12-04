@@ -8,7 +8,9 @@ import { useToastStore } from '@/stores/toastStore';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { Button, SectionCard } from '@/components/ui';
 import StatusTabs from '@/components/common/StatusTabs';
-import SelectMenu, { type SelectMenuOption } from '@/components/ui/SelectMenu';
+import { type SelectMenuOption } from '@/components/ui/SelectMenu';
+import ChoiceChips from '@/components/ui/ChoiceChips';
+import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import EmptyState from '@/components/ui/EmptyState';
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton';
 import {
@@ -194,11 +196,13 @@ export default function DomainExpertReviewsPage() {
     }
 
     if (reviews.length === 0) {
-      return (
-        <p className="py-6 text-center text-sm text-warmGray">
-          {isReviewFiltered ? t('Không tìm thấy mục nào phù hợp bộ lọc.') : t('Chưa có thay đổi tham số nào cần duyệt.')}
-        </p>
-      );
+      if (reviewStatusFilter === 'PENDING_REVIEW') {
+        return <FilteredEmptyState title={t('Không có thay đổi nào chờ duyệt')} description={t('Các thay đổi đã giữ hoặc đã hoàn tác vẫn được lưu lại.')} onShowAll={() => setReviewStatusFilter('ALL')} />;
+      }
+      if (isReviewFiltered) {
+        return <FilteredEmptyState title={t('Không có mục nào ở trạng thái này')} description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')} onShowAll={() => setReviewStatusFilter('ALL')} />;
+      }
+      return <FilteredEmptyState title={t('Chưa có thay đổi tham số nào')} description={t('Thay đổi ngưỡng, hệ số mờ của chủ nhà yến sẽ hiện ở đây để chuyên gia xem lại.')} />;
     }
 
     return (
@@ -246,11 +250,13 @@ export default function DomainExpertReviewsPage() {
     }
 
     if (proposals.length === 0) {
-      return (
-        <p className="py-6 text-center text-sm text-warmGray">
-          {isProposalFiltered ? t('Không tìm thấy mục nào phù hợp bộ lọc.') : t('Chưa có đề xuất hệ số mờ nào.')}
-        </p>
-      );
+      if (proposalStatusFilter === 'PROPOSED') {
+        return <FilteredEmptyState title={t('Không có đề xuất nào chờ duyệt')} description={t('Các đề xuất đã duyệt hoặc đã từ chối vẫn được lưu lại.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
+      }
+      if (isProposalFiltered) {
+        return <FilteredEmptyState title={t('Không có mục nào ở trạng thái này')} description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
+      }
+      return <FilteredEmptyState title={t('Chưa có đề xuất hệ số mờ nào')} description={t('Đề xuất hệ số mờ chủ nhà yến gửi sẽ hiện ở đây để chuyên gia duyệt.')} />;
     }
 
     return (
@@ -270,39 +276,30 @@ export default function DomainExpertReviewsPage() {
   };
 
   return (
-    <SectionCard description={activeTab === 'reviews'
-      ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
-      : t('Duyệt hoặc từ chối gợi ý hệ số mờ chủ nhà yến gửi lên.')}
+    <SectionCard
+      description={activeTab === 'reviews'
+        ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
+        : t('Duyệt hoặc từ chối gợi ý hệ số mờ chủ nhà yến gửi lên.')}
+      // Hai tab nằm góc trên phải của khung, ngang dòng mô tả
+      action={(
+        <StatusTabs
+          ariaLabel={t('Duyệt & đề xuất')}
+          value={activeTab}
+          onChange={setActiveTab}
+          tabs={[
+            { id: 'reviews', label: t('Duyệt thay đổi tham số'), badge: pendingReviewsCount },
+            { id: 'proposals', label: t('Đề xuất hệ số mờ'), badge: pendingProposalsCount },
+          ]}
+        />
+      )}
     >
-      <StatusTabs
-        variant="underline"
-        ariaLabel={t('Duyệt & đề xuất')}
-        value={activeTab}
-        onChange={setActiveTab}
-        tabs={[
-          { id: 'reviews', label: t('Duyệt thay đổi tham số'), badge: pendingReviewsCount },
-          { id: 'proposals', label: t('Đề xuất hệ số mờ'), badge: pendingProposalsCount },
-        ]}
-      />
 
-      {/* Chỉ một ô lọc trạng thái, mặc định "Chờ duyệt": đổi ô là đủ, không cần nút Huỷ lọc */}
-      <div>
-        {activeTab === 'reviews' ? (
-          <SelectMenu
-            value={reviewStatusFilter}
-            options={REVIEW_STATUS_OPTIONS}
-            onChange={setReviewStatusFilter}
-            ariaLabel={t('Lọc theo trạng thái duyệt tham số')}
-          />
-        ) : (
-          <SelectMenu
-            value={proposalStatusFilter}
-            options={PROPOSAL_STATUS_OPTIONS}
-            onChange={setProposalStatusFilter}
-            ariaLabel={t('Lọc theo trạng thái đề xuất hệ số')}
-          />
-        )}
-      </div>
+      {/* Lọc trạng thái dàn thành hàng chip, mặc định "Chờ duyệt"; rê chuột vào chip khác thì tô đen */}
+      {activeTab === 'reviews' ? (
+        <ChoiceChips value={reviewStatusFilter} options={REVIEW_STATUS_OPTIONS} onChange={setReviewStatusFilter} ariaLabel={t('Lọc theo trạng thái duyệt tham số')} />
+      ) : (
+        <ChoiceChips value={proposalStatusFilter} options={PROPOSAL_STATUS_OPTIONS} onChange={setProposalStatusFilter} ariaLabel={t('Lọc theo trạng thái đề xuất hệ số')} />
+      )}
 
       {activeTab === 'reviews' ? renderReviewsContent() : renderProposalsContent()}
     </SectionCard>

@@ -8808,7 +8808,11 @@ components:
         occurrence_count: { type: integer, minimum: 1, description: "Số lần sự cố được ghi nhận lại trong khi alert còn mở (thay vì tạo alert trùng)" }
         acknowledged_at: { type: string, format: date-time, nullable: true }
         resolved_at: { type: string, format: date-time, nullable: true, description: "Sự cố hết (THRESHOLD_BREACH tự đóng sau 5 phút không vượt ngưỡng, NODE_OFFLINE tự đóng khi thiết bị kết nối lại), hoặc thiết bị đã được gỡ khỏi hệ thống (FARM-FR-008). Alert đã đóng tự xoá sau 180 ngày." }
-        acknowledged_by: { type: string, nullable: true }
+        acknowledged_by:
+          type: object
+          nullable: true
+          description: "Người xác nhận, kèm tên như `expert_verdict.by`: Farm Technician và Domain Expert chỉ thấy mục thành viên của chính mình ở `GET /farms/{id}`, nên không tra được tên theo id"
+          properties: { _id: { type: string }, full_name: { type: string } }
         acknowledgement_note: { type: string, nullable: true }
         renotified_at: { type: string, format: date-time, nullable: true, description: "ALERT-FR-015 — lúc đã gửi lại cho người nhận vì chưa ai xác nhận (CRITICAL/HIGH sau 15 phút, NODE_OFFLINE sau 1 giờ); chỉ gửi lại 1 lần" }
         routing:

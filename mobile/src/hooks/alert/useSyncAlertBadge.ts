@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSocketConnection } from '@/hooks/telemetry/useSocketConnection'
-import { alertApi } from '@/services/api/alert.api'
+import { fetchAlertBadgeCount } from '@/hooks/alert/useAlertBadgeCount'
 import { useAlertStore } from '@/stores/alertStore'
 import { ALERT_BADGE_KEY } from '@/utils/notification.utils'
 
@@ -18,7 +18,7 @@ export function useSyncAlertBadge(enabled: boolean) {
   const isSocketConnected = useSocketConnection()
   const badgeQuery = useQuery({
     queryKey: ALERT_BADGE_KEY,
-    queryFn: () => alertApi.list({ status: 'ACTIVE', limit: '1' }).then(response => response.data.meta?.total ?? 0),
+    queryFn: fetchAlertBadgeCount,
     enabled,
     refetchInterval: isSocketConnected ? LIVE_REFRESH_MS : FALLBACK_REFRESH_MS,
   })

@@ -1,5 +1,6 @@
-"""One frame through the pipeline: mask, 2 tiles, YOLO, ByteTrack, and drawing; shared by the live loop and track_clip.py."""
-from typing import List, Sequence, Tuple
+"""One frame through the pipeline, shared by the live loop and track_clip.py: mask, then either motion tracking with
+YOLO confirmation (`tracking.mode: motion`) or 2 tiles → YOLO → ByteTrack (`yolo`); and drawing."""
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -8,6 +9,7 @@ import supervision as sv
 from counting import MultiRingCounter
 from frame_prep import apply_mask, tile_rects
 from inference import Detection, InferenceEngine
+from motion import MotionTracker
 
 GREEN = (0, 255, 0)
 YELLOW = (0, 255, 255)
@@ -38,6 +40,20 @@ class FramePipeline:
         self.tiles = tile_rects(cam["tiles"], width, height)
         self.tile_overlap = m["tile_merge_overlap"]
         self.box_pad = t["box_pad"]
+        self.motion: Optional[MotionTracker] = None
+        self.shown: Optional[np.ndarray] = None     # the frame the last tracks belong to (motion lags one frame)
+        mode = t.get("mode", "yolo")
+        if mode not in ("motion", "yolo"):
+            raise ValueError(f"tracking.mode must be motion or yolo, not {mode!r}")
+        if mode == "motion":
+            self.motion = MotionTracker(cfg["motion"])
+            self.confirm_pad = cfg["motion"]["confirm_pad_px"]
+            # confirmed track id → frame last seen; kept until the counters (lost_track_buffer) have finished it
+            self.confirmed: Dict[int, int] = {}
+            self.forget_after = 2 * t["lost_track_buffer"]
+            self.frame_no = 0
+            self._prev: Optional[Tuple[np.ndarray, np.ndarray]] = None
+            return
         # Lives for the whole run so track ids never repeat. sv.ByteTrack is gone in supervision 0.31 (pinned <0.31)
         self.tracker = sv.ByteTrack(
             track_activation_threshold=m["confidence_threshold"],
@@ -46,8 +62,25 @@ class FramePipeline:
             frame_rate=cam["fps"],
         )
 
+    def is_confirmed(self, track_id: int) -> bool:
+        """Count this track? In motion mode only if YOLO saw a swiftlet on it at least once (not insects or noise)."""
+        return self.motion is None or int(track_id) in self.confirmed
+
+    def counted(self, tracks: sv.Detections) -> sv.Detections:
+        """The tracks to draw: the ones that will count. A bright bird crossing the hole leaves 1–3-frame MOG2 fragments
+        at the hole edge that YOLO almost never confirms (24/10/2026: 15 of 278 fragments under 24 px); the counter
+        still gets every track, so a bird born small in the hole keeps its start."""
+        if self.motion is None or not len(tracks):
+            return tracks
+        return tracks[np.array([self.is_confirmed(t) for t in tracks.tracker_id], bool)]
+
     def track(self, frame: np.ndarray) -> Tuple[sv.Detections, float, int]:
-        """Returns (tracks in full-frame pixels at real size, sum of detection confidences, detections)."""
+        """Returns (tracks in full-frame pixels at real size, sum of detection confidences, detections).
+
+        The tracks belong to `self.shown`: the previous frame in motion mode, this frame otherwise."""
+        if self.motion is not None:
+            return self._track_motion(frame)
+        self.shown = frame
         dets, _ = self.engine.infer_tiles(apply_mask(frame, self.mask), self.tiles, self.tile_overlap)
         det = to_sv(dets)
         if len(det):
@@ -56,6 +89,32 @@ class FramePipeline:
         if len(tracks):
             tracks.xyxy = scale_boxes(tracks.xyxy, 1 / self.box_pad)    # real size for counting and drawing
         return tracks, float(sum(d.confidence for d in dets)), len(dets)
+
+    def _track_motion(self, frame: np.ndarray) -> Tuple[sv.Detections, float, int]:
+        masked = apply_mask(frame, self.mask)
+        flying = self.motion(masked)
+        prev, self._prev = self._prev, (frame, masked)
+        self.frame_no += 1
+        self.shown = prev[0] if prev else frame
+        conf, n_dets = 0.0, 0
+        if prev is not None and any(tid not in self.confirmed for tid, _ in flying):
+            # YOLO only while some track is unconfirmed; on the frame the boxes belong to
+            dets, _ = self.engine.infer_tiles(prev[1], self.tiles, self.tile_overlap)
+            conf, n_dets = float(sum(d.confidence for d in dets)), len(dets)
+            p = self.confirm_pad
+            for tid, b in flying:
+                if any(b[0] - p < d.bbox[2] and d.bbox[0] - p < b[2] and b[1] - p < d.bbox[3] and d.bbox[1] - p < b[3]
+                       for d in dets):
+                    self.confirmed[tid] = self.frame_no
+        for tid, _ in flying:
+            if tid in self.confirmed:
+                self.confirmed[tid] = self.frame_no
+        self.confirmed = {k: v for k, v in self.confirmed.items() if self.frame_no - v <= self.forget_after}
+        if not flying:
+            return sv.Detections.empty(), conf, n_dets
+        tracks = sv.Detections(xyxy=np.array([b for _, b in flying], np.float32),
+                               tracker_id=np.array([tid for tid, _ in flying], int))
+        return tracks, conf, n_dets
 
 
 def track_ids(tracks: sv.Detections):

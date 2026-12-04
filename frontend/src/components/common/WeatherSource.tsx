@@ -10,7 +10,7 @@ export default function WeatherSource({ className }: WeatherSourceProps): JSX.El
   return (
     <p className={cn('text-xs text-warmGray', className)}>
       {t('Dữ liệu thời tiết:')}{' '}
-      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline hover:text-charcoal">
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-infoBlue underline underline-offset-2 hover:text-infoBlue/80">
         Open-Meteo.com
       </a>
     </p>

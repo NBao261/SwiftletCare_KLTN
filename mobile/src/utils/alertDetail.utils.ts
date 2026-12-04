@@ -163,13 +163,10 @@ export interface AlertTimelineEntry {
 export function getVerdictActorName(verdict: NonNullable<Alert['expert_verdict']>): string {
   return verdict.by?.full_name ?? (verdict.role === 'FARM_OWNER' ? t('Chủ trại') : t('Chuyên gia'))
 }
-// Lịch sử xử lý của một cảnh báo theo thời gian, cũ trước: hệ thống tạo → nhắc lại → kết luận → chủ trại xác nhận → đóng.
-// Chỉ dựng từ trường cảnh báo backend trả; expert_verdict chỉ giữ lần kết luận mới nhất. resolveMemberName: tên người xác
-// nhận theo id (thành viên farm), không có thì "Chủ trại"
-export function buildAlertTimeline(
-  alert: Alert,
-  resolveMemberName: (userId: string | undefined) => string | null,
-): AlertTimelineEntry[] {
+// Lịch sử xử lý của một cảnh báo theo thời gian, cũ trước: hệ thống tạo → nhắc lại → kết luận → xác nhận → đóng.
+// Chỉ dựng từ trường cảnh báo backend trả; expert_verdict chỉ giữ lần kết luận mới nhất. Tên người xác nhận đi kèm cảnh báo
+// (acknowledged_by), không tra theo thành viên farm: kỹ thuật viên và chuyên gia không đọc được tên thành viên
+export function buildAlertTimeline(alert: Alert): AlertTimelineEntry[] {
   const system = t('Hệ thống')
   const verdict = alert.expert_verdict
   const entries: AlertTimelineEntry[] = [{ key: 'created', at: alert.created_at, actor: system, action: t('Tạo cảnh báo') }]
@@ -194,7 +191,7 @@ export function buildAlertTimeline(
     entries.push({
       key: 'acknowledged',
       at: alert.acknowledged_at,
-      actor: resolveMemberName(alert.acknowledged_by) ?? t('Chủ trại'),
+      actor: alert.acknowledged_by?.full_name ?? t('Chủ trại'),
       action: t('Xác nhận đã biết'),
       ...(alert.acknowledgement_note ? { note: alert.acknowledgement_note } : {}),
     })

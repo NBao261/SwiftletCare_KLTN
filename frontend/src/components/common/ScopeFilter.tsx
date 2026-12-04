@@ -24,11 +24,35 @@ function Separator(): JSX.Element {
   return <CaretRightIcon size={12} weight="bold" aria-hidden className="shrink-0 text-warmGray/60 max-sm:hidden" />;
 }
 
+// Ô khoá: rê chuột vào hiện lý do vì sao không chọn được (khung chữ đen như nhãn thanh menu)
+function LockedReason({ reason, children }: { reason?: string; children: JSX.Element }): JSX.Element {
+  if (!reason) return children;
+  return (
+    <span className="group relative inline-flex max-sm:w-full">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute right-0 top-full z-40 mt-2 w-max max-w-64 rounded-lg bg-charcoal px-2.5 py-1.5 text-small font-semibold text-white opacity-0 shadow-dock transition-opacity duration-200 group-hover:opacity-100"
+      >
+        {reason}
+      </span>
+    </span>
+  );
+}
+
 // Luôn đủ 3 ô (ô chưa chọn được thì khoá), chấm cam ở nơi có sự cố
 export default function ScopeFilter({ scope, lockZone = false, lockHouse = false, depth = 'zone' }: ScopeFilterProps): JSX.Element {
   const { t } = useTranslation(dashboardDict);
   const isHouseLocked = lockHouse || !scope.farmId;
   const isZoneLocked = lockHouse || lockZone || !scope.houseId;
+  // Lý do khoá: trang không chia nhỏ tới bậc đó, hoặc chưa chọn bậc trên
+  let houseLockReason: string | undefined;
+  if (lockHouse) houseLockReason = t('scope.lock.pageFarm');
+  else if (!scope.farmId) houseLockReason = t('scope.lock.needFarm');
+  let zoneLockReason: string | undefined;
+  if (lockHouse) zoneLockReason = t('scope.lock.pageFarm');
+  else if (lockZone) zoneLockReason = t('scope.lock.pageHouse');
+  else if (!scope.houseId) zoneLockReason = t('scope.lock.needHouse');
   const hasHouseIssue = scope.houses.some(house => scope.issueHouseIds.has(house._id));
   const hasZoneIssue = scope.zones.some(zone => scope.issueZoneIds.has(zone._id));
 
@@ -65,7 +89,7 @@ export default function ScopeFilter({ scope, lockZone = false, lockHouse = false
         className="h-9 w-48 justify-between max-sm:col-span-2 max-sm:w-full"
       />
       {depth !== 'farm' && <Separator />}
-      {depth !== 'farm' && <SelectMenu
+      {depth !== 'farm' && <LockedReason reason={houseLockReason}><SelectMenu
         ariaLabel={t('page.houseLabel')}
         value={isHouseLocked ? '' : scope.houseId}
         options={houseOptions}
@@ -74,9 +98,9 @@ export default function ScopeFilter({ scope, lockZone = false, lockHouse = false
         disabled={isHouseLocked}
         highlightFiltered={false}
         className={cn('h-9 w-44 justify-between max-sm:w-full', isHouseLocked && LOCKED_CLASS)}
-      />}
+      /></LockedReason>}
       {depth === 'zone' && <Separator />}
-      {depth === 'zone' && <SelectMenu
+      {depth === 'zone' && <LockedReason reason={zoneLockReason}><SelectMenu
         ariaLabel={t('scope.zoneLabel')}
         value={isZoneLocked ? '' : scope.zone?._id ?? ''}
         options={zoneOptions}
@@ -85,7 +109,7 @@ export default function ScopeFilter({ scope, lockZone = false, lockHouse = false
         disabled={isZoneLocked}
         highlightFiltered={false}
         className={cn('h-9 w-36 justify-between max-sm:w-full', isZoneLocked && LOCKED_CLASS)}
-      />}
+      /></LockedReason>}
     </div>
   );
 }

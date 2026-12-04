@@ -71,7 +71,9 @@ export default function HouseComparisonSection({ farmId }: { farmId: string }): 
   }
 
   return (
+    // Khung giãn tới chân trang như các trang khác
     <FarmFrame
+      className="flex-1"
       title={t('comparison.title')}
       description={t('comparison.subtitle')}
       action={(

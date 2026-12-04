@@ -54,6 +54,24 @@ export function getWorkOrderActions(workOrder: Pick<WorkOrder, 'status' | 'kind'
   return workOrder.kind === 'PREVENTIVE' ? actions.filter(action => action !== 'cancel') : actions
 }
 
+// Câu nhắc bước tiếp theo của kỹ thuật viên trên chi tiết phiếu (OPS-FR-002, BR-39…41); phiếu đã đóng hoặc huỷ thì không nhắc
+export function getTechnicianStepHint(workOrder: Pick<WorkOrder, 'status' | 'kind'>): string | null {
+  switch (workOrder.status) {
+    case 'OPEN':
+      return 'Tới nhà thì bấm Bắt đầu làm.'
+    case 'IN_PROGRESS':
+      return workOrder.kind === 'PREVENTIVE'
+        ? 'Ghi từng mục checklist, đủ mục thì báo đã làm xong.'
+        : 'Làm xong thì báo kèm nguyên nhân và ảnh.'
+    case 'VERIFYING':
+      return 'Đã báo xong. Hệ thống đang chờ dữ liệu phục hồi.'
+    case 'AWAITING_APPROVAL':
+      return 'Đã báo xong. Đang chờ chủ trại duyệt.'
+    default:
+      return null
+  }
+}
+
 // Lọc trạng thái như tab của web: 'open' = chưa đóng, chưa huỷ (mặc định); 'all' = mọi phiếu; hoặc một trạng thái
 export type WorkOrderStatusFilter = 'open' | 'all' | WorkOrderStatus
 

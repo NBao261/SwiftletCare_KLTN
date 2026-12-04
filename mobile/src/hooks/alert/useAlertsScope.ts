@@ -135,6 +135,12 @@ export function useAlertsScope() {
     clearFilters: () => remember({ severity: null, type: null, verdict: null }, ['severity']),
     // Trang kiểm chứng của chuyên gia: "Xoá lọc" bỏ khu vực, loại, mức nhưng giữ tab kết luận đang xem, như web
     clearSubFilters: () => remember({ zoneId: null, severity: null, type: null }, ['zoneId', 'severity']),
+    // Nút ✕ ở hàng lọc của kỹ thuật viên: bỏ cả phạm vi nhà, khu vực lẫn mức, loại, phán quyết; giữ tab trạng thái đang xem
+    clearAll: () =>
+      remember({ farmId: null, houseId: null, zoneId: null, severity: null, type: null, verdict: null }, [
+        ...ALL_PARAMS,
+        'severity',
+      ]),
   }
 }
 

@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PlusIcon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 
 import ScopeFilter from '@/components/common/ScopeFilter';
 import StatusTabs from '@/components/common/StatusTabs';
+import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import HeaderActions from '@/components/layouts/HeaderActions';
+import DeviceDetailDrawer from '@/components/features/farm-owner/devices/DeviceDetailDrawer';
 import DeviceListTable from '@/components/features/farm-owner/devices/DeviceListTable';
-import { listDeviceRows, type DeviceRow } from '@/components/features/farm-owner/devices/deviceInventory';
+import { listDeviceRows } from '@/components/features/farm-owner/devices/deviceInventory';
 import { compareAttention, needsAttention, NO_OPEN_ITEMS } from '@/components/features/farm-owner/devices/deviceWork';
-import { DEVICE_DETAIL_PATH, type DeviceDetailState } from '@/components/features/farm-owner/devices/devices.constants';
 import RemovedDevicesSection from '@/components/features/farm-owner/devices/RemovedDevicesSection';
 import { Button, EmptyState, ErrorNotice, LoadingSkeleton, SectionCard } from '@/components/ui';
 import { devicesDict } from '@/constants/devices.i18n';
@@ -37,7 +38,7 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
   const [chosenTab, setChosenTab] = useState<StatusTab>();
   const apiErrorMessage = useApiErrorMessage();
   const isTechnician = usePermission('FARM_TECHNICIAN');
-  // Phạm vi: 1 nhà đang lọc hoặc mọi nhà của farm; chọn 1 Zone thì chỉ còn thiết bị của Zone đó
+  // Phạm vi: 1 nhà đang lọc hoặc mọi nhà của farm; chọn 1 Zone thì còn bộ điều khiển của Zone đó và camera của nhà
   const scopedHouses = useMemo(() => (houseId ? houses.filter(house => house._id === houseId) : houses), [houses, houseId]);
   const { inventory, isLoading, isError, refetch } = useDeviceInventory(scopedHouses, zones, zone?._id);
 
@@ -75,25 +76,24 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
     return allRows.filter(row => row.device.status === statusTab);
   }, [allRows, attentionRows, statusTab]);
 
-  // Id truyền qua history state, không đưa lên URL
-  const openDetail = useCallback((row: DeviceRow) => {
-    const state: DeviceDetailState = { houseId: row.house._id, deviceId: row.device.id };
-    navigate(DEVICE_DETAIL_PATH, { state });
-  }, [navigate]);
+  // Bấm một dòng mở khung chi tiết bên phải; giữ id rồi tra lại dòng để khung theo số mới nhất, thiết bị gỡ đi thì khung tự đóng
+  const [openDeviceId, setOpenDeviceId] = useState<string>();
+  const openRow = useMemo(() => allRows.find(row => row.device.id === openDeviceId), [allRows, openDeviceId]);
 
   let body = (
     <>
       {openItems.isError && (
         <ErrorNotice onRetry={openItems.refetch}>{apiErrorMessage(openItems.error, t('open.loadFailed'))}</ErrorNotice>
       )}
-      <StatusTabs
-        variant="underline"
-        ariaLabel={t('list.filterStatus')}
-        value={statusTab}
-        onChange={setChosenTab}
-        tabs={STATUS_TABS.map(id => ({ id, label: t(`tab.${id}`), badge: id === 'attention' ? counts.attention : undefined }))}
-      />
-      <DeviceListTable rows={visibleRows} hasAnyDevice={allRows.length > 0} onOpen={openDetail} />
+      {/* Danh sách trống: khung viền đứt như trang Cảnh báo; đang ở tab khác "Tất cả" thì có nút xem tất cả */}
+      {visibleRows.length === 0 ? (
+        <FilteredEmptyState
+          title={t(allRows.length > 0 ? 'list.emptyTab' : 'list.noDevice')}
+          onShowAll={statusTab !== 'all' && allRows.length > 0 ? () => setChosenTab('all') : undefined}
+        />
+      ) : (
+        <DeviceListTable rows={visibleRows} hasAnyDevice={allRows.length > 0} onOpen={row => setOpenDeviceId(row.device.id)} />
+      )}
     </>
   );
   // Kỹ thuật viên chưa có tab mặc định thì chờ, kẻo thấy "Tất cả" rồi bị chuyển sang "Cần xử lý"
@@ -109,13 +109,23 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5">
       {/* Khung lọc trên header, dưới xl xuống hàng riêng */}
       <HeaderActions>
         <ScopeFilter scope={scope} />
       </HeaderActions>
 
+      {/* Tab trạng thái trên khung, như trang Cảnh báo; số cần xử lý ghi ngay trên tab */}
+      <StatusTabs
+        ariaLabel={t('list.filterStatus')}
+        value={statusTab}
+        onChange={setChosenTab}
+        tabs={STATUS_TABS.map(id => ({ id, label: t(`tab.${id}`), badge: id === 'attention' ? counts.attention : undefined }))}
+      />
+
+      {/* Khung trắng giãn tới cuối trang dù danh sách ngắn, như trang Cảnh báo */}
       <SectionCard
+        className="flex-1"
         description={t('list.short')}
         help={t('list.help')}
         action={canSetUp && (
@@ -129,6 +139,8 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
       </SectionCard>
       {/* thiết bị gỡ nhầm khôi phục được trong 24 giờ */}
       <RemovedDevicesSection />
+      {/* key theo thiết bị: thiết bị biến mất hay đổi sang thiết bị khác thì khung dựng lại, popup con đang mở không sót sang */}
+      <DeviceDetailDrawer key={openRow?.device.id ?? 'closed'} row={openRow} onClose={() => setOpenDeviceId(undefined)} />
     </div>
   );
 }

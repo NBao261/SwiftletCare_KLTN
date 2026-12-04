@@ -15,10 +15,12 @@ interface SortChipsProps<K extends string> {
   // Bấm chip đang chọn thì đảo chiều
   onChange: (key: K) => void
   label?: string
+  // true khi trang đang xếp khác mặc định: chip đang chọn viền xanh như ô lọc đang chọn
+  changed?: boolean
 }
 
 // Nhóm nút sắp xếp; trạng thái do trang giữ
-export default function SortChips<K extends string>({ fields, sortBy, sortDir, onChange, label = 'Sắp xếp:' }: SortChipsProps<K>) {
+export default function SortChips<K extends string>({ fields, sortBy, sortDir, onChange, label = 'Sắp xếp:', changed = false }: SortChipsProps<K>) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="label-caption">{tr(label)}</span>
@@ -33,7 +35,7 @@ export default function SortChips<K extends string>({ fields, sortBy, sortDir, o
             onClick={() => onChange(f.key)}
             className={cn(
               'inline-flex h-9 items-center gap-1 rounded-full px-3.5 text-small font-semibold max-sm:h-11',
-              active ? 'bg-white text-charcoal shadow-card ring-1 ring-warmGray/25' : 'bg-warmGray/10 text-warmGray hover:bg-warmGray/20 hover:text-charcoal',
+              active ? cn('bg-white text-charcoal shadow-card ring-1', changed ? 'ring-accent-600' : 'ring-warmGray/25') : 'bg-warmGray/10 text-warmGray hover:bg-warmGray/20 hover:text-charcoal',
             )}
           >
             {tr(f.label)}

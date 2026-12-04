@@ -11,6 +11,7 @@ import { OptionSheet } from '@/components/farm/OptionSheet'
 import { HomeSection } from '@/components/home/HomeSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ExpertQueueSections } from '@/components/review/ExpertQueueSections'
+import { TechnicianPendingRatings } from '@/components/health/TechnicianPendingRatings'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -55,7 +56,13 @@ interface PendingTasksParams {
  * chờ quyết định ở farm chưa có chuyên gia (BR-22), xếp như tab Cảnh báo — chạm để mở chi tiết và phán quyết.
  * Chuyên gia (không chấm ngày) thấy việc chờ chuyên gia của một farm hoặc mọi farm, đổi ở tiêu đề khi thuộc từ 2 farm. Mở từ ô số
  * "Cần duyệt" / "Cần chốt số liệu" ở Trang chủ (user, 02/12/2026) thì chỉ nhóm của ô đó, mở với mọi farm như Trang chủ */
-export default function PendingTasksScreen() {
+// Đánh giá ngày: kỹ thuật viên có màn riêng (chỉ ngày chờ chấm, nút bắt đầu chấm); chủ trại và chuyên gia dùng màn bên dưới
+export default function PendingTasksRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianPendingRatings /> : <PendingTasksScreen />
+}
+
+function PendingTasksScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

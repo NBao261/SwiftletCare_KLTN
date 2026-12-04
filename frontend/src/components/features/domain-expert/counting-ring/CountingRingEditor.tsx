@@ -296,7 +296,8 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
             ? 'Camera đếm chim chỉ đếm bằng các vòng còn lại. Số đếm trước và sau khi đổi vòng không so được với nhau.'
             : 'Camera đếm chim sẽ dùng lại vòng mặc định trong cấu hình. Số đếm trước và sau khi đổi vòng không so được với nhau.'
         }
-        confirmLabel={confirming?.kind === 'default' ? 'Dùng lại vòng mặc định' : 'Xoá vòng'}
+        // Tiêu đề đã nói rõ "vòng mặc định": nút ghi ngắn để hai nút bằng nhau mà không xuống dòng
+        confirmLabel={confirming?.kind === 'default' ? 'Dùng lại' : 'Xoá vòng'}
         danger
         loading={mutation.isPending}
         onConfirm={handleConfirm}

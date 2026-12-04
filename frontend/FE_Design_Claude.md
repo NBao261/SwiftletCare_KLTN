@@ -93,7 +93,7 @@
 | 5 | **Vùng bấm điện thoại ≥ 44px:** `Button sm`, `SelectMenu`, `FilterChip`, `SortChips`, `SearchInput` cao 44px dưới `sm`, desktop giữ 36px. |
 | 6 | **Phạm vi tự chọn:** `scopeLevelOf(path)` trong `constants/roles.ts`; trang cần một trang trại / nhà / Zone thì `useScopeFilter` tự chọn bậc có dữ liệu và `ScopeFilter` bỏ mục "Tất cả" ở bậc đó. Thanh phạm vi dưới 1280px xuống hàng riêng dưới header. |
 | 7 | **Không ảnh trang trí:** bỏ `pageHeroStore`, `usePageHero` và ảnh nền Tổng quan (4.2). |
-| 8 | **Mô tả card một dòng** `text-body text-graphite`; giải thích dài vào nút (i) (`ui/InfoTip`, prop `help` của `SectionCard`, `FarmFrame`). |
+| 8 | **Mô tả card một dòng** `text-base` (16px, không in đậm) `text-graphite`, từ 03/12/2026; giải thích dài vào nút (i) (`ui/InfoTip`, prop `help` của `SectionCard`, `FarmFrame`). |
 | 9 | **Bảng thành thẻ ở điện thoại:** `DataTable` / `FixedRowsTable` nhận `mobileCard`. |
 | 10 | **Một ô KPI cho 4 role:** `components/common/KpiTile` thay `ui/StatTile` và `features/farm-owner/farms/KpiTile`. |
 | 11 | **Trang Cài đặt theo role** (bảng ở 4.1): một cột; kênh cảnh báo theo mức (Thông báo đẩy · Telegram) cho Chủ nhà yến và Kỹ thuật viên, giờ im lặng 24 giờ chỉ Chủ nhà yến, chuyên gia chỉ có dòng "thông báo trong ứng dụng"; mỗi khối một nút lưu, thành nút chính khi có thay đổi. |
@@ -272,11 +272,11 @@ SwiftletCare Ops Console là phần mềm vận hành kỹ thuật (giám sát c
 | Khung trang | Cột nội dung `max-w-[1400px] mx-auto px-6 lg:px-8`; các khối trong trang xếp `flex flex-col gap-5` (Dashboard, chi tiết) hoặc `gap-6` (danh sách) | `layouts/AppShell.tsx` |
 | Bo góc (token thật) | `rounded-xl` 16px · `rounded-2xl` 20px · `rounded-3xl` 28px · `rounded-full` | `tailwind.config.ts` |
 | Card | `Card size="md"` = `rounded-2xl p-5`; `Card size="lg"` = `rounded-3xl p-6`; nền trắng + `shadow-card` | `ui/Card.tsx` |
-| Khung section | Card lớn, tiêu đề `text-h2 text-charcoal` + mô tả 1 dòng `text-body text-graphite` (giải thích dài vào prop `help`, nút (i)), nút bên phải header, không icon vuông | `features/farm-owner/farms/FarmFrame.tsx` |
+| Khung section | Card lớn, tiêu đề `text-h2 text-charcoal` + mô tả 1 dòng `text-body text-graphite` (`SectionCard` từ 03/12/2026 dùng `text-base` 16px) (giải thích dài vào prop `help`, nút (i)), nút bên phải header, không icon vuông | `features/farm-owner/farms/FarmFrame.tsx` |
 | Ô chỉ số (KPI) | `rounded-2xl border border-warmGray/15 bg-white p-4 shadow-card`, nhãn `.label-caption` 13px, icon tròn 28px, số `text-2xl font-extrabold`, dòng phụ 13px; hàng KPI `grid grid-cols-2 lg:grid-cols-4`, 4 ô một hàng, không khung bao | `common/KpiTile.tsx` (mọi role) |
 | Bảng | **Chỉ dùng `DataTable`** (hoặc `FixedRowsTable` — bảng danh sách 10 dòng mỗi trang; có từ 2 trang trở lên thì trang cuối đệm dòng trống để khung không nhảy khi lật trang, 1 trang thì bảng cao vừa dữ liệu, bảng rỗng cao 4 dòng; `DataTable minRows` theo cùng quy tắc; không có cột STT; dữ liệu phân trang ở server thì truyền `serverPagination={{ page, total, onChange }}`; **ngoại lệ:** bảng đợt thu ở trang Thu hoạch nằm trong cột 8/12 cạnh khung phân bổ loại tổ nên dùng `DataTable visibleRows={4} fillHeight`: màn xl hai khung khoá cứng cao `556px`, bảng lấp phần còn lại của khung (màn hẹp cao cố định 4 dòng), dòng còn lại cuộn dọc với tiêu đề cột đứng yên, không phân trang, không đệm dòng trống, `minTableWidth` 640, ô đệm ngang `px-3`): khung `rounded-2xl border-warmGray/15 shadow-card`, header `bg-warmGray/5`, `table-fixed` chia cột theo %, hover dòng `bg-warmGray/5` (chỉ nổi nền, chữ không đổi màu), ô 2 tầng (dòng chính đậm + dòng phụ xám). **Thao tác qua menu ⋯ ở cột cuối (`ActionsMenu`: Xem chi tiết, …) — bấm vào dòng không chuyển trang** | `ui/DataTable.tsx`; mẫu cột: `features/farm-owner/harvest/HarvestTable.tsx` |
 | Phân trang | `Pagination variant="full"` đặt dưới bảng, nút tròn `h-9` | `ui/Pagination.tsx` |
-| Lọc + tìm | Bảng danh sách: `SelectMenu` cho từng điều kiện (Trạng thái kèm số đếm, Mức độ, Trang trại…) + `ClearFiltersButton tone="danger" count` bên trái — cùng cao `h-9`, ô lọc rộng theo chữ `min-w-[80px] max-w-[220px]` (dài hơn thì cắt "…"), `px-3.5 text-xs font-medium`, cách nhau `gap-2`; `SearchInput` `lg:w-72` bên phải. `FilterChip` chỉ dùng khi ít lựa chọn và cần thấy hết cùng lúc (VD chọn khoảng thời gian, thời hạn điều khiển tay) | `ui/SelectMenu.tsx`, `ui/ClearFiltersButton.tsx`, `ui/SearchInput.tsx` |
+| Lọc + tìm | Bảng danh sách: `SelectMenu` cho từng điều kiện (Trạng thái kèm số đếm, Mức độ, Trang trại…) + `ClearFiltersButton count` ở cuối hàng — cùng cao `h-9`, ô lọc rộng theo chữ `min-w-[80px] max-w-[220px]` (dài hơn thì cắt "…"), `px-3.5 text-xs font-medium`, cách nhau `gap-2`; `SearchInput` `lg:w-72` bên phải. `FilterChip` chỉ dùng khi ít lựa chọn và cần thấy hết cùng lúc (VD chọn khoảng thời gian, thời hạn điều khiển tay) | `ui/SelectMenu.tsx`, `ui/ClearFiltersButton.tsx`, `ui/SearchInput.tsx` |
 | Nút | `Button` bo tròn hoàn toàn: `sm` `h-9 px-4` (dưới `sm` cao `h-11` = 44px), `md` `h-12 px-5`; nút phụ trong card dùng `CAPSULE_ACTION_CLASS`; nút "Chi tiết" dùng `DETAIL_BUTTON_CLASS` | `ui/Button.tsx`, `farmStructure.constants.ts`, `harvest.constants.ts` |
 | Badge | Cỡ `px-2.5 py-0.5 text-small`; mức độ theo 2.4; trạng thái theo bảng 2.6.1 | `common/SeverityBadge` |
 | Khung cảnh báo | Nền cam rất nhạt `bg-orange-50` + viền dày `border-2 border-orange-300`, **không** vạch màu ở cạnh; dòng bên trong nền trắng `bg-white border-orange-100`. Không dùng nền `orange-100` trở lên cho khung — trùng màu badge mức độ Cao làm badge chìm | `features/farm-owner/dashboard/ScadaNodeCard.tsx`, `features/farm-owner/farms/StructureEditModal.tsx` |
@@ -698,9 +698,9 @@ Dropdown mở trong Modal vẫn nổi đúng vì render qua portal ra `document.
 
 Radius `--radius-md`, height 40px. Trong code: `Button sm` cao 36px, dưới `sm` 44px; `md` 48px.
 
-**Một nút tô đậm cho việc chính mỗi màn.** Chip lọc (`FilterChip`), chip sắp xếp (`SortChips`), tab và nút chọn đoạn đang chọn dùng pill trắng `bg-white text-charcoal shadow-card` (trên nền `bg-warmGray/10` hoặc kèm `ring-1 ring-warmGray/25`), không tô charcoal. Nút lưu của một khối là nút phụ, thành nút chính khi khối có thay đổi chưa lưu. Nút bị khoá nói lý do (`title` + dòng phụ). Vùng bấm dưới `sm` cao ≥ 44px (`Button sm`, `SelectMenu`, `FilterChip`, `SortChips`, `SearchInput` đã có sẵn).
+**Một nút tô đậm cho việc chính mỗi màn.** Chip lọc (`FilterChip`), chip sắp xếp (`SortChips`), tab và nút chọn đoạn đang chọn dùng pill trắng `bg-white text-charcoal shadow-card` (trên nền `bg-warmGray/10` hoặc kèm `ring-1 ring-warmGray/25`), không tô charcoal. Ngoại lệ: `ChoiceChips` (hàng chip chọn một trạng thái ở Duyệt & đề xuất, Hồ sơ cấu hình, Phiếu công việc) tô charcoal chip đang chọn, theo yêu cầu ngày 03/12/2026. Nút lưu của một khối là nút phụ, thành nút chính khi khối có thay đổi chưa lưu. Nút bị khoá nói lý do (`title` + dòng phụ). Vùng bấm dưới `sm` cao ≥ 44px (`Button sm`, `SelectMenu`, `FilterChip`, `SortChips`, `SearchInput` đã có sẵn).
 
-Danger chỉ dành cho hành động phá huỷ/khẩn cấp. Nút đặt lại bộ lọc dùng `ClearFiltersButton`: mẫu Farm Owner là `tone="danger"` (nền `red-500/10` → rê chuột `red-500/15`, viền `red-500/20`, chữ + icon `red-600` `font-medium`) kèm `count` = số điều kiện đang lọc → "✕ Hủy lọc 2"; chỉ hiện khi có ít nhất 1 điều kiện. Màn Admin còn kiểu cũ (Secondary trơn) tới khi chuyển.
+Danger chỉ dành cho hành động phá huỷ/khẩn cấp. Nút đặt lại bộ lọc dùng `ClearFiltersButton`, một kiểu cho mọi vai trò từ 03/12/2026 (không còn prop `tone`): nền `red-500/10` → rê chuột `red-500/15`, viền `red-500/20`, chữ + icon `red-600` `font-medium`, kèm `count` = số điều kiện đang lọc → "✕ Huỷ lọc 2", cao bằng ô lọc, đặt cuối hàng lọc; chỉ hiện khi có ít nhất 1 điều kiện. Mỗi trang chỉ một nút này (khung trống không lặp lại nút huỷ lọc).
 
 ### 5.2. Popup xác nhận (CRUD & Đăng xuất) — nền mờ, không nền đen
 
@@ -944,7 +944,7 @@ component                   ← không biết dữ liệu là thật hay giả, 
 | Cấu trúc Farm — người phụ trách nhà, thiết bị, số đo, cảnh báo, thu hoạch | FARM-FR-*, AUTH-FR-013 | 🟢 API thật (người phụ trách = thợ chính của nhà). Lịch thu dự kiến, khuyến nghị AI, kỹ thuật viên lắp và firmware mới nhất đã gỡ ngày 18/11/2026 cùng `farmMock.api.ts`: Report 3 không có (dự báo sản lượng ngoài phạm vi §8; khuyến nghị thật ở `/recommendations`, EXPERT-FR-017) | Không |
 | Dashboard Farm Owner — 4 ô KPI, thẻ từng nhà (số đo theo Zone, chế độ AUTO/MANUAL, trạng thái hôm nay), việc cần làm; chọn 1 nhà thì 6 chỉ số và rơ-le | ENV-FR-004/005, ANALYTICS-FR-015 | ✅ API thật (`/farms/{id}/overview`, `/analytics/env/compare`, telemetry + socket, `/devices/sensor-nodes`, `/alerts`, `/work-orders`) | Không |
 | Dashboard Farm Owner — đếm chim (7/14/30/90 ngày), tỉ lệ chim về theo Zone | VISION-FR-008/009/010, ANALYTICS-FR-002 | 🟡 API thật nhưng chưa có dữ liệu (AI Vision chưa triển khai) → khung trống, không số giả | Không (không có số liệu giả) |
-| Chi tiết thiết bị `/devices/detail` — thiết bị con của bộ kit | FARM-FR-005/006 (phần mở rộng UI) | 🟢 Không có tên riêng cho từng thiết bị con (không có endpoint): mỗi dòng ghi mã bộ kit; trạng thái/thông số là API thật (`/devices/sensor-nodes/:id`, telemetry, `/alerts`) — dữ liệu giả `deviceComponents.data.ts` đã gỡ 18/11/2026 | Không |
+| Khung chi tiết thiết bị (`DeviceDetailDrawer`, mở từ dòng `/devices`) — thiết bị con của bộ kit | FARM-FR-005/006 (phần mở rộng UI) | 🟢 Không có tên riêng cho từng thiết bị con (không có endpoint): mỗi dòng ghi mã bộ kit; trạng thái/thông số là API thật (`/devices/sensor-nodes/:id`, telemetry, `/alerts`) — dữ liệu giả `deviceComponents.data.ts` đã gỡ 18/11/2026 | Không |
 
 *Giới hạn:* bảng này cập nhật theo backend ngày 23/10/2026 (v2.9.0). Nguồn sự thật là backend thật cùng danh sách chỗ lệch trong `docs/reports/project-tracking.md` §6 — lệch nhau thì tin hai nguồn đó và sửa bảng này.
 
@@ -1220,7 +1220,7 @@ frontend/src/
 │   ├── farm-owner/            FarmOwnerDashboardPage · FarmOwnerAnalyticsPage · FarmOwnerFarmsPage
 │   │                          FarmOwnerFarmHousesPage · FarmOwnerFarmZonesPage
 │   │                          FarmOwnerFarmZoneDetailPage · FarmOwnerHarvestPage · FarmOwnerLiveStreamPage
-│   │                          FarmOwnerVisionPage · FarmOwnerDevicesPage · FarmOwnerDeviceDetailPage
+│   │                          FarmOwnerVisionPage · FarmOwnerDevicesPage
 │   │                          FarmOwnerAlertsPage — /alerts của Farm Owner, Farm Technician và Admin
 │   │                          FarmOwnerDeviceSetupPage — SF-01, /devices/onboarding
 │   ├── domain-expert/         (đích) DomainExpert<ChứcNăng>Page — kiểm chứng cảnh báo, báo cáo
@@ -1331,7 +1331,7 @@ Trường hợp đặc biệt: hạ tầng không gắn nghiệp vụ nào (`use
 
    | Nhóm | Gồm | Dùng cho |
    |---|---|---|
-   | `FARM_SIDE_ROLES` | Farm Owner · Domain Expert | So sánh nhà (`/analytics?tab=houses`, `/overview` chuyển sang đó), chi tiết thiết bị theo nhà (`/devices/detail`) |
+   | `FARM_SIDE_ROLES` | Farm Owner · Domain Expert | So sánh nhà (`/analytics?tab=houses`, `/overview` chuyển sang đó) |
    | `FARM_WORK_ROLES` | Farm Owner · Domain Expert · Farm Technician | Màn của nhà yến cho cả ba vai trò trại: tổng quan, phân tích, đếm chim, sức khoẻ và đánh giá ngày, phiếu công việc, bảo trì, khuyến nghị, vòng đếm, tham số chỉ đọc. Kỹ thuật viên chỉ thấy nhà được giao; nút backend trả 403 thì ẩn bằng `usePermission` |
    | `RELAY_CONTROL_ROLES` | Farm Owner · Farm Technician | Điều khiển tay relay (`/relay-control`) |
    | `HARVEST_ROLES` | Farm Owner · Domain Expert · Farm Technician | Thu hoạch: Farm Owner ghi và xác nhận, kỹ thuật viên ghi lần chờ xác nhận, chuyên gia chỉ xem |
@@ -1584,7 +1584,7 @@ Quy tắc định dạng ở đầu tài liệu phải do máy bắt, không tr�
 
 **a) Không hiện id, mã, enum thô** — **[Bắt buộc]** cho mọi role:
 - Không hiện `_id` MongoDB, mã rút gọn từ id (`#6A8494`), khoá enum (`UNEXPECTED_RESTART`, `HIGH`, `ACKNOWLEDGED`) trên giao diện, `title`, `aria-label` hay HTML. Luôn đổi sang nhãn qua từ điển (`type.<ENUM>`, `status.<ENUM>`) hoặc bảng nhãn chung (2.4).
-- Không đưa id lên URL khi không cần chia sẻ link: trang chi tiết nhận id qua **history state** (`navigate(path, { state })`) — mẫu `DEVICE_DETAIL_PATH` của trang thiết bị Farm Owner; không có state (mở tab mới) thì quay về danh sách. Mã thiết bị in trên nhãn (`node_001`) là tên người dùng đọc được, được hiện.
+- Không đưa id lên URL khi không cần chia sẻ link: trang chi tiết nhận id qua **history state** (`navigate(path, { state })`) — mẫu `HEALTH_REPORT_PATH` của báo cáo sức khoẻ (`common/HealthReportSection`); không có state (mở tab mới) thì quay về danh sách. Mã thiết bị in trên nhãn (`node_001`) là tên người dùng đọc được, được hiện.
 - Chuỗi backend/firmware tự ghép (có mã enum, tiếng Anh, `undefined`) không hiện nguyên văn — dựng lại câu từ loại + dữ liệu đã dịch (mẫu khung báo lỗi thiết bị Farm Owner).
 - **[Bắt buộc] Chữ phụ (dòng xám, gợi ý, mô tả) phải đúng với dữ liệu thật** — không viết câu chung chung có thể sai: cảnh báo hệ thống tự sinh không ghi "Đã gửi"; chưa có ai xác nhận thì không ghi "đã tiếp nhận"; mô tả ở đầu trang chỉ hiện khi đúng người tạo đã nhập; mỗi ghi chú ghi rõ người viết (Hệ thống · Bạn · Kỹ thuật viên · Thành viên khác — suy từ id người viết).
 - Ghi chú: tab Network của trình duyệt vẫn thấy id — đó không phải lỗ hổng; quyền thật do backend chặn (13.8).
@@ -1677,7 +1677,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | Nhóm | Component |
 |---|---|
 | Nền tảng | `Button` · `Card` · `Badge` · `Input` · `Select` · `Textarea` · `Toggle` · `Avatar` · `DatePicker` (ô ngày dd/mm/yyyy + lịch tháng, thay `<input type="date">`) · `icons.tsx` |
-| Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại) · `FixedRowsTable` (cố định số dòng) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") |
+| Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại) · `FixedRowsTable` (cố định số dòng) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") · `ChoiceChips` (hàng chip chọn một trạng thái; **ngoại lệ của mục 13 "một nút tô đậm"**: chip đang chọn nền charcoal, theo yêu cầu ngày 03/12/2026 cho trang Duyệt & đề xuất và Hồ sơ cấu hình) |
 | Khung, ô số liệu | `SectionCard` (prop `help` mở `InfoTip`) · `InfoTip` (nút (i) giải thích dài) · `RadialGauge` · `Stepper` (thanh tiến độ) · `StableHeight` (giữ chiều cao khung) |
 | Lớp nổi | `Modal` · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` |
 | Trạng thái màn | `EmptyState` (lỗi tải / chưa có farm-nhà-Zone) · `LoadingSkeleton` · `ChartEmptyFrame` (khung biểu đồ khi chưa có dữ liệu, mục 8) · `ComingSoon` (tính năng chưa có API) · `FieldError` (câu lỗi dưới ô) · `ErrorNotice` (lỗi cả khối) · `LoadError` (tải lỗi + Thử lại) · `ErrorBoundary` (lỗi khi render, 13.5) |
@@ -1688,6 +1688,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 |---|---|---|
 | `SeverityBadge` | Badge mức cảnh báo (mỗi mức backend một cấp, xám khi `isMuted`) | 2.4 |
 | `TableEmptyState` | Trạng thái rỗng chuẩn của bảng (truyền vào `FixedRowsTable emptyContent`) | 1.1 |
+| `FilteredEmptyState` | Danh sách trống ngoài bảng: `TableEmptyState` trong khung viền đứt, kèm nút "Xem tất cả →" bỏ lọc khi truyền `onShowAll` (trang Duyệt & đề xuất, Hồ sơ cấu hình) | 1.1 |
 | `StatusDot` | Chấm + chữ trạng thái thiết bị | 2.5 |
 | `ScopeFilter` | Khung lọc Trang trại → Nhà → Zone chung các trang Farm Owner (mặc định tất cả trang trại; ô Nhà khoá khi chưa chọn farm, ô Zone chỉ hiện khi đã chọn nhà), lưu khi chuyển trang (`hooks/shared/useScopeFilter`). Trang có bậc trong `scopeLevelOf` thì tự chọn bậc đó và bỏ mục "Tất cả" | — |
 | `KpiTile` | Ô chỉ số của hàng KPI mọi role (`tone`, `iconClass`, `badge`, `valueBadge`) | 1.1 |

@@ -74,7 +74,7 @@ export default function TuningStepperInput({
           invalid={Boolean(error)}
           errorId={errorId}
           className={cn(
-            'min-w-[80px] px-2 py-1 rounded-lg border text-sm font-semibold text-[#27231F] transition-colors duration-300',
+            'w-28 px-2 py-1 rounded-lg border text-sm font-semibold text-[#27231F] transition-colors duration-300',
             error ? 'border-alertRed bg-alertRed/5' : highlighted ? 'border-[#B5D32C] bg-[#ECFFA9]' : 'border-neutral-200 bg-neutral-50',
           )}
         />

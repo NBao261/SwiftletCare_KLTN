@@ -248,10 +248,29 @@ describe('Farm Technician chỉ trên nhà được giao (AUTH-FR-004, 013)', ()
     // thợ xác nhận cảnh báo của nhà được giao, nhà khác → 403
     await tech$.put(`/alerts/${elsewhere._id}/acknowledge`, { note: 'x' }).expect(403)
     const acked = await tech$.put(`/alerts/${offline._id}/acknowledge`, { note: 'x', cause: 'SENSOR' }).expect(200)
-    expect(acked.body.data).toMatchObject({ status: 'ACKNOWLEDGED', acknowledged_by: String(tech.user._id), site_cause: { cause: 'SENSOR' } })
+    expect(acked.body.data).toMatchObject({
+      status: 'ACKNOWLEDGED', acknowledged_by: { _id: String(tech.user._id), full_name: 'FARM_TECHNICIAN' }, site_cause: { cause: 'SENSOR' },
+    })
     // Thợ nhận cảnh báo qua alertRouting
     const { findRecipients } = await import('@/services/notification.service')
     expect((await findRecipients(String(farm._id))).map(u => String(u._id))).not.toContain(String(tech.user._id))
+  })
+})
+
+describe('tên người xác nhận cảnh báo', () => {
+  // GET /farms/{id} chỉ trả thợ mục thành viên của chính nó, không có tên: tên người xác nhận phải đi kèm cảnh báo
+  it('Farm Technician thấy tên Farm Owner đã xác nhận ở chi tiết và danh sách cảnh báo', async () => {
+    const { owner, farm, zone, house, tech, owner$, tech$ } = await seedFarmWithTechnician()
+    await owner$.put(assignPath(house._id, tech.user._id)).expect(200)
+    const alert = await Alert.create({
+      severity: 'HIGH', title: 't', message: 'm', status: 'ACTIVE', farm_id: farm._id, zone_id: zone._id, type: 'NODE_OFFLINE',
+    })
+    await owner$.put(`/alerts/${alert._id}/acknowledge`, { note: 'Đã gọi thợ' }).expect(200)
+
+    const ownerRef = { _id: String(owner._id), full_name: owner.full_name }
+    expect((await tech$.get(`/alerts/${alert._id}`).expect(200)).body.data.acknowledged_by).toEqual(ownerRef)
+    const rows = (await tech$.get(`/alerts?houseId=${house._id}`).expect(200)).body.data as Array<{ _id: string; acknowledged_by?: unknown }>
+    expect(rows.find(row => row._id === String(alert._id))?.acknowledged_by).toEqual(ownerRef)
   })
 })
 

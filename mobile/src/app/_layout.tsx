@@ -90,6 +90,8 @@ export default function RootLayout() {
               <Stack.Screen name="harvests/index" />
               {/* Khuyến nghị của nhà (MF-08, G-24): chủ trại chấp nhận hoặc từ chối, ngoài các tab */}
               <Stack.Screen name="recommendations/index" />
+              {/* Lịch sử điều khiển tay của một tầng, trang "Xem tất cả" của màn nhà kỹ thuật viên */}
+              <Stack.Screen name="override-history/[zoneId]" />
               <Stack.Screen name="recommendation-rules/index" />
               <Stack.Screen name="profiles/index" />
               <Stack.Screen name="reports/index" />

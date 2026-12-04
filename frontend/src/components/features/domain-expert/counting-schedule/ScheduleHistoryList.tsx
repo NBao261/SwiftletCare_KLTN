@@ -88,7 +88,8 @@ export default function ScheduleHistoryList({ history }: { history: HistoryEntry
     {
       key: 'state',
       header: t('history.col.state'),
-      className: 'w-36 whitespace-nowrap',
+      // Đủ rộng cho nhãn dài nhất "Không được dùng", không bị cắt "…"
+      className: 'w-44 whitespace-nowrap',
       render: ({ state }) => (
         <Badge tone={STATE_TONE[state]} title={state === 'SUPERSEDED' ? t('history.supersededHint') : undefined}>
           {t(`history.state.${state}`)}

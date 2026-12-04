@@ -129,7 +129,6 @@ export default function FarmOwnerRecommendationsPage(): JSX.Element {
 
       <SectionCard className="flex-1" description={t('page.short')} help={t('page.subtitle')}>
         <StatusTabs
-          variant="underline"
           ariaLabel={t('page.statusLabel')}
           value={statusFilter}
           onChange={setStatusFilter}

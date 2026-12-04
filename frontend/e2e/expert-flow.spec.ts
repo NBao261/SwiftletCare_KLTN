@@ -97,9 +97,11 @@ test('B3 — sửa ngưỡng khí CO2 của Zone rồi khôi phục, quyền s�
   const crashes = await openAsExpert(page, '/domain-expert/tuning', { farmId, houseId: houseA, zoneId: zoneA });
   await expect(page.getByRole('heading', { name: 'Ngưỡng môi trường' })).toBeVisible();
 
-  // Mỗi khối có nút Lưu riêng: lấy nút của khối chứa tiêu đề Ngưỡng môi trường, khoá khi chưa có thay đổi
-  const saveBar = page.getByRole('heading', { name: 'Ngưỡng môi trường' }).locator('xpath=ancestor::*[.//button[normalize-space()="Lưu"]][1]').getByRole('button', { name: 'Lưu', exact: true });
-  await expect(saveBar).toBeDisabled();
+  // Mỗi khối có nút Lưu riêng: lấy nút của khối chứa tiêu đề Ngưỡng môi trường; chưa có thay đổi thì nút ẩn
+  const thresholdsCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Ngưỡng môi trường' }) }).last();
+  const saveBar = thresholdsCard.getByRole('button', { name: 'Lưu', exact: true });
+  await expect(thresholdsCard).toBeVisible();
+  await expect(saveBar).toBeHidden();
 
   // Mốc chờ là phản hồi của máy chủ: nút "Lưu" đang quay thì mất tên, còn lời nhắn "Đã lưu" cũ vẫn trên màn hình
   const savingThresholds = () => page.waitForResponse(
@@ -121,7 +123,7 @@ test('B3 — sửa ngưỡng khí CO2 của Zone rồi khôi phục, quyền s�
   await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toBeEnabled();
 
   // Trả ngưỡng về giá trị của seed để lần chạy sau không bị trôi
-  await expect(saveBar).toBeDisabled();
+  await expect(saveBar).toBeHidden();
   await page.getByRole('button', { name: 'Giảm Ngưỡng cảnh báo khí CO2' }).click();
   const secondSave = savingThresholds();
   await saveBar.click();

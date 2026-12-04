@@ -104,7 +104,7 @@ export default function AdminDevicesPage() {
           </div>
           <SelectMenu ariaLabel="Lọc theo loại thiết bị" value={type} options={TYPE_OPTIONS} onChange={withReset(setType)} />
           <SelectMenu ariaLabel="Lọc theo trang trại" value={farm} options={farmOptions} onChange={withReset(setFarm)} className="max-w-[16rem]" />
-          {hasActiveFilters && <ClearFiltersButton onClick={clearFilters} />}
+          {hasActiveFilters && <ClearFiltersButton count={[search, type, farm].filter(Boolean).length} onClick={clearFilters} />}
         </div>
 
         <DataTable

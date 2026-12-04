@@ -23,15 +23,36 @@ export function WeatherCredit({ observedAt, className }: { observedAt?: string; 
   return (
     <span className={cn('text-small text-warmGray', className)}>
       {observedAt && <>{t('Cập nhật {{time}}', { time: formatHourMinute(observedAt) })} · </>}
-      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="underline hover:text-charcoal">Open-Meteo.com</a>
+      <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" className="text-infoBlue underline underline-offset-2 hover:text-infoBlue/80">Open-Meteo.com</a>
     </span>
   )
 }
 
+// Màu icon: mặt trời vàng, mây xanh; trăng giữ màu chữ
+const WEATHER_ICON_COLOR: Record<WeatherIconName, string> = {
+  sun: 'text-statusYellow', moon: '', 'partly-cloudy': '', cloud: 'text-infoBlue', fog: 'text-infoBlue',
+  rain: 'text-infoBlue', storm: 'text-infoBlue', unknown: '',
+}
+
 // Icon của tình trạng trời
 export function WeatherGlyph({ icon, size = 28 }: { icon: WeatherIconName; size?: number }): JSX.Element {
+  if (icon === 'partly-cloudy') return <PartlyCloudyGlyph size={size} />
   const WeatherIcon = WEATHER_ICON[icon]
-  return <WeatherIcon size={size} weight="duotone" aria-hidden className="shrink-0" />
+  const weight = icon === 'sun' ? 'fill' : 'duotone'
+  return <WeatherIcon size={size} weight={weight} aria-hidden className={cn('shrink-0', WEATHER_ICON_COLOR[icon])} />
+}
+
+// Mây có nắng hai màu: Phosphor chỉ tô một màu mỗi icon nên ghép mặt trời vàng sau đám mây xanh lòng trắng
+function PartlyCloudyGlyph({ size }: { size: number }): JSX.Element {
+  const sunSize = Math.round(size * 0.62)
+  const cloudSize = Math.round(size * 0.82)
+  return (
+    <span aria-hidden className="relative inline-block shrink-0" style={{ width: size, height: size }}>
+      <SunIcon size={sunSize} weight="fill" className="absolute left-0 top-0 text-statusYellow" />
+      <CloudIcon size={cloudSize} weight="fill" className="absolute bottom-0 right-0 text-white" />
+      <CloudIcon size={cloudSize} weight="bold" className="absolute bottom-0 right-0 text-infoBlue" />
+    </span>
+  )
 }
 
 interface CurrentWeatherProps {
@@ -75,21 +96,29 @@ export default function CurrentWeather({ houseId, className, compact = false }: 
     )
   }
 
-  const details = [
-    weather.temperature_c !== null && `${formatWeatherNumber(weather.temperature_c)} °C`,
-    weather.humidity_pct !== null && `${t('Độ ẩm ngoài trời')} ${formatWeatherNumber(weather.humidity_pct, 0)} %`,
-    rainfall,
-  ].filter(Boolean)
+  // Số đo đứng riêng ở giữa khung, mỗi số một dòng: nhãn rồi số đậm
+  const metrics: Array<{ label: string; value: string }> = []
+  if (weather.temperature_c !== null) metrics.push({ label: t('Nhiệt độ'), value: `${formatWeatherNumber(weather.temperature_c)} °C` })
+  if (weather.humidity_pct !== null) metrics.push({ label: t('Độ ẩm ngoài trời'), value: `${formatWeatherNumber(weather.humidity_pct, 0)} %` })
+  if (rainfall && weather.precipitation_mm !== null) metrics.push({ label: t('Mưa'), value: `${formatWeatherNumber(weather.precipitation_mm)} mm` })
 
   return (
-    <div className={cn('flex flex-col gap-2 rounded-2xl px-4 py-3', WEATHER_TONE_CLASS[tone], className)}>
-      <div className="flex items-center gap-3">
+    // Ba nhóm dàn hết khung: tình trạng trời bên trái, số đo ở giữa, giờ cập nhật và nguồn bên phải; màn hẹp thì xuống dòng
+    <div className={cn('flex flex-wrap items-center justify-between gap-x-8 gap-y-3 rounded-2xl px-4 py-3', WEATHER_TONE_CLASS[tone], className)}>
+      <div className="flex min-w-0 items-center gap-3">
         <WeatherGlyph icon={icon} />
-        <div className="min-w-0">
-          <p className="text-body font-semibold">{t('Ngoài nhà yến')}: {t(label)}</p>
-          {details.length > 0 && <p className="text-small text-graphite">{details.join(' · ')}</p>}
-        </div>
+        <p className="text-body font-semibold">{t('Ngoài nhà yến')}: {t(label)}</p>
       </div>
+      {metrics.length > 0 && (
+        <dl className="flex flex-wrap items-center gap-x-10 gap-y-2">
+          {metrics.map(metric => (
+            <div key={metric.label} className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <dt className="text-small text-graphite">{metric.label}</dt>
+              <dd className="text-body font-semibold text-charcoal">{metric.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <WeatherCredit observedAt={weather.observed_at} />
     </div>
   )

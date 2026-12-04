@@ -2,7 +2,8 @@ import { apiClient } from '@/services/api/apiClient'
 import { ENDPOINTS } from '@/constants/apiEndpoints'
 import type { ApiResponse, Recommendation, RecommendationStatus } from '@/types'
 
-// Bộ lọc GET /recommendations: cần farmId hoặc houseId; không có status thì mọi trạng thái
+// Bộ lọc GET /recommendations: cần farmId hoặc houseId; không có status thì mọi trạng thái. Kỹ thuật viên theo farmId chỉ nhận
+// khuyến nghị của nhà được giao
 export interface RecommendationListParams {
   farmId?: string
   houseId?: string

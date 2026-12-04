@@ -217,3 +217,18 @@ def test_bucket_clock_after_outage_keeps_old_start():
     b = BucketClock(5, 0)
     assert b.roll(1000, (2, 0)) == (0, 2, 0)                  # mất hình 1000 giây: một khoảng dài, mốc đầu cũ
     assert b.start == 900
+
+
+def test_a_huge_box_at_the_deciding_end_does_not_count():
+    # a bird close to the lens: its box covers the ring in the image although it is nowhere near the hole
+    c = RingCounter(SQUARE, 100, 100, lost_frames=1, once_per_track=True, max_side_px=40)
+    c.update([1], [(0, 45, 10, 55)])
+    c.update([1], [(20, 25, 80, 85)])          # lost in the ring with a 60 px box
+    for _ in range(3):
+        c.update([], [])
+    assert (c.entry_count, c.exit_count) == (0, 0)
+    c.update([2], [(0, 45, 10, 55)])
+    c.update([2], [(45, 45, 55, 55)])          # same path with a bird-sized box: into the hole
+    for _ in range(3):
+        c.update([], [])
+    assert (c.entry_count, c.exit_count) == (0, 1)
