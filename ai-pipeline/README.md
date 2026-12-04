@@ -1,6 +1,6 @@
 # SwiftletCare AI Pipeline (đếm chim yến)
 
-Python + OpenCV + YOLO (YOLOv8n hoặc YOLO11n, chọn theo số đo ở plan §7.9; không train YOLO26n) chạy bằng ONNX Runtime + ByteTrack. Nhận RTSP từ camera IP tại cửa chim ra vào, theo vết mọi con chim trên cả khung hình và đếm ra/vào qua vòng khép kín quanh miệng lỗ (kèm ngoại suy cho chim lao qua lỗ quá nhanh), publish số đếm qua MQTT và phát video đã vẽ khung. Yêu cầu: Report 3 §3.8 (VISION-FR) trong [`docs/reports/report3-srs.md`](../docs/reports/report3-srs.md); thiết kế: Report 4 §5.2, D5–D6 ([`docs/reports/report4-sdd.md`](../docs/reports/report4-sdd.md)); kế hoạch chi tiết ở `docs/bird-counting-plan.md`.
+Python + OpenCV + YOLO (YOLOv8n hoặc YOLO11n, chọn theo số đo ở plan §7.9; không train YOLO26n) chạy bằng ONNX Runtime. Nhận RTSP từ camera IP tại cửa chim ra vào, theo vết mọi vật bay trên cả khung hình bằng chuyển động (kể cả vệt mờ của chim lao qua lỗ), chỉ đếm vết YOLO xác nhận là chim yến (`tracking.mode: motion`; `yolo` = YOLO + ByteTrack, cách cũ) và đếm ra/vào qua vòng khép kín quanh miệng lỗ (kèm ngoại suy cho chim lao qua lỗ quá nhanh), publish số đếm qua MQTT và phát video đã vẽ khung. Yêu cầu: Report 3 §3.8 (VISION-FR) trong [`docs/reports/report3-srs.md`](../docs/reports/report3-srs.md); thiết kế: Report 4 §5.2, D5–D6 ([`docs/reports/report4-sdd.md`](../docs/reports/report4-sdd.md)); kế hoạch chi tiết ở `docs/bird-counting-plan.md`.
 
 > **Phạm vi sau Review 1 (Report 3 §8):** chỉ còn **1 class `swiftlet`** — phát hiện thiên địch (rat/snake/owl) đã bị bỏ. Nút AI là **PC tại nhà yến hoặc máy chủ cloud**, không dùng Raspberry Pi. Live stream có vẽ khung và báo cáo độ chính xác đếm (VISION-FR-014/016) là bắt buộc. Theo Report 3, phiên sáng/chiều do backend tính từ số đếm 5 phút theo lịch đếm của nhà yến (VISION-FR-008, 019); khung giờ trong `config.yaml` chỉ là mặc định (BR-13): backend gửi khung 7 ngày tới trong `config` retained của nút AI (`session_windows`, lưu ở `state/session_windows.json`), nên số trực tiếp cũng theo lịch đếm.
 
@@ -29,7 +29,8 @@ config/config.yaml   2 ô + vùng tô đen, model, ngưỡng, vòng đếm, MQTT
 models/               Model ONNX (không commit)
 src/
   stream.py           Vòng lặp chính: đọc RTSP (giữ frame mới nhất), phiên theo giờ VN, MQTT, số đếm 5 phút
-  pipeline.py         Mỗi frame: tô đen → 2 ô → YOLO → ByteTrack → vòng đếm → vẽ ô xanh
+  pipeline.py         Mỗi frame: tô đen → vết chuyển động, YOLO trên 2 ô xác nhận (hoặc 2 ô → YOLO → ByteTrack) → vòng đếm → vẽ ô xanh
+  motion.py           Hiệu 3 frame + MOG2, gộp mẩu chim sát camera, nối vết theo vị trí dự đoán, bỏ vật đứng yên/bò
   frame_prep.py       Tô đen + cắt ô, dùng chung với công cụ tách ảnh train
   inference.py        YOLO qua ONNX Runtime (YOLO26 và YOLOv8/11), chạy theo ô rồi gộp
   counting.py         Vòng đếm quanh miệng lỗ + ngoại suy cho chim lao qua lỗ → entry/exit (VISION-FR-005)

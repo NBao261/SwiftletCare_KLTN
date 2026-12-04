@@ -61,9 +61,9 @@ def main() -> None:
     total = int(args.seconds * fps) if args.seconds else None
     cap.set(cv2.CAP_PROP_POS_FRAMES, first)
 
-    counter = make_counter(cfg, w, h)
     engine = MotionDetector() if args.detector == "motion" else make_engine(cfg, args.model)
     pipe = FramePipeline(cfg, engine, w, h)
+    counter = make_counter(cfg, w, h, counts=pipe.is_confirmed)
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / f"{Path(args.clip).stem}_{int(args.start)}s_{args.detector}.mp4"
@@ -77,7 +77,7 @@ def main() -> None:
         tracks, _, _ = pipe.track(frame)
         counter.update(track_ids(tracks), tracks.xyxy)
         # video của nhóm để soi vòng đếm, không phải hình cho người xem: vẽ cả vòng
-        writer.write(draw(frame.copy(), tracks, counter, counter.entry_count + counter.exit_count, show_rings=True))
+        writer.write(draw(pipe.shown.copy(), pipe.counted(tracks), counter, counter.entry_count + counter.exit_count, show_rings=True))
         max_tracks = max(max_tracks, len(tracks))
         n += 1
     for _ in range(cfg["tracking"]["lost_track_buffer"] + 2):   # chốt các vết còn đang theo khi hết đoạn

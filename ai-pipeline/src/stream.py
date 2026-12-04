@@ -70,12 +70,16 @@ def rings_changed(old: Sequence[Ring], new: Sequence[Ring]) -> bool:
 
 
 def make_counter(cfg: dict, width: int, height: int, rings: Optional[Sequence[Ring]] = None,
-                 base: Tuple[int, int] = (0, 0)) -> MultiRingCounter:
-    """rings từ backend (1–4 vòng); None = vòng trong config.yaml."""
+                 base: Tuple[int, int] = (0, 0), counts: Optional[Callable[[int], bool]] = None) -> MultiRingCounter:
+    """rings từ backend (1–4 vòng); None = vòng trong config.yaml. counts = FramePipeline.is_confirmed.
+    counts và count_max_side_px chỉ dùng ở mode motion: mode yolo đếm như cũ."""
     t = cfg["tracking"]
+    motion = t.get("mode", "yolo") == "motion"
     return MultiRingCounter(rings or default_rings(cfg), width, height, *base, lost_frames=t["lost_track_buffer"],
                             extrapolate_frames=t["extrapolate_frames"], min_speed_px=t["extrapolate_min_speed_px"],
-                            once_per_track=t.get("count_once_per_track", False))
+                            once_per_track=t.get("count_once_per_track", False),
+                            counts=counts if motion else None,
+                            max_side_px=t.get("count_max_side_px") if motion else None)
 
 
 class FrameGrabber(threading.Thread):
@@ -343,9 +347,9 @@ def main() -> None:
                 pub.bird_count(session, counter, conf_sum / max(conf_n, 1), final=True)
             session, started = now_session, True
             base = load_state(session, today) if session and live else (0, 0)
-            counter = make_counter(cfg, w, h, drawn_rings, base)
+            counter = make_counter(cfg, w, h, drawn_rings, base, pipe.is_confirmed)
             if day_counter is None:
-                day_counter = make_counter(cfg, w, h, drawn_rings)
+                day_counter = make_counter(cfg, w, h, drawn_rings, counts=pipe.is_confirmed)
             conf_sum, conf_n = 0.0, 0
             logger.info(f"Phiên: {session or 'ngoài phiên'} (đã đếm trước đó: vào {base[0]}, ra {base[1]})")
 
@@ -359,7 +363,9 @@ def main() -> None:
             day_date, day_base, day_mark = today, load_day_total(today) if live else 0, day_now
         day_total = day_base + day_now - day_mark
 
-        annotated = draw(frame.copy(), tracks, day_counter, day_total, show_rings) if server.watching_boxes or pusher else None
+        # pipe.shown: vết chuyển động trễ 1 frame, vẽ lên đúng frame của chúng; chỉ vẽ vết được đếm
+        annotated = draw(pipe.shown.copy(), pipe.counted(tracks), day_counter, day_total, show_rings) \
+            if server.watching_boxes or pusher else None
         server.publish(annotated, frame)
         if pusher:
             pusher.update(annotated)
