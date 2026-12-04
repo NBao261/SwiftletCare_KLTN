@@ -69,6 +69,10 @@ tracking:
   # vào lỗ = RA. Chim lượn ở cửa lỗ vượt vòng nhiều lần không bị cộng nhiều lần, cần khi phiên sáng chỉ
   # tính RA và phiên chiều chỉ tính VỀ (BR-12). false = mỗi lần vượt vòng là một lần đếm (cách cũ).
   count_once_per_track: true
+  # Một lần đếm không dựa vào ô lớn hơn ngần này lúc vết sinh hay lúc mất: chim bay sát ống kính đè lên vòng
+  # trên ảnh mà không ở chỗ lỗ. 24/10/2026 (1000 s sáng + 1000 s tối, 513 lần đếm): 486 lần ô < 100 px, vệt mờ
+  # của chim qua lỗ dài 250–550 px, 3 lần 766–1304 px đều là chim che nửa khung. Chọn tay.
+  count_max_side_px: 600
   # Vòng Domain Expert vẽ trên web (backend gửi qua `config` retained của thiết bị) được lưu
   # vào file này và thắng ring/into_ring_is_exit ở trên, kể cả sau khi khởi động lại.
   ring_override_file: "state/counting_ring.json"
@@ -81,12 +85,18 @@ motion:
     diff_threshold: 10            # mức xám: vệt nhạt chênh nền ~10–25, nhiễu cảm biến sau làm mờ < ~6
     min_side_px: 30               # bỏ mảnh nhiễu
     min_area_px: 400
-    max_fraction: 0.10            # hơn ngần này phần khung đổi (camera tự chỉnh phơi sáng) thì bỏ frame
+    max_fraction: 0.10            # hơn ngần này phần khung đổi thì xét big_change: bỏ frame hay giữ vật to
   blob:                           # MOG2: chim bay chậm không để vệt
     history: 300
     var_threshold: 25
     min_side_px: 8
     max_fraction: 0.10
+  # Khung đổi quá max_fraction: camera đổi sáng/bật tắt hồng ngoại (đổi gần cả khung, hoặc lấm tấm khắp khung) thì
+  # bỏ frame; chim bay sát ống kính (một mảng đặc tới ~50 % khung) thì giữ, không thì vết đứt đúng lúc chim to nhất.
+  big_change:
+    max_object_fraction: 0.80     # đổi hơn ngần này phần khung: luôn bỏ frame
+    solid_kernel_px: 36           # lọc đốm nhỏ hơn cỡ này trước khi xét mảng đặc
+    min_solid: 0.80               # phần đổi còn lại sau lọc đốm < ngần này: lấm tấm → bỏ frame
   # Chim sát ống kính to 300–700 px; giới hạn cũ 260 px làm nó chỉ còn mẩu viền, một con thành nhiều ô
   max_side_px: 1000
   merge:                          # gộp ô cách nhau < max(pad_px, share × cạnh ô to hơn), tối đa cap_px
@@ -97,6 +107,8 @@ motion:
     new_px: 260                   # vết mới chưa có vận tốc: chim qua lỗ dời 150–200 px/frame
     min_px: 120
     speed_factor: 1.5             # vết đã có vận tốc: max(min_px, speed_factor × tốc độ)
+    size_factor: 1.0              # cổng ít nhất bằng size_factor × cạnh ô cuối: chim sát ống kính dời 300–500 px/frame
+    size_match: 0.5               # ... chỉ cho ô to ít nhất ngần này lần ô cuối; không thì vết to "hút" chim nhỏ quanh nó
     still_px: 40                  # vết đứng yên chỉ nhận ô sát nó, không "hút" chim bay ngang (thằn lằn cạnh lỗ)
   still:                          # vết đứng yên hay bò (thằn lằn, đốm cố định): không vẽ, không đếm
     min_step_px: 4                # trung vị bước dưới mức này; thằn lằn ~0, ¾ vết bay ≥ 10 px/frame

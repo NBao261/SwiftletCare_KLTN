@@ -22,11 +22,32 @@ def _gray(frame: np.ndarray, scale: float) -> np.ndarray:
     return cv2.cvtColor(cv2.resize(frame, None, fx=scale, fy=scale), cv2.COLOR_BGR2GRAY)
 
 
+class BigChange:
+    """Is a change of more than `max_fraction` of the frame noise (drop the frame) or one big object (keep it)?
+
+    The camera re-exposing or switching its infrared changes almost the whole frame, or speckles it all over; a
+    bird flying past the lens changes up to about half of it as one solid patch."""
+
+    def __init__(self, c: dict, scale: float):
+        self.c = c
+        side = max(3, int(round(c["solid_kernel_px"] * scale)) | 1)
+        self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side))
+
+    def is_noise(self, changed: np.ndarray, max_fraction: float) -> bool:
+        frac = float(changed.mean())
+        if frac <= max_fraction:
+            return False
+        if frac > self.c["max_object_fraction"]:
+            return True
+        mask = changed.astype(np.uint8)
+        return cv2.morphologyEx(mask, cv2.MORPH_OPEN, self.kernel).sum() < self.c["min_solid"] * mask.sum()
+
+
 class StreakDetector:
     """Call once per frame; returns the blur boxes of the PREVIOUS frame (changed in both t-1→t and t→t+1)."""
 
-    def __init__(self, c: dict, scale: float):
-        self.c, self.scale = c, scale
+    def __init__(self, c: dict, scale: float, big: BigChange):
+        self.c, self.scale, self.big = c, scale, big
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
         self.g0: Optional[np.ndarray] = None
         self.g1: Optional[np.ndarray] = None
@@ -39,7 +60,7 @@ class StreakDetector:
             return []
         a = cv2.absdiff(g1, g0) >= self.c["diff_threshold"]
         b = cv2.absdiff(g2, g1) >= self.c["diff_threshold"]
-        if a.mean() > self.c["max_fraction"] or b.mean() > self.c["max_fraction"]:   # whole frame re-exposed
+        if self.big.is_noise(a, self.c["max_fraction"]) or self.big.is_noise(b, self.c["max_fraction"]):
             return []
         # dilate each mask before the intersection: a faint blur does not line up pixel for pixel
         a = cv2.dilate(a.astype(np.uint8) * 255, self.kernel)
@@ -56,8 +77,8 @@ class StreakDetector:
 class BlobDetector:
     """MOG2 background subtraction: birds that move slowly enough to leave no blur."""
 
-    def __init__(self, c: dict, scale: float, max_side_px: float):
-        self.c, self.scale, self.max_side = c, scale, max_side_px
+    def __init__(self, c: dict, scale: float, max_side_px: float, big: BigChange):
+        self.c, self.scale, self.max_side, self.big = c, scale, max_side_px, big
         self.bg = cv2.createBackgroundSubtractorMOG2(history=c["history"], varThreshold=c["var_threshold"],
                                                      detectShadows=False)
         self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
@@ -65,7 +86,7 @@ class BlobDetector:
     def __call__(self, frame: np.ndarray) -> List[Box]:
         small = _gray(frame, self.scale)
         mask = cv2.morphologyEx(self.bg.apply(small), cv2.MORPH_OPEN, self.kernel)
-        if (mask > 0).mean() > self.c["max_fraction"]:      # whole frame re-exposed: learn the background again
+        if self.big.is_noise(mask > 0, self.c["max_fraction"]):   # whole frame re-exposed: learn the background again
             self.bg.apply(small, learningRate=1)
             return []
         out = []
@@ -107,6 +128,7 @@ class Track:
     velocity: Point = (0.0, 0.0)
     missed: int = 0
     near_still: bool = False          # born where a still object just was (the lizard moving on)
+    side: float = 0.0                 # longer side of the last box
 
 
 class Linker:
@@ -127,13 +149,16 @@ class Linker:
         p = list(t.points)
         return float(np.median([math.dist(a, b) for a, b in zip(p[:-1], p[1:])])) < s["min_step_px"]
 
-    def _gate(self, t: Track) -> float:
+    def _gate(self, t: Track, box_side: float) -> float:
         g = self.c["gate"]
         if self.still(t):
             return g["still_px"]            # takes only boxes right next to it, never a bird flying past
+        # a bird close to the lens is big and moves a big step each frame; only a box about as big may join it that
+        # far, or a big track swallows the small birds around it
+        by_size = g["size_factor"] * t.side if box_side >= g["size_match"] * t.side else 0.0
         if len(t.points) > 1:
-            return max(g["min_px"], g["speed_factor"] * math.hypot(*t.velocity))
-        return g["new_px"]
+            return max(g["min_px"], g["speed_factor"] * math.hypot(*t.velocity), by_size)
+        return max(g["new_px"], by_size)
 
     def update(self, boxes: Sequence[Box]) -> List[Track]:
         """One frame of boxes → the track of each box (new tracks for unmatched boxes)."""
@@ -142,10 +167,9 @@ class Linker:
         pairs = []
         for ti, t in enumerate(self.tracks):
             (x, y), (vx, vy), n = t.points[-1], t.velocity, t.missed + 1
-            gate = self._gate(t)
             for di, c in enumerate(cents):
                 d = math.dist((x + vx * n, y + vy * n), c)
-                if d <= gate:
+                if d <= self._gate(t, _side(boxes[di])):
                     pairs.append((d, ti, di))
         used_t, out = set(), [None] * len(boxes)
         for _, ti, di in sorted(pairs):
@@ -157,6 +181,7 @@ class Linker:
             t.velocity = ((cents[di][0] - x) / n, (cents[di][1] - y) / n)
             t.points.append(cents[di])
             t.missed = 0
+            t.side = _side(boxes[di])
             out[di] = t
         for ti, t in enumerate(self.tracks):
             if ti not in used_t:
@@ -169,7 +194,7 @@ class Linker:
         for di, c in enumerate(cents):
             if out[di] is None:
                 near = any(math.dist(c, p[:2]) <= self.c["gate"]["still_px"] for p in self.spots)
-                t = Track(self.next_id, deque([c], maxlen=s["window_points"]), near_still=near)
+                t = Track(self.next_id, deque([c], maxlen=s["window_points"]), near_still=near, side=_side(boxes[di]))
                 self.next_id += 1
                 self.tracks.append(t)
                 out[di] = t
@@ -181,8 +206,9 @@ class MotionTracker:
 
     def __init__(self, c: dict):
         self.c = c
-        self.streaks = StreakDetector(c["streak"], c["scale"])
-        self.blobs = BlobDetector(c["blob"], c["scale"], c["max_side_px"])
+        big = BigChange(c["big_change"], c["scale"])
+        self.streaks = StreakDetector(c["streak"], c["scale"], big)
+        self.blobs = BlobDetector(c["blob"], c["scale"], c["max_side_px"], big)
         self.linker = Linker(c)
         self._prev_blobs: Optional[List[Box]] = None
 

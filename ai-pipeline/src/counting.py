@@ -20,6 +20,8 @@ class _Track:
     seen: int = 1
     ever_outside: bool = False
     from_hole: bool = False                 # born in the ring, or came out of it in frames nobody detected
+    first_side: float = 0.0                 # longer side of the first and the last box
+    last_side: float = 0.0
 
 
 class RingCounter:
@@ -30,15 +32,20 @@ class RingCounter:
     hole and crossing the ring many times counts once or not at all. Otherwise every crossing counts.
 
     counts: asked once per track when it is lost; False = the track is neither counted nor ambiguous (motion
-    tracks YOLO never confirmed). Needs once_per_track, since confirmation may come after a crossing."""
+    tracks YOLO never confirmed). Needs once_per_track, since confirmation may come after a crossing.
+
+    max_side_px: with once_per_track, a track born or lost with a box larger than this does not count from that end:
+    a bird close to the lens covers the ring in the image without being at the hole."""
 
     def __init__(self, ring: Sequence[Sequence[float]], width: int, height: int,
                  into_ring_is_exit: bool = True, base_entry: int = 0, base_exit: int = 0, *,
                  lost_frames: int = 15, extrapolate_frames: int = 0, min_speed_px: float = 0.0,
-                 once_per_track: bool = False, counts: Optional[Callable[[int], bool]] = None):
+                 once_per_track: bool = False, counts: Optional[Callable[[int], bool]] = None,
+                 max_side_px: Optional[float] = None):
         if counts is not None and not once_per_track:
             raise ValueError("counts needs once_per_track")
         self._counts = counts
+        self._max_side = max_side_px
         self.entry_count = base_entry
         self.exit_count = base_exit
         self.ambiguous = 0
@@ -83,13 +90,14 @@ class RingCounter:
         entries = exits = 0
         for tid, (x1, y1, x2, y2) in zip(track_ids, boxes):
             c = ((x1 + x2) / 2, (y1 + y2) / 2)
+            side = max(x2 - x1, y2 - y1)
             inside = self.contains(c)
             t = self._tracks.get(int(tid))
             if t is None:
                 self._tracks[int(tid)] = _Track(inside, c, c, last_frame=self._frame, ever_outside=not inside,
-                                                from_hole=inside)
+                                                from_hole=inside, first_side=side, last_side=side)
                 continue
-            t.prev, t.last, t.last_frame, t.seen = t.last, c, self._frame, t.seen + 1
+            t.prev, t.last, t.last_frame, t.seen, t.last_side = t.last, c, self._frame, t.seen + 1, side
             e = x = 0
             if inside != t.inside:                  # crossed the ring, either way
                 if not self._once:
@@ -126,9 +134,13 @@ class RingCounter:
     def _finish_once(self, t: _Track) -> Tuple[int, int]:
         step = (t.last[0] - t.prev[0], t.last[1] - t.prev[1]) if t.prev is not None else (0.0, 0.0)
         to_hole = t.inside or (t.prev is not None and self._reaches_ring(t.last, step))
-        if t.from_hole and not to_hole:
+        from_hole = t.from_hole
+        if self._max_side is not None:          # an end decided by a huge box is a bird close to the lens
+            from_hole = from_hole and t.first_side <= self._max_side
+            to_hole = to_hole and t.last_side <= self._max_side
+        if from_hole and not to_hole:
             return self._count(into_ring=False)
-        if to_hole and not t.from_hole:
+        if to_hole and not from_hole:
             return self._count(into_ring=True)
         if t.inside and not t.ever_outside:      # born and lost inside: in or out cannot be told
             self.ambiguous += 1

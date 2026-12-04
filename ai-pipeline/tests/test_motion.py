@@ -9,7 +9,7 @@ import yaml
 
 from counting import RingCounter
 from inference import Detection
-from motion import Linker, merge
+from motion import BigChange, Linker, merge
 from pipeline import FramePipeline
 from stream import make_counter
 
@@ -49,6 +49,25 @@ def test_still_object_seen_again_after_losing_it_is_still_but_a_bird_passing_the
     for x in (540, 600, 660):
         bird = link.update([(x, 500, x + 20, 520)])[0]
     assert not link.still(bird)
+
+
+def test_a_bird_close_to_the_lens_is_kept_but_a_re_exposed_frame_is_dropped():
+    big = BigChange(M["big_change"], M["scale"])
+    bird = np.zeros((540, 960), bool)
+    bird[100:400, 300:700] = True                                 # one solid patch, 23 % of the frame
+    assert not big.is_noise(bird, 0.10)
+    assert big.is_noise(np.ones((540, 960), bool), 0.10)          # the whole frame changed
+    speckle = np.random.default_rng(0).random((540, 960)) < 0.3   # 30 % of the pixels, scattered
+    assert big.is_noise(speckle, 0.10)
+
+
+def test_a_big_object_moving_more_than_the_new_track_gate_keeps_its_id():
+    link = Linker(M)
+    ids = {link.update([(x, 100, x + 600, 700)])[0].id for x in (0, 300, 600, 900)}   # 300 px steps > new_px
+    assert ids == {1}
+    # predicted at (1500, 400): a small bird 500 px away is outside the speed gate (1.5 × 300) but inside the size one
+    small = link.update([(1485, 885, 1515, 915)])[0]
+    assert small.id != 1, "a big track must not swallow a small bird"
 
 
 SQUARE = [(0.25, 0.25), (0.75, 0.25), (0.75, 0.75), (0.25, 0.75)]

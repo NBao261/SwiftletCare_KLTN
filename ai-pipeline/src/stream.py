@@ -75,7 +75,8 @@ def make_counter(cfg: dict, width: int, height: int, rings: Optional[Sequence[Ri
     t = cfg["tracking"]
     return MultiRingCounter(rings or default_rings(cfg), width, height, *base, lost_frames=t["lost_track_buffer"],
                             extrapolate_frames=t["extrapolate_frames"], min_speed_px=t["extrapolate_min_speed_px"],
-                            once_per_track=t.get("count_once_per_track", False), counts=counts)
+                            once_per_track=t.get("count_once_per_track", False), counts=counts,
+                            max_side_px=t.get("count_max_side_px"))
 
 
 class FrameGrabber(threading.Thread):
