@@ -66,6 +66,12 @@ export function isPreviousRoute(state: StackState | undefined, name: string, par
   return Object.entries(params).every(([key, value]) => previousParams[key] === value)
 }
 
+// Màn có tên này đã nằm dưới màn hiện tại trong cùng stack chưa (vd. chuông → thông báo → màn Công việc → bấm chuông lần nữa): có thì
+// nên quay về màn đó thay vì mở chồng thêm một bản, để nút ‹ không phải lùi qua hai màn chuông
+export function isRouteBelow(state: StackState | undefined, name: string): boolean {
+  return state ? state.routes.slice(0, state.index).some(route => route.name === name) : false
+}
+
 // returnTo có dùng được không: chuỗi bắt đầu bằng một tiền tố trong app, không có "..", "//" hay phần query
 export function isSafeReturnTo(value: unknown): value is Href & string {
   if (typeof value !== 'string' || value.length === 0) return false
