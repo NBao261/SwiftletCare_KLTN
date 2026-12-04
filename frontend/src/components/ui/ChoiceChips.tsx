@@ -13,7 +13,7 @@ interface ChoiceChipsProps<Value extends string> {
 }
 
 // Hàng chip chọn một trạng thái (VD Chờ duyệt · Đã giữ…): chip đang chọn nền đen chữ trắng, chip khác rê chuột cũng tô đen
-export default function ChoiceChips<Value extends string>({ value, options, onChange, ariaLabel }: ChoiceChipsProps<Value>) {
+export default function ChoiceChips<Value extends string>({ value, options, onChange, ariaLabel }: ChoiceChipsProps<Value>): JSX.Element {
   return (
     <div role="group" aria-label={ariaLabel} className="flex flex-wrap gap-2">
       {options.map(option => (

@@ -168,7 +168,7 @@ export default function DomainExpertProfilesPage() {
           ariaLabel={t('Lọc hồ sơ theo trạng thái')}
           value={statusFilter}
           onChange={setStatusFilter}
-          options={STATUS_FILTERS.map(f => ({ value: f.value, label: t(f.label) }))}
+          options={STATUS_FILTERS.map(filterOption => ({ value: filterOption.value, label: t(filterOption.label) }))}
         />
 
         {error && <ErrorNotice>{error}</ErrorNotice>}

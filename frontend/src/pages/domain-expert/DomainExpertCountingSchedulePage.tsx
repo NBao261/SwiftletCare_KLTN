@@ -312,7 +312,7 @@ export default function DomainExpertCountingSchedulePage() {
 }
 
 // Danh sách hồ sơ hoặc khung tạm trống: khung trống chuẩn của hệ thống (hình minh hoạ trong khung viền đứt); đệm trên dày vì vòng tròn minh hoạ tràn lên 40px
-function ListEmpty({ title, description }: { title: string; description: string }) {
+function ListEmpty({ title, description }: { title: string; description: string }): JSX.Element {
   return (
     <div className="flex items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 pb-8 pt-16">
       <TableEmptyState title={title} description={description} />

@@ -57,9 +57,15 @@ export default function RelayOverrideHistoryCard({ zoneIds, className }: RelayOv
     const filtered = overrides.logs.filter(log => (relayFilter === 'all' || log.relay === relayFilter)
       && (commandFilter === 'all' || log.state === (commandFilter === 'on'))
       && (stateFilter === 'all' || (stateFilter === 'active') === !log.ended_at));
-    return filtered.sort((a, b) => (Date.parse(a.started_at) - Date.parse(b.started_at)) * (sortDir === 'asc' ? 1 : -1));
+    // Tính thời điểm bắt đầu một lần cho mỗi dòng rồi mới so sánh
+    const startTime = new Map(filtered.map(log => [log._id, Date.parse(log.started_at)]));
+    const direction = sortDir === 'asc' ? 1 : -1;
+    return filtered.sort((firstLog, secondLog) => ((startTime.get(firstLog._id) ?? 0) - (startTime.get(secondLog._id) ?? 0)) * direction);
   }, [overrides.logs, relayFilter, commandFilter, stateFilter, sortDir]);
-  const shownLogs = visibleLogs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Đổi Zone hoặc dữ liệu tải lại ít đi thì trang đang xem không vượt quá trang cuối
+  const lastPage = Math.max(1, Math.ceil(visibleLogs.length / PAGE_SIZE));
+  const currentPage = Math.min(page, lastPage);
+  const shownLogs = visibleLogs.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
   // Số điều kiện đổi khỏi mặc định, kể cả chiều sắp xếp
   const changedFilters = Number(relayFilter !== 'all') + Number(commandFilter !== 'all') + Number(stateFilter !== 'all') + Number(sortDir !== DEFAULT_SORT_DIR);
   // Đổi bộ lọc thì về trang 1
@@ -186,7 +192,7 @@ export default function RelayOverrideHistoryCard({ zoneIds, className }: RelayOv
         minTableWidth={TABLE_MIN_WIDTH}
       />
       {visibleLogs.length > PAGE_SIZE && (
-        <Pagination variant="full" page={page} limit={PAGE_SIZE} total={visibleLogs.length} onChange={setPage} />
+        <Pagination variant="full" page={currentPage} limit={PAGE_SIZE} total={visibleLogs.length} onChange={setPage} />
       )}
     </>
   );

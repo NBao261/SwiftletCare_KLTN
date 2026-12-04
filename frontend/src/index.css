@@ -19,8 +19,7 @@
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #87838055; border-radius: 3px; }
 
-  /* Recharts 3 cho biểu đồ nhận focus (accessibilityLayer) nên bấm chuột vào biểu đồ hiện viền đen của trình duyệt:
-     bỏ viền khi bấm chuột, vẫn giữ khi dùng bàn phím (:focus-visible) để biết đang ở biểu đồ nào */
+  /* Bỏ viền focus khi bấm chuột vào biểu đồ Recharts, giữ khi dùng bàn phím */
   .recharts-wrapper :focus:not(:focus-visible),
   .recharts-surface:focus:not(:focus-visible) { outline: none; }
 }

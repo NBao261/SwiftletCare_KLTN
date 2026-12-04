@@ -11,7 +11,7 @@ interface FilteredEmptyStateProps {
 }
 
 // Danh sách trống: hình minh hoạ chuẩn trong khung viền đứt (như trang Cảnh báo), kèm nút bỏ lọc khi đang lọc
-export default function FilteredEmptyState({ title, description, onShowAll }: FilteredEmptyStateProps) {
+export default function FilteredEmptyState({ title, description, onShowAll }: FilteredEmptyStateProps): JSX.Element {
   return (
     // Đệm trên dày hơn 40px vì vòng tròn minh hoạ tràn lên trên khung hình 40px
     <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-warmGray/30 px-6 pb-10 pt-20">

@@ -100,6 +100,7 @@ test('B3 — sửa ngưỡng khí CO2 của Zone rồi khôi phục, quyền s�
   // Mỗi khối có nút Lưu riêng: lấy nút của khối chứa tiêu đề Ngưỡng môi trường; chưa có thay đổi thì nút ẩn
   const thresholdsCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Ngưỡng môi trường' }) }).last();
   const saveBar = thresholdsCard.getByRole('button', { name: 'Lưu', exact: true });
+  await expect(thresholdsCard).toBeVisible();
   await expect(saveBar).toBeHidden();
 
   // Mốc chờ là phản hồi của máy chủ: nút "Lưu" đang quay thì mất tên, còn lời nhắn "Đã lưu" cũ vẫn trên màn hình

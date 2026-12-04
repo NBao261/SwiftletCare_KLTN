@@ -17,11 +17,12 @@ const SIZE_CLASS: Record<NonNullable<FilterChipProps['size']>, string> = {
 }
 
 // Chip lọc dạng pill: VD hàng lọc, chọn nguyên nhân trong popup xác nhận cảnh báo
-export default function FilterChip({ active, label, onClick, size = 'sm', className }: FilterChipProps) {
+export default function FilterChip({ active, label, onClick, size = 'sm', className }: FilterChipProps): JSX.Element {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       // Chữ dài (VD tên nhà, Zone) không kéo chip quá khung chứa: cắt "…", rê chuột xem đủ
       title={typeof label === 'string' ? tr(label) : undefined}
       className={cn(

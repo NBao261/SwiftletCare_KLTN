@@ -23,6 +23,13 @@ type Action = 'draw' | 'redraw' | 'delete'
 type ActionFilter = Action | 'all'
 const ACTION_LABEL: Record<Action, string> = { draw: 'Vẽ vòng đếm', redraw: 'Vẽ lại vòng đếm', delete: 'Xoá vòng đếm' }
 
+// Thao tác của một lần sửa: xoá hết vòng, vẽ lại khi trước đó đã có vòng, còn lại là vẽ mới
+function getAction(ringsBefore: number, ringsAfter: number): Action {
+  if (ringsAfter === 0) return 'delete'
+  if (ringsBefore > 0) return 'redraw'
+  return 'draw'
+}
+
 interface Props {
   camera: CameraNode
 }
@@ -47,8 +54,7 @@ export default function CountingRingHistory({ camera }: Props) {
   const rows = useMemo<HistoryRow[]>(() => history.map((entry, index) => {
     const before = ringList(entry.old_value).length
     const after = ringList(entry.new_value).length
-    const action: Action = after === 0 ? 'delete' : before > 0 ? 'redraw' : 'draw'
-    return { entry, index, action, rings: after, time: Date.parse(entry.changed_at) }
+    return { entry, index, action: getAction(before, after), rings: after, time: Date.parse(entry.changed_at) }
   }), [history])
 
   // Vai trò chỉ gồm những vai trò có trong lịch sử của camera này
@@ -63,7 +69,7 @@ export default function CountingRingHistory({ camera }: Props) {
   // Lọc rồi xếp; giữ thứ tự gốc cho các lần sửa cùng thời điểm
   const visible = useMemo(() => {
     const filtered = rows.filter(row => (actionFilter === 'all' || row.action === actionFilter) && (roleFilter === 'all' || row.entry.changed_by_role === roleFilter))
-    return filtered.sort((a, b) => (sortDir === 'asc' ? a.time - b.time : b.time - a.time) || a.index - b.index)
+    return filtered.sort((firstRow, secondRow) => (sortDir === 'asc' ? firstRow.time - secondRow.time : secondRow.time - firstRow.time) || firstRow.index - secondRow.index)
   }, [rows, actionFilter, roleFilter, sortDir])
 
   if (history.length === 0) {

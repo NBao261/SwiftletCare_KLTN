@@ -245,7 +245,7 @@ export default function AppSidebar({
 }
 
 // Tên trang hiện phía trên icon của dock khi rê chuột hoặc Tab tới (aria-label đã đọc tên cho trình đọc màn hình)
-function DockTip({ label }: { label: string }) {
+function DockTip({ label }: { label: string }): JSX.Element {
   return (
     <span
       aria-hidden="true"
