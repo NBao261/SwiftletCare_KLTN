@@ -71,12 +71,15 @@ def rings_changed(old: Sequence[Ring], new: Sequence[Ring]) -> bool:
 
 def make_counter(cfg: dict, width: int, height: int, rings: Optional[Sequence[Ring]] = None,
                  base: Tuple[int, int] = (0, 0), counts: Optional[Callable[[int], bool]] = None) -> MultiRingCounter:
-    """rings từ backend (1–4 vòng); None = vòng trong config.yaml. counts = FramePipeline.is_confirmed."""
+    """rings từ backend (1–4 vòng); None = vòng trong config.yaml. counts = FramePipeline.is_confirmed.
+    counts và count_max_side_px chỉ dùng ở mode motion: mode yolo đếm như cũ."""
     t = cfg["tracking"]
+    motion = t.get("mode", "yolo") == "motion"
     return MultiRingCounter(rings or default_rings(cfg), width, height, *base, lost_frames=t["lost_track_buffer"],
                             extrapolate_frames=t["extrapolate_frames"], min_speed_px=t["extrapolate_min_speed_px"],
-                            once_per_track=t.get("count_once_per_track", False), counts=counts,
-                            max_side_px=t.get("count_max_side_px"))
+                            once_per_track=t.get("count_once_per_track", False),
+                            counts=counts if motion else None,
+                            max_side_px=t.get("count_max_side_px") if motion else None)
 
 
 class FrameGrabber(threading.Thread):

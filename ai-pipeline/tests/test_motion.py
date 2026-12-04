@@ -87,6 +87,16 @@ def test_confirmation_needs_counting_once_per_track():
         RingCounter(SQUARE, 100, 100, counts=lambda tid: True)
 
 
+def test_yolo_mode_counts_as_before_and_a_typo_in_the_mode_is_refused():
+    cfg = copy.deepcopy(CONFIG)
+    cfg["tracking"].update(mode="yolo", count_once_per_track=False)
+    counter = make_counter(cfg, 100, 100, counts=lambda tid: False)   # no ValueError, confirmation ignored
+    assert all(c._counts is None and c._max_side is None for c in counter.rings)
+    cfg["tracking"]["mode"] = "montion"
+    with pytest.raises(ValueError):
+        FramePipeline(cfg, None, 100, 100)
+
+
 W, H, SIDE = 640, 360, 30
 
 

@@ -42,7 +42,10 @@ class FramePipeline:
         self.box_pad = t["box_pad"]
         self.motion: Optional[MotionTracker] = None
         self.shown: Optional[np.ndarray] = None     # the frame the last tracks belong to (motion lags one frame)
-        if t.get("mode", "yolo") == "motion":
+        mode = t.get("mode", "yolo")
+        if mode not in ("motion", "yolo"):
+            raise ValueError(f"tracking.mode must be motion or yolo, not {mode!r}")
+        if mode == "motion":
             self.motion = MotionTracker(cfg["motion"])
             self.confirm_pad = cfg["motion"]["confirm_pad_px"]
             # confirmed track id → frame last seen; kept until the counters (lost_track_buffer) have finished it

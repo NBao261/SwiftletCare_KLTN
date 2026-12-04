@@ -22,6 +22,16 @@ def _gray(frame: np.ndarray, scale: float) -> np.ndarray:
     return cv2.cvtColor(cv2.resize(frame, None, fx=scale, fy=scale), cv2.COLOR_BGR2GRAY)
 
 
+def _odd(px: float, scale: float) -> int:
+    """A kernel side given in full-frame px, on the scaled frame: odd, at least 3."""
+    return max(3, int(round(px * scale)) | 1)
+
+
+def _ellipse(px: float, scale: float) -> np.ndarray:
+    side = _odd(px, scale)
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side))
+
+
 class BigChange:
     """Is a change of more than `max_fraction` of the frame noise (drop the frame) or one big object (keep it)?
 
@@ -30,8 +40,7 @@ class BigChange:
 
     def __init__(self, c: dict, scale: float):
         self.c = c
-        side = max(3, int(round(c["solid_kernel_px"] * scale)) | 1)
-        self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (side, side))
+        self.kernel = _ellipse(c["solid_kernel_px"], scale)
 
     def is_noise(self, changed: np.ndarray, max_fraction: float) -> bool:
         frac = float(changed.mean())
@@ -48,12 +57,13 @@ class StreakDetector:
 
     def __init__(self, c: dict, scale: float, big: BigChange):
         self.c, self.scale, self.big = c, scale, big
-        self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (7, 7))
+        self.kernel = _ellipse(c["dilate_px"], scale)
+        self.blur = _odd(c["blur_px"], scale)
         self.g0: Optional[np.ndarray] = None
         self.g1: Optional[np.ndarray] = None
 
     def __call__(self, frame: np.ndarray) -> List[Box]:
-        g2 = cv2.GaussianBlur(_gray(frame, self.scale), (5, 5), 0)
+        g2 = cv2.GaussianBlur(_gray(frame, self.scale), (self.blur, self.blur), 0)
         g0, g1 = self.g0, self.g1
         self.g0, self.g1 = g1, g2
         if g0 is None or g1 is None:
@@ -81,13 +91,13 @@ class BlobDetector:
         self.c, self.scale, self.max_side, self.big = c, scale, max_side_px, big
         self.bg = cv2.createBackgroundSubtractorMOG2(history=c["history"], varThreshold=c["var_threshold"],
                                                      detectShadows=False)
-        self.kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+        self.kernel = _ellipse(c["open_px"], scale)
 
     def __call__(self, frame: np.ndarray) -> List[Box]:
         small = _gray(frame, self.scale)
         mask = cv2.morphologyEx(self.bg.apply(small), cv2.MORPH_OPEN, self.kernel)
         if self.big.is_noise(mask > 0, self.c["max_fraction"]):   # whole frame re-exposed: learn the background again
-            self.bg.apply(small, learningRate=1)
+            self.bg.apply(small, learningRate=1)   # 1 = this frame becomes the whole background
             return []
         out = []
         for contour in cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:

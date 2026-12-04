@@ -82,7 +82,9 @@ tracking:
 motion:
   scale: 0.5                      # thu nửa khung trước khi so frame: đủ cho vệt ≥ 30 px, nhẹ CPU
   streak:                         # hiệu 3 frame liền nhau: vệt mờ của chim lao qua lỗ (MOG2 chỉ bắt mẩu 12–20 px)
+    blur_px: 10                   # làm mờ trước khi trừ frame (mức nhiễu ở diff_threshold đo sau làm mờ cỡ này)
     diff_threshold: 10            # mức xám: vệt nhạt chênh nền ~10–25, nhiễu cảm biến sau làm mờ < ~6
+    dilate_px: 14                 # nở hai mặt nạ hiệu frame trước khi giao: vệt nhạt không khớp từng pixel
     min_side_px: 30               # bỏ mảnh nhiễu
     min_area_px: 400
     max_fraction: 0.10            # hơn ngần này phần khung đổi thì xét big_change: bỏ frame hay giữ vật to
@@ -90,6 +92,7 @@ motion:
     history: 300
     var_threshold: 25
     min_side_px: 8
+    open_px: 6                    # lọc đốm nhiễu MOG2 nhỏ hơn cỡ này
     max_fraction: 0.10
   # Khung đổi quá max_fraction: camera đổi sáng/bật tắt hồng ngoại (đổi gần cả khung, hoặc lấm tấm khắp khung) thì
   # bỏ frame; chim bay sát ống kính (một mảng đặc tới ~50 % khung) thì giữ, không thì vết đứt đúng lúc chim to nhất.
