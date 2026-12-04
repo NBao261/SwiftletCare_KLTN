@@ -944,7 +944,7 @@ component                   ← không biết dữ liệu là thật hay giả, 
 | Cấu trúc Farm — người phụ trách nhà, thiết bị, số đo, cảnh báo, thu hoạch | FARM-FR-*, AUTH-FR-013 | 🟢 API thật (người phụ trách = thợ chính của nhà). Lịch thu dự kiến, khuyến nghị AI, kỹ thuật viên lắp và firmware mới nhất đã gỡ ngày 18/11/2026 cùng `farmMock.api.ts`: Report 3 không có (dự báo sản lượng ngoài phạm vi §8; khuyến nghị thật ở `/recommendations`, EXPERT-FR-017) | Không |
 | Dashboard Farm Owner — 4 ô KPI, thẻ từng nhà (số đo theo Zone, chế độ AUTO/MANUAL, trạng thái hôm nay), việc cần làm; chọn 1 nhà thì 6 chỉ số và rơ-le | ENV-FR-004/005, ANALYTICS-FR-015 | ✅ API thật (`/farms/{id}/overview`, `/analytics/env/compare`, telemetry + socket, `/devices/sensor-nodes`, `/alerts`, `/work-orders`) | Không |
 | Dashboard Farm Owner — đếm chim (7/14/30/90 ngày), tỉ lệ chim về theo Zone | VISION-FR-008/009/010, ANALYTICS-FR-002 | 🟡 API thật nhưng chưa có dữ liệu (AI Vision chưa triển khai) → khung trống, không số giả | Không (không có số liệu giả) |
-| Chi tiết thiết bị `/devices/detail` — thiết bị con của bộ kit | FARM-FR-005/006 (phần mở rộng UI) | 🟢 Không có tên riêng cho từng thiết bị con (không có endpoint): mỗi dòng ghi mã bộ kit; trạng thái/thông số là API thật (`/devices/sensor-nodes/:id`, telemetry, `/alerts`) — dữ liệu giả `deviceComponents.data.ts` đã gỡ 18/11/2026 | Không |
+| Khung chi tiết thiết bị (`DeviceDetailDrawer`, mở từ dòng `/devices`) — thiết bị con của bộ kit | FARM-FR-005/006 (phần mở rộng UI) | 🟢 Không có tên riêng cho từng thiết bị con (không có endpoint): mỗi dòng ghi mã bộ kit; trạng thái/thông số là API thật (`/devices/sensor-nodes/:id`, telemetry, `/alerts`) — dữ liệu giả `deviceComponents.data.ts` đã gỡ 18/11/2026 | Không |
 
 *Giới hạn:* bảng này cập nhật theo backend ngày 23/10/2026 (v2.9.0). Nguồn sự thật là backend thật cùng danh sách chỗ lệch trong `docs/reports/project-tracking.md` §6 — lệch nhau thì tin hai nguồn đó và sửa bảng này.
 
@@ -1220,7 +1220,7 @@ frontend/src/
 │   ├── farm-owner/            FarmOwnerDashboardPage · FarmOwnerAnalyticsPage · FarmOwnerFarmsPage
 │   │                          FarmOwnerFarmHousesPage · FarmOwnerFarmZonesPage
 │   │                          FarmOwnerFarmZoneDetailPage · FarmOwnerHarvestPage · FarmOwnerLiveStreamPage
-│   │                          FarmOwnerVisionPage · FarmOwnerDevicesPage · FarmOwnerDeviceDetailPage
+│   │                          FarmOwnerVisionPage · FarmOwnerDevicesPage
 │   │                          FarmOwnerAlertsPage — /alerts của Farm Owner, Farm Technician và Admin
 │   │                          FarmOwnerDeviceSetupPage — SF-01, /devices/onboarding
 │   ├── domain-expert/         (đích) DomainExpert<ChứcNăng>Page — kiểm chứng cảnh báo, báo cáo
@@ -1331,7 +1331,7 @@ Trường hợp đặc biệt: hạ tầng không gắn nghiệp vụ nào (`use
 
    | Nhóm | Gồm | Dùng cho |
    |---|---|---|
-   | `FARM_SIDE_ROLES` | Farm Owner · Domain Expert | So sánh nhà (`/analytics?tab=houses`, `/overview` chuyển sang đó), chi tiết thiết bị theo nhà (`/devices/detail`) |
+   | `FARM_SIDE_ROLES` | Farm Owner · Domain Expert | So sánh nhà (`/analytics?tab=houses`, `/overview` chuyển sang đó) |
    | `FARM_WORK_ROLES` | Farm Owner · Domain Expert · Farm Technician | Màn của nhà yến cho cả ba vai trò trại: tổng quan, phân tích, đếm chim, sức khoẻ và đánh giá ngày, phiếu công việc, bảo trì, khuyến nghị, vòng đếm, tham số chỉ đọc. Kỹ thuật viên chỉ thấy nhà được giao; nút backend trả 403 thì ẩn bằng `usePermission` |
    | `RELAY_CONTROL_ROLES` | Farm Owner · Farm Technician | Điều khiển tay relay (`/relay-control`) |
    | `HARVEST_ROLES` | Farm Owner · Domain Expert · Farm Technician | Thu hoạch: Farm Owner ghi và xác nhận, kỹ thuật viên ghi lần chờ xác nhận, chuyên gia chỉ xem |

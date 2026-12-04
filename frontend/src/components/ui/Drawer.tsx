@@ -9,14 +9,20 @@ interface DrawerProps {
   children: ReactNode
   // 'bottom': bảng mở từ đáy màn (VD menu "Thêm" của dock điện thoại)
   side?: 'right' | 'bottom'
+  // 'lg': khung chi tiết rộng 620 px như khung Kiểm chứng cảnh báo
+  size?: 'md' | 'lg'
+  // Đầu khung nhiều dòng (tên, nhãn, dòng phụ) thay cho tiêu đề một dòng; title vẫn làm nhãn đọc màn hình
+  header?: ReactNode
+  // Thanh nút luôn nằm dưới đáy, không phải cuộn mới thấy
+  footer?: ReactNode
 }
 
 const PANEL_CLASS = {
-  right: 'fixed inset-y-0 right-0 z-50 w-full max-w-md animate-slide-in-right',
+  right: 'fixed inset-y-0 right-0 z-50 w-full animate-slide-in-right',
   bottom: 'fixed inset-x-0 bottom-0 z-50 max-h-[80vh] rounded-t-3xl pb-[env(safe-area-inset-bottom)] animate-fade-in',
 } as const
 
-export function Drawer({ open, onClose, title, children, side = 'right' }: DrawerProps) {
+export function Drawer({ open, onClose, title, children, side = 'right', size = 'md', header, footer }: DrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
@@ -28,9 +34,13 @@ export function Drawer({ open, onClose, title, children, side = 'right' }: Drawe
     panelRef.current?.focus()
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') { onCloseRef.current(); return }
       const panel = panelRef.current
-      if (e.key !== 'Tab' || !panel) return
+      if (!panel) return
+      // Phím đã dùng cho menu, hoặc đang ở popup con mở bên trên khung, thì để popup đó xử lý
+      const activeDialog = document.activeElement?.closest('[role="dialog"]')
+      if (e.defaultPrevented || (activeDialog && activeDialog !== panel)) return
+      if (e.key === 'Escape') { onCloseRef.current(); return }
+      if (e.key !== 'Tab') return
       const focusable = panel.querySelectorAll<HTMLElement>(
         'a[href], button:not([disabled]), textarea, input:not([disabled]), select, [tabindex]:not([tabindex="-1"])',
       )
@@ -64,11 +74,12 @@ export function Drawer({ open, onClose, title, children, side = 'right' }: Drawe
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`${PANEL_CLASS[side]} flex flex-col bg-white shadow-2xl outline-none`}
+        className={`${PANEL_CLASS[side]} ${side === 'right' ? (size === 'lg' ? 'max-w-[620px]' : 'max-w-md') : ''} flex flex-col bg-white shadow-2xl outline-none`}
       >
-        <div className="flex h-16 shrink-0 items-center justify-between gap-3 border-b border-warmGray/10 px-6">
+        <div className={header ? 'flex shrink-0 items-start justify-between gap-4 border-b border-warmGray/10 px-6 pb-4 pt-5' : 'flex h-16 shrink-0 items-center justify-between gap-3 border-b border-warmGray/10 px-6'}>
+          {header && <div className="min-w-0 flex-1">{header}</div>}
           {/* Thanh tiêu đề cao cố định: tên dài tối đa 2 dòng rồi cắt, rê chuột xem đủ */}
-          {title && <h2 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 break-words text-lg font-bold text-charcoal">{title}</h2>}
+          {!header && title && <h2 title={typeof title === 'string' ? title : undefined} className="line-clamp-2 min-w-0 break-words text-lg font-bold text-charcoal">{title}</h2>}
           <Button variant="icon" size="sm" onClick={onClose} aria-label="Đóng">
             <CloseIcon />
           </Button>
@@ -76,6 +87,7 @@ export function Drawer({ open, onClose, title, children, side = 'right' }: Drawe
         <div className={side === 'bottom' ? 'flex flex-col overflow-y-auto px-3 py-3' : 'flex-1 flex flex-col overflow-hidden px-6 py-5'}>
           {children}
         </div>
+        {footer && <div className="shrink-0 border-t border-warmGray/15 bg-white px-6 py-4">{footer}</div>}
       </div>
     </>,
     document.body,
