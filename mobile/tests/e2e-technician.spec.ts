@@ -62,7 +62,8 @@ test.describe('Farm Technician trên Pixel_9', () => {
       await device.hideKeyboard()
       await device.tap('Đăng nhập')
       await device.waitFor(/^Phiếu giao cho tôi: \d+$/, { timeout: 30_000 })
-      expect(await device.isVisible('Demo Farm Technician')).toBe(true)
+      // Ô việc và tên ở đầu trang không vẽ cùng lúc: chờ tên thay vì đọc một lần
+      await device.waitFor('Demo Farm Technician')
       await capture(testInfo, 'home')
     })
 
