@@ -73,7 +73,7 @@ function diffLine(indoor: Array<number | null>, outdoor: Array<number | null>, d
   };
 }
 
-// Nhiệt độ và độ ẩm trong nhà so với ngoài trời theo thời gian: số hiện tại ở đầu, mỗi đại lượng một biểu đồ, kèm số đo khí
+// Môi trường trong nhà theo thời gian: nhiệt độ, độ ẩm so với ngoài trời, rồi NH3, CO2 với mức cảnh báo; số hiện tại ở đầu
 export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory }: EnvVariationCardProps): JSX.Element {
   const { t, exact, ago, date, num, hourMinute } = useTranslation(analyticsDict);
   const [range, setRange] = useState<AnalyticsRange>('24h');
@@ -93,6 +93,9 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     const indoorHumidity = series.map(point => point.humidity ?? null);
     const outdoorTemperature = outdoor.map(point => point?.temperature ?? null);
     const outdoorHumidity = outdoor.map(point => point?.humidity ?? null);
+    // NH3, CO2 chỉ có trong nhà; null là khoảng không có số đo, không vẽ thành 0
+    const nh3 = series.map(point => point.nh3_ppm ?? null);
+    const co2 = series.map(point => point.co2_ppm ?? null);
     const build = (indoor: Array<number | null>, outdoorValues: Array<number | null>): LineSeries[] => [
       ...(series.length > 0 ? [{ label: t('chart.indoor'), data: indoor, color: SERIES_COLORS.own }] : []),
       ...(hasOutdoor ? [{ label: t('chart.outdoor'), data: outdoorValues, color: SERIES_COLORS.reference, isDashed: true }] : []),
@@ -103,7 +106,7 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
       labels: timeline.map(timestamp => labelForRange(timestamp, range)),
       temperature: build(indoorTemperature, outdoorTemperature),
       humidity: build(indoorHumidity, outdoorHumidity),
-      indoorTemperature, indoorHumidity, outdoorTemperature, outdoorHumidity,
+      indoorTemperature, indoorHumidity, outdoorTemperature, outdoorHumidity, nh3, co2,
       nowIndoorTemperature: lastValue(indoorTemperature),
       nowIndoorHumidity: lastValue(indoorHumidity),
       latestOutdoor,
@@ -119,6 +122,7 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     [thresholds, t],
   );
   const outOfRange = useMemo(() => ({ color: CHART_COLORS.climateOrange, label: t('chart.outsideRange') }), [t]);
+  const gasOver = useMemo(() => ({ color: CHART_COLORS.climateOrange, label: t('chart.overAlert') }), [t]);
 
   const oneDecimal = (value: number) => exact(value, 1);
 
@@ -131,6 +135,18 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     () => diffLine(model.indoorHumidity, model.outdoorHumidity, gap => t('env.tooltipDiff', { value: `${gap > 0 ? '+' : ''}${exact(gap, 1)}%` })),
     [model, t, exact],
   );
+
+  // Biểu đồ khí: dải là "dưới mức cảnh báo", đoạn trên mức cảnh báo tô cam; NH3, CO2 không điều khiển quạt
+  const gasChart = (gas: 'NH3' | 'CO2', values: Array<number | null>, max: number | undefined) => {
+    if (!values.some(value => value !== null)) {
+      return <ChartEmptyFrame message={t('env.gasEmpty', { gas })} className="h-48" />;
+    }
+    const band = max === undefined ? undefined : { min: 0, max, label: t('env.gasBand', { max }) };
+    return (
+      <LineChartPanel title={t('env.gasTitle', { gas })} unit="ppm" labels={model.labels} series={[{ label: t('chart.indoor'), data: values, color: SERIES_COLORS.own }]} band={band} outOfRange={band && gasOver} formatValue={gas === 'NH3' ? oneDecimal : whole} heightClass="h-48" />
+    );
+  };
+  const whole = (value: number) => exact(value, 0);
 
   const rainfall = totalRainfall(data?.outdoor ?? []);
   const nh3 = telemetry.data.nh3_ppm;
@@ -184,6 +200,10 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <LineChartPanel title={t('env.temperatureTitle')} unit="°C" labels={model.labels} series={model.temperature} band={temperatureBand} outOfRange={outOfRange} extraLine={temperatureDiff} formatValue={oneDecimal} heightClass="h-64" />
           <LineChartPanel title={t('env.humidityTitle')} unit="%" labels={model.labels} series={model.humidity} band={humidityBand} outOfRange={outOfRange} extraLine={humidityDiff} formatValue={oneDecimal} heightClass="h-64" />
+        </div>
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          {gasChart('NH3', model.nh3, thresholds?.nh3_max)}
+          {gasChart('CO2', model.co2, thresholds?.co2_max)}
         </div>
       </>
     );
