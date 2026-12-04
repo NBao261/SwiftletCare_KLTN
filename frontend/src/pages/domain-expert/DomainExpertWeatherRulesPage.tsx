@@ -1,9 +1,10 @@
 // luật phun sương theo thời tiết của nhà; Farm Owner ở farm có chuyên gia gửi đề xuất
 import { useState, useEffect } from 'react'
-import { CloudRain } from 'lucide-react'
+import { CloudRain, Plus } from 'lucide-react'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import { Badge, Button } from '@/components/ui'
 import EmptyState from '@/components/ui/EmptyState'
+import TableEmptyState from '@/components/common/TableEmptyState'
 import ErrorNotice from '@/components/ui/ErrorNotice'
 import LoadError from '@/components/ui/LoadError'
 import CurrentWeather from '@/components/common/CurrentWeather'
@@ -172,7 +173,12 @@ export default function DomainExpertWeatherRulesPage() {
         {count}
         {rules.length >= MAX_RULES
           ? <Badge tone="warning">{t('Đã đạt tối đa 10 luật')}</Badge>
-          : <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>{t('Thêm luật')}</Button>}
+          : (
+            <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              {t('Thêm luật')}
+            </Button>
+          )}
       </div>
     )
   }
@@ -181,12 +187,14 @@ export default function DomainExpertWeatherRulesPage() {
     if (isLoading) return <LoadingSkeleton count={3} className="h-12 w-full rounded-2xl" />
     if (rules.length === 0) {
       return (
-        <EmptyState
-          icon={<CloudRain className="w-8 h-8" />}
-          title={t('Nhà này chưa có luật phun sương theo thời tiết.')}
-          // Người chỉ xem (Kỹ thuật viên) không có nút Thêm luật nên không có câu hướng dẫn
-          description={canEditParameters ? t('Bấm "Thêm luật" ở góc trên để thêm luật đầu tiên.') : undefined}
-        />
+        // Khung trống chuẩn của hệ thống: hình minh hoạ trong khung viền đứt; đệm trên dày vì vòng tròn minh hoạ tràn lên 40px
+        <div className="flex flex-1 items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 pb-10 pt-20">
+          <TableEmptyState
+            title={t('Nhà này chưa có luật phun sương theo thời tiết')}
+            // Người chỉ xem (Kỹ thuật viên) không có nút Thêm luật nên không có câu hướng dẫn
+            description={canEditParameters ? t('Bấm "Thêm luật" ở góc trên để thêm luật đầu tiên.') : undefined}
+          />
+        </div>
       )
     }
     return (
@@ -216,13 +224,15 @@ export default function DomainExpertWeatherRulesPage() {
   return (
     // Farm Owner soạn được; farm có chuyên gia thì nút lưu gửi đề xuất
     <fieldset disabled={!canEditParameters} className="contents">
-    <div className="flex w-full flex-col gap-6">
+    <div className="flex w-full flex-1 flex-col gap-6">
+      {/* Khung giãn tới chân trang; khung trống bên trong giãn theo */}
       <SectionCard
+        className="flex-1"
         description={t('Tự chỉnh mức phun sương theo dự báo thời tiết')}
         help={t('Mỗi giờ hệ thống tự chọn luật khớp với dự báo thời tiết và điều chỉnh mức phun sương trong khoảng ±10%, hiệu lực tối đa 2 giờ. Khi nhiều luật khớp, áp luật có mức chỉnh lớn nhất.')}
         action={renderHeaderAction()}
       >
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-1 flex-col gap-4">
           {/* Lỗi tải dữ liệu */}
           {isError && !isLoading && (
             <LoadError title={t('Không tải được luật phun sương theo thời tiết')} error={loadError} onRetry={() => void refetch()} />

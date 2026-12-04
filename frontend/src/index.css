@@ -18,6 +18,10 @@
   ::-webkit-scrollbar       { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
   ::-webkit-scrollbar-thumb { background: #87838055; border-radius: 3px; }
+
+  /* Bỏ viền focus khi bấm chuột vào biểu đồ Recharts, giữ khi dùng bàn phím */
+  .recharts-wrapper :focus:not(:focus-visible),
+  .recharts-surface:focus:not(:focus-visible) { outline: none; }
 }
 
 @layer components {

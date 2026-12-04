@@ -161,7 +161,7 @@ export default function FarmOwnerAlertsPage(): JSX.Element {
       />
 
       {/* Một card: tên trang đã ở header nên card không lặp tiêu đề */}
-      <SectionCard description={`${t(subtitleKey)}`}>
+      <SectionCard className="flex-1" description={`${t(subtitleKey)}`}>
         <div className="flex flex-wrap items-center gap-3">
           <SelectMenu
             ariaLabel={t('list.filterLevel')}
@@ -194,7 +194,7 @@ export default function FarmOwnerAlertsPage(): JSX.Element {
               ]}
             />
           )}
-          {changedFilters > 0 && <ClearFiltersButton tone="danger" count={changedFilters} className="h-9" onClick={clearFilters} />}
+          {changedFilters > 0 && <ClearFiltersButton count={changedFilters} onClick={clearFilters} />}
         </div>
 
         {isLoading ? (

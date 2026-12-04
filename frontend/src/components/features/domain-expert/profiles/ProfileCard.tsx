@@ -38,7 +38,8 @@ export default function ProfileCard({ profile, onEdit, onApprove, onArchive, dis
   ].filter(Boolean)
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-warmGray/15 bg-white">
+    // Đang mở thì viền xanh như ô lọc đang chọn, để biết hồ sơ nào đang xem; nền giữ trắng cho dễ đọc
+    <div className={cn('overflow-hidden rounded-2xl border bg-white transition-colors', expanded ? 'border-accent-600' : 'border-warmGray/15')}>
       <div
         role="button"
         tabIndex={0}
@@ -136,17 +137,17 @@ export default function ProfileCard({ profile, onEdit, onApprove, onArchive, dis
 
 function FieldRow({ label, value }: { label: string; value: string | number | boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-2">
-      <span className="text-xs text-warmGray">{label}</span>
-      <span className="text-sm font-medium text-charcoal">{String(value)}</span>
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-sm text-graphite">{label}</span>
+      <span className="text-body font-semibold text-charcoal">{String(value)}</span>
     </div>
   )
 }
 
 function GroupBox({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-1.5 rounded-xl bg-warmGray/5 p-3">
-      <p className="text-xs font-semibold text-charcoal">{title}</p>
+    <div className="space-y-2 rounded-xl bg-warmGray/5 p-4">
+      <p className="text-sm font-semibold text-charcoal">{title}</p>
       {children}
     </div>
   )

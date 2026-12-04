@@ -139,7 +139,6 @@ export default function FarmOwnerMaintenancePage(): JSX.Element {
 
       <SectionCard className="flex-1" description={t(tab === 'due' ? 'due.short' : 'list.short')} help={t(tab === 'due' ? 'due.subtitle' : helpKey)} action={createAction}>
         <StatusTabs
-          variant="underline"
           ariaLabel={t('page.tabs')}
           value={tab}
           onChange={setTab}

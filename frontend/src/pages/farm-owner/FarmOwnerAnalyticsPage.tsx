@@ -137,7 +137,7 @@ export default function FarmOwnerAnalyticsPage(): JSX.Element {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5">
       {/* Khung lọc trên header, dưới xl xuống hàng riêng */}
       <HeaderActions>
         <ScopeFilter scope={scope} lockHouse={tab === 'houses'} />

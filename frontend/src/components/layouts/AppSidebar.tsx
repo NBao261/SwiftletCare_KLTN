@@ -175,13 +175,15 @@ export default function AppSidebar({
                 aria-label={navigationLabel(item.label)}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'flex h-12 items-center gap-2 rounded-full px-3.5 transition-colors',
+                  'group relative flex h-12 items-center gap-2 rounded-full px-3.5 transition-colors',
                   isActive ? 'bg-charcoal text-white' : 'text-warmGray hover:bg-warmGray/10',
                 )}
               >
                 <item.icon width={20} height={20} className="shrink-0" />
                 {/* Dock 5 nút (có "Thêm") không đủ chỗ cho nhãn ở màn 375px: chỉ nền tối, tên trang đã ở header */}
-                {isActive && moreSections.length === 0 && <span className="text-sm font-semibold">{navigationLabel(item.label)}</span>}
+                {isActive && moreSections.length === 0
+                  ? <span className="text-sm font-semibold">{navigationLabel(item.label)}</span>
+                  : <DockTip label={navigationLabel(item.label)} />}
               </Link>
             )
           })}
@@ -192,11 +194,12 @@ export default function AppSidebar({
               aria-expanded={isMoreOpen}
               aria-label={navigationLabel('Thêm')}
               className={cn(
-                'relative flex h-12 items-center gap-2 rounded-full px-3.5 transition-colors',
+                'group relative flex h-12 items-center gap-2 rounded-full px-3.5 transition-colors',
                 isMoreActive || isMoreOpen ? 'bg-charcoal text-white' : 'text-warmGray hover:bg-warmGray/10',
               )}
             >
               <DotsThreeOutlineIcon size={20} className="shrink-0" />
+              {!isMoreOpen && <DockTip label={navigationLabel('Thêm')} />}
               {moreSections.some(section => section.items.some(item => (badgeByPath[item.path] ?? 0) > 0)) && (
                 <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-alertRed" />
               )}
@@ -238,5 +241,17 @@ export default function AppSidebar({
         </nav>
       </Drawer>
     </>
+  )
+}
+
+// Tên trang hiện phía trên icon của dock khi rê chuột hoặc Tab tới (aria-label đã đọc tên cho trình đọc màn hình)
+function DockTip({ label }: { label: string }): JSX.Element {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-charcoal px-2.5 py-1 text-small font-semibold text-white opacity-0 shadow-dock transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100"
+    >
+      {label}
+    </span>
   )
 }

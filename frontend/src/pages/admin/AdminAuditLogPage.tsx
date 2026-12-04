@@ -68,7 +68,6 @@ export default function AdminAuditLogPage() {
             description={table.hasFilter
               ? 'Thử từ khoá khác, đổi khoảng thời gian hoặc bỏ bớt bộ lọc.'
               : 'Đăng nhập, khoá/mở khoá, tạo hay xoá tài khoản... sẽ được ghi lại ở đây.'}
-            action={table.hasFilter ? <Button variant="secondary" size="sm" onClick={table.clearFilters}>Xoá bộ lọc</Button> : undefined}
           />
         )}
 

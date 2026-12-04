@@ -18,18 +18,24 @@ export default function TuningSaveBar({ changedCount, isSaving, onSave, onCancel
 
   const hasChanges = changedCount > 0
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-warmGray/10 pt-4">
+    // mt-auto: khung giãn cao bằng khung cạnh bên thì thanh Lưu vẫn nằm ở đáy
+    <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-warmGray/10 pt-4">
       <div className="min-w-0">
         <p className={cn('text-small', hasChanges ? 'font-semibold text-charcoal' : 'text-warmGray')}>
           {hasChanges ? t('{{n}} thay đổi chưa lưu', { n: changedCount }) : t('Chưa có thay đổi')}
         </p>
         {hasChanges && ownerNeedsExpert && <p className="text-small text-warmGray">{t('Áp dụng ngay, chuyên gia sẽ xem lại.')}</p>}
       </div>
-      <div className="flex items-center gap-2">
-        {hasChanges && <Button variant="secondary" size="sm" disabled={isSaving} onClick={onCancel}>{t('Huỷ')}</Button>}
-        <Button variant="accent" size="sm" disabled={!hasChanges} loading={isSaving} onClick={onSave}>
-          {ownerNeedsExpert ? t('Lưu và báo chuyên gia') : t('Lưu')}
-        </Button>
+      {/* Chưa có gì để lưu thì ẩn nút; ô nút giữ chiều cao của nút nên hiện nút lên không làm khung nhảy */}
+      <div className="flex min-h-9 items-center gap-2 max-sm:min-h-11">
+        {hasChanges && (
+          <>
+            <Button variant="secondary" size="sm" disabled={isSaving} onClick={onCancel}>{t('Huỷ')}</Button>
+            <Button variant="accent" size="sm" loading={isSaving} onClick={onSave}>
+              {ownerNeedsExpert ? t('Lưu và báo chuyên gia') : t('Lưu')}
+            </Button>
+          </>
+        )}
       </div>
     </div>
   )

@@ -76,7 +76,7 @@ const CATALOG: Record<MenuGroup, MenuItem[]> = {
       path: '/domain-expert/counting-schedule',
       icon: CrosshairIcon,
       tabs: [
-        { label: 'Lịch đếm', path: '/domain-expert/counting-schedule' },
+        { label: 'Lịch đếm chim', path: '/domain-expert/counting-schedule' },
         { label: 'Vòng đếm', path: '/domain-expert/counting-ring' },
       ],
     },

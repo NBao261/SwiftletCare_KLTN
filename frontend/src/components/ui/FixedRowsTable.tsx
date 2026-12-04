@@ -6,6 +6,8 @@ import { cn } from '@/lib/cn'
 const DEFAULT_PAGE_SIZE = 10
 // Bảng rỗng cao bằng chừng này dòng: đủ chỗ cho hình minh hoạ trạng thái rỗng, không chiếm cả trang
 const EMPTY_ROWS = 4
+// px: thân bảng rỗng không thấp hơn mức này để hình minh hoạ, tiêu đề và mô tả của TableEmptyState không bị cắt khi dòng thấp
+const EMPTY_MIN_HEIGHT = 288
 
 interface PlaceholderRow {
   placeholder: true
@@ -84,7 +86,7 @@ export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick
         rows={displayRows}
         getRowKey={row => (isPlaceholder(row) ? row.id : getRowKey(row))}
         onRowClick={onRowClick ? row => { if (!isPlaceholder(row)) onRowClick(row) } : undefined}
-        rowHeight={rows.length === 0 ? rowHeight * Math.min(pageSize, EMPTY_ROWS) : rowHeight}
+        rowHeight={rows.length === 0 ? Math.max(rowHeight * Math.min(pageSize, EMPTY_ROWS), EMPTY_MIN_HEIGHT) : rowHeight}
         mobileCard={mobileCard ? row => (isPlaceholder(row) ? null : mobileCard(row)) : undefined}
         // Bảng rỗng: chữ rỗng nằm ở lớp phủ bên dưới
         emptyMessage=""

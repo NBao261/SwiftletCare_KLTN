@@ -104,7 +104,7 @@ export default function FarmOwnerScadaPage(): JSX.Element {
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-1 flex-col gap-5">
       {filter}
 
       {/* Thời hạn chọn một lần ở đây cho mọi nút bên dưới */}
@@ -122,8 +122,8 @@ export default function FarmOwnerScadaPage(): JSX.Element {
 
       {devices}
 
-      {/* Lịch sử điều khiển tay của các Zone đang xem: nơi bấm cũng là nơi xem kết quả */}
-      <RelayOverrideHistoryCard zoneIds={zoneIds} />
+      {/* Lịch sử điều khiển tay của các Zone đang xem: nơi bấm cũng là nơi xem kết quả; giãn tới chân trang */}
+      <RelayOverrideHistoryCard zoneIds={zoneIds} className="flex-1" />
     </div>
   );
 }

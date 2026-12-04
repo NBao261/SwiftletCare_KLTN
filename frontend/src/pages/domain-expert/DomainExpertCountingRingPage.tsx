@@ -76,7 +76,8 @@ export default function DomainExpertCountingRingPage() {
 
       {!isLoading && !isError && camera && (camera.counting_ring_history?.length ?? 0) > 0 && (
         <SectionCard title={t('Lịch sử vòng đếm')}>
-          <CountingRingHistory camera={camera} />
+          {/* key theo camera: đổi camera thì về trang 1, xếp mới nhất trước */}
+          <CountingRingHistory key={camera._id} camera={camera} />
         </SectionCard>
       )}
     </div>

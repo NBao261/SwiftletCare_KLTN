@@ -39,7 +39,7 @@ export default function AuditLogFilters({ table }: { table: AuditLogTableState }
         <SelectMenu ariaLabel="Lọc theo người thực hiện" value={table.actorId} options={actorOptions} onChange={table.setActorId} className="max-w-[16rem]" />
         <SelectMenu ariaLabel="Lọc theo hành động" value={table.action} options={actionOptions} onChange={table.setAction} className="max-w-[16rem]" />
         <SelectMenu ariaLabel="Lọc theo khoảng thời gian" value={table.datePreset} options={DATE_OPTIONS} onChange={table.setDatePreset} className="max-w-[16rem]" />
-        {table.hasFilter && <ClearFiltersButton onClick={table.clearFilters} />}
+        {table.hasFilter && <ClearFiltersButton count={table.filterCount} onClick={table.clearFilters} />}
       </div>
       {actors.truncated && (
         <p className="text-xs text-warmGray">

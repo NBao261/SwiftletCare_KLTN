@@ -128,8 +128,8 @@ export default function DomainExpertZoneTuningPage() {
       )}
 
       {/* key theo Zone: đổi Zone thì khối dựng lại, không mang số chưa lưu của Zone trước sang Zone mới */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-6">
+      {/* Lưới 2x2: hai khung cùng hàng cao bằng nhau (khung giãn theo ô lưới, thanh Lưu ở đáy khung) */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <fieldset disabled={!canEditParameters} className="contents">
             <ThresholdColumn
               key={zoneId ?? 'none'}
@@ -142,19 +142,6 @@ export default function DomainExpertZoneTuningPage() {
             />
           </fieldset>
 
-          <fieldset disabled={!canEditParameters} className="contents">
-            <ReturnRateDropCard
-              houseName={house?.name}
-              value={house?.bird_count_tuning?.return_rate_drop_pct}
-              isSaving={returnRateDrop.update.isPending}
-              isResetting={returnRateDrop.reset.isPending}
-              onSave={value => house && notify(returnRateDrop.update.mutateAsync({ houseId: house._id, value }), 'Đã lưu mức giảm tỷ lệ chim về của nhà')}
-              onReset={() => (house ? notify(returnRateDrop.reset.mutateAsync(house._id), 'Đã khôi phục mức giảm tỷ lệ chim về mặc định') : undefined)}
-            />
-          </fieldset>
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-6">
           <fieldset disabled={!canEditParameters} className="contents">
             <FuzzyTuningColumn
               key={zoneId ?? 'none'}
@@ -170,6 +157,17 @@ export default function DomainExpertZoneTuningPage() {
           </fieldset>
 
           <fieldset disabled={!canEditParameters} className="contents">
+            <ReturnRateDropCard
+              houseName={house?.name}
+              value={house?.bird_count_tuning?.return_rate_drop_pct}
+              isSaving={returnRateDrop.update.isPending}
+              isResetting={returnRateDrop.reset.isPending}
+              onSave={value => house && notify(returnRateDrop.update.mutateAsync({ houseId: house._id, value }), 'Đã lưu mức giảm tỷ lệ chim về của nhà')}
+              onReset={() => (house ? notify(returnRateDrop.reset.mutateAsync(house._id), 'Đã khôi phục mức giảm tỷ lệ chim về mặc định') : undefined)}
+            />
+          </fieldset>
+
+          <fieldset disabled={!canEditParameters} className="contents">
             <DetectionColumn
               key={zoneId ?? 'none'}
               data={detection.data}
@@ -181,7 +179,6 @@ export default function DomainExpertZoneTuningPage() {
               onReset={() => notify(resetDetection.mutateAsync(), 'Đã khôi phục tham số phát hiện mặc định')}
             />
           </fieldset>
-        </div>
       </div>
 
     </div>

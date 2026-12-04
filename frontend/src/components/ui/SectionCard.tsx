@@ -31,9 +31,9 @@ export default function SectionCard({ icon, title, description, help, action, cl
           )}
           <div className="min-w-0">
             {title && <h2 className="flex flex-wrap items-center gap-2 break-words text-h2 text-charcoal">{tr(title)}{help && <InfoTip>{help}</InfoTip>}</h2>}
-            {/* Mô tả là chữ đọc: text-body màu graphite, chuỗi chỉ 1 dòng (rê chuột xem đủ) */}
+            {/* Mô tả là chữ đọc: 16px (text-base) màu graphite, không in đậm, chuỗi chỉ 1 dòng (rê chuột xem đủ) */}
             {description && (
-              <div className={cn('flex items-center gap-1 break-words text-body text-graphite', title && 'mt-1')}>
+              <div className={cn('flex items-center gap-1 break-words text-base text-graphite', title && 'mt-1')}>
                 <div className={cn('min-w-0', typeof description === 'string' && 'line-clamp-1')} title={typeof description === 'string' ? tr(description) : undefined}>{tr(description)}</div>
                 {help && !title && <InfoTip>{help}</InfoTip>}
               </div>

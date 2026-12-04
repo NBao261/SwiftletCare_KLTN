@@ -167,7 +167,7 @@ export default function AdminDeviceStockPage() {
           <SelectMenu ariaLabel="Lọc theo loại thiết bị" value={kind} options={KIND_OPTIONS} onChange={withReset(setKind)} />
           <SelectMenu ariaLabel="Lọc theo trạng thái nhãn" value={status} options={STATUS_OPTIONS} onChange={withReset(setStatus)} />
           <SortChips fields={SORT_FIELDS} sortBy={sortBy} sortDir={sortDir} onChange={handleSortChange} />
-          {hasActiveFilters && <ClearFiltersButton onClick={clearFilters} />}
+          {hasActiveFilters && <ClearFiltersButton count={[search, kind, status, sortBy !== DEFAULT_SORT_BY || sortDir !== DEFAULT_SORT_DIR].filter(Boolean).length} onClick={clearFilters} />}
         </div>
 
         <DataTable

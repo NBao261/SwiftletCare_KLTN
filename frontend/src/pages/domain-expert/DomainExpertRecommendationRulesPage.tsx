@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Lightbulb } from 'lucide-react'
 import { PlusIcon } from '@phosphor-icons/react'
 import StatusTabs from '@/components/common/StatusTabs'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import RecommendationEffectPanel from '@/components/features/domain-expert/recommendations/RecommendationEffectPanel'
 import RecommendationRuleFormModal from '@/components/features/domain-expert/recommendations/RecommendationRuleFormModal'
 import RecommendationRuleRow from '@/components/features/domain-expert/recommendations/RecommendationRuleRow'
@@ -57,7 +58,8 @@ export default function DomainExpertRecommendationRulesPage() {
   }
   if (!rules.isLoading && !rules.isError && rules.records.length === 0) {
     rulesBody = (
-      <p className="py-6 text-center text-sm text-warmGray">{t('rules.emptyTitle')}</p>
+      // Khung trống chuẩn của hệ thống (hình minh hoạ trong khung viền đứt), giãn hết phần còn lại của khung
+      <FilteredEmptyState title={t('rules.emptyTitle')} description={t('rules.emptyHint')} />
     )
   }
   if (!rules.isLoading && !rules.isError && rules.records.length > 0) {
@@ -99,7 +101,9 @@ export default function DomainExpertRecommendationRulesPage() {
 
   return (
     <>
+      {/* Khung giãn tới chân trang như các trang cùng nhóm */}
       <SectionCard
+        className="flex-1"
         description={t('rules.subtitle')}
         action={tab === 'rules' && canEditParameters && (
           <Button size="sm" onClick={() => setEditing(null)}>
@@ -109,7 +113,6 @@ export default function DomainExpertRecommendationRulesPage() {
         )}
       >
         <StatusTabs
-          variant="underline"
           ariaLabel={t('rules.tabs')}
           value={tab}
           onChange={setTab}

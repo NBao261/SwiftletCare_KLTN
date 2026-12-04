@@ -42,7 +42,8 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
       <ResponsiveContainer width="100%" height={120}>
         <BarChart data={src.data} barCategoryGap="25%" margin={{ top: 10, right: 4, left: -16, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#EAEAEA" vertical={false} />
-          <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#878380' }} axisLine={false} tickLine={false} interval={2} />
+          {/* Vài trăm mẫu trong ±30 phút: Recharts tự bỏ nhãn giờ bị chồng (cách nhau ≥ 40px), luôn giữ giờ đầu và cuối */}
+          <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#878380' }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={40} />
           <YAxis domain={src.domain} ticks={src.ticks} interval={0} tick={{ fontSize: 10, fill: '#878380' }} axisLine={false} tickLine={false} unit={src.unit} />
           <Tooltip content={<ChartTooltip unit={src.unit} />} />
           {src.refY !== undefined && (

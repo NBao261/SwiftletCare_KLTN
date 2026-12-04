@@ -287,7 +287,15 @@ export default function DomainExpertHistoryPage() {
   }
 
   return (
-    <SectionCard description={t('{{n}} bản ghi', { n: total })}>
+    // Dòng mô tả cỡ chữ đọc, không in đậm (như các trang chuyên gia khác): đây là gì, của ai; dòng dưới là số lượng
+    <SectionCard
+      description={(
+        <>
+          <p>{t('Quyết định chuyên môn của chuyên gia và chủ nhà yến ở trang trại đang chọn')}</p>
+          <p className="mt-0.5">{isFiltered ? t('{{n}} quyết định khớp bộ lọc', { n: total }) : t('{{n}} quyết định', { n: total })}</p>
+        </>
+      )}
+    >
       {/* Ô lọc bên trái, danh sách mở sang phải không bị mép trang che */}
       <div className="flex flex-wrap items-center gap-2.5">
         <SelectMenu
