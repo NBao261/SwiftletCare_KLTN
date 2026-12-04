@@ -113,7 +113,7 @@ export function getNotificationActionLabel(target: NotificationTarget): string |
     case 'recommendationRule':
       return t('Xem luật')
     case 'expertActivity':
-      return t('Xem hoạt động chuyên gia')
+      return t('Xem quyết định chuyên gia')
     default:
       return null
   }

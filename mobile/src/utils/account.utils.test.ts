@@ -3,13 +3,13 @@ import { formatDayWindowsInline } from '@/utils/countingSchedule.utils'
 import type { FarmMember } from '@/types'
 import {
   buildDecisionDetail,
-  buildProposalDetail,
-  buildReviewDetail,
   describeActivityChanges,
   describeReviewChanges,
+  formatRingCount,
   getActivityVerdict,
   getDaysLeft,
   getDeletionDeadline,
+  getDecisionActorText,
   getDecisionLines,
   getDetailPreview,
   getExpertActionLabel,
@@ -18,10 +18,12 @@ import {
   getProposalLines,
   humanizeChangeText,
   isReviewPending,
+  ringRecordsOf,
   sortMembers,
   summarizeMembers,
 } from '@/utils/account.utils'
 import { formatDateTime } from '@/utils/date.utils'
+import { getAlertTypeLabelOrOther } from '@/utils/label.utils'
 
 function buildMember(userId: string, extra: Partial<FarmMember> = {}): FarmMember {
   return { user_id: userId, is_primary: false, joined_at: '2026-10-01T00:00:00.000Z', ...extra }
@@ -72,8 +74,9 @@ describe('các hàm phụ của trang Tài khoản', () => {
     expect(isReviewPending('ACCEPTED')).toBe(false)
   })
 
-  it('tên quyết định theo mã action của backend, mã lạ thì "Quyết định khác"', () => {
-    expect(getExpertActionLabel('ALERT_VERDICT_SET')).toBe('Phán quyết cảnh báo')
+  it('tên quyết định theo mã action của backend như ô lọc của web, mã lạ thì "Quyết định khác"', () => {
+    expect(getExpertActionLabel('ALERT_VERDICT_SET')).toBe('Kiểm chứng cảnh báo')
+    expect(getExpertActionLabel('REVIEW_REVERTED')).toBe('Hoàn tác thay đổi của chủ nhà yến')
     expect(getExpertActionLabel('SOMETHING_NEW')).toBe('Quyết định khác')
   })
 
@@ -255,10 +258,73 @@ describe('getDetailPreview', () => {
   })
 })
 
-describe('bảng chi tiết ở màn Hoạt động chuyên gia', () => {
+describe('lịch sử quyết định như trang của web', () => {
   const longNote = 'Chim về muộn vì mưa kéo dài cả buổi chiều, '.repeat(5).trim()
+  const ring = { points: [[0, 0], [1, 0], [1, 1]], into_ring_is_exit: false }
 
-  it('quyết định: kết luận cảnh báo đứng đầu, ghi chú dài giữ đủ, có người làm, giờ và nơi', () => {
+  it('kiểm chứng cảnh báo: kết luận và loại cảnh báo, rồi ghi chú giữ đủ trong ngoặc kép', () => {
+    expect(getDecisionLines({ action: 'ALERT_VERDICT_SET', metadata: { result: 'REJECTED', note: longNote } })).toEqual([
+      'Bác bỏ báo động giả',
+      `"${longNote}"`,
+    ])
+    expect(getDecisionLines({ action: 'ALERT_VERDICT_SET', metadata: { result: 'CONFIRMED', type: 'NOISE_ANOMALY' } })).toEqual([
+      `Xác nhận sự cố thật · ${getAlertTypeLabelOrOther('NOISE_ANOMALY')}`,
+    ])
+    // Thiếu cả kết luận và loại: ghi tên hành động, không để trống
+    expect(getDecisionLines({ action: 'ALERT_VERDICT_SET', metadata: {} })).toEqual(['Kiểm chứng cảnh báo'])
+  })
+
+  it('kết luận báo cáo ghi câu kết luận; backend không lưu chữ thì một câu chung', () => {
+    expect(getDecisionLines({ action: 'HEALTH_REPORT_CONCLUDED', metadata: { text: ' Đàn ổn định ' } })).toEqual([
+      'Kết luận: "Đàn ổn định"',
+    ])
+    expect(getDecisionLines({ action: 'HEALTH_REPORT_CONCLUDED', metadata: { house_id: 'h1', kind: 'DAILY' } })).toEqual([
+      'Đã cập nhật kết luận chuyên gia',
+    ])
+  })
+
+  it('lịch đếm ghi từng khung tạm, hồ sơ theo mùa của lịch mới; không có gì là khung mặc định', () => {
+    const after = {
+      temporary: [
+        { from: '2026-12-01', to: '2026-12-05' },
+        { from: '2026-12-24', to: '2026-12-24' },
+      ],
+      profiles: [{ name: 'Mùa mưa', from: '06-01', to: '08-31' }],
+    }
+    expect(getDecisionLines({ action: 'COUNTING_SCHEDULE_UPDATED', metadata: { before: null, after } })).toEqual([
+      'Khung tạm 01/12–05/12',
+      'Khung tạm 24/12',
+      'Hồ sơ Mùa mưa 01/06–31/08',
+    ])
+    expect(getDecisionLines({ action: 'COUNTING_SCHEDULE_UPDATED', metadata: { after: {} } })).toEqual(['Khung mặc định'])
+  })
+
+  it('vòng đếm ghi số vòng trước → sau rồi từng vòng; số vòng không đổi thì chỉ ghi số mới', () => {
+    const lines = getDecisionLines({ action: 'COUNTING_RING_UPDATED', metadata: { before: [ring], after: [ring, ring] } })
+    expect(lines[0]).toBe('Vòng đếm: 1 vòng → 2 vòng')
+    expect(lines).toHaveLength(3)
+    expect(getDecisionLines({ action: 'COUNTING_RING_UPDATED', metadata: { before: [ring], after: [ring] } })[0]).toBe(
+      'Vòng đếm: 1 vòng',
+    )
+  })
+
+  it('loại khác ghi từng chỉ số cũ → mới; không đọc được gì thì một câu chung', () => {
+    expect(getDecisionLines({ action: 'THRESHOLD_UPDATED', metadata: {} })).toEqual([
+      'Đã cập nhật thông số vận hành của trang trại',
+    ])
+  })
+
+  it('người quyết định: tên rồi vai trò; chủ trại quyết thay khi farm chưa có chuyên gia ghi "thay chuyên gia"', () => {
+    expect(getDecisionActorText({ actor: { _id: 'expert', full_name: 'Trần An' }, actor_role: 'DOMAIN_EXPERT' })).toBe(
+      'Trần An · Chuyên gia',
+    )
+    expect(getDecisionActorText({ actor: { _id: 'owner', full_name: 'Lê Lan' }, actor_role: 'FARM_OWNER' })).toBe(
+      'Lê Lan · Chủ trại · thay chuyên gia',
+    )
+    expect(getDecisionActorText({ actor: null, actor_role: 'FARM_OWNER' })).toBe('Chủ trại · thay chuyên gia')
+  })
+
+  it('bảng chi tiết: tên hành động, người làm, giờ, nơi và đủ mọi dòng nội dung', () => {
     const entry = {
       action: 'ALERT_VERDICT_SET',
       actor: { _id: 'expert', full_name: 'Trần An' },
@@ -266,68 +332,42 @@ describe('bảng chi tiết ở màn Hoạt động chuyên gia', () => {
       metadata: { result: 'REJECTED', note: longNote },
       created_at: '2026-11-20T03:00:00.000Z',
     }
-    expect(getDecisionLines(entry)).toEqual(['Kết luận: bác bỏ cảnh báo', `Ghi chú: ${longNote}`])
-
-    const detail = buildDecisionDetail(entry, 'Nhà A › Tầng 1')
-    expect(detail.title).toBe(getExpertActionLabel('ALERT_VERDICT_SET'))
+    const detail = buildDecisionDetail(entry, 'Nhà A · Tầng 1')
+    expect(detail.title).toBe('Kiểm chứng cảnh báo')
     expect(detail.facts).toEqual([
-      { label: 'Người làm', value: 'Trần An (Chuyên gia)' },
+      { label: 'Người làm', value: 'Trần An · Chuyên gia' },
       { label: 'Lúc', value: formatDateTime('2026-11-20T03:00:00.000Z') },
-      { label: 'Nơi', value: 'Nhà A › Tầng 1' },
+      { label: 'Nơi', value: 'Nhà A · Tầng 1' },
     ])
     expect(detail.lines).toEqual(getDecisionLines(entry))
+    expect(buildDecisionDetail(entry, '').facts.at(-1)).toEqual({ label: 'Nơi', value: '_' })
   })
 
-  it('mục chờ duyệt: đủ mọi giá trị đổi, chưa xử lý thì không có giờ chuyên gia', () => {
-    const review = {
-      group: 'health_levels' as const,
-      status: 'PENDING_REVIEW' as const,
-      old_values: { air_slight_h: 1, air_clear_h: 4, noise_slight: 2 },
-      new_values: { air_slight_h: 2, air_clear_h: 5, noise_slight: 3 },
-      created_at: '2026-11-21T01:00:00.000Z',
-      reviewed_at: null,
-    }
-    const detail = buildReviewDetail(review, '')
-    expect(detail.title).toBe('Mức chỉ số sức khỏe')
-    expect(detail.status).toBe('Chờ chuyên gia duyệt')
-    expect(detail.lines).toHaveLength(3)
-    expect(detail.facts).toEqual([
-      { label: 'Nơi', value: '_' },
-      { label: 'Bạn sửa lúc', value: formatDateTime('2026-11-21T01:00:00.000Z') },
-    ])
-  })
-
-  it('mục đã xử lý: thêm giờ chuyên gia xử lý', () => {
-    const detail = buildReviewDetail(
-      {
-        group: 'return_rate_drop',
-        status: 'REVERTED',
-        old_values: { return_rate_drop_pct: 20 },
-        new_values: { return_rate_drop_pct: 25 },
-        created_at: '2026-11-21T01:00:00.000Z',
-        reviewed_at: '2026-11-21T05:00:00.000Z',
-      },
-      'Nhà A',
-    )
-    expect(detail.facts.at(-1)).toEqual({
-      label: 'Chuyên gia xử lý lúc',
-      value: formatDateTime('2026-11-21T05:00:00.000Z'),
-    })
-  })
-
-  it('gợi ý hệ số: lý do từ chối ở cuối, có giờ gửi và giờ chuyên gia quyết định', () => {
+  it('gợi ý hệ số: lý do từ chối ở cuối', () => {
     const proposal = {
-      status: 'REJECTED' as const,
       current_values: { fuzzy_humidity_band: 5 },
       suggested_values: { fuzzy_humidity_band: 6 },
       note: longNote,
-      created_at: '2026-11-19T02:00:00.000Z',
-      decided_at: '2026-11-19T08:00:00.000Z',
     }
     expect(getProposalLines(proposal).at(-1)).toBe(`Lý do: ${longNote}`)
-    const detail = buildProposalDetail(proposal, 'Nhà A › Tầng 1')
-    expect(detail.title).toBe('Gợi ý hệ số')
-    expect(detail.facts.map(fact => fact.label)).toEqual(['Nơi', 'Gửi lúc', 'Chuyên gia quyết định lúc'])
+  })
+})
+
+describe('số vòng đếm như web', () => {
+  const ring = { points: [[0, 0], [1, 0], [1, 1]] }
+
+  it('đọc danh sách vòng, vòng bọc trong { rings } / { ring } và một vòng của mục cũ; bỏ phần tử không có điểm', () => {
+    expect(ringRecordsOf([ring, ring])).toHaveLength(2)
+    expect(ringRecordsOf({ rings: [ring] })).toHaveLength(1)
+    expect(ringRecordsOf({ ring })).toHaveLength(1)
+    expect(ringRecordsOf(ring)).toHaveLength(1)
+    expect(ringRecordsOf([{ name: 'không có điểm' }, null])).toEqual([])
+  })
+
+  it('không có vòng nào là vòng mặc định của camera', () => {
+    expect(formatRingCount([ring, ring])).toBe('2 vòng')
+    expect(formatRingCount([])).toBe('Vòng mặc định')
+    expect(formatRingCount(null)).toBe('Vòng mặc định')
   })
 })
 

@@ -59,7 +59,8 @@ export function openNotificationTarget(target: NotificationTarget) {
     router.push({ pathname: '/recommendation-rules', params: { ruleId: target.ruleId } })
     return
   }
-  if (target.kind === 'expertActivity') router.push('/(tabs)/profile/expert-activity')
+  // Quyết định của chuyên gia: màn Quyết định chuyên gia của chủ trại, ngoài các tab nên ‹ về lại trang thông báo
+  if (target.kind === 'expertActivity') router.push('/expert-decisions')
 }
 
 // Bấm một thông báo trong chuông: đánh dấu đã đọc (số giảm ngay) rồi mở trang chi tiết của thông báo đó; trang chi tiết có nút mở thẳng

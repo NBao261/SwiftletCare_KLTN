@@ -99,6 +99,8 @@ export default function RootLayout() {
               <Stack.Screen name="report-preview/[reportId]" />
               {/* Kiểm chứng cảnh báo suy luận (MF-04), mở từ Trang chủ, ngoài các tab */}
               <Stack.Screen name="alert-verdicts/index" />
+              {/* Quyết định chuyên gia của chủ trại (EXPERT-FR-009, 010, 011), mở từ Trang chủ và thông báo, ngoài các tab */}
+              <Stack.Screen name="expert-decisions/index" />
             </Stack>
             {/* Báo mất mạng / mất kết nối máy chủ trên mọi màn, nằm ngay dưới thanh trạng thái */}
             <ConnectionBanner />
