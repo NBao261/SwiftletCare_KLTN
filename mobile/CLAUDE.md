@@ -15,8 +15,10 @@ Rules and map for `mobile/` (Expo SDK 58 + Expo Router 58 + React Native 0.88 + 
 npm ci                      # install from the committed package-lock.json
 npx expo start              # or: npm start / npm run android / npm run ios
 npm run lint                # eslint . (flat config: eslint.config.js, eslint-config-expo)
-npm run typecheck           # tsc --noEmit
+npm run typecheck           # tsc --noEmit for the app, then tsconfig.e2e.json for the Playwright tests
 npm test                    # jest (jest-expo preset); CI runs `npx jest --passWithNoTests`
+npm run test:e2e            # Playwright on Expo web (e2e/, playwright.config.ts); test:e2e:ui opens the Playwright UI
+npm run test:e2e:android    # Playwright + adb on the Pixel_9 emulator in Expo Go (tests/, playwright.android.config.ts)
 npx expo install <pkg>      # add or upgrade a package at the version matching the Expo SDK
 npx expo install --check    # list packages whose version does not match the SDK
 npx expo-doctor@latest      # project health: app.json schema, SDK versions, duplicate native modules
@@ -24,6 +26,10 @@ npm run build:dev|build:preview|build:prod   # EAS profiles in eas.json
 ```
 
 SDK upgrades (steps and the packages kept outside the SDK list, with reasons): `MOBILE_GUIDE.md` §1 "Nâng cấp Expo SDK". After an upgrade, delete `node_modules` + `package-lock.json` and reinstall clean — installing over the old lock nests `expo-modules-core`/`babel-preset-expo` under `node_modules/expo/` and breaks autolinking.
+
+E2E tests (Playwright; jest and the app tsconfig skip both folders; CI does not run them, so a PR quotes its local run):
+- `e2e/` — the auth screens on Expo web (port 8090), and sign-in for the three roles against the backend of `E2E_API_URL` (default `localhost:3000`); the sign-in tests skip themselves when that backend is down or `backend/.env` points at a remote database.
+- `tests/` — the Farm Technician flow on a native app: the AVD `Pixel_9` (`E2E_AVD`) with Expo Go 58 and the docker Mongo (`docker compose up -d mongodb emqx`). The global setup boots the emulator if needed, runs `adb reverse`, turns animations off (uiautomator cannot read a screen that keeps animating) and restores them at the end, and reseeds `seed` + `seed:demo` into the database `swiftletcare_mobile_e2e`; it refuses a non-local `E2E_MONGODB_URI`. Playwright starts its own backend on port 3001 (own MQTT client id, local broker, SMTP, FCM and Telegram off, `tests/helpers/androidEnv.ts`) and Metro on 8082 (`E2E_METRO_PORT`), so the everyday backend on 3000 keeps running. Screenshots land in `test-results/technician-flow/`; the HTML report in `playwright-report/android/`.
 
 Configure `EXPO_PUBLIC_API_URL` / `EXPO_PUBLIC_WS_URL` in `.env` (template `.env.example`); defaults point at `localhost:3000`. `EXPO_PUBLIC_STREAM_URL` is the HLS root of MediaMTX (default `http://localhost:8888`); the live stream plays HLS with `expo-video` and a 60 s token from `GET /devices/camera-nodes/{id}/stream-token` (VISION-FR-013) — MediaMTX must have HLS enabled. The app is locked to portrait (`app/_layout.tsx`); only the camera full screen of screen B (`components/farm/CameraFullscreenModal`) turns to landscape (`expo-screen-orientation`). CI (`.github/workflows/ci.yml`, job Mobile) runs `npm ci`, `lint`, `typecheck` and `jest --passWithNoTests` on every PR that touches `mobile/`.
 
