@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler'
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
+import { KeyboardAwareScrollView, KeyboardController } from 'react-native-keyboard-controller'
 import Animated, {
   ReduceMotion,
   SlideInDown,
@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
+import { FormKeyboardToolbar, FORM_KEYBOARD_TOOLBAR_SPACE } from '@/components/common/FormKeyboardToolbar'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
@@ -27,8 +28,10 @@ const DISMISS_VELOCITY = 800
 const CLOSE_FALLBACK_MS = 300
 const SLIDE_OUT = { duration: 200, reduceMotion: ReduceMotion.System }
 const SPRING_BACK = { damping: 20, stiffness: 220, reduceMotion: ReduceMotion.System }
-// Ô đang nhập cách mép trên bàn phím một khoảng để thấy cả câu lỗi dưới ô
+// Ô đang nhập cách mép trên thanh "Xong" một khoảng để thấy cả câu lỗi dưới ô
 const KEYBOARD_GAP = Spacing.xl
+// Nội dung cuối bảng (nút gửi) cách mép trên thanh "Xong" khi bàn phím mở
+const TOOLBAR_CLEARANCE = Spacing.sm
 
 interface BottomSheetProps {
   visible: boolean
@@ -43,18 +46,31 @@ interface BottomSheetProps {
 // xuống. Nội dung cuộn trong bảng (bảng cao tối đa tới dưới thanh trạng thái). Bàn phím mở thì cuối nội dung có thêm một khoảng
 // đúng bằng bàn phím (mode "layout" của react-native-keyboard-controller, theo dõi được bàn phím cả trong Modal): bảng cao lên nên
 // ô đang nhập và nút gửi nằm trên bàn phím, kể cả bảng ngắn; bảng chạm trần thì ô đang nhập tự cuộn lên. Nút bấm được ngay lần
-// chạm đầu
+// chạm đầu. Bàn phím mở thì sát trên nó có thanh ‹ › "Xong" như các trang cài đặt (user, 04/12/2026), và chạm nền mờ chỉ đóng bàn
+// phím, không đóng bảng: chữ vừa gõ vẫn còn trong ô; chạm nền mờ lần nữa mới đóng bảng
 export function BottomSheet({ visible, onClose, children, footer }: BottomSheetProps) {
   const palette = usePalette()
   const insets = useSafeAreaInsets()
   const { height: windowHeight } = useWindowDimensions()
   const translateY = useSharedValue(0)
   const maxHeight = windowHeight - insets.top - Spacing.xl
+  const contentPaddingBottom = footer ? Spacing.lg : Spacing.lg + insets.bottom
+  // Khoảng dưới nội dung khi bàn phím mở là phần đệm đáy cộng phần thêm này: đủ chỗ cho thanh "Xong" để thanh không che nút gửi
+  const extraKeyboardSpace = Math.max(0, FORM_KEYBOARD_TOOLBAR_SPACE + TOOLBAR_CLEARANCE - contentPaddingBottom)
 
   // Mỗi lần mở bảng bắt đầu ở đúng chỗ, không giữ độ kéo của lần trước
   useEffect(() => {
     if (visible) translateY.set(0)
   }, [visible, translateY])
+
+  // Chạm nền mờ lúc đang gõ: chỉ đóng bàn phím, giữ bảng và chữ đã nhập
+  const handleBackdropPress = () => {
+    if (KeyboardController.isVisible()) {
+      void KeyboardController.dismiss()
+      return
+    }
+    onClose()
+  }
 
   const requestClose = () => {
     onClose()
@@ -85,7 +101,7 @@ export function BottomSheet({ visible, onClose, children, footer }: BottomSheetP
         {/* Nền mờ dùng token secondary (Ink mờ 55%) — không thêm màu mới */}
         <Pressable
           style={[StyleSheet.absoluteFill, { backgroundColor: palette.secondary }]}
-          onPress={onClose}
+          onPress={handleBackdropPress}
           accessibilityRole="button"
           accessibilityLabel={t('Đóng')}
         />
@@ -104,8 +120,9 @@ export function BottomSheet({ visible, onClose, children, footer }: BottomSheetP
             </GestureDetector>
             <KeyboardAwareScrollView
               style={styles.scroll}
-              contentContainerStyle={[styles.content, { paddingBottom: footer ? Spacing.lg : Spacing.lg + insets.bottom }]}
-              bottomOffset={KEYBOARD_GAP}
+              contentContainerStyle={[styles.content, { paddingBottom: contentPaddingBottom }]}
+              bottomOffset={FORM_KEYBOARD_TOOLBAR_SPACE + KEYBOARD_GAP}
+              extraKeyboardSpace={extraKeyboardSpace}
               // Chế độ mặc định "insets" chỉ cuộn trong bảng, không đẩy bảng lên: bảng ngắn ở đáy màn bị bàn phím che ô nhập
               mode="layout"
               keyboardShouldPersistTaps="handled"
@@ -126,6 +143,8 @@ export function BottomSheet({ visible, onClose, children, footer }: BottomSheetP
             )}
           </Animated.View>
         </Animated.View>
+        {/* Đặt trong Modal, khung phủ cả màn: thanh nằm sát trên bàn phím */}
+        <FormKeyboardToolbar />
       </GestureHandlerRootView>
     </Modal>
   )

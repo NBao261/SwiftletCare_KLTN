@@ -3,6 +3,7 @@ import { Redirect } from 'expo-router'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NotificationSettingsContent } from '@/components/alert/NotificationSettingsContent'
+import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Spacing } from '@/constants/theme'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
@@ -30,12 +31,15 @@ export default function NotificationSettingsScreen() {
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader title={t('Cài đặt thông báo')} onBack={goBack} />
       <KeyboardAwareScrollView
+        bottomOffset={FORM_KEYBOARD_BOTTOM_OFFSET}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + insets.bottom }]}
       >
         <NotificationSettingsContent />
       </KeyboardAwareScrollView>
+      {/* Ô giờ yên lặng dùng bàn phím số: iOS không có phím đóng, thanh "Xong" đóng bàn phím */}
+      <FormKeyboardToolbar />
     </View>
   )
 }
