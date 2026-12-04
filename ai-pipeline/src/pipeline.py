@@ -63,6 +63,14 @@ class FramePipeline:
         """Count this track? In motion mode only if YOLO saw a swiftlet on it at least once (not insects or noise)."""
         return self.motion is None or int(track_id) in self.confirmed
 
+    def counted(self, tracks: sv.Detections) -> sv.Detections:
+        """The tracks to draw: the ones that will count. A bright bird crossing the hole leaves 1–3-frame MOG2 fragments
+        at the hole edge that YOLO almost never confirms (24/10/2026: 15 of 278 fragments under 24 px); the counter
+        still gets every track, so a bird born small in the hole keeps its start."""
+        if self.motion is None or not len(tracks):
+            return tracks
+        return tracks[np.array([self.is_confirmed(t) for t in tracks.tracker_id], bool)]
+
     def track(self, frame: np.ndarray) -> Tuple[sv.Detections, float, int]:
         """Returns (tracks in full-frame pixels at real size, sum of detection confidences, detections).
 

@@ -359,8 +359,9 @@ def main() -> None:
             day_date, day_base, day_mark = today, load_day_total(today) if live else 0, day_now
         day_total = day_base + day_now - day_mark
 
-        # pipe.shown: vết chuyển động trễ 1 frame, vẽ lên đúng frame của chúng
-        annotated = draw(pipe.shown.copy(), tracks, day_counter, day_total, show_rings) if server.watching_boxes or pusher else None
+        # pipe.shown: vết chuyển động trễ 1 frame, vẽ lên đúng frame của chúng; chỉ vẽ vết được đếm
+        annotated = draw(pipe.shown.copy(), pipe.counted(tracks), day_counter, day_total, show_rings) \
+            if server.watching_boxes or pusher else None
         server.publish(annotated, frame)
         if pusher:
             pusher.update(annotated)

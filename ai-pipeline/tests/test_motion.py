@@ -98,7 +98,7 @@ def run_square(sees: bool):
             frame[100:100 + SIDE, x:x + SIDE] = 255
         tracks, _, _ = pipe.track(frame)
         counter.update(tracks.tracker_id if tracks.tracker_id is not None else [], tracks.xyxy)
-        shown.append((pipe.shown, tracks))
+        shown.append((pipe.shown, pipe.counted(tracks)))
     return pipe, counter, shown
 
 
@@ -113,9 +113,10 @@ def test_moving_square_is_one_track_drawn_on_its_own_frame_and_counted_once_conf
     assert not pipe.confirmed, "confirmed ids are forgotten once the counters have finished them"
 
 
-def test_unconfirmed_square_is_tracked_but_not_counted_and_yolo_stops_once_confirmed():
-    _, counter, shown = run_square(sees=False)
-    assert any(len(tr) for _, tr in shown)
+def test_unconfirmed_square_is_neither_drawn_nor_counted_and_yolo_stops_once_confirmed():
+    pipe, counter, shown = run_square(sees=False)
+    assert pipe.engine.frames, "the square was tracked, so YOLO was asked"
+    assert not any(len(tr) for _, tr in shown), "only tracks that count are drawn"
     assert (counter.entry_count, counter.exit_count, counter.ambiguous) == (0, 0, 0)
     pipe, _, _ = run_square(sees=True)
     assert len(pipe.engine.frames) == 1, "YOLO runs only while a track is unconfirmed"
