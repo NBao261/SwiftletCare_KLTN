@@ -202,6 +202,9 @@ export function HouseCheckBoard() {
     )
   }
 
+  const hasFarmChips = farmQuery.hasMultipleFarms && farm !== null
+  const hasHouseCount = farm !== null && !housesQuery.isLoading && !housesQuery.isError && housesQuery.houses.length > 0
+
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
@@ -220,6 +223,32 @@ export function HouseCheckBoard() {
           </View>
         }
       />
+      {/* Hàng chip farm và số nhà ghim dưới tiêu đề (user, 04/12/2026, như tab Nhà yến của kỹ thuật viên): chỉ các thẻ nhà cuộn */}
+      {(hasFarmChips || hasHouseCount) && (
+        <View style={styles.filters}>
+          {hasFarmChips && (
+            <ChoiceChips
+              isFullBleed
+              options={farmQuery.farms.map(item => ({
+                id: item._id,
+                label: item.name,
+                count: getHousesNeedingAction(item._id),
+              }))}
+              selectedId={farm._id}
+              onSelect={nextFarmId => {
+                if (userId) setCurrentFarm(userId, nextFarmId)
+              }}
+              accessibilityLabel={t('Chọn trang trại')}
+            />
+          )}
+          {/* Số nhà của farm đang xem, giữa hàng chip và các thẻ nhà, để chuyên gia biết farm có bao nhiêu nhà cần theo dõi */}
+          {hasHouseCount && (
+            <Text variant="body" weight="semiBold">
+              {t('{count} nhà yến', { count: housesQuery.houses.length })}
+            </Text>
+          )}
+        </View>
+      )}
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_OVERLAP + Spacing.lg }]}
@@ -232,27 +261,6 @@ export function HouseCheckBoard() {
           />
         }
       >
-        {farmQuery.hasMultipleFarms && farm && (
-          <ChoiceChips
-            isFullBleed
-            options={farmQuery.farms.map(item => ({
-              id: item._id,
-              label: item.name,
-              count: getHousesNeedingAction(item._id),
-            }))}
-            selectedId={farm._id}
-            onSelect={nextFarmId => {
-              if (userId) setCurrentFarm(userId, nextFarmId)
-            }}
-            accessibilityLabel={t('Chọn trang trại')}
-          />
-        )}
-        {/* Số nhà của farm đang xem, giữa hàng chip và các thẻ nhà, để chuyên gia biết farm có bao nhiêu nhà cần theo dõi */}
-        {farm && !housesQuery.isLoading && !housesQuery.isError && housesQuery.houses.length > 0 && (
-          <Text variant="body" weight="semiBold">
-            {t('{count} nhà yến', { count: housesQuery.houses.length })}
-          </Text>
-        )}
         {renderBody()}
       </ScrollView>
       {/* Hồ sơ cấu hình, luật khuyến nghị thuộc cả farm: mở từ nút trên thanh tiêu đề (user, 01/12/2026), tiêu đề lớn */}
@@ -269,6 +277,8 @@ export function HouseCheckBoard() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
+  // Hàng lọc ghim dưới tiêu đề: cùng lề ngang với danh sách để chip tràn mép (isFullBleed) đúng như trước
+  filters: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm, gap: Spacing.md },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   // Thẻ trắng một hàng, viền mảnh để tách khỏi nền Paper (user, 01/12/2026)
   houseCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderWidth: BorderWidth.regular },

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircleIcon, GearSixIcon } from 'phosphor-react-native'
@@ -88,6 +88,10 @@ function AlertsOperationsScreen() {
   // Cảnh báo mới / xác nhận / phán quyết chỉ đánh dấu danh sách cũ (invalidateAlertQueries): tab đang hiện thì tải lại ngay
   useRefetchInvalidatedAlertLists(isFocused)
   const hasFilter = Boolean(scope.type || scope.verdict || scope.severity)
+  // Nút ✕ ở hàng lọc của chủ trại, như của kỹ thuật viên: có lọc gì thì hiện. Chỉ một farm thì farm luôn được chọn, không tính là lọc
+  const hasScopeFilter = Boolean(
+    (scope.hasMultipleFarms && scope.farmId !== null) || scope.house || scope.zoneId || hasFilter,
+  )
   // Đang xem mọi farm thì hàng cảnh báo ghi thêm tên farm
   const isAllFarms = scope.farmId === null
   const getLocationText = (alert: Alert) => {
@@ -154,6 +158,7 @@ function AlertsOperationsScreen() {
         <TechnicianAlertScopeBar scope={scope} />
       ) : (
         <ScopeFilterBar
+          onClear={hasScopeFilter ? scope.clearAll : undefined}
           fields={[
             {
               key: 'farm',
@@ -242,6 +247,8 @@ function AlertsOperationsScreen() {
             </View>
           }
         />
+        {/* Hàng lọc ghim dưới tiêu đề (user, 04/12/2026, như tab Nhà yến của kỹ thuật viên): chỉ danh sách cảnh báo cuộn */}
+        {header}
         <FlatList
           data={list.alerts}
           keyExtractor={alert => alert._id}
@@ -261,13 +268,11 @@ function AlertsOperationsScreen() {
             index,
           })}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={header}
           ListEmptyComponent={renderEmpty()}
-          // Phân trang ở server: cuộn gần cuối hoặc bấm "Xem thêm" thì tải trang kế (có thể sang trạng thái/mức kế tiếp)
+          // Phân trang ở server: cuộn gần cuối thì tự tải trang kế (có thể sang trạng thái/mức kế tiếp), không có nút "Xem thêm"
+          // (MOBILE_GUIDE 3.1, như trang kiểm chứng của chuyên gia); đang tải thì vòng quay ở cuối danh sách
           ListFooterComponent={
-            list.hasNextPage ? (
-              <Button label={t('Xem thêm')} variant="link" loading={list.isFetchingNextPage} onPress={list.fetchNextPage} />
-            ) : undefined
+            list.isFetchingNextPage ? <ActivityIndicator style={styles.footerSpinner} color={palette.textSecondary} /> : undefined
           }
           onEndReached={() => {
             if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage()
@@ -304,11 +309,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
-  header: { gap: Spacing.md, marginBottom: Spacing.md },
+  // Hàng lọc ghim: cùng lề ngang với danh sách để chip tràn mép (isFullBleed) đúng như khi còn nằm trong danh sách
+  header: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm, gap: Spacing.md },
   list: { gap: ROW_GAP },
   separator: { height: ROW_GAP },
   flex: { flex: 1 },
   allClear: { alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.lg, padding: Spacing.xl },
+  footerSpinner: { paddingVertical: Spacing.lg },
 })
 
 /** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertAlertsScreen); chủ trại và kỹ thuật viên mở màn trên */

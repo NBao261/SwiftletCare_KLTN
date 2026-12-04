@@ -183,6 +183,8 @@ export function ExpertAlertsScreen() {
             </View>
           }
         />
+        {/* Hàng lọc ghim dưới tiêu đề (user, 04/12/2026, như tab Nhà yến của kỹ thuật viên): chỉ danh sách cảnh báo cuộn */}
+        {header}
         <FlatList
           data={listRows}
           keyExtractor={row => row.key}
@@ -208,7 +210,6 @@ export function ExpertAlertsScreen() {
           }}
           // Hàng chờ quyết định có 2 nút nên cao hơn hàng đã kết luận — không khai chiều cao cố định
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListHeaderComponent={header}
           ListEmptyComponent={renderEmpty()}
           // Phân trang ở server: cuộn gần cuối thì tự tải trang kế (có thể sang trạng thái/mức kế tiếp), không có nút "Xem thêm"
           // (user, 02/12/2026); đang tải thì vòng quay ở cuối danh sách
@@ -259,7 +260,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
-  header: { gap: Spacing.md, marginBottom: Spacing.md },
+  // Hàng lọc ghim: cùng lề ngang với danh sách để chip tràn mép (isFullBleed) đúng như khi còn nằm trong danh sách
+  header: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm, gap: Spacing.md },
   list: { gap: ROW_GAP },
   separator: { height: ROW_GAP },
   // Tiêu đề mục "Đã xử lý" cách nhóm trên rộng hơn khoảng giữa các hàng
