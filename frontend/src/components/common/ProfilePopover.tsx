@@ -51,10 +51,12 @@ export default function ProfilePopover() {
         aria-expanded={open}
         aria-label={t('profile.ariaUser', { name: user.full_name })}
         className={cn(
-          'rounded-full transition-shadow',
-          open ? 'ring-2 ring-limeMist ring-offset-2 ring-offset-stone' : 'hover:ring-2 hover:ring-charcoal/15',
+          // Từ md: nhãn vai trò cạnh avatar để biết đang dùng tài khoản nào; điện thoại chỉ còn avatar, vai trò xem trong menu
+          'inline-flex items-center gap-2 rounded-full transition-shadow md:bg-white md:pl-3.5 md:ring-1 md:ring-warmGray/15',
+          open ? 'ring-2 ring-limeMist ring-offset-2 ring-offset-stone md:ring-2' : 'hover:ring-2 hover:ring-charcoal/15',
         )}
       >
+        <span className="hidden whitespace-nowrap text-small font-semibold text-graphite md:inline">{ROLE_LABEL[user.role]}</span>
         <Avatar name={user.full_name} />
       </button>
 
