@@ -22,10 +22,12 @@ camera:
   probe_timeout_sec: 10
 
 model:
-  path: "models/yolov8n_swiftlet_v1.onnx"   # model chim yến v1 (03/11/2026, ~10 % lệch đếm tay); v2 đang train
-  version: "yolov8n-swiftlet-v1"            # gửi lên backend làm modelVersion trong heartbeat
+  # v2 (03/12/2026): test split P 0,852 R 0,867 mAP50 0,860 (v1: 0,884 / 0,850 / 0,856); v3 ngang v2 nhưng nhận
+  # nhầm đốm sáng nhiều hơn. Mỗi AI node chép file .onnx vào models/ bằng tay (không commit).
+  path: "models/yolov8n_swiftlet_v2.onnx"
+  version: "yolov8n-swiftlet-v2"            # gửi lên backend làm modelVersion trong heartbeat
   input_size: 640                 # phải bằng imgsz lúc export
-  confidence_threshold: 0.30      # cũng là ngưỡng mở vết của ByteTrack
+  confidence_threshold: 0.30      # ngưỡng mở vết của ByteTrack; ở mode motion: ngưỡng YOLO xác nhận vết
   nms_iou_threshold: 0.45         # chỉ dùng với YOLOv8n/YOLO11n; YOLO26n export nms=False không cần NMS
   # Gộp ô trùng ở dải chồng giữa 2 ô: bỏ ô có phần giao / diện tích ô nhỏ hơn vượt mức này. Chọn tay.
   tile_merge_overlap: 0.6
@@ -36,7 +38,12 @@ model:
     0: swiftlet                   # model tự train 1 lớp (model COCO tạm: 14 = bird)
 
 tracking:
-  box_pad: 2.5                    # nới box trước khi track (chim nhỏ bay nhanh)
+  # motion: theo mọi vật bay bằng chuyển động (mục motion bên dưới), chỉ đếm vết YOLO thấy là chim yến ít nhất
+  # một lần. Chim lao qua lỗ chỉ là vệt mờ 1–2 frame mà YOLO hay sót, nên YOLO + ByteTrack mất vết ở lỗ
+  # (xem bằng mắt 04/12/2026; chưa đối chiếu đếm tay). yolo: YOLO + ByteTrack trên mọi frame (cách cũ).
+  # motion cần count_once_per_track: true (xác nhận có thể đến sau lúc vết vượt vòng).
+  mode: "motion"
+  box_pad: 2.5                    # mode yolo: nới box trước khi track (chim nhỏ bay nhanh)
   lost_track_buffer: 15           # frame giữ vết đã mất (0,6 s ở 25 fps); bộ đếm chốt vết sau ngần này frame
   minimum_matching_threshold: 0.8
   # Vòng đếm khép kín quanh miệng lỗ ra vào, các điểm (x, y) theo tỉ lệ khung hình.
@@ -65,6 +72,39 @@ tracking:
   # Vòng Domain Expert vẽ trên web (backend gửi qua `config` retained của thiết bị) được lưu
   # vào file này và thắng ring/into_ring_is_exit ở trên, kể cả sau khi khởi động lại.
   ring_override_file: "state/counting_ring.json"
+
+# tracking.mode: motion. Mọi số chọn tay trên clip ngày valid 24/10/2026 (không dùng ngày test), xem bằng mắt
+# video có ô; px theo khung gốc 1920x1080, frame ở 25 fps (Report 3 §4.5, A-4).
+motion:
+  scale: 0.5                      # thu nửa khung trước khi so frame: đủ cho vệt ≥ 30 px, nhẹ CPU
+  streak:                         # hiệu 3 frame liền nhau: vệt mờ của chim lao qua lỗ (MOG2 chỉ bắt mẩu 12–20 px)
+    diff_threshold: 10            # mức xám: vệt nhạt chênh nền ~10–25, nhiễu cảm biến sau làm mờ < ~6
+    min_side_px: 30               # bỏ mảnh nhiễu
+    min_area_px: 400
+    max_fraction: 0.10            # hơn ngần này phần khung đổi (camera tự chỉnh phơi sáng) thì bỏ frame
+  blob:                           # MOG2: chim bay chậm không để vệt
+    history: 300
+    var_threshold: 25
+    min_side_px: 8
+    max_fraction: 0.10
+  # Chim sát ống kính to 300–700 px; giới hạn cũ 260 px làm nó chỉ còn mẩu viền, một con thành nhiều ô
+  max_side_px: 1000
+  merge:                          # gộp ô cách nhau < max(pad_px, share × cạnh ô to hơn), tối đa cap_px
+    pad_px: 10
+    share: 0.3
+    cap_px: 120
+  gate:                           # khoảng cách tối đa từ vị trí dự đoán tới ô để nối vào vết
+    new_px: 260                   # vết mới chưa có vận tốc: chim qua lỗ dời 150–200 px/frame
+    min_px: 120
+    speed_factor: 1.5             # vết đã có vận tốc: max(min_px, speed_factor × tốc độ)
+    still_px: 40                  # vết đứng yên chỉ nhận ô sát nó, không "hút" chim bay ngang (thằn lằn cạnh lỗ)
+  still:                          # vết đứng yên hay bò (thằn lằn, đốm cố định): không vẽ, không đếm
+    min_step_px: 4                # trung vị bước dưới mức này; thằn lằn ~0, ¾ vết bay ≥ 10 px/frame
+    after_points: 3               # đủ ngần này điểm mới xét
+    window_points: 50             # trung vị trên chừng này điểm gần nhất (2 s), để vết sống lâu không phình bộ nhớ
+    memory_frames: 125            # 5 s: vết mới sinh cách chỗ vừa có vật đứng yên < still_px vẫn là vật đó
+  lost_frames: 5                  # frame không thấy thì bỏ vết (bộ đếm vẫn chờ tracking.lost_track_buffer)
+  confirm_pad_px: 15              # ô YOLO cách ô vết dưới ngần này px là YOLO xác nhận vết
 
 sessions:
   # Giờ Việt Nam cố định UTC+7 (không đổi giờ mùa hè), không dùng giờ máy: VPS thường chạy UTC.

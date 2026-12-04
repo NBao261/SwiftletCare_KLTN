@@ -1,7 +1,7 @@
 ﻿"""Counts swiftlets crossing a closed ring around the entrance hole; fast tracks lost at the hole are extrapolated."""
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -27,12 +27,18 @@ class RingCounter:
 
     once_per_track: count a track at most once, when it is lost, from where it appeared and where it was lost
     (out of the hole and away = one way, from the room into the hole = the other), so a bird circling at the
-    hole and crossing the ring many times counts once or not at all. Otherwise every crossing counts."""
+    hole and crossing the ring many times counts once or not at all. Otherwise every crossing counts.
+
+    counts: asked once per track when it is lost; False = the track is neither counted nor ambiguous (motion
+    tracks YOLO never confirmed). Needs once_per_track, since confirmation may come after a crossing."""
 
     def __init__(self, ring: Sequence[Sequence[float]], width: int, height: int,
                  into_ring_is_exit: bool = True, base_entry: int = 0, base_exit: int = 0, *,
                  lost_frames: int = 15, extrapolate_frames: int = 0, min_speed_px: float = 0.0,
-                 once_per_track: bool = False):
+                 once_per_track: bool = False, counts: Optional[Callable[[int], bool]] = None):
+        if counts is not None and not once_per_track:
+            raise ValueError("counts needs once_per_track")
+        self._counts = counts
         self.entry_count = base_entry
         self.exit_count = base_exit
         self.ambiguous = 0
@@ -100,6 +106,8 @@ class RingCounter:
 
         for tid in [k for k, t in self._tracks.items() if self._frame - t.last_frame > self._lost_frames]:
             t = self._tracks.pop(tid)
+            if self._counts is not None and not self._counts(tid):
+                continue
             if self._once:
                 e, x = self._finish_once(t)
                 entries, exits = entries + e, exits + x

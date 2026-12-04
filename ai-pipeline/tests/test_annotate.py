@@ -13,6 +13,7 @@ from inference import Detection  # noqa: E402
 from pipeline import GREEN, LABEL_HEIGHT, YELLOW, FramePipeline, draw, label_origin  # noqa: E402
 
 CONFIG = yaml.safe_load((Path(__file__).resolve().parents[1] / "config" / "config.yaml").read_text(encoding="utf-8-sig"))
+CONFIG["tracking"]["mode"] = "yolo"     # FakeEngine boxes on blank frames: no motion to track
 W, H = 640, 360
 WHITE = (255, 255, 255)
 
