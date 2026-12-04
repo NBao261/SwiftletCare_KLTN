@@ -139,7 +139,8 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
       </SectionCard>
       {/* thiết bị gỡ nhầm khôi phục được trong 24 giờ */}
       <RemovedDevicesSection />
-      <DeviceDetailDrawer row={openRow} onClose={() => setOpenDeviceId(undefined)} />
+      {/* key theo thiết bị: thiết bị biến mất hay đổi sang thiết bị khác thì khung dựng lại, popup con đang mở không sót sang */}
+      <DeviceDetailDrawer key={openRow?.device.id ?? 'closed'} row={openRow} onClose={() => setOpenDeviceId(undefined)} />
     </div>
   );
 }
