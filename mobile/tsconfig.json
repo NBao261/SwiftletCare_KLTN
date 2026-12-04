@@ -38,7 +38,11 @@
     "node_modules",
     "android",
     "dist",
-    "__tests__"
+    "__tests__",
+    "e2e",
+    "playwright.config.ts",
+    "tests",
+    "playwright.android.config.ts"
   ],
   "extends": "expo/tsconfig.base"
 }
