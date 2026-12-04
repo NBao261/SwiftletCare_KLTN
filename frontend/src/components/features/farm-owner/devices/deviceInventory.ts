@@ -55,7 +55,7 @@ interface InventoryInput {
   zones: Zone[];
   sensors: SensorNode[];
   cameras: CameraNode[];
-  // Có thì chỉ lấy node cảm biến của Zone này (camera thuộc cả nhà nên bỏ)
+  // Có thì chỉ lấy node cảm biến của Zone này; camera thuộc cả nhà nên vẫn hiện camera của nhà chứa Zone
   zoneId?: string;
 }
 
@@ -108,15 +108,15 @@ export function buildDeviceInventory({ houses, zones, sensors, cameras, zoneId }
   }
 
   // Camera gắn theo nhà (house_id); bản ghi cũ chỉ có zone_id thì quy ra nhà chứa Zone đó
+  const zoneHouseId = zoneId ? houseIdByZone.get(zoneId) : undefined;
   const camerasByHouse = new Map<string, DeviceItem[]>();
-  if (!zoneId) {
-    for (const camera of cameras) {
-      const houseId = camera.house_id ?? (camera.zone_id ? houseIdByZone.get(camera.zone_id) : undefined);
-      if (camera.decommissioned_at || !houseId) continue;
-      const list = camerasByHouse.get(houseId) ?? [];
-      list.push(cameraItem(camera, houseId));
-      camerasByHouse.set(houseId, list);
-    }
+  for (const camera of cameras) {
+    const houseId = camera.house_id ?? (camera.zone_id ? houseIdByZone.get(camera.zone_id) : undefined);
+    if (camera.decommissioned_at || !houseId) continue;
+    if (zoneId && houseId !== zoneHouseId) continue;
+    const list = camerasByHouse.get(houseId) ?? [];
+    list.push(cameraItem(camera, houseId));
+    camerasByHouse.set(houseId, list);
   }
 
   return houses.map(house => {

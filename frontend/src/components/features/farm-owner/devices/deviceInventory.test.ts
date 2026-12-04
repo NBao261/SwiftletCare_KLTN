@@ -51,12 +51,13 @@ describe('buildDeviceInventory', () => {
     expect(second.tally).toEqual({ total: 2, online: 2, faulty: 0, pending: 0 });
   });
 
-  it('keeps only one zone and drops house cameras when a zone is selected', () => {
+  it('keeps only one zone and the cameras of its house when a zone is selected', () => {
     const [first, second] = buildDeviceInventory({ houses, zones, sensors, cameras, zoneId: 'z2' });
     expect(first.zoneGroups.map(group => group.zone._id)).toEqual(['z2']);
-    expect(first.cameras).toEqual([]);
-    expect(first.tally.total).toBe(1);
+    expect(first.cameras.map(device => device.id)).toEqual(['c1']);
+    expect(first.tally.total).toBe(2);
     expect(second.zoneGroups).toEqual([]);
+    expect(second.cameras).toEqual([]);
   });
 
   it('lists older zones first (ObjectId order), newer zones last', () => {
