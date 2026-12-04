@@ -276,7 +276,9 @@ export default function DomainExpertReviewsPage() {
   };
 
   return (
+    // Khung giãn tới chân trang như Luật thời tiết, khung trống ở trong giãn theo
     <SectionCard
+      className="flex-1"
       description={activeTab === 'reviews'
         ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
         : t('Duyệt hoặc từ chối gợi ý hệ số mờ chủ nhà yến gửi lên.')}
