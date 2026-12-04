@@ -38,11 +38,15 @@ function sdkTool(folder: string, name: string): string {
 export const ADB = sdkTool('platform-tools', 'adb')
 export const EMULATOR = sdkTool('emulator', 'emulator')
 
-// Biến môi trường của backend e2e: database trên máy, không gửi thư hay push thật, client MQTT tên riêng
+// Biến môi trường của backend e2e: database và broker trên máy, không gửi thư, push hay Telegram thật, client MQTT tên riêng.
+// dotenv không ghi đè biến đã đặt, nên chuỗi rỗng ở đây thắng giá trị trong backend/.env của người chạy; Telegram tắt
+// để backend e2e không cùng long polling một bot với backend thường ngày (Telegram trả 409, bot dev mất tin)
 export const BACKEND_ENV = {
   PORT: String(E2E_BACKEND_PORT),
   MONGODB_URI: E2E_MONGODB_URI,
+  MQTT_BROKER_URL: 'mqtt://localhost:1883',
   MQTT_CLIENT_ID: 'swiftletcare-backend-mobile-e2e',
+  TELEGRAM_BOT_TOKEN: '',
   SMTP_HOST: '',
   SMTP_USER: '',
   SMTP_PASS: '',
