@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.49 (Review 2, final scope) |
+| Document version | 2.2.50 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -79,7 +79,7 @@ flowchart LR
     end
     CAM[IP camera at entrance<br/>IR night vision, RTSP]
   end
-  AINODE[AI node - spare PC at a<br/>member's home<br/>YOLO + ByteTrack, ring counter]
+  AINODE[AI node - spare PC at a<br/>member's home<br/>motion tracking + YOLO, ring counter]
   subgraph CLOUD[Cloud server - Docker]
     direction TB
     EMQX[(EMQX<br/>MQTT broker)]
@@ -170,7 +170,7 @@ Self-hosted components (no data leaves the installation's servers): EMQX, MongoD
 | Firmware | ESP32 (ESP32-WROOM-32D), Arduino framework on FreeRTOS, PlatformIO `espressif32` | Arduino-ESP32 core 2.0.17; firmware 2.0.0 |
 | Firmware libraries | ESP-IDF MQTT client `esp-mqtt` (`mqtt_client.h`, shipped with the Arduino-ESP32 core: QoS 1 publish, TLS with a CA certificate, persistent session), ArduinoJson, ModbusMaster, DFRobotDFPlayerMini, ElegantOTA, Adafruit ADS1X15 for the load-current shunts | core 2.0.17, ^7.0, ^2.0.1, ^1.0.6, ^3.1; ADS1X15 pinned when it is added |
 | Controller board | Team-designed PCB: ESP32, RS485 transceiver, relay drivers, ADS1115 16-bit ADC reading two 0.1 Ω low-side shunt resistors on the 5 V misting and 12 V fan outputs, which the board switches for the team's DC demo loads (no mains on the board) | Not built yet (gap G-13, Iteration 3); the prototype uses an ESP32-WROOM-32D with a 4-channel relay module (`docs/hardware/BOM.md`) |
-| AI pipeline | Python, OpenCV, NumPy, ONNX Runtime, supervision (ByteTrack), paho-mqtt, PyYAML, loguru; detection model YOLOv8n or YOLO11n, whichever has the lower counting error at the camera's frame rate on the team's own test days, exported to ONNX (one class, trained on Colab; `torch`/`ultralytics` are not runtime dependencies) | Python 3.11–3.12; opencv-python ≥ 4.14 < 5; numpy ≥ 1.26 < 3; onnxruntime 1.30; supervision 0.30; paho-mqtt 2.x |
+| AI pipeline | Python, OpenCV (motion tracking), NumPy, ONNX Runtime, supervision (ByteTrack, fallback mode), paho-mqtt, PyYAML, loguru; detection model YOLOv8n or YOLO11n, whichever has the lower counting error at the camera's frame rate on the team's own test days, exported to ONNX (one class, trained on Colab; `torch`/`ultralytics` are not runtime dependencies) | Python 3.11–3.12; opencv-python ≥ 4.14 < 5; numpy ≥ 1.26 < 3; onnxruntime 1.30; supervision 0.30; paho-mqtt 2.x |
 | Backend | Node.js, TypeScript, Express, Mongoose, mqtt.js, Socket.io, node-cron, jsonwebtoken, bcryptjs, firebase-admin (FCM) | Node 22, TypeScript ^5.4, Express ^4.19, Mongoose ^8.3, mqtt ^5.6, Socket.io ^4.7, node-cron ^3.0 |
 | Web | React, Vite, TailwindCSS, TanStack Query, Zustand, axios, socket.io-client, React Router; `qrcode` (device labels, floor codes), `jspdf` + `jspdf-autotable` (health report PDF), `leaflet` (farm location map) | React ^18.3, Vite ^5.3, Tailwind ^3.4, TanStack Query ^5.40, Zustand ^4.5, React Router ^6.23, qrcode ^1.5.4, jspdf ^2.5.1, jspdf-autotable ^3.8.2 |
 | Mobile | Expo (Router), React Native; `expo-camera` (device labels, floor codes), `expo-notifications` (FCM device token), `expo-video` (HLS live stream), `react-native-mmkv`, `react-native-gifted-charts` | Expo ~58.0, React Native 0.88.0, React 19.3.0, expo-router ~58.0, expo-camera ~58.0, expo-notifications ~58.1, expo-video ~58.0, react-native-mmkv ^4.3, react-native-gifted-charts ^1.4 |
@@ -260,7 +260,7 @@ Configuration (`config/Config`) is stored in NVS with its version, and every rec
 
 ### 5.2 AI Pipeline (AI node)
 
-`stream.py` (RTSP or clip loop) runs `pipeline.py` (`FramePipeline`) on every frame: `frame_prep.py` masks the camera's date overlay and cuts the frame into 2 overlapping tiles → `inference.py` runs YOLO (ONNX) on each tile and merges the duplicates of the overlap → `sv.ByteTrack` tracks every bird over the whole frame (boxes enlarged before matching, because a small fast bird's boxes in consecutive frames do not overlap) → `counting.py` (`RingCounter`) counts ring crossings, extrapolates fast tracks at the hole and keeps ambiguous tracks apart → the frame is drawn with green boxes and track IDs (the ring only counts and is not drawn on the stream the viewers watch). `remote_config.py` reads the node's retained `swiftletcare/dev/{deviceId}/config` and swaps in a new ring without restart. The same `FramePipeline` is used by `tools/track_clip.py`, so a recorded clip is processed exactly like the live stream. Dataset tools: `tools/pick_roi.py` (ring calibration), `tools/extract_frames.py` (masked tile images and draft labels from motion tracks for Roboflow), `tools/split_by_day.py` (train/val/test split by recording day).
+`stream.py` (RTSP or clip loop) runs `pipeline.py` (`FramePipeline`) on every frame. `frame_prep.py` masks the camera's date overlay; then, in the default `tracking.mode: motion`, `motion.py` finds every moving object (the difference of 3 consecutive frames keeps the 1–2-frame blur of a bird crossing the hole, MOG2 the slow ones; fragments of a bird close to the lens are merged), links them into tracks on their predicted position with a wide gate (a fast bird's boxes in consecutive frames never overlap) and drops still or crawling objects; while a track is unconfirmed, `inference.py` runs YOLO (ONNX) on the 2 overlapping tiles of that frame, and a track with a YOLO box on it is confirmed. The results lag one frame (the 3-frame difference needs the next frame), so the boxes are drawn on the frame they belong to. In `tracking.mode: yolo`, YOLO runs on every frame and `sv.ByteTrack` tracks the detections (boxes enlarged before matching). Then `counting.py` (`RingCounter`) counts ring crossings, extrapolates fast tracks at the hole and keeps ambiguous tracks apart (in motion mode only confirmed tracks are counted, when they end) → the frame is drawn with green boxes and track IDs (the ring only counts and is not drawn on the stream the viewers watch). `remote_config.py` reads the node's retained `swiftletcare/dev/{deviceId}/config` and swaps in a new ring without restart. The same `FramePipeline` is used by `tools/track_clip.py`, so a recorded clip is processed exactly like the live stream. Dataset tools: `tools/pick_roi.py` (ring calibration), `tools/extract_frames.py` (masked tile images and draft labels from motion tracks for Roboflow), `tools/split_by_day.py` (train/val/test split by recording day).
 
 `stream.py` reads the latest frame in its own thread and reconnects with back-off, publishes 5-minute buckets (`BucketClock`) and cumulative session counts (its session windows are defaults; the backend computes the sessions from the buckets, VISION-FR-008, 019) and a heartbeat every 30 s with the processed frames per second and the model version, all on the node's own device topics with its broker credential; serves an MJPEG preview on localhost and pushes the annotated stream to MediaMTX with ffmpeg (`stream_pusher.py`).
 
@@ -1922,6 +1922,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.50 | 04/12/2026 | Section 5.2, the deployment diagram and the technology table: motion tracking with YOLO confirmation is the default, YOLO + ByteTrack a fallback mode (Report 3 4.2.52, VISION-FR-004) |
 | 2.2.49 | 02/12/2026 | Section 5.5: where the lullaby track upload limit of 50 MB lives (Report 3 4.2.50, ENV-FR-013c) |
 | 2.2.48 | 01/12/2026 | Section 7.2 `alert`: `sensors` names the sensors that did not answer (firmware 2.4.6, Report 3 4.2.49, THREAT-FR-013) |
 | 2.2.47 | 01/12/2026 | D21: no test controllers, a rollout goes to every chosen controller at once; the `promote` action and the rollout stage are gone (Report 3 4.2.48, FARM-FR-013b) |
