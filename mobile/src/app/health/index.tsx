@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExpertHealthScreen } from '@/components/health/ExpertHealthScreen'
+import { TechnicianHealthScreen } from '@/components/health/TechnicianHealthScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { HealthReportsPanel, isHealthTab, type HealthTab } from '@/components/health/HealthReportsPanel'
@@ -124,5 +125,8 @@ const styles = StyleSheet.create({
 /** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertHealthScreen); chủ trại và kỹ thuật viên mở màn trên */
 export default function HealthAndReportsScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <ExpertHealthScreen /> : <HealthOperationsScreen />
+  if (canPerform(user, 'viewExpertQueue')) return <ExpertHealthScreen />
+  // Kỹ thuật viên: màn riêng — mọi nhà được giao, nhắc ngày chờ chấm
+  if (canPerform(user, 'viewTechnicianWork')) return <TechnicianHealthScreen />
+  return <HealthOperationsScreen />
 }

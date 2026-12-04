@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { CaretDownIcon } from 'phosphor-react-native'
+import { CaretDownIcon, XIcon } from 'phosphor-react-native'
 import { OptionSheet, type SheetOption } from '@/components/farm/OptionSheet'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
@@ -36,7 +36,9 @@ function ScopeField({ field, onPress }: { field: ScopeFilterField; onPress?: () 
       style={styles.field}
       accessibilityRole="button"
       accessibilityState={{ disabled: !onPress }}
-      accessibilityLabel={onPress ? t('{label}: {value}, bấm để đổi', { label: field.label, value: field.value }) : `${field.label}: ${field.value}`}
+      accessibilityLabel={
+        onPress ? t('{label}: {value}, bấm để đổi', { label: field.label, value: field.value }) : `${field.label}: ${field.value}`
+      }
     >
       <View style={styles.fieldTexts}>
         <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
@@ -51,9 +53,15 @@ function ScopeField({ field, onPress }: { field: ScopeFilterField; onPress?: () 
   )
 }
 
+interface ScopeFilterBarProps {
+  fields: ScopeFilterField[]
+  // Có truyền thì cuối hàng có nút ✕ xoá lọc (tab Cảnh báo của kỹ thuật viên); không truyền thì không có nút
+  onClear?: () => void
+}
+
 // Hàng lọc phạm vi dùng chung (như bộ lọc phạm vi của web): một khung trắng chia đều các ô bằng vạch mảnh, mỗi ô mở một bảng chọn.
 // Hai ô Trang trại · Nhà ở Sức khoẻ và báo cáo, Thu hoạch, Phiếu công việc…; ba ô Trang trại · Nhà · Khu vực ở tab Cảnh báo
-export function ScopeFilterBar({ fields }: { fields: ScopeFilterField[] }) {
+export function ScopeFilterBar({ fields, onClear }: ScopeFilterBarProps) {
   const palette = usePalette()
   const [openKey, setOpenKey] = useState<string | null>(null)
   const openField = fields.find(field => field.key === openKey)
@@ -67,6 +75,14 @@ export function ScopeFilterBar({ fields }: { fields: ScopeFilterField[] }) {
             <ScopeField field={field} onPress={field.disabled ? undefined : () => setOpenKey(field.key)} />
           </View>
         ))}
+        {onClear && (
+          <View style={styles.clearCell}>
+            <View style={[styles.divider, { backgroundColor: palette.divider }]} />
+            <Pressable onPress={onClear} style={styles.clear} accessibilityRole="button" accessibilityLabel={t('Xoá lọc')}>
+              <XIcon size={16} color={palette.text} weight="bold" />
+            </Pressable>
+          </View>
+        )}
       </View>
       <OptionSheet
         visible={openField !== undefined}
@@ -98,4 +114,7 @@ const styles = StyleSheet.create({
   },
   fieldTexts: { flex: 1, minWidth: 0 },
   divider: { width: BorderWidth.hairline, marginVertical: Spacing.md },
+  clearCell: { flexDirection: 'row' },
+  // Vùng chạm 48 × 56, đủ 44 (MOBILE_GUIDE 3.7)
+  clear: { width: 48, minHeight: FIELD_MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
 })

@@ -32,6 +32,7 @@ import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { RelayName } from '@/types'
 import { t } from '@/utils/i18n.utils'
 import { HouseExpertView } from '@/components/farm/HouseExpertView'
+import { HouseTechnicianView } from '@/components/farm/HouseTechnicianView'
 import { useAuthStore } from '@/stores/authStore'
 import { canPerform } from '@/utils/permission.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
@@ -261,5 +262,8 @@ const styles = StyleSheet.create({
  * chốt, user 01/12/2026); chủ trại và kỹ thuật viên giữ màn trên */
 export default function HouseDetailScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <HouseExpertView /> : <HouseOperationsView />
+  if (canPerform(user, 'viewExpertQueue')) return <HouseExpertView />
+  // Kỹ thuật viên: màn riêng — việc ở nhà này trước, rồi giám sát và điều khiển tay
+  if (canPerform(user, 'viewTechnicianWork')) return <HouseTechnicianView />
+  return <HouseOperationsView />
 }

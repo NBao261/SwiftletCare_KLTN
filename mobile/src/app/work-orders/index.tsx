@@ -9,6 +9,7 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { TechnicianWorkScreen } from '@/components/work-order/TechnicianWorkScreen'
 import { WorkOrderActionSheets } from '@/components/work-order/WorkOrderActionSheets'
 import { WorkOrderCreateSheet, type WorkOrderCreatePrefill } from '@/components/work-order/WorkOrderCreateSheet'
 import { WorkOrderRow } from '@/components/work-order/WorkOrderRow'
@@ -328,5 +329,8 @@ const styles = StyleSheet.create({
 /** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertWorkOrdersScreen); chủ trại và kỹ thuật viên mở màn trên */
 export default function WorkOrdersScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <ExpertWorkOrdersScreen /> : <WorkOrdersOperationsScreen />
+  if (canPerform(user, 'viewExpertQueue')) return <ExpertWorkOrdersScreen />
+  // Kỹ thuật viên: màn Công việc của mình (cùng màn với tab Công việc, có nút ‹) để link cũ từ thông báo, Trang chủ tới đúng chỗ
+  if (canPerform(user, 'viewTechnicianWork')) return <TechnicianWorkScreen isStacked />
+  return <WorkOrdersOperationsScreen />
 }

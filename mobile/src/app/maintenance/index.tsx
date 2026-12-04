@@ -5,6 +5,7 @@ import { ChatCircleTextIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from 'phosp
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExpertMaintenanceScreen } from '@/components/maintenance/ExpertMaintenanceScreen'
+import { TechnicianWorkScreen } from '@/components/work-order/TechnicianWorkScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
@@ -384,5 +385,8 @@ const styles = StyleSheet.create({
 /** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertMaintenanceScreen); chủ trại và kỹ thuật viên mở màn trên */
 export default function MaintenanceScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <ExpertMaintenanceScreen /> : <MaintenanceOperationsScreen />
+  if (canPerform(user, 'viewExpertQueue')) return <ExpertMaintenanceScreen />
+  // Kỹ thuật viên: màn Công việc của mình mở sẵn phần bảo trì định kỳ (có nút ‹)
+  if (canPerform(user, 'viewTechnicianWork')) return <TechnicianWorkScreen isStacked defaultSection="maintenance" />
+  return <MaintenanceOperationsScreen />
 }

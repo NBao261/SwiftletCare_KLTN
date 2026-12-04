@@ -7,6 +7,7 @@ import { PlusIcon } from 'phosphor-react-native'
 import { BellButton } from '@/components/common/BellButton'
 import { FARM_CARD_HEIGHT, FarmCard } from '@/components/farm/FarmCard'
 import { HouseCheckBoard } from '@/components/farm/HouseCheckBoard'
+import { TechnicianHouseList } from '@/components/farm/TechnicianHouseList'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -27,10 +28,13 @@ const SKELETON_CARD_COUNT = 2
 export default function FarmsScreen() {
   const user = useAuthStore(state => state.user)
   // Chuyên gia kiểm và chỉnh nhà yến, không quản lý farm: tab này là danh sách nhà để làm nhanh (HouseCheckBoard)
-  return canPerform(user, 'viewExpertQueue') ? <HouseCheckBoard /> : <FarmListScreen />
+  if (canPerform(user, 'viewExpertQueue')) return <HouseCheckBoard />
+  // Kỹ thuật viên: tab Nhà được giao, màn riêng (tình trạng từng nhà, ca của tôi)
+  if (canPerform(user, 'viewTechnicianWork')) return <TechnicianHouseList />
+  return <FarmListScreen />
 }
 
-// Màn A của chủ trại và kỹ thuật viên
+// Màn A của chủ trại
 function FarmListScreen() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ

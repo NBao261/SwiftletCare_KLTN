@@ -4,6 +4,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExpertRecommendationsScreen } from '@/components/recommendation/ExpertRecommendationsScreen'
+import { TechnicianRecommendations } from '@/components/recommendation/TechnicianRecommendations'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
@@ -317,5 +318,8 @@ const styles = StyleSheet.create({
 /** Chuyên gia mở màn riêng theo nghiệp vụ của mình (ExpertRecommendationsScreen); chủ trại và kỹ thuật viên mở màn trên */
 export default function RecommendationsScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <ExpertRecommendationsScreen /> : <RecommendationsOperationsScreen />
+  if (canPerform(user, 'viewExpertQueue')) return <ExpertRecommendationsScreen />
+  // Kỹ thuật viên: màn riêng theo nhà được giao, chỉ xem
+  if (canPerform(user, 'viewTechnicianWork')) return <TechnicianRecommendations />
+  return <RecommendationsOperationsScreen />
 }

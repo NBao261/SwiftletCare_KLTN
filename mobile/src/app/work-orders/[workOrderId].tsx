@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatRow } from '@/components/analytics/StatRow'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
+import { TechnicianWorkOrderDetail } from '@/components/work-order/TechnicianWorkOrderDetail'
 import { WorkOrderActionSheets } from '@/components/work-order/WorkOrderActionSheets'
 import { WorkOrderStatusLabel } from '@/components/work-order/WorkOrderStatusLabel'
 import { Button } from '@/components/ui/button'
@@ -61,7 +62,13 @@ const BAR_ACTIONS: readonly WorkOrderAction[] = ['reopen', 'start', 'done', 'app
  * người làm, người tạo, các mốc; checklist của phiếu phòng ngừa (G-22); kết quả tại nhà (nguyên nhân, kết quả, việc đã làm, ảnh;
  * phiếu huỷ thì lý do huỷ); diễn biến từ cũ đến mới kèm người làm. Thanh dưới có việc chính theo trạng thái và người xem, cùng web
  * (getWorkOrderActions); giao lại, huỷ ở nút ⋮. Tham số action=done (từ nút "Báo xong" của danh sách) mở sẵn bảng báo xong */
-export default function WorkOrderDetailScreen() {
+// Chi tiết phiếu công việc: kỹ thuật viên có màn riêng (bước tiếp theo, Bắt đầu / Báo xong), chủ trại và chuyên gia dùng màn bên dưới
+export default function WorkOrderDetailRoute() {
+  const user = useAuthStore(state => state.user)
+  return canPerform(user, 'viewTechnicianWork') ? <TechnicianWorkOrderDetail /> : <WorkOrderDetailScreen />
+}
+
+function WorkOrderDetailScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()

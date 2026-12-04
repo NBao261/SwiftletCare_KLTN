@@ -18,6 +18,7 @@ import { HarvestCard } from '@/components/home/HarvestCard'
 import { HealthReportsCard } from '@/components/home/HealthReportsCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
 import { TaskWorkbench } from '@/components/home/TaskWorkbench'
+import { TechnicianHome } from '@/components/home/TechnicianHome'
 import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
 import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
 import { RecommendationTasksCard } from '@/components/home/RecommendationTasksCard'
@@ -37,15 +38,18 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 // Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
-/** Trang chủ: chủ trại và kỹ thuật viên xem tổng quan, việc cần làm, rồi hai mục Sức khoẻ và báo cáo, Thu hoạch (chạm mở màn chi
- * tiết, chọn trang trại · nhà ở đó); chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench). Camera, cảm biến, nhà yến ở tab
- * Trang trại; cảnh báo ở tab Cảnh báo */
+/** Trang chủ: chủ trại xem tổng quan, việc cần làm, rồi hai mục Sức khoẻ và báo cáo, Thu hoạch (chạm mở màn chi tiết, chọn trang
+ * trại · nhà ở đó); chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench); kỹ thuật viên
+ * có Trang chủ riêng (ca trực, việc cần làm, nhà cần xử lý — TechnicianHome). Camera, cảm biến, nhà yến ở tab Trang trại; cảnh báo ở
+ * tab Cảnh báo */
 export default function HomeScreen() {
   const user = useAuthStore(state => state.user)
-  return canPerform(user, 'viewExpertQueue') ? <TaskWorkbench /> : <OperationsHome />
+  if (canPerform(user, 'viewExpertQueue')) return <TaskWorkbench />
+  if (canPerform(user, 'viewTechnicianWork')) return <TechnicianHome />
+  return <OperationsHome />
 }
 
-// Bảng vận hành của chủ trại và kỹ thuật viên; khối riêng mỗi role quyết bằng canPerform, các khối xếp từ trên xuống
+// Bảng vận hành của chủ trại; khối riêng mỗi role quyết bằng canPerform, các khối xếp từ trên xuống
 function OperationsHome() {
   const palette = usePalette()
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
