@@ -2,7 +2,9 @@ import { Types } from 'mongoose'
 import { Alert, IAlert } from '@/models/alert.model'
 import { Zone } from '@/models/houseZone.model'
 import { Telemetry } from '@/models/telemetry.model'
-import { DEVICE_ALERT_TYPES, INFERRED_ALERT_TYPES, OPEN_STATUSES, getAlert, presentOnsiteChecks } from '@/services/alert.service'
+import {
+  ALERT_PEOPLE_POPULATE, DEVICE_ALERT_TYPES, INFERRED_ALERT_TYPES, OPEN_STATUSES, getAlert, presentOnsiteChecks,
+} from '@/services/alert.service'
 import { inRangeSum, pct } from '@/services/analytics.service'
 import { sumHouseBuckets } from '@/services/birdCount.service'
 import { BadRequestError } from '@/utils/appError.util'
@@ -30,7 +32,7 @@ async function earlierVerdicts(alert: IAlert) {
     ...(alert.zone_id ? { zone_id: alert.zone_id } : { house_id: alert.house_id }),
     'expert_verdict.result': { $exists: true },
     created_at: { $lt: alert.created_at },
-  }).sort({ created_at: -1 }).limit(EARLIER_VERDICTS_LIMIT).populate('expert_verdict.by', 'full_name').lean()
+  }).sort({ created_at: -1 }).limit(EARLIER_VERDICTS_LIMIT).populate(ALERT_PEOPLE_POPULATE).lean()
 }
 
 // chỉ trình bày, không kết luận. Quyền như getAlert
@@ -73,10 +75,11 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
     }))
     const inDay = { created_at: { $gte: window.from, $lt: window.to } }
     const [noiseAlerts, deviceAlerts] = await Promise.all([
-      Alert.find({ type: 'NOISE_ANOMALY', zone_id: { $in: zoneIds }, ...inDay }).sort({ created_at: 1 }).lean(),
+      Alert.find({ type: 'NOISE_ANOMALY', zone_id: { $in: zoneIds }, ...inDay }).sort({ created_at: 1 })
+        .populate(ALERT_PEOPLE_POPULATE).lean(),
       Alert.find({
         type: { $in: DEVICE_ALERT_TYPES }, $or: [{ zone_id: { $in: zoneIds } }, { house_id: alert.house_id }], ...inDay,
-      }).sort({ created_at: 1 }).lean(),
+      }).sort({ created_at: 1 }).populate(ALERT_PEOPLE_POPULATE).lean(),
     ])
     return { ...base, window, zones_in_range: zonesInRange, noise_alerts: noiseAlerts, device_alerts: deviceAlerts }
   }
@@ -94,7 +97,7 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
     zone ? sumHouseBuckets(zone.house_id, window.from, window.to) : [],
     zone
       ? Alert.find({ zone_id: new Types.ObjectId(String(zone._id)), type: { $in: DEVICE_ALERT_TYPES }, status: { $in: OPEN_STATUSES } })
-        .sort({ created_at: -1 }).lean()
+        .sort({ created_at: -1 }).populate(ALERT_PEOPLE_POPULATE).lean()
       : [],
   ])
   return {
