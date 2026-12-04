@@ -4,8 +4,10 @@ import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
+import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { CreateItemSheet } from '@/components/farm/settings/CreateItemSheet'
 import { FarmHousesSection } from '@/components/farm/settings/FarmHousesSection'
+import { FarmExpertiseCard } from '@/components/farm/FarmExpertiseCard'
 import { FarmInfoSection } from '@/components/farm/settings/FarmInfoSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
@@ -31,8 +33,8 @@ import { t } from '@/utils/i18n.utils'
 const SECTION_SKELETON_HEIGHT = 76
 const SKELETON_COUNT = 3
 
-/** Cài đặt một trang trại: thông tin, toạ độ, danh sách nhà yến và thêm nhà, xoá trang trại (FARM-FR-001, 002).
- * Mỗi mục sửa và lưu riêng, mỗi lúc một mục */
+/** Cài đặt một trang trại (⋮ của thẻ farm): thông tin, toạ độ, danh sách nhà yến (bấm một nhà mở Thông tin nhà) và thêm nhà,
+ * xoá trang trại (FARM-FR-001, 002). Mỗi mục sửa và lưu riêng, mỗi lúc một mục */
 export default function FarmSettingsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -57,7 +59,7 @@ export default function FarmSettingsScreen() {
   const openHouseSettings = (houseId: string) =>
     editor.confirmDiscard(() => {
       editor.finishEditing()
-      router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId } })
+      router.push({ pathname: '/(tabs)/farms/[houseId]/info', params: { houseId } })
     })
 
   const openHouseSheet = () => {
@@ -123,6 +125,8 @@ export default function FarmSettingsScreen() {
             onAdd={canCreateHouse ? openHouseSheet : undefined}
           />
         )}
+        {/* Hồ sơ cấu hình, luật khuyến nghị của farm (EXPERT-FR-014…016): chủ trại soạn, áp hồ sơ, viết luật */}
+        <FarmExpertiseCard farmId={farm._id} />
         {canDeleteFarm && (
           <Button
             label={t('Xoá trang trại')}
@@ -142,13 +146,14 @@ export default function FarmSettingsScreen() {
       <View key={language} style={styles.screen}>
         <AppHeader title={t('Cài đặt trang trại')} onBack={() => router.back()} />
           <KeyboardAwareScrollView
-            bottomOffset={Spacing.xl}
+            bottomOffset={FORM_KEYBOARD_BOTTOM_OFFSET}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_OVERLAP + Spacing.xxl }]}
           >
             {renderBody()}
           </KeyboardAwareScrollView>
+          <FormKeyboardToolbar />
         {farm && (
           <CreateItemSheet
             key={sheetKey}

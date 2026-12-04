@@ -82,7 +82,7 @@ interface RelayTileProps {
   isAnomaly: boolean
 }
 
-// 1 ô relay: từ lg vòng công suất bên trái, tên + BẬT/TẮT bên phải; dưới lg vòng ở trên, chữ căn giữa bên dưới
+// 1 ô relay: dưới lg vòng ở trên, chữ căn giữa; từ lg vòng bên trái, chữ bên phải; từ xl (cột hẹp cạnh Thời tiết) vòng ở trên, chữ căn trái
 function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProps) {
   const { t } = useTranslation(dashboardDict)
   const Icon = item.icon
@@ -106,13 +106,14 @@ function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProp
   else if (hasFuzzy) footer = t('control.output', { percent: fuzzyPercent })
 
   return (
-    <div className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-warmGray/15 p-2 text-center sm:p-3 lg:flex-row lg:gap-4 lg:p-4 lg:text-left">
+    <div className="flex min-w-0 flex-col items-center gap-2 rounded-2xl border border-warmGray/15 p-2 text-center sm:p-3 lg:flex-row lg:gap-4 lg:p-4 lg:text-left xl:flex-col xl:items-start xl:gap-3">
       <RadialGauge percent={gaugePercent} size={56} strokeWidth={6} trackClassName="stroke-warmGray/10" className={GAUGE_CLASS[tone]}>
         <Icon width={20} height={20} className={ICON_CLASS[tone]} />
       </RadialGauge>
-      <div className="min-w-0 w-full lg:w-auto">
+      {/* Chữ in hoa có dấu (TẮT, BẬT) cần khoảng trên để dấu không chạm nhãn */}
+      <div className="flex w-full min-w-0 flex-col gap-1 lg:w-auto xl:w-full">
         <p className="label-caption break-words lg:truncate">{t(item.labelKey)}</p>
-        <p className={cn('mt-1 text-lg font-extrabold leading-snug lg:text-xl', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
+        <p className={cn('text-lg font-extrabold leading-snug lg:text-xl', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
         {footer && <p className={cn('text-small font-medium', isAnomaly ? 'text-climateOrange' : 'text-warmGray')}>{footer}</p>}
       </div>
     </div>

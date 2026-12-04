@@ -1,9 +1,11 @@
 import { describe, expect, it } from '@jest/globals'
+import type { Role, User } from '@/types'
 import {
   RETURN_TO_HOME,
   RETURN_TO_NOTIFICATIONS,
   buildAlertReturnTo,
   buildHouseReturnTo,
+  getBirdTrendTarget,
   isPreviousRoute,
   isRootStackReturnTo,
   isSafeReturnTo,
@@ -63,5 +65,21 @@ describe('isRootStackReturnTo', () => {
     expect(isRootStackReturnTo(RETURN_TO_NOTIFICATIONS)).toBe(true)
     expect(isRootStackReturnTo(RETURN_TO_HOME)).toBe(false)
     expect(isRootStackReturnTo(buildHouseReturnTo('house-1'))).toBe(false)
+  })
+})
+
+describe('getBirdTrendTarget', () => {
+  // Tài khoản mẫu chỉ khác nhau ở role
+  const buildUser = (role: Role) => ({ _id: 'user-1', role }) as User
+
+  it('kỹ thuật viên mở tab Lịch sử của màn nhà, chủ trại và chuyên gia mở Phân tích › Đàn chim', () => {
+    expect(getBirdTrendTarget(buildUser('FARM_TECHNICIAN'), 'house-1', '/notifications')).toEqual({
+      pathname: '/(tabs)/farms/[houseId]',
+      params: { houseId: 'house-1', tab: 'history', returnTo: '/notifications' },
+    })
+    const ownerTarget = { pathname: '/(tabs)/analytics', params: { houseId: 'house-1', tab: 'birds', returnTo: '/alerts' } }
+    expect(getBirdTrendTarget(buildUser('FARM_OWNER'), 'house-1', '/alerts')).toEqual(ownerTarget)
+    expect(getBirdTrendTarget(buildUser('DOMAIN_EXPERT'), 'house-1', '/alerts')).toEqual(ownerTarget)
+    expect(getBirdTrendTarget(null, 'house-1', '/alerts')).toEqual(ownerTarget)
   })
 })

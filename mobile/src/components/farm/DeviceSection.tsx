@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { CaretRightIcon } from 'phosphor-react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
-import { CollapsibleSection } from '@/components/farm/CollapsibleSection'
+import { CollapsibleSection } from '@/components/common/CollapsibleSection'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'

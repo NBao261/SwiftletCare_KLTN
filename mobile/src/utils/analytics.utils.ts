@@ -157,8 +157,7 @@ export function buildEnvLine(
     const raw = point[ENV_SERIES_KEY[metric]]
     const value = typeof raw === 'number' ? Math.round(raw * factor) / factor : null
     const isOutOfRange =
-      value !== null &&
-      ((bounds.min !== undefined && value < bounds.min) || (bounds.max !== undefined && value > bounds.max))
+      value !== null && ((bounds.min !== undefined && value < bounds.min) || (bounds.max !== undefined && value > bounds.max))
     return { timestamp: point.timestamp, value, isOutOfRange }
   })
 }
@@ -199,16 +198,15 @@ export function summarizeValues(values: (number | null)[]): { min: number; max: 
 }
 
 // Khung trục Y vừa dữ liệu và ngưỡng, nới 10% hai đầu; không bắt đầu từ 0 để độ ẩm 70–95 không bị ép dẹt
-export function getAxisBounds(
-  values: (number | null)[],
-  extras: (number | undefined)[],
-): { base: number; top: number } {
+export function getAxisBounds(values: (number | null)[], extras: (number | undefined)[]): { base: number; top: number } {
   const numbers = [...values, ...extras].filter((value): value is number => typeof value === 'number')
   if (numbers.length === 0) return { base: 0, top: 1 }
   const min = Math.min(...numbers)
   const max = Math.max(...numbers)
   const padding = Math.max((max - min) * 0.1, Math.abs(max) * 0.02, 1)
-  return { base: Math.floor(min - padding), top: Math.ceil(max + padding) }
+  // Số đo không âm (ánh sáng, độ ẩm, đếm chim…) thì trục không xuống dưới 0: toàn 0 không còn ra nhãn "-1" (user, 01/12/2026)
+  const base = min >= 0 ? Math.max(0, Math.floor(min - padding)) : Math.floor(min - padding)
+  return { base, top: Math.ceil(max + padding) }
 }
 
 // Phần đã dùng so với mốc bảo trì, chặn trong 0–1 để vẽ thanh; mốc không dương thì coi như chưa có mốc
@@ -232,4 +230,11 @@ export function isOutsideBounds(value: number | null | undefined, bounds: { min?
 export function sumEnergyKwh(misting: number | null, ventilation: number | null): number | null {
   if (misting === null && ventilation === null) return null
   return (misting ?? 0) + (ventilation ?? 0)
+}
+
+// Phạm vi đếm ô "Cảnh báo" của Phân tích chuyên gia: GET /alerts?houseId đã gồm cảnh báo các Zone của nhà (backend lọc house_id hoặc
+// zone thuộc nhà), nên cả nhà chỉ gọi { houseId } để không đếm trùng; chọn một Zone thì chỉ Zone đó; chưa có nhà thì không gọi
+export function getKpiAlertScopes(houseId: string, selectedZoneId: string | null): ({ houseId: string } | { zoneId: string })[] {
+  if (!houseId) return []
+  return selectedZoneId ? [{ zoneId: selectedZoneId }] : [{ houseId }]
 }

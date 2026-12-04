@@ -4,7 +4,8 @@ import { alertApi } from '@/services/api/alert.api'
 import type { Alert } from '@/types'
 import { MAX_PAGE_LIMIT } from '@/utils/pagination.utils'
 
-// Cảnh báo zone không mang house_id, nên số cảnh báo của một nhà = cảnh báo mức nhà + cảnh báo từng zone
+// GET /alerts?houseId đã gồm cảnh báo các Zone của nhà (backend lọc house_id hoặc zone thuộc nhà); muốn số của một nhà thì chỉ gọi
+// { houseId }, cộng thêm { zoneId } của các Zone sẽ đếm trùng
 export type AlertScope = { houseId: string } | { zoneId: string }
 
 export interface ScopeAlerts {

@@ -1,7 +1,9 @@
 import { HeartbeatIcon } from 'phosphor-react-native'
 import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSection'
+import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
+import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
 import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useHealthLevels } from '@/hooks/farm/useHealthLevels'
@@ -35,6 +37,7 @@ export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSect
   // Sửa được theo can_edit của backend, không AND với farmHasExpert của app
   const canEdit = canView && Boolean(levelsQuery.data?.can_edit)
   const reviewNote = useExpertReviewNote(house.farm_id)
+  const pendingText = useSectionPendingText(house.farm_id)('health_levels', { houseId: house._id })
 
   if (!canView) return null
   if (levelsQuery.isLoading) return <Skeleton width="100%" height={SECTION_SKELETON_HEIGHT} />
@@ -53,6 +56,7 @@ export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSect
       id={getSettingsSectionId('health-levels')}
       icon={HeartbeatIcon}
       title={t('Mức chỉ số sức khỏe')}
+      pendingText={pendingText}
       subtitle={t('Ngưỡng nhẹ và rõ mà đánh giá ngày dùng')}
       scopeLabel={t('Nhà')}
       footerNote={canEdit ? joinFooterNotes(t('Mức mới áp từ lần đánh giá tiếp theo'), reviewNote) : undefined}
@@ -65,6 +69,15 @@ export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSect
       editor={editor}
       save={values => updateHealthLevels.mutateAsync({ houseId: house._id, levels: values })}
       savedMessage={t('Đã lưu mức chỉ số sức khỏe')}
+      extra={
+        <SectionPendingReviews
+          farmId={house.farm_id}
+          houseId={house._id}
+          group="health_levels"
+          target={{ houseId: house._id }}
+          onDone={onSaved}
+        />
+      }
       onSaved={message => onSaved(withExpertReviewMessage(message, reviewNote))}
     />
   )

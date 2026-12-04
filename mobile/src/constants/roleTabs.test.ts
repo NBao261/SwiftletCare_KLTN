@@ -19,13 +19,18 @@ describe('roleTabs', () => {
     ])
   })
 
-  it('kỹ thuật viên có cùng 5 tab với Farm Owner (chỉ thấy nhà được giao)', () => {
-    expect(getRoleTabs('FARM_TECHNICIAN').map(tab => tab.name)).toEqual(['home', 'farms', 'alerts', 'analytics', 'profile'])
+  it('kỹ thuật viên có menu riêng: tab Công việc thay Phân tích, Cảnh báo vẫn là nút nổi giữa (M-15)', () => {
+    const tabs = getRoleTabs('FARM_TECHNICIAN')
+    expect(tabs.map(tab => tab.name)).toEqual(['home', 'farms', 'alerts', 'work', 'profile'])
+    expect(tabs.find(tab => tab.name === 'farms')?.title).toBe('Nhà yến')
+    expect(tabs.filter(tab => tab.isFeatured).map(tab => tab.name)).toEqual(['alerts'])
+    expect(getRoleTabs('FARM_OWNER').some(tab => tab.name === 'work')).toBe(false)
   })
 
   it('Domain Expert có cùng 5 tab và cùng nút nổi Cảnh báo với Farm Owner (một mẫu thanh tab cho mọi role)', () => {
     expect(getRoleTabs('DOMAIN_EXPERT')).toEqual(getRoleTabs('FARM_OWNER'))
     expect(findTabTitle('alerts')).toBe('Cảnh báo')
+    expect(findTabTitle('farms')).toBe('Trang trại')
     expect(getRoleTabs('DOMAIN_EXPERT').filter(tab => tab.isFeatured).map(tab => tab.name)).toEqual(['alerts'])
   })
 

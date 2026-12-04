@@ -80,8 +80,9 @@ export default function ThresholdsEditModal({ open, onClose }: { open: boolean; 
         <form onSubmit={handleSave} noValidate className="flex flex-col gap-5">
           <ModalHeader title="Ngưỡng môi trường mặc định" description="Dùng cho Zone mới tạo và khi chủ nhà yến đặt lại ngưỡng mặc định" />
 
-          <div className="flex gap-6">
-            <div className="flex w-60 shrink-0 flex-col gap-4 border-r border-gray-200 pr-5">
+          {/* Màn hẹp xếp chồng: cột mặc định gốc 240 px đứng cạnh thì ép các ô nhập gần bằng 0 */}
+          <div className="flex flex-col gap-6 md:flex-row">
+            <div className="flex flex-col gap-4 border-b border-gray-200 pb-5 md:w-60 md:shrink-0 md:border-b-0 md:border-r md:pb-0 md:pr-5">
               <ModalSection title="Mặc định gốc" padded={false}>
                 <dl className="divide-y divide-gray-200">
                   <ModalSummaryRow label="Nhiệt độ">{FACTORY_DEFAULT_THRESHOLDS.temp_min} – {FACTORY_DEFAULT_THRESHOLDS.temp_max} °C</ModalSummaryRow>

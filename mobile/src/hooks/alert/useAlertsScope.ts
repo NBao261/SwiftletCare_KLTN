@@ -3,10 +3,12 @@ import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useFarms } from '@/hooks/farm/useFarms'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
+import { useZonesOfHouses } from '@/hooks/farm/useZonesOfHouses'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore, type AlertsPrefs } from '@/stores/farmPrefsStore'
-import { resolveVerdictFilter } from '@/utils/alertList.utils'
+import { parseAlertStatusTab, resolveVerdictFilter, type AlertStatusTab } from '@/utils/alertList.utils'
+import { orderHousesByFarm } from '@/utils/houseOrder.utils'
 import { parseSeverityLevel, type SeverityLevel } from '@/utils/severity.utils'
 import { canPerform } from '@/utils/permission.utils'
 
@@ -25,7 +27,8 @@ const ALL_PARAMS: (keyof AlertsParams)[] = ['farmId', 'houseId', 'zoneId', 'allF
 
 // Phạm vi và bộ lọc của tab Cảnh báo (đặc tả §2, §8): farm (null = mọi farm), nhà (null = mọi nhà), tầng, mức, loại,
 // phán quyết, phần đang xem. Phạm vi riêng của tab, không theo farm/nhà đang xem ở tab Farm hay Phân tích; chưa chọn
-// gì thì là tất cả. Thứ tự lấy: tham số route → lựa chọn đã nhớ → tất cả. Chuyên gia mặc định lọc "Chờ phán quyết"
+// gì thì là tất cả. Thứ tự lấy: tham số route → lựa chọn trong phiên → tất cả. Mọi role mặc định là tất cả (user, 02/12/2026: chuyên
+// gia không còn mặc định "Chờ quyết định"); lựa chọn chỉ giữ trong lúc mở app, tắt app mở lại là về tất cả (farmPrefsStore không lưu)
 export function useAlertsScope() {
   const params = useLocalSearchParams<AlertsParams & Record<string, string>>()
   const user = useAuthStore(state => state.user)
@@ -60,15 +63,21 @@ export function useAlertsScope() {
 
   const zonesQuery = useHouseZones(house?._id ?? '')
   const zones = zonesQuery.data ?? []
+  // Zone của mọi nhà trong phạm vi (một farm, hoặc mọi farm) cho bộ lọc Zone của trang kiểm chứng khi chưa chọn nhà, như "Tất cả Zone"
+  // của web (user, 03/12/2026); dùng chung cache ['zones', houseId] với Trang chủ
+  const scopeHouses = house ? [] : farmId ? houses : allHouses.houses
+  const scopeZonesQuery = useZonesOfHouses(scopeHouses.map(item => item._id))
+  const houseNameById = new Map(allHouses.houses.map(item => [item._id, item.name]))
+  // Đang ở một nhà: tên tầng; chưa chọn nhà: "Nhà › Tầng" vì tên tầng các nhà trùng nhau
+  const zoneChoices = house
+    ? zones.map(zone => ({ id: zone._id, label: zone.name }))
+    : scopeZonesQuery.zones.map(zone => ({ id: zone._id, label: `${houseNameById.get(zone.house_id) ?? '_'} › ${zone.name}` }))
   const zoneId =
-    zones.find(zone => zone._id === params.zoneId)?._id ??
-    zones.find(zone => zone._id === remembered.zoneId)?._id ??
-    null
+    zoneChoices.find(zone => zone.id === params.zoneId)?.id ?? zoneChoices.find(zone => zone.id === remembered.zoneId)?.id ?? null
   // Giá trị đã nhớ từ bản cũ có thể là mức backend (CRITICAL…): đổi sang cấp, giá trị lạ thì bỏ
   const severity: SeverityLevel | null = parseSeverityLevel(params.severity) ?? parseSeverityLevel(remembered.severity)
-  // Chuyên gia chưa chọn phán quyết lần nào thì mặc định "Chờ phán quyết" (đặc tả §6)
   const isExpert = canPerform(user, 'viewExpertQueue')
-  const chosenVerdict = remembered.verdict === undefined ? (isExpert ? 'pending' : null) : remembered.verdict
+  const chosenVerdict = remembered.verdict ?? null
   const type = remembered.type ?? null
   // Lựa chọn phán quyết vẫn được nhớ: bỏ lọc loại hoặc về loại suy luận thì áp lại
   const verdict = resolveVerdictFilter(type, chosenVerdict)
@@ -87,12 +96,17 @@ export function useAlertsScope() {
     hasMultipleFarms,
     houses,
     house,
+    // Lựa chọn của bộ lọc Zone (tên tầng, hoặc "Nhà › Tầng" khi chưa chọn nhà)
+    zoneChoices,
+    // Nhà của mọi farm cho bảng chọn dùng chung với Phân tích (FarmHousePickerSheet): farm tạo trước đứng đầu, nhà ghim lên đầu
+    houseChoices: orderHousesByFarm(farms, allHouses.houses, prefs.pinnedHouseIds),
     zones,
     zoneId,
     severity,
     type,
     verdict,
-    segment: remembered.segment ?? 'active',
+    // Tab trạng thái như web, mặc định Đang mở
+    statusTab: parseAlertStatusTab(remembered.segment),
     isExpert,
     // Danh sách farm đã tải (mới biết "tất cả" gồm những farm nào); mở bằng ?houseId thì chờ cả danh sách nhà, để lần gọi đầu
     // không lấy nhầm phạm vi đã nhớ khi cache còn lạnh
@@ -106,17 +120,27 @@ export function useAlertsScope() {
     isFarmsError,
     retryFarms: farmsQuery.refetch,
     // Đổi farm thì về mọi nhà, mọi tầng của farm đó; null là mọi farm
-    selectFarm: (nextFarmId: string | null) =>
-      remember({ farmId: nextFarmId, houseId: null, zoneId: null }, ALL_PARAMS),
-    selectHouse: (nextHouseId: string | null) =>
-      remember({ farmId, houseId: nextHouseId, zoneId: null }, ALL_PARAMS),
+    selectFarm: (nextFarmId: string | null) => remember({ farmId: nextFarmId, houseId: null, zoneId: null }, ALL_PARAMS),
+    selectHouse: (nextHouseId: string | null) => remember({ farmId, houseId: nextHouseId, zoneId: null }, ALL_PARAMS),
+    // Chọn ở bảng chọn dùng chung: farm (null = mọi farm) và nhà của farm đó (null = mọi nhà), có thể là farm khác farm đang xem
+    selectPlace: (nextFarmId: string | null, nextHouseId: string | null) =>
+      remember({ farmId: nextFarmId, houseId: nextHouseId, zoneId: null }, ALL_PARAMS),
     selectZone: (nextZoneId: string | null) => remember({ zoneId: nextZoneId }, ['zoneId']),
     // Chạm lại ô đang chọn thì bỏ lọc mức
     toggleSeverity: (next: SeverityLevel) => remember({ severity: severity === next ? null : next }, ['severity']),
     selectType: (next: AlertsPrefs['type']) => remember({ type: next }),
     selectVerdict: (next: AlertsPrefs['verdict']) => remember({ verdict: next }),
-    selectSegment: (next: AlertsPrefs['segment']) => remember({ segment: next }),
-    clearFilters: () => remember({ zoneId: null, severity: null, type: null, verdict: null }, ['zoneId', 'severity']),
+    selectStatusTab: (next: AlertStatusTab) => remember({ segment: next }),
+    // Bỏ bộ lọc mức, loại, phán quyết như nút Xoá lọc của web; phạm vi trang trại, nhà, khu vực giữ nguyên
+    clearFilters: () => remember({ severity: null, type: null, verdict: null }, ['severity']),
+    // Trang kiểm chứng của chuyên gia: "Xoá lọc" bỏ khu vực, loại, mức nhưng giữ tab kết luận đang xem, như web
+    clearSubFilters: () => remember({ zoneId: null, severity: null, type: null }, ['zoneId', 'severity']),
+    // Nút ✕ ở hàng lọc của kỹ thuật viên: bỏ cả phạm vi nhà, khu vực lẫn mức, loại, phán quyết; giữ tab trạng thái đang xem
+    clearAll: () =>
+      remember({ farmId: null, houseId: null, zoneId: null, severity: null, type: null, verdict: null }, [
+        ...ALL_PARAMS,
+        'severity',
+      ]),
   }
 }
 

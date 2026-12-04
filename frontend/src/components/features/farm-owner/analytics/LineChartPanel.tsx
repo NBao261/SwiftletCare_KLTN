@@ -141,9 +141,10 @@ export default function LineChartPanel({
     },
     scales: {
       x: { ...baseChartOptions.scales.x, ticks: { ...baseChartOptions.scales.x.ticks, ...X_AXIS_TICKS } },
-      y: { ...baseChartOptions.scales.y, grace: '8%', min: yMin, max: yMax, title: axisTitle(unit) },
+      // Trục luôn gồm dải ngưỡng: số đo đứng yên không bị phóng thành sóng trên trục rất hẹp
+      y: { ...baseChartOptions.scales.y, grace: '8%', min: yMin, max: yMax, suggestedMin: band?.min, suggestedMax: band?.max, title: axisTitle(unit) },
     },
-  } as ChartOptions<'line'>), [unit, yMin, yMax, formatValue, extraLine])
+  } as ChartOptions<'line'>), [unit, yMin, yMax, band?.min, band?.max, formatValue, extraLine])
 
   const allPlugins = useMemo(
     () => [...(band ? [thresholdBandPlugin(band)] : []), crosshairPlugin, ...plugins],

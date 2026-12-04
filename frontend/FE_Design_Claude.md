@@ -809,6 +809,8 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 
 **[Bắt buộc]** Mọi chữ hiển thị (từ điển Hệ 2, khoá Hệ 1, nhãn trong component) dùng đúng cột "Dùng"; cột "Không dùng" là các biến thể đã gặp trong code và đã sửa hết ở v2.15.0. `src/i18n/wording.test.ts` chặn cột "Không dùng" trong CI; thuật ngữ mới thêm vào bảng (và vào test nếu có biến thể dễ lẫn) trước khi dùng. Báo cáo (Report 3, 4) và backend vẫn dùng tên tiếng Anh (Farm Owner, Work Order, AI node); bảng này chỉ cho giao diện.
 
+**Mobile gọi khác (01/12/2026).** App mobile (`mobile/`) giữ cách gọi riêng cho một số chữ, theo quyết định của chủ phần mobile: ví dụ "chủ trại" thay "Chủ nhà yến", "Gợi ý hệ số" thay "Đề xuất hệ số mờ", "Chấp thuận / Hoàn nguyên" thay "Giữ thay đổi / Hoàn tác". Bảng đầy đủ ở `mobile/MOBILE_GUIDE.md` §2.1.1. Bảng này và `wording.test.ts` chỉ áp cho web; khi đối chiếu web với mobile, chữ khác nhau theo bảng đó không phải lỗi.
+
 **Người và vai trò**
 
 | Dùng (VI) | EN | Không dùng | Ghi chú |

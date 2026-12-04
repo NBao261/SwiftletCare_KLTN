@@ -5,6 +5,8 @@ import { Spacing } from '@/constants/theme'
 export interface ChoiceOption<T extends string> {
   id: T
   label: string
+  // Số việc còn chờ, hiện ô cam trên chip
+  count?: number
 }
 
 interface ChoiceChipsProps<T extends string> {
@@ -20,7 +22,7 @@ interface ChoiceChipsProps<T extends string> {
   accessibilityLabel: string
 }
 
-// Hàng chip chọn một, cuộn ngang — cùng kiểu tab tầng của màn Farm (ZoneTabs): chip chọn nền Ink chữ trắng,
+// Hàng chip chọn một, cuộn ngang — cùng kiểu tab khu vực của Cài đặt nhà (ZoneSettingsTabs): chip chọn nền Ink chữ trắng,
 // chip khác nền trắng (trên Paper) hoặc Paper (trong card), bo tròn hết cỡ
 export function ChoiceChips<T extends string>({
   options,
@@ -47,6 +49,7 @@ export function ChoiceChips<T extends string>({
           onPress={() => onSelect(option.id)}
           placement={placement}
           disabled={disabled}
+          count={option.count}
         />
       ))}
     </ScrollView>

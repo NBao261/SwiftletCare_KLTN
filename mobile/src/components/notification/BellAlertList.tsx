@@ -30,7 +30,7 @@ import { t } from '@/utils/i18n.utils'
 // Cảnh báo đang hiệu lực của mọi farm: chưa xác nhận (ACTIVE) trước, đã xác nhận (ACKNOWLEDGED) sau — như tab Cảnh báo.
 // Số trên chip "Cảnh báo" của chuông vẫn chỉ đếm phần chưa xác nhận
 const BELL_ALERT_STATUSES: Alert['status'][] = ['ACTIVE', 'ACKNOWLEDGED']
-const ALL_FARMS_FILTER: ServerAlertFilter = { farmId: null, zoneId: null, type: null, verdict: null }
+const ALL_FARMS_FILTER: ServerAlertFilter = { farmId: null, houseId: null, zoneId: null, type: null, verdict: null }
 const SKELETON_ROW_COUNT = 4
 const SKELETON_ROW_HEIGHT = 88
 const ROW_GAP = Spacing.sm
@@ -52,6 +52,9 @@ export function BellAlertList() {
   const hasAlertsTab = user ? getRoleTabs(user.role).some(tab => tab.name === 'alerts') : false
   const isExpert = canPerform(user, 'viewExpertQueue')
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
+  // Kỹ thuật viên (user, 04/12/2026): nút Xác nhận dưới phần chữ của dòng, cảnh báo đã xác nhận thì dòng mờ đi (tiêu đề, icon xám),
+  // chưa xác nhận thì đậm; vai trò khác giữ nút bên phải và dòng như cũ
+  const isTechnician = canPerform(user, 'viewTechnicianWork')
   const farmsQuery = useFarms()
   const farmIds = farmsQuery.data?.data.map(farm => farm._id) ?? []
   const verdictsQuery = useAllFarmsPendingVerdicts(farmIds, isExpert)
@@ -163,6 +166,9 @@ export function BellAlertList() {
             isFirst={rows[index - 1]?.kind !== 'alert'}
             isLast={rows[index + 1]?.kind !== 'alert'}
             onPress={() => openAlert(alert)}
+            isTrailingBelow={isTechnician}
+            isUnread={isTechnician && alert.status === 'ACTIVE'}
+            readMarker={isTechnician ? 'faded' : 'dot'}
             trailing={
               actionLabel ? (
                 <ActionPill label={actionLabel} onPress={() => openAlert(alert)} accessibilityLabel={`${actionLabel}: ${typeLabel}`} />

@@ -20,22 +20,21 @@ export default function HouseDetailPanels({ scope }: { scope: ScopeFilterState }
 
   return (
     <>
+      {/* Hai hàng cao gần bằng nhau: camera (giữ đúng tỉ lệ hình) cạnh số đo trong nhà, rồi điều khiển cạnh thời tiết */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-        <LiveCameraCard houseId={houseId} houseName={houseName} compact />
-        {/* Cột phải: trong nhà ở trên, ngoài trời gọn ngay dưới; camera giãn cao bằng cột này */}
-        <div className="flex flex-col gap-5">
-          <EnvSensorPanel zone={zone} env={env} />
-          <OutdoorWeatherCard zoneId={zone?._id} houseId={houseId} />
+        <div className="xl:self-start">
+          <LiveCameraCard houseId={houseId} houseName={houseName} compact />
         </div>
+        <EnvSensorPanel zone={zone} env={env} />
+        <ControlSubsystemPanel
+          zoneName={zone?.name ?? houseName}
+          relayStates={env.relayStates}
+          controlMode={env.controlMode}
+          controlOutput={env.controlOutput}
+          tooHot={anomalies?.tooHot ?? false}
+        />
+        <OutdoorWeatherCard zoneId={zone?._id} houseId={houseId} />
       </div>
-
-      <ControlSubsystemPanel
-        zoneName={zone?.name ?? houseName}
-        relayStates={env.relayStates}
-        controlMode={env.controlMode}
-        controlOutput={env.controlOutput}
-        tooHot={anomalies?.tooHot ?? false}
-      />
     </>
   );
 }

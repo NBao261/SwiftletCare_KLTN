@@ -76,7 +76,7 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'place',
       header: t('col.place'),
-      className: 'w-[22%]',
+      className: 'w-[20%]',
       render: alert => {
         const { location, device, simulated } = locationOf(alert);
         return (
@@ -99,7 +99,8 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'createdAt',
       header: t('col.createdAt'),
-      className: 'w-[14%] whitespace-nowrap',
+      // Đủ cho "03/12/2026, 15:58" ở bề ngang 1024 px
+      className: 'w-[16%] whitespace-nowrap',
       // Dòng 1: cách đây bao lâu; dòng 2: ngày giờ chính xác
       render: alert => (
         <div>

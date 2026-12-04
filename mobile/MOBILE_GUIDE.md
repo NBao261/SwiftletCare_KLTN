@@ -12,7 +12,7 @@ App Expo Router (React Native) cho **Farm Owner, Kỹ thuật viên nhà yến (
 
 **Phiên bản:** Expo SDK 58 · React Native 0.88 · React 19.3 · Expo Router 58 · Reanimated 4.7 · TypeScript 6 · New Architecture bắt buộc (không còn tuỳ chọn `newArchEnabled`). Đối chiếu docs đúng phiên bản: https://docs.expo.dev/versions/v58.0.0/
 
-**Trạng thái màn hình:** luồng xác thực đã chạy với backend thật (đăng nhập, quên mật khẩu bằng mã 6 số, đổi mật khẩu tạm, tab theo role). Các màn của Farm Owner đã gọi API thật, phần còn thiếu ghi ở Known debt trong `mobile/CLAUDE.md`; màn riêng của Domain Expert làm tiếp theo Report 3. Live stream phát tại chỗ (`LiveCameraPlayer`, `HouseCameraPanel`) theo camera của nhà yến (VISION-FR-013, Report 3 §2.8), không có route riêng.
+**Trạng thái màn hình:** luồng xác thực đã chạy với backend thật (đăng nhập, quên mật khẩu bằng mã 6 số, đổi mật khẩu tạm, tab theo role). Các màn của Farm Owner đã gọi API thật, phần còn thiếu ghi ở Known debt trong `mobile/CLAUDE.md`; màn riêng của Domain Expert làm tiếp theo Report 3. Live stream phát tại chỗ ở màn nhà (`HouseCameraPanel`, toàn màn `CameraFullscreenModal`) theo camera của nhà yến (VISION-FR-013, Report 3 §2.8), không có route riêng.
 
 ---
 
@@ -81,7 +81,7 @@ Thay đổi code đi kèm: `runOnJS` → `scheduleOnRN` (`react-native-worklets`
 | `EXPO_PUBLIC_WS_URL`  | `ws://localhost:3000`   | Socket.io, đổi host giống dòng trên.                                                                                                |
 | `EXPO_PUBLIC_STREAM_URL` | `http://localhost:8888` | Gốc HLS của MediaMTX cho live stream camera AI (`expo-video`, token 60 giây — VISION-FR-013). MediaMTX phải bật HLS; đổi host giống dòng trên. |
 
-App khoá chiều dọc (`app/_layout.tsx`, `expo-screen-orientation`); riêng trình phát camera (`components/home/LiveCameraPlayer.tsx`) mở khoá xoay khi đang phóng to, và nút toàn màn của camera ở tab Trang trại (`components/farm/CameraFullscreenModal.tsx`) khoá ngang rồi trả lại dọc khi đóng. `expo-network` cho biết đang dùng Wi-Fi hay dữ liệu di động để quyết camera có tự phát không. Thêm `expo-video`, `expo-screen-orientation`, `expo-network` là gói native: sau khi kéo code phải `npm ci` rồi `npm run android` để build lại app.
+App khoá chiều dọc (`app/_layout.tsx`, `expo-screen-orientation`); riêng nút toàn màn của camera ở tab Trang trại (`components/farm/CameraFullscreenModal.tsx`) khoá ngang rồi trả lại dọc khi đóng. `expo-network` cho biết đang dùng Wi-Fi hay dữ liệu di động để quyết camera có tự phát không. Thêm `expo-video`, `expo-screen-orientation`, `expo-network` là gói native: sau khi kéo code phải `npm ci` rồi `npm run android` để build lại app.
 
 Mọi biến `EXPO_PUBLIC_*` bị đóng vào app — không đặt secret ở đây.
 
@@ -123,62 +123,86 @@ mobile/
    │  ├─ index.tsx               # chuyển hướng: chưa đăng nhập → (auth)/login; mật khẩu tạm → reset-password; còn lại → tab đầu của role
    │  ├─ (auth)/                 # _layout · login · forgot-password · verify-code · reset-password (cả đổi mật khẩu tạm)
    │  │                          #   không có đăng ký công khai (Report 3 §1.2)
-   │  ├─ (tabs)/                 # _layout (tab theo role từ constants/roleTabs.ts) · home/ (Trang chủ — hiện chỉ tab của Farm Owner mở; Domain Expert chưa có tab này trong ROLE_TABS) ·
-   │  │                          #   farms/ (Stack lồng trong tab: _layout · index = Màn A danh sách nhà của farm · [houseId]/index = Màn B một nhà ·
-   │  │                          #   [houseId]/settings = Cài đặt nhà · farm-settings = Cài đặt farm · farm-create = Tạo farm) · alerts/ ·
+   │  ├─ (tabs)/                 # _layout (tab theo role từ constants/roleTabs.ts) · home/ (Trang chủ; kỹ thuật viên: TechnicianHome) · work/ (Công việc — chỉ kỹ thuật viên) ·
+   │  │                          #   farms/ (Stack lồng trong tab: _layout · index = Màn A thẻ các farm · [houseId]/index = Màn B một nhà ·
+   │  │                          #   [houseId]/settings = Cài đặt nhà · [houseId]/info = Thông tin nhà · farm-settings = Cài đặt farm · farm-create = Tạo farm) · alerts/ ·
    │  │                          #   analytics/ · profile/ (Tài khoản — Stack lồng: index = trang đầy đủ của Farm Owner theo ảnh mẫu, Domain Expert giữ trang cơ bản ·
    │  │                          #   members (thành viên, mời/gỡ — chỉ Primary Owner) · change-password · expert-activity · privacy (chính sách quyền riêng tư, nội dung chép từ web ở constants/privacyPolicy.ts); ngôn ngữ và phiên bản app nằm ngay trang chính) ·
    │  │                          #   menu-1/ (không role nào dùng) · menu-2/ (menu tạm của Domain Expert)
-   │  ├─ farm/[farmId].tsx       # chuyển tiếp sang Màn A của farm đó (giữ cho link cũ)
+   │  ├─ farm/[farmId].tsx       # chuyển tiếp sang Màn A (thẻ các farm; giữ cho link cũ)
    │  ├─ zone/[zoneId].tsx       # chuyển tiếp sang Màn B của nhà chứa zone, đúng tab tầng (giữ cho link cũ)
-   │  ├─ alert/[alertId].tsx     # chi tiết cảnh báo dạng trang, chỗ duy nhất xem chi tiết: hàng ở tab Cảnh báo, Trang chủ, chuông, push, phiếu công việc (AlertDetailContent)
+   │  ├─ alert/[alertId].tsx     # chi tiết cảnh báo dạng trang, chỗ duy nhất xem chi tiết: hàng ở tab Cảnh báo, Trang chủ, chuông, push, phiếu công việc (AlertDetailContent, bố cục như khung chi tiết của web: tên loại, mức · trạng thái, dòng Mức độ / Tạo lúc / Vị trí / Thiết bị, Nội dung, Nguyên nhân tại nhà kèm ảnh)
    │  └─ notifications/          # chuông — màn riêng ở stack gốc, ngoài các tab (thanh tab ẩn, tab Tài khoản không giữ màn này): index (hai mục Thông báo | Cảnh báo) ·
    │                             #   [notificationId] (chi tiết thông báo; quyết định của chuyên gia kèm Hoạt động chuyên gia bên dưới). ‹ quay về màn đã mở (useGoBackOrHome)
-   │  └─ health/                 # index = các ngày của một nhà (?houseId, chọn nhà ▾) · [dayId] = chấm ngày còn chờ: trạng thái + lý do của hệ thống ở trên, rồi xác nhận hoặc sửa (BR-31 Report 3 4.2.14, BR-37) · hoặc chi tiết ngày
-   │  └─ harvests/               # index = các lần thu của một nhà (?houseId, chọn nhà ▾; ?source=analytics thì ẩn nút sang thống kê) — ghi, sửa, xoá lần thu,
+   │  └─ health/                 # index = "Sức khoẻ và báo cáo" (hàng lọc Trang trại ▾ · Nhà ▾ có Tất cả nhà; ?houseId, ?tab) ·
+   │                             #   report/[reportId] = chi tiết một báo cáo như trang chi tiết của web (tóm tắt, kết luận, các ngày có ghi ngày, theo Zone) · [dayId] = chấm ngày còn chờ: trạng thái + lý do của hệ thống ở trên, rồi xác nhận hoặc sửa (BR-31 Report 3 4.2.14, BR-37) · hoặc chi tiết ngày
+   │  └─ harvests/               # index = "Thu hoạch" như web (hàng lọc Trang trại ▾ · Nhà ▾; ?houseId): dải số đợt gần nhất · quý · năm, ghi, sửa, xoá lần thu,
    │                             #   chủ trại xác nhận lần thu DRAFT trong HarvestRunSheet (SF-04, G-26); khối "Chu kỳ thu" (HARVEST-FR-007, chỉ đọc);
-   │                             #   mở từ HouseYieldRow ở Màn B và nút "Các lần thu" của tab Sản lượng
-   │  └─ work-orders/            # index (Giao cho tôi · Chờ duyệt · Đang mở · Đã đóng; + mở phiếu bằng tay, ?create=1&houseId&alertId&title mở sẵn sheet) ·
-   │                             #   [workOrderId] (bắt đầu, báo xong; chủ trại duyệt / mở lại ở thanh dưới, ⋮ giao lại, huỷ — OPS-FR-001…004)
-   │  └─ maintenance/            # kế hoạch bảo trì đến hạn và mọi kế hoạch (G-22, chỉ xem; tạo, sửa ở web)
-   │  └─ recommendations/        # khuyến nghị của các nhà (MF-08): Chờ quyết định · Đã quyết định · Hết hạn; chủ trại chấp nhận / từ chối kèm lý do
+   │                             #   mở từ mục Thu hoạch ở Trang chủ, nút "Các lần thu" của tab Sản lượng và lời nhắc kết luận mùa vụ (cycleId: mở sẵn Chu kỳ thu);
+   │                             #   biểu đồ sản lượng tháng / quý / năm ở cuối (HarvestTab của Phân tích)
+   │  └─ work-orders/            # index như trang Phiếu công việc của web (Trang trại ▾ · Nhà ▾ có Tất cả nhà; tab Chưa đóng · Chưa bắt đầu · Đang làm ·
+   │                             #   Chờ duyệt (số) · Đã đóng · Tất cả; kỹ thuật viên "Chỉ phiếu giao cho tôi"; mỗi phiếu nút việc chính + ⋯; + tạo phiếu cho nhà đang lọc,
+   │                             #   ẩn khi Tất cả nhà;
+   │                             #   ?create=1&houseId&alertId&title mở sẵn sheet) · [workOrderId] (như khung chi tiết của web: người tạo, kết quả tại nhà,
+   │                             #   diễn biến kèm người làm; thanh dưới việc chính, ⋮ giao lại, huỷ; ?action=done mở sẵn bảng báo xong — OPS-FR-001…004)
+   │                             #   kỹ thuật viên: index = TechnicianWorkScreen (có nút ‹), [workOrderId] = TechnicianWorkOrderDetail
+   │  └─ maintenance/            # "Bảo trì định kỳ" như web (G-22): Trang trại ▾ · Nhà ▾ có Tất cả nhà; tab Cần bảo trì (số) · Đã lên lịch ·
+   │                             #   Tất cả kế hoạch · Đã xoá; chủ trại + tạo kế hoạch cho nhà đang lọc (ẩn khi Tất cả nhà), ⋯ sửa, xoá; chuyên gia góp ý
+   │                             #   kỹ thuật viên: TechnicianWorkScreen phần Bảo trì
+   │  └─ alert-verdicts/         # "Kiểm chứng cảnh báo" như trang cùng tên của web (MF-04): Trang trại · Nhà · Khu vực; tab Chờ kiểm chứng (số) · Đã xác nhận ·
+   │                             #   Đã bác bỏ · Tất cả; lọc loại, mức độ; tỷ lệ xác nhận sự cố thật; chạm ─► alert/[alertId] (kết luận hoặc nhắc chuyên gia)
+   │  └─ recommendations/        # khuyến nghị như web (MF-08): Trang trại ▾ · Nhà ▾ có Tất cả nhà; tab Chờ quyết định (số) · Đã chấp nhận ·
+   │                             #   Đã đo hiệu quả · Đã từ chối · Hết hạn · Tất cả; chủ trại chấp nhận / từ chối kèm lý do (nút ở đáy bảng chi tiết)
+   │                             #   kỹ thuật viên: TechnicianRecommendations (theo nhà được giao, chỉ xem)
+   │                             # Chuyên gia mở bản riêng của các route trên (chọn ở gốc route bằng canPerform viewExpertQueue, §2.1 "Mỗi role một màn"):
+   │                             #   tab Cảnh báo ─► ExpertAlertsScreen (trang kiểm chứng) · alert/[alertId] ─► ExpertAlertDetailContent · health/ ─►
+   │                             #   ExpertHealthScreen · work-orders/ ─► ExpertWorkOrdersScreen (chỉ xem) · maintenance/ ─► ExpertMaintenanceScreen ·
+   │                             #   recommendations/ ─► ExpertRecommendationsScreen (chỉ xem, mở Luật khuyến nghị) · báo cáo ─► report-detail/ (ExpertHouseReportDetail)
    ├─ components/
-   │  ├─ ui/                     # text · button · pressable-scale · text-field · code-input · form-message · card · icon-button · bottom-sheet · split-badge · skeleton · empty-state · loading-overlay · toast
+   │  ├─ ui/                     # text · button · pressable-scale · text-field · code-input · form-message · card · icon-button · bottom-sheet · skeleton · empty-state · loading-overlay · toast
    │  ├─ auth/                   # AuthScreenLayout.tsx (khung chung các màn xác thực, không cuộn; form nhích lên vừa đủ khi bàn phím mở) ·
    │  │                          #   CollapsesWithKeyboard.tsx (logo, mô tả, chân trang thu lại cùng nhịp bàn phím) ·
    │  │                          #   LogoutButton.tsx (đăng xuất có hỏi xác nhận — tab Tài khoản, màn mật khẩu tạm)
    │  ├─ layout/                 # AnimatedSplash.tsx · TextLogo.tsx (logo chữ của splash và màn đăng nhập) · BottomTabBar.tsx (thanh tab, nút nổi) · AppHeader.tsx (header dùng chung, tự chừa vùng an toàn) ·
    │  │                          #   StatusBarGlass.tsx (kính mờ vùng giờ/pin khi cuộn)
-   │  ├─ charts/                 # bọc react-native-gifted-charts, chỉ ở đây import thư viện: ChartFrame (cao 220, 4 trạng thái, chú thích, câu cho trình đọc màn hình) ·
-   │  │                          #   MetricLineChart (đường theo thời gian, vạch ngưỡng, điểm ngoài ngưỡng cam, chạm giữ xem giá trị, nhiều chuỗi, nét đứt dự báo) ·
-   │  │                          #   BirdBarChart (cột đôi Ra/Về + đường tỉ lệ về tổ) · ControlChart (độ ẩm + vùng phun sương, quạt, mốc đổi hệ số) · HarvestStackedChart (sản lượng xếp chồng theo loại tổ, như web) · EnergyBarChart (điện năng bơm, quạt xếp chồng theo tháng); không có chế độ phóng to xoay ngang (xem báo cáo, xuất file ở web)
-   │  ├─ health/                 # trạng thái ngày (MF-06): HealthStatusBadge · HealthDayRow · HealthDayCard (thẻ ở Màn B) · HealthRatingForm (hướng dẫn BR-37, 3 mức, bỏ qua) · HealthDayDetail
+   │  ├─ charts/                 # bọc react-native-gifted-charts, chỉ ở đây import thư viện: ChartFrame (cao 220, 4 trạng thái — rỗng vẫn giữ khung: vạch ngang mờ, đường đáy, chữ xám giữa khung —, chú thích, câu cho trình đọc màn hình, tuỳ chọn số lớn `hero` — số mới nhất + mức đổi so với đầu kỳ) · ChartTimeAxis (nhãn trục thời gian tự vẽ, tối đa 4 nhãn đủ chữ — thư viện cắt nhãn thành "2...") ·
+   │  │                          #   MetricLineChart (đường theo thời gian, vạch ngưỡng, điểm ngoài ngưỡng cam, chạm giữ xem giá trị, nhiều chuỗi, nét đứt dự báo, không kẻ lưới ngang, quá 48 điểm thì đường thẳng thay vì cong — cong trên số dày nhìn như mạng nhện —, chỉ tô vùng khi có một chuỗi liền, `showLastValue` chấm nổi kèm số mới nhất; không còn dòng ghi chú "Chạm giữ để xem…") ·
+   │  │                          #   BirdBarChart (cột đôi Ra/Về + đường tỉ lệ về tổ) · ControlChart (độ ẩm + vùng phun sương, quạt, mốc đổi hệ số; chỉ trục trái in số %, công suất 0–100% không in số ở trục phải, vùng công suất vẽ đường thẳng) · BirdBarChart, ControlChart cũng dùng ChartTimeAxis · HarvestStackedChart (sản lượng xếp chồng theo loại tổ, như web) · EnergyBarChart (điện năng bơm, quạt xếp chồng theo tháng); không có chế độ phóng to xoay ngang (xem báo cáo, xuất file ở web)
+   │  ├─ health/                 # trạng thái ngày (MF-06): HealthStatusBadge · HealthDayRow · HealthDayCard (thẻ "Trạng thái ngày" ở Màn B của chuyên gia) · HealthReportsPanel + DisagreementsPanel + DisagreementDayCard (nội dung "Sức khoẻ và báo cáo" của màn health/, chủ trại và kỹ thuật viên) · ExpertHealthScreen + ExpertHealthReportsPanel + DisagreementDayRow + HealthEvaluationCard (bản của chuyên gia) · HealthRatingForm (hướng dẫn BR-37, 3 mức, bỏ qua) · HealthDayDetail
    │  ├─ harvest/                # thu hoạch (SF-04): HarvestRunRow (một lần thu: ngày, loại yến, số tổ, kg, nhãn "Chờ xác nhận") ·
-   │  │                          #   HarvestRunSheet (ghi / sửa một lần thu: ngày thu ‹ › không quá hôm nay, bảng 3 loại yến số tổ + gram — khung SettingsTable +
+   │  │                          #   HarvestRunSheet (ghi / sửa một lần thu: ngày thu chọn bằng ô lịch `ui/date-field`, không quá hôm nay, bảng 3 loại yến số tổ + gram — khung SettingsTable +
    │  │                          #   SettingsEditActions như form tạo mới của trang cài đặt; lưu lỗi một phần thì giữ loại đã lưu như web; Xoá lần thu có hỏi lại)
-   │  ├─ analytics/              # màn Phân tích: AnalyticsTabs (ba nhóm kiểu segmented như web + mục con dạng chữ gạch chân, dính khi cuộn) · AnalyticsScopeSheet (Farm › Nhà › Zone) · AnalyticsSectionContent (chọn khối theo mục) · SectionHeader + RangePickerButton (nút "24 giờ ▾" ở góc tiêu đề thẻ) · StatStrip (dải số 2×2 như web) · ChoiceChips · KpiTile (Trang chủ chuyên gia) · StatRow ·
-   │  │                          #   Môi trường: CurrentWeatherStrip · EnvTrendCard (Theo thời gian, như thẻ web) · ForecastSection · ZoneCompareSection (+ ZoneCompareList) · CorrelationCard · BirdTab (BucketSheet) — Vận hành thiết bị: VerdictStatsTab · ReportsSection (WeeklyHealthCard như web + ReportTab gập: HouseReportDetail, ReportMetrics, CustomReportSheet) · ControlTab (Vận hành tự động: số tóm tắt, biểu đồ, mốc bảo trì, hệ số mờ, như web) · SuggestionCard · EnergyCard · OverrideHistoryCard — So sánh nhà: HouseComparisonTab (HouseComparisonCard) · HarvestTab
+   │  ├─ analytics/              # màn Phân tích: màn riêng của chuyên gia ExpertAnalyticsView (ExpertAnalyticsTabs, AnalyticsFilterBar, AnalyticsRangeChips, KpiGrid, ExpertBirdTab, EnvironmentTab + ExpertCorrelationCard, ExpertControlTab, ExpertHarvestTab; hook useExpertAnalyticsScope, useAnalyticsKpis) — màn của role khác: AnalyticsTabs (ba nhóm kiểu segmented như web + mục con dạng chữ gạch chân, dính khi cuộn) · AnalyticsScopeSheet (Farm › Nhà › Zone) · AnalyticsSectionContent (chọn khối theo mục) · SectionHeader + RangePickerButton (nút "24 giờ ▾" ở góc tiêu đề thẻ) · StatStrip (dải số 2×2 như web) · ChoiceChips · KpiTile (Trang chủ chuyên gia) · StatRow ·
+   │  │                          #   TechnicianBirdTrendCard (đàn chim 7 ngày ở tab Lịch sử của màn nhà kỹ thuật viên)
+   │  │                          #   Môi trường: CurrentWeatherStrip · EnvTrendCard (Theo thời gian, như thẻ web) · ForecastSection · ZoneCompareSection (+ ZoneCompareList) · CorrelationCard · BirdTab (BucketSheet) — Vận hành thiết bị: VerdictStatsTab · ReportsSection (WeeklyHealthCard như web + ReportTab gập: HouseReportDetail, CustomReportSheet) · ControlTab (Vận hành tự động: số tóm tắt, biểu đồ, mốc bảo trì, hệ số mờ, như web) · SuggestionCard · EnergyCard · OverrideHistoryCard — So sánh nhà: HouseComparisonTab (HouseComparisonCard) · HarvestTab
    │  ├─ alert/                  # tab Cảnh báo: SeveritySummary (dải mức = lọc nhanh) · SeverityLabel · AlertFilterChips (Tầng · Loại · Phán quyết) ·
    │  │                          #   AlertRow (vuốt trái để xác nhận) · AcknowledgeSheet (chip ghi chú nhanh) ·
-   │  │                          #   AlertDetailContent · ExpertVerdictCard (kết luận của chuyên gia, đầu chi tiết) · AlertTimeline (lịch sử xử lý theo thời gian) ·
+   │  │                          #   AlertDetailContent · ExpertVerdictCard (kết luận của chuyên gia, đầu chi tiết) ·
    │  │                          #   AlertEvidence (bằng chứng ghép ±30 phút) · VerdictSheet · NotificationSettingsContent (nội dung trang app/notification-settings: kênh chung, giờ yên lặng, liên kết Telegram) · SeverityChannelTable (kênh theo mức, ALERT-FR-005; mỗi công tắc độc lập)
    │  ├─ notification/           # chuông: NotificationInboxList (mục Thông báo) · BellAlertList (mục Cảnh báo — tiêu đề "Chưa xác nhận" luôn ở đầu, cùng hàng bên phải là nút "Xem tất cả ›" sang tab Cảnh báo như bấm thanh tab, không kèm ‹ (tab chính; tab Cảnh báo có icon chuông ở tiêu đề để mở lại chuông); đã xác nhận còn hiệu lực ở dưới tiêu đề "Đã xác nhận" (user, 2026-11-20); bấm dòng mở trang chi tiết cảnh báo)
-   │  ├─ common/                 # ReasonSheet (nhập lý do bắt buộc: mở lại, huỷ phiếu, từ chối khuyến nghị) · ComingSoonAction (thao tác backend chưa có API, nhãn "Sắp có") · RelayIcon (icon theo loại relay — Trang chủ và tab Trang trại) · BellButton (chuông duy nhất của Trang chủ, tab Trang trại và tab Cảnh báo: số = thông báo chưa đọc + cảnh báo chưa xác nhận, mở màn chuông) · ZoomableView (zoom và chạm hiện/ẩn thanh điều khiển trên khung camera)
-   │  ├─ farm/                   # tab Trang trại — Màn A: chip chọn farm (analytics/ChoiceChips) · FarmSummaryStrip; thẻ nhà dùng lại home/HouseStatusCard (onPress mở Màn B, nút ghim ★ như web);
-   │  │                          #   Màn B: HouseCameraPanel (ghim đầu, thu gọn 48 px) · CameraFullscreenModal · CameraControlColumn (cột nút dọc mép phải, nút 40 icon 24 nét rỗng — khung nhỏ và toàn màn dùng chung) · CellularPlaybackPrompt · BirdCountStrip · ZoneTabs ·
-   │  │                          #   HouseYieldRow (ô ngang sản lượng tháng của nhà, dưới dải chim ra/về; chạm mở harvests/ của nhà) · ZoneAlertRow · SensorTileGrid · CollapsibleSection · ActuatorSection · RelayControlSheet · DeviceSection · DeviceDetailSheet ·
-   │  │                          #   ZoneSettingsSection (Cài đặt zone xem nhanh, ⋮ mỗi nhóm mở đúng mục trong Cài đặt nhà) · ActionMenuSheet (bảng thao tác của nút ⋮)
-   │  │                          #   settings/ (trang Cài đặt nhà, Cài đặt farm, Tạo farm — khung theo ảnh mẫu dạng hoá đơn, xem 3.10): SettingsSection (khung một mục) · SettingsMetaGrid ·
-   │  │                          #   SettingsTable · SettingsList/SettingsListRow (danh sách hai dòng) · SettingsInput · SettingsActionBar (thanh đen, một dòng căn giữa) · SettingsEditActions (Cập nhật hoặc Tạo mới/Huỷ) · SettingsTileButton · ComingSoonAction ·
+   │  ├─ common/                 # FormKeyboardToolbar (thanh ‹ › Xong trên bàn phím của các trang cài đặt) · ReasonSheet (nhập lý do bắt buộc: mở lại, huỷ phiếu, từ chối khuyến nghị) · ComingSoonAction (thao tác backend chưa có API, nhãn "Sắp có") · RelayIcon (icon theo loại relay — Trang chủ và tab Trang trại) · BellButton (chuông duy nhất của Trang chủ, tab Trang trại và tab Cảnh báo: số = thông báo chưa đọc + cảnh báo chưa xác nhận, mở màn chuông) · ZoomableView (zoom và chạm hiện/ẩn thanh điều khiển trên khung camera)
+   │  ├─ farm/                   # tab Trang trại — Màn A: FarmCard (một farm: số nhà, khu vực, thiết bị online, cảnh báo theo cấp; bấm mở Màn B ở nhà xem gần nhất, ⋮ mở Cài đặt farm);
+   │  │                          #   Nhà yến (kỹ thuật viên, nhà được giao): TechnicianHouseList · TechnicianHouseCard (tình trạng, thiết bị online, ca của tôi)
+   │  │                          #   FarmHouseFilterBar (hàng lọc Trang trại ▾ · Nhà ▾ của màn health/, harvests/);
+   │  │                          #   Màn B: HouseCameraPanel (ghim đầu, thu gọn 48 px) · CameraFullscreenModal · CameraControlColumn (cột nút dọc mép phải, nút 40 icon 24 nét rỗng — khung nhỏ và toàn màn dùng chung) · CellularPlaybackPrompt · HouseZoneFilterBar (hàng lọc Nhà ▾ · Zone ▾ dưới thanh trên) · BirdCountStrip ·
+   │  │                          #   ZoneAlertRow · SensorTileGrid · CollapsibleSection · ActuatorSection · RelayControlSheet ·
+   │  │                          #   DeviceDetailSheet (chi tiết thiết bị, mở từ danh sách thiết bị của Cài đặt nhà) · ActionMenuSheet (bảng thao tác của nút ⋮)
+   │  │                          #   settings/ (trang Cài đặt nhà, Thông tin nhà, Cài đặt farm, Tạo farm — khung theo ảnh mẫu dạng hoá đơn, xem 3.10): SettingsSection (khung một mục) · SettingsMetaGrid ·
+   │  │                          #   SettingsTable · SettingsList/SettingsListRow (danh sách hai dòng) · SettingsInput · SettingsActionBar (thanh đen, một dòng căn giữa) · SettingsEditActions (Cập nhật hoặc Tạo mới/Huỷ) · SettingsTileButton · ComingSoonAction · LullabySection (loa ru của một bộ điều khiển trong
+   │  │                          #   Cài đặt nhà: lịch phát, âm lượng, bài loa ru — ENV-FR-013b/c) ·
    │  │                          #   ThresholdSection · NumberTuningSection (dùng cho FuzzyTuningSection · DetectionTuningSection · BirdCountTuningSection · HealthLevelsSection) · HouseInfoSection ·
    │  │                          #   HouseStageSection · WeatherRulesSection + WeatherRuleSheet · CountingScheduleSection + CountingWindowSheet ·
    │  │                          #   ZoneInfoSection · DeviceListSection · ZoneSettingsTabs · AddDeviceSheet (SF-01: quét nhãn và mã tầng thứ tự nào cũng được, chọn khu vực, đăng ký, rồi DeviceWifiGuide + DeviceSetupProgress) + QrScanner · CreateItemSheet · FarmInfoSection (tên, địa chỉ, toạ độ kèm bản đồ ghim) ·
    │  │                          #   FarmHousesSection · LocateRow
-   │  └─ home/                   # các khối của màn Trang chủ (viết chung cho hai role, hiện chỉ Farm Owner vào được) — khối chỉ một role thấy thì quyết ở màn bằng canPerform:
-   │                             #   HomeHeader · HomeSection · FarmCarousel/FarmBannerCard · OverviewStats + StatTile, 3 ô, StatDetailSheet, ReturnRateBar ·
-   │                             #   UrgentAlertBanner · PendingTasksCard · WorkOrderTasksCard · MaintenanceDueCard · RecommendationTasksCard · RelayOverrideStrip · NewReportCard ·
-   │                             #   HouseCarousel/HouseStatusCard (trạng thái vận hành + trạng thái ngày hôm nay, nhãn Đang dẫn dụ) ·
-   │                             #   CameraCarousel/CameraCard · LiveCameraPlayer (trình phát kiểu YouTube mở tại chỗ: phóng to, xoay ngang toàn màn, vuốt xuống thành thanh CameraMiniPlayer) · CameraVideoSurface · PlayerControlButton
+   │  ├─ work-order/             # WorkOrderRow · WorkOrderDoneSheet · ChecklistSection … · kỹ thuật viên: TechnicianWorkScreen (tab Công việc: Phiếu công việc |
+   │  │                          #   Bảo trì định kỳ) · TechnicianWorkOrderList · TechnicianWorkOrderDetail; maintenance/TechnicianMaintenanceList ·
+   │  │                          #   recommendation/TechnicianRecommendations (theo nhà được giao, chỉ xem)
+   │  └─ home/                   # các khối của màn Trang chủ (chủ trại, chuyên gia) — khối chỉ một role thấy thì quyết ở màn bằng canPerform:
+   │                             #   HomeHeader · HomeSection · OverviewStats + StatTile, 2 ô (thiết bị, Zone ngoài ngưỡng), StatDetailSheet ·
+   │                             #   WorkOrderTasksCard · MaintenanceDueCard · RecommendationTasksCard · RelayOverrideStrip ·
+   │                             #   HomeLinkCard (mục mở màn chi tiết, bố cục như khối Khuyến nghị) · HealthReportsCard ─► health/ · HarvestCard ─► harvests/ ·
+   │                             #   CameraVideoSurface · PlayerControlButton (khung video và nút của camera ở màn nhà)
+   │                             #   Kỹ thuật viên: TechnicianHome · TechnicianShiftCard (ca trực hôm nay) · TechnicianTaskTiles (4 ô việc) · TechnicianHousesToCheck
    ├─ config/                    # queryClient.ts
    ├─ constants/                 # theme.ts (Colors, Radius, BorderWidth, Spacing, FontFamily, Typography)
    │                             # apiEndpoints.ts (API_BASE_URL, WEBSOCKET_BASE_URL, ENDPOINTS)
@@ -186,19 +210,22 @@ mobile/
    │                             # relayOverride.ts (thời lượng điều khiển tay BR-08, cảnh báo phải xác nhận trước khi bật bơm ENV-FR-016) · homeSkeleton.ts · i18n.en.ts
    ├─ hooks/                     # một hook một file, chia theo nghiệp vụ
    │  ├─ auth/                   # useLogin · useLogout · useForgotPassword · useResetPassword · useChangePassword
-   │  ├─ farm/                   # useFarms · useFarmDetail · useHouses · useAllHouses · useZonesOfHouses · useZoneDirectory · useHouseStatuses ·
-   │  │                          #   useFarmPrefs · useCurrentFarm · useOrderedHouses · useFarmHouseCards · useFarmSummary · useAutoOpenLastHouse · useHouseZones · useHouseDetail · useCurrentWeather (trời ngoài nhà lúc này) · useHouseComparison (So sánh nhà, kỳ 7/30/90 ngày) ·
+   │  ├─ farm/                   # useFarms · useFarmDetail · useHouses · useAllHouses · useZonesOfHouses · useZoneDirectory · useFarmHouseScope (hàng lọc Trang trại · Nhà của màn health/, harvests/ và hai mục ở Trang chủ) ·
+   │  │                          #   useTechnicianHouseRows (nhà được giao kèm cảnh báo đang mở, thiết bị online, ca — tab Nhà được giao, Trang chủ kỹ thuật viên)
+   │  │                          #   useFarmPrefs · useCurrentFarm · useOrderedHouses · useFarmSummary · useHouseZones · useHouseDetail · useCurrentWeather (trời ngoài nhà lúc này) · useHouseComparison (So sánh nhà, kỳ 7/30/90 ngày) ·
    │  │                          #   useCreateFarm · useUpdateFarm · useDeleteFarm · useCreateHouse · useCreateZone · useUpdateThresholds · useResetThresholds ·
    │  │                          #   useUpdateFuzzyTuning · useUpdateDetectionTuning · useUpdateBirdCountTuning · useCurrentLocation (expo-location) ·
    │  │                          #   useSingleSectionEdit (trang cài đặt sửa từng mục, hỏi trước khi bỏ thay đổi chưa lưu)
-   │  ├─ alert/                  # useAlerts · useAcknowledgeAlert · useActiveAlertCount · useActiveAlertSummary · useAllActiveAlerts · useMostUrgentAlert · usePendingVerdictAlertCount ·
+   │  ├─ alert/                  # useAcknowledgeAlert ·
+   │  │                          #   useOpenAlertCountsOfHouses (số cảnh báo còn hiệu lực từng nhà, meta.total) · useAlertBadgeCount (cùng khoá số của chuông) ·
    │  │                          #   useActiveAlertsOfScopes (cảnh báo theo nhà/zone) · useActiveAlertCountsBySeverity · useAllAlertRooms (phòng socket của mọi nhà/tầng cho cả phiên)
-   │  │                          #   useAlertsScope (farm, nhà, tầng, mức, loại, phán quyết; nhớ khi tắt app) · useActiveAlertList · useResolvedAlertList ·
+   │  │                          #   useAlertsScope (farm, nhà, tầng, tab trạng thái, mức, loại, phán quyết; nhớ khi tắt app) · useAlertsListData (phân trang ở server, kể cả lọc nhà) ·
    │  │                          #   useAlertDetail · useSetAlertVerdict · useAlertEvidence · useAlertLocations · useAlertRooms · useNewAlertIds · useSyncAlertBadge
    │  ├─ telemetry/              # useLatestTelemetryOfZones · useZoneTelemetryStream · useSocketConnection
-   │  ├─ bird-count/             # useBirdCountDaily · useBirdCountTrends · useTodayBirdCounts · useLiveHouseBirdCount
-   │  ├─ device/                 # useSensorNodes · useCameraNodes · useActiveRelayOverrides · useClearRelayOverride · useCameraCards · useCameraStreamUrl ·
-   │  │                          #   useControlRelay · useDeviceStream (RELAY_UPDATE, DEVICE_STATUS_CHANGE) · useCameraAutoplay (Wi-Fi / dữ liệu di động, app chạy nền) ·
+   │  ├─ bird-count/             # useLiveHouseBirdCount
+   │  ├─ device/                 # useSensorNodes · useCameraNodes · useActiveRelayOverrides · useClearRelayOverride · useCameraStreamUrl ·
+   │  │                          #   useControlRelay · useUpdateSpeakerSchedule · useAudioTracks · useSelectAudioTrack · useSetAudioTrackSynced · usePlayAudioTrack · useStopAudio · useDeleteAudioTrack (loa ru, ENV-FR-013b/c) ·
+   │  │                          #   useDeviceStream (RELAY_UPDATE, DEVICE_STATUS_CHANGE) · useCameraAutoplay (Wi-Fi / dữ liệu di động, app chạy nền) ·
    │  │                          #   useVideoZoom (chụm hai ngón zoom 1–4 lần, kéo khi đang phóng to, chạm đúp bật/tắt, nút +/-) ·
    │  │                          #   useAutoHideControls (thanh điều khiển trên video kiểu YouTube: chạm video hiện/ẩn, tự ẩn 3 giây khi đang phát) ·
    │  │                          #   useRegisterSensorNode · useRegisterCameraNode (đăng ký bằng mã trên nhãn; gcTime 0 để không giữ mã kích hoạt) · useSetupDeviceStatus (tiến trình setup: hỏi lại 5 giây tới khi thiết bị kết nối)
@@ -208,11 +235,15 @@ mobile/
    │  ├─ harvest/                # useFarmHarvests (đợt thu của farm) · useSaveHarvestRun (tạo / sửa / xoá từng loại yến song song, trả kết quả từng loại) ·
    │  │                          #   useDeleteHarvestRun (xoá mọi đợt của một lần thu) · useConfirmHarvestRun (chủ trại xác nhận lô DRAFT) · useHarvestCycles
    │  ├─ work-order/             # useWorkOrders (phân trang theo meta) · useWorkOrderDetail · useOpenWorkOrderCount (khối Trang chủ) · useStartWorkOrder · useRecordChecklistItem (mục checklist của Work Order phòng ngừa, G-22) · useCompleteWorkOrder (nguyên nhân, việc đã làm, ảnh multipart) — G-21 ·
-   │  │                          #   useCreateWorkOrder · useApproveWorkOrder · useReopenWorkOrder · useCancelWorkOrder · useReassignWorkOrder (chủ trại, OPS-FR-001, 004)
-   │  ├─ recommendation/         # useRecommendations (mọi farm, theo trạng thái) · useAcceptRecommendation · useRejectRecommendation (MF-08)
+   │  │                          #   useCreateWorkOrder · useApproveWorkOrder · useReopenWorkOrder · useCancelWorkOrder · useReassignWorkOrder (chủ trại, OPS-FR-001, 004) ·
+   │  │                          #   useWorkOrderCount (số phiếu chờ duyệt trên tab) · useWorkOrderActor (chủ trại / kỹ thuật viên / chỉ đọc) ·
+   │  │                          #   useWorkOrderActionFlow (bắt đầu, duyệt hỏi lại; các bảng ở components/work-order/WorkOrderActionSheets — danh sách và chi tiết dùng chung)
+   │  ├─ recommendation/         # useRecommendations (farm hoặc nhà, một trạng thái hoặc tất cả) · useRecommendationCount (số trên tab) ·
+   │  │                          #   useOpenRecommendationCount (khối Trang chủ) · useAcceptRecommendation · useRejectRecommendation (MF-08) · useScopedRecommendations (theo nhà hoặc farm — kỹ thuật viên)
    │  ├─ maintenance/            # useDueMaintenance (kế hoạch đến hạn, quá hạn) · useMaintenancePlans (phân trang theo meta) · useMaintenancePlanContext (tên nhà, mức đã dùng từ bộ đếm của controller) — G-22
-   │  ├─ health/                 # useHealthDays · useHealthDay · useRateHealthDay · useSkipHealthDay · useUpdateRatingNote · usePendingHealthDays (mọi farm, trong hạn 7 ngày) · useUnreadHealthReports ·
-   │  │                          #   useHealthDisagreements (ngày lệch, EXPERT-FR-022)
+   │  ├─ health/                 # useHealthDays · useHealthDay · useRateHealthDay · useSkipHealthDay · useUpdateRatingNote · usePendingHealthDays (mọi farm, trong hạn 7 ngày) ·
+   │  │                          #   useHealthDisagreements · useFarmHealthDisagreements (ngày lệch của một nhà / cả farm, EXPERT-FR-022) ·
+   │  │                          #   useHealthEvaluation (độ khớp người đánh giá ⇄ hệ thống, ANALYTICS-FR-014)
    │  ├─ notification/           # useUnreadNotificationCount · useNotifications (phân trang) · useNotificationDetail · useMarkNotificationRead · useMarkAllNotificationsRead (cả hai trừ số ngay, lỗi thì trả lại) ·
    │  │                          #   useBellCounts (số chuông = thông báo chưa đọc + cảnh báo chưa xác nhận) · useBellRealtime (NOTIFICATION_NEW, ALERT_NEW, nối lại socket) · useOpenNotification
    │  ├─ expert-activity/        # hoạt động chuyên gia (API thật /expert-activity*): useExpertActivityList · useParameterReviewList · useProposalList · usePendingExpertReviewCount · useSubmitProposal
@@ -233,16 +264,16 @@ mobile/
    ├─ types/                     # <module>.types.ts: api · auth · farm · device · telemetry · alert ·
    │                             #   birdCount · socket · navigation · notification · healthReport · harvest — index.ts gom lại
    └─ utils/                     # <chủ đề>.utils.ts: date · number · label · validation · apiError · name · permission (canPerform) ·
-                                 #   threshold · device · returnRate · alert · severity · relay · healthDay · houseStatus · camera ·
+                                 #   threshold · device · speakerSchedule (khung giờ, âm lượng, tên file thẻ SD của loa ru) · alert · severity · relay · healthDay · camera ·
                                  #   pagination · harvest (sản lượng tháng của nhà, gộp theo tháng / quý / năm và loại tổ, chỉ lô đã xác nhận — BR-43, cách tính như web; gom lần thu, kiểm dòng loại yến, lập thao tác lưu, canEditHarvestRun) · houseOrder (nhà ghim lên đầu) · houseComparison (kỳ, cách sắp, định dạng số của So sánh nhà, như web) · weather (câu tình trạng trời như web) · sort (farm, zone tạo trước đứng đầu theo _id, như web) · sensorTile · farm ·
                                  #   alertList (sắp xếp, lọc, đếm theo mức, nhắc lại) · alertDetail (tự đóng, nội dung riêng theo loại) · qrCode (nhãn thiết bị, mã tầng) · settingsSection (khoá mục cài đặt, quyền sửa từng mục) · settingsValidation (khoảng hợp lệ của ngưỡng, hệ số, tham số phát hiện, toạ độ — lấy từ api-spec và backend)
 ```
 
-**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và kỹ thuật viên giữ 5 tab (cùng màn; backend chỉ trả nhà được giao cho kỹ thuật viên); Domain Expert có tab `alerts` (dùng chung màn, không badge), menu tạm `menu-2` (đổi tên và trỏ `name` sang route thật khi làm màn) và tab `profile` dùng chung. Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role nào bị ẩn khỏi thanh tab (`hidden`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
+**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà yến · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — kỹ thuật viên không có màn Phân tích: số liệu của nó ở tab Lịch sử của màn nhà, lối vào xu hướng đàn chim lấy đích ở `getBirdTrendTarget` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
 
 ### 2.1 Luồng theo role trên mobile
 
-Nguồn: Report 3 §2.2 (luồng MF), §2.4 (quyền), Report 4 §5.4 (phạm vi mobile). **Farm Owner**, **kỹ thuật viên nhà yến** và **Domain Expert** vào app. Kỹ thuật viên dùng cùng màn với Farm Owner trên nhà được giao: điều khiển tay, cài kênh thông báo, nhận push, chấm ngày và xem báo cáo của nhà được giao (G-11; ô "Đánh giá ngày" ở Trang chủ chỉ đếm ngày chờ chấm) (xác nhận cảnh báo, bằng chứng, gợi ý hệ số tạm ẩn vì backend chưa mở — Known debt trong `mobile/CLAUDE.md`); chưa được giao nhà thì danh sách ghi "Bạn chưa được giao nhà nào"; chỉ xem ngưỡng, hệ số, tham số; không đăng ký thiết bị, không tạo nhà/tầng, trang Tài khoản cơ bản (thêm dòng nhận push). Domain Expert cũng dùng cùng cây màn và cùng thanh tab với Farm Owner (từ 27/11/2026, bỏ ba tab riêng Hàng đợi, Thẩm định, Tham số): việc riêng của chuyên gia nằm ở khối "Việc chờ chuyên gia" và các nút theo `canPerform`. Administrator đăng nhập đúng vẫn bị đăng xuất, kèm câu "Tài khoản này chỉ dùng được trên bản web".
+Nguồn: Report 3 §2.2 (luồng MF), §2.4 (quyền), Report 4 §5.4 (phạm vi mobile). **Farm Owner**, **kỹ thuật viên nhà yến** và **Domain Expert** vào app. Kỹ thuật viên có menu và màn làm việc riêng trên nhà được giao (04/12/2026: Trang chủ, Nhà yến, màn nhà 3 tab, Công việc, chi tiết phiếu, Khuyến nghị; không có màn Phân tích), chỉ Cảnh báo, Tài khoản và thông báo dùng chung màn: điều khiển tay, xác nhận cảnh báo kèm nguyên nhân tại chỗ, làm phiếu công việc, cài kênh thông báo, nhận push, chấm ngày và xem báo cáo của nhà được giao (G-11, G-21; bằng chứng, gợi ý hệ số tạm ẩn vì backend chưa mở — Known debt trong `mobile/CLAUDE.md`); chưa được giao nhà thì danh sách ghi "Bạn chưa được giao nhà nào"; chỉ xem ngưỡng, hệ số, tham số; thiết lập, dời, gỡ thiết bị và camera của nhà được giao (G-34, `setupDevice`, `registerCamera`; route thiết bị của backend đã mở cho kỹ thuật viên, chỉ trả 403 ở nhà không được giao), không tạo nhà/tầng, trang Tài khoản cơ bản (thêm dòng nhận push). Domain Expert cũng dùng cùng cây màn và cùng thanh tab với Farm Owner (từ 27/11/2026, bỏ ba tab riêng Hàng đợi, Thẩm định, Tham số): việc riêng của chuyên gia nằm ở khối "Việc chờ chuyên gia" và các nút theo `canPerform`. Administrator đăng nhập đúng vẫn bị đăng xuất, kèm câu "Tài khoản này chỉ dùng được trên bản web".
 
 ```
 Splash
@@ -253,27 +284,38 @@ Splash
      └─ đăng nhập xong ─► (tabs) theo ROLE_TABS; Farm Owner đăng ký FCM token
 
 Farm Owner — (tabs)
-├─ Trang chủ   home        thẻ nhà (trạng thái vận hành, trạng thái ngày hôm nay — hiện cả khi bạn chưa chấm, BR-31 — nhãn Đang dẫn dụ), số đo realtime,
-│                          cảnh báo đang mở; Đánh giá ngày, Phiếu công việc, Bảo trì đến hạn, Khuyến nghị ─► recommendations/
-├─ Trang trại  farms (Màn A: nhà của một farm; thuộc từ 2 farm thì hàng chip tên farm ở đầu danh sách, chạm chip đổi farm
-│                (cùng kiểu chuyên gia), ghim ★ nhà lên đầu, ⚙ cài đặt farm, + tạo farm ở tiêu đề) ─► farms/[houseId] (Màn B: một nhà)
-│                vào một farm thì mở thẳng nhà xem gần nhất (farm 1 nhà thì nhà đó); zone là tab, thiết bị là sheet — không có màn thứ 3
-│                Màn B: camera ghim đầu (live stream, số chim; nút vẽ vòng đếm — farm có chuyên gia thì vòng của chủ áp ngay, chuyên gia xem lại, BR-22),
-│                       đàn chim hôm nay, tab tầng, 6 ô cảm biến,
-│                       relay chế độ tay (MF-01), thiết bị (chỉ xem), Cài đặt zone xem nhanh (⋮ "Chỉnh sửa" ─► đúng mục, mở sẵn chế độ sửa),
-│                       ⚙ ─► [houseId]/settings
-│                Cài đặt nhà: thông tin nhà (kỹ thuật viên phụ trách, chỉ xem), giai đoạn nhà, camera AI (+ thêm), mức giảm tỷ lệ về tổ, lịch đếm chim,
-│                       bù phun sương theo thời tiết, mức chỉ số sức khỏe (chủ trại sửa; farm có chuyên gia thì chân mục ghi "Thay đổi có hiệu lực
-│                       ngay, chuyên gia sẽ xem lại", còn luật thời tiết thành "Gửi chuyên gia duyệt" kèm khối đề xuất đang chờ — BR-22;
-│                       có nút "Thêm…" ngay khi xem; tham số phát hiện, mức giảm có ô "Khôi phục mặc định"); theo tầng: thông tin tầng, ngưỡng (+ đặt lại mặc định), hệ số fuzzy, tham số phát hiện,
-│                       controller (+ thêm; dòng ghi bước áp cấu hình ENV-FR-027), + thêm tầng — mỗi mục "Sửa" / "Lưu" riêng
-│                Màn B › Thiết bị ─► chi tiết controller: chẩn đoán, bước áp cấu hình, "Khởi động lại" khi trực tuyến (FARM-FR-013)
-│                Cài đặt farm (farm-settings): thông tin, toạ độ (lấy vị trí hiện tại), nhà yến (+ thêm nhà), xoá farm (chủ chính); farm-create: tạo farm
+├─ Trang chủ   home        tổng quan (thiết bị online, Zone ngoài ngưỡng); Phiếu công việc, Bảo trì đến hạn, Khuyến nghị ─►
+│                          recommendations/; relay đang chạy tay; rồi các mục như khối Khuyến nghị (Sức khoẻ và báo cáo, Thu hoạch, Kiểm chứng cảnh báo ─► alert-verdicts/), tóm tắt theo nhà đang xem (nhớ chung
+│                          với tab Trang trại): Sức khoẻ và báo cáo ─► health/ (trạng thái ngày gần nhất) | Thu hoạch ─► harvests/ (sản lượng
+│                          năm nay); hàng lọc Trang trại ▾ · Nhà ▾ nằm ở hai màn đó. Không còn thẻ farm,
+│                          thẻ nhà, camera, băng cảnh báo: camera và cảm biến ở tab Trang trại, cảnh báo ở tab Cảnh báo
+├─ Trang trại  farms (Màn A: mỗi farm một thẻ — số nhà, khu vực, thiết bị online, cảnh báo theo cấp; + tạo farm ở tiêu đề;
+│                ⋮ của thẻ (chủ trại) ─► farm-settings; bấm thẻ ─► farms/[houseId] (Màn B) ở nhà xem gần nhất của farm, chưa xem thì nhà đầu)
+│                Màn B: tiêu đề là tên farm, ngay dưới là hàng lọc Nhà ▾ · Zone ▾ (luôn bấm được; đổi nhà thay màn; Zone có cảnh báo có chấm cam),
+│                       camera ghim đầu (live stream, số chim; nút vẽ vòng đếm — farm có chuyên gia thì vòng của chủ áp ngay, chuyên gia xem lại, BR-22),
+│                       đàn chim hôm nay, 6 ô cảm biến và relay chế độ tay (MF-01) của Zone đang chọn — camera và cảm biến cùng trong màn đầu;
+│                       ⚙ ─► [houseId]/settings?zoneId=<Zone đang chọn>
+│                Cài đặt nhà (⚙): camera AI (+ thêm), mức giảm tỷ lệ về tổ, lịch đếm chim (như web: hôm nay / từ mai kèm nguồn, khung mặc định của nhà, tab Hồ sơ theo mùa · Khung tạm, lịch sử), bù phun sương theo thời tiết, mức chỉ số sức khỏe
+│                       (chủ trại sửa; farm có chuyên gia thì chân mục ghi "Thay đổi có hiệu lực ngay, chuyên gia sẽ xem lại", còn luật thời tiết
+│                       thành "Gửi chuyên gia duyệt" kèm khối đề xuất đang chờ — BR-22; có nút "Thêm…" ngay khi xem; tham số phát hiện, mức giảm
+│                       có ô "Khôi phục mặc định"); rồi các mục của Zone đang chọn ở hàng lọc (không có tab khu vực): ngưỡng (+ đặt lại mặc định),
+│                       hệ số mờ (tên, đơn vị, giá trị mặc định như thẻ Hệ số mờ của web), tham số phát hiện, bộ điều khiển (+ thêm; dòng ghi bước áp cấu hình ENV-FR-027), loa ru của từng bộ điều khiển
+│                       (lịch phát bật/tắt, 1–2 khung giờ tròn, âm lượng 0–30; bài loa ru: bài mặc định, đã chép thẻ SD, phát thử, dừng, xoá — chủ
+│                       trại sửa, kỹ thuật viên xem; tải bài lên và nghe bản gốc làm trên web) — mỗi mục "Sửa" / "Lưu" riêng
+│                       bấm một thiết bị ─► chi tiết: chẩn đoán, bước áp cấu hình, "Khởi động lại" khi trực tuyến (FARM-FR-013); chủ trại thấy
+│                       "Xem chi tiết" đầu bảng thao tác, cùng dời / thay / gỡ
+│                Cài đặt farm (farm-settings, ⋮ của thẻ farm): thông tin, toạ độ (lấy vị trí hiện tại), nhà yến (+ thêm nhà; bấm một nhà ─► [houseId]/info),
+│                       xoá farm (chủ chính); farm-create: tạo farm
+│                Thông tin nhà ([houseId]/info): thông tin nhà (kỹ thuật viên phụ trách, chỉ xem), giai đoạn nhà, vị trí nhà yến; theo khu vực:
+│                       tab khu vực, + thêm khu vực, thông tin khu vực (sửa tên, tầng; xoá khu vực)
 │                thêm thiết bị (SF-01): quét nhãn QR hoặc nhập tay ─► đăng ký vào nhà / tầng ─► hướng dẫn Wi-Fi AP-mode ─► tiến trình setup (FARM-FR-012)
-│                Màn B có thẻ "Trạng thái ngày" (ngày gần nhất; còn chờ chấm thì nút "Đánh giá ngày") ─► health?houseId (các ngày của nhà, lọc Cần đánh giá / 7 / 14 / 30 ngày;
-│                       "Ngày lệch" cho chuyên gia, chủ trại khi farm chưa có chuyên gia ─► "Chỉnh mức chỉ số của nhà")
+│                Mục "Sức khoẻ và báo cáo" ở Trang chủ (hoặc Tài khoản) ─► health — trang
+│                       "Sức khoẻ và báo cáo" như web, theo hàng lọc Trang trại ▾ · Nhà ▾ đầu màn, 3 tab: Trạng
+│                       thái ngày (lọc Cần đánh giá / 7 / 14 / 30 ngày, nút "Mức chỉ số của nhà"), Báo cáo (như web: lọc loại kỳ và kết luận, mỗi dòng kỳ · nhà · loại · lúc tạo · kết luận ─► health/report/[reportId] — ReportTab),
+│                       Ngày lệch (như web; chủ trại dù farm có chuyên gia hay không, chuyên gia: phạm vi Tất cả nhà / nhà đang chọn, 7 / 14 / 30 / 90
+│                       ngày, dải độ khớp — số lượt, mức khớp, κ / AC1, báo nặng nhầm theo nguồn; từng ngày lệch ─► "Mức chỉ số của <nhà>")
 │                       ─► health/[dayId]: ngày còn chờ chấm = form chấm (hướng dẫn quan sát BR-37, 3 mức, ghi chú, "Bỏ qua" có xác nhận); chấm xong = chi tiết
-│                       (trạng thái, lý do, 4 chỉ số, thời tiết, các đánh giá, thêm ghi chú); "Đánh giá ngày" ở Trang chủ mở màn `pending-tasks/` (ngày chờ chấm chia theo nhà, mới nhất trước; chủ trại thêm cảnh báo chờ phán quyết);
+│                       (trạng thái, lý do, 4 chỉ số, thời tiết, các đánh giá, thêm ghi chú); "Đánh giá ngày" ở Trang chủ mở màn `pending-tasks/` (ngày chờ chấm chia theo nhà, mới nhất trước; chủ trại thêm cảnh báo chờ quyết định);
 │                       kỹ thuật viên chấm như chủ trại trên nhà được giao (BR-31)
 │                còn thiếu: sửa tên, xoá nhà và tầng (backend chưa có API)
 │                ô "Sản lượng tháng" ─► harvests?houseId (SF-04, G-26): các lần thu của nhà (mới nhất trước, lần thu còn lô DRAFT có nhãn "Chờ xác nhận"),
@@ -283,9 +325,15 @@ Farm Owner — (tabs)
 │                       khối "Chu kỳ thu" (so kỳ trước, cùng kỳ năm trước, sức khỏe của kỳ, kết luận mùa vụ; mùa đã đóng chưa có kết luận thì "Nhắc chuyên gia"); nút biểu đồ ─► Phân tích › Sản lượng
 │                phiếu công việc: work-orders (+ mở tay; cảnh báo chưa có phiếu có nút "Mở phiếu công việc") ─► [workOrderId] (Duyệt / Mở lại khi chờ duyệt,
 │                       nhắc kiểm tại nhà khi chưa xác minh — BR-41; ⋮ Giao lại, Huỷ phiếu); MTTA/MTTR, kế hoạch bảo trì, áp profile, giao kỹ thuật viên, so sánh nhà ở web
-├─ Cảnh báo    alerts: phạm vi ▾ riêng của tab, mặc định tất cả: Tất cả trang trại ─► một farm (Tất cả nhà) ─► một nhà (chip Tầng);
+├─ Cảnh báo    alerts: phạm vi ▾ riêng của tab, mặc định tất cả: Tất cả trang trại ─► một farm (Tất cả nhà) ─► một nhà (chip Tầng) — một
+│                bảng chọn dùng chung với Phân tích (components/common/FarmHousePickerSheet, 03/12/2026): chip farm có "Tất cả" ở đầu, nhà của
+│                farm bên dưới có dòng "Tất cả nhà", nhà ghim lên đầu;
 │                không theo farm/nhà của tab Farm, Phân tích; ⚙ cài đặt thông báo (kênh chung, kênh theo mức, giờ yên lặng, Telegram); dải mức = lọc nhanh; Đang hiệu lực · Đã đóng;
 │                Tầng · Loại · Phán quyết (lọc loại không suy luận thì ẩn và không áp Phán quyết); vuốt trái để xác nhận (chip ghi chú nhanh); chạm hàng ─► trang chi tiết alert/[alertId] (chuyển trang, không có sheet chi tiết — user, 2026-11-20)
+│                chi tiết theo thứ tự web (03/12/2026): tên loại → Mức · Trạng thái (chữ như web: Chờ xác nhận / Đã xác nhận / Bác bỏ / Đã xử lý) ·
+│                Tạo lúc · Vị trí · Thiết bị (+ Lặp lại, Đóng lúc, Đã báo chủ trại) → Nội dung (tiêu đề, câu mô tả, dòng chi tiết, cách tự đóng) →
+│                kiểm tra tại chỗ → bằng chứng (suy luận) → Nguyên nhân tìm thấy tại chỗ (ảnh) → Xác nhận (ai, lúc, ghi chú) → Đóng cảnh báo →
+│                kết luận / Chờ quyết định → phiếu công việc; không còn khối "Lịch sử xử lý"
 │                (bằng chứng ±30 phút cho cảnh báo suy luận, Đi tới tầng, Điều khiển tay); nhắc lại sau 15 phút / 1 giờ (ALERT-FR-015)
 │                "Đã đóng" gồm đã hết (RESOLVED) và bị bác bỏ (DISMISSED, đổi lại "Đúng" được); chủ trại phán quyết khi farm chưa có
 │                chuyên gia, có thì "Nhắc chuyên gia" một lần (BR-22); bằng chứng đọc GET /alerts/{id}/evidence; bấm push mở trang chi tiết của cảnh báo đó
@@ -298,35 +346,136 @@ Farm Owner — (tabs)
 │                          GET /farms/{id}/comparison) · Sản lượng (cả nhà); kỹ thuật viên không có So sánh nhà nên nhóm thứ ba tên là "Sản lượng"
 │                          khoảng thời gian là nút "24 giờ ▾" ở góc tiêu đề thẻ (như chip khoảng trong khung web), bộ khoảng riêng từng mục (1 giờ…30 ngày ở biểu đồ môi trường, 24 giờ…30 ngày ở vận hành, 7 / 30 ngày ở đàn chim, tương quan); nhớ mục của từng nhóm khi tắt app
 │                          cùng giao diện các màn khác: nền Paper, card trắng, chip kiểu tab tầng
+│                          trang con reports/ (nút ‹; lối tắt "Báo cáo sức khỏe" ở Tài khoản, thẻ báo cáo mới — nhiều báo cáo — ở Trang chủ):
+│                          ReportsPageContent — "Tạo báo cáo", nhật ký "Báo cáo đã xuất", tab Chưa kết luận cho người viết kết luận; một báo cáo mở thẳng report-detail/[reportId]
 │                          mục Báo cáo sức khoẻ theo nhà: chip Ngày · Tuần · Tháng · Theo yêu cầu, mở rộng tại chỗ (trạng thái các ngày — ngày chưa chấm bị che, đàn chim,
 │                          thời tiết, các ngày, từng Zone, kết luận); "Tạo báo cáo" = theo yêu cầu tối đa 31 ngày; chỉ xem, PDF/CSV ở web
-│                          lối vào: ô cảm biến / dải chim ở Màn B, thẻ Báo cáo mới và tỉ lệ về tổ ở Trang chủ (tham số houseId, zoneId, tab, metric, reportId)
+│                          lối vào: ô cảm biến / dải chim ở Màn B (tham số houseId, zoneId, tab, metric, reportId)
 │                          còn thiếu: phiên thiếu (VISION-FR-020), mốc cảnh báo tỉ lệ về tổ thấp theo ngày — "Sắp có"
 └─ Tài khoản   profile     hồ sơ, đổi mật khẩu, kênh thông báo (push, Telegram) và kênh theo mức cảnh báo, thành viên + lời mời đang chờ (chủ chính),
                            hoạt động chuyên gia, thông báo trong app, đăng xuất
 
+Kỹ thuật viên — (tabs)   cùng mẫu thanh tab, menu riêng (M-15, 03/12/2026); màn riêng chọn ở gốc route bằng canPerform(user, 'viewTechnicianWork');
+                         Cảnh báo, Tài khoản, chuông dùng chung màn; Màn B, Cài đặt nhà, Thu hoạch, Sức khoẻ, Khuyến nghị, phiếu có bản riêng
+├─ Trang chủ   home        components/home/TechnicianHome: Ca trực hôm nay (đang trong ca: nhà, giờ, trực chính / phụ, giờ hết ca; ngoài ca: ca kế
+│                          tiếp; chủ trại chưa xếp ca — AUTH-FR-014) · Việc cần làm 2×2: cảnh báo chờ xác nhận ─► Cảnh báo, phiếu giao cho tôi và
+│                          bảo trì đến hạn ─► Công việc, ngày chờ đánh giá ─► pending-tasks · relay đang chạy tay · Nhà cần xử lý (tối đa 3) ─► Màn B
+│                          (không còn hàng Lối tắt, 03/12/2026: chỉ việc hôm nay)
+├─ Nhà yến       farms    components/farm/TechnicianHouseList (nhà được giao; tiêu đề + chip ghim khi cuộn): chip Tất cả / Cần xử lý / Bình thường / Chưa có thiết bị (kèm số), ô tìm khi quá
+│                          6 nhà, nhà cần xử lý lên đầu; thẻ nhà cùng mẫu thẻ nhà chuyên gia (04/12/2026): tên nhà + viên trạng thái
+│                          kết nối (Trực tuyến · Mất kết nối · Chưa có thiết bị) ›; dòng cam "n cảnh báo · n mất kết nối · n phiếu đang
+│                          mở" (xám "Không có việc"); dòng farm · ca của tôi (GET /farms/{id}/houses chỉ trả ca của chính kỹ thuật viên;
+│                          đậm "Đang trong ca"); nhà có cảnh báo: viền cam loang chạy quanh thẻ, không đổ bóng ─► Màn B
+│                Màn B (components/farm/HouseTechnicianView, 03/12/2026): không có hàng lọc đầu màn (không đổi nhà: đổi ở Nhà được giao),
+│                  ⚙, 3 tab gạch chân Việc · Thiết bị · Lịch sử (?tab=work|devices|history); không có tham số thì còn việc chờ mở
+│                  Việc, hết việc mở thẳng Thiết bị; ô cam trên tab: Việc = cảnh báo chờ xác nhận + phiếu đang mở, Thiết bị = số
+│                  thiết bị mất kết nối; tab tầng (TechnicianZoneTabs) nằm ngay trên phần đổi theo tầng. Mọi khối của Màn B là bản
+│                  riêng Technician… (04/12/2026, review PR: chép từ khối của chủ trại, sửa bên này không đổi bên kia)
+│                  Việc: dòng "n cảnh báo chờ xác nhận" nền cam loang như màn nhà chuyên gia ─► Cảnh báo (tab Chờ xác nhận, lọc sẵn
+│                  nhà) · TechnicianHouseWork (ca của tôi, phiếu đang mở)
+│                  Thiết bị: camera mở sẵn mỗi lần vào nhà (04/12/2026; thu gọn được thành thanh 48 px) + dải chim hôm nay (chạm ─►
+│                  tab Lịch sử) · "Môi trường · tầng": tab tầng, cảnh báo tầng, cảm biến, relay điều khiển tay ·
+│                  TechnicianDeviceSection "Thiết bị của nhà":
+│                  mọi camera, bộ điều khiển của nhà (trạng thái, tín hiệu gần nhất; chạm ─► TechnicianDeviceDetailSheet: Khởi động lại khi trực
+│                  tuyến, Cài lại Wi-Fi, phiếu đang mở của thiết bị — GET /work-orders?nodeId, chạm ─► chi tiết phiếu), "Quản lý" ─► ⚙;
+│                  ngay dưới danh sách, trong cùng khung: Tải lại trạng thái (kết quả 3 ô cố định Trực tuyến · Mất kết
+│                  nối · Kiểm lúc + hướng dẫn tại chỗ) và Tải lại số đo (số đo mới nhất từng tầng — số hiện ở mục Môi trường
+│                  phía trên, không lặp lại; ghi giờ tải, giờ đo của số mới nhất và tầng chưa có số mới trong 30 giây, BR-10/BR-34 —
+│                  backend chưa có lệnh bắt đo ngay)
+│                  Lịch sử: TechnicianHouseHistory — trạng thái ngày + đánh giá ngày (BR-31) · Đàn chim 7 ngày (ANALYTICS-FR-002, chạm cột ─►
+│                  số đếm 5 phút) · Điều khiển tay của tầng (tab tầng ngay trong mục): % chạy tự động 24 giờ + lịch sử (ENV-FR-019; Xem tất
+│                  cả ─► trang override-history/[zoneId], không mở sheet) · Khuyến nghị của nhà (3 dòng, chỉ
+│                  xem, Xem tất cả ─► recommendations) · Thu hoạch (sản lượng tháng ─► harvests); không có biểu đồ môi trường (FR-001)
+│                ⚙ Thiết bị và tham số (components/farm/HouseTechnicianSettings): chỉ khối riêng Technician… (04/12/2026, review PR) —
+│                  camera và bộ điều khiển (thêm bằng QR, dời, thay, gỡ, địa chỉ camera IP: G-34), loa ru chỉ xem; tham số chỉ xem:
+│                  ngưỡng, hệ số mờ, tham số phát hiện, mức giảm tỷ lệ về tổ, lịch đếm chim, luật bù thời tiết
+├─ Cảnh báo    alerts      dùng chung với chủ trại: xác nhận kèm nguyên nhân tại chỗ, trả lời kiểm tra tại chỗ; hàng lọc riêng
+│                          TechnicianAlertScopeBar: Nhà (mọi nhà được giao, không có ô Trang trại) · Khu vực (chọn được khi chưa chọn nhà) · ✕ xoá lọc
+├─ Công việc   work        components/work-order/TechnicianWorkScreen: hàng lọc Nhà (TechnicianHouseFilterBar, mọi nhà được giao, ✕ bỏ lọc;
+│                          dùng chung cho hai phần) · Phiếu công việc (chip "Giao cho tôi" bật sẵn; Chưa đóng / Chưa bắt đầu / Đang làm /
+│                          Chờ duyệt / Đã đóng / Tất cả) | Bảo trì định kỳ (chỉ xem: Cần bảo trì ở trên, Kế hoạch theo lịch bên dưới, chạm mở
+│                          sheet kế hoạch; ?planId mở sẵn một kế hoạch)
+│                          ─► work-orders/[id] = TechnicianWorkOrderDetail: bước tiếp theo, nhà, người được giao, người tạo, cảnh báo gốc, mốc,
+│                          checklist, kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — chạm ─► PhotoViewerModal xem lớn, vuốt qua ảnh),
+│                          lịch sử có tên người làm; Bắt đầu làm / Báo đã làm xong; không duyệt, mở lại, huỷ, giao lại. "Mở nhà yến" và "Xem kế
+│                          hoạch bảo trì" dùng router.dismissTo: về bộ tab đã có, không chồng thêm bản tab. Route work-orders/ và maintenance/ của
+│                          kỹ thuật viên mở cùng màn này (có nút ‹)
+└─ Tài khoản   profile     trang cơ bản dùng chung, thêm dòng nhận push
+   Không có màn Phân tích (03/12/2026, bỏ house-analytics): số liệu nằm ở tab Lịch sử của Màn B; cảnh báo LOW_RETURN_RATE "Đi tới" mở tab
+   đó (getBirdTrendTarget), thông báo báo cáo mở health/report/[reportId]. Ngoài tab: recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
+
 Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút tròn lime Cảnh báo ở giữa); Trang chủ, Trang trại, Phân tích dựng riêng
                          cho người chủ trại giao kiểm và chỉnh nhà yến (27/11/2026), Cảnh báo và Tài khoản dùng chung màn
-├─ Trang chủ   home        bàn làm việc (components/home/TaskWorkbench), không có thẻ farm, carousel nhà, camera, số đo:
-│                          chip farm (thuộc từ 2 farm) · 4 ô KPI Chờ kết luận / Thay đổi chờ duyệt / Báo cáo chờ kết luận / Ngày lệch (chạm cuộn tới phần đó)
-│                          · Cảnh báo chờ kết luận (VerdictQueueRow: mức, loại, nơi, lúc, kết quả kiểm tại chỗ của thợ — MF-04, EXPERT-FR-021 —
-│                          "Chủ trại đã nhắc") ─► alert/[alertId] · thay đổi của chủ trại chờ duyệt (7 nhóm, cả farm) ─► sheet Chấp thuận /
-│                          Hoàn nguyên / Chỉnh thêm · gợi ý hệ số ─► sheet Duyệt / Từ chối · đề xuất luật thời tiết, báo cáo, ngày lệch ─► màn xử lý
-│                          · hồ sơ, luật khuyến nghị, kết luận mùa vụ chỉ báo số "xử lý trên bản web" (Report 4 §5.4); pending-tasks giữ cùng
-│                          nội dung cho thông báo mở tới · cuối trang "Theo dõi" (chỉ đọc): phiếu công việc đang mở, bảo trì đến hạn
-│                          (chuyên gia góp ý kế hoạch trong sheet, Report 3 §2.4), khuyến nghị chờ chủ trại
-├─ Trang trại  farms       danh sách nhà yến để kiểm và chỉnh (components/farm/HouseCheckBoard), không tạo farm / nhà, không ghim: mỗi nhà
-│                          một thẻ — trạng thái ngày, giai đoạn, cảnh báo đang mở, tỷ lệ về tổ gần nhất, "Chờ bạn: N chờ kết luận · M thay đổi
-│                          chờ duyệt"; nút "Chỉnh tham số" ─► Cài đặt nhà, "Xem nhà" ─► Màn B (camera, vẽ tối đa 4 vòng đếm, số đo, ngày lệch)
-│                Cài đặt nhà: ngưỡng (+ đặt lại), hệ số, tham số phát hiện (+ khôi phục), giai đoạn, mức giảm tỷ lệ về tổ (+ khôi phục),
-│                       lịch đếm (cả khung mặc định), mức chỉ số sức khỏe, luật thời tiết (đề xuất của chủ trại: Duyệt / Từ chối kèm lý do);
-│                       không thêm camera, controller, tầng; không relay, không ghi thu hoạch
-├─ Cảnh báo    alerts (mặc định lọc "Chờ phán quyết"): chi tiết đặt kết quả kiểm tại chỗ ngay dưới tiêu đề, bằng chứng ±30 phút, hai nút
-│                Bác bỏ (bắt buộc lý do) / Xác nhận đúng (tuỳ chọn "Cần thợ tới nhà" mở phiếu công việc, BR-39); không vuốt, không ⚙
-├─ Phân tích   analytics   mục mở đầu "Kiểm chứng" (VerdictStatsTab): mỗi loại cảnh báo suy luận số đúng / bác bỏ / chờ và tỷ lệ đúng
-│                          (GET /alerts/verdict-stats, EXPERT-FR-003), nút mở thẳng tham số phát hiện (tiếng ồn) hoặc mức giảm tỷ lệ về tổ của nhà
-│                          đang xem (EXPERT-FR-008), là mục đầu của nhóm Vận hành thiết bị; các mục khác như chủ trại ("Áp dụng gợi ý" ở Hệ số mờ, viết kết luận ở Báo cáo sức khoẻ)
-└─ Tài khoản   profile     trang cơ bản: hồ sơ, Hoạt động chuyên gia (quyết định của chính mình), thông báo trong app (chuông, chỉ mục
+├─ Trang chủ   home        Trang chủ chuyên gia (components/home/TaskWorkbench), không có thẻ farm, carousel nhà, camera, số đo — đọc một lần là biết
+│                          hôm nay có gì (user, 02/12/2026, theo ảnh mẫu), từ trên xuống:
+│                          1 đầu trang: avatar, tên, chuông (không còn nút / sheet "Theo dõi chung" — nội dung chuyển vào khối 6)
+│                          2 không có hàng chọn farm / nhà (user bỏ, 02/12/2026): mọi khối gộp mọi farm chuyên gia thuộc về; thuộc từ 2 farm
+│                            thì nơi của mỗi lịch, mỗi thẻ ghi kèm tên farm; xem riêng một farm, một nhà ở tab Trang trại
+│                          3 khối "Tổng quan" (HomeSection caption: "n trang trại · n nhà yến bạn đang quản lý", một farm thì tên farm)
+│                            với 4 ô số 2×2 (QuickStatTile, cao bằng nhau; số > 0 cam, 0 xám, lỗi "_"): Cảnh báo đang mở ─► tab Cảnh báo phần đang hiệu
+│                            lực, bỏ lọc · Chờ kết luận ─► tab Cảnh báo lọc "Chờ quyết định" · Cần duyệt (duyệt cấu hình + tinh chỉnh thuật toán)
+│                            ─► pending-tasks?group=approve · Cần chốt số liệu (báo cáo, ngày lệch, mùa vụ) ─► pending-tasks?group=closing
+│                          4 Lịch (ExpertCalendar, utils/expertCalendar.utils.ts; dòng phụ "Hôm nay, …"): một thẻ trắng liền — tháng, hàng ô
+│                            (03/12/2026: lùi được 7 ngày trước, hoặc tới việc quá hạn cũ nhất; mở sẵn ở hôm nay; bảo trì quá hạn nằm ở ngày
+│                            bắt đầu quá hạn, lịch hôm nay có lối tắt "Còn việc quá hạn chưa xong ở ngày trước: …")
+│                            ngày cuộn ngang (CalendarDayTile nền Paper: thứ + số ngày, chấm khi có lịch; ngày chọn nền Ink, chấm Lime; hôm nay
+│                            viền Ink) từ hôm nay tới việc xa nhất backend có, ít nhất 14 ngày; dưới đường kẻ mảnh là
+│                            lịch của ngày chọn (CalendarEventRow: tên việc, tình trạng cam, nơi, giờ — mỗi thứ một dòng, xuống hàng không
+│                            cắt): hạn bảo trì (next_due_at; DUE / OVERDUE ở hôm nay, "Quá hạn từ …" cam) ─► maintenance (?tab=all khi chưa
+│                            đến hạn), khung đếm tạm và ngày bắt đầu hồ sơ đếm theo mùa ─► Cài đặt nhà mục Lịch đếm; ngày trống có "Lịch gần
+│                            nhất: …" nhảy tới ngày đó
+│                          5 Duyệt nhanh (QuickApprovalCarousel): thẻ cuộn ngang (QuickApprovalCard, tối đa 10, thẻ sau ló ra): dải nơi, "Chờ
+│                            duyệt" viền cam, lúc gửi, tên thay đổi, cũ → mới; đáy hai nút — thay đổi của chủ trại: Hoàn nguyên (hỏi lại) |
+│                            Chấp thuận; gợi ý hệ số: Từ chối (kèm lý do) | Duyệt (useReviewDecisions, cùng sheet chi tiết); chạm thân thẻ mở
+│                            sheet chi tiết; "Xem tất cả" ─► pending-tasks?group=approve. Cảnh báo chờ kết luận không có thẻ (bác bỏ cần ghi
+│                            chú, xác nhận chọn "cần tới nhà") — kết luận ở chi tiết cảnh báo
+│                          6 Theo dõi vận hành (chỉ xem, dòng phụ "Phiếu công việc và khuyến nghị của mọi nhà, chỉ xem"): WorkOrderTasksCard
+│                            ─► work-orders, RecommendationTasksCard ─► recommendations; bảo trì không lặp lại vì đã ở Lịch
+│                          pending-tasks: danh sách việc chờ đầy đủ gom 3 nhóm (ExpertQueueSections); nhóm trống vẫn hiện kèm khung trắng
+│                            báo không có, đường kẻ mảnh giữa các nhóm, không có khung "Các mục đã hết việc" (web không có); ?group= chỉ nhóm của ô số, ?allFarms / ?farmId mở với mọi farm như Trang chủ (đổi farm ở tiêu đề)
+├─ Trang trại  farms       danh sách nhà yến (components/farm/HouseCheckBoard), không tạo farm / nhà, không ghim: mỗi nhà một thẻ gọn một
+│                          hàng, mọi thẻ cao bằng nhau (01/12/2026; thẻ trắng viền mảnh `border`, không icon) — tên nhà + on/off (viên thuốc nền Paper) ở góc phải cùng hàng, dòng "n cảnh báo · n việc chờ" (cam
+│                          khi còn cảnh báo hoặc việc); on/off (chấm xanh "Trực tuyến" khi còn ít nhất một thiết bị trực tuyến, chấm xám "Mất kết nối", "Chưa có thiết
+│                          bị") · mũi tên › xám cỡ 24 bên phải ─► Màn B; chip farm ghi số nhà cần xử lý (còn cảnh báo hoặc việc chờ,
+│                          countHousesNeedingAction); nhà còn việc chờ chuyên gia lên đầu (số việc, tham số ở Màn B); nút mũ tốt nghiệp
+│                          (GraduationCapIcon) trên thanh tiêu đề mở sheet (tiêu đề lớn) "Chuyên môn của trang trại" ─► profiles/, recommendation-rules/
+│                Màn B (components/farm/HouseExpertView, 01/12/2026): 2 tab kiểu gạch chân (hai ô rộng bằng nhau, đường kẻ mảnh, tab chọn chữ Ink đậm, vạch Lime dày 3px trượt qua lại theo tab đang chọn), cố định dưới thanh tiêu đề (?tab=tasks mở tab 2) —
+│                       "Giám sát": camera (live stream, số chim, vẽ vòng đếm), đàn chim hôm nay (không còn bảng so sánh Zone — 03/12/2026),
+│                       tab tầng, 6 ô cảm biến (không có dòng "n cảnh báo đang hiệu lực" — trùng tab 2, 03/12/2026), trạng thái ngày, sản lượng, thiết bị chấp hành (chỉ xem), thiết bị,
+│                       cài đặt zone xem nhanh;
+│                       "Cảnh báo & việc chờ (n)": mục "Cảnh báo" = một dòng tóm tắt nền cam loang (ZoneAlertRow isGradient, cùng màu banner khẩn): "n cảnh báo chờ kiểm chứng" — đúng số tab Chờ kiểm chứng của tab Cảnh báo lọc nhà này, không đếm cảnh báo khác, nên cộng với việc chờ khác bằng số trên tab; bấm mở tab Cảnh báo ở tab Chờ kiểm chứng của nhà này (03/12/2026), không còn danh sách ở màn nhà;, mới nhất trước, tối đa 5 dòng, hàng như tab Cảnh báo (03/12/2026; "Xem tất cả" ─► tab Cảnh báo lọc nhà); chi tiết mở từ đây không có nút "Đi tới khu vực", "Cảnh báo
+│                       chờ kết luận" (đủ danh sách, kể cả cảnh báo đã đóng chưa kết luận — số trên tab khớp nội dung) và việc chờ chuyên
+│                       gia của nhà gom 3 nhóm như màn Việc chờ; mục trống có khung trắng, đường kẻ mảnh giữa các khung; ⚙ có số việc
+│                Cài đặt nhà (components/farm/settings/HouseExpertSettings, 01/12/2026): 2 tab lớn, nhóm accordion (SettingsGroup) —
+│                       Toàn nhà: Vận hành & Thuật toán (giai đoạn, mức giảm tỷ lệ về tổ + khôi phục, luật thời tiết — đề xuất của chủ trại:
+│                       Duyệt / Từ chối kèm lý do —, mức chỉ số sức khỏe) · Lịch & Phần cứng (lịch đếm: khung mặc định, "Từ mai", lịch sử;
+│                       camera chỉ xem) · Hồ sơ cơ bản (thông tin nhà, vị trí); mọi nhóm mở sẵn; Theo khu vực (chip khu vực dính khi cuộn):
+│                       Điều khiển tự động (ngưỡng + đặt lại, hệ số) · AI & Phần cứng vùng (tham số phát hiện + khôi phục, ghi chú độ nhạy;
+│                       controller chỉ xem; thông tin khu vực); ?section= mở đúng tab, mở nhóm rồi cuộn tới mục (getExpertSettingsPlace);
+│                       mục còn việc có "● n chờ duyệt" dưới tên; không thêm camera, controller, tầng; không relay, không ghi thu hoạch
+├─ Cảnh báo    alerts = trang kiểm chứng như "Kiểm chứng cảnh báo" của web (02/12/2026; web không có trang Cảnh báo cho chuyên gia):
+│                tab Tất cả có mọi cảnh báo (cả cảnh báo thiết bị, vượt ngưỡng — Report 3 §2.4 "View devices… device alerts: read", 03/12/2026; hàng ghi trạng thái, không nút), tab theo kết luận chỉ cảnh báo suy luận, mọi trạng thái, phân trang ở server; tab Tất cả chia còn hoạt động ở trên và mục "Đã xử lý" ở dưới (isAlertHandled: suy luận đã kết luận, loại khác không còn "Chờ xác nhận" — hàng xám mờ 50%, 03/12/2026) (useVerdictListData, GET /alerts?verdict, houseId gồm
+│                cả Zone của nhà); phạm vi ▾ như chủ trại (mọi farm ─► một farm ─► một nhà); gọn lại 02/12/2026 (user: ba hàng chip rối):
+│                một hàng tab kết luận (VerdictFilterBar) theo thứ tự và chữ của web: Chờ kiểm chứng (ô số cam) · Đã xác nhận · Đã bác bỏ · Tất cả (mở sẵn); nút
+│                phễu trên thanh tiêu đề (số = bộ lọc đang bật) mở sheet Bộ lọc (VerdictFilterSheet), tiêu đề như web: Zone (mọi phạm vi — chưa chọn nhà thì "Nhà › Tầng"),
+│                Loại cảnh báo (4 loại suy luận), Mức độ (Trung bình · Thấp), tỷ lệ xác nhận đúng theo loại (GET /alerts/verdict-stats), Xoá lọc
+│                · Xong; đang lọc thì dưới tab một dòng "Đang lọc: …  Xoá lọc" (giữ tab); bộ lọc chỉ giữ trong lúc mở app.
+│                Hàng gọn 2 dòng (VerdictAlertRow): mức + loại, "4 giờ trước" bên phải; farm (khi xem mọi farm) › nhà › tầng, nhãn kết
+│                luận bên phải chỉ ở tab Tất cả; cảnh báo chờ quyết định thay nhãn bằng 2 nút Bác bỏ · Xác nhận (03/12/2026) mở trang chi tiết
+│                với sheet kết luận đó mở sẵn (`alert/[alertId]?verdict=`), cảnh báo đã kết luận giữ hàng như cũ; trạng thái vận hành, số lần lặp, mã thiết bị, câu bằng chứng xem ở chi tiết; đã kết luận
+│                thì nhãn mức xám, tên chữ xám. Chi tiết đặt kết quả kiểm tại chỗ ngay dưới tiêu đề,
+│                bằng chứng ±30 phút, thanh đáy chỉ còn hai nút Bác bỏ (bắt buộc lý do) / Xác nhận (tuỳ chọn "Cần thợ tới nhà" mở
+│                phiếu công việc, BR-39) — kết luận được cả cảnh báo đã tự hết như web; mở lại cùng kết luận thì ghi chú cũ có sẵn, đổi
+│                bác bỏ sang đúng thì sheet báo cảnh báo trở lại trạng thái cũ; nút "Đi tới khu vực" lên dưới tiêu đề; không vuốt, không ⚙
+├─ Phân tích   analytics   màn riêng của chuyên gia (components/analytics/ExpertAnalyticsView, user 03/12/2026 — không dùng màn theo nhóm của chủ trại):
+│                          tiêu đề tên nhà ▾ (FarmHousePickerSheet), chip tầng ("Tất cả tầng"), 4 ô KPI (KpiGrid), chip khoảng (AnalyticsRangeChips; tab Đàn chim
+│                          là hàng 7 ngày · 30 ngày · 12 tuần · 12 tháng — utils/birdSpan.utils.ts), nút Báo cáo ở thanh trên mở reports/;
+│                          tab đầu "Kiểm chứng" (VerdictStatsTab): mỗi loại cảnh báo suy luận số đúng / bác bỏ / chờ và tỷ lệ đúng
+│                          (GET /alerts/verdict-stats, EXPERT-FR-003), nút mở thẳng tham số phát hiện (tiếng ồn, nhãn "nhà › tầng", ẩn khi nhà
+│                          chưa có tầng) hoặc mức giảm tỷ lệ về tổ của nhà đang xem (EXPERT-FR-008): Cài đặt nhà mở đúng tab lớn, mở nhóm,
+│                          cuộn tới mục và mở sẵn chế độ sửa; các tab Đàn chim, Môi trường, Điều khiển ("Áp dụng gợi ý"), Sản lượng (ExpertBirdTab, EnvironmentTab, ExpertControlTab, ExpertHarvestTab); trang con reports/ (viết kết luận,
+│                          "Tất cả báo cáo | Chưa kết luận" chia đôi kiểu gạch chân cố định dưới thanh tiêu đề (chỉ người viết kết luận; ô số cam); tab Tất cả: nút "Tạo báo cáo" → popup chọn loại Ngày / Tuần / Tháng / Theo yêu cầu → popup riêng của loại (ô lịch; Tháng là ‹ năm › + 12 ô) → bản xem trước; dưới là nhật ký "Báo cáo đã xuất" (kỳ, PDF/CSV, lúc xuất, nút "Xem lại"); tab Chưa kết luận: báo cáo mọi loại kỳ còn thiếu kết luận (nhãn loại kỳ, kỳ, lúc tạo, ›), bấm mở trang con report-detail/[reportId], cùng bố cục và trường trang báo cáo của web (02/12/2026): đầu báo cáo (tên nhà; "Báo cáo tuần · kỳ · Tạo lúc <giờ> <ngày>" — luôn ghi đủ ngày, 02/12/2026), Trạng thái các ngày (4 huy hiệu kèm số), Đàn chim (tỷ lệ về tổ trung bình, ngày thiếu phiên đếm), Thời tiết (nhiệt độ, độ ẩm trung bình, lượng mưa, số ngày mưa + nguồn Open-Meteo), câu chỉ báo, Kết luận (trước các ngày), Các ngày (mọi ngày của kỳ: ngày đã đánh giá có hệ thống, "Trạng thái cập nhật lúc …", tỷ lệ về tổ, lý do, đánh giá tại nhà yến; ngày chưa có trạng thái ghi "Hệ thống chưa đánh giá ngày này", đầu mục có câu giải thích giờ cập nhật chung và vì sao thiếu ngày — 02/12/2026), Theo Zone (bảng 9 chỉ số × Zone cuộn ngang); số liệu chung với PDF (utils/healthReportFacts.utils.ts); đáy [Chia sẻ CSV] · [Xem trước PDF]; thông báo, việc chờ, thẻ báo cáo mới (một báo cáo) cũng mở thẳng trang này, "Xem trước PDF" / "Chia sẻ CSV" — "Tạo báo cáo" chọn ngày xong và nút PDF đều mở trang report-preview/[reportId]: bản xem trước đúng như file PDF (cùng HTML, tờ A4 trong WebView, phóng to được), đáy [Huỷ] · [Xuất báo cáo]; PDF cùng khung và tên tệp bản web: "bao-cao-suc-khoe-<từ>_<đến>.pdf", A4, font Plus Jakarta Sans nhúng, bảng các ngày và bảng theo Zone, số trang; ngày của "Tạo báo cáo" chọn bằng ô lịch); health/ › Ngày lệch: chip 7 / 14 / 30 / 90 ngày và thẻ "Độ khớp với người chấm"
+└─ Tài khoản   profile     trang cơ bản: hồ sơ, ngay dưới là thẻ nổi bật "Hoạt động chuyên gia" (nền Ink, ô icon Lime, số quyết định đã làm ở farm đang xem, ↗ — 02/12/2026; quyết định của chính mình), thông báo trong app (chuông, chỉ mục
                            Thông báo), đổi mật khẩu, ngôn ngữ, đăng xuất (không có push, Telegram, giờ yên lặng)
 ```
 
@@ -350,7 +499,7 @@ Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút trò
 | Duyệt thay đổi của chủ trại (7 nhóm), duyệt / từ chối gợi ý hệ số           |                            –                             |          ✓           |
 | Kiểm chứng kèm "Cần thợ tới nhà" (mở phiếu công việc, BR-39)                | farm chưa có chuyên gia                                  |          ✓           |
 | Chuông (thông báo trong app), đổi mật khẩu                                  |                            ✓                             |          ✓           |
-| Kiểm chứng cảnh báo suy luận, xem ngày lệch, kết luận báo cáo / mùa vụ (nhóm C) | farm chưa có chuyên gia; có thì "Nhắc chuyên gia" một lần |          ✓           |
+| Kiểm chứng cảnh báo suy luận, kết luận báo cáo / mùa vụ (nhóm C; ngày lệch thì chủ trại luôn xem được, như web) | farm chưa có chuyên gia; có thì "Nhắc chuyên gia" một lần |          ✓           |
 | Viết kết luận, duyệt thay đổi của Farm Owner                                |                           đọc                            |          ✓           |
 | Sửa ngưỡng, hệ số fuzzy của Zone                                            |                            ✓                             |          ✓           |
 | Relay chế độ tay, lịch loa                                                  |                            ✓                             |          –           |
@@ -359,10 +508,37 @@ Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút trò
 
 **Quy tắc luồng:**
 
-- **Một màn cho mọi role.** Hai role đi chung route, chung component, chung style; role chỉ quyết định nút thao tác nào hiện. Cấm tạo route hay component riêng theo role (`expert/zone/…`, `ZoneCardExpert`, `OwnerAlertDetail`). Ngoại lệ đã chốt (người dùng, 27/11/2026): Trang chủ và màn A của tab Trang trại của chuyên gia là bàn làm việc riêng (`components/home/TaskWorkbench`, `components/farm/HouseCheckBoard`) — vẫn chung route, màn chọn bằng `canPerform(user, 'viewExpertQueue')`, tên theo nghiệp vụ, dựng bằng component dùng chung.
+- **Mỗi role một màn, chỉ dùng chung khung và bộ lọc** (người dùng, 03/12/2026, thay quy tắc "một màn cho mọi role"). Chủ trại, kỹ thuật viên và chuyên gia làm ba nghiệp vụ khác nhau nên mỗi role có màn riêng, file riêng: sửa màn của role này không được làm đổi màn của role khác. Chỉ dùng chung:
+  - khung điều hướng: `components/layout/AppHeader`, thanh tab `components/layout/BottomTabBar` (menu từng role ở `constants/roleTabs.ts`);
+  - bảng / danh sách, bộ lọc, sắp xếp, tìm kiếm: hàng danh sách (ví dụ `WorkOrderRow`, `RecommendationRow`, `AlertRow`), hàng lọc (ví dụ `ChoiceChips`, `OptionSheet`, `HeaderPicker`);
+  - primitive `components/ui/`, hook, util, type, service (logic và dữ liệu không phải màn).
+
+  Route vẫn chung một file (Expo Router), màn chọn ở gốc route bằng `canPerform` (`viewExpertQueue` cho chuyên gia, một quyền của kỹ thuật viên cho kỹ thuật viên); màn của chuyên gia đặt tên `Expert…` hoặc theo việc của nó (`components/home/TaskWorkbench`, `components/farm/HouseCheckBoard`), của kỹ thuật viên `Technician…` / `HouseTechnician…`; màn của chủ trại giữ tên gốc. Không dùng `user.role === …` trong màn; quyền thao tác vẫn đi qua `utils/permission.utils.ts`.
 - **Quyền lấy từ một chỗ:** `src/utils/permission.utils.ts` (tạo khi màn đầu tiên cần), hàm `canPerform(user, action, { farmHasExpert })` theo bảng trên, có test. Màn hình không tự so `user.role === '…'`. Ngoại lệ duy nhất: menu trong `constants/roleTabs.ts`.
 - Ẩn nút không phải bảo mật (backend chặn), nhưng app không đưa ra thao tác mà backend sẽ từ chối.
 - **Role nào cũng phải có tab Tài khoản** (`profile`) để đăng xuất và đổi mật khẩu — `roleTabs.test.ts` kiểm tra điều này. Nút đăng xuất là `components/auth/LogoutButton.tsx`: hỏi xác nhận, khoá nút khi request chạy; không viết lại ở màn khác.
+
+**Dấu việc cần làm (user, 01/12/2026):** một nguồn đếm `hooks/expert-activity/usePendingWork` (chuyên gia) cho mọi nơi, nên số luôn khớp: ô số cam trên chip farm và chip nhà ở Trang chủ (tab Trang trại của chuyên gia: chip farm ghi số nhà cần xử lý, không phải tổng việc — 01/12/2026); Trang chủ: 4 ô số, lịch, duyệt nhanh, theo dõi vận hành — gộp mọi farm (02/12/2026); màn Việc chờ: nhóm trống hiện khung trắng báo không có; "Chờ bạn" trên thẻ nhà; "● n chờ duyệt" trên tiêu đề mục Cài đặt nhà (`SettingsSection` prop `pendingText`); số trên ⚙ của Màn B; nhãn "Cần xử lý ›" / "Đã xử lý" và khối "Việc cần theo dõi" (phiếu công việc, bảo trì, khuyến nghị) ở chuông (`usePendingNotificationState`, không ghi "Đã xử lý" khi danh sách chưa tải đủ). Màu cam (`palette.alert`) dùng cho cảnh báo, sự cố và việc chờ bạn (user, 01/12/2026).
+
+**Vòng đếm theo khung đôi (user, 01/12/2026):** "Thêm vòng" tạo một khung 6 điểm gồm 2 ô liền nhau (ô lime vòng chim ra, ô xanh vòng chim về), lưu thành 2 vòng; kéo điểm của cạnh giữa thì cả hai ô cùng đổi; mỗi camera chỉ một khung (1 vòng chim ra + 1 vòng chim về), còn vòng nào thì nút "Thêm vòng" khoá, bỏ hết vòng mới vẽ khung mới (`canAddRingFrame`); vòng lẻ vẽ trên web kéo độc lập (`utils/countingRing.utils.ts`).
+
+### 2.1.1 Tên gọi trên mobile và web
+
+Mobile giữ cách gọi riêng (user, 01/12/2026), không đổi theo web; web ghi lại điều này ở `frontend/FE_Design_Claude.md` §6.2. Khi viết chữ mới trên mobile, dùng cột Mobile:
+
+| Mobile | Web |
+|---|---|
+| chủ trại | Chủ nhà yến |
+| Gợi ý hệ số (chờ duyệt) | Đề xuất hệ số mờ |
+| Chấp thuận / Hoàn nguyên | Giữ thay đổi / Hoàn tác về giá trị cũ |
+| Tự điều khiển phun sương và quạt | Hệ số mờ |
+| Mức giảm tỷ lệ về tổ | Mức giảm tỷ lệ chim về |
+| Bù phun sương theo thời tiết | Phun sương theo thời tiết |
+| Xác nhận đúng / Bác bỏ | Xác nhận sự cố thật / Bác bỏ: báo động giả |
+| Chờ kiểm chứng · Đã xác nhận · Đã bác bỏ · Tất cả (tab trang kiểm chứng, theo web từ 03/12/2026); nơi khác vẫn "Chờ quyết định" | Chờ kiểm chứng · Đã xác nhận · Đã bác bỏ · Tất cả |
+| Cảnh báo chờ kết luận · Thay đổi của chủ trại chờ duyệt · Gợi ý hệ số chờ duyệt · Ngày lệch đánh giá · Đề xuất luật bù thời tiết | Cảnh báo chờ kiểm chứng · Thay đổi tham số chờ duyệt · Đề xuất hệ số mờ · Ngày đánh giá khác hệ thống · Đề xuất luật phun sương theo thời tiết |
+| Đặt lại ngưỡng mặc định | Khôi phục mặc định |
+| Duyệt / Từ chối (gợi ý hệ số) | Duyệt và áp dụng / Từ chối đề xuất |
 
 ### 2.2 Đồ dùng chung đặt ở đâu
 
@@ -373,7 +549,7 @@ Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút trò
 | Nút, chữ, ô nhập, ô mã, dòng báo lỗi, badge, toggle, chip, hộp xác nhận, skeleton, khung rỗng | `components/ui/` (kebab-case)                                           | Một component cho một loại; khác nhau bằng `variant`/`size`, không bằng role                          |
 | Header, khung màn auth, nút đăng xuất                                                          | `components/layout/` · `components/auth/`                               | Mọi màn bắt đầu bằng `AppHeader`; màn auth dùng `AuthScreenLayout`; đăng xuất luôn qua `LogoutButton` |
 | Mảnh nghiệp vụ ≥ 2 màn dùng                                                                   | `components/common/`                                                    | `StatusDot`, `SeverityBadge`, `AlertStatusBadge`, `MetricTile`, `card/`; `SimulatedBadge` ("Giả lập" cạnh mã thiết bị của bộ giả lập, SYSTEM-FR-004 — chỗ chỉ có chữ thì nối bằng `withSimulatedLabel` ở `utils/device.utils.ts`) |
-| Mảnh của một luồng                                                                            | `components/<nghiệp vụ>/`                                               | `home/`, `device-setup/`, `alert/`, `zone/`, `vision/`, `health/`, `harvest/`, `report/` — chia theo nghiệp vụ, **không** theo role (không có `farmowner/`, `expert/`); khối chỉ một role thấy thì màn quyết bằng `canPerform` |
+| Mảnh của một luồng                                                                            | `components/<nghiệp vụ>/`                                               | `home/`, `device-setup/`, `alert/`, `zone/`, `vision/`, `health/`, `harvest/`, `report/` — chia theo nghiệp vụ, **không** theo role (không có `farmowner/`, `expert/`); khối chỉ một role thấy thì màn quyết bằng `canPerform`; màn riêng đã chốt của một role nằm trong thư mục nghiệp vụ, tên có role (`TechnicianWorkScreen`, `TaskWorkbench`) |
 | Trang hồ sơ / tài khoản                                                                       | `src/app/(tabs)/profile/` + `components/profile/` (`ProfileRow`, `ProfileShortcutCard`, `ProfileAvatar` (2 chữ viết tắt như Trang chủ, `getInitials`), `LanguageFlag`, `InviteMemberSheet`, `ProfileBasicContent`, `ExpertDecisionList` (lịch sử quyết định của chuyên gia — màn Hoạt động chuyên gia và dưới chi tiết thông báo)) | Một route; trang đầy đủ theo `canPerform(user, 'viewOwnerProfile')` (Farm Owner), Domain Expert giữ trang cơ bản; mời/gỡ thành viên theo `manageFarmMembers` (Primary Owner) |
 | Form đổi mật khẩu                                                                             | `components/auth/ChangePasswordForm.tsx`                                | Đã tách: `(auth)/reset-password` (mật khẩu tạm) và `profile/change-password` dùng chung một form      |
 | Mục SRS chưa có route backend                                                                 | `components/common/ComingSoonAction.tsx`                                | Hiện "Sắp có", không dùng dữ liệu mẫu (Report 4 §5.4); ghi vào Known debt                          |
@@ -387,7 +563,7 @@ Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút trò
 - `components/ui/` — primitive không biết nghiệp vụ: `text`, `button`, `input`, `chip`, `badge`, `icon`, `pressable-scale`, `skeleton`, `empty-state` (mục 3.5).
 - `components/common/` — biết nghiệp vụ, ≥ 2 màn dùng: `StatusDot`, `SeverityBadge`, `AlertStatusBadge`, `MetricTile`, `card/` (`FarmCard`, `HouseCard`, `ZoneCard`).
 - `components/<nghiệp vụ>/` — component riêng một luồng: `device-setup/` (quét QR, AP-mode — SF-01), `home/`, `zone/`, `alert/`, `vision/`, `analytics/`, `harvest/`, `report/`.
-- Route theo Report 3: thiết lập thiết bị bằng QR (SF-01), live stream theo camera nhà yến (Màn B đã phát tại chỗ), `reports/`, `harvests/`, `notifications`; tab theo role (Report 3 §2.4 — chỉ Farm Owner và Domain Expert), `settings` đã đổi tên `profile`.
+- Route theo Report 3: thiết lập thiết bị bằng QR (SF-01), live stream theo camera nhà yến (Màn B đã phát tại chỗ), `reports/`, `harvests/`, `notifications`; tab theo role (Report 3 §2.4, menu ở `constants/roleTabs.ts`), `settings` đã đổi tên `profile`.
 - `hooks/` và `services/api/` cho thiết lập thiết bị, harvest, health report, notification, FCM token theo `docs/api/api-spec.yaml`.
 
 ### Luồng dữ liệu
@@ -414,8 +590,8 @@ Màn hình (`src/app/`) → hook (`src/hooks/<nghiệp vụ>/`) → API (`src/se
 - **Push** (ALERT-FR-002, G-10): quyền thông báo chỉ xin khi người dùng bấm hàng "Nhận push trên máy này" ở tab Tài khoản (`hooks/profile/usePushRegistration.ts`). Đã có quyền thì sau mỗi lần đăng nhập `usePushTokenStatus` (gắn trong `RealtimeSync`, Farm Owner và Farm Technician — quyền `editNotificationSettings`) lấy FCM device token (`getDevicePushTokenAsync`, chỉ Android) và gửi `POST /notifications/push-tokens`; đăng xuất (`useLogout`) gửi `DELETE` trước khi thu hồi phiên. Token không vào cache, không ghi log. Bấm thông báo đẩy: `usePushNotificationOpen` đọc `data { kind, id }` — cảnh báo mở trang chi tiết alert/[alertId], báo cáo mở Phân tích › Báo cáo, còn lại mở chuông. Route theo api-spec của nhánh `feat/g10-fcm-push` (chưa merge); bản build cần `google-services.json`: `app.config.js` lấy từ biến môi trường kiểu file `GOOGLE_SERVICES_JSON` của EAS, hoặc `mobile/google-services.json` trên máy (gitignored), không có thì bỏ qua; Expo Go không lấy được token FCM. Push FCM vào kênh Android `alerts` (`defaultChannel` của plugin `expo-notifications`) vì backend không gửi kênh.
 - **Lỗi**: hiện 1 câu tiếng Việt ngắn theo nhóm (phiên đăng nhập/quyền, không tìm thấy, dữ liệu không hợp lệ, lỗi hệ thống, mất mạng); câu đầy đủ, có hướng dẫn "Vui lòng …" khi người dùng làm được gì đó; không hiện mã HTTP hay nguyên văn thông báo backend. Mất mạng (`NETWORK_ERROR_MESSAGE`) và lỗi máy chủ 5xx (`SERVER_ERROR_MESSAGE`) là hai câu khác nhau.
   - Xác thực: `utils/apiError.utils.ts` (`getAuthErrorMessage`) đổi `error.code` + status thành câu theo từng thao tác; sai email hay sai mật khẩu chung một câu; 429 lấy `retryAfterSec` của backend. Nút "Gửi lại mã" không có thời gian chờ đặt ở máy (không có nguồn) — giới hạn là của backend. Mutation xác thực đặt `retry: false` vì mỗi lần sai đều bị backend tính vào giới hạn 10 lần / 15 phút.
-- **Nút ‹ cho màn mở từ lối tắt** (`returnTo`): nguồn truyền `params.returnTo` = đường dẫn màn gốc (`utils/navigation.utils.ts`: `RETURN_TO_HOME`, `RETURN_TO_FARMS`, `RETURN_TO_ANALYTICS`, `RETURN_TO_ALERTS`, `RETURN_TO_PROFILE`, `RETURN_TO_NOTIFICATIONS`, `buildHouseReturnTo(houseId)`, `buildAlertReturnTo(alertId)`); màn đích gọi `useReturnBack()` và truyền vào `AppHeader onBack` (màn trong stack: `returnBack ?? <back mặc định>`). Hook chỉ nhận đường dẫn trong app (`isSafeReturnTo`), back cứng Android và vuốt quay lại của iOS cũng về `returnTo` (không lộ ra danh sách nhà nằm dưới Màn B), và xoá `returnTo` khi đã quay lại hoặc rời tab bằng thanh tab. Màn con trong stack của tab (Màn B, Cài đặt nhà mở từ Trang chủ) bấm ‹ xong thì tự gỡ khỏi stack khi tab bị ẩn, lần sau bấm tab thấy màn gốc. Đi qua lại giữa hai màn của stack gốc (chi tiết phiếu ↔ cảnh báo gốc) dùng `usePushOrBack`: màn đích đúng là màn ngay dưới thì quay lại, không mở chồng. Không dùng cho avatar + tên ở Trang chủ → Tài khoản, cho bấm thanh tab, hay cho đường về Trang chủ (Trang chủ là gốc).
-- **Route params**: id đi qua route động của expo-router (`(tabs)/farms/[houseId]` kèm `?zoneId`, `(tabs)/farms/[houseId]/settings` kèm `?section&zoneId&edit`, `(tabs)/farms/farm-settings?farmId`, `(tabs)/farms?farmId`, `alert/[alertId]`), đọc bằng `useLocalSearchParams`; không hiện id lên giao diện.
+- **Nút ‹ cho màn mở từ lối tắt** (`returnTo`): nguồn truyền `params.returnTo` = đường dẫn màn gốc (`utils/navigation.utils.ts`: `RETURN_TO_HOME`, `RETURN_TO_ANALYTICS`, `RETURN_TO_ALERTS`, `RETURN_TO_PROFILE`, `RETURN_TO_NOTIFICATIONS`, `buildHouseReturnTo(houseId)`, `buildAlertReturnTo(alertId)`); màn đích gọi `useReturnBack()` và truyền vào `AppHeader onBack` (màn trong stack: `returnBack ?? <back mặc định>`). Hook chỉ nhận đường dẫn trong app (`isSafeReturnTo`), back cứng Android và vuốt quay lại của iOS cũng về `returnTo` (không lộ ra danh sách nhà nằm dưới Màn B), và xoá `returnTo` khi đã quay lại hoặc rời tab bằng thanh tab. Màn con trong stack của tab (Màn B, Cài đặt nhà mở từ Trang chủ) bấm ‹ xong thì tự gỡ khỏi stack khi tab bị ẩn, lần sau bấm tab thấy màn gốc. Đi qua lại giữa hai màn của stack gốc (chi tiết phiếu ↔ cảnh báo gốc) dùng `usePushOrBack`: màn đích đúng là màn ngay dưới thì quay lại, không mở chồng. Không dùng cho avatar + tên ở Trang chủ → Tài khoản, cho bấm thanh tab, hay cho đường về Trang chủ (Trang chủ là gốc).
+- **Route params**: id đi qua route động của expo-router (`(tabs)/farms/[houseId]` kèm `?zoneId`, `(tabs)/farms/[houseId]/settings` kèm `?section&zoneId&edit`, `(tabs)/farms/[houseId]/info`, `(tabs)/farms/farm-settings?farmId`, `alert/[alertId]`), đọc bằng `useLocalSearchParams`; không hiện id lên giao diện.
 - **Thứ tự danh sách giống web**: farm và zone tạo trước đứng đầu (so `_id`, `utils/sort.utils.ts` — như `FarmOwnerFarmsPage`, `deviceInventory` của web); nhà yến giữ thứ tự backend trả (mới nhất trước), nhà đã ghim ★ lên đầu (`sortPinnedFirst`, lưu trên máy theo tài khoản như `pinnedHouseStore` của web); carousel nhà ở Trang chủ xếp theo trạng thái nặng nhất rồi theo tên như dashboard web. Web đổi cách sắp thì mobile đổi theo.
 - **Hook điều hướng** (`useIsFocused`, `useFocusEffect`, `useNavigation`…) import từ `expo-router`, không từ `@react-navigation/native`: expo-router 58 mang bản React Navigation riêng, import từ gói ngoài thì báo "Couldn't find a navigation object". Stack lồng trong tab dùng `unstable_settings.anchor` (không còn `initialRouteName`).
 
@@ -433,6 +609,7 @@ Phong cách: **tối giản, phẳng** theo ảnh mẫu — nền Paper `#F3F3EE
 - **Chỉ có giao diện sáng** — không làm chế độ tối, không đọc `useColorScheme()`. Lấy màu qua `const palette = usePalette()` (`hooks/theme/usePalette.ts`), không dùng thẳng `Colors.light`, để mọi màn lấy màu từ một chỗ.
 - Chữ trên giao diện viết bằng tiếng Việt (giữ "Zone", "Farm" giống web) và luôn qua `t('…')` (`utils/i18n.utils.ts`): khoá là chính câu tiếng Việt, biến viết `{name}`, bản tiếng Anh là một dòng trong `constants/i18n.en.ts` (thiếu thì hiện tiếng Việt). Bảng nhãn (`label.utils`…) giữ câu tiếng Việt và dịch lúc trả về. Ngôn ngữ chọn ở tab Tài khoản, lưu theo từng tài khoản (`stores/languageStore.ts`); gốc mỗi màn đặt `key={language}` (`useLanguage()`) để dựng lại khi đổi ngôn ngữ.
 - Không hiện thanh cuộn: mọi `ScrollView`/`FlatList` dọc đặt `showsVerticalScrollIndicator={false}`, danh sách ngang đặt `showsHorizontalScrollIndicator={false}` (người dùng yêu cầu 2026-10-31).
+- **Không có nút "Xem thêm" / "Thu gọn"** (user, 02/12/2026): danh sách luôn hiện đủ. Danh sách nằm trong một khung dài quá 5 dòng thì khung cố định chiều cao và cuộn bên trong (`components/common/CappedList`); danh sách phân trang tự tải tiếp tới hết (`hooks/ui/useLoadAllPages`), hoặc với danh sách rất dài cả màn (tab Cảnh báo, chuông) cuộn gần cuối thì tự tải trang kế, có vòng quay ở cuối khi đang tải.
 
 ### 3.2 Màu (`Colors`)
 
@@ -512,10 +689,10 @@ Font **Plus Jakarta Sans** (cùng web), file `.ttf` tĩnh trong `assets/fonts/` 
 | `display`         | 48 / 52            | medium  | -0.96    | tiêu đề rất lớn đầu màn              |
 | `title`           | 28 / 34            | medium  | -0.56    | tiêu đề màn, số lớn                  |
 | `heading`         | 20 / 26            | medium  | -0.4     | tên mục, tên khối                    |
-| `body` (mặc định) | 14 / 20            | regular | —        | nội dung                             |
-| `small`           | 12 / 16            | regular | —        | mô tả, giá trị phụ (`textSecondary`) |
-| `label`           | 12 / 16            | medium  | —        | nhãn nhỏ (`text`; lime chỉ trên Ink) |
-| `button`          | 14 / 20            | bold    | —        | chữ trên nút                         |
+| `body` (mặc định) | 15 / 22            | regular | —        | nội dung                             |
+| `small`           | 13 / 18            | regular | —        | mô tả, giá trị phụ (`textSecondary`) |
+| `label`           | 13 / 18            | medium  | —        | nhãn nhỏ (`text`; lime chỉ trên Ink) |
+| `button`          | 15 / 22            | bold    | —        | chữ trên nút                         |
 
 Không in hoa nhãn nhỏ: dấu tiếng Việt (Ế, Ữ, Ặ) chồng nhau ở cỡ 12 (cùng quy tắc web).
 
@@ -524,27 +701,27 @@ Không in hoa nhãn nhỏ: dấu tiếng Việt (Ế, Ữ, Ặ) chồng nhau ở
 | Vai trò | Variant + nét | Cỡ | Ví dụ |
 | --- | --- | --- | --- |
 | Tên màn | `AppHeader` (`heading`) | 20 | "Cài đặt nhà", "Chi tiết cảnh báo" |
-| Tên khối trên Trang chủ, ngoài card | `HomeSection` (`heading` semiBold; `isCompact` → `body` semiBold) | 20 / 14 | "Cảnh báo chờ kết luận", "Theo dõi" |
-| Tiêu đề card, **tiêu đề mục bên trong card, báo cáo, sheet chi tiết** | `body` + `weight="semiBold"` | 14 | "Gợi ý hệ số", "Trạng thái các ngày", "Cảnh báo theo loại", "Kết luận của chuyên gia", "Bằng chứng" |
+| Tên khối trên Trang chủ, ngoài card | `HomeSection` (`heading` semiBold; `isCompact` → `body` semiBold) | 20 / 15 | "Cảnh báo chờ kết luận", "Theo dõi" |
+| Tiêu đề card, **tiêu đề mục bên trong card, báo cáo, sheet chi tiết** | `body` + `weight="semiBold"` | 15 | "Gợi ý hệ số", "Trạng thái các ngày", "Cảnh báo theo loại", "Kết luận của chuyên gia", "Bằng chứng" |
 | Số lớn của ô KPI, tỷ lệ nổi bật | `heading` semiBold | 20 | ô KPI ở Phân tích, % đúng ở tab Kiểm chứng |
-| Nội dung, dòng số liệu (`StatRow`), mô tả | `body` (nội dung chính) hoặc `small` | 14 / 12 | dòng "Nhiệt độ trong ngưỡng 92 %" |
-| Nhãn ô nhập, nhãn nhóm trường trong form, tiêu đề cố định của `TextField showsTitle` | `small` semiBold, màu `textSecondary` | 12 | "Khi dự báo 2 giờ tới", "Ngày thu", "Nhà yến" |
-| Huy hiệu, chip, nhãn trạng thái, chữ trên nút nhỏ, nhãn HOA phạm vi của mục cài đặt | `small` / `label` semiBold | 12 | "Chờ phán quyết", "Giả lập", "TẦNG 2" |
+| Nội dung, dòng số liệu (`StatRow`), mô tả | `body` (nội dung chính) hoặc `small` | 15 / 13 | dòng "Nhiệt độ trong ngưỡng 92 %" |
+| Nhãn ô nhập, nhãn nhóm trường trong form, tiêu đề cố định của `TextField showsTitle` | `small` semiBold, màu `textSecondary` | 13 | "Khi dự báo 2 giờ tới", "Ngày thu", "Nhà yến" |
+| Huy hiệu, chip, nhãn trạng thái, chữ trên nút nhỏ, nhãn HOA phạm vi của mục cài đặt | `small` / `label` semiBold | 13 | "Chờ quyết định", "Giả lập", "TẦNG 2" |
 
-Quy tắc ngắn: chữ nào **mở đầu một nhóm nội dung** (người đọc dò tìm theo nó) thì là tiêu đề, dùng `body` semiBold 14; `small` semiBold 12 chỉ dành cho nhãn ô, huy hiệu, chip. Tiêu đề và nội dung bên dưới không cùng cỡ 12.
+Quy tắc ngắn: chữ nào **mở đầu một nhóm nội dung** (người đọc dò tìm theo nó) thì là tiêu đề, dùng `body` semiBold 15; `small` semiBold 13 chỉ dành cho nhãn ô, huy hiệu, chip. Tiêu đề và nội dung bên dưới không cùng cỡ 13. Cỡ chữ nội dung (body, small, label, button) tăng 1 pt ngày 02/12/2026 cho dễ đọc; các cỡ tiêu đề giữ nguyên.
 
 **Còn lệch, người làm màn Farm Owner sửa sau** (rà 28/11/2026; tiêu đề mục đang `small` semiBold, đổi thành `body` semiBold và bỏ màu `textSecondary` nếu có):
 
 | File | Tiêu đề |
 | --- | --- |
-| `components/recommendation/RecommendationSheet.tsx` | "Việc đề xuất", "Bằng chứng", "Lý do từ chối" |
+| `components/recommendation/RecommendationSheet.tsx` | "Đề xuất khi chấp nhận", "Bằng chứng", "Lý do từ chối" |
 | `components/harvest/HarvestCycleCard.tsx` | "Kết luận mùa vụ ({role})" |
 | `components/harvest/HarvestRunDetailSheet.tsx` | "Ảnh lần thu" |
 | `components/health/HealthStatusSummary.tsx` | "Lý do" |
 | `components/profile/ActivityDetailSheet.tsx` | "Chi tiết" |
-| `components/farm/settings/CountingScheduleSection.tsx` | "Khung mặc định…", "Hồ sơ theo mùa…", "Khung tạm…" (tiêu đề nhóm trong mục cài đặt — giữ khung §3.10, chỉ đổi cỡ) |
+| `components/farm/settings/CountingScheduleSection.tsx` | "Khung mặc định của nhà", "Lịch sử" (tiêu đề nhóm trong mục cài đặt — giữ khung §3.10, chỉ đổi cỡ) |
 
-Đã theo chuẩn: tab Báo cáo của Phân tích (`HouseReportDetail`, `ReportMetrics`), sheet duyệt thay đổi và gợi ý hệ số của chuyên gia (`components/review/`). Nhãn form ("Ngày thu", "Sản lượng theo loại yến" ở `HarvestRunSheet`, "Khi dự báo 2 giờ tới" ở `WeatherRuleSheet`…) và huy hiệu giữ cỡ 12 là đúng.
+Đã theo chuẩn: tab Báo cáo của Phân tích (`HouseReportDetail`), sheet duyệt thay đổi và gợi ý hệ số của chuyên gia (`components/review/`). Nhãn form ("Ngày thu", "Sản lượng theo loại yến" ở `HarvestRunSheet`, "Khi dự báo 2 giờ tới" ở `WeatherRuleSheet`…) và huy hiệu giữ cỡ 12 là đúng.
 
 **Không dùng `fontVariant: ['tabular-nums']`** (người dùng yêu cầu 2026-11-19): Plus Jakarta Sans có hai glyph số 1 — `one` không chân (chữ thường) và `one.tf` có chân (chữ số đều bề rộng) — nên bật `tabular-nums` làm số 1 có chân ở chỗ này, không chân ở chỗ khác. Số và chữ dùng cùng chữ số thường; cần giữ bề rộng cho số đổi liên tục thì dùng chuỗi giữ chỗ ẩn bằng chữ số rộng nhất (8, 9) như `components/farm/BirdCountStrip.tsx`. Ô nhập, nhãn trục biểu đồ cũng phải đặt `fontFamily` của Plus Jakarta (qua `Typography`), không để font hệ thống.
 
@@ -558,7 +735,7 @@ Quy tắc ngắn: chữ nào **mở đầu một nhóm nội dung** (người đ
 
 ### 3.4 Bo góc, viền & khoảng cách
 
-- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai: chữ đè trên video live (số "Chim ra / Chim vào", nhãn LIVE trong `components/home/LiveCameraPlayer.tsx`) có bóng chữ `textShadow` màu `inverse` để đọc được trên mọi khung hình — chỉ cho chữ nằm trên video, không cho card hay nút.
+- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai: chữ đè trên video live (số "Chim ra / Chim vào", nhãn LIVE trên camera của màn nhà) có bóng chữ `textShadow` màu `inverse` để đọc được trên mọi khung hình — chỉ cho chữ nằm trên video, không cho card hay nút.
 - `Radius` (theo ảnh mẫu, không còn `none`): `sm 8` (khối nhỏ bên trong card như dòng tiêu đề bảng, checkbox) · `md 16` (ô hành động nhanh, dòng danh sách, khối nhấn trong card, ô mã số) · `lg 24` (card, card tối nổi bật, sheet, hộp thoại, khối logo icon, góc thanh tab) · `full` (nút bấm, ô nhập, nút tròn icon, avatar, badge, chip).
 - `BorderWidth`: `hairline 0.5` (đường kẻ chia dòng) · `regular 1` (ô nhập) · `strong 1.5` (nút outline).
 - `Spacing`: `xs 4` · `sm 8` · `md 12` · `lg 16` (lề màn hình) · `xl 24` · `xxl 32`.
@@ -571,7 +748,7 @@ row:    { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.di
 
 ### 3.5 Component primitive (`components/ui`)
 
-Đã có: `text`, `button` (`variant` `primary` · `secondary` · `outline` (nền trắng viền `border` dày `BorderWidth.strong`, cho nút phụ đặt trên nền trắng của sheet hoặc card) · `inverse` (nền Ink chữ trắng, dùng trên khối màu như khung cảnh báo khẩn) · `link`; `size` `sm` 36 · `md` 44 · `lg` 52 (mặc định); `trailingIcon` cho mũi tên sau chữ), `card` (`tone` `default`/`inverse`; truyền `onPress` thì cả card là nút co lại khi nhấn; `style` để đổi lề, hướng hàng), `skeleton` (khối trắng đúng hình nội dung, nhấp nháy nhẹ, đứng yên khi bật Giảm chuyển động), `empty-state` (`variant` `message`: card trắng một câu xám + nút chữ tuỳ chọn, cho trạng thái rỗng và lỗi · `create`: ô "Tạo …" viền nét đứt xám, dấu + trong vòng nền `surfaceStrong`, bấm cả ô — chỉ hiện khi `canPerform` cho phép tạo), `loading-overlay` (màn chờ phủ toàn màn hình, chặn thao tác: nền Paper, vòng tải và một câu ở giữa), `toast` (thông báo nổi ngắn ở đáy: nền Paper viền `border`, chữ Ink, dấu tích Ink trong vòng nền lime; màn tự bỏ render sau vài giây), `icon-button`, `bottom-sheet` (đóng bằng chạm nền mờ, nút Back hoặc kéo thanh nắm xuống; nội dung cuộn trong bảng cao tối đa tới dưới thanh trạng thái, ô đang nhập tự cuộn lên trên bàn phím nhờ `KeyboardAwareScrollView` của react-native-keyboard-controller — sheet có ô nhập không tự bọc `ScrollView` riêng; ô `text-field` nhiều dòng cao tối đa 144 rồi cuộn trong ô), `split-badge`, `pressable-scale`, `text-field` (nền `surface` bo `Radius.full` trên màn nền Paper, `isOnSurface` cho nền `surfaceStrong` khi ô nằm trong sheet hoặc card trắng — thiếu thì ô trắng trên nền trắng, không thấy khung; `showsTitle` đặt nhãn thành tiêu đề cố định trên ô; icon trái, chữ gợi ý thay nhãn, không viền — viền `text` khi đang nhập, `alert` khi lỗi; lỗi/gợi ý dưới ô, nút mắt cho mật khẩu), `code-input` (ô mã số nền `surface` bo `Radius.md`, dán và tự điền mã, rung khi mã bị từ chối), `form-message` (dòng lỗi màu `alert` / dòng thành công màu `text`), `choice-chip` (chip chọn một cao 36, `hitSlop` đủ 44; chọn nền Ink chữ trắng, chưa chọn nền `surface` trên Paper hoặc `surfaceStrong` trong card — dùng cho lọc, BẬT/TẮT, thời lượng; `analytics/ChoiceChips` là hàng cuộn ngang của nó), `switch` (nút gạt tự vẽ 52×32 `Radius.full`: bật nền `primary` lime núm Ink, tắt nền `surfaceStrong` núm trắng; `isPending` hiện vòng xoay và khoá chạm; không dùng `Switch` gốc vì mang màu hệ điều hành). `icon-button` nhận `color` (token của palette, ví dụ `palette.alert` cho nút gỡ). Dòng lỗi trong card kèm "Thử lại" dùng `components/common/RetryLine.tsx`, không viết chữ "Chạm để thử lại" bấm được. Còn lại trong bảng là quy ước khi viết. Giá trị animated (reanimated) đọc/ghi bằng `.get()` / `.set()`, không gán `.value` trong handler (luật React Compiler của eslint).
+Đã có: `text`, `button` (`variant` `primary` · `secondary` · `outline` (nền trắng viền `border` dày `BorderWidth.strong`, cho nút phụ đặt trên nền trắng của sheet hoặc card) · `inverse` (nền Ink chữ trắng, dùng trên khối màu như khung cảnh báo khẩn) · `link`; `size` `sm` 36 · `md` 44 · `lg` 52 (mặc định); `trailingIcon` cho mũi tên sau chữ), `card` (`tone` `default`/`inverse`; truyền `onPress` thì cả card là nút co lại khi nhấn; `style` để đổi lề, hướng hàng), `skeleton` (khối trắng đúng hình nội dung, nhấp nháy nhẹ, đứng yên khi bật Giảm chuyển động), `empty-state` (`variant` `message`: card trắng một câu xám + nút chữ tuỳ chọn, cho trạng thái rỗng và lỗi · `create`: ô "Tạo …" viền nét đứt xám, dấu + trong vòng nền `surfaceStrong`, bấm cả ô — chỉ hiện khi `canPerform` cho phép tạo), `loading-overlay` (màn chờ phủ toàn màn hình, chặn thao tác: nền Paper, vòng tải và một câu ở giữa), `toast` (thông báo nổi ngắn ở đáy: nền Paper viền `border`, chữ Ink, dấu tích Ink trong vòng nền lime; màn tự bỏ render sau vài giây), `icon-button`, `bottom-sheet` (đóng bằng chạm nền mờ, nút Back hoặc kéo thanh nắm xuống; nội dung cuộn trong bảng cao tối đa tới dưới thanh trạng thái; bàn phím mở thì `KeyboardAwareScrollView` (react-native-keyboard-controller, `mode="layout"`) thêm một khoảng đúng bằng bàn phím ở cuối nội dung nên bảng nâng lên, ô đang nhập và nút gửi nằm trên bàn phím kể cả bảng ngắn — sheet có ô nhập không tự bọc `ScrollView` riêng và đặt nút gửi ngay dưới ô; `footer` cho nút luôn thấy ở đáy bảng, chỉ dùng ở bảng không có ô nhập; ô `text-field` nhiều dòng cao tối đa 144 rồi cuộn trong ô), `pressable-scale`, `text-field` (nền `surface` bo `Radius.full` trên màn nền Paper, `isOnSurface` cho nền `surfaceStrong` khi ô nằm trong sheet hoặc card trắng — thiếu thì ô trắng trên nền trắng, không thấy khung; `showsTitle` đặt nhãn thành tiêu đề cố định trên ô; icon trái, chữ gợi ý thay nhãn, không viền — viền `text` khi đang nhập, `alert` khi lỗi; lỗi/gợi ý dưới ô, nút mắt cho mật khẩu), `code-input` (ô mã số nền `surface` bo `Radius.md`, dán và tự điền mã, rung khi mã bị từ chối), `form-message` (dòng lỗi màu `alert` / dòng thành công màu `text`), `choice-chip` (chip chọn một cao 36, `hitSlop` đủ 44; chọn nền Ink chữ trắng, chưa chọn nền `surface` trên Paper hoặc `surfaceStrong` trong card — dùng cho lọc, BẬT/TẮT, thời lượng; `analytics/ChoiceChips` là hàng cuộn ngang của nó), `switch` (nút gạt tự vẽ 52×32 `Radius.full`: bật nền `primary` lime núm Ink, tắt nền `surfaceStrong` núm trắng; `isPending` hiện vòng xoay và khoá chạm; không dùng `Switch` gốc vì mang màu hệ điều hành). `icon-button` nhận `color` (token của palette, ví dụ `palette.alert` cho nút gỡ). Dòng lỗi trong card kèm "Thử lại" dùng `components/common/RetryLine.tsx`, không viết chữ "Chạm để thử lại" bấm được. Còn lại trong bảng là quy ước khi viết. Giá trị animated (reanimated) đọc/ghi bằng `.get()` / `.set()`, không gán `.value` trong handler (luật React Compiler của eslint).
 
 | Component                   | Ghi chú                                                                                                                                                                                                                                                                                                                                                                                                 |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -588,7 +765,7 @@ row:    { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.di
 
 **Vùng an toàn (tai thỏ, Dynamic Island, thanh Home):** không viết `paddingTop`/`marginTop` cứng và không dùng header gốc của router (Stack và Tabs đều `headerShown: false`). Mọi màn bắt đầu bằng `AppHeader` (`components/layout/AppHeader.tsx`): tự cộng `useSafeAreaInsets().top`, thanh cao 52 dưới vùng an toàn, lề ngang 16; `title` căn trái ở tab, có `onBack` thì nút tròn trắng (`surface`) bên trái (`accessibilityLabel="Quay lại"`) và tiêu đề căn giữa; `right` cho nút thao tác; màn nền tối truyền `backgroundColor`/`foregroundColor`. Màn chi tiết cộng `insets.bottom` vào nội dung cuối; thanh tab cao 60 + `insets.bottom`.
 
-Layout: `AppHeader` (đã có), `BottomTabBar` (đã có, `components/layout/BottomTabBar.tsx`) — thanh tab tự vẽ dùng chung mọi role, truyền vào `Tabs` qua `tabBar`.
+Layout: `AppHeader` (đã có), `BottomTabBar` (đã có, `components/layout/BottomTabBar.tsx`) — thanh tab tự vẽ dùng chung mọi role, truyền vào `Tabs` qua `tabBar`. Thanh tab không có số (user, 01/12/2026): số việc nằm trên chip farm, chip nhà (`ChoiceChip` prop `count`, ô cam) và trong chuông.
 
 **Thanh tab đã chốt (2026-10-30) — không tự ý sửa.** Không đổi màu, hình dạng hay bố cục thanh tab: nền trắng dính đáy, có bướu quanh nút tròn giữa lime, tab chọn chỉ icon đặc và chữ màu Ink (không vòng nền, đổi 2026-10-31), bấm chuyển ngay không hiệu ứng, cùng các số trong "bảng chỉnh" đầu file. Chỉ sửa khi người dùng yêu cầu rõ thay đổi thanh tab. Thanh tab hiện tại:
 
@@ -596,7 +773,7 @@ Layout: `AppHeader` (đã có), `BottomTabBar` (đã có, `components/layout/Bot
 - Nền trắng (`surface`) vẽ bằng `react-native-svg`: bo 2 góc trên, bóng đổ nhoè (`SHADOW_BLUR`, `SHADOW_OFFSET_Y`, màu `divider`), viền mép `BORDER_COLOR_TOKEN`, có bướu nhô quanh nút nổi.
 - Tab có `isFeatured: true` (mỗi role tối đa một; hiện mọi role đều là tab Cảnh báo) thành nút tròn 60 nổi lên, nền `primary` (lime), icon `onPrimary` 32; nhãn thẳng hàng các tab khác. Role không có tab nổi thì mép thẳng.
 - Tab đang chọn: icon `fill` + icon và chữ màu `tabIconSelected` (Ink), không vòng nền (đổi 2026-10-31); mọi role dùng chung một mẫu này — Domain Expert có cùng 5 tab và nút nổi Cảnh báo như Farm Owner, bỏ kiểu "không nút nổi, vòng nền lime" của 14/11 (người dùng yêu cầu 2026-11-27); tab chưa chọn màu `tabIconDefault` (riêng nút nổi luôn icon `fill`, không đổi khi chọn); badge số nền `primary` viền `surface`.
-- Chỉ hai màn ẩn thanh tab để nội dung chiếm cả màn: chi tiết nhà yến `(tabs)/farms/[houseId]` và Cài đặt nhà `(tabs)/farms/[houseId]/settings` (yêu cầu của Len — chủ phần mobile Farm Owner — 2026-11-03; danh sách `ROUTES_WITHOUT_TAB_BAR` trong `BottomTabBar.tsx`, so cả đường dẫn từ `useSegments()`). Hai màn đó chừa đáy bằng vùng an toàn (`insets.bottom`), không cộng `TAB_BAR_OVERLAP`; màn khác (kể cả Cài đặt farm, Tạo farm) giữ thanh tab. Badge tab Cảnh báo đồng bộ ở `(tabs)/_layout.tsx` (`useSyncAlertBadge`), không trong thanh tab.
+- Chỉ ba màn ẩn thanh tab để nội dung chiếm cả màn: chi tiết nhà yến `(tabs)/farms/[houseId]`, Cài đặt nhà `(tabs)/farms/[houseId]/settings` và Thông tin nhà `(tabs)/farms/[houseId]/info` (yêu cầu của Len — chủ phần mobile Farm Owner — 2026-11-03; danh sách `ROUTES_WITHOUT_TAB_BAR` trong `BottomTabBar.tsx`, so cả đường dẫn từ `useSegments()`). Ba màn đó chừa đáy bằng vùng an toàn (`insets.bottom`), không cộng `TAB_BAR_OVERLAP`; màn khác (kể cả Cài đặt farm, Tạo farm) giữ thanh tab. Badge tab Cảnh báo đồng bộ ở `(tabs)/_layout.tsx` (`useSyncAlertBadge`), không trong thanh tab.
 - Tab dùng `Pressable` thường, **không** `PressableScale`: bấm là chuyển ngay, không có hiệu ứng nhấn.
 - Thanh kéo lên đè đáy màn một khoảng `TAB_BAR_OVERLAP` (đủ chứa nút nổi, bướu và phần nhoè của bóng): màn tab có nội dung cuộn phải chừa thêm `TAB_BAR_OVERLAP` ở đáy.
 - Màn con như `profile/members` nằm trong thư mục của tab cha nên tab cha vẫn sáng. Màn không thuộc tab nào (chuông `notifications/`, `alert/[alertId]`) đặt ở stack gốc `app/`: thanh tab tự ẩn và không tab nào giữ lại màn đó khi chuyển tab.
@@ -605,6 +782,7 @@ Layout: `AppHeader` (đã có), `BottomTabBar` (đã có, `components/layout/Bot
 
 - `react-native-reanimated` 4 + `react-native-worklets` (đi kèm Expo SDK 58): gọi hàm JS từ worklet bằng `scheduleOnRN` (không dùng `runOnJS` đã bị bỏ); vào màn dùng `FadeInDown` / `FadeInUp`; nhấn dùng spring qua `PressableScale` (`components/ui/pressable-scale.tsx`).
 - Stack chuyển màn `slide_from_right`; Tabs `shift`.
+- Không vuốt từ mép màn để quay lại (user, 02/12/2026): mọi Stack (`app/_layout.tsx`, `(auth)`, `(tabs)/farms`, `(tabs)/profile`) đặt `gestureEnabled: false`, chỉ nút ‹ của `AppHeader` quay lại. Nút / cử chỉ back hệ thống của Android vẫn quay lại như cũ (`useReturnBack` xử lý `returnTo`).
 - Tôn trọng "Giảm chuyển động" của hệ điều hành: animation dùng `.reduceMotion(ReduceMotion.System)` hoặc kiểm tra `useReducedMotion()`.
 - Số đo realtime (nhiệt độ, độ ẩm, NH3/CO2) cập nhật tại chỗ, không chạy animation mỗi lần có giá trị mới.
 - Rung nhẹ (`expo-haptics`) chỉ cho hành động có hậu quả: bật/tắt relay, xác nhận cảnh báo.
@@ -721,14 +899,15 @@ const styles = StyleSheet.create({
 
 ### 3.10 Trang cài đặt: sửa từng mục, khung theo ảnh mẫu
 
-Áp dụng cho Cài đặt nhà, Cài đặt farm và Tạo farm (Len chốt 2026-11-01, kèm ảnh mẫu dạng hoá đơn):
+Áp dụng cho Cài đặt nhà, Thông tin nhà, Cài đặt farm và Tạo farm (Len chốt 2026-11-01, kèm ảnh mẫu dạng hoá đơn):
 
 - **Sửa từng mục, không sửa hàng loạt.** Trang gồm các mục thu gọn; bấm mục thì sổ ra **chỉ để xem**. Nút **"Sửa"** ở góc trên phải của mục đang mở (chỉ hiện khi `canPerform` cho phép). Bấm "Sửa" thì riêng mục đó nhập được; ngay dưới là thanh đen **Cập nhật** (một chữ lime căn giữa; chỉ gửi đúng mục đó, một request) và nút chữ **Huỷ**. Nút khoá khi chưa đổi gì, đang gửi, hoặc có ô lỗi (lỗi hiện ngay dưới dòng).
-- **Mỗi lúc chỉ một mục được sửa** (`hooks/farm/useSingleSectionEdit.ts`). Sửa dở mà bấm "Sửa" mục khác, thu mục, đổi tab tầng hay rời trang (`usePreventRemove`) thì hỏi "Bỏ thay đổi chưa lưu?". Lưu xong: mục về chế độ xem, toast "Đã lưu…".
+- **Mỗi lúc chỉ một mục được sửa** (`hooks/farm/useSingleSectionEdit.ts`). Sửa dở mà bấm "Sửa" mục khác, thu mục, đổi tab tầng hay rời trang (`usePreventRemove`) thì hỏi "Bỏ thay đổi chưa lưu?". Lưu xong: mục về chế độ xem, toast "Đã lưu…". Mục đang sửa không thu lại khi chạm đầu mục (thoát bằng "Huỷ"): chạm ra ngoài để đóng bàn phím từng trúng đầu mục, tắt chế độ sửa và mất nút "Cập nhật".
+- **Bàn phím:** trang có ô nhập đặt `components/common/FormKeyboardToolbar` sau `KeyboardAwareScrollView` và truyền `bottomOffset={FORM_KEYBOARD_BOTTOM_OFFSET}`: thanh ‹ › chuyển ô và "Xong" đóng bàn phím (bàn phím số của iOS không có phím đóng), ô đang nhập luôn nằm trên thanh.
 - **Khung một mục** (`components/farm/settings/SettingsSection.tsx`), từ trên xuống: ô icon nền lime + tên mục và dòng phụ · nhãn phạm vi viết HOA giãn chữ ở góc phải (TẦNG 2, NHÀ, TRANG TRẠI) và nút "Sửa" dưới nhãn · đường kẻ · lưới thông tin 2 cột (`SettingsMetaGrid`) · bảng có dòng tiêu đề nền Paper, cột số căn phải (`SettingsTable`); mục mà bảng nhiều cột quá chật (lịch đếm, luật bù thời tiết) dùng danh sách hai dòng `SettingsList` + `SettingsListRow` (dòng chính: tên và chữ đậm bên phải; dòng phụ xám) · thanh đen nền Ink chữ lime (`SettingsActionBar`: **luôn một dòng chữ căn giữa, không chia hai bên** — người dùng yêu cầu 2026-11-19; chế độ xem là "nhãn trắng + giá trị lime" liền nhau, nút là một chữ lime như "Cập nhật", "Đăng ký thiết bị"; form tạo farm / nhà / tầng dùng cùng khung đó với chữ "Tạo mới" kèm Huỷ, qua `SettingsEditActions`) · chân card: câu ai sửa được bên trái, ô vuông icon 32 bên phải (`SettingsTileButton`: quét QR, lấy vị trí, đặt lại mặc định).
 - **Chỉ trường có thật** trong api-spec; khoảng hợp lệ lấy từ schema api-spec và `THRESHOLD_LIMITS` của backend (`utils/settingsValidation.utils.ts`), không tự đặt. Thao tác chưa có API thì hiện `ComingSoonAction` ("Sắp có"), không giả lập.
 - **Tên và số tầng** (Len chốt 10/11/2026 — backend chưa kiểm, mobile chặn phía app, đề xuất cho Kiệt ở `todo-review2` G-16): tên farm / nhà / khu vực tối đa `NAME_MAX_LENGTH` = 50 ký tự (ô nhập dừng ở ký tự 50); tên nhà không trùng trong cùng farm, tên khu vực không trùng trong cùng nhà (khác farm, khác nhà thì được) — so sau khi bỏ khoảng trắng thừa và hoa thường, dấu tiếng Việt vẫn tính (`validateName`, `normalizeName`); số tầng của nhà 1–10 (`HOUSE_FLOOR_RULE`), tầng của khu vực từ 1 tới số tầng của nhà (`getZoneFloorRule`). Chip chọn khu vực / nhà hiện tối đa 30 ký tự rồi "…" (`CHIP_LABEL_MAX_LENGTH` trong `ui/choice-chip`), trình đọc màn hình vẫn đọc đủ tên.
-- **Mở thẳng một mục:** khối "Cài đặt zone" ở chi tiết nhà chỉ để xem nhanh; nút ⋮ của từng nhóm mở `[houseId]/settings?section=<thresholds|fuzzy|detection|bird-count|stage|weather|counting-schedule|health-levels>&zoneId=…&edit=1` (mục của cả nhà bỏ `zoneId`; loại mục ở `utils/settingsSection.utils.ts`). Trang mở đúng tầng, sổ sẵn mục đó, cuộn tới mục; `edit=1` chỉ mở chế độ sửa khi `canPerform` cho phép, không có quyền thì nút ⋮ chỉ có "Xem trong Cài đặt nhà".
+- **Mở thẳng một mục:** các nút "Chỉnh…" ở màn khác (Phân tích, ngày lệch, thông báo luật thời tiết, Việc chờ chuyên gia) mở `[houseId]/settings?section=<thresholds|fuzzy|detection|bird-count|stage|weather|counting-schedule|health-levels>&zoneId=…&edit=1` (mục của cả nhà bỏ `zoneId`; loại mục ở `utils/settingsSection.utils.ts`). Trang mở đúng Zone (không có `zoneId` thì Zone xem lần trước), sổ sẵn mục đó, cuộn tới mục; `edit=1` chỉ mở chế độ sửa khi `canPerform` cho phép. Mục giai đoạn nhà nằm ở Thông tin nhà (`[houseId]/info`: thông tin, giai đoạn, vị trí, khu vực), không có link mở thẳng.
 - **Không bịa:** mọi số ở khối xem nhanh và trang cài đặt lấy đúng từ backend (`formatStoredNumber` giữ phần lẻ); thứ backend chưa có (sửa tên / xoá nhà và tầng) hiện "Sắp có". Mục người xem không được sửa ghi "Bạn chỉ xem mục này"; chủ trại trên farm có chuyên gia thấy dòng "Thay đổi có hiệu lực ngay, chuyên gia sẽ xem lại" (`useExpertReviewNote` — BR-22).
 - **Mã kích hoạt** trên nhãn thiết bị chỉ nằm trong ô nhập và đi một lần tới API: không lưu store, không ghi log; mutation đăng ký đặt `gcTime: 0`; sheet dựng lại (key mới) mỗi lần mở.
 - Chỉ dùng token sẵn có (`surface`, `surfaceStrong`, `divider`, `inverse`, `onInverse`, `primary`, `text`, `textSecondary`, `alert`); nhãn HOA là `small` + `textTransform: 'uppercase'` + `letterSpacing` trong style của component, không thêm variant.

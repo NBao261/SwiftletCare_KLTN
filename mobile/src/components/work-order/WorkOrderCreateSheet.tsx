@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
@@ -19,47 +18,44 @@ import { t } from '@/utils/i18n.utils'
 const TITLE_MAX_LENGTH = 200
 const DESCRIPTION_MAX_LENGTH = 2000
 
-// Điền sẵn khi mở từ một cảnh báo: nhà của cảnh báo (khoá) và tiêu đề theo loại cảnh báo
+// Mở từ một cảnh báo: gắn cảnh báo và điền sẵn tiêu đề theo loại cảnh báo
 export interface WorkOrderCreatePrefill {
-  houseId?: string
   alertId?: string
   title?: string
 }
 
 interface WorkOrderCreateSheetProps {
   visible: boolean
+  // Nhà của phiếu, không đổi trong sheet: nhà đang lọc ở danh sách, hoặc nhà của cảnh báo
+  houseId: string
   prefill: WorkOrderCreatePrefill
   onCreated: (workOrder: WorkOrder) => void
   onClose: () => void
 }
 
-// Chủ trại mở phiếu công việc sửa chữa bằng tay (OPS-FR-001): chọn nhà, tiêu đề, mô tả. Backend giao cho kỹ thuật viên đang trực
-// của nhà, nhà chưa có kỹ thuật viên thì chủ trại tự xử lý. Mở từ cảnh báo thì gắn cảnh báo, nhà không đổi được
-export function WorkOrderCreateSheet({ visible, prefill, onCreated, onClose }: WorkOrderCreateSheetProps) {
+// Chủ trại mở phiếu công việc sửa chữa bằng tay (OPS-FR-001) cho một nhà đã chọn trước: tiêu đề, mô tả. Như web, phải lọc tới một nhà
+// mới tạo được phiếu. Backend giao cho kỹ thuật viên đang trực của nhà, nhà chưa có kỹ thuật viên thì chủ trại tự xử lý. Mở từ cảnh
+// báo thì gắn cảnh báo
+export function WorkOrderCreateSheet({ visible, houseId, prefill, onCreated, onClose }: WorkOrderCreateSheetProps) {
   const palette = usePalette()
   const housesQuery = useAllHouses()
   const farmsQuery = useFarms()
   const createWorkOrder = useCreateWorkOrder()
-  const [houseId, setHouseId] = useState<string | null>(prefill.houseId ?? null)
   const [title, setTitle] = useState(prefill.title ?? '')
   const [description, setDescription] = useState('')
-  const isHouseLocked = Boolean(prefill.alertId && prefill.houseId)
+  const house = housesQuery.houses.find(item => item._id === houseId)
   const farms = farmsQuery.data?.data ?? []
-  const farmNameById = new Map(farms.map(farm => [farm._id, farm.name]))
-  const houseOptions = housesQuery.houses.map(house => ({
-    id: house._id,
-    // Thuộc từ 2 farm thì ghi kèm tên farm để không nhầm nhà trùng tên
-    label: farms.length > 1 ? `${farmNameById.get(house.farm_id) ?? ''} · ${house.name}` : house.name,
-  }))
-  const lockedHouseName = housesQuery.houses.find(house => house._id === houseId)?.name ?? '_'
-  const canSubmit = Boolean(houseId) && title.trim() !== ''
+  // Thuộc từ 2 farm thì ghi kèm tên farm để không nhầm nhà trùng tên
+  const farmName = farms.length > 1 && house ? farms.find(farm => farm._id === house.farm_id)?.name : undefined
+  const houseName = house ? (farmName ? `${farmName} · ${house.name}` : house.name) : housesQuery.isLoading ? t('Đang tải') : '_'
+  const canSubmit = title.trim() !== ''
 
   const closeUnlessBusy = () => {
     if (!createWorkOrder.isPending) onClose()
   }
 
   const submit = () => {
-    if (!houseId || !canSubmit) return
+    if (!canSubmit) return
     createWorkOrder.mutate(
       { houseId, title: title.trim(), description: description.trim(), alertId: prefill.alertId },
       { onSuccess: onCreated },
@@ -80,24 +76,9 @@ export function WorkOrderCreateSheet({ visible, prefill, onCreated, onClose }: W
         <Text variant="small" weight="semiBold" color={palette.textSecondary}>
           {t('Nhà yến')}
         </Text>
-        {isHouseLocked ? (
-          <Text variant="body" weight="semiBold">
-            {lockedHouseName}
-          </Text>
-        ) : houseOptions.length === 0 ? (
-          <Text variant="small" color={palette.textSecondary}>
-            {housesQuery.isLoading ? t('Đang tải') : t('Chưa có nhà yến')}
-          </Text>
-        ) : (
-          <ChoiceChips
-            options={houseOptions}
-            selectedId={houseId}
-            onSelect={setHouseId}
-            placement="card"
-            disabled={createWorkOrder.isPending}
-            accessibilityLabel={t('Chọn nhà yến')}
-          />
-        )}
+        <Text variant="body" weight="semiBold">
+          {houseName}
+        </Text>
       </View>
       <TextField
         isOnSurface

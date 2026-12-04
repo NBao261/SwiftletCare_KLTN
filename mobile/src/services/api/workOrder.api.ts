@@ -7,6 +7,8 @@ import { buildPhotoPart } from '@/utils/workOrder.utils'
 export interface WorkOrderListParams {
   farmId?: string
   houseId?: string
+  // Phiếu của một thiết bị (_id bộ điều khiển hoặc camera, FARM-FR-015)
+  nodeId?: string
   alertId?: string
   assigneeId?: string
   status?: WorkOrderStatus

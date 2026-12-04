@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
-import { Spacing } from '@/constants/theme'
+import { BorderWidth, Spacing } from '@/constants/theme'
 import { useFarmHarvests } from '@/hooks/harvest/useFarmHarvests'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
@@ -40,7 +40,7 @@ export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) 
   if (harvestsQuery.isLoading) return <Skeleton width="100%" height={ROW_HEIGHT} />
   if (harvestsQuery.isError) {
     return (
-      <Card style={styles.row} accessibilityLabel={t('Không tải được')}>
+      <Card style={[styles.row, { borderColor: palette.text }]} accessibilityLabel={t('Không tải được')}>
         <PackageIcon size={20} color={palette.text} />
         <Text variant="body" color={palette.textSecondary} style={styles.texts}>
           {t('Không tải được')}
@@ -62,7 +62,7 @@ export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) 
   return (
     // Mở các lần thu của nhà này (ghi, sửa lần thu — SF-04); thống kê theo tháng / quý / năm ở nút biểu đồ của màn đó
     <Card
-      style={styles.row}
+      style={[styles.row, { borderColor: palette.text }]}
       onPress={() => router.push({ pathname: '/harvests', params: { houseId } })}
       accessibilityLabel={`${title}: ${valueText}, ${detailText}`}
       accessibilityHint={t('Mở các lần thu')}
@@ -85,6 +85,13 @@ export function HouseYieldRow({ farmId, houseId, zoneIds }: HouseYieldRowProps) 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  // Nền trắng viền Ink (user, 03/12/2026)
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.md,
+    borderWidth: BorderWidth.strong,
+  },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
 })

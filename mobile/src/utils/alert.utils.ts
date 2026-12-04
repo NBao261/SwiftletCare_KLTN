@@ -1,5 +1,5 @@
 import { PUMP_ON_CONFIRM_ALERT_STATUSES, PUMP_ON_CONFIRM_ALERT_TYPES } from '@/constants/relayOverride'
-import type { Alert, AlertSeverity, AlertStatus, AlertType } from '@/types'
+import type { Alert, AlertSeverity, AlertStatus, AlertType, VerdictStat } from '@/types'
 import { getMetricLabel, getMetricUnit } from '@/utils/label.utils'
 import type { ThresholdMetric } from '@/utils/threshold.utils'
 import { t } from '@/utils/i18n.utils'
@@ -111,4 +111,30 @@ export function parseConfirmationAlerts(details: unknown): PumpBlockingAlert[] {
     if (typeof _id !== 'string' || typeof type !== 'string') return []
     return [{ _id, type: type as AlertType, title: typeof title === 'string' ? title : '' }]
   })
+}
+
+// Ghi chú độ nhạy ở mục Tham số phát hiện của một Zone, cùng ba dạng như web (DetectionColumn): chưa có kết luận nào, mọi cảnh báo đều
+// đúng, hoặc loại có tỷ lệ báo động giả cao nhất kèm gợi ý chỉnh tham số
+export type SensitivityNote =
+  | { kind: 'noVerdicts' }
+  | { kind: 'allConfirmed'; total: number }
+  | { kind: 'falseAlarms'; type: VerdictStat['type']; rejected: number; total: number; percent: number }
+
+export function getSensitivityNote(stats: readonly VerdictStat[]): SensitivityNote {
+  const totalVerdicts = stats.reduce((sum, stat) => sum + stat.confirmed + stat.rejected, 0)
+  if (totalVerdicts === 0) return { kind: 'noVerdicts' }
+  let worst: VerdictStat | null = null
+  let worstRate = 0
+  for (const stat of stats) {
+    const total = stat.confirmed + stat.rejected
+    if (total === 0 || stat.rejected === 0) continue
+    const rate = stat.rejected / total
+    if (rate > worstRate) {
+      worst = stat
+      worstRate = rate
+    }
+  }
+  if (!worst) return { kind: 'allConfirmed', total: totalVerdicts }
+  const total = worst.confirmed + worst.rejected
+  return { kind: 'falseAlarms', type: worst.type, rejected: worst.rejected, total, percent: Math.round(worstRate * 100) }
 }

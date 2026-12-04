@@ -7,35 +7,20 @@ import { Text } from '@/components/ui/text'
 import { RetryLine } from '@/components/common/RetryLine'
 import { Spacing } from '@/constants/theme'
 import { useAlertEvidence } from '@/hooks/alert/useAlertEvidence'
+import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { usePalette } from '@/hooks/theme/usePalette'
-import type { Alert, AlertEvidence as AlertEvidenceData, EvidenceTelemetrySample } from '@/types'
+import type { Alert, AlertEvidence as AlertEvidenceData } from '@/types'
+import { getEvidenceMetrics, readEvidenceMetric } from '@/utils/alertDetail.utils'
 import { getAxisBounds } from '@/utils/analytics.utils'
 import { formatDateTime, formatVietnamTime } from '@/utils/date.utils'
 import { getAlertTypeLabel, getMetricLabel, getMetricUnit } from '@/utils/label.utils'
 import { formatPercentValue } from '@/utils/number.utils'
 import { METRIC_DECIMALS } from '@/utils/sensorTile.utils'
-import type { SensorMetric } from '@/utils/threshold.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Biểu đồ nhỏ xếp dọc trong chi tiết
 const MINI_CHART_HEIGHT = 110
 const EVIDENCE_SKELETON_HEIGHT = 160
-// Chỉ số có trong mẫu bằng chứng (api-spec AlertEvidence.telemetry — không có ánh sáng)
-const EVIDENCE_METRICS: Exclude<SensorMetric, 'light'>[] = ['temperature', 'humidity', 'nh3', 'co2', 'sound']
-
-// Trường của mẫu bằng chứng ứng với từng chỉ số; thiếu thì null (không vẽ về 0)
-function readMetric(sample: EvidenceTelemetrySample, metric: Exclude<SensorMetric, 'light'>): number | null {
-  const values: Record<Exclude<SensorMetric, 'light'>, number | null | undefined> = {
-    temperature: sample.temperature,
-    humidity: sample.humidity,
-    nh3: sample.nh3_ppm,
-    co2: sample.co2_ppm,
-    sound: sample.sound_db,
-  }
-  const value = values[metric]
-  return typeof value === 'number' ? value : null
-}
-
 // Một danh sách cảnh báo ngắn: loại + giờ (hoặc kết luận); rỗng thì một câu
 function AlertList({ title, alerts, emptyText, showVerdict = false }: {
   title: string
@@ -86,6 +71,9 @@ interface AlertEvidenceProps {
 export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
   const palette = usePalette()
   const evidenceQuery = useAlertEvidence(alert._id, enabled)
+  // Ngưỡng của Zone để biết chỉ số nào ra ngoài ngưỡng trong khoảng ±30 phút
+  const { zoneById } = useZoneDirectory()
+  const zoneThresholds = alert.zone_id ? zoneById.get(alert.zone_id)?.thresholds : undefined
   const evidence: AlertEvidenceData | undefined = evidenceQuery.data
 
   if (evidenceQuery.isLoading || (!evidence && !evidenceQuery.isError)) {
@@ -163,14 +151,26 @@ export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
   const birdCounts = evidence.bird_counts
   const buckets = birdCounts?.status === 'ok' ? birdCounts.buckets : []
   const deviceAlerts = evidence.device_alerts.filter(item => item._id !== alert._id)
+  // Chỉ vẽ chỉ số cảnh báo nhắc tới và chỉ số vượt ngưỡng của Zone, không vẽ hết 5 chỉ số
+  const metrics = getEvidenceMetrics(alert, samples, zoneThresholds)
 
   return (
     <View style={styles.section}>
       <Text variant="body" weight="semiBold">
         {t('Bằng chứng ±30 phút quanh lúc cảnh báo')}
       </Text>
-      {EVIDENCE_METRICS.map(metric => {
-        const values = samples.map(sample => readMetric(sample, metric))
+      {telemetry?.status === 'ok' && metrics.length === 0 && (
+        <Text variant="small" color={palette.textSecondary}>
+          {t('Không có chỉ số nào vượt ngưỡng của khu vực trong ±30 phút.')}
+        </Text>
+      )}
+      {telemetry?.status !== 'ok' && (
+        <Text variant="small" color={palette.textSecondary}>
+          {t('Thiếu số đo của khu vực trong ±30 phút.')}
+        </Text>
+      )}
+      {metrics.map(metric => {
+        const values = samples.map(sample => readEvidenceMetric(sample, metric))
         return (
           <ChartFrame
             key={metric}

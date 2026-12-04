@@ -3,11 +3,11 @@ import { alertApi } from '@/services/api/alert.api'
 import type { Alert } from '@/types'
 import { sortAlerts } from '@/utils/alertList.utils'
 
-// Mỗi farm tải tối đa ngần này cảnh báo, cùng giới hạn của useFarmPendingVerdicts
+// Mỗi farm tải tối đa ngần này cảnh báo chờ kết luận; còn nữa thì xem ở tab Cảnh báo
 const PAGE_SIZE = 50
 
-// Cảnh báo suy luận chờ chuyên gia kết luận ở mọi farm (chip "Tất cả trang trại" ở Trang chủ chuyên gia): mỗi farm một lần gọi, cùng
-// khoá cache với useFarmPendingVerdicts; gộp lại rồi xếp như tab Cảnh báo, tổng là tổng meta.total của các farm
+// Cảnh báo suy luận chờ chuyên gia kết luận ở các farm (EXPERT-FR-003), nguồn đếm "Chờ kết luận" của usePendingWork: mỗi farm một lần
+// gọi; gộp lại rồi xếp như tab Cảnh báo (mức nặng trước, rồi mới nhất trước), tổng là tổng meta.total của các farm
 export function useAllFarmsPendingVerdicts(farmIds: string[], enabled: boolean) {
   const queries = useQueries({
     queries: farmIds.map(farmId => ({

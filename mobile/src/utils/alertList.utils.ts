@@ -1,4 +1,4 @@
-import type { Alert, AlertSeverity, AlertType } from '@/types'
+import type { Alert, AlertSeverity, AlertType, VerdictStat } from '@/types'
 import { getLevelSeverity, getSeverityLevel, type SeverityLevel } from '@/utils/severity.utils'
 
 // Bốn loại cảnh báo suy luận cần chuyên gia phán quyết — khớp INFERRED_ALERT_TYPES của backend (alert.service.ts)
@@ -31,26 +31,33 @@ const RENOTIFY_AFTER_MS = 15 * 60 * 1000
 const NODE_OFFLINE_RENOTIFY_AFTER_MS = 60 * 60 * 1000
 const MINUTE_MS = 60 * 1000
 
-export type VerdictFilter = 'pending' | 'confirmed' | 'rejected'
-
-export interface AlertFilter {
-  // Nhà đang xem; null là mọi nhà của farm
-  houseId: string | null
-  // Các tầng của nhà đang xem: cảnh báo tầng không mang house_id nên lọc nhà theo tầng
-  houseZoneIds: readonly string[]
-  zoneId: string | null
-  // Cấp hiển thị (Khẩn cấp · Cao · Trung bình · Thấp), mỗi cấp một mức backend
-  severity: SeverityLevel | null
-  type: AlertType | null
-  verdict: VerdictFilter | null
-}
+// 'any': mọi cảnh báo suy luận, đã kết luận hay chưa (GET /alerts?verdict=any) — chip nhanh "Cảnh báo suy luận" của chuyên gia
+export type VerdictFilter = 'any' | 'pending' | 'confirmed' | 'rejected'
 
 export function isInferredAlert(alert: Pick<Alert, 'type'>): boolean {
   return INFERRED_ALERT_TYPES.includes(alert.type)
 }
 
+// Cảnh báo đã xử lý với chuyên gia (user, 03/12/2026): cảnh báo suy luận đã có kết luận; loại khác (thiết bị, vượt ngưỡng — chuyên gia
+// chỉ xem) không còn "Chờ xác nhận": đã có người xác nhận, đã hết hoặc bị bác bỏ. Đã xử lý thì hàng xám mờ, nằm ở mục "Đã xử lý" (lịch sử)
+// của tab Tất cả và không hiện ở màn nhà
+export function isAlertHandled(alert: Pick<Alert, 'type' | 'status' | 'expert_verdict'>): boolean {
+  if (isInferredAlert(alert)) return Boolean(alert.expert_verdict)
+  return alert.status !== 'ACTIVE'
+}
+
+// Chia danh sách đã tải thành còn hoạt động (trước) và đã xử lý (sau), giữ thứ tự backend trả trong mỗi phần
+export function splitHandledAlerts<T extends Pick<Alert, 'type' | 'status' | 'expert_verdict'>>(
+  alerts: readonly T[],
+): { active: T[]; handled: T[] } {
+  const active: T[] = []
+  const handled: T[] = []
+  for (const alert of alerts) (isAlertHandled(alert) ? handled : active).push(alert)
+  return { active, handled }
+}
+
 // Phán quyết chỉ có nghĩa với loại suy luận: đang lọc một loại khác thì bỏ lọc phán quyết — backend trả 400 cho cặp đó
-// (listAlerts), và chuyên gia mặc định lọc "Chờ phán quyết" nên chọn loại nào cũng gặp
+// (listAlerts), và chuyên gia mặc định lọc "Chờ quyết định" nên chọn loại nào cũng gặp
 export function resolveVerdictFilter(type: AlertType | null, verdict: VerdictFilter | null): VerdictFilter | null {
   return type && !isInferredAlert({ type }) ? null : verdict
 }
@@ -71,31 +78,6 @@ export function sortAlerts(alerts: Alert[]): Alert[] {
   })
 }
 
-// Lọc trong app theo nhà, tầng, mức, loại, phán quyết. Phán quyết chỉ áp cho loại suy luận:
-// đang lọc phán quyết thì loại khác bị bỏ, như GET /alerts?verdict của backend
-export function filterAlerts(
-  alerts: Alert[],
-  filter: Omit<AlertFilter, 'severity'> & { severity?: SeverityLevel | null },
-): Alert[] {
-  const houseZoneIds = new Set(filter.houseZoneIds)
-  return alerts.filter(alert => {
-    if (filter.houseId && alert.house_id !== filter.houseId && !(alert.zone_id && houseZoneIds.has(alert.zone_id))) {
-      return false
-    }
-    if (filter.zoneId && alert.zone_id !== filter.zoneId) return false
-    if (filter.severity && getSeverityLevel(alert.severity) !== filter.severity) return false
-    if (filter.type && alert.type !== filter.type) return false
-    if (filter.verdict) {
-      if (!isInferredAlert(alert)) return false
-      const result = alert.expert_verdict?.result
-      if (filter.verdict === 'pending' && result) return false
-      if (filter.verdict === 'confirmed' && result !== 'CONFIRMED') return false
-      if (filter.verdict === 'rejected' && result !== 'REJECTED') return false
-    }
-    return true
-  })
-}
-
 // Bỏ cảnh báo trùng id khi ghép nhiều trang: backend chỉ sắp theo created_at nên các bản ghi cùng giờ tạo có thể nằm ở
 // hai trang, và một cảnh báo đổi trạng thái giữa hai lần tải trang cũng có thể xuất hiện hai lần — trùng thì đếm sai
 export function uniqueById(alerts: Alert[]): Alert[] {
@@ -110,13 +92,6 @@ export function uniqueById(alerts: Alert[]): Alert[] {
 // Bộ đếm rỗng của 4 cấp
 function emptyLevelCounts(): Record<SeverityLevel, number> {
   return { P1: 0, P2: 0, P3: 0, P4: 0 }
-}
-
-// Số cảnh báo theo từng cấp hiển thị (dải tóm tắt, đặc tả §2.2); mỗi mức backend một cấp
-export function countBySeverityLevel(alerts: Alert[]): Record<SeverityLevel, number> {
-  const counts = emptyLevelCounts()
-  for (const alert of alerts) counts[getSeverityLevel(alert.severity)] += 1
-  return counts
 }
 
 export type RenotifyState = { kind: 'countdown'; minutes: number } | { kind: 'sent' }
@@ -139,15 +114,63 @@ export function getRenotifyState(alert: Alert, now: number): RenotifyState | nul
 // ── Danh sách cảnh báo phân trang ở server (khi không lọc theo nhà) ─────────────────────────────────────────────────────
 
 // Trạng thái của hai phần tab Cảnh báo, theo thứ tự hiện: chưa xác nhận trước đã xác nhận; đã hết trước bị bác bỏ
+// Các loại trong bảng lọc "Loại cảnh báo" của tab Cảnh báo, theo thứ tự hiện
+export const FILTERABLE_ALERT_TYPES: readonly AlertType[] = [
+  'RS485_BUS_FAILURE',
+  'UNEXPECTED_RESTART',
+  'SPEAKER_FAILURE',
+  'NODE_OFFLINE',
+  'ACTUATOR_FAULT',
+  'THRESHOLD_BREACH',
+  'CONFIG_MISMATCH',
+  'NOISE_ANOMALY',
+  'SENSOR_FAULT',
+  'SENSOR_ANOMALY',
+  'MISTING_INEFFECTIVE',
+  'EDGE_AI_DEGRADED',
+  'LOW_RETURN_RATE',
+  'FORECAST_BREACH',
+  'MAINTENANCE_DUE',
+]
+
+// Các lựa chọn phán quyết của bảng lọc, theo thứ tự hiện
+export const VERDICT_FILTERS: readonly VerdictFilter[] = ['any', 'pending', 'confirmed', 'rejected']
+
 export const ACTIVE_ALERT_STATUSES: readonly Alert['status'][] = ['ACTIVE', 'ACKNOWLEDGED']
 export const CLOSED_ALERT_STATUSES: readonly Alert['status'][] = ['RESOLVED', 'DISMISSED']
 
 export const ALERT_SEVERITIES: readonly AlertSeverity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
 
-// Bộ lọc backend GET /alerts nhận được (farmId, zoneId, type, verdict); lọc nhà gồm cả tầng thì chưa (Known debt)
+// Tab trạng thái như web: đang mở (chờ xác nhận và đã xác nhận, mặc định), từng trạng thái, hoặc tất cả
+export type AlertStatusTab = 'open' | 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'DISMISSED' | 'all'
+
+// Thứ tự tab: việc cần làm trước, trạng thái đã đóng sau
+export const ALERT_STATUS_TABS: readonly AlertStatusTab[] = ['open', 'ACTIVE', 'ACKNOWLEDGED', 'RESOLVED', 'DISMISSED', 'all']
+
+// Các trạng thái của một tab, theo thứ tự tải (chờ xác nhận trước)
+export function getAlertTabStatuses(tab: AlertStatusTab): readonly Alert['status'][] {
+  if (tab === 'open') return ACTIVE_ALERT_STATUSES
+  if (tab === 'all') return [...ACTIVE_ALERT_STATUSES, ...CLOSED_ALERT_STATUSES]
+  return [tab]
+}
+
+// Tab đã nhớ; bản cũ lưu 'active' / 'resolved' (hai phần Đang hiệu lực / Đã đóng) thì đổi sang tab gần nhất, giá trị lạ về mặc định
+export function parseAlertStatusTab(value: unknown): AlertStatusTab {
+  if (value === 'resolved') return 'RESOLVED'
+  return ALERT_STATUS_TABS.find(tab => tab === value) ?? 'open'
+}
+
+// Tab có cảnh báo còn hiệu lực (cần tải lại định kỳ vì không có sự kiện socket khi cảnh báo đổi trạng thái)
+export function isLiveAlertTab(tab: AlertStatusTab): boolean {
+  return tab === 'open' || tab === 'ACTIVE' || tab === 'ACKNOWLEDGED' || tab === 'all'
+}
+
+// Bộ lọc backend GET /alerts nhận được: farm, nhà (cảnh báo cả nhà và của các tầng trong nhà), tầng, loại, phán quyết
 export interface ServerAlertFilter {
   // null: mọi farm người dùng được xem
   farmId: string | null
+  // null: mọi nhà của farm
+  houseId: string | null
   zoneId: string | null
   type: AlertType | null
   verdict: VerdictFilter | null
@@ -174,6 +197,8 @@ export function toAlertQueryParams(
 ): Record<string, string> {
   return {
     ...(filter.farmId ? { farmId: filter.farmId } : {}),
+    // Tầng đã nằm trong nhà: lọc tầng thì không cần gửi nhà
+    ...(filter.houseId && !filter.zoneId ? { houseId: filter.houseId } : {}),
     ...(filter.zoneId ? { zoneId: filter.zoneId } : {}),
     ...(filter.type ? { type: filter.type } : {}),
     ...(filter.verdict ? { verdict: filter.verdict } : {}),
@@ -231,10 +256,7 @@ export async function fetchAlertChainPage(
 }
 
 // Trang kế tiếp: mắt sau cùng còn thì trang sau của nó, hết thì trang 1 của mắt sau; hết chuỗi thì undefined
-export function getNextAlertChainPage(
-  chainLength: number,
-  pages: readonly AlertChainPage[],
-): AlertChainPageParam | undefined {
+export function getNextAlertChainPage(chainLength: number, pages: readonly AlertChainPage[]): AlertChainPageParam | undefined {
   const lastPage = pages[pages.length - 1]
   if (!lastPage) return { link: 0, page: 1 }
   if (lastPage.hasMoreInLink) return { link: lastPage.link, page: lastPage.page + 1 }
@@ -246,6 +268,57 @@ export function sumLevelCounts(totals: Readonly<Record<AlertSeverity, number>>):
   const counts = emptyLevelCounts()
   for (const severity of ALERT_SEVERITIES) counts[getSeverityLevel(severity)] += totals[severity]
   return counts
+}
+
+// ── Trang kiểm chứng của chuyên gia (tab Cảnh báo, như "Kiểm chứng cảnh báo" của web) ───────────────────────────────
+
+// Thứ tự tab kết luận như web (TAB_ORDER): việc của chuyên gia đứng đầu, "Tất cả" cuối; tab mở sẵn vẫn là "Tất cả" (user, 02/12/2026:
+// chuyên gia mặc định không lọc)
+export const VERDICT_TABS: readonly VerdictFilter[] = ['pending', 'confirmed', 'rejected', 'any']
+
+// Phạm vi và bộ lọc của danh sách kiểm chứng: Zone thắng nhà, nhà thắng farm; farmId null là mọi farm
+export interface VerdictListFilter {
+  farmId: string | null
+  houseId: string | null
+  zoneId: string | null
+  type: AlertType | null
+  level: SeverityLevel | null
+}
+
+// Tham số GET /alerts của một trang danh sách cảnh báo của chuyên gia, mọi trạng thái. Tab "Tất cả" không gửi verdict nên có mọi
+// loại cảnh báo — cả cảnh báo thiết bị, chuyên gia được xem theo Report 3 §2.4 (user, 03/12/2026); tab theo kết luận gửi verdict nên
+// chỉ có cảnh báo suy luận
+export function toVerdictQueryParams(
+  filter: VerdictListFilter,
+  verdict: VerdictFilter,
+  page: number,
+  limit: number,
+): Record<string, string> {
+  const place: Record<string, string> = filter.zoneId
+    ? { zoneId: filter.zoneId }
+    : filter.houseId
+      ? { houseId: filter.houseId }
+      : filter.farmId
+        ? { farmId: filter.farmId }
+        : {}
+  return {
+    ...place,
+    ...(verdict === 'any' ? {} : { verdict }),
+    ...(filter.type ? { type: filter.type } : {}),
+    ...(filter.level ? { severity: getLevelSeverity(filter.level) } : {}),
+    page: String(page),
+    limit: String(limit),
+  }
+}
+
+// Tỷ lệ xác nhận đúng theo loại, chỉ loại đã có kết luận (như buildVerdictStatsSummary của web)
+export function summarizeVerdictRates(stats: readonly VerdictStat[]): { type: AlertType; percent: number }[] {
+  return stats
+    .filter(stat => stat.confirmed + stat.rejected > 0)
+    .map(stat => ({
+      type: stat.type,
+      percent: stat.confirmedPct ?? Math.round((stat.confirmed / (stat.confirmed + stat.rejected)) * 100),
+    }))
 }
 
 // Một dòng của mục Cảnh báo ở chuông: tiêu đề nhóm, khung "không có gì chờ xử lý" hoặc một cảnh báo
@@ -271,4 +344,43 @@ export function buildBellAlertRows(alerts: readonly Alert[]): BellAlertRow[] {
   ]
   if (acknowledged.length === 0) return rows
   return [...rows, { kind: 'header', key: 'header-acknowledged', group: 'acknowledged' }, ...acknowledged]
+}
+
+// Phạm vi và bộ lọc của màn Kiểm chứng cảnh báo: farm, nhà (gồm các tầng), tầng; verdict 'any' = mọi cảnh báo suy luận
+export interface InferredAlertFilter {
+  farmId?: string
+  houseId?: string
+  zoneId?: string
+  verdict: 'any' | VerdictFilter
+  type?: AlertType
+  severity?: AlertSeverity
+}
+
+// Tham số GET /alerts của danh sách kiểm chứng: chỉ gửi bộ lọc đang dùng; tầng đã nằm trong nhà nên lọc tầng thì không gửi nhà
+export function toInferredAlertParams(filter: InferredAlertFilter, page: number, limit: number): Record<string, string> {
+  return {
+    ...(filter.farmId ? { farmId: filter.farmId } : {}),
+    ...(filter.houseId && !filter.zoneId ? { houseId: filter.houseId } : {}),
+    ...(filter.zoneId ? { zoneId: filter.zoneId } : {}),
+    verdict: filter.verdict,
+    ...(filter.type ? { type: filter.type } : {}),
+    ...(filter.severity ? { severity: filter.severity } : {}),
+    page: String(page),
+    limit: String(limit),
+  }
+}
+
+// Tỷ lệ chuyên gia xác nhận là sự cố thật theo loại, như web: "Tiếng ồn bất thường 60% • Cảm biến bất thường 25%"; loại chưa có
+// kết luận nào bỏ qua; chưa có kết luận nào thì chuỗi rỗng
+export function buildVerdictStatsSummary(
+  stats: readonly { type: AlertType; confirmed: number; rejected: number; confirmedPct: number | null }[],
+  getLabel: (type: AlertType) => string,
+): string {
+  return stats
+    .filter(stat => stat.confirmed + stat.rejected > 0)
+    .map(stat => {
+      const percent = stat.confirmedPct ?? Math.round((stat.confirmed / (stat.confirmed + stat.rejected)) * 100)
+      return `${getLabel(stat.type)} ${percent}%`
+    })
+    .join(' • ')
 }

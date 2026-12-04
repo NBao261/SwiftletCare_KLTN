@@ -23,10 +23,16 @@ interface BellListRowProps {
   isFirst: boolean
   isLast: boolean
   isUnread?: boolean
+  // Cách đánh dấu đã đọc: 'dot' chấm đỏ cạnh dòng chưa đọc (mặc định); 'faded' không có chấm, dòng đã đọc mờ đi — tiêu đề, icon màu
+  // chữ phụ (kỹ thuật viên, user 04/12/2026)
+  readMarker?: 'dot' | 'faded'
   // Nhãn đứng trước tiêu đề (mức cảnh báo)
   leading?: ReactNode
   // Nút bên phải (Kết luận ›, Xác nhận ›)
   trailing?: ReactNode
+  // Đặt nút dưới phần chữ, sát lề trái chữ, thay cho bên phải: tiêu đề và nơi xảy ra có cả bề ngang (kỹ thuật viên,
+  // user 04/12/2026)
+  isTrailingBelow?: boolean
   onPress: () => void
   // Có thì vuốt sang trái hiện nút xoá tròn
   onDelete?: () => void
@@ -43,14 +49,17 @@ export const BellListRow = memo(function BellListRow({
   isFirst,
   isLast,
   isUnread = false,
+  readMarker = 'dot',
   leading,
   trailing,
+  isTrailingBelow = false,
   onPress,
   onDelete,
   accessibilityLabel,
 }: BellListRowProps) {
   const palette = usePalette()
   const swipeRef = useRef<SwipeableMethods>(null)
+  const isFadedRead = readMarker === 'faded' && !isUnread
 
   const row = (
     <Pressable
@@ -65,12 +74,24 @@ export const BellListRow = memo(function BellListRow({
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={onDelete ? t('Vuốt sang trái để xoá') : undefined}
     >
-      <View style={[styles.inner, !isLast && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}>
-        <RowIcon size={24} color={palette.text} />
+      <View
+        style={[
+          styles.inner,
+          isTrailingBelow && styles.innerTop,
+          !isLast && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider },
+        ]}
+      >
+        <RowIcon size={24} color={isFadedRead ? palette.textSecondary : palette.text} />
         <View style={styles.texts}>
           <View style={styles.titleRow}>
             {leading}
-            <Text variant="body" weight={isUnread ? 'semiBold' : 'medium'} numberOfLines={2} style={styles.flex}>
+            <Text
+              variant="body"
+              weight={isUnread ? 'semiBold' : isFadedRead ? 'regular' : 'medium'}
+              color={isFadedRead ? palette.textSecondary : palette.text}
+              numberOfLines={2}
+              style={styles.flex}
+            >
               {title}
             </Text>
           </View>
@@ -82,9 +103,10 @@ export const BellListRow = memo(function BellListRow({
           <Text variant="small" color={palette.textSecondary}>
             {time}
           </Text>
+          {isTrailingBelow && trailing ? <View style={styles.trailingBelow}>{trailing}</View> : null}
         </View>
-        {trailing}
-        {isUnread && (
+        {isTrailingBelow ? null : trailing}
+        {isUnread && readMarker === 'dot' && (
           <View style={[styles.unreadDot, { backgroundColor: palette.notificationBadge }]} accessibilityLabel={t('Chưa đọc')} />
         )}
       </View>
@@ -125,7 +147,10 @@ const styles = StyleSheet.create({
   first: { borderTopLeftRadius: Radius.lg, borderTopRightRadius: Radius.lg },
   last: { borderBottomLeftRadius: Radius.lg, borderBottomRightRadius: Radius.lg },
   inner: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  // Nút nằm dưới chữ: icon theo dòng đầu thay vì giữa khối
+  innerTop: { alignItems: 'flex-start' },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
+  trailingBelow: { alignSelf: 'flex-start', marginTop: Spacing.xs },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1, minWidth: 0 },
   unreadDot: { width: UNREAD_DOT_SIZE, height: UNREAD_DOT_SIZE, borderRadius: Radius.full },

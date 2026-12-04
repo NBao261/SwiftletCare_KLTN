@@ -7,9 +7,12 @@ import { buildPhotoPart } from '@/utils/workOrder.utils'
 export const alertApi = {
   list: (params?: Record<string, string>) => apiClient.get<ApiResponse<Alert[]>>(ENDPOINTS.ALERTS, { params }),
 
-  // Tỷ lệ xác nhận theo loại cảnh báo suy luận của một farm
-  verdictStats: (farmId: string) =>
-    apiClient.get<ApiResponse<VerdictStat[]>>(ENDPOINTS.ALERT_VERDICT_STATS, { params: { farmId } }),
+  // Tỷ lệ xác nhận theo loại cảnh báo suy luận của một farm, hoặc chỉ một Zone (ghi chú độ nhạy ở mục Tham số phát hiện);
+  // không có cả hai thì backend tính trên mọi farm người dùng được xem
+  verdictStats: (farmId: string | null, zoneId?: string) =>
+    apiClient.get<ApiResponse<VerdictStat[]>>(ENDPOINTS.ALERT_VERDICT_STATS, {
+      params: zoneId ? { zoneId } : farmId ? { farmId } : {},
+    }),
 
   getDetail: (alertId: string) => apiClient.get<ApiResponse<Alert>>(ENDPOINTS.ALERT_DETAIL(alertId)),
 

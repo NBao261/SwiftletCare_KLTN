@@ -1,140 +1,129 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { CaretDownIcon, CaretUpIcon, LightbulbIcon } from 'phosphor-react-native'
+import { CaretRightIcon, PlusIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { CustomReportSheet } from '@/components/analytics/CustomReportSheet'
-import { HouseReportDetail } from '@/components/analytics/HouseReportDetail'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { RetryLine } from '@/components/common/RetryLine'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
-import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useHealthReports } from '@/hooks/analytics/useHealthReports'
-import { useHouseHealthReport } from '@/hooks/analytics/useHouseHealthReport'
 import { usePalette } from '@/hooks/theme/usePalette'
-import { useAuthStore } from '@/stores/authStore'
-import type { HouseHealthReportKind, HouseHealthReportSummary } from '@/types'
-import { farmHasExpert } from '@/utils/farm.utils'
-import { REPORT_KINDS, canEditConclusion, formatReportPeriod, getReportKindLabel } from '@/utils/healthReport.utils'
-import { canPerform } from '@/utils/permission.utils'
+import type { Farm, House, HouseHealthReportKind, HouseHealthReportSummary } from '@/types'
+import { formatDateTime } from '@/utils/date.utils'
+import { REPORT_KINDS, formatReportPeriod, getReportKindTitle } from '@/utils/healthReport.utils'
 import { t } from '@/utils/i18n.utils'
 
-const ROW_SKELETON_HEIGHT = 64
+const ROW_SKELETON_HEIGHT = 72
 const SKELETON_ROWS = 3
-const DETAIL_SKELETON_HEIGHT = 160
-// Mở tab không kèm báo cáo cụ thể thì xem báo cáo tuần
-const DEFAULT_KIND: HouseHealthReportKind = 'WEEKLY'
+
+// Lọc loại kỳ ('all' = mọi loại) và kết luận ('all' = mọi báo cáo), như hai ô chọn của web
+type KindFilter = HouseHealthReportKind | 'all'
+type ConclusionFilter = 'all' | 'none' | 'has'
+
+const KIND_FILTER_LABELS: Record<KindFilter, string> = {
+  all: 'Tất cả loại',
+  DAILY: 'Ngày',
+  WEEKLY: 'Tuần',
+  MONTHLY: 'Tháng',
+  CUSTOM: 'Theo yêu cầu',
+}
+const CONCLUSION_FILTER_LABELS: Record<ConclusionFilter, string> = {
+  all: 'Mọi kết luận',
+  none: 'Chưa có kết luận',
+  has: 'Đã có kết luận',
+}
 
 interface ReportTabProps {
-  scope: AnalyticsScope
+  farm: Farm | null
+  // null: xem báo cáo của mọi nhà trong farm (tạo báo cáo theo yêu cầu cần chọn một nhà)
+  house: House | null
 }
 
-// Phần mở rộng của một báo cáo: tải chi tiết khi mở
-function ExpandedReport({
-  reportId,
-  hasExpert,
-  userId,
-  canWrite,
-  canRemindExpert,
-}: {
-  reportId: string
-  hasExpert: boolean
-  userId: string | null
-  // Người dùng là chuyên gia (viết kết luận)
-  canWrite: boolean
-  canRemindExpert: boolean
-}) {
-  const palette = usePalette()
-  const reportQuery = useHouseHealthReport(reportId)
-  const report = reportQuery.data
+interface ReportRowProps {
+  report: HouseHealthReportSummary
+  hasDivider: boolean
+}
 
-  if (reportQuery.isLoading) return <Skeleton width="100%" height={DETAIL_SKELETON_HEIGHT} color={palette.surfaceStrong} />
-  if (reportQuery.isError || !report) {
-    return <RetryLine message={t('Không tải được báo cáo')} onRetry={() => reportQuery.refetch()} isRetrying={reportQuery.isFetching} />
-  }
-  // Kết luận của chuyên gia khác thì chỉ xem
+// Một báo cáo, như dòng bảng của web: kỳ, nhà, loại, lúc tạo, kết luận; chạm mở màn chi tiết
+function ReportRow({ report, hasDivider }: ReportRowProps) {
+  const palette = usePalette()
+  const period = formatReportPeriod(report)
+
   return (
-    <HouseReportDetail
-      // Đổi báo cáo thì ô kết luận bắt đầu lại từ bản đã lưu
-      key={report._id}
-      report={report}
-      hasExpert={hasExpert}
-      canEditConclusion={canWrite && canEditConclusion(report.expert_conclusion, userId)}
-      canRemindExpert={canRemindExpert}
-    />
-  )
-}
-
-// Tab Báo cáo (EXPERT-FR-005/006): báo cáo theo nhà ngày / tuần / tháng / theo yêu cầu, mở rộng tại chỗ, kết luận của chuyên gia.
-// Chỉ xem trên mobile — tải PDF, CSV ở web
-export function ReportTab({ scope }: ReportTabProps) {
-  const palette = usePalette()
-  const user = useAuthStore(state => state.user)
-  const house = scope.house
-  const houseId = house?._id ?? ''
-  // Mở từ thông báo báo cáo (reportId) thì chọn đúng loại kỳ của báo cáo đó
-  const openedReport = useHouseHealthReport(scope.reportId ?? null)
-  const [pickedKind, setPickedKind] = useState<HouseHealthReportKind | null>(null)
-  const kind = pickedKind ?? openedReport.data?.kind ?? DEFAULT_KIND
-  const reportsQuery = useHealthReports(houseId, kind, !scope.reportId || !openedReport.isLoading)
-  const [expandedId, setExpandedId] = useState<string | null>(scope.reportId ?? null)
-  const [isCustomOpen, setCustomOpen] = useState(false)
-  const reports = reportsQuery.data?.pages.flatMap(page => page.data) ?? []
-  const canWrite = canPerform(user, 'writeConclusion')
-  const hasExpert = scope.farm ? farmHasExpert(scope.farm) : false
-  // Chủ trại trên farm có chuyên gia nhắc chuyên gia viết kết luận còn thiếu (BR-22 nhóm C)
-  const canRemindExpert = canPerform(user, 'remindExpert', { farmHasExpert: hasExpert })
-  // Khuyến nghị và hiệu quả đo được của chúng (MF-08) xem theo farm, cùng farm đang xem ở Phân tích
-  const canViewRecommendations = canPerform(user, 'viewRecommendations')
-
-  if (!house) return null
-
-  const renderReport = (report: HouseHealthReportSummary, index: number) => {
-    const isExpanded = expandedId === report._id
-    const CaretIcon = isExpanded ? CaretUpIcon : CaretDownIcon
-    const period = formatReportPeriod(report)
-
-    return (
-      <View key={report._id} style={index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.border }}>
-        <Pressable
-          onPress={() => setExpandedId(isExpanded ? null : report._id)}
-          style={styles.reportHeader}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: isExpanded }}
-          accessibilityLabel={t('Báo cáo {period}', { period })}
-        >
-          <Text variant="body" weight="semiBold" style={styles.flex}>
+    <Pressable
+      onPress={() => router.push({ pathname: '/health/report/[reportId]', params: { reportId: report._id } })}
+      style={[styles.row, hasDivider && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}
+      accessibilityRole="button"
+      accessibilityLabel={[
+        period,
+        report.house_name,
+        getReportKindTitle(report.kind),
+        report.has_conclusion ? t('Đã có kết luận') : t('Chưa có kết luận'),
+      ].join(', ')}
+      accessibilityHint={t('Xem chi tiết báo cáo')}
+    >
+      <View style={styles.texts}>
+        <View style={styles.rowHeader}>
+          <Text variant="body" weight="semiBold" numberOfLines={1} style={styles.flex}>
             {period}
           </Text>
-          {report.has_conclusion && (
+          {report.has_conclusion ? (
             <View style={[styles.badge, { backgroundColor: palette.houseHealthy }]}>
               <Text variant="small" weight="semiBold" color={palette.onInverse}>
                 {t('Có kết luận')}
               </Text>
             </View>
+          ) : (
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Chưa có kết luận')}
+            </Text>
           )}
-          <CaretIcon size={16} color={palette.textSecondary} weight="bold" />
-        </Pressable>
-        {isExpanded && (
-          <ExpandedReport
-            reportId={report._id}
-            hasExpert={hasExpert}
-            userId={user?._id ?? null}
-            canWrite={canWrite}
-            canRemindExpert={canRemindExpert}
-          />
-        )}
+        </View>
+        <Text variant="small" numberOfLines={1}>
+          {`${report.house_name} · ${getReportKindTitle(report.kind)}`}
+        </Text>
+        <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
+          {t('Tạo lúc {time}', { time: formatDateTime(report.generated_at) })}
+        </Text>
       </View>
-    )
-  }
+      <CaretRightIcon size={16} color={palette.textSecondary} />
+    </Pressable>
+  )
+}
+
+// Tab Báo cáo (EXPERT-FR-005/006), như mục Báo cáo của web: lọc loại kỳ và kết luận, danh sách báo cáo của nhà đang chọn hoặc mọi nhà
+// của farm, tạo báo cáo theo yêu cầu (cần chọn một nhà); chạm một báo cáo mở màn chi tiết. Tải PDF, CSV ở web. Dùng ở tab Báo cáo
+// của Sức khoẻ và báo cáo và Phân tích › Báo cáo sức khoẻ
+export function ReportTab({ farm, house }: ReportTabProps) {
+  const palette = usePalette()
+  const [kind, setKind] = useState<KindFilter>('all')
+  const [conclusion, setConclusion] = useState<ConclusionFilter>('all')
+  const [isCustomOpen, setCustomOpen] = useState(false)
+  const scope = house ? { houseId: house._id } : { farmId: farm?._id }
+  const reportsQuery = useHealthReports(
+    scope,
+    { kind: kind === 'all' ? undefined : kind, hasConclusion: conclusion === 'all' ? undefined : conclusion === 'has' },
+    true,
+  )
+  const reports = reportsQuery.data?.pages.flatMap(page => page.data) ?? []
+
+  if (!house && !farm) return null
 
   const renderList = () => {
-    if (reportsQuery.isLoading || openedReport.isLoading) {
+    if (reportsQuery.isLoading) {
       return Array.from({ length: SKELETON_ROWS }, (_, index) => (
-        <Skeleton key={index} width="100%" height={ROW_SKELETON_HEIGHT} color={palette.surfaceStrong} delayMs={index * 75} />
+        <Skeleton
+          key={index}
+          width="100%"
+          height={ROW_SKELETON_HEIGHT}
+          radius={Radius.md}
+          color={palette.surfaceStrong}
+          delayMs={index * 75}
+        />
       ))
     }
     if (reportsQuery.isError) {
@@ -144,31 +133,50 @@ export function ReportTab({ scope }: ReportTabProps) {
     }
     if (reports.length === 0) {
       return (
-        <Text variant="small" color={palette.textSecondary}>
-          {kind === 'CUSTOM' ? t('Chưa có báo cáo theo yêu cầu. Bấm "Tạo báo cáo" để tạo.') : t('Nhà chưa có báo cáo loại này')}
-        </Text>
+        <View style={styles.empty}>
+          <Text variant="body" weight="semiBold">
+            {t('Chưa có báo cáo nào')}
+          </Text>
+          <Text variant="small" color={palette.textSecondary}>
+            {kind === 'CUSTOM'
+              ? t('Chưa có báo cáo theo yêu cầu. Bấm "Tạo báo cáo" để tạo.')
+              : t('Báo cáo ngày có sau khi hệ thống tính trạng thái mỗi tối.')}
+          </Text>
+        </View>
       )
     }
-    return <View>{reports.map(renderReport)}</View>
+    return reports.map((report, index) => <ReportRow key={report._id} report={report} hasDivider={index < reports.length - 1} />)
   }
 
   return (
     <View style={styles.tab}>
-      <ChoiceChips
-        isFullBleed
-        options={REPORT_KINDS.map(item => ({ id: item, label: getReportKindLabel(item) }))}
-        selectedId={kind}
-        onSelect={setPickedKind}
-        accessibilityLabel={t('Chọn loại báo cáo')}
-      />
       <Card>
         <View style={styles.titleRow}>
           <Text variant="body" weight="semiBold" style={styles.flex}>
-            {t('Báo cáo sức khỏe · {house}', { house: house.name })}
+            {t('Báo cáo sức khoẻ')}
           </Text>
-          <Button label={t('Tạo báo cáo')} variant="link" onPress={() => setCustomOpen(true)} />
+          {house && <Button label={t('Tạo báo cáo')} variant="outline" size="sm" trailingIcon={PlusIcon} onPress={() => setCustomOpen(true)} />}
         </View>
-        {renderList()}
+        <Text variant="small" color={palette.textSecondary}>
+          {house
+            ? t('Hệ thống tự tạo: ngày (mỗi tối), tuần (sáng thứ Hai), tháng (sáng ngày 1). Bạn tạo thêm được, tối đa 31 ngày.')
+            : t('Chọn một nhà yến để tạo báo cáo')}
+        </Text>
+        <ChoiceChips
+          placement="card"
+          options={(['all', ...REPORT_KINDS] as const).map(id => ({ id, label: t(KIND_FILTER_LABELS[id]) }))}
+          selectedId={kind}
+          onSelect={setKind}
+          accessibilityLabel={t('Lọc loại báo cáo')}
+        />
+        <ChoiceChips
+          placement="card"
+          options={(['all', 'none', 'has'] as const).map(id => ({ id, label: t(CONCLUSION_FILTER_LABELS[id]) }))}
+          selectedId={conclusion}
+          onSelect={setConclusion}
+          accessibilityLabel={t('Lọc theo kết luận')}
+        />
+        <View style={[styles.list, { borderTopColor: palette.divider }]}>{renderList()}</View>
         {reportsQuery.hasNextPage && (
           <Button
             label={t('Xem thêm')}
@@ -181,26 +189,18 @@ export function ReportTab({ scope }: ReportTabProps) {
       <Text variant="small" color={palette.textSecondary}>
         {t('Tải PDF, CSV trên bản web.')}
       </Text>
-      {canViewRecommendations && scope.farm && (
-        <Button
-          label={t('Khuyến nghị')}
-          variant="secondary"
-          trailingIcon={LightbulbIcon}
-          onPress={() => router.push({ pathname: '/recommendations', params: { farmId: scope.farm?._id } })}
+
+      {house && (
+        <CustomReportSheet
+          visible={isCustomOpen}
+          houseId={house._id}
+          onClose={() => setCustomOpen(false)}
+          onCreated={report => {
+            setCustomOpen(false)
+            router.push({ pathname: '/health/report/[reportId]', params: { reportId: report._id } })
+          }}
         />
       )}
-
-      <CustomReportSheet
-        visible={isCustomOpen}
-        houseId={house._id}
-        onClose={() => setCustomOpen(false)}
-        onCreated={report => {
-          setCustomOpen(false)
-          setPickedKind('CUSTOM')
-          setExpandedId(report._id)
-        }}
-      />
-
     </View>
   )
 }
@@ -209,6 +209,10 @@ const styles = StyleSheet.create({
   tab: { gap: Spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1 },
-  reportHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: Spacing.md },
+  list: { borderTopWidth: BorderWidth.hairline },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.md },
+  texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
+  rowHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   badge: { borderRadius: Radius.full, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
+  empty: { gap: Spacing.xs, paddingVertical: Spacing.lg },
 })

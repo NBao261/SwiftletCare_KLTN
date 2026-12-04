@@ -28,7 +28,7 @@ export function HealthStatusSummary({ day }: HealthStatusSummaryProps) {
       </View>
       {day.computed_at && (
         <Text variant="small" color={palette.textSecondary}>
-          {t('Tính lúc {time}', { time: formatDateTime(day.computed_at) })}
+          {t('Trạng thái cập nhật lúc {time}', { time: formatDateTime(day.computed_at) })}
         </Text>
       )}
 

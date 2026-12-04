@@ -23,6 +23,7 @@ import {
 } from '@/utils/label.utils'
 import { formatDayWindowsInline } from '@/utils/countingSchedule.utils'
 import { formatDateTime } from '@/utils/date.utils'
+import { formatPercentValue } from '@/utils/number.utils'
 import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -42,7 +43,14 @@ const EXPERT_ACTION_LABELS: Record<string, string> = {
   PROPOSAL_APPROVED: 'Duyệt gợi ý hệ số',
   PROPOSAL_REJECTED: 'Từ chối gợi ý hệ số',
   HEALTH_LEVELS_UPDATED: 'Sửa mức chỉ số sức khỏe',
+  WEATHER_RULES_UPDATED: 'Sửa luật bù thời tiết',
+  WEATHER_RULES_PROPOSAL_REJECTED: 'Từ chối đề xuất luật thời tiết',
+  CONFIG_PROFILE_APPROVED: 'Duyệt hồ sơ cấu hình',
+  COUNTING_SCHEDULE_UPDATED: 'Sửa lịch đếm chim',
 }
+
+// Các loại quyết định để lọc lịch sử (enum type của GET /expert-activity), theo thứ tự hiện trong bảng chọn
+export const EXPERT_ACTION_TYPES: readonly string[] = Object.keys(EXPERT_ACTION_LABELS)
 
 // Trạng thái mục chờ duyệt (§6.10) và đề xuất gợi ý (§6.11)
 const REVIEW_STATUS_LABELS: Record<ChangeReviewStatus | ProposalStatus, string> = {
@@ -372,10 +380,35 @@ export function buildReviewDetail(
 }
 
 // Các dòng của một gợi ý hệ số đã gửi: hệ số đang dùng → gợi ý, rồi lý do từ chối nếu có
-export function getProposalLines(proposal: Pick<CoefficientProposal, 'current_values' | 'suggested_values' | 'note'>): string[] {
-  const lines = describeValueDiff(proposal.current_values, proposal.suggested_values)
+export function getProposalLines(
+  proposal: Pick<CoefficientProposal, 'current_values' | 'suggested_values' | 'note' | 'predicted' | 'predicted_in_range_pct'>,
+): string[] {
+  const lines = [...describeValueDiff(proposal.current_values, proposal.suggested_values), ...getProposalImpactLines(proposal)]
   if (!proposal.note) return lines
   return [...lines, t('Lý do: {note}', { note: proposal.note })]
+}
+
+// Hiệu quả dự kiến của gợi ý hệ số như web (CoefficientProposalCard): thời gian trong ngưỡng và tần suất phun sương hiện tại → khi áp
+// gợi ý; bản ghi cũ chỉ có % trong ngưỡng dự kiến. Không có dự báo thì không có dòng nào
+export function getProposalImpactLines(proposal: Pick<CoefficientProposal, 'predicted' | 'predicted_in_range_pct'>): string[] {
+  const predicted = proposal.predicted
+  const percent = (value: number | undefined) => (value === undefined ? '_' : formatPercentValue(value, 0))
+  const lines: string[] = []
+  if (predicted?.inRangeSuggested !== undefined) {
+    lines.push(
+      t('Thời gian trong ngưỡng dự kiến {now} → {next}', { now: percent(predicted.inRangeNow), next: percent(predicted.inRangeSuggested) }),
+    )
+  }
+  if (predicted?.mistingSuggested !== undefined) {
+    lines.push(
+      t('Tần suất phun sương dự kiến {now} → {next}', { now: percent(predicted.mistingNow), next: percent(predicted.mistingSuggested) }),
+    )
+  }
+  const legacyInRange = predicted?.in_range_pct ?? proposal.predicted_in_range_pct
+  if (lines.length === 0 && legacyInRange !== undefined) {
+    lines.push(t('Thời gian trong ngưỡng dự kiến {next}', { next: percent(legacyInRange) }))
+  }
+  return lines
 }
 
 // Bảng chi tiết một gợi ý hệ số chủ trại đã gửi chuyên gia (EXPERT-FR-011)

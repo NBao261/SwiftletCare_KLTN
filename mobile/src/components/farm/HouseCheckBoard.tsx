@@ -1,22 +1,25 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useFocusEffect } from 'expo-router'
+import { CaretRightIcon, GraduationCapIcon, WarningCircleIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BellButton } from '@/components/common/BellButton'
-import { HealthStatusBadge } from '@/components/health/HealthStatusBadge'
+import { FarmExpertiseCard } from '@/components/farm/FarmExpertiseCard'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
-import { Button } from '@/components/ui/button'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
+import { PressableScale } from '@/components/ui/pressable-scale'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
-import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
-import { useFarmPendingVerdicts } from '@/hooks/alert/useFarmPendingVerdicts'
-import { useFarmsPendingDecisions } from '@/hooks/expert-activity/useFarmsPendingDecisions'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { useCameraNodes } from '@/hooks/device/useCameraNodes'
+import { useSensorNodes } from '@/hooks/device/useSensorNodes'
+import { usePendingWork } from '@/hooks/expert-activity/usePendingWork'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useFarmOverviews } from '@/hooks/farm/useFarmOverviews'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
@@ -26,25 +29,22 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { House } from '@/types'
-import { getHouseStageLabel } from '@/utils/label.utils'
-import { formatPercentValue } from '@/utils/number.utils'
-import { RETURN_TO_FARMS } from '@/utils/navigation.utils'
+import { countDevicesByHouse } from '@/utils/device.utils'
 import { t } from '@/utils/i18n.utils'
+import { countByHouseAndKind, countHousesNeedingAction, sortByPendingCount } from '@/utils/pendingWork.utils'
 
-const CARD_SKELETON_HEIGHT = 168
+const STATUS_DOT_SIZE = 8
+// Khung xương cao bằng một thẻ: hàng tên (26) + dòng phụ (16) + khoảng 8 + lề card 16 × 2
+const CARD_SKELETON_HEIGHT = 26 + 16 + Spacing.sm + Spacing.lg * 2
 const SKELETON_CARDS = 3
 
-// Đếm theo nhà: mỗi id nhà một số, không có thì 0
-function countByHouse(houseIds: (string | null | undefined)[]): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const houseId of houseIds) if (houseId) counts.set(houseId, (counts.get(houseId) ?? 0) + 1)
-  return counts
-}
+type ConnectionState = 'online' | 'offline' | 'none' | 'unknown'
 
-/** Tab Trang trại của chuyên gia — danh sách nhà yến để kiểm và chỉnh nhanh, không phải màn quản lý farm của chủ trại (không tạo farm,
- * nhà, không ghim, không thiết bị). Mỗi nhà một thẻ: trạng thái ngày (BR-29), giai đoạn, cảnh báo đang mở, tỷ lệ về tổ gần nhất
- * (ANALYTICS-FR-015), số việc chờ chuyên gia ở nhà đó (kết luận cảnh báo, duyệt thay đổi); hai nút "Chỉnh tham số" (Cài đặt nhà:
- * ngưỡng, hệ số, tham số phát hiện, mức giảm, lịch đếm, mức chỉ số, luật thời tiết) và "Xem nhà" (camera, vòng đếm, số đo, ngày) */
+/** Tab Trang trại của chuyên gia — danh sách nhà yến, không phải màn quản lý farm của chủ trại (không tạo farm, nhà, không ghim, không
+ * thiết bị). Mỗi nhà một thẻ gọn, mọi thẻ cao bằng nhau (user, 01/12/2026): tên nhà và on/off ở góc phải cùng hàng (on khi còn ít
+ * nhất một thiết bị trực tuyến), dòng "n cảnh báo · n việc chờ" · mũi tên › mở màn nhà. Nhà còn việc chờ chuyên gia đứng trước (usePendingWork);
+ * số việc, tham số nằm ở màn nhà (tab "Cảnh báo & việc chờ", nút ⚙). Hồ sơ cấu hình và luật khuyến nghị (cả farm) mở từ nút trên
+ * thanh tiêu đề */
 export function HouseCheckBoard() {
   const palette = usePalette()
   const language = useLanguage()
@@ -56,19 +56,41 @@ export function HouseCheckBoard() {
   const farmId = farm?._id ?? ''
   const housesQuery = useOrderedHouses(farmId)
   const overviewByHouse = useFarmOverviews()
-  const verdictsQuery = useFarmPendingVerdicts(farmId, true)
-  // Đếm trên đủ mọi trang thay đổi chờ duyệt của farm, không chỉ trang đầu
-  const pendingDecisions = useFarmsPendingDecisions(farmId ? [farmId] : [], Boolean(farmId))
+  const pendingWork = usePendingWork()
   const directory = useZoneDirectory()
-  const { locate } = useAlertLocations()
+  const sensorNodesQuery = useSensorNodes()
+  const cameraNodesQuery = useCameraNodes()
   const [isRefreshing, setRefreshing] = useState(false)
+  const [isExpertiseOpen, setExpertiseOpen] = useState(false)
 
-  const verdictsByHouse = countByHouse((verdictsQuery.data?.alerts ?? []).map(alert => locate(alert).houseId))
-  const reviewsByHouse = countByHouse(
-    pendingDecisions.reviews.map(
-      review => review.house_id ?? (review.zone_id ? directory.zoneById.get(review.zone_id)?.house_id : undefined),
-    ),
+  // Chạm một dòng trong sheet "Chuyên môn" là sang màn khác: rời màn thì đóng sheet để không che màn mới
+  useFocusEffect(useCallback(() => () => setExpertiseOpen(false), []))
+
+  // Thứ tự nhà: còn việc chờ chuyên gia trước, nhiều việc trước
+  const countsByHouse = countByHouseAndKind(pendingWork.items, { farmId })
+  const totalByHouse = new Map(
+    [...countsByHouse].map(([houseId, byKind]) => [houseId, [...byKind.values()].reduce((sum, count) => sum + count, 0)]),
   )
+  const isDevicesLoaded = Boolean(sensorNodesQuery.data && cameraNodesQuery.data)
+  const devicesByHouse = countDevicesByHouse(
+    sensorNodesQuery.data?.data ?? [],
+    cameraNodesQuery.data?.data ?? [],
+    zoneId => directory.zoneById.get(zoneId)?.house_id,
+  )
+
+  // Số trên chip farm: số nhà cần xử lý của farm đó (còn cảnh báo đang mở hoặc việc chờ chuyên gia), không phải tổng việc —
+  // user 01/12/2026; chip farm ở Trang chủ vẫn ghi tổng việc chờ vì Trang chủ là danh sách việc
+  const pendingCountsByHouse = pendingWork.summarize().countsByHouse
+  const houseIdsByFarm = new Map<string, string[]>()
+  for (const house of directory.houseById.values()) {
+    houseIdsByFarm.set(house.farm_id, [...(houseIdsByFarm.get(house.farm_id) ?? []), house._id])
+  }
+  const getHousesNeedingAction = (chipFarmId: string) =>
+    countHousesNeedingAction(
+      houseIdsByFarm.get(chipFarmId) ?? [],
+      houseId => overviewByHouse.get(houseId)?.open_alerts ?? 0,
+      pendingCountsByHouse,
+    )
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -79,54 +101,84 @@ export function HouseCheckBoard() {
     }
   }
 
-  const openSettings = (house: House) =>
-    router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId: house._id, returnTo: RETURN_TO_FARMS } })
   const openHouse = (house: House) => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: house._id } })
 
+  // On / off của nhà: on khi còn ít nhất một thiết bị trực tuyến; chưa tải danh sách thiết bị thì chưa biết
+  const getConnectionState = (houseId: string): ConnectionState => {
+    if (!isDevicesLoaded) return 'unknown'
+    const devices = devicesByHouse.get(houseId)
+    if (!devices || devices.total === 0) return 'none'
+    return devices.online > 0 ? 'online' : 'offline'
+  }
+
   const renderHouse = (house: House) => {
-    const overview = overviewByHouse.get(house._id)
-    const pendingVerdicts = verdictsByHouse.get(house._id) ?? 0
-    const pendingReviews = reviewsByHouse.get(house._id) ?? 0
-    const facts = [
-      house.stage ? getHouseStageLabel(house.stage) : null,
-      overview ? t('{count} cảnh báo đang mở', { count: overview.open_alerts }) : null,
-      overview?.latest_return_rate
-        ? t('Tỷ lệ về tổ {value}', { value: formatPercentValue(overview.latest_return_rate.value) })
-        : t('Tỷ lệ về tổ _'),
-    ].filter(Boolean)
-    const tasks = [
-      pendingVerdicts > 0 ? t('{count} chờ kết luận', { count: pendingVerdicts }) : null,
-      pendingReviews > 0 ? t('{count} thay đổi chờ duyệt', { count: pendingReviews }) : null,
-    ].filter(Boolean)
+    const openAlerts = overviewByHouse.get(house._id)?.open_alerts ?? 0
+    const connection = getConnectionState(house._id)
+    const connectionText = {
+      online: t('Trực tuyến'),
+      offline: t('Mất kết nối'),
+      none: t('Chưa có thiết bị'),
+      unknown: '_',
+    }[connection]
+    const taskCount = totalByHouse.get(house._id) ?? 0
+    // Cảnh báo & việc chờ của nhà, cùng nội dung tab thứ hai của màn nhà: "1 cảnh báo · 7 việc chờ"
+    const alertTaskText = `${t('{count} cảnh báo', { count: openAlerts })} · ${t('{count} việc chờ', { count: taskCount })}`
+    const hasAlertOrTask = openAlerts > 0 || taskCount > 0
 
     return (
-      <Card key={house._id} onPress={() => openHouse(house)} accessibilityHint={t('Mở màn nhà yến')}>
-        <View style={styles.titleRow}>
-          <Text variant="heading" numberOfLines={1} style={styles.flex}>
-            {house.name}
-          </Text>
-          {overview?.status ? (
-            <HealthStatusBadge status={overview.status} />
-          ) : (
-            <Text variant="small" color={palette.textSecondary}>
-              {t('Chưa có trạng thái ngày')}
+      <Card
+        key={house._id}
+        onPress={() => openHouse(house)}
+        accessibilityLabel={`${house.name}, ${alertTaskText}, ${connectionText}`}
+        accessibilityHint={t('Mở màn nhà yến')}
+        style={[styles.houseCard, { borderColor: palette.border }]}
+      >
+        <View style={styles.texts}>
+          {/* Hàng 1: tên nhà bên trái, on/off ở góc phải cùng hàng (user, 01/12/2026) */}
+          <View style={styles.nameRow}>
+            <Text variant="heading" numberOfLines={1} style={styles.name}>
+              {house.name}
             </Text>
-          )}
-        </View>
-        <Text variant="small" color={palette.textSecondary}>
-          {facts.join(' · ')}
-        </Text>
-        {tasks.length > 0 && (
-          <View style={[styles.tasks, { backgroundColor: palette.inverse }]}>
-            <Text variant="small" weight="semiBold" color={palette.primary}>
-              {t('Chờ bạn: {tasks}', { tasks: tasks.join(' · ') })}
+            {/* On / off: viên thuốc nhỏ nền Paper ở góc phải — chấm xanh khi trực tuyến, xám khi mất kết nối, không chấm khi chưa có
+                thiết bị */}
+            <View style={[styles.statusPill, { backgroundColor: palette.surfaceStrong }]}>
+              {(connection === 'online' || connection === 'offline') && (
+                <View
+                  style={[
+                    styles.dot,
+                    { backgroundColor: connection === 'online' ? palette.deviceOnline : palette.deviceOffline },
+                  ]}
+                />
+              )}
+              <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
+                {connectionText}
+              </Text>
+            </View>
+          </View>
+          {/* Hàng 2: cảnh báo & việc chờ, cam khi còn cảnh báo hoặc việc, xám khi không */}
+          <View style={styles.metaItem}>
+            <WarningCircleIcon size={14} color={hasAlertOrTask ? palette.alert : palette.textSecondary} weight="bold" />
+            <Text
+              variant="small"
+              weight="semiBold"
+              color={hasAlertOrTask ? palette.alert : palette.textSecondary}
+              numberOfLines={1}
+              style={styles.flexText}
+            >
+              {alertTaskText}
             </Text>
           </View>
-        )}
-        <View style={styles.actions}>
-          <Button label={t('Xem nhà')} variant="outline" size="sm" onPress={() => openHouse(house)} style={styles.flex} />
-          <Button label={t('Chỉnh tham số')} size="sm" onPress={() => openSettings(house)} style={styles.flex} />
         </View>
+        {/* Lối vào chi tiết kiểu chữ nhạt bên phải như ảnh mẫu (user, 01/12/2026): chỉ mũi tên › cỡ 24, không chữ, không nền */}
+        <PressableScale
+          style={styles.openLink}
+          onPress={() => openHouse(house)}
+          hitSlop={Spacing.md}
+          accessibilityRole="button"
+          accessibilityLabel={t('Xem chi tiết {name}', { name: house.name })}
+        >
+          <CaretRightIcon size={24} color={palette.textSecondary} weight="bold" />
+        </PressableScale>
       </Card>
     )
   }
@@ -142,12 +194,32 @@ export function HouseCheckBoard() {
     }
     if (!farm) return <EmptyState message={t('Bạn chưa được mời vào farm nào')} />
     if (housesQuery.houses.length === 0) return <EmptyState message={t('Chưa có nhà yến')} />
-    return housesQuery.houses.map(renderHouse)
+    // Nhà còn việc lên đầu, nhiều việc trước; cùng số giữ thứ tự ghim / tên như cũ
+    return (
+      <View style={styles.houseList}>
+        {sortByPendingCount(housesQuery.houses, house => house._id, totalByHouse).map(renderHouse)}
+      </View>
+    )
   }
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader title={t('Nhà yến')} right={<BellButton />} />
+      <AppHeader
+        title={t('Nhà yến')}
+        right={
+          <View style={styles.headerActions}>
+            {farm && (
+              <IconButton
+                icon={GraduationCapIcon}
+                label={t('Chuyên môn của trang trại')}
+                onPress={() => setExpertiseOpen(true)}
+                badgeCount={pendingWork.summarize({ farmId: farm._id, isFarmLevel: true }).total}
+              />
+            )}
+            <BellButton />
+          </View>
+        }
+      />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: TAB_BAR_OVERLAP + Spacing.lg }]}
@@ -163,7 +235,11 @@ export function HouseCheckBoard() {
         {farmQuery.hasMultipleFarms && farm && (
           <ChoiceChips
             isFullBleed
-            options={farmQuery.farms.map(item => ({ id: item._id, label: item.name }))}
+            options={farmQuery.farms.map(item => ({
+              id: item._id,
+              label: item.name,
+              count: getHousesNeedingAction(item._id),
+            }))}
             selectedId={farm._id}
             onSelect={nextFarmId => {
               if (userId) setCurrentFarm(userId, nextFarmId)
@@ -179,6 +255,13 @@ export function HouseCheckBoard() {
         )}
         {renderBody()}
       </ScrollView>
+      {/* Hồ sơ cấu hình, luật khuyến nghị thuộc cả farm: mở từ nút trên thanh tiêu đề (user, 01/12/2026), tiêu đề lớn */}
+      {farm && (
+        <BottomSheet visible={isExpertiseOpen} onClose={() => setExpertiseOpen(false)}>
+          <Text variant="title">{t('Chuyên môn của trang trại')}</Text>
+          <FarmExpertiseCard farmId={farm._id} hidesTitle />
+        </BottomSheet>
+      )}
     </View>
   )
 }
@@ -186,8 +269,26 @@ export function HouseCheckBoard() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  flex: { flex: 1, minWidth: 0 },
-  tasks: { alignSelf: 'flex-start', borderRadius: Radius.md, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },
-  actions: { flexDirection: 'row', gap: Spacing.sm },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  // Thẻ trắng một hàng, viền mảnh để tách khỏi nền Paper (user, 01/12/2026)
+  houseCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderWidth: BorderWidth.regular },
+  houseList: { gap: Spacing.md },
+  texts: { flex: 1, minWidth: 0, gap: Spacing.sm },
+  // Tên co lại, cắt "…" khi dài; on/off giữ nguyên bề ngang ở góc phải
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  // flex 1: tên chiếm phần còn lại nên on/off luôn nằm sát góc phải
+  name: { flex: 1, minWidth: 0 },
+  statusPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    borderRadius: Radius.full,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+  },
+  // Mỗi dòng phụ một hàng: icon / chấm + chữ, chữ dài thì cắt "…"
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  flexText: { flexShrink: 1 },
+  dot: { width: STATUS_DOT_SIZE, height: STATUS_DOT_SIZE, borderRadius: Radius.full },
+  openLink: { alignItems: 'center', justifyContent: 'center' },
 })

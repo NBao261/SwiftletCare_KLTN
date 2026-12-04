@@ -3250,7 +3250,7 @@ paths:
         Lưu bản gốc lên MinIO + tạo bản ghi `synced_to_sd=false`. Web KHÔNG ghi được
         file xuống thẻ SD (DFPlayer không có lệnh ghi) — Farm Owner tự chép file với
         tên `000N.mp3` (N = `track_number`) rồi đánh dấu qua `sync-status`.
-        Chỉ nhận `.mp3` (`audio/mpeg`), tối đa 10MB (SRS §12.4). Ghi audit `AUDIO_TRACK_UPLOADED`.
+        Chỉ nhận `.mp3` (`audio/mpeg`), tối đa 50MB. Ghi audit `AUDIO_TRACK_UPLOADED`.
       parameters: [{ $ref: "#/components/parameters/NodeId" }]
       requestBody:
         required: true
@@ -3282,7 +3282,7 @@ paths:
                   },
               },
           }
-        "400": { description: "Không phải .mp3, thiếu file, hoặc vượt 10MB" }
+        "400": { description: "Không phải .mp3, thiếu file, hoặc vượt 50MB" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: "Trùng `track_number` trên thiết bị, hoặc thiết bị đã gỡ (không còn ở hiện trường để chép file)" }
         "422": { $ref: "#/components/responses/ValidationError" }

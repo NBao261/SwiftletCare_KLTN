@@ -1,4 +1,12 @@
-import type { ChecklistItem, MaintenancePlan, SensorNode, Zone } from '@/types'
+import type {
+  ChecklistItem,
+  MaintenanceBasis,
+  MaintenanceEquipment,
+  MaintenancePlan,
+  MaintenancePlanState,
+  SensorNode,
+  Zone,
+} from '@/types'
 import { getVietnamDate } from '@/utils/date.utils'
 import { formatMaintenanceInterval } from '@/utils/label.utils'
 import { formatDecimal } from '@/utils/number.utils'
@@ -60,7 +68,7 @@ export function formatMaintenanceDate(isoDate: string): string {
   return `${day}/${month}/${year}`
 }
 
-// Một dòng tiến độ của kế hoạch: theo giờ chạy / số lần đóng cắt thì mức đã dùng trên chu kỳ (DS-13: bộ đếm và mốc đến hạn), theo
+// Một dòng tiến độ của kế hoạch: theo giờ chạy / số lần bật tắt thì mức đã dùng trên chu kỳ (DS-13: bộ đếm và mốc đến hạn), theo
 // lịch thì hạn kế tiếp; chưa có số thì chỉ ghi chu kỳ
 export function describePlanProgress(
   plan: Pick<MaintenancePlan, 'basis' | 'interval' | 'next_due_at'>,
@@ -70,10 +78,63 @@ export function describePlanProgress(
     return t('Đã chạy {used}/{interval} giờ', { used: formatDecimal(usage.used, 1), interval: formatDecimal(plan.interval) })
   }
   if (plan.basis === 'SWITCHES' && usage) {
-    return t('Đã đóng cắt {used}/{interval} lần', { used: formatDecimal(usage.used), interval: formatDecimal(plan.interval) })
+    return t('Đã bật tắt {used}/{interval} lần', { used: formatDecimal(usage.used), interval: formatDecimal(plan.interval) })
   }
   if (plan.basis === 'CALENDAR' && plan.next_due_at) {
     return t('Hạn kế tiếp {date}', { date: formatMaintenanceDate(plan.next_due_at) })
   }
   return t('Chu kỳ {interval}', { interval: formatMaintenanceInterval(plan.basis, plan.interval) })
+}
+
+// Giới hạn của POST /maintenance/plans (api-spec MaintenancePlanInput), cùng web
+export const CHECKLIST_MAX_ITEMS = 30
+export const CHECKLIST_ITEM_MAX_LENGTH = 200
+export const PLAN_SOURCE_MAX_LENGTH = 300
+export const PLAN_NOTE_MAX_LENGTH = 1000
+
+// Thứ tự việc bảo trì trong form, như web
+export const MAINTENANCE_EQUIPMENTS: readonly MaintenanceEquipment[] = ['PUMP', 'FAN', 'SENSOR', 'NOZZLE', 'CALIBRATION']
+
+// Bơm, quạt tính theo giờ chạy hoặc số lần bật tắt; vệ sinh, hiệu chuẩn theo lịch (cùng luật backend, 422 nếu sai)
+export function getMaintenanceBases(equipment: MaintenanceEquipment): MaintenanceBasis[] {
+  return equipment === 'PUMP' || equipment === 'FAN' ? ['RUN_HOURS', 'SWITCHES'] : ['CALENDAR']
+}
+
+// Mục checklist bỏ trống thì không gửi
+export function getFilledChecklist(checklist: readonly string[]): string[] {
+  return checklist.map(item => item.trim()).filter(Boolean)
+}
+
+export interface MaintenancePlanDraft {
+  interval: string
+  checklist: readonly string[]
+  source: string
+}
+
+// Lỗi từng ô của form kế hoạch (câu tiếng Việt, màn dịch bằng t); rỗng là hợp lệ — cùng luật với web
+export type MaintenancePlanErrors = Partial<Record<'interval' | 'checklist' | 'source', string>>
+
+export function validateMaintenancePlan(draft: MaintenancePlanDraft): MaintenancePlanErrors {
+  const errors: MaintenancePlanErrors = {}
+  const interval = Number(draft.interval.replace(',', '.'))
+  if (!draft.interval.trim() || !Number.isFinite(interval) || interval <= 0) errors.interval = 'Nhập chu kỳ lớn hơn 0'
+  const items = getFilledChecklist(draft.checklist)
+  if (items.length === 0) errors.checklist = 'Nhập ít nhất một mục kiểm'
+  else if (items.length > CHECKLIST_MAX_ITEMS) errors.checklist = 'Tối đa {max} mục kiểm'
+  if (!draft.source.trim()) errors.source = 'Nhập nguồn của chu kỳ'
+  return errors
+}
+
+// Số chu kỳ người dùng gõ (nhận cả dấu phẩy thập phân)
+export function parsePlanInterval(text: string): number {
+  return Number(text.replace(',', '.'))
+}
+
+// Tab của màn Bảo trì định kỳ, như web: cần bảo trì (đến hạn, quá hạn), đã lên lịch, mọi kế hoạch đang dùng, đã xoá
+export type MaintenanceTab = 'due' | 'SCHEDULED' | 'active' | 'RETIRED'
+export const MAINTENANCE_TABS: readonly MaintenanceTab[] = ['due', 'SCHEDULED', 'active', 'RETIRED']
+
+// Trạng thái lọc của GET /maintenance/plans theo tab; 'active' = mọi kế hoạch chưa xoá (không gửi state)
+export function getMaintenanceTabState(tab: Exclude<MaintenanceTab, 'due'>): MaintenancePlanState | undefined {
+  return tab === 'active' ? undefined : tab
 }

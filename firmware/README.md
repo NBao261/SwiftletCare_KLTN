@@ -35,6 +35,10 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.7 (âm lượng loa ru đổi ngay khi đang phát, ENV-FR-013c) — chưa thử trên board.** Đã làm 02/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 125/125 (gồm `test_speaker_volume`). Trước đây mức âm lượng chỉnh trên web chỉ gửi cho DFPlayer lúc bắt đầu phát, nên kéo âm lượng lúc đang phát không đổi gì. Nay `AudioManager::updateSchedule` (pidTask, chu kỳ điều khiển) so mức trong cấu hình với mức đã gửi (`audio/SpeakerVolume`) và gửi ngay khi đang phát; mức nhận từ `config` được kẹp 0–30 lúc nhận. Hàm `AudioManager::setVolume` không ai gọi nên bỏ. Còn phải thử trên board:
+> - bấm Nghe thử trên web rồi kéo âm lượng: tiếng đổi trong vòng một chu kỳ điều khiển, Serial ghi `[Audio] Đổi âm lượng khi đang phát → N`;
+> - đổi âm lượng lúc loa không phát: không có lệnh gửi, lần phát sau dùng mức mới.
+
 > **2.4.6 (cảnh báo lỗi cảm biến nêu tên cảm biến, THREAT-FR-013) — chưa thử trên board.** Đã làm 01/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 121/121 (gồm `test_failed_sensors`). `SENSOR_FAULT` ghi "Cảm biến không phản hồi: CO2, NH3. Kiểm tra dây và nguồn của cảm biến đó" và gửi `sensors: ["co2","nh3"]`; `RS485_BUS_FAILURE` ghi các cảm biến mất kết nối. Ô `QueuedAlert` thêm `sensors` nên cảnh báo còn nằm chờ gửi lúc nâng cấp bị bỏ (khối NVS đổi kích thước). Còn phải thử trên board:
 > - rút dây một cảm biến (VD NH3): cảnh báo "Lỗi cảm biến" ghi đúng "NH3", web hiện "Cảm biến không phản hồi: NH3";
 > - rút dây chung RS485: cảnh báo "Lỗi đường truyền cảm biến" liệt kê các cảm biến mất kết nối.

@@ -27,10 +27,7 @@ export type ConfigApplyStep = 'waiting-connection' | 'waiting-config' | 'applied
 // Đọc bước áp cấu hình từ trạng thái kết nối và config_sync: chưa kết nối hoặc đang mất kết nối thì chờ kết nối (controller chỉ
 // nhận cấu hình khi trực tuyến); MISMATCH là đã quá 3 heartbeat vẫn báo bản cũ (BR-24); UNKNOWN là firmware trước 2.1.0 không
 // báo phiên bản, nên không chờ được nữa
-export function getConfigApplyStep(
-  status: DeviceStatus | null,
-  configSync: ConfigSyncState | undefined,
-): ConfigApplyStep {
+export function getConfigApplyStep(status: DeviceStatus | null, configSync: ConfigSyncState | undefined): ConfigApplyStep {
   if (configSync === 'APPLIED') return 'applied'
   if (status === null || status === 'PENDING') return 'waiting-connection'
   if (configSync === 'UNKNOWN') return 'unknown'
@@ -77,4 +74,27 @@ export function withSimulatedLabel(text: string, simulated: boolean | undefined)
 export function formatFreeHeap(freeHeap: number | undefined): string {
   if (freeHeap === undefined) return '_'
   return `${formatDecimal(freeHeap / BYTES_PER_KB)} KB`
+}
+
+// Số thiết bị trực tuyến / tổng của một nhà (thẻ nhà ở tab Trang trại của chuyên gia)
+export interface HouseDeviceCount {
+  online: number
+  total: number
+}
+
+// Đếm controller (theo nhà của Zone) và camera (gắn thẳng nhà) của từng nhà; thiết bị chưa kích hoạt (PENDING) vẫn tính vào tổng
+export function countDevicesByHouse(
+  controllers: readonly { zone_id: string; status: DeviceStatus }[],
+  cameras: readonly { house_id: string; status: DeviceStatus }[],
+  getHouseIdOfZone: (zoneId: string) => string | undefined,
+): Map<string, HouseDeviceCount> {
+  const counts = new Map<string, HouseDeviceCount>()
+  const add = (houseId: string | undefined, status: DeviceStatus) => {
+    if (!houseId) return
+    const current = counts.get(houseId) ?? { online: 0, total: 0 }
+    counts.set(houseId, { online: current.online + (status === 'ONLINE' ? 1 : 0), total: current.total + 1 })
+  }
+  for (const controller of controllers) add(getHouseIdOfZone(controller.zone_id), controller.status)
+  for (const camera of cameras) add(camera.house_id, camera.status)
+  return counts
 }

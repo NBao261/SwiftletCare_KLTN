@@ -22,7 +22,7 @@ export function errorHandler(err: MongoError | AppError | MulterError, req: Requ
 
   if (err instanceof MulterError) {
     const message = err.code === 'LIMIT_FILE_SIZE'
-      ? 'File vượt quá dung lượng cho phép (nhạc 10MB, ảnh 5MB)'
+      ? 'File vượt quá dung lượng cho phép (nhạc 50MB, ảnh 5MB)'
       : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE'
         ? 'Quá số file cho phép hoặc sai tên trường file'
         : `File upload không hợp lệ: ${err.message}`

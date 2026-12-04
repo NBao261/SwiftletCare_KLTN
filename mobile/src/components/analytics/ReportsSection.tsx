@@ -35,8 +35,7 @@ export function ReportsSection({ scope }: ReportsSectionProps) {
         trailingIcon={isListOpen ? CaretUpIcon : CaretDownIcon}
         onPress={() => setListOpen(current => !current)}
       />
-      {/* key theo báo cáo được mở để loại kỳ và báo cáo mở đặt lại khi mở báo cáo khác */}
-      {isListOpen && <ReportTab key={scope.reportId ?? 'reports'} scope={scope} />}
+      {isListOpen && <ReportTab farm={scope.farm} house={house} />}
     </View>
   )
 }

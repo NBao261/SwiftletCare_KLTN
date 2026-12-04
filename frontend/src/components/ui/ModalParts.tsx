@@ -8,7 +8,8 @@ import { tr, trChildren } from '@/i18n'
 export function ModalHeader({ title, description }: { title: ReactNode; description?: ReactNode }) {
   return (
     <div className="border-b border-gray-200 pb-5 pr-12">
-      <h2 className="truncate text-h2 text-charcoal">{tr(title)}</h2>
+      {/* Tiêu đề xuống dòng thay vì cắt: trên điện thoại tên thiết bị, tên luật thường dài hơn một dòng */}
+      <h2 className="break-words text-h2 text-charcoal">{tr(title)}</h2>
       {description && <p className="mt-1 text-sm text-warmGray">{tr(description)}</p>}
     </div>
   )
