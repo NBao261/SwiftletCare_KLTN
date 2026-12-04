@@ -38,7 +38,7 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
   const [chosenTab, setChosenTab] = useState<StatusTab>();
   const apiErrorMessage = useApiErrorMessage();
   const isTechnician = usePermission('FARM_TECHNICIAN');
-  // Phạm vi: 1 nhà đang lọc hoặc mọi nhà của farm; chọn 1 Zone thì chỉ còn thiết bị của Zone đó
+  // Phạm vi: 1 nhà đang lọc hoặc mọi nhà của farm; chọn 1 Zone thì còn bộ điều khiển của Zone đó và camera của nhà
   const scopedHouses = useMemo(() => (houseId ? houses.filter(house => house._id === houseId) : houses), [houses, houseId]);
   const { inventory, isLoading, isError, refetch } = useDeviceInventory(scopedHouses, zones, zone?._id);
 
