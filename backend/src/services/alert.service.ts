@@ -383,6 +383,13 @@ export interface ListAlertsQuery {
   limit?: number
 }
 
+// Người kết luận và người xác nhận kèm tên ({ _id, full_name }): Farm Technician và Domain Expert chỉ thấy mục thành viên của
+// chính mình ở GET /farms/{id}, nên client không tra được tên theo id
+export const ALERT_PEOPLE_POPULATE = [
+  { path: 'expert_verdict.by', select: 'full_name' },
+  { path: 'acknowledged_by', select: 'full_name' },
+]
+
 // Danh sách không ký URL ảnh nên bỏ khoá MinIO thô; ảnh xem ở chi tiết
 function listRowView<T extends { onsite_checks?: OnsiteCheck[]; site_cause?: { photos?: string[] } }>(row: T) {
   const { onsite_checks: checks, site_cause: siteCause, ...rest } = row
@@ -441,8 +448,8 @@ export async function listAlerts(user: CurrentUser, query: ListAlertsQuery) {
   const { page, skip, limit } = paginate(query.page, query.limit)
 
   const [records, total, unreadCount] = await Promise.all([
-    // Hiện ai bác bỏ
-    Alert.find(filter).sort({ created_at: -1 }).skip(skip).limit(limit).populate('expert_verdict.by', 'full_name').lean()
+    // Hiện ai bác bỏ, ai xác nhận
+    Alert.find(filter).sort({ created_at: -1 }).skip(skip).limit(limit).populate(ALERT_PEOPLE_POPULATE).lean()
       .then(rows => rows.map(listRowView)),
     Alert.countDocuments(filter),
     Alert.countDocuments({ ...filter, status: 'ACTIVE' }),
@@ -483,7 +490,7 @@ async function findAlertWithAccess(alertId: string, user: CurrentUser) {
 
 export async function getAlert(alertId: string, user: CurrentUser): Promise<IAlert> {
   const { alert } = await findAlertWithAccess(alertId, user)
-  return alert.populate('expert_verdict.by', 'full_name')
+  return alert.populate(ALERT_PEOPLE_POPULATE)
 }
 
 // Khoá MinIO không ra API: trả URL tạm
@@ -504,7 +511,7 @@ export async function presentOnsiteChecks(alert: IAlert) {
 }
 
 async function presentAlert(alert: IAlert) {
-  await alert.populate('expert_verdict.by', 'full_name')
+  await alert.populate(ALERT_PEOPLE_POPULATE)
   const onsiteChecks = await presentOnsiteChecks(alert)
   const { site_cause: siteCause, ...rest } = alert.toObject()
   return {

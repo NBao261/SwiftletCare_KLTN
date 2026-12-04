@@ -280,7 +280,9 @@ describe('cảnh báo bị bác bỏ — DISMISSED (SM-01, EXPERT-FR-003, ALERT-
     const { owner, mkAlert, t } = await seed()
     const active = await mkAlert('NOISE_ANOMALY')
     const ack = await call('put', `/alerts/${active._id}/acknowledge`, t.owner, { note: 'Đã kiểm tra' }).expect(200)
-    expect(ack.body.data).toMatchObject({ status: 'ACKNOWLEDGED', acknowledged_by: String(owner._id), acknowledgement_note: 'Đã kiểm tra' })
+    expect(ack.body.data).toMatchObject({
+      status: 'ACKNOWLEDGED', acknowledged_by: { _id: String(owner._id), full_name: 'O' }, acknowledgement_note: 'Đã kiểm tra',
+    })
     expect(ack.body.data.acknowledged_at).toEqual(expect.any(String))
 
     const dismissed = await mkAlert('NOISE_ANOMALY')

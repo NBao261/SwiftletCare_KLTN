@@ -42,15 +42,13 @@ describe('getAutoCloseText và describeAlertDetail', () => {
   })
 })
 describe('buildAlertTimeline', () => {
-  const noMember = () => null
-
   it('xếp theo thời gian: tạo → nhắc lại → chuyên gia kết luận → chủ trại xác nhận', () => {
     const alert = buildAlert('a', {
       type: 'NOISE_ANOMALY',
       created_at: '2026-11-11T01:00:00.000Z',
       renotified_at: '2026-11-11T01:15:00.000Z',
       acknowledged_at: '2026-11-11T02:00:00.000Z',
-      acknowledged_by: 'owner-1',
+      acknowledged_by: { _id: 'owner-1', full_name: 'Chủ trại B' },
       acknowledgement_note: 'Đã kiểm tra',
       expert_verdict: {
         result: 'CONFIRMED',
@@ -61,7 +59,7 @@ describe('buildAlertTimeline', () => {
       },
       status: 'ACKNOWLEDGED',
     })
-    const timeline = buildAlertTimeline(alert, userId => (userId === 'owner-1' ? 'Chủ trại B' : null))
+    const timeline = buildAlertTimeline(alert)
     expect(timeline.map(entry => entry.key)).toEqual(['created', 'renotified', 'verdict', 'acknowledged'])
     expect(timeline[2]).toMatchObject({ actor: 'Chuyên gia A', action: 'Kết luận: cảnh báo đúng', note: 'Kiểm tra lại van phun sương' })
     expect(timeline[3]).toMatchObject({ actor: 'Chủ trại B', note: 'Đã kiểm tra' })
@@ -73,7 +71,7 @@ describe('buildAlertTimeline', () => {
       status: 'DISMISSED',
       expert_verdict: { result: 'REJECTED', note: 'Báo nhầm', by: null, role: 'FARM_OWNER', at: '2026-11-11T03:00:00.000Z' },
     })
-    const timeline = buildAlertTimeline(alert, noMember)
+    const timeline = buildAlertTimeline(alert)
     expect(timeline.map(entry => entry.key)).toEqual(['created', 'verdict', 'dismissed'])
     expect(timeline[1].actor).toBe('Chủ trại')
   })
@@ -84,7 +82,7 @@ describe('buildAlertTimeline', () => {
       resolved_at: '2026-11-11T04:00:00.000Z',
       acknowledgement_note: 'Số đo đã trở lại trong ngưỡng',
     })
-    const timeline = buildAlertTimeline(alert, noMember)
+    const timeline = buildAlertTimeline(alert)
     expect(timeline.map(entry => entry.key)).toEqual(['created', 'resolved'])
     expect(timeline[1]).toMatchObject({ actor: 'Hệ thống', note: 'Số đo đã trở lại trong ngưỡng' })
   })
