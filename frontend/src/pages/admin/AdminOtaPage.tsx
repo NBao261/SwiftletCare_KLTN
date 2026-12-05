@@ -11,14 +11,18 @@ import { ROLLOUT_STATUS, isOpenRollout, rolloutCounts } from '@/components/featu
 import { useFirmwareImages } from '@/hooks/admin/useFirmwareImages'
 import { useFirmwareRollouts } from '@/hooks/admin/useFirmwareRollouts'
 import { useSensorNodes, useSystemNodeStatus } from '@/hooks/shared/useDevices'
+import { OTA_PROGRESS_POLL_MS, hasPendingOta } from '@/constants/ota'
 import { formatDateTime } from '@/lib/i18n'
 import { t } from '@/i18n'
-import type { FirmwareRollout } from '@/types'
+import type { FirmwareRollout, OtaProgress } from '@/types'
 
 export default function AdminOtaPage() {
   const { data: rollouts, isLoading, isError, refetch } = useFirmwareRollouts()
   const { data: images, isError: imagesFailed, refetch: refetchImages } = useFirmwareImages()
-  const { data: nodes, isError: nodesFailed, refetch: refetchNodes } = useSensorNodes(undefined, { refetchInterval: 30_000 })
+  const { data: nodes, isError: nodesFailed, refetch: refetchNodes } = useSensorNodes(undefined, {
+    // Còn máy đang cập nhật thì hỏi lại nhanh hơn để tiến độ chạy
+    refetchInterval: query => (hasPendingOta(query.state.data) ? OTA_PROGRESS_POLL_MS : 30_000),
+  })
   // Administrator không đọc cấu trúc trang trại: vị trí lấy từ danh sách thiết bị toàn hệ thống
   const { data: systemStatus } = useSystemNodeStatus()
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -32,6 +36,11 @@ export default function AdminOtaPage() {
     [systemStatus],
   )
   const onlineIds = useMemo(() => new Set((nodes ?? []).filter(node => node.status === 'ONLINE').map(node => node._id)), [nodes])
+  const progressById = useMemo(() => {
+    const byId = new Map<string, OtaProgress>()
+    for (const node of nodes ?? []) if (node.ota_pending?.progress) byId.set(node._id, node.ota_pending.progress)
+    return byId
+  }, [nodes])
 
   // Mặc định mở đợt chưa xong mới nhất, không có thì đợt mới nhất
   const list = rollouts ?? []
@@ -121,7 +130,7 @@ export default function AdminOtaPage() {
 
       {selected && (
         <SectionCard>
-          <RolloutDetail rollout={selected} onlineIds={onlineIds} locationById={locationById} />
+          <RolloutDetail rollout={selected} onlineIds={onlineIds} locationById={locationById} progressById={progressById} />
         </SectionCard>
       )}
 

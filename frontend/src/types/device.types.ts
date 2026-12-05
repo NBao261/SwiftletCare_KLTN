@@ -5,6 +5,10 @@ export type DeviceStatus = 'PENDING' | 'ONLINE' | 'OFFLINE'
 
 export type ControlMode = 'AUTO' | 'MANUAL'
 
+// Bước của lần cập nhật đang chạy mà bộ điều khiển báo (firmware từ 2.4.11, backend OTA_STAGES)
+export type OtaStage = 'RECEIVED' | 'DOWNLOADING' | 'REBOOTING'
+export interface OtaProgress { stage: OtaStage; percent?: number; at: string }
+
 // relay IN1=misting, IN2=speaker (loa ru), IN3=ventilation; IN4=heating đã bỏ
 export interface RelayStates { misting: boolean; speaker: boolean; ventilation: boolean }
 export type RelayName = keyof RelayStates
@@ -33,8 +37,8 @@ export interface SensorNode {
   // thiết bị của bộ giả lập, chép từ kho lúc đăng ký
   simulated?: boolean
   // lệnh OTA đã gửi, chờ heartbeat báo đúng firmware_version mới
-  ota_pending?: { version: string; url: string; requested_at: string; requested_by?: string; rollout_id?: string }
-  // OTA không thành công: thiết bị vẫn chạy `running_version`; reason TIMEOUT hoặc lý do bộ điều khiển báo (constants/otaFailure.ts)
+  ota_pending?: { version: string; url: string; requested_at: string; requested_by?: string; rollout_id?: string; progress?: OtaProgress }
+  // OTA không thành công: thiết bị vẫn chạy `running_version`; reason TIMEOUT hoặc lý do bộ điều khiển báo (constants/ota.ts)
   ota_failed?: { version: string; failed_at: string; running_version?: string; reason?: string; rollout_id?: string }
   config_pushed_at?: string
   // giờ chạy + số lần đóng cắt thật của bơm/quạt (tính từ telemetry)
@@ -185,7 +189,7 @@ export interface RolloutTarget {
   state: RolloutTargetState; attempts: number
   sent_at?: string | null; finished_at?: string | null
   // TIMEOUT: quá hạn xác nhận, máy đã quay về bản cũ; NOT_IN_SERVICE: máy bị gỡ trước khi tới lượt;
-  // còn lại: lý do bộ điều khiển báo khi không tải được (constants/otaFailure.ts)
+  // còn lại: lý do bộ điều khiển báo khi không tải được (constants/ota.ts)
   reason?: string | null
 }
 export interface FirmwareRollout {

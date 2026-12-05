@@ -1,6 +1,10 @@
 ﻿import { Schema, model, Document, Types } from 'mongoose'
 import type { DeviceStatus, ControlMode, RelayStates, CountingRing, Role, ConfigSyncState } from '@/types'
 
+// Bước của lần OTA đang chạy mà firmware ≥ 2.4.11 báo (ota/progress)
+export const OTA_STAGES = ['RECEIVED', 'DOWNLOADING', 'REBOOTING'] as const
+export type OtaStage = typeof OTA_STAGES[number]
+
 export interface IRelayOverride {
   mode: ControlMode
   override_expiry?: Date
@@ -13,7 +17,10 @@ export interface ISensorNode extends Document {
   zone_id: Types.ObjectId
   firmware_version: string
   // sha256 (lệnh gửi tay) hoặc rollout_id (đợt cập nhật): đủ để gửi lại đúng bản đó khi không lên được
-  ota_pending?: { version: string; url: string; requested_at: Date; requested_by?: Types.ObjectId; sha256?: string; rollout_id?: Types.ObjectId }
+  ota_pending?: {
+    version: string; url: string; requested_at: Date; requested_by?: Types.ObjectId; sha256?: string; rollout_id?: Types.ObjectId
+    progress?: { stage: OtaStage; percent?: number; at: Date }
+  }
   ota_failed?: { version: string; failed_at: Date; running_version: string; reason?: string; url?: string; sha256?: string; rollout_id?: Types.ObjectId }
   last_heartbeat?: Date
   status: DeviceStatus
@@ -159,6 +166,15 @@ const sensorNodeSchema = new Schema<ISensorNode>(
         requested_by: { type: Schema.Types.ObjectId, ref: 'User' },
         sha256:       { type: String },
         rollout_id:   { type: Schema.Types.ObjectId, ref: 'FirmwareRollout' },
+        // Firmware ≥ 2.4.11 báo bước đang làm qua topic ota/progress
+        progress: {
+          type: new Schema({
+            stage:   { type: String, enum: OTA_STAGES, required: true },
+            percent: { type: Number, min: 0, max: 100 },
+            at:      { type: Date, required: true },
+          }, { _id: false }),
+          default: undefined,
+        },
       }, { _id: false }),
       default: undefined,
     },

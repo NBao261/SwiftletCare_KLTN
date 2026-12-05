@@ -92,6 +92,16 @@ describe('cập nhật firmware Quản trị viên gửi', () => {
     });
   });
 
+  it('đang cập nhật: nói bước bộ điều khiển báo, có % khi đang tải; firmware cũ không báo thì câu chung', () => {
+    const at = '2026-12-05T11:00:00.000Z';
+    const work = (otaProgress?: DeviceItem['otaProgress']) => deviceWork(device({ otaPendingVersion: '2.4.11', otaProgress }), NOW);
+    expect(work()).toMatchObject({ key: 'work.otaPending', percent: undefined });
+    expect(work({ stage: 'RECEIVED', at })).toMatchObject({ key: 'work.otaReceived', percent: undefined });
+    expect(work({ stage: 'DOWNLOADING', percent: 40, at })).toMatchObject({ key: 'work.otaDownloading', percent: 40, tone: 'info' });
+    expect(work({ stage: 'DOWNLOADING', at })?.percent).toBe(0);
+    expect(work({ stage: 'REBOOTING', at })).toMatchObject({ key: 'work.otaRebooting', percent: undefined });
+  });
+
   it('nói lý do bộ điều khiển báo; mã HTTP gộp một câu, lý do lạ coi như quá hạn', () => {
     const cause = (reason: string) => deviceWork(device({ otaFailedVersion: '2.4.5', otaFailedReason: reason }), NOW)?.cause;
     expect(cause('NO_SPACE')).toBe('otaReason.NO_SPACE');

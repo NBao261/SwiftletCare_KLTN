@@ -11,7 +11,7 @@ export const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/
 export const CHIP_MAC_PATTERN = /^[0-9A-F]{12}$/
 
 export const DEVICE_UPLINKS = [
-  'telemetry', 'telemetry/buffered', 'heartbeat', 'relay/status', 'alert', 'vision/bird-count', 'vision/alert',
+  'telemetry', 'telemetry/buffered', 'heartbeat', 'relay/status', 'alert', 'vision/bird-count', 'vision/alert', 'ota/progress',
 ] as const
 export type DeviceUplink = typeof DEVICE_UPLINKS[number]
 

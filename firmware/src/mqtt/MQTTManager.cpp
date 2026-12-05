@@ -48,6 +48,9 @@ static char failedWifiSsid[33] = "";
 static char otaErrorVersion[32] = "";
 static char otaErrorReason[16] = "";
 static uint64_t otaErrorIssuedAt = 0;
+// Lệnh OTA đang chạy, để tin tiến độ nói về đúng lệnh đó
+static char otaRunningVersion[32] = "";
+static uint64_t otaRunningIssuedAt = 0;
 
 // ≈30 lần thử ở nhịp 1 giây (reconnect_timeout_ms) ≈ 30 giây — đủ lâu để không trigger nhầm lúc
 // broker mới khởi động chưa kịp lên, nhưng không quá lâu để người dùng phải chờ.
@@ -271,6 +274,21 @@ static void restartAfter(const RemoteCommand &cmd) {
   ESP.restart();
 }
 
+static int publish(const char *suffix, const String &payload, int qos);
+
+// FARM-FR-013: bước của lệnh OTA đang chạy (RECEIVED, DOWNLOADING kèm %, REBOOTING); QoS 0, mất một tin thì tin sau bù
+static void publishOtaProgress(const char *stage, int percent) {
+  JsonDocument doc;
+  doc["deviceId"] = Config::deviceId;
+  doc["version"] = otaRunningVersion;
+  doc["issuedAt"] = otaRunningIssuedAt;
+  doc["stage"] = stage;
+  if (percent >= 0) doc["percent"] = percent;
+  String payload;
+  serializeJson(doc, payload);
+  publish("/ota/progress", payload, MQTT_QOS_LIVE);
+}
+
 static void handleCommand(const char *payload) {
   RemoteCommand cmd = parseRemoteCommand(payload, FIRMWARE_VERSION);
   // SET_WIFI mang mật khẩu Wi-Fi: không in nội dung lệnh ra cổng serial
@@ -306,8 +324,11 @@ static void handleCommand(const char *payload) {
   case RemoteCommand::OTA: {
     if (filterCommand(cmd, CommandFilter::ANY_AGE) != CommandFilter::APPLY) break;
     otaErrorReason[0] = '\0'; // lần tải mới: thôi báo lỗi của lần trước
+    snprintf(otaRunningVersion, sizeof otaRunningVersion, "%s", cmd.version);
+    otaRunningIssuedAt = cmd.issuedAt;
     Serial.println("[OTA] Tải " + String(cmd.version) + " từ " + cmd.url);
-    const char *failure = RemoteOta::download(cmd.url, cmd.sha256);
+    publishOtaProgress("RECEIVED", -1);
+    const char *failure = RemoteOta::download(cmd.url, cmd.sha256, [](int percent) { publishOtaProgress("DOWNLOADING", percent); });
     if (failure) {
       // Giữ bản cũ; heartbeat báo lý do để backend ghi lỗi ngay, không đợi hết 30 phút (markOtaTimeouts)
       snprintf(otaErrorVersion, sizeof otaErrorVersion, "%s", cmd.version);
@@ -316,6 +337,7 @@ static void handleCommand(const char *payload) {
       break;
     }
     Serial.println("[OTA] Đã ghi " + String(cmd.version) + " — khởi động lại vào bản mới");
+    publishOtaProgress("REBOOTING", -1);
     restartAfter(cmd);
     break;
   }

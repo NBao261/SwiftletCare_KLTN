@@ -8,6 +8,7 @@ import { handleHeartbeat }   from '@/mqtt/handlers/heartbeat.handler'
 import { handleAlert }       from '@/mqtt/handlers/alert.handler'
 import { handleBirdCount }   from '@/mqtt/handlers/birdCount.handler'
 import { handleRelayStatus } from '@/mqtt/handlers/relayStatus.handler'
+import { handleOtaProgress } from '@/mqtt/handlers/otaProgress.handler'
 
 let client: MqttClient | null = null
 
@@ -19,6 +20,7 @@ const HANDLERS: Record<DeviceUplink, (topicParts: string[], message: Record<stri
   alert: handleAlert,
   'vision/alert': handleAlert,
   'vision/bird-count': handleBirdCount,
+  'ota/progress': handleOtaProgress,
 }
 
 export function connectMQTT(): void {
