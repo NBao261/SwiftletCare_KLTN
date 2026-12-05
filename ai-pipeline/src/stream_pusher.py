@@ -24,13 +24,15 @@ def mask_url(text: str) -> str:
 
 
 class StreamPusher(threading.Thread):
-    def __init__(self, url: str, width: int, height: int, fps: int, bitrate: str, encoder: str = "libx264"):
+    def __init__(self, url: str, width: int, height: int, fps: int, bitrate: str, encoder: str = "libx264",
+                 stall_sec: float = 10):
         super().__init__(daemon=True)
         if encoder not in ENCODERS:
             raise ValueError(f"STREAM_ENCODER phải là một trong {', '.join(ENCODERS)}, không phải {encoder!r}")
-        self._size, self._fps = (width, height), fps
+        self._size, self._fps, self._stall_sec = (width, height), fps, stall_sec
         self._frame: Optional[np.ndarray] = None
         self._lock = threading.Lock()
+        self._writing: Optional[tuple] = None         # (tiến trình ffmpeg, lúc bắt đầu) của khung đang ghi dở
         self._cmd = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
             "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
@@ -43,6 +45,20 @@ class StreamPusher(threading.Thread):
     def update(self, frame: np.ndarray) -> None:
         with self._lock:
             self._frame = frame
+            # Xét và nhận việc tắt trong cùng khoá: lệnh ghi vừa xong thì không tắt nhầm ffmpeg đang khoẻ
+            writing = self._writing
+            stalled = writing is not None and time.time() - writing[1] > self._stall_sec
+            if stalled:
+                self._writing = None
+        # Nối đúng lúc máy chủ video chưa sẵn sàng, ffmpeg đứng mãi mà không thoát: lệnh ghi bị chặn, không có
+        # lỗi nào để thử lại. Luồng đếm vẫn chạy nên nó tắt hộ; lệnh ghi lỗi và luồng đẩy bật ffmpeg mới
+        if stalled:
+            logger.warning(f"ffmpeg không nhận khung quá {self._stall_sec:g} giây, tắt để nối lại")
+            writing[0].kill()
+
+    def _set_writing(self, writing: Optional[tuple]) -> None:
+        with self._lock:
+            self._writing = writing
 
     @staticmethod
     def _drain(stream: IO[bytes]) -> None:
@@ -66,12 +82,16 @@ class StreamPusher(threading.Thread):
                 try:
                     if proc is None:
                         proc, started = self._start(), time.time()
-                    proc.stdin.write(cv2.resize(frame, self._size).tobytes())
+                    raw = cv2.resize(frame, self._size).tobytes()
+                    self._set_writing((proc, time.time()))
+                    proc.stdin.write(raw)
+                    self._set_writing(None)
                     if time.time() - started > RETRY_MAX_SEC:
                         delay = 1                    # đã đẩy ổn định một lúc: lần rớt sau thử lại nhanh
                 except OSError as err:               # ffmpeg thoát (bị từ chối 401, máy chủ video sập, mất mạng) hoặc không có ffmpeg
                     reason = "không tìm thấy ffmpeg" if isinstance(err, FileNotFoundError) else "ffmpeg đã dừng"
                     logger.warning(f"Không đẩy được video lên máy chủ video ({reason}), thử lại sau {delay} giây")
+                    self._set_writing(None)
                     if proc is not None:
                         proc.kill()
                         proc.wait()

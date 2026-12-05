@@ -1922,7 +1922,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 2.2.51 | 05/12/2026 | Section 7.2 heartbeat `otaError` and SENSOR_NODE `ota_failed.reason`: a failed download is recorded at once with its reason (firmware 2.4.10, Report 3 4.2.53, FARM-FR-013) |
+| 2.2.51 | 05/12/2026 | Section 7.2 heartbeat `otaError` and SENSOR_NODE `ota_failed.reason`: a failed download is recorded at once with its reason (firmware 2.4.10, Report 3 4.2.54, FARM-FR-013) |
 | 2.2.50 | 04/12/2026 | Section 5.2, the deployment diagram and the technology table: motion tracking with YOLO confirmation is the default, YOLO + ByteTrack a fallback mode, only confirmed tracks are drawn (Report 3 4.2.52, VISION-FR-004) |
 | 2.2.49 | 02/12/2026 | Section 5.5: where the lullaby track upload limit of 50 MB lives (Report 3 4.2.50, ENV-FR-013c) |
 | 2.2.48 | 01/12/2026 | Section 7.2 `alert`: `sensors` names the sensors that did not answer (firmware 2.4.6, Report 3 4.2.49, THREAT-FR-013) |
