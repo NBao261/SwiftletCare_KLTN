@@ -415,6 +415,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Weather compensation limits and rule inputs | backend `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `MAX_WEATHER_RULES`, `WEATHER_METRIC_LIMITS` (`utils/weatherCompensation.util.ts`); firmware `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `WEATHER_COMP_OFFLINE_MS` (`pid/WeatherCompensation.h`) |
 | Automatic Work Order for offline devices | backend `WORK_ORDER_OFFLINE_DELAY_MIN` |
 | On-site photos | backend `MAX_PHOTO_BYTES`, `MAX_WORK_ORDER_PHOTOS` (`workOrder.service.ts`) |
+| Target service life of a relay, safe-state age in the relay log | backend `RELAY_TARGET_LIFE_DAYS`, `SAFE_STATE_AFTER_MS` (`relayEvent.service.ts`); the budget divides `RELAY_SERVICE_LIMITS` |
 | Lullaby track upload | backend `MAX_AUDIO_BYTES` (`audioTrack.service.ts`), web `MAX_AUDIO_BYTES` (`audioTrack.validation.ts`), nginx `client_max_body_size` (`deploy/nginx/nginx.conf`) |
 | Supply voltage of the demo loads (A-9) | backend `LOAD_SUPPLY_VOLTAGE` (`energy.service.ts`): 5 V misting, 12 V fan, as the controller board of Section 3 |
 | Recommendation expiry and effect window, rule inputs | backend `RECOMMENDATION_EXPIRY_DAYS`, `RECOMMENDATION_EFFECT_DAYS`, `RULE_VALUE_LIMITS`, `RULE_WINDOW_MIN_DAYS`, `RULE_WINDOW_MAX_DAYS`, `RULE_WORK_ORDER_TITLE_MAX` (`utils/recommendationRule.util.ts`); daily 06:30 job `recommendationEffect.job.ts` |
