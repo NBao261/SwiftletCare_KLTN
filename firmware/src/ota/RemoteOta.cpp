@@ -10,7 +10,8 @@
 
 namespace RemoteOta {
 
-bool download(const char *url, const char *sha256Hex) {
+const char *download(const char *url, const char *sha256Hex) {
+  static char httpReason[12];
   // DF-4: chứng chỉ máy chủ OTA phải do Let's Encrypt cấp; SHA-256 đi kèm lệnh chặn thêm file bị tráo
   WiFiClientSecure client;
   client.setCACert(ISRG_ROOT_X1);
@@ -18,7 +19,7 @@ bool download(const char *url, const char *sha256Hex) {
   http.setTimeout(OTA_READ_TIMEOUT_MS);
   if (!http.begin(client, url)) {
     Serial.println("[OTA] URL không hợp lệ");
-    return false;
+    return "BAD_URL";
   }
   int code = http.GET();
   int total = http.getSize();
@@ -26,12 +27,18 @@ bool download(const char *url, const char *sha256Hex) {
     // Cần Content-Length để biết đã tải đủ chưa (case 4a)
     Serial.printf("[OTA] Tải thất bại: HTTP %d, size %d\n", code, total);
     http.end();
-    return false;
+    // code < 0: không kết nối được hay bắt tay TLS lỗi (HTTPClient)
+    if (code < 0) return "CONNECT";
+    if (code != HTTP_CODE_OK) {
+      snprintf(httpReason, sizeof httpReason, "HTTP_%d", code);
+      return httpReason;
+    }
+    return "NO_LENGTH";
   }
   if (!Update.begin(total)) {
     Serial.printf("[OTA] Không đủ chỗ cho %d byte: %s\n", total, Update.errorString());
     http.end();
-    return false;
+    return "NO_SPACE";
   }
 
   mbedtls_sha256_context sha;
@@ -56,18 +63,18 @@ bool download(const char *url, const char *sha256Hex) {
   if (written != total) {
     Serial.printf("[OTA] Dừng ở %d/%d byte — giữ firmware cũ\n", written, total);
     Update.abort();
-    return false;
+    return "INCOMPLETE";
   }
   if (!sha256HexMatches(sha256Hex, digest)) {
     Serial.println("[OTA] SHA-256 không khớp — giữ firmware cũ");
     Update.abort();
-    return false;
+    return "SHA_MISMATCH";
   }
   if (!Update.end()) {
     Serial.printf("[OTA] Ghi phân vùng thất bại: %s\n", Update.errorString());
-    return false;
+    return "WRITE_FAILED";
   }
-  return true;
+  return nullptr;
 }
 
 } // namespace RemoteOta

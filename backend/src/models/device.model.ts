@@ -14,7 +14,7 @@ export interface ISensorNode extends Document {
   firmware_version: string
   // sha256 (lệnh gửi tay) hoặc rollout_id (đợt cập nhật): đủ để gửi lại đúng bản đó khi không lên được
   ota_pending?: { version: string; url: string; requested_at: Date; requested_by?: Types.ObjectId; sha256?: string; rollout_id?: Types.ObjectId }
-  ota_failed?: { version: string; failed_at: Date; running_version: string; url?: string; sha256?: string; rollout_id?: Types.ObjectId }
+  ota_failed?: { version: string; failed_at: Date; running_version: string; reason?: string; url?: string; sha256?: string; rollout_id?: Types.ObjectId }
   last_heartbeat?: Date
   status: DeviceStatus
   applied_config_version?: number | null
@@ -167,6 +167,8 @@ const sensorNodeSchema = new Schema<ISensorNode>(
         version:         { type: String, required: true },
         failed_at:       { type: Date, required: true },
         running_version: { type: String },
+        // TIMEOUT hoặc lý do thiết bị báo (OTA_DEVICE_FAILURE)
+        reason:          { type: String },
         url:             { type: String },
         sha256:          { type: String },
         rollout_id:      { type: Schema.Types.ObjectId, ref: 'FirmwareRollout' },

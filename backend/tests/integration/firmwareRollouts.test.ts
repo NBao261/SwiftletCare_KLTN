@@ -375,5 +375,68 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     const images = await request(app).get('/admin/firmware-images').set('Authorization', `Bearer ${token}`).expect(200)
     expect(images.body.meta).toMatchObject({ total: 1, page: 1 })
   })
+  it('thiết bị báo không tải được: ghi lỗi ngay với lý do, đợt tự dừng; lỗi của lần trước không làm hỏng lần gửi lại', async () => {
+    const { admin, owner, node, image, token, ownerToken } = await seed()
+    const a = await node('ctl-a', 'ONLINE')
+    const id = (await create(token, { image_id: image._id, node_ids: [String(a._id)] }).expect(201)).body.data._id as string
+    const issuedAt = (await SensorNode.findById(a._id).lean())!.ota_pending!.requested_at.getTime()
+    const failing = (otaError: object) => recordHeartbeat({ deviceId: 'ctl-a', firmwareVersion: '2.4.0', otaError } as unknown as HeartbeatPayload)
+
+    // Sai bản, lý do lạ hay lệnh cũ hơn lần gửi này: bỏ qua, vẫn chờ
+    await failing({ version: '2.4.9', reason: 'HTTP_404', issuedAt })
+    await failing({ version: '2.5.0', reason: 'rm -rf', issuedAt })
+    await failing({ version: '2.5.0', reason: 'HTTP_404', issuedAt: issuedAt - 60_000 })
+    expect((await SensorNode.findById(a._id).lean())!.ota_pending).toBeDefined()
+
+    ;(notifyUser as jest.Mock).mockClear()
+    await failing({ version: '2.5.0', reason: 'HTTP_404', issuedAt })
+    const failed = (await SensorNode.findById(a._id).lean())!
+    expect(failed.ota_pending).toBeUndefined()
+    expect(failed.ota_failed).toMatchObject({ version: '2.5.0', reason: 'HTTP_404', running_version: '2.4.0' })
+    const rollout = (await FirmwareRollout.findById(id).lean())!
+    expect(rollout).toMatchObject({ status: 'PAUSED', paused_reason: 'FAILURE' })
+    expect(rollout.targets[0]).toMatchObject({ state: 'FAILED', reason: 'HTTP_404' })
+    expect(await AuditLog.countDocuments({ action: 'DEVICE_OTA_FAILED' })).toBe(1)
+    const bodies = (notifyUser as jest.Mock).mock.calls.map(([to, n]) => [String(to), (n as { body: string }).body])
+    expect(bodies).toContainEqual([String(admin._id), expect.stringContaining('máy chủ tải firmware trả lỗi 404')])
+    expect(bodies).toContainEqual([String(owner._id), expect.stringContaining('Cập nhật lại')])
+
+    // Gửi lại (giả như 10 giây sau): heartbeat còn mang lỗi của lệnh trước thì không ghi lỗi lần này
+    await request(app).post(`/devices/sensor-nodes/${a._id}/ota/retry`).set('Authorization', `Bearer ${ownerToken}`).expect(202)
+    await SensorNode.updateOne({ _id: a._id }, { 'ota_pending.requested_at': new Date(issuedAt + 10_000) })
+    await failing({ version: '2.5.0', reason: 'HTTP_404', issuedAt })
+    expect((await SensorNode.findById(a._id).lean())!.ota_pending).toBeDefined()
+  })
+
+  it('huỷ đợt: thẻ thiết bị thôi mời gửi lại; máy đang tải của đợt đã huỷ lỗi thì không mời gửi lại; mã lỗi 409 nói đúng lý do', async () => {
+    const { node, image, token, ownerToken } = await seed()
+    const a = await node('ctl-a', 'ONLINE')
+    const b = await node('ctl-b', 'ONLINE')
+    const id = (await create(token, { image_id: image._id, node_ids: [String(a._id), String(b._id)] }).expect(201)).body.data._id as string
+    await SensorNode.updateOne({ _id: a._id }, { 'ota_pending.requested_at': new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS - 1000) })
+    await markOtaTimeouts()
+    expect((await SensorNode.findById(a._id).lean())!.ota_failed).toMatchObject({ reason: 'TIMEOUT' })
+
+    await act(token, id, 'cancel').expect(200)
+    // Máy lỗi trước khi huỷ: cờ lỗi được dọn
+    expect((await SensorNode.findById(a._id).lean())!.ota_failed).toBeUndefined()
+    // Máy đang tải lúc huỷ rồi hết hạn: thôi chờ, không ghi bản lỗi để gửi lại
+    await SensorNode.updateOne({ _id: b._id }, { 'ota_pending.requested_at': new Date(Date.now() - OTA_CONFIRM_TIMEOUT_MS - 1000) })
+    await markOtaTimeouts()
+    const nodeB = (await SensorNode.findById(b._id).lean())!
+    expect(nodeB.ota_pending).toBeUndefined()
+    expect(nodeB.ota_failed).toBeUndefined()
+
+    const retry = () => request(app).post(`/devices/sensor-nodes/${b._id}/ota/retry`).set('Authorization', `Bearer ${ownerToken}`)
+    expect((await retry().expect(409)).body.error.code).toBe('OTA_NOTHING_TO_RETRY')
+    // Bản ghi cũ trước bản này còn trỏ vào đợt đã huỷ
+    await SensorNode.updateOne({ _id: b._id }, { ota_failed: { version: '2.5.0', failed_at: new Date(), running_version: '2.4.0', rollout_id: id } })
+    expect((await retry().expect(409)).body.error.code).toBe('OTA_ROLLOUT_CANCELLED')
+    await SensorNode.updateOne({ _id: b._id }, { status: 'OFFLINE' })
+    expect((await retry().expect(409)).body.error.code).toBe('DEVICE_NOT_ONLINE')
+    await SensorNode.updateOne({ _id: b._id }, { status: 'ONLINE', firmware_version: '2.5.0' })
+    expect((await retry().expect(409)).body.error.code).toBe('OTA_ALREADY_ON_VERSION')
+  })
+
 })
 

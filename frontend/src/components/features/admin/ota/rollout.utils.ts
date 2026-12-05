@@ -1,5 +1,6 @@
 import type { BadgeTone } from '@/components/ui'
 import { compareVersions } from '@/lib/firmwareFlasher'
+import type { OtaFailureKind } from '@/constants/otaFailure'
 import type { FirmwareRollout, RolloutStatus, RolloutTarget, SensorNode } from '@/types'
 
 // Firmware trước bản này bỏ qua lệnh cập nhật từ xa: phải nạp qua USB
@@ -10,6 +11,19 @@ export const ROLLOUT_STATUS: Record<RolloutStatus, { label: string; tone: BadgeT
   PAUSED: { label: 'Tạm dừng', tone: 'warning' },
   COMPLETED: { label: 'Đã xong', tone: 'positive' },
   CANCELLED: { label: 'Đã huỷ', tone: 'neutral' },
+}
+
+// Lý do một máy cập nhật lỗi, dịch bằng t() lúc hiển thị
+export const OTA_FAILURE_LABEL: Record<OtaFailureKind, string> = {
+  TIMEOUT: 'Không xác nhận bản mới sau 30 phút',
+  BAD_URL: 'Link tải không hợp lệ',
+  CONNECT: 'Không kết nối được máy chủ tải',
+  HTTP: 'Máy chủ tải không cho tải',
+  NO_LENGTH: 'Máy chủ tải không báo dung lượng file',
+  NO_SPACE: 'Không đủ chỗ cho bản mới',
+  INCOMPLETE: 'Mất mạng giữa lúc tải',
+  SHA_MISMATCH: 'File tải về bị hỏng',
+  WRITE_FAILED: 'Không ghi được bản mới vào bộ nhớ',
 }
 
 export const isOpenRollout = (rollout: FirmwareRollout) => rollout.status === 'ACTIVE' || rollout.status === 'PAUSED'

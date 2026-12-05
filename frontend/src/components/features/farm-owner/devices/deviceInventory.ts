@@ -27,6 +27,7 @@ export interface DeviceItem {
   // Bộ điều khiển: bản firmware đang chờ lên, hoặc bản đã gửi mà không lên được
   otaPendingVersion?: string;
   otaFailedVersion?: string;
+  otaFailedReason?: string;
 }
 
 export interface ZoneDeviceGroup {
@@ -64,7 +65,7 @@ export function sensorItem(sensor: SensorNode, houseId: string): DeviceItem {
     id: sensor._id, deviceId: sensor.device_id, type: 'sensor', status: sensor.status, houseId, zoneId: sensor.zone_id,
     rssi: sensor.rssi, version: sensor.firmware_version, lastHeartbeat: sensor.last_heartbeat, registeredAt: sensor.registered_at,
     bootedAt: sensor.booted_at, freeHeap: sensor.free_heap, resetReason: sensor.reset_reason, ip: sensor.ip, simulated: sensor.simulated,
-    otaPendingVersion: sensor.ota_pending?.version, otaFailedVersion: sensor.ota_failed?.version,
+    otaPendingVersion: sensor.ota_pending?.version, otaFailedVersion: sensor.ota_failed?.version, otaFailedReason: sensor.ota_failed?.reason,
   };
 }
 

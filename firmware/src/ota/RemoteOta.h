@@ -9,6 +9,10 @@
 #pragma once
 
 namespace RemoteOta {
-/** true = đã ghi xong và đặt phân vùng khởi động, caller restart để chạy bản mới */
-bool download(const char *url, const char *sha256Hex);
+/**
+ * nullptr = đã ghi xong và đặt phân vùng khởi động, caller restart để chạy bản mới.
+ * Lỗi: lý do gửi backend trong heartbeat (`otaError`): BAD_URL, CONNECT, HTTP_<mã>, NO_LENGTH,
+ * NO_SPACE, INCOMPLETE, SHA_MISMATCH, WRITE_FAILED. Chuỗi tĩnh, đúng tới lần gọi sau.
+ */
+const char *download(const char *url, const char *sha256Hex);
 } // namespace RemoteOta

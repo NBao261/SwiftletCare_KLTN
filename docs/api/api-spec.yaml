@@ -4505,7 +4505,9 @@ paths:
           đặt nên không thay được việc khoá nguồn firmware); node lưu
           `ota_pending`, heartbeat báo đúng `firmware_version` mới thì ghi audit
           `DEVICE_OTA_SUCCEEDED` (Flow 15 bước 5); quá 30 phút chưa xác nhận thì
-          chuyển sang `ota_failed` (thiết bị đã rollback) và báo người gửi
+          chuyển sang `ota_failed` (thiết bị đã rollback, `reason: TIMEOUT`) và báo người gửi.
+          Firmware từ 2.4.10 tải không được thì heartbeat báo `otaError` (`version`, `reason`, `issuedAt`
+          của lệnh): backend chuyển sang `ota_failed` ngay với lý do đó (audit `DEVICE_OTA_FAILED`)
 
         **Firmware xử lý `command` từ bản 1.4.0**: thiết bị đang báo `firmware_version`
         cũ hơn thì RESTART/OTA trả **501** (lên 1.4.0 lần đầu bằng ElegantOTA trong LAN
@@ -4569,7 +4571,13 @@ paths:
                   - properties: { data: { $ref: "#/components/schemas/SensorNode" } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { description: "Không có `ota_failed`, đang có `ota_pending`, đã chạy bản đó, thiết bị không ONLINE, hoặc đợt cập nhật đã huỷ hay bản không còn trong kho", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "409":
+          description: |
+            `error.code` nói lý do: `OTA_NOTHING_TO_RETRY` (không có `ota_failed` hoặc đang có `ota_pending`),
+            `OTA_ALREADY_ON_VERSION`, `DEVICE_NOT_ONLINE`, `OTA_ROLLOUT_CANCELLED` (đợt cập nhật đã huỷ),
+            `OTA_IMAGE_GONE` (bản không còn trong kho), `OTA_IN_ROLLOUT` (lệnh gửi tay mà máy đang trong một đợt),
+            `CONFLICT` (đợt vừa thay đổi)
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
         "503": { description: "Backend chưa kết nối MQTT broker, hoặc chưa cấu hình `OTA_DOWNLOAD_BASE_URL` cho bản của đợt cập nhật", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
 
   /devices/camera-nodes/{id}/decommission:
@@ -8602,11 +8610,14 @@ components:
         ota_failed:
           type: object
           nullable: true
-          description: "OTA quá 30 phút chưa xác nhận — thiết bị vẫn chạy running_version (đã rollback)"
+          description: "OTA không thành công — thiết bị vẫn chạy running_version. Huỷ đợt cập nhật thì xoá `ota_failed` của các máy trong đợt"
           properties:
             version: { type: string }
             failed_at: { type: string, format: date-time }
             running_version: { type: string }
+            reason:
+              type: string
+              description: "`TIMEOUT` (quá 30 phút chưa xác nhận, có thể đã rollback) hoặc lý do firmware ≥ 2.4.10 báo: `BAD_URL`, `CONNECT`, `HTTP_<mã>`, `NO_LENGTH`, `NO_SPACE`, `INCOMPLETE`, `SHA_MISMATCH`, `WRITE_FAILED`. Bản ghi cũ không có"
             url: { type: string, description: "Lệnh gửi tay: link của bản, để gửi lại (`POST …/ota/retry`)" }
             sha256: { type: string }
             rollout_id: { type: string, description: "Bản đến từ đợt cập nhật này" }
@@ -9198,7 +9209,7 @@ components:
               attempts: { type: integer }
               sent_at: { type: string, format: date-time, nullable: true }
               finished_at: { type: string, format: date-time, nullable: true }
-              reason: { type: string, enum: [TIMEOUT, NOT_IN_SERVICE], nullable: true }
+              reason: { type: string, nullable: true, description: "`TIMEOUT`, `NOT_IN_SERVICE` (máy bị gỡ trước khi tới lượt), hoặc lý do thiết bị báo như `ota_failed.reason`" }
               token_expires_at: { type: string, format: date-time, nullable: true }
     ProvisionedDevice:
       type: object

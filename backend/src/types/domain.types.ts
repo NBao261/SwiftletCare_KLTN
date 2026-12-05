@@ -163,6 +163,8 @@ export interface HeartbeatPayload {
   // firmware >= 2.1.0; thiếu = UNKNOWN
   appliedConfigVersion?: number
   actuatorBaseline?: { misting?: number; ventilation?: number }
+  // firmware >= 2.4.10: lần OTA gần nhất không tải được (issuedAt của lệnh đó); kiểm lại ở backend
+  otaError?: unknown
   modelVersion?: string
   // Nút AI: tình trạng camera IP nó đang đọc (kiểm lại ở backend, chỉ nhận giá trị trong CAMERA_STATUSES)
   cameraStatus?: unknown
