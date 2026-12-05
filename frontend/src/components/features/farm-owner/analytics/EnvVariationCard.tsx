@@ -143,7 +143,8 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     }
     const band = max === undefined ? undefined : { min: 0, max, label: t('env.gasBand', { max }) };
     return (
-      <LineChartPanel title={t('env.gasTitle', { gas })} unit="ppm" labels={model.labels} series={[{ label: t('chart.indoor'), data: values, color: SERIES_COLORS.own }]} band={band} outOfRange={band && gasOver} formatValue={gas === 'NH3' ? oneDecimal : whole} heightClass="h-48" />
+      // Nồng độ không âm: đáy trục giữ ở 0, không để khoảng nới 8% của trục kéo xuống số âm
+      <LineChartPanel title={t('env.gasTitle', { gas })} unit="ppm" yMin={0} labels={model.labels} series={[{ label: t('chart.indoor'), data: values, color: SERIES_COLORS.own }]} band={band} outOfRange={band && gasOver} formatValue={gas === 'NH3' ? oneDecimal : whole} heightClass="h-48" />
     );
   };
   const whole = (value: number) => exact(value, 0);
