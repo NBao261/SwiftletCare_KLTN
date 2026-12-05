@@ -6,6 +6,8 @@ import * as forecastService from '@/services/forecast.service'
 import * as tuningSuggestionService from '@/services/tuningSuggestion.service'
 import { asyncHandler } from '@/utils/asyncHandler.util'
 import { parsePeriodParam } from '@/utils/period.util'
+import * as relayEventService from '@/services/relayEvent.service'
+import type { RelayEventCause, RelayEventRelay } from '@/models/relayEvent.model'
 
 export const envSummary = asyncHandler(async (req: Request, res: Response) => {
   const data = await analyticsService.getEnvSummary(req.user, {
@@ -93,4 +95,26 @@ export const energy = asyncHandler(async (req: Request, res: Response) => {
   const to = parsePeriodParam(req.query.to) ?? new Date()
   const from = parsePeriodParam(req.query.from) ?? new Date(to.getTime() - DEFAULT_ENERGY_DAYS * 86_400_000)
   res.json({ success: true, data: await energyService.getHouseEnergy(req.user, { houseId: req.query.houseId as string, from, to }) })
+})
+
+export const relayLog = asyncHandler(async (req: Request, res: Response) => {
+  const { records, total, page, limit } = await relayEventService.listRelayLog(req.user, {
+    zoneId: req.query.zoneId as string,
+    from:   req.query.from as string | undefined,
+    to:     req.query.to as string | undefined,
+    relay:  req.query.relay as RelayEventRelay | undefined,
+    cause:  req.query.cause as RelayEventCause | undefined,
+    page:   req.query.page as string | undefined,
+    limit:  req.query.limit as string | undefined,
+  })
+  res.json({ success: true, data: records, meta: { total, page, limit } })
+})
+
+export const relayLogHourly = asyncHandler(async (req: Request, res: Response) => {
+  const data = await relayEventService.relayLogHourly(req.user, {
+    zoneId: req.query.zoneId as string,
+    from:   req.query.from as string | undefined,
+    to:     req.query.to as string | undefined,
+  })
+  res.json({ success: true, data })
 })
