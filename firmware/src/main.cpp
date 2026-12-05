@@ -209,8 +209,9 @@ void setup() {
   if (wifiConnected) {
     Serial.println("\n[WiFi] ✓ Connected! IP: " + WiFi.localIP().toString() +
                    " RSSI: " + String(WiFi.RSSI()) + " dBm");
-    configTime(7 * 3600, 0,
-               "pool.ntp.org"); // GMT+7, cho lịch loa ru (ENV-FR-013b)
+    // GMT+7, cho lịch loa ru (ENV-FR-013b) và tuổi lệnh relay (BR-35: chưa có giờ thì mọi lệnh bật tay bị bỏ).
+    // Ba máy chủ, SNTP tự chuyển máy khi một máy không trả lời: có mạng chặn hẳn pool.ntp.org
+    configTime(7 * 3600, 0, "time.google.com", "time.cloudflare.com", "pool.ntp.org");
 
     // ── OTA server (TASK-A8) ────────────────────────────────────────────────
     otaServer.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
