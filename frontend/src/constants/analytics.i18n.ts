@@ -46,6 +46,7 @@ const vi = {
   'chart.indoor': 'Trong nhà',
   'chart.outdoor': 'Ngoài trời',
   'chart.outsideRange': 'Ngoài ngưỡng',
+  'chart.overAlert': 'Vượt mức cảnh báo',
   'chart.temperatureForecast': 'Nhiệt độ dự báo',
   'chart.humidityForecast': 'Độ ẩm dự báo',
   'chart.misting': 'Phun sương',
@@ -131,8 +132,11 @@ const vi = {
   'health.empty': 'Chưa có báo cáo tuần nào. Báo cáo đầu tiên được tạo sau tuần đầu tiên của nhà.',
 
   // Biến thiên vi khí hậu
-  'env.title': 'Nhiệt độ và độ ẩm theo thời gian',
-  'env.subtitle': 'So số đo trong nhà với thời tiết ngoài trời. Đoạn đường cam là lúc số đo trong nhà ra khỏi ngưỡng an toàn.',
+  'env.title': 'Môi trường trong nhà theo thời gian',
+  'env.subtitle': 'Nhiệt độ, độ ẩm trong nhà so với thời tiết ngoài trời, và khí NH3, CO2. Đoạn đường cam là lúc số đo ra khỏi ngưỡng an toàn hoặc vượt mức cảnh báo.',
+  'env.gasTitle': 'Khí {gas}',
+  'env.gasBand': 'Dưới mức cảnh báo ≤ {max} ppm',
+  'env.gasEmpty': 'Chưa có số đo {gas} trong khoảng này',
   'env.temperatureTitle': 'Nhiệt độ',
   'env.humidityTitle': 'Độ ẩm',
   'env.nowIndoorTemperature': 'Nhiệt độ trong nhà',
@@ -164,7 +168,7 @@ const vi = {
 
   // Dự báo
   'forecast.title': 'Dự báo 60 phút tới',
-  'forecast.subtitle': 'Nét liền là số đã đo trong 6 giờ qua, nét đứt là dự báo. Giúp báo sớm trước khi độ ẩm hoặc nhiệt độ vượt ngưỡng.',
+  'forecast.subtitle': 'Tính từ số đo trong nhà của 6 giờ qua (nét liền), nét đứt là 60 phút tới. Không dùng thời tiết ngoài trời và không điều khiển thiết bị, chỉ để báo sớm khi độ ẩm hoặc nhiệt độ sắp vượt ngưỡng.',
   'forecast.measured': 'Đã đo',
   'forecast.predicted': 'Dự báo',
   'forecast.errorLine': 'Dự báo lệch trung bình {a} sau 30 phút, {b} sau 60 phút (đối chiếu với số đo thật)',
@@ -222,8 +226,8 @@ const vi = {
   'energy.empty': 'Bơm và quạt của nhà này chưa có dòng đo trong 90 ngày gần nhất.',
 
   // Tương quan
-  'correlation.title': 'Môi trường có đi cùng tỷ lệ chim về không?',
-  'correlation.subtitle': 'Mỗi điểm là một ngày: môi trường trung bình của Zone và tỷ lệ chim về của cả nhà yến cùng ngày. Đi cùng nhau chưa chắc là nguyên nhân.',
+  'correlation.title': 'Độ ẩm, nhiệt độ và tỷ lệ chim về',
+  'correlation.subtitle': 'Mỗi chấm là một ngày: độ ẩm hoặc nhiệt độ trung bình của Zone (trục ngang) và tỷ lệ chim về của cả nhà yến cùng ngày (trục dọc). Xem những ngày khô hơn, nóng hơn có đi kèm ít chim về hơn không; đi cùng nhau chưa chắc là nguyên nhân.',
   'correlation.coefficient': 'Mức liên hệ r = {value} (từ −1 đến +1)',
   'correlation.strength.strong': 'Liên hệ mạnh',
   'correlation.strength.moderate': 'Liên hệ vừa',
@@ -232,7 +236,7 @@ const vi = {
   'correlation.positive': 'cùng chiều',
   'correlation.negative': 'ngược chiều',
   'correlation.sample': '{n} ngày có đủ dữ liệu trong {days} ngày qua',
-  'correlation.emptyDesc': 'Cần ít nhất 2 ngày có cả số đo môi trường và số đếm chim.',
+  'correlation.emptyDesc': 'Cần ít nhất 2 ngày có cả số đo môi trường và số đếm chim. Số đếm chim do camera của nhà yến gửi về.',
 
   // So sánh giữa các Zone
   'compare.title': 'So sánh giữa các Zone',
@@ -293,6 +297,7 @@ const en: Record<AnalyticsKey, string> = {
   'chart.indoor': 'Indoor',
   'chart.outdoor': 'Outdoor',
   'chart.outsideRange': 'Outside range',
+  'chart.overAlert': 'Over the alert limit',
   'chart.temperatureForecast': 'Temperature forecast',
   'chart.humidityForecast': 'Humidity forecast',
   'chart.misting': 'Misting',
@@ -374,8 +379,11 @@ const en: Record<AnalyticsKey, string> = {
   'health.noConclusion': 'The Domain Expert has not written a conclusion for this period yet.',
   'health.empty': 'No weekly report yet. The first one is created after the first week of the house.',
 
-  'env.title': 'Temperature and humidity over time',
-  'env.subtitle': 'Indoor readings next to the outdoor weather. An orange stretch is when the indoor reading left its safe range.',
+  'env.title': 'Indoor environment over time',
+  'env.subtitle': 'Indoor temperature and humidity next to the outdoor weather, and NH3, CO2 gas. An orange stretch is when a reading left its safe range or went over its alert limit.',
+  'env.gasTitle': '{gas} gas',
+  'env.gasBand': 'Below the alert limit ≤ {max} ppm',
+  'env.gasEmpty': 'No {gas} reading in this range',
   'env.temperatureTitle': 'Temperature',
   'env.humidityTitle': 'Humidity',
   'env.nowIndoorTemperature': 'Indoor temperature',
@@ -406,7 +414,7 @@ const en: Record<AnalyticsKey, string> = {
   'env.outdoorEmpty': 'No outdoor weather for this range yet (fetched every hour from the farm coordinates)',
 
   'forecast.title': 'Next 60 minutes forecast',
-  'forecast.subtitle': 'Solid is what was measured in the last 6 hours, dashed is the forecast. It warns early before humidity or temperature leaves its range.',
+  'forecast.subtitle': 'Computed from the indoor readings of the last 6 hours (solid); dashed is the next 60 minutes. It does not use the outdoor weather and drives no device; it only warns early when humidity or temperature is about to leave its range.',
   'forecast.measured': 'Measured',
   'forecast.predicted': 'Forecast',
   'forecast.errorLine': 'The forecast is off by {a} on average after 30 minutes and {b} after 60 minutes (checked against real readings)',
@@ -459,8 +467,8 @@ const en: Record<AnalyticsKey, string> = {
   'energy.chartAxis': 'kWh',
   'energy.empty': 'The pump and the fan of this house have no measured current in the last 90 days.',
 
-  'correlation.title': 'Does the environment go with the return rate?',
-  'correlation.subtitle': 'Each dot is a day: the average environment of the Zone and the return rate of the whole house that day. Moving together is not proof of a cause.',
+  'correlation.title': 'Humidity, temperature and the return rate',
+  'correlation.subtitle': 'Each dot is a day: the average humidity or temperature of the Zone (across) and the return rate of the whole house that day (up). See whether drier or hotter days come with fewer birds returning; moving together is not proof of a cause.',
   'correlation.coefficient': 'Link r = {value} (from −1 to +1)',
   'correlation.strength.strong': 'Strong link',
   'correlation.strength.moderate': 'Moderate link',
@@ -469,7 +477,7 @@ const en: Record<AnalyticsKey, string> = {
   'correlation.positive': 'same direction',
   'correlation.negative': 'opposite direction',
   'correlation.sample': '{n} days with complete data in the last {days} days',
-  'correlation.emptyDesc': 'At least 2 days with both climate readings and bird counts are needed.',
+  'correlation.emptyDesc': 'At least 2 days with both climate readings and bird counts are needed. Bird counts come from the camera of the house.',
 
   'compare.title': 'Zone comparison',
   'compare.subtitle': 'Average readings in the chosen range. Orange numbers are outside the Zone range.',
