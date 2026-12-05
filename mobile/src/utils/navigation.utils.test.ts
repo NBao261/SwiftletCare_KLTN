@@ -8,6 +8,7 @@ import {
   getBirdTrendTarget,
   isPreviousRoute,
   isRootStackReturnTo,
+  isRouteBelow,
   isSafeReturnTo,
 } from '@/utils/navigation.utils'
 
@@ -56,6 +57,29 @@ describe('isPreviousRoute', () => {
     expect(isPreviousRoute(state, 'work-orders/[workOrderId]', { workOrderId: 'wo-1' })).toBe(false)
     expect(isPreviousRoute({ index: 0, routes: [{ name: '(tabs)' }] }, '(tabs)', {})).toBe(false)
     expect(isPreviousRoute(undefined, 'alert/[alertId]', { alertId: 'alert-1' })).toBe(false)
+  })
+})
+
+describe('isRouteBelow', () => {
+  const state = {
+    index: 3,
+    routes: [
+      { name: '(tabs)' },
+      { name: 'notifications/index' },
+      { name: 'notifications/[notificationId]', params: { notificationId: 'notification-1' } },
+      { name: 'maintenance/index' },
+    ],
+  }
+
+  it('màn chuông nằm dưới màn hiện tại (dù không ngay dưới) thì có', () => {
+    expect(isRouteBelow(state, 'notifications/index')).toBe(true)
+  })
+
+  it('màn hiện tại, màn không có trong stack hoặc chưa có stack thì không', () => {
+    expect(isRouteBelow(state, 'maintenance/index')).toBe(false)
+    expect(isRouteBelow(state, 'alert/[alertId]')).toBe(false)
+    expect(isRouteBelow({ index: 0, routes: [{ name: 'notifications/index' }] }, 'notifications/index')).toBe(false)
+    expect(isRouteBelow(undefined, 'notifications/index')).toBe(false)
   })
 })
 

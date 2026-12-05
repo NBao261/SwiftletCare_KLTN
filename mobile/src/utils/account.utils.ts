@@ -13,11 +13,11 @@ import type {
   Thresholds,
 } from '@/types'
 import {
+  getAlertTypeLabelOrOther,
   getBirdCountTuningLabel,
   getDetectionTuningLabel,
   getFuzzyTuningLabel,
   getHealthLevelLabel,
-  getParameterReviewGroupLabel,
   getRoleLabel,
   getThresholdKeyLabel,
 } from '@/utils/label.utils'
@@ -29,39 +29,40 @@ import { t } from '@/utils/i18n.utils'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-// Tên các loại quyết định trong lịch sử hoạt động chuyên gia (EXPERT-FR-009) — khoá là mã action của GET /expert-activity
+// Tên các loại quyết định trong lịch sử hoạt động chuyên gia (EXPERT-FR-009) — khoá là mã action của GET /expert-activity. Cùng
+// chữ và thứ tự với ô lọc của trang Lịch sử quyết định trên web (user, 05/12/2026); loại cuối web chưa có
 const EXPERT_ACTION_LABELS: Record<string, string> = {
-  THRESHOLD_UPDATED: 'Sửa ngưỡng',
-  FUZZY_TUNING_UPDATED: 'Sửa hệ số điều khiển',
-  DETECTION_TUNING_UPDATED: 'Sửa tham số phát hiện',
-  BIRD_COUNT_TUNING_UPDATED: 'Sửa mức giảm tỷ lệ về tổ',
-  COUNTING_RING_UPDATED: 'Vẽ vòng đếm',
-  ALERT_VERDICT_SET: 'Phán quyết cảnh báo',
-  HEALTH_REPORT_CONCLUDED: 'Viết kết luận báo cáo',
-  REVIEW_ACCEPTED: 'Chấp nhận thay đổi của chủ trại',
-  REVIEW_REVERTED: 'Hoàn lại thay đổi của chủ trại',
-  PROPOSAL_APPROVED: 'Duyệt gợi ý hệ số',
-  PROPOSAL_REJECTED: 'Từ chối gợi ý hệ số',
-  HEALTH_LEVELS_UPDATED: 'Sửa mức chỉ số sức khỏe',
-  WEATHER_RULES_UPDATED: 'Sửa luật bù thời tiết',
-  WEATHER_RULES_PROPOSAL_REJECTED: 'Từ chối đề xuất luật thời tiết',
+  ALERT_VERDICT_SET: 'Kiểm chứng cảnh báo',
+  THRESHOLD_UPDATED: 'Ngưỡng môi trường',
+  FUZZY_TUNING_UPDATED: 'Hệ số mờ',
+  DETECTION_TUNING_UPDATED: 'Tham số phát hiện',
+  BIRD_COUNT_TUNING_UPDATED: 'Mức giảm tỷ lệ chim về',
+  COUNTING_RING_UPDATED: 'Vòng đếm camera',
+  COUNTING_SCHEDULE_UPDATED: 'Lịch đếm chim',
+  HEALTH_REPORT_CONCLUDED: 'Kết luận báo cáo',
+  HEALTH_LEVELS_UPDATED: 'Mức chỉ số sức khoẻ',
+  WEATHER_RULES_UPDATED: 'Luật phun sương theo thời tiết',
+  REVIEW_ACCEPTED: 'Giữ thay đổi của chủ nhà yến',
+  REVIEW_REVERTED: 'Hoàn tác thay đổi của chủ nhà yến',
+  PROPOSAL_APPROVED: 'Duyệt đề xuất hệ số mờ',
+  PROPOSAL_REJECTED: 'Từ chối đề xuất hệ số mờ',
   CONFIG_PROFILE_APPROVED: 'Duyệt hồ sơ cấu hình',
-  COUNTING_SCHEDULE_UPDATED: 'Sửa lịch đếm chim',
+  WEATHER_RULES_PROPOSAL_REJECTED: 'Từ chối đề xuất luật thời tiết',
 }
 
 // Các loại quyết định để lọc lịch sử (enum type của GET /expert-activity), theo thứ tự hiện trong bảng chọn
 export const EXPERT_ACTION_TYPES: readonly string[] = Object.keys(EXPERT_ACTION_LABELS)
 
-// Trạng thái mục chờ duyệt (§6.10) và đề xuất gợi ý (§6.11)
+// Trạng thái mục chờ duyệt (§6.10) và đề xuất gợi ý (§6.11), cùng chữ với trang Duyệt & đề xuất của web
 const REVIEW_STATUS_LABELS: Record<ChangeReviewStatus | ProposalStatus, string> = {
-  PENDING_REVIEW: 'Chờ chuyên gia duyệt',
-  ACCEPTED: 'Đã chấp nhận',
+  PENDING_REVIEW: 'Chờ duyệt',
+  ACCEPTED: 'Đã giữ',
   REVERTED: 'Đã hoàn tác',
-  ADJUSTED: 'Chuyên gia đã chỉnh lại',
-  PROPOSED: 'Đã gửi, chờ duyệt',
-  APPROVED: 'Đã áp dụng',
-  REJECTED: 'Bị từ chối',
-  SUPERSEDED: 'Đã có đề xuất mới hơn',
+  ADJUSTED: 'Chuyên gia đã chỉnh',
+  PROPOSED: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt và áp dụng',
+  REJECTED: 'Đã từ chối',
+  SUPERSEDED: 'Đã bị thay thế',
 }
 
 // Mã action lạ (backend thêm loại mới) thì ghi chung "Quyết định khác"
@@ -331,18 +332,86 @@ export interface ActivityDetail {
   lines: string[]
 }
 
-// Các dòng của một quyết định: kết luận cảnh báo (nếu có) rồi các thay đổi, ghi chú
-export function getDecisionLines(entry: Pick<ExpertActivityEntry, 'action' | 'metadata'>): string[] {
-  const verdict = getActivityVerdict(entry.metadata)
-  const lines = describeActivityChanges(entry)
-  if (verdict === 'CONFIRMED') return [t('Kết luận: cảnh báo đúng'), ...lines]
-  if (verdict === 'REJECTED') return [t('Kết luận: bác bỏ cảnh báo'), ...lines]
-  return lines
+// Chữ không rỗng trong metadata (ghi chú, kết luận); khác thì null
+function readText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null
 }
 
-// Người làm một quyết định kèm vai trò, ví dụ "Trần An (Chuyên gia)"
+// Các vòng của một bên trước / sau trong nhật ký vòng đếm: bản mới ghi danh sách, bản cũ ghi một vòng hoặc bọc trong { rings } / { ring }
+export function ringRecordsOf(value: unknown): Record<string, unknown>[] {
+  if (Array.isArray(value)) {
+    return value.map(asRecord).filter((ring): ring is Record<string, unknown> => Array.isArray(ring?.points))
+  }
+  const record = asRecord(value)
+  if (!record) return []
+  if ('rings' in record) return ringRecordsOf(record.rings)
+  if ('ring' in record) return ringRecordsOf(record.ring)
+  return Array.isArray(record.points) ? [record] : []
+}
+
+// Số vòng đếm như web: "2 vòng", không có vòng nào là vòng mặc định của camera
+export function formatRingCount(value: unknown): string {
+  const count = ringRecordsOf(value).length
+  return count > 0 ? t('{count} vòng', { count }) : t('Vòng mặc định')
+}
+
+// 'YYYY-MM-DD' hoặc 'MM-DD' → 'DD/MM'; khoảng một ngày ghi một ngày
+const shortDay = (value: string) => value.slice(-5).split('-').reverse().join('/')
+const daySpan = (from: string, to: string) => (from === to ? shortDay(from) : `${shortDay(from)}–${shortDay(to)}`)
+
+// Lịch đếm sau khi sửa, như cột Nội dung của web: từng khung tạm, từng hồ sơ theo mùa kèm khoảng ngày; không có là khung mặc định
+function describeScheduleWindows(schedule: unknown): string[] {
+  const record = asRecord(schedule)
+  const listOf = (key: 'temporary' | 'profiles') => {
+    const items = record?.[key]
+    return Array.isArray(items) ? items.map(asRecord).filter((item): item is Record<string, unknown> => item !== null) : []
+  }
+  const text = (value: unknown) => (typeof value === 'string' ? value : '')
+  const lines = [
+    ...listOf('temporary').map(window => t('Khung tạm {span}', { span: daySpan(text(window.from), text(window.to)) })),
+    ...listOf('profiles').map(profile =>
+      t('Hồ sơ {name} {span}', { name: text(profile.name), span: daySpan(text(profile.from), text(profile.to)) }),
+    ),
+  ]
+  return lines.length > 0 ? lines : [t('Khung mặc định')]
+}
+
+// Nội dung một quyết định, như cột Nội dung của trang Lịch sử quyết định trên web: kiểm chứng cảnh báo ghi kết luận, loại cảnh báo và
+// ghi chú; kết luận báo cáo; lịch đếm ghi các khung của lịch mới; vòng đếm ghi số vòng trước → sau rồi từng vòng; các loại khác ghi
+// từng chỉ số cũ → mới. Không đọc được gì thì một câu chung, không để trống
+export function getDecisionLines(entry: Pick<ExpertActivityEntry, 'action' | 'metadata'>): string[] {
+  const metadata = entry.metadata ?? {}
+  if (entry.action === 'ALERT_VERDICT_SET') {
+    const verdict = getActivityVerdict(metadata)
+    const verdictText = verdict === 'CONFIRMED' ? t('Xác nhận sự cố thật') : verdict === 'REJECTED' ? t('Bác bỏ báo động giả') : null
+    const typeText = typeof metadata.type === 'string' ? getAlertTypeLabelOrOther(metadata.type) : null
+    const note = readText(metadata.note)
+    const head = [verdictText, typeText].filter(Boolean).join(' · ')
+    return [head || t('Kiểm chứng cảnh báo'), ...(note ? [`"${note}"`] : [])]
+  }
+  if (entry.action === 'HEALTH_REPORT_CONCLUDED') {
+    const text = readText(metadata.text) ?? readText(metadata.conclusion)
+    return [text ? t('Kết luận: "{text}"', { text }) : t('Đã cập nhật kết luận chuyên gia')]
+  }
+  if (entry.action === 'COUNTING_SCHEDULE_UPDATED') return describeScheduleWindows(metadata.after)
+  if (entry.action === 'COUNTING_RING_UPDATED') {
+    const before = formatRingCount(metadata.before)
+    const after = formatRingCount(metadata.after)
+    return [t('Vòng đếm: {change}', { change: before === after ? after : `${before} → ${after}` }), ...describeCountingRing(metadata.after)]
+  }
+  const lines = describeActivityChanges(entry)
+  return lines.length > 0 ? lines : [t('Đã cập nhật thông số vận hành của trang trại')]
+}
+
+// Người làm một quyết định như cột Người quyết định của web: tên rồi vai trò; chủ trại quyết thay khi farm chưa có chuyên gia (BR-22)
+// ghi "thay chuyên gia". Không có tên thì chỉ ghi vai trò
 export function getDecisionActorText(entry: Pick<ExpertActivityEntry, 'actor' | 'actor_role'>): string {
-  return `${entry.actor?.full_name ?? '_'} (${getRoleLabel(entry.actor_role)})`
+  const roleText =
+    entry.actor_role === 'FARM_OWNER'
+      ? t('{role} · thay chuyên gia', { role: getRoleLabel('FARM_OWNER') })
+      : getRoleLabel(entry.actor_role)
+  const name = readText(entry.actor?.full_name)
+  return name ? `${name} · ${roleText}` : roleText
 }
 
 // Bảng chi tiết một quyết định trong lịch sử (EXPERT-FR-009); scopeText là "nhà › Zone" màn đã tra sẵn
@@ -358,24 +427,6 @@ export function buildDecisionDetail(
       { label: t('Nơi'), value: scopeText || '_' },
     ],
     lines: getDecisionLines(entry),
-  }
-}
-
-// Bảng chi tiết một thay đổi của chủ trại chờ chuyên gia duyệt (EXPERT-FR-010); chỉ chuyên gia xử lý mục này (BR-22)
-export function buildReviewDetail(
-  review: Pick<ParameterReview, 'group' | 'status' | 'old_values' | 'new_values' | 'created_at' | 'reviewed_at'>,
-  scopeText: string,
-): ActivityDetail {
-  const facts = [
-    { label: t('Nơi'), value: scopeText || '_' },
-    { label: t('Bạn sửa lúc'), value: formatDateTime(review.created_at) },
-  ]
-  if (review.reviewed_at) facts.push({ label: t('Chuyên gia xử lý lúc'), value: formatDateTime(review.reviewed_at) })
-  return {
-    title: getParameterReviewGroupLabel(review.group),
-    status: getReviewStatusLabel(review.status),
-    facts,
-    lines: describeReviewChanges(review),
   }
 }
 
@@ -409,22 +460,4 @@ export function getProposalImpactLines(proposal: Pick<CoefficientProposal, 'pred
     lines.push(t('Thời gian trong ngưỡng dự kiến {next}', { next: percent(legacyInRange) }))
   }
   return lines
-}
-
-// Bảng chi tiết một gợi ý hệ số chủ trại đã gửi chuyên gia (EXPERT-FR-011)
-export function buildProposalDetail(
-  proposal: Pick<CoefficientProposal, 'status' | 'current_values' | 'suggested_values' | 'note' | 'created_at' | 'decided_at'>,
-  scopeText: string,
-): ActivityDetail {
-  const facts = [
-    { label: t('Nơi'), value: scopeText || '_' },
-    { label: t('Gửi lúc'), value: formatDateTime(proposal.created_at) },
-  ]
-  if (proposal.decided_at) facts.push({ label: t('Chuyên gia quyết định lúc'), value: formatDateTime(proposal.decided_at) })
-  return {
-    title: t('Gợi ý hệ số'),
-    status: getReviewStatusLabel(proposal.status),
-    facts,
-    lines: getProposalLines(proposal),
-  }
 }

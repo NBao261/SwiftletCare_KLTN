@@ -13,7 +13,6 @@ import {
   IdentificationBadgeIcon,
   InfoIcon,
   KeyIcon,
-  ListChecksIcon,
   PhoneIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -37,7 +36,6 @@ import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useCancelAccountDeletion } from '@/hooks/auth/useCancelAccountDeletion'
 import { useRequestAccountDeletion } from '@/hooks/auth/useRequestAccountDeletion'
-import { usePendingExpertReviewCount } from '@/hooks/expert-activity/usePendingExpertReviewCount'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useSwitchLanguage } from '@/hooks/i18n/useSwitchLanguage'
@@ -65,7 +63,8 @@ const SWITCHED_MESSAGES: Record<Language, string> = {
 
 /**
  * Tài khoản – trang đầy đủ cho Farm Owner theo ảnh mẫu: hồ sơ, lối tắt, thông báo, quản lý thành viên, bảo mật
- * (AUTH-FR-002/005/005c/006/012, ALERT-FR-002/005/006/013, EXPERT-FR-001/007/009/010/012).
+ * (AUTH-FR-002/005/005c/006/012, ALERT-FR-002/005/006/013, EXPERT-FR-001/007/012). Quyết định chuyên gia (EXPERT-FR-009, 010, 011)
+ * nằm ở Trang chủ (mục Quyết định chuyên gia, màn expert-decisions).
  * Domain Expert giữ trang cơ bản (ProfileBasicContent). Mục Report 3 có mà backend chưa có route dùng dữ liệu mẫu, có nhãn
  */
 export default function ProfileScreen() {
@@ -132,7 +131,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
   // Lối tắt Thông báo mở chuông nên hiện cùng số với chuông: thông báo chưa đọc + cảnh báo chưa xác nhận
   const bellCounts = useBellCounts()
   const pendingDaysQuery = usePendingHealthDays()
-  const pendingReviewQuery = usePendingExpertReviewCount(farm?._id ?? '')
   const requestDeletion = useRequestAccountDeletion()
   const cancelDeletion = useCancelAccountDeletion()
   // Số ngày còn lại tới hạn xử lý yêu cầu xoá: cập nhật mỗi giờ là đủ
@@ -240,14 +238,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
                   : t('{count} ngày chờ chấm', { count: pendingDaysQuery.data.length })
               }
               onPress={() => router.push('/health')}
-            />
-            <ProfileShortcutCard
-              icon={ListChecksIcon}
-              title={t('Quyết định chuyên gia')}
-              caption={
-                pendingReviewQuery.data === undefined ? '_' : t('{count} mục chờ duyệt', { count: pendingReviewQuery.data })
-              }
-              onPress={() => router.push('/(tabs)/profile/expert-activity')}
             />
           </ScrollView>
         </HomeSection>

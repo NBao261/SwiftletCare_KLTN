@@ -52,7 +52,8 @@ export function InvitationAnswerSection({ invitationId, onDone }: InvitationAnsw
             label={t('Xem trang trại')}
             size="md"
             trailingIcon={ArrowRightIcon}
-            onPress={() => router.navigate({ pathname: '/(tabs)/farms', params: { farmId: answered.farmId } })}
+            // Về bản tab đang có dưới chuông (gỡ chuông và trang thông báo) thay vì chồng thêm một bản tab lên stack gốc
+            onPress={() => router.dismissTo({ pathname: '/(tabs)/farms', params: { farmId: answered.farmId } })}
           />
         )}
       </View>

@@ -168,9 +168,10 @@ export default function NotificationDetailScreen() {
           <Text variant="body">{translateNotificationText(humanizeChangeText(notification.body))}</Text>
           {renderAction()}
         </Card>
-        {/* Quyết định của chuyên gia: lịch sử hoạt động hiện ngay bên dưới, dòng của thông báo này có nhãn riêng */}
+        {/* Quyết định của chuyên gia: lịch sử quyết định hiện ngay bên dưới (như màn Quyết định chuyên gia), dòng của thông báo này có
+            nhãn riêng */}
         {notification.ref?.kind === 'expert_decision' && (
-          <HomeSection isCompact title={t('Hoạt động chuyên gia')}>
+          <HomeSection isCompact title={t('Lịch sử quyết định')}>
             {farm ? (
               <ExpertDecisionList farmId={farm._id} enabled highlightedId={notification.ref.id} />
             ) : (

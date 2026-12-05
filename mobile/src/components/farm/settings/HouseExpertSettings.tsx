@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
 import { ExpertCountingScheduleSection } from '@/components/farm/settings/ExpertCountingScheduleSection'
@@ -268,7 +269,7 @@ export function HouseExpertSettings() {
           // Đổi tab lớn thì cuộn về đầu tab mới
           key={tab}
           ref={scrollRef}
-          bottomOffset={Spacing.xl}
+          bottomOffset={FORM_KEYBOARD_BOTTOM_OFFSET}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           // Tab Theo khu vực: hàng chip khu vực dính trên khi cuộn
@@ -287,6 +288,8 @@ export function HouseExpertSettings() {
             {isZoneTab ? renderZoneSections() : renderHouseTab()}
           </View>
         </KeyboardAwareScrollView>
+        {/* Như các trang cài đặt khác (MOBILE_GUIDE 3.10): thanh ‹ › "Xong" sát trên bàn phím số */}
+        <FormKeyboardToolbar />
       </View>
       {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}

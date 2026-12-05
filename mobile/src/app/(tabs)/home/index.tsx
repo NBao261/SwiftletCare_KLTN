@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { HomeHeader } from '@/components/home/HomeHeader'
 import { AlertVerdictsCard } from '@/components/home/AlertVerdictsCard'
+import { ExpertDecisionsCard } from '@/components/home/ExpertDecisionsCard'
 import { HarvestCard } from '@/components/home/HarvestCard'
 import { HealthReportsCard } from '@/components/home/HealthReportsCard'
 import { OverviewStats } from '@/components/home/OverviewStats'
@@ -122,12 +123,15 @@ function OperationsHome() {
               </View>
             )}
             <RelayOverrideStrip />
-            {/* Hai mục mở màn chi tiết như hai trang cùng tên của web, bố cục như khối Khuyến nghị; tóm tắt theo nhà đang xem */}
+            {/* Các mục mở màn chi tiết như các trang cùng tên của web, bố cục như khối Khuyến nghị; tóm tắt theo nhà, trang trại
+                đang xem */}
             <View style={styles.taskGroup}>
               <HealthReportsCard />
               <HarvestCard />
               {/* Kiểm chứng cảnh báo suy luận như trang cùng tên của web: chủ trại (kết luận khi farm chưa có chuyên gia) */}
               {canPerform(user, 'viewAlertVerdicts') && <AlertVerdictsCard />}
+              {/* Quyết định chuyên gia như hai trang Lịch sử quyết định, Duyệt & đề xuất của web (trước nằm ở tab Tài khoản) */}
+              {canPerform(user, 'viewExpertActivity') && <ExpertDecisionsCard />}
             </View>
           </View>
         </ScrollView>

@@ -56,7 +56,8 @@ const GROUP_ICONS: Record<NotificationGroup, Icon> = {
 }
 
 // Mục "Thông báo" của chuông (EXPERT-FR-007): mọi thông báo trừ thông báo về cảnh báo (nằm ở mục Cảnh báo), mới nhất trước, tải thêm khi
-// cuộn. Các dòng chung một khung trắng: icon, tiêu đề, giờ - ngày, chấm đỏ là chưa đọc; chạm mở trang chi tiết (nút cuối trang mở thẳng
+// cuộn. Các dòng chung một khung trắng: icon, tiêu đề, giờ - ngày; chưa đọc thì đậm, đã đọc thì mờ, không có chấm tròn (mọi role, user
+// 04/12/2026); chạm mở trang chi tiết (nút cuối trang mở thẳng
 // việc của thông báo); vuốt trái hiện nút xoá (DELETE /notifications; thông báo chưa đọc được đánh dấu đã đọc trước). Thông báo trỏ tới
 // việc còn chờ có nút "Cần xử lý ›", việc đã xong ghi "Đã xử lý"; đầu danh sách là khối "Việc cần theo dõi" (user, 01/12/2026).
 // Thứ tự vẫn mới nhất trước vì danh sách tải theo trang
@@ -68,9 +69,6 @@ export function NotificationInboxList() {
   const openNotification = useOpenNotification()
   const getWorkState = usePendingNotificationState()
   const user = useAuthStore(state => state.user)
-  // Kỹ thuật viên: không có chấm đỏ, thông báo đã đọc mờ đi, nút "Cần xử lý" dưới phần chữ (user, 04/12/2026); vai trò khác
-  // giữ chấm đỏ và nút bên phải
-  const fadesReadRows = canPerform(user, 'viewTechnicianWork')
   const toast = useToastMessage()
   // Bỏ mục trùng _id: thông báo mới qua socket đẩy dòng cuối trang 1 sang trang 2 trong lúc đang tải
   const notifications = flattenUniquePages(query.data?.pages).filter(notification => !isAlertNotification(notification))
@@ -163,8 +161,6 @@ export function NotificationInboxList() {
               isFirst={index === 0}
               isLast={index === notifications.length - 1}
               isUnread={!notification.read_at}
-              readMarker={fadesReadRows ? 'faded' : 'dot'}
-              isTrailingBelow={fadesReadRows}
               onPress={() => openNotification(notification)}
               onDelete={() => deleteNotification(notification)}
               trailing={

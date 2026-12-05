@@ -18,15 +18,18 @@ export interface ExpertActivityPageParams {
   status?: string
   // Một loại hành động của lịch sử quyết định (enum type của GET /expert-activity)
   type?: string
+  // Chỉ quyết định ở một nhà (lịch sử quyết định lọc tới nhà, như web)
+  houseId?: string
 }
 
-function toQuery({ farmId, page, limit, status, type }: ExpertActivityPageParams): Record<string, string> {
+function toQuery({ farmId, page, limit, status, type, houseId }: ExpertActivityPageParams): Record<string, string> {
   return {
     farmId,
     ...(page ? { page: String(page) } : {}),
     ...(limit ? { limit: String(limit) } : {}),
     ...(status ? { status } : {}),
     ...(type ? { type } : {}),
+    ...(houseId ? { houseId } : {}),
   }
 }
 

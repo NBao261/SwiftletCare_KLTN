@@ -12,6 +12,7 @@ import type { House } from '@/types'
 import { formatVietnamTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { findCurrentAndNextShift, formatShiftDay, formatShiftHours, getRosterRoleLabel, hasAnyShift } from '@/utils/roster.utils'
+import { RETURN_TO_HOME } from '@/utils/navigation.utils'
 
 // Ca đổi theo phút: cập nhật mỗi phút
 const CLOCK_INTERVAL_MS = 60 * 1000
@@ -55,7 +56,13 @@ export function TechnicianShiftCard({ houses, isLoading, isError, onRetry }: Tec
       <Card
         tone="inverse"
         style={styles.row}
-        onPress={() => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: current.house._id } })}
+        // Lối tắt từ Trang chủ: ‹ ở màn nhà về Trang chủ, không về danh sách Nhà yến (như thẻ Zone của chủ trại)
+        onPress={() =>
+          router.navigate({
+            pathname: '/(tabs)/farms/[houseId]',
+            params: { houseId: current.house._id, returnTo: RETURN_TO_HOME },
+          })
+        }
         accessibilityLabel={`${t('Đang trong ca')}: ${detail}`}
         accessibilityHint={t('Mở màn nhà yến')}
       >
