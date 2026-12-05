@@ -68,6 +68,8 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 **Forecasting & Tuning Suggestion:** Forecast humidity and temperature for the next 60 minutes and warn before a threshold is crossed; measure control performance (time in range, relay switching); suggest fuzzy-control coefficients from recorded data.
 
+**Relay Log & Switching Review:** Log every relay change with the condition that caused it; each day review the switching of every relay against a budget derived from its rated life and, when it is exceeded, propose coefficients that switch less without losing time in range; raise a suggestion when alerts of one type keep turning out false. Nothing is applied without the Domain Expert.
+
 **Bird Counting:** Detect, track and count swiftlets entering and exiting; aggregate the counts per morning and evening session; compute the daily return rate and the flock trend, and alert when the return rate drops abnormally, with the rainfall of the session; stream the annotated video.
 
 **Alert Routing & Work Orders:** Classify alerts by severity, merge repeated occurrences of the same incident and close them automatically when conditions recover; send each alert first to the Farm Technician of the house and escalate it to the Farm Owner when it is not acknowledged within 15 minutes (critical alerts reach both at once); open a Work Order for a fault that needs a visit and close it only after the data have stayed recovered for 10 minutes; measure the time to acknowledge and to resolve (MTTA, MTTR).
@@ -79,6 +81,8 @@ The system combines three sources of evidence (environmental sensors, noise leve
 #### 2. Farm Owner
 
 **Farm, House & Team Management:** Register farms, houses (with their stage: attracting birds or occupied) and zones; invite co-owners, the Domain Expert and Farm Technicians, and assign each technician to houses with a duty roster.
+
+**Installation Planning:** Plan the installation of a new house (controllers per zone, AI nodes per entrance), submit it to the Administrator, follow each device from the stock to its first data, and approve its commissioning.
 
 **Device Setup:** Add a controller to a zone in the mobile app by scanning the QR code on its label (device ID and activation key) and the QR code of the floor; only the Wi-Fi network is entered on the device. Move a controller to another floor or remove it the same way, and follow the setup until the configuration is applied.
 
@@ -100,7 +104,9 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 **Alerts First:** Receive the alerts of the assigned houses first, acknowledge them and record the cause found on site with a photo when an equipment alert is closed; check every inferred alert of the assigned houses on site and record what is observed.
 
-**Work Orders:** Carry out repair and preventive Work Orders, record the work, the cause and photos; the Work Order goes to the Farm Owner only after the data confirm recovery.
+**Work Orders:** Carry out repair and preventive Work Orders, record the work, the cause and photos, and end each visit with one outcome (fixed, false alert with a threshold proposal, device damaged waiting for a replacement, not resolved); a fix goes to the Farm Owner only after the data confirm recovery.
+
+**Installation & Commissioning:** Receive the devices of an installation plan by scanning their labels, report missing or defective ones, install each device with its checklist and photos and register it with the two QR scans.
 
 **Inspection & Calibration:** Follow periodic inspection checklists (water tank, nozzles, fans, doors, signs of rats or snakes) and record maintenance and sensor calibration.
 
@@ -124,7 +130,7 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 #### 5. Supporting roles (outside the main flow)
 
-**Administrator:** Technical administrator of the installation: create the Farm Owner's account, lock accounts and handle data-deletion requests, keep the device stock with its printed labels, the system-wide default thresholds with their sources and the audit log, see every device with its device alerts, diagnose it remotely and send restarts, configuration pushes and firmware updates; no relay control and no access to the environmental data. The Administrator does not create or manage farms.
+**Administrator:** Technical administrator of the installation: create the Farm Owner's account, lock accounts and handle data-deletion requests, keep the device stock with its printed labels, allocate devices to the Farm Owners' installation plans and replace missing, defective or damaged ones, the system-wide default thresholds with their sources and the audit log, see every device with its device alerts, diagnose it remotely and send restarts, configuration pushes and firmware updates; no relay control and no access to the environmental data. The Administrator does not create or manage farms.
 
 ### D. Main flow
 
@@ -143,6 +149,8 @@ The system combines three sources of evidence (environmental sensors, noise leve
 **Flow 7: Preventive Maintenance:** The Farm Owner defines maintenance plans for each kind of equipment, by run hours (pump, fan) and by calendar (cleaning sensors and nozzles, calibration), with their checklists. The system counts the run hours from the relay state, confirmed by the measured current; when a plan falls due it raises a maintenance alert and opens a preventive Work Order for the Farm Technician of the house, who follows the checklist, records the work and photos. Recording the work resets the counter and schedules the next due date; an overdue plan escalates to the Farm Owner, and a defect found on the way opens a repair Work Order (Flow 2).
 
 **Flow 8: Recommendation Loop:** The Domain Expert writes rules (or approves those the Farm Owner drafts) made of a condition on the data, a time window and a recommended action. Every day the system evaluates the rules for each house and raises a recommendation with the charts that triggered it. The Farm Owner accepts it (it then becomes a Work Order or a proposed parameter change) or rejects it with a reason; 7 days after an accepted recommendation the system measures the related indicator again and compares it with the period before, so the Domain Expert can see how effective each rule is. The system never concludes a cause nor changes a parameter by itself.
+
+**Flow 9: Installation & Commissioning of a House:** The Farm Owner creates a house with its zones and writes its installation plan: how many controllers in each zone and how many AI nodes at the entrances. The Administrator allocates devices from the stock to the plan, or returns it when the stock cannot fill it. The Farm Owner or the Farm Technician of the house receives the devices by scanning their labels and reports any device missing or defective, which the Administrator replaces. Each received device opens an installation Work Order with its checklist and photos; the technician installs it and registers it with the two QR scans of the supporting device setup. A device is commissioned once it is online, runs its zone's configuration and has sent every reading for 10 minutes, and the Farm Owner approves; the house is in operation when every device of the plan is commissioned.
 
 **Supporting flows:** (1) Device setup by the Farm Owner or the Farm Technician of the house: the Administrator adds the device to the stock and prints its label; the Farm Owner or the Farm Technician scans the label and the QR code of the floor in the mobile app and enters only the Wi-Fi network on the device; the backend links the device to that zone and sends it that zone's configuration. (2) Remote device maintenance by the Administrator (diagnosis, restart, configuration push, firmware update), each notified to the Farm Owner. (3) Account and access management, including technician assignment and duty rosters. (4) Notification settings: channels per alert type and quiet hours, critical alerts always delivered. (5) System administration: default thresholds with their sources, audit log and technical overview. (6) Harvest recording and season summary: the Farm Technician enters a harvest (date, zone, nest count, weight, nest type, photo) and the Farm Owner confirms it; the system closes the harvest cycle of that zone, compares its yield with the previous cycle and the same period of the previous year together with the health of the cycle, and the Domain Expert writes a conclusion for the next season; harvests happen a few times a year, and the comparison shows relations, not causes.
 
@@ -245,3 +253,9 @@ Default temperature, humidity and light thresholds are taken from the swiftlet-f
 (22) Houses have a stage (attracting birds or occupied); the Domain Expert prepares configuration profiles that the Farm Owner applies to several houses; a farm overview compares houses on operational indicators, including the estimated energy of the pump and the fan.
 
 (23) A device simulator generates many controllers and cameras for the load tests and for demonstrating several houses when only one real house is available.
+
+(24) The installation and commissioning of a house becomes a main flow (Flow 9): a plan from the Farm Owner, devices allocated by the Administrator, received by their labels, installed through Work Orders and commissioned by their first complete data (supervisor review, 05/12/2026).
+
+(25) Every on-site visit ends with one outcome (fixed, false alert with a threshold proposal, device damaged waiting for a replacement, not resolved), and a threshold breach not cleared within an hour calls the Farm Technician (supervisor review, 05/12/2026).
+
+(26) Every relay change is logged with its cause; a daily switching review proposes coefficients that switch less, and repeated false alerts raise a suggestion, both applied only by the Domain Expert (supervisor review, 05/12/2026).
