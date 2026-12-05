@@ -22,6 +22,7 @@ import { ParameterReview } from '@/models/parameterReview.model'
 import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { PushToken } from '@/models/pushToken.model'
 import { RelayOverrideLog } from '@/models/relayOverrideLog.model'
+import { RelayEvent } from '@/models/relayEvent.model'
 import { SystemSetting } from '@/models/systemSetting.model'
 import { Telemetry } from '@/models/telemetry.model'
 import { User } from '@/models/user.model'
@@ -42,7 +43,7 @@ export const ALL_MODELS: AnyModel[] = [
   RecommendationRule,
   Alert, AudioTrack, AuditLog, BirdCountBucket, BirdCountRecord, SensorNode, CameraNode, CoefficientProposal,
   Farm, FirmwareImage, FirmwareRollout, HarvestBatch, HarvestCycle, House, HouseHealthDay, HouseHealthReport, Zone, Invitation, MaintenancePlan, Notification, ParameterReview,
-  PushToken, ProvisionedDevice, RelayOverrideLog, SystemSetting, Telemetry, User, WeatherObservation, WorkOrder,
+  PushToken, ProvisionedDevice, RelayEvent, RelayOverrideLog, SystemSetting, Telemetry, User, WeatherObservation, WorkOrder,
 ]
 
 export interface JsonSchemaNode {
