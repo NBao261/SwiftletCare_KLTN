@@ -5908,8 +5908,10 @@ paths:
       summary: "Gợi ý hệ số logic mờ từ mô hình học trên dữ liệu thật (ANALYTICS-FR-010)"
       description: |
         Hồi quy Δh(10') = a·%phun + b·%quạt + c·(T−T̄) + d trên ≤ 14 ngày, mô phỏng 24 giờ gần nhất với
-        120 bộ hệ số. CHỈ đề xuất, không ghi gì. `suggestion` null kèm `reason` khi < 3 ngày dữ liệu,
-        R² < 0.3, phun sương không làm tăng ẩm, hoặc hệ số hiện tại đã gần tốt nhất.
+        120 bộ hệ số (BR-06: `fuzzy_window_sec` nằm trong lưới; mỗi bộ có thời gian trong ngưỡng và số lần đóng cắt
+        mỗi relay). CHỈ đề xuất, không ghi gì. Cửa sổ không đổi thời gian trong ngưỡng của mô hình 10 phút nên gợi ý
+        này giữ `fuzzy_window_sec` hiện tại; rà soát đóng cắt mỗi ngày mới đổi nó. `suggestion` null kèm `reason` khi
+        < 3 ngày dữ liệu, R² < 0.3, phun sương không làm tăng ẩm, hoặc hệ số hiện tại đã gần tốt nhất.
       parameters:
         - { name: zoneId, in: query, required: true, schema: { type: string } }
       responses:
@@ -5934,6 +5936,12 @@ paths:
                               inRangeSuggested: { type: number }
                               mistingNow: { type: number }
                               mistingSuggested: { type: number }
+                              switchesMistingNow: { type: integer, description: "Số lần đóng cắt phun sương dự đoán trong 24 giờ" }
+                              switchesMistingSuggested: { type: integer }
+                              switchesVentilationNow: { type: integer }
+                              switchesVentilationSuggested: { type: integer }
+                              shortCyclesNow: { type: integer, description: "Xung ngắn hơn `short_cycle_sec` (BR-48)" }
+                              shortCyclesSuggested: { type: integer }
                           model:
                             type: object
                             nullable: true
@@ -6289,6 +6297,62 @@ paths:
                                 from: { type: string, format: date-time }
                                 to: { type: string, format: date-time, nullable: true }
         "400": { description: "from sau to, hoặc quá 7 ngày", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /analytics/switching-review:
+    get:
+      tags: [Analytics]
+      summary: "Rà soát đóng cắt một ngày của Zone (ANALYTICS-FR-019, BR-48) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN (nhà được giao)"
+      description: |
+        Tính lại từ nhật ký relay (không lưu kết quả), ngày theo giờ Việt Nam, relay phun sương và quạt của từng Bộ điều khiển:
+        số lần đổi trạng thái, theo nguyên nhân, số lần `AUTO` so với hạn mức mỗi ngày, thời gian bật, chu kỳ ngắn (hai lần đổi
+        `AUTO` liền nhau cách nhau dưới `short_cycle_sec`). Lần tay và lần bị ép chỉ hiện, không tính hạn mức.
+        Job 00:20 rà ngày hôm trước: relay vượt hạn mức hoặc có chu kỳ ngắn thì mở một `CoefficientProposal`
+        `source=SWITCHING_REVIEW` với bộ hệ số ít đóng cắt nhất mà thời gian trong ngưỡng dự đoán không thấp hơn bộ hiện tại quá
+        `switching_tradeoff_pts`, thay đề xuất đang chờ của Zone (SUPERSEDED). `proposal` là đề xuất job mở cho ngày đó; không có
+        thì `reason` nói vì sao (trong hạn mức, ít dữ liệu, R² thấp, đánh đổi quá mức, hoặc job chưa chạy). Thiếu `date` là hôm qua;
+        ngày trong tương lai → 400. Administrator → 403.
+      parameters:
+        - { name: zoneId, in: query, required: true, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: "YYYY-MM-DD giờ Việt Nam" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          date: { type: string, format: date }
+                          from: { type: string, format: date-time }
+                          to: { type: string, format: date-time }
+                          budget_per_day: { type: object, properties: { misting: { type: integer }, ventilation: { type: integer } } }
+                          needs_review: { type: boolean, description: "Có relay vượt hạn mức hoặc có chu kỳ ngắn" }
+                          relays:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                node_id: { type: string }
+                                device_id: { type: string, nullable: true }
+                                relay: { type: string, enum: [misting, ventilation] }
+                                switches: { type: integer }
+                                by_cause: { type: object, additionalProperties: { type: integer }, description: "Theo AUTO, MANUAL, OVERRIDE_END, SAFE_STATE, MISTING_LATCH" }
+                                auto_switches: { type: integer }
+                                budget: { type: integer }
+                                over_budget: { type: boolean }
+                                on_sec: { type: integer }
+                                short_cycles: { type: integer }
+                          proposal: { allOf: [{ $ref: "#/components/schemas/CoefficientProposal" }], nullable: true }
+                          predicted: { type: object, nullable: true, description: "Như `predicted` của /analytics/control/suggestion" }
+                          reason: { type: string, nullable: true }
+        "400": { description: "Ngày trong tương lai", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
@@ -7255,7 +7319,8 @@ paths:
       tags: [ExpertActivity]
       summary: "Áp một đề xuất tham số (OPS-FR-010, Report 3 §6.10) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
       description: |
-        Đặt giá trị qua đúng hàm sửa của nhóm: `values` (khoá của nhóm), không gửi thì dùng số đề xuất. `thresholds` ghi lịch sử
+        Đặt giá trị qua đúng hàm sửa của nhóm: `values` (khoá của nhóm), không gửi thì dùng số đề xuất. Đề xuất khi có cảnh báo
+        giả (`source=FALSE_ALERT_REVIEW`, EXPERT-FR-023) không kèm số: thiếu `values` → 422. `thresholds` ghi lịch sử
         `source=PROPOSAL` và gửi lại cấu hình mọi controller của Zone; `detection`, `return_rate_drop` như lần sửa thường.
         `PROPOSED` → `ACCEPTED` (`new_values` là giá trị đã áp), audit `PROPOSAL_ACCEPTED`, báo người đề xuất. Áp lỗi thì đề xuất
         trở lại `PROPOSED`. Sai người quyết định (Chủ nhà yến khi có chuyên gia, chuyên gia khi không có) → 403; đã quyết → 409.
@@ -7368,10 +7433,10 @@ paths:
   /expert-activity/proposals/{id}/approve:
     put:
       tags: [ExpertActivity]
-      summary: "Chuyên gia duyệt đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT"
+      summary: "Duyệt đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
       description: |
         Áp `suggested_values` như ENV-FR-021 (lịch sử `source=SUGGESTION_APPROVED`, gửi xuống thiết bị);
-        `PROPOSED` → `APPROVED`; báo Farm Owner, audit `PROPOSAL_APPROVED`.
+        `PROPOSED` → `APPROVED`; báo Farm Owner, audit `PROPOSAL_APPROVED`. Sai người quyết định (BR-22) → 403.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "200":
@@ -7392,7 +7457,7 @@ paths:
   /expert-activity/proposals/{id}/reject:
     put:
       tags: [ExpertActivity]
-      summary: "Chuyên gia từ chối đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT"
+      summary: "Từ chối đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
       description: "PROPOSED → REJECTED; bắt buộc ghi chú (422); báo Farm Owner, audit PROPOSAL_REJECTED."
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -9469,8 +9534,20 @@ components:
         source: { type: string, enum: [OWNER, TECHNICIAN, FALSE_ALERT_REVIEW], nullable: true }
         work_order_id: { type: string, nullable: true }
         alert_id: { type: string, nullable: true }
+        evidence:
+          type: array
+          nullable: true
+          description: "FALSE_ALERT_REVIEW (EXPERT-FR-023): các cảnh báo đã đếm; `false_by` trống là cảnh báo không giả"
+          items:
+            type: object
+            properties:
+              alert_id: { type: string }
+              at: { type: string, format: date-time }
+              title: { type: string }
+              false_by: { type: string, enum: [REJECTED, NOTHING_UNUSUAL, FALSE_ALERT], nullable: true }
+              reading: { type: object, nullable: true }
         note: { type: string, nullable: true, description: "Lý do bác đề xuất" }
-        changed_by: { type: string }
+        changed_by: { type: string, nullable: true, description: "Trống khi hệ thống mở (FALSE_ALERT_REVIEW)" }
         reviewed_by: { type: string, nullable: true }
         reviewed_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -9478,15 +9555,16 @@ components:
 
     CoefficientProposal:
       type: object
-      description: "EXPERT-FR-011, Report 3 §6.11 — gợi ý hệ số Farm Owner gửi chuyên gia"
+      description: "EXPERT-FR-011, ANALYTICS-FR-019, Report 3 §6.11 — gợi ý hệ số Farm Owner gửi chuyên gia, hoặc rà soát đóng cắt mở"
       properties:
         _id: { type: string }
         zone_id: { type: string }
         farm_id: { type: string }
-        submitted_by: { type: string }
-        suggested_values: { type: object, description: "Hệ số gợi ý lúc gửi (fuzzy_humidity_band, fuzzy_temp_band, fuzzy_fan_dry_level)" }
+        submitted_by: { type: string, nullable: true, description: "Trống khi rà soát đóng cắt mở" }
+        source: { type: string, enum: [OWNER, SWITCHING_REVIEW], nullable: true, description: "Bản ghi cũ không có là OWNER" }
+        suggested_values: { type: object, description: "Hệ số gợi ý lúc gửi (fuzzy_humidity_band, fuzzy_temp_band, fuzzy_fan_dry_level; SWITCHING_REVIEW thêm fuzzy_window_sec)" }
         current_values: { type: object, description: "Hệ số đang dùng lúc gửi" }
-        predicted: { type: object, nullable: true, description: "% thời gian trong ngưỡng và % phun dự kiến (hiện tại / gợi ý)" }
+        predicted: { type: object, nullable: true, description: "% thời gian trong ngưỡng, % phun, số lần đóng cắt mỗi relay và chu kỳ ngắn dự kiến (hiện tại / gợi ý)" }
         status: { type: string, enum: [PROPOSED, APPROVED, REJECTED, SUPERSEDED] }
         note: { type: string, nullable: true, description: "Lý do từ chối" }
         decided_by: { type: string, nullable: true }

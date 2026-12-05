@@ -1,5 +1,6 @@
 import {
-  fitPlantModel, inputsValid, mistingDemand, rampDown, rampUp, searchTuning, simulate, tri, ventilationDemand,
+  fitPlantModel, inputsValid, mistingDemand, rampDown, rampUp, relaySwitching, searchFewerSwitches, searchTuning, simulate,
+  simulateGrid, totalSwitches, tri, ventilationDemand,
   type Limits, type PlantModel, type Step,
 } from '@/utils/fuzzyModel.util'
 
@@ -94,5 +95,48 @@ describe('grid search', () => {
     const dryHouse: PlantModel = { a: 0.04, b: -0.02, c: 0, d: -2.5, tMean: 28, r2: 0.9, samples: 500 }
     const day = Array.from({ length: 144 }, () => ({ humidity: 80, temperature: 28, misting: 0, ventilation: 0 }))
     expect(searchTuning(dryHouse, day, LIMITS).tuning.humidityBand).toBeGreaterThan(8)
+  })
+})
+
+describe('switching model (BR-06, BR-48)', () => {
+  it('counts 2 switches per window while 0 < demand < 1, none at 0 or 100 %', () => {
+    expect(relaySwitching(0, 120).switches).toBe(0)
+    expect(relaySwitching(1, 120).switches).toBe(0)
+    expect(relaySwitching(0.5, 120).switches).toBe(10)
+    expect(relaySwitching(0.5, 600).switches).toBe(2)
+  })
+
+  it('a 3 % pulse in a 120 s window is a short cycle, 50 % is not', () => {
+    expect(relaySwitching(0.03, 120).shortCycles).toBe(5)
+    expect(relaySwitching(0.97, 120).shortCycles).toBe(5)
+    expect(relaySwitching(0.5, 120).shortCycles).toBe(0)
+  })
+
+  it('grid has 120 sets; a longer window switches less at the same in-range time', () => {
+    const model: PlantModel = { ...TRUE_MODEL, tMean: 28, r2: 0.9, samples: 500 }
+    const day = syntheticRun(144, 7)
+    expect(simulateGrid(model, day, LIMITS)).toHaveLength(120)
+    const short = simulate(model, day, LIMITS, { humidityBand: 8, tempBand: 4, fanDryLevel: 0.4, windowSec: 60 })
+    const long = simulate(model, day, LIMITS, { humidityBand: 8, tempBand: 4, fanDryLevel: 0.4, windowSec: 600 })
+    expect(long.inRangePct).toBe(short.inRangePct)
+    expect(totalSwitches(long)).toBeLessThan(totalSwitches(short))
+  })
+
+  it('the switching search keeps in-range time within the trade-off', () => {
+    const model: PlantModel = { ...TRUE_MODEL, tMean: 28, r2: 0.9, samples: 500 }
+    const day = syntheticRun(144, 7)
+    const current = simulate(model, day, LIMITS, { humidityBand: 8, tempBand: 4, fanDryLevel: 0.4, windowSec: 60 })
+    const { best } = searchFewerSwitches(model, day, LIMITS, current, 2)
+    expect(totalSwitches(best!.result)).toBeLessThan(totalSwitches(current))
+    expect(best!.result.inRangePct).toBeGreaterThanOrEqual(current.inRangePct - 2)
+  })
+
+  it('refuses when every set with fewer switches costs more in-range time than the trade-off', () => {
+    const model: PlantModel = { ...TRUE_MODEL, tMean: 28, r2: 0.9, samples: 500 }
+    const day = syntheticRun(144, 7)
+    const current = simulate(model, day, LIMITS, { humidityBand: 8, tempBand: 4, fanDryLevel: 0.4, windowSec: 60 })
+    const { best, refused } = searchFewerSwitches(model, day, LIMITS, current, -101)
+    expect(best).toBeNull()
+    expect(totalSwitches(refused!.result)).toBeLessThan(totalSwitches(current))
   })
 })
