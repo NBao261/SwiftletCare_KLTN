@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.3.1 (Review 2, final scope) |
+| Document version | 4.3.2 (Review 2, final scope) |
 | Date | 05/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -701,7 +701,7 @@ The defaults of the fuzzy coefficients (BR-05) and of the detection parameters (
 | BR-46 | House stage | For a house in stage `ATTRACTING`, the flock indicator is not assessed and `LOW_RETURN_RATE` is not raised; the reasons of the daily status say "attracting stage"; changing to `OCCUPIED` starts the comparison window of BR-21 on the next complete day |
 | BR-47 | Installation plan | A house has at most one plan that is not `COMMISSIONED` or `CANCELLED`. A stock entry allocated to a plan is reserved for its house until it is registered or the plan is cancelled: registering it in another house is rejected. A device is commissioned when it is `ONLINE`, runs its zone's configuration version (FARM-FR-012) and, for a controller, has sent every reading for `recovery_verify_min`, for an AI node, has reported camera status `OK` with frames for the same time, and the Farm Owner approves its installation Work Order; a plan is commissioned when all its devices are |
 | BR-48 | Relay switching budget and short cycles | Daily switching budget of a relay = its rated switchings (service limits, Section 4.5) / the target service life in days (Section 4.5), ≈ 274 a day with the current values. A short cycle is an ON or OFF period shorter than `short_cycle_sec` under automatic control. Only automatic changes count against the budget; manual changes and changes forced by the safe state are shown, not counted |
-| BR-49 | False-alert suggestion | Over the last `false_alert_window_days`, at least `false_alert_min_count` alerts of one inferred type in a zone (a house for `LOW_RETURN_RATE`), of which at least `false_alert_min_share` were rejected by the expert, found normal on site or ended as a false alert (Section 4.5). The parameter named: `NOISE_ANOMALY` → `noise_margin_db`, `noise_min_sec`; `LOW_RETURN_RATE` → `return_rate_drop_pct`; `SENSOR_ANOMALY`, `FORECAST_BREACH` → the zone's thresholds of the metric. The expert sets the value |
+| BR-49 | False-alert suggestion | Over the last `false_alert_window_days`, at least `false_alert_min_count` alerts of one inferred type in a zone (a house for `LOW_RETURN_RATE`), of which at least `false_alert_min_share` were rejected by the expert, found normal on site or ended as a false alert (Section 4.5). The parameter named: `NOISE_ANOMALY` → `noise_margin_db`, `noise_min_sec`; `LOW_RETURN_RATE` → `return_rate_drop_pct`; `FORECAST_BREACH` → the zone's thresholds of the metric. `SENSOR_ANOMALY` follows the fixed rules of BR-14, has no parameter to change and is not counted. After the expert decides a suggestion, only the alerts raised later count for the next one of that zone (house) and type. The expert sets the value |
 
 
 ### 4.5 Engineering Constants (A-4)
@@ -1268,6 +1268,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.3.2 | 05/12/2026 | BR-49 made consistent with 4.3.1 while coding gap G-39: `SENSOR_ANOMALY` is not counted, since BR-14 has no parameter to change; after a decision on a false-alert suggestion, only later alerts count, so a rejected suggestion does not come back the next day from the same alerts |
 | 4.3.1 | 05/12/2026 | OPS-FR-010 made consistent with OPS-FR-008 and BR-14 while coding gap G-38: `FIXED` keeps the photos of a repair optional, as OPS-FR-008 says; `FALSE_ALERT` is accepted for the alert types with a parameter that can be changed (`THRESHOLD_BREACH`, `FORECAST_BREACH`, `NOISE_ANOMALY`, `LOW_RETURN_RATE`) and proposes a value of that parameter; `SENSOR_ANOMALY` has no such parameter |
 | 4.3.0 | 05/12/2026 | Supervisor review of 05/12/2026 (BM03 rows 23–25). New main flow MF-09 installation and commissioning of a house (FARM-FR-016…021, OPS-FR-011, BR-47, Sections 6.25, 6.26), Administrator and Farm Technician tasks in Sections 2.3 and 2.4. MF-02: a visit ends with one outcome (OPS-FR-010) and a Work Order may wait for a replacement (`WAITING_PARTS`, Section 6.19); a threshold breach still open after `breach_visit_min` opens a Work Order (BR-39). MF-01 and MF-05: relay log with causes (ENV-FR-031, ANALYTICS-FR-018), daily switching review with a switching-aware suggestion (ANALYTICS-FR-019, BR-06, 48) and false-alert suggestions (EXPERT-FR-023, BR-49), proposals in Sections 6.10, 6.11. BR-36 keeps relay changes 90 days; Section 4.5: seven constants; Section 8: buying devices and self-tuning out of scope |
 | 4.2.55 | 05/12/2026 | FARM-FR-013: the screens show the stage and percent of a running firmware update |
