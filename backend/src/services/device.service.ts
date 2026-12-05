@@ -1,4 +1,4 @@
-import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, type CameraStatus } from '@/models/device.model'
+import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, OTA_STAGES, type CameraStatus, type OtaStage } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { Farm } from '@/models/farm.model'
 import { Alert } from '@/models/alert.model'
@@ -830,14 +830,32 @@ async function notifyOwnersOfOtaFailure(node: ISensorNode, version: string, reas
 // Lỗi của lần gửi trước còn trong heartbeat có issuedAt cũ hơn hẳn nên không làm hỏng lần gửi lại
 const OTA_ERROR_SKEW_MS = 1000
 
-// otaError của heartbeat (firmware ≥ 2.4.10) chỉ được nhận khi nói về đúng lần gửi đang chờ
+// Tin của thiết bị (lỗi, tiến độ) nói về đúng lần gửi đang chờ: cùng bản, lệnh không cũ hơn lần gửi này
+function isForPendingOta(pending: ISensorNode['ota_pending'], version: unknown, issuedAt: unknown): boolean {
+  return Boolean(pending) && version === pending!.version
+    && typeof issuedAt === 'number' && issuedAt >= pending!.requested_at.getTime() - OTA_ERROR_SKEW_MS
+}
+
+// otaError của heartbeat (firmware ≥ 2.4.10)
 function deviceOtaFailure(node: ISensorNode, value: unknown): string | null {
-  const pending = node.ota_pending
-  if (!pending || !value || typeof value !== 'object') return null
+  if (!value || typeof value !== 'object') return null
   const { version, reason, issuedAt } = value as Record<string, unknown>
-  if (version !== pending.version || typeof reason !== 'string' || !OTA_DEVICE_FAILURE.test(reason)) return null
-  if (typeof issuedAt !== 'number' || issuedAt < pending.requested_at.getTime() - OTA_ERROR_SKEW_MS) return null
+  if (!isForPendingOta(node.ota_pending, version, issuedAt) || typeof reason !== 'string' || !OTA_DEVICE_FAILURE.test(reason)) return null
   return reason
+}
+
+// Tin ota/progress (firmware ≥ 2.4.11): bước và % của lần OTA đang chờ, để web hiện tiến độ. Tin lạc lệnh thì bỏ
+export async function recordOtaProgress(message: Record<string, unknown>): Promise<void> {
+  const { deviceId, version, issuedAt, stage, percent } = message
+  if (typeof deviceId !== 'string' || !(OTA_STAGES as readonly unknown[]).includes(stage)) return
+  const node = await SensorNode.findOne({ device_id: deviceId, ...IN_SERVICE }).select('ota_pending')
+  if (!node || !isForPendingOta(node.ota_pending, version, issuedAt)) return
+  const validPercent = stage === 'DOWNLOADING' && Number.isInteger(percent) && (percent as number) >= 0 && (percent as number) <= 100
+  // Có điều kiện theo requested_at: heartbeat vừa xoá ota_pending (đã lên bản mới) thì không ghi lại
+  await SensorNode.updateOne(
+    { _id: node._id, 'ota_pending.requested_at': node.ota_pending!.requested_at },
+    { $set: { 'ota_pending.progress': { stage: stage as OtaStage, ...(validPercent ? { percent } : {}), at: new Date() } } },
+  )
 }
 
 // Lần cập nhật đang chờ không thành công (TIMEOUT hay lý do thiết bị báo): ghi lỗi, báo thành viên và người gửi

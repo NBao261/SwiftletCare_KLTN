@@ -19,7 +19,7 @@ import { FirmwareRollout } from '@/models/firmwareRollout.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { User } from '@/models/user.model'
 import { publishDeviceCommand } from '@/mqtt/mqtt.client'
-import { markOtaTimeouts, recordHeartbeat } from '@/services/device.service'
+import { markOtaTimeouts, recordHeartbeat, recordOtaProgress } from '@/services/device.service'
 import { uploadFirmwareImage } from '@/services/firmwareImage.service'
 import { sweepRollouts } from '@/services/firmwareRollout.service'
 import { notifyUser } from '@/services/notification.service'
@@ -436,6 +436,31 @@ describe('đợt cập nhật firmware từ xa (FARM-FR-013b)', () => {
     expect((await retry().expect(409)).body.error.code).toBe('DEVICE_NOT_ONLINE')
     await SensorNode.updateOne({ _id: b._id }, { status: 'ONLINE', firmware_version: '2.5.0' })
     expect((await retry().expect(409)).body.error.code).toBe('OTA_ALREADY_ON_VERSION')
+  })
+
+  it('tiến độ OTA: chỉ ghi tin của đúng lệnh đang chờ; lên bản mới thì hết tiến độ', async () => {
+    const { node, image, token } = await seed()
+    const a = await node('ctl-a', 'ONLINE')
+    await create(token, { image_id: image._id, node_ids: [String(a._id)] }).expect(201)
+    const issuedAt = (await SensorNode.findById(a._id).lean())!.ota_pending!.requested_at.getTime()
+    const progress = async () => (await SensorNode.findById(a._id).lean())!.ota_pending?.progress
+
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.5.0', issuedAt, stage: 'RECEIVED' })
+    expect(await progress()).toMatchObject({ stage: 'RECEIVED' })
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.5.0', issuedAt, stage: 'DOWNLOADING', percent: 40 })
+    expect(await progress()).toMatchObject({ stage: 'DOWNLOADING', percent: 40 })
+
+    // Lệnh cũ, sai bản, bước lạ hay % ngoài khoảng: không ghi đè
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.5.0', issuedAt: issuedAt - 60_000, stage: 'REBOOTING' })
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.4.9', issuedAt, stage: 'REBOOTING' })
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.5.0', issuedAt, stage: 'HACKED' })
+    expect(await progress()).toMatchObject({ stage: 'DOWNLOADING', percent: 40 })
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.5.0', issuedAt, stage: 'DOWNLOADING', percent: 140 })
+    expect((await progress())!.percent).toBeUndefined()
+
+    await heartbeat('ctl-a', '2.5.0')
+    await recordOtaProgress({ deviceId: 'ctl-a', version: '2.5.0', issuedAt, stage: 'REBOOTING' })
+    expect((await SensorNode.findById(a._id).lean())!.ota_pending).toBeUndefined()
   })
 
 })

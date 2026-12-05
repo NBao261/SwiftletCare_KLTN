@@ -8607,6 +8607,13 @@ components:
             requested_by: { type: string }
             sha256: { type: string, description: "Lệnh gửi tay: SHA-256 của bản, để gửi lại" }
             rollout_id: { type: string, description: "Bản đến từ đợt cập nhật này" }
+            progress:
+              type: object
+              description: "Firmware ≥ 2.4.11 báo qua MQTT `ota/progress` (chỉ nhận tin của đúng lệnh đang chờ): bước đang làm và % đã tải"
+              properties:
+                stage: { type: string, enum: [RECEIVED, DOWNLOADING, REBOOTING] }
+                percent: { type: integer, minimum: 0, maximum: 100, description: "Chỉ có ở DOWNLOADING, theo bậc 10" }
+                at: { type: string, format: date-time }
         ota_failed:
           type: object
           nullable: true

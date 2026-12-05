@@ -77,7 +77,12 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
             work.tone === 'warn' ? 'border border-climateOrange/40 bg-climateOrange/[0.06] text-charcoal' : 'bg-warmGray/10 text-warmGray',
           )}
         >
-          <p>{t(work.key, { time: ago(device.lastHeartbeat), version: work.version ?? '' })}{work.cause && ` ${t(work.cause)}`}</p>
+          <p>{t(work.key, { time: ago(device.lastHeartbeat), version: work.version ?? '', percent: work.percent ?? 0 })}{work.cause && ` ${t(work.cause)}`}</p>
+          {work.percent !== undefined && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-warmGray/20" role="progressbar" aria-valuenow={work.percent} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-accent-600 transition-[width] duration-300" style={{ width: `${work.percent}%` }} />
+            </div>
+          )}
           {work.canSetUpAgain && canSetUp && (
             <Button variant="secondary" size="sm" onClick={() => navigate('/devices/onboarding')}>{t('work.setUpAgain')}</Button>
           )}

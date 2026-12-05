@@ -127,6 +127,17 @@ void test_rollback_only_for_an_unconfirmed_image_that_never_connected() {
   TEST_ASSERT_FALSE(otaShouldRollback(false, false, T * 2, T)); // nạp USB / bản đã xác nhận
 }
 
+void test_ota_progress_reports_each_ten_percent_once() {
+  TEST_ASSERT_EQUAL(0, otaProgressStep(0, 1000, -1));     // máy chủ bắt đầu gửi
+  TEST_ASSERT_EQUAL(-1, otaProgressStep(50, 1000, 0));    // chưa qua bậc mới
+  TEST_ASSERT_EQUAL(10, otaProgressStep(100, 1000, 0));
+  TEST_ASSERT_EQUAL(30, otaProgressStep(399, 1000, 10));  // nhảy hai bậc thì báo bậc mới nhất
+  TEST_ASSERT_EQUAL(100, otaProgressStep(1000, 1000, 90));
+  TEST_ASSERT_EQUAL(-1, otaProgressStep(1000, 1000, 100));
+  TEST_ASSERT_EQUAL(-1, otaProgressStep(10, 0, -1));      // không biết dung lượng
+  TEST_ASSERT_EQUAL(60, otaProgressStep(2600000000u, 4000000000u, 50)); // không tràn 32 bit
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_envelope_needs_id_and_time);
@@ -141,5 +152,6 @@ int main() {
   RUN_TEST(test_unknown_command_and_bad_json_are_invalid);
   RUN_TEST(test_sha256_hex_compare);
   RUN_TEST(test_rollback_only_for_an_unconfirmed_image_that_never_connected);
+  RUN_TEST(test_ota_progress_reports_each_ten_percent_once);
   return UNITY_END();
 }

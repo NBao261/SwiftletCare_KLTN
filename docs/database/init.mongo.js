@@ -2178,6 +2178,22 @@ ensureCollection("sensornodes", {
         },
         "rollout_id": {
           "bsonType": ["objectId", "null"]
+        },
+        "progress": {
+          "bsonType": ["object", "null"],
+          "properties": {
+            "stage": {
+              "bsonType": "string",
+              "enum": ["RECEIVED", "DOWNLOADING", "REBOOTING"]
+            },
+            "percent": {
+              "bsonType": ["number", "null"]
+            },
+            "at": {
+              "bsonType": "date"
+            }
+          },
+          "required": ["stage", "at"]
         }
       },
       "required": ["version", "url", "requested_at"]

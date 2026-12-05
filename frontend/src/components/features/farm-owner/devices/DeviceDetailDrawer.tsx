@@ -19,6 +19,7 @@ import { canManageController, canRemoveDevice, canRestartController, canSetCamer
 import type { DeviceRow } from '@/components/features/farm-owner/devices/deviceInventory';
 import { NO_OPEN_ITEMS } from '@/components/features/farm-owner/devices/deviceWork';
 import { WIFI_CHANGE_POLL_MS, isWaitingForWifiChange } from '@/components/features/farm-owner/devices/wifiChange';
+import { OTA_PROGRESS_POLL_MS, hasPendingOta } from '@/constants/ota';
 import { DETAIL_BUTTON_CLASS } from '@/components/features/farm-owner/harvest/harvest.constants';
 import { devicesDict } from '@/constants/devices.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
@@ -58,9 +59,12 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
   const isSensor = device?.type === 'sensor';
   // Việc còn mở của nhà, kể cả phiếu công việc; cùng cache với danh sách
   const openItems = useDeviceOpenItems(row ? [row.house._id] : [], true);
-  // Bản ghi node đầy đủ (lịch, âm lượng, bài đang chọn); đang chờ kết quả đổi Wi-Fi từ xa thì hỏi lại vài giây một lần
+  // Bản ghi node đầy đủ (lịch, âm lượng, bài đang chọn); đang chờ kết quả đổi Wi-Fi từ xa hay đang cập nhật firmware thì hỏi lại
   const { data: sensorNodes } = useSensorNodes(undefined, {
-    refetchInterval: query => (isWaitingForWifiChange(query.state.data, Date.now()) ? WIFI_CHANGE_POLL_MS : false),
+    refetchInterval: query => {
+      if (isWaitingForWifiChange(query.state.data, Date.now())) return WIFI_CHANGE_POLL_MS;
+      return hasPendingOta(query.state.data) ? OTA_PROGRESS_POLL_MS : false;
+    },
   });
   const node = useMemo(() => (device ? sensorNodes?.find(item => item._id === device.id) : undefined), [sensorNodes, device]);
 

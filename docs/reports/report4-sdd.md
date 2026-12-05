@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.51 (Review 2, final scope) |
+| Document version | 2.2.52 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -611,7 +611,7 @@ erDiagram
     object switch_counts "pump, fan since last service"
     object weather_offset "value, expires_at"
     bool simulated
-    object ota_pending "version, requested_at, sha256 or rollout_id"
+    object ota_pending "version, requested_at, sha256 or rollout_id, progress (stage, percent)"
     object ota_failed "version, failed_at, reason (TIMEOUT or the reason the controller reported), url and sha256 or rollout_id (to send it again)"
   }
   CAMERA_NODE {
@@ -1075,6 +1075,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`; `sensors`, the keys of the sensors that did not answer, for `SENSOR_FAULT` and `RS485_BUS_FAILURE` from firmware 2.4.6); kept in NVS until PUBACK | 1 |
 | `vision/bird-count` | AI node → cloud | Session counts every 30 s, or `kind: BUCKET` 5-minute counts | 1 |
 | `vision/alert` | AI node → cloud | `EDGE_AI_DEGRADED` with the frame rate | 1 |
+| `ota/progress` | controller → cloud | `deviceId`, `version` and `issuedAt` of the running OTA command, `stage` (`RECEIVED`, `DOWNLOADING` with `percent` at 0 and every 10 %, `REBOOTING`); the backend keeps it in `ota_pending.progress` only for the pending update (firmware 2.4.11 or later, FARM-FR-013) | 0 |
 | `config` | cloud → device | Retained. Controller: thresholds, fuzzy and detection parameters, speaker settings, `config_version`. AI node: `counting_rings` (0–4, `[]` = its default ring), `config_version`, `session_windows` (morning and evening windows of the next 7 days of the house's counting schedule, VISION-FR-019), `camera_source_version` (version of the camera address entered on the web; the address itself is fetched over HTTPS, D22) | 1 |
 | `compensation` | cloud → controller | Retained. `deviceId`, `offset_pct` (−10…+10, 0 when no rule holds), `expires_at` (epoch ms, like `issuedAt`), `rule_id` (null with offset 0); the controller uses 0 after `expires_at` or 2 h without the broker, and keeps a message received before its clock is set until it is (BR-38) | 1 |
 | `cmd` | cloud → device | Envelope `commandId`, `type` (`RELAY`, `CLEAR_OVERRIDE`, `AUDIO`, `RESTART`, `OTA`, `SET_WIFI` with `ssid` and `password`, firmware 2.4.4 or later), `issuedAt`, payload. Applied once per `commandId`; `RELAY`, `AUDIO`, `RESTART` and `SET_WIFI` older than BR-35 are not applied | 1 |
@@ -1922,6 +1923,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.52 | 05/12/2026 | Section 7.2 topic `ota/progress` and SENSOR_NODE `ota_pending.progress`: the controller reports the stage and percent of a download (firmware 2.4.11, Report 3 4.2.55, FARM-FR-013) |
 | 2.2.51 | 05/12/2026 | Section 7.2 heartbeat `otaError` and SENSOR_NODE `ota_failed.reason`: a failed download is recorded at once with its reason (firmware 2.4.10, Report 3 4.2.54, FARM-FR-013) |
 | 2.2.50 | 04/12/2026 | Section 5.2, the deployment diagram and the technology table: motion tracking with YOLO confirmation is the default, YOLO + ByteTrack a fallback mode, only confirmed tracks are drawn (Report 3 4.2.52, VISION-FR-004) |
 | 2.2.49 | 02/12/2026 | Section 5.5: where the lullaby track upload limit of 50 MB lives (Report 3 4.2.50, ENV-FR-013c) |

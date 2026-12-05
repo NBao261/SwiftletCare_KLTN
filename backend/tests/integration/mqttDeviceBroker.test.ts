@@ -117,6 +117,7 @@ describe('topic và tin của thiết bị (Report 4 §7.2)', () => {
   it('chỉ nhận cây swiftletcare/dev/{deviceId} và các đường đã khai báo', () => {
     expect(parseDeviceTopic('swiftletcare/dev/node_1/telemetry/buffered')).toEqual({ deviceId: 'node_1', uplink: 'telemetry/buffered' })
     expect(parseDeviceTopic('swiftletcare/dev/cam_1/vision/bird-count')).toEqual({ deviceId: 'cam_1', uplink: 'vision/bird-count' })
+    expect(parseDeviceTopic('swiftletcare/dev/node_1/ota/progress')).toEqual({ deviceId: 'node_1', uplink: 'ota/progress' })
     expect(parseDeviceTopic('swiftletcare/f1/h1/z1/telemetry')).toBeNull()
     expect(parseDeviceTopic('swiftletcare/dev/node_1/cmd')).toBeNull()
     expect(parseDeviceTopic('swiftletcare/dev//telemetry')).toBeNull()
