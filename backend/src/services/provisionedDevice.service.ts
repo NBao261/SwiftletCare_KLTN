@@ -104,7 +104,7 @@ export async function listProvisionedDevices(query: {
   return { records: records.map(r => ({ ...r, stock_status: stockStatus(r) })), total, page, limit }
 }
 
-async function isInService(device: { device_id: string; kind: ProvisionedDeviceKind }): Promise<boolean> {
+export async function isInService(device: { device_id: string; kind: ProvisionedDeviceKind }): Promise<boolean> {
   const Model = device.kind === 'SENSOR' ? SensorNode : CameraNode
   return !!(await Model.exists({ device_id: device.device_id, ...IN_SERVICE }))
 }

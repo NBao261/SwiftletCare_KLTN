@@ -18,7 +18,7 @@ export async function applyThresholdUpdate(
     thresholds: Thresholds
     // Chỉ field thực sự đổi, hoặc cả bộ khi reset
     historyValues: Partial<Thresholds>
-    source: 'MANUAL' | 'RESET_TO_DEFAULT' | 'EXPERT_REVERT'
+    source: 'MANUAL' | 'RESET_TO_DEFAULT' | 'EXPERT_REVERT' | 'PROPOSAL'
     logDetails?: Record<string, unknown>
   },
 ): Promise<IZone> {

@@ -57,7 +57,7 @@ export interface IThresholdHistoryEntry {
   changed_at: Date
   old_values: Partial<Thresholds>
   new_values: Partial<Thresholds>
-  source: 'MANUAL' | 'RESET_TO_DEFAULT' | 'EXPERT_REVERT' | 'PROFILE'
+  source: 'MANUAL' | 'RESET_TO_DEFAULT' | 'EXPERT_REVERT' | 'PROFILE' | 'PROPOSAL'
 }
 
 export type FuzzyTuningSource = 'MANUAL' | 'EXPERT_REVERT' | 'SUGGESTION_APPROVED' | 'PROFILE'
@@ -210,7 +210,7 @@ const zoneSchema = new Schema<IZone>(
       changed_at: { type: Date },
       old_values: { type: Schema.Types.Mixed },
       new_values: { type: Schema.Types.Mixed },
-      source: { type: String, enum: ['MANUAL', 'RESET_TO_DEFAULT', 'EXPERT_REVERT', 'PROFILE'] },
+      source: { type: String, enum: ['MANUAL', 'RESET_TO_DEFAULT', 'EXPERT_REVERT', 'PROFILE', 'PROPOSAL'] },
       changed_by_role: { type: String },
     }],
     fuzzy_tuning: {
