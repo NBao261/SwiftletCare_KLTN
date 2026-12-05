@@ -32,6 +32,7 @@
 #include "wifi/WiFiProvisioner.h"
 #include <Arduino.h>
 #include <WiFi.h>
+#include <esp_sntp.h>
 #include <esp_task_wdt.h>
 #include <time.h>
 
@@ -212,6 +213,14 @@ void setup() {
     // GMT+7, cho lịch loa ru (ENV-FR-013b) và tuổi lệnh relay (BR-35: chưa có giờ thì mọi lệnh bật tay bị bỏ).
     // Ba máy chủ, SNTP tự chuyển máy khi một máy không trả lời: có mạng chặn hẳn pool.ntp.org
     configTime(7 * 3600, 0, "time.google.com", "time.cloudflare.com", "pool.ntp.org");
+    // Có giờ thì ghi Serial: chưa thấy dòng này là lệnh bật tay sẽ còn bị bỏ, chẩn đoán được ngay tại board
+    sntp_set_time_sync_notification_cb([](struct timeval *tv) {
+      struct tm local;
+      char text[20];
+      localtime_r(&tv->tv_sec, &local);
+      strftime(text, sizeof text, "%d/%m/%Y %H:%M:%S", &local);
+      Serial.printf("[NTP] Đã có giờ: %s\n", text);
+    });
 
     // ── OTA server (TASK-A8) ────────────────────────────────────────────────
     otaServer.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
