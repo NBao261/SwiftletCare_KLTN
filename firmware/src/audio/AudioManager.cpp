@@ -158,7 +158,7 @@ void requestPlay(int track) {
 
 void requestStop() { pendingStop = true; }
 
-bool updateSchedule() {
+bool updateSchedule(SpeakerManual manual) {
   pollModule();
 
   // Âm lượng đổi trên web tới qua config (mqttTask); gửi cho module ở đây vì UART của DFPlayer chỉ dùng trong pidTask
@@ -189,6 +189,30 @@ bool updateSchedule() {
     Serial.println("[Audio] Kết thúc nghe thử → quay về lịch");
   }
   pendingStop = false; // lệnh dừng khi không nghe thử gì → bỏ qua
+
+  // Relay loa bật/tắt tay (ENV-FR-016): bật tay phải có tiếng, không chỉ cấp nguồn amply (ENV-FR-013b)
+  static SpeakerManual lastManual = SpeakerManual::None;
+  switch (speakerManualAction(manual, lastManual, playing)) {
+  case SpeakerManualAction::Play:
+    startPlayback(Config::speakerTrack, true);
+    if (manual != lastManual)
+      Serial.println(dfReady ? "[Audio] Bật tay relay loa → phát track " + String(Config::speakerTrack)
+                             : "[Audio] Bật tay relay loa — DFPlayer chưa sẵn sàng, chỉ bật nguồn amply");
+    break;
+  case SpeakerManualAction::Stop:
+    stop();
+    Serial.println("[Audio] Tắt tay relay loa → dừng phát");
+    break;
+  case SpeakerManualAction::Resume:
+    if (playing) stop();
+    inWindowLastCheck = false; // đang trong khung giờ thì phần dưới phát lại theo lịch ngay chu kỳ này
+    Serial.println("[Audio] Hết điều khiển tay relay loa → quay về lịch");
+    break;
+  case SpeakerManualAction::Keep:
+    break;
+  }
+  lastManual = manual;
+  if (manual != SpeakerManual::None) return manual == SpeakerManual::On;
 
   if (!Config::speakerScheduleEnabled) {
     if (playing) { stop(); }

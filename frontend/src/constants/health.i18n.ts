@@ -67,7 +67,7 @@ const vi = {
   'rate.title': 'Đánh giá ngày {date} · {house}',
   // Đoạn trong **…** in đậm chữ đen (HealthRatingModal tách theo **)
   'rate.intro': 'Xem trạng thái của hệ thống, rồi **xác nhận hoặc sửa** theo quan sát tại nhà yến. Đã lưu thì **không đổi được**.',
-  'rate.guideTitle': 'Quan sát tại nhà yến',
+  'rate.guideTitle': 'Cần quan sát gì tại nhà yến',
   'rate.guide.flock': 'Đàn chim',
   'rate.guide.flockText': 'chim về lúc chiều tối (17:00–19:00) như mọi ngày, ít hơn, hay ít hẳn hoặc về muộn; chim ra buổi sáng như thường',
   'rate.guide.environment': 'Môi trường',

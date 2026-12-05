@@ -32,7 +32,7 @@ export default function MaintenancePlanDetailDrawer({ plan, houseName, onClose }
     <Drawer open={Boolean(plan)} onClose={onClose} title={plan ? t(`equipment.${plan.equipment}`) : t('detail.title')}>
       {plan && (
         // Drawer không tự cuộn: bọc vùng cuộn như DeviceDetailDrawer
-        <div className="-mx-6 flex flex-1 flex-col gap-6 overflow-y-auto px-6">
+        <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 [&>*]:shrink-0">
           <dl className="flex flex-col gap-3">
             <DetailRow label={t('detail.house')}>{houseName || NO_VALUE}</DetailRow>
             <DetailRow label={t('detail.interval')}>

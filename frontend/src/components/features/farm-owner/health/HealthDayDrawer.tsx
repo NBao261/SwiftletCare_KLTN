@@ -77,7 +77,7 @@ export default function HealthDayDrawer({ day, onClose, onChanged }: HealthDayDr
     <Drawer open={Boolean(day)} onClose={close} title={day ? t('detail.title', { date: date(day.date), house: day.house_name }) : undefined}>
       {/* Drawer không tự cuộn (overflow-hidden): vùng cuộn đặt ở đây như DeviceDetailDrawer */}
       {day?.current_status && (
-        <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-2">
+        <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-2 [&>*]:shrink-0">
           {/* Trạng thái + lý do trong một thẻ viền, cùng kiểu ô chỉ số/thời tiết bên dưới */}
           <section className="flex flex-col gap-3">
             <p className="text-sm font-semibold text-charcoal">{t('detail.status')}</p>

@@ -97,11 +97,11 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
         </div>
       )}
       {rows.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="label-caption text-graphite">{t('open.title')}</p>
-          <ul className="flex flex-col gap-1.5">
+        <section>
+          <h3 className="text-body font-bold text-charcoal">{t('open.title')}</h3>
+          <ul className="mt-1 divide-y divide-warmGray/10 border-y border-warmGray/10">
             {rows.slice(0, MAX_OPEN_ROWS).map(row => (
-              <li key={row.key} className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+              <li key={row.key} className="flex flex-wrap items-baseline justify-between gap-x-3 py-2.5 text-small">
                 <span className="min-w-0">
                   <span className="text-warmGray">{row.kind}: </span>
                   {row.to
@@ -112,8 +112,8 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
               </li>
             ))}
           </ul>
-          {rows.length > MAX_OPEN_ROWS && <p className="text-small text-warmGray">{t('open.more', { n: rows.length - MAX_OPEN_ROWS })}</p>}
-        </div>
+          {rows.length > MAX_OPEN_ROWS && <p className="mt-2 text-small text-warmGray">{t('open.more', { n: rows.length - MAX_OPEN_ROWS })}</p>}
+        </section>
       )}
     </div>
   );
