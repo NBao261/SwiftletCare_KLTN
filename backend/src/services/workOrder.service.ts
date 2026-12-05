@@ -11,6 +11,7 @@ import {
 } from '@/models/workOrder.model'
 import { CameraNode, SensorNode } from '@/models/device.model'
 import { ProvisionedDevice } from '@/models/provisionedDevice.model'
+import { InstallationPlan, type IInstallationPlan, type PlanProblem } from '@/models/installationPlan.model'
 import { findAlertHouse, ESCALATION_MS } from '@/services/alertRouting.service'
 import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
@@ -478,20 +479,23 @@ export async function startWorkOrder(id: string, user: CurrentUser) {
   return presentWorkOrder(updated, true)
 }
 
-// Mục DEFECT mở đúng một Work Order sửa chữa; ghi lại chỉ thay kết quả
+// Phiếu phòng ngừa: mục DEFECT mở đúng một Work Order sửa chữa. Phiếu lắp đặt: mục DEFECT xin máy thay và phiếu chờ máy.
+// Ghi lại chỉ thay kết quả
 export async function updateChecklistItem(
   id: string, user: CurrentUser, input: { item_index: number; result: 'OK' | 'DEFECT'; note?: string }, photo?: UploadedPhoto,
 ) {
   const wo = await findWorkOrderWithAccess(id, user)
-  if (wo.kind !== 'PREVENTIVE' || wo.status !== 'IN_PROGRESS') {
-    throw ConflictError('Chỉ ghi checklist của Work Order phòng ngừa đang làm')
+  if (wo.kind === 'REPAIR' || wo.status !== 'IN_PROGRESS') {
+    throw ConflictError('Chỉ ghi checklist của phiếu bảo trì hoặc lắp đặt đang làm')
   }
+  const installation = wo.kind === 'INSTALLATION'
+  if (installation && input.result === 'DEFECT' && wo.node_id) throw ConflictError('Máy đã đăng ký: dùng luồng thay thiết bị')
   const current = wo.checklist[input.item_index]
   if (!current) throw BadRequestError('Mục checklist không tồn tại')
 
   const prefix = `checklist.${input.item_index}`
   let repairId = current.repair_work_order_id
-  if (input.result === 'DEFECT' && !repairId) {
+  if (input.result === 'DEFECT' && !repairId && !installation) {
     // Giữ chỗ id bằng cập nhật có điều kiện: bấm đúp chỉ tạo được một lần
     const claimedId = new Types.ObjectId()
     const claimed = await WorkOrder.findOneAndUpdate(
@@ -545,6 +549,12 @@ export async function updateChecklistItem(
     if (!result) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
     return result
   })
+  if (installation && input.result === 'DEFECT' && updated.installation_plan_id && updated.installation_line_id) {
+    const held = await requestInstallationReplacement(updated.installation_plan_id, updated.installation_line_id, user, {
+      kind: 'DEFECTIVE', note: [current.item, note].filter(Boolean).join(': '), photo: photoKey,
+    })
+    return presentWorkOrder(held ?? updated, true)
+  }
   return presentWorkOrder(updated, true)
 }
 
@@ -611,8 +621,11 @@ async function replacementKind(wo: IWorkOrder): Promise<'SENSOR' | 'CAMERA'> {
 export async function completeWorkOrder(id: string, user: CurrentUser, input: CompleteWorkOrderInput, files: UploadedPhoto[] = []) {
   const wo = await findWorkOrderWithAccess(id, user)
   if (wo.status !== 'IN_PROGRESS') throw ConflictError(`Phiếu công việc đang ở trạng thái ${WORK_ORDER_STATUS_LABEL[wo.status]}, chưa báo xong được`)
-  const preventive = wo.kind === 'PREVENTIVE'
-  if (preventive && input.outcome) throw unprocessable('Phiếu bảo trì báo xong bằng checklist, không ghi kết cục')
+  // Phiếu bảo trì và lắp đặt báo xong bằng checklist
+  const preventive = wo.kind !== 'REPAIR'
+  const installation = wo.kind === 'INSTALLATION'
+  if (preventive && input.outcome) throw unprocessable('Phiếu bảo trì hay lắp đặt báo xong bằng checklist, không ghi kết cục')
+  if (installation && !wo.node_id) throw unprocessable('Đăng ký thiết bị bằng hai lần quét trước khi báo xong lắp đặt')
   const outcome: VisitOutcome | undefined = preventive ? undefined : input.outcome ?? 'FIXED'
   const fixes = outcome === 'FIXED' || (outcome === 'DEVICE_DAMAGED' && input.replaced_on_site === true)
   if (fixes && !input.cause && wo.alert_type && AUTO_WORK_ORDER_TYPES.includes(wo.alert_type)) {
@@ -628,7 +641,7 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
   }
   const checklistPhotos = wo.checklist.filter(item => item.photo).length
   if (preventive && wo.photos.length + files.length + checklistPhotos < MIN_PREVENTIVE_PHOTOS) {
-    throw unprocessable('Cần chụp ít nhất một ảnh bằng chứng trước khi báo xong bảo trì')
+    throw unprocessable('Cần chụp ít nhất một ảnh bằng chứng trước khi báo xong')
   }
   // tối đa 5 ảnh cả Work Order, gồm ảnh các lần trước
   if (wo.photos.length + files.length > MAX_WORK_ORDER_PHOTOS) {
@@ -663,8 +676,10 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
     return presentWorkOrder(updated, true)
   }
 
+  // Phiếu lắp đặt chờ kiểm vận hành bằng dữ liệu của chính thiết bị
   const to: WorkOrderStatus = waitsForPart ? 'WAITING_PARTS'
-    : outcome === 'FALSE_ALERT' || !wo.alert_id || preventive ? 'AWAITING_APPROVAL' : 'VERIFYING'
+    : installation ? 'VERIFYING'
+      : outcome === 'FALSE_ALERT' || !wo.alert_id || preventive ? 'AWAITING_APPROVAL' : 'VERIFYING'
   const note = outcome === 'FALSE_ALERT' ? 'Báo động giả, chưa kiểm bằng dữ liệu'
     : waitsForPart ? `Thiết bị hỏng (${input.part?.trim()}), chờ máy thay từ kho` : 'Báo xong'
   // Nhận làm thay ghi kèm
@@ -719,7 +734,7 @@ export async function approveWorkOrder(id: string, user: CurrentUser) {
   const preventive = wo.kind === 'PREVENTIVE'
   const falseAlert = wo.outcome === 'FALSE_ALERT'
   const updated = await transition(wo, ['AWAITING_APPROVAL'], 'CLOSED', {
-    closed_at: now, result: preventive ? 'DONE' : falseAlert ? 'FALSE_ALERT' : 'REPAIRED',
+    closed_at: now, result: wo.kind !== 'REPAIR' ? 'DONE' : falseAlert ? 'FALSE_ALERT' : 'REPAIRED',
   }, user._id)
   if (wo.alert_id) {
     const closingNote = preventive ? 'Đã bảo trì, chủ nhà yến đã duyệt phiếu bảo trì'
@@ -736,6 +751,7 @@ export async function approveWorkOrder(id: string, user: CurrentUser) {
     }])
   }
   if (preventive) await recordMaintenance(updated, user._id, now)
+  if (wo.kind === 'INSTALLATION') await commissionInstallationLine(updated, now)
   await audit(user, 'WORK_ORDER_APPROVED', updated)
   return presentWorkOrder(updated, true)
 }
@@ -754,6 +770,7 @@ export async function cancelWorkOrder(id: string, user: CurrentUser, reason: str
   if (wo.kind === 'PREVENTIVE') {
     throw ConflictError('Work Order phòng ngừa không huỷ được; nếu không cần bảo trì nữa, hãy xoá kế hoạch bảo trì')
   }
+  if (wo.kind === 'INSTALLATION') throw ConflictError('Phiếu lắp đặt không huỷ riêng được; báo máy hỏng hoặc huỷ kế hoạch lắp đặt')
   // VERIFYING huỷ được: lối ra khi không bao giờ phục hồi theo cách đo được
   const updated = await transition(wo, ['OPEN', 'IN_PROGRESS', 'WAITING_PARTS', 'VERIFYING'], 'CANCELLED', { closed_at: new Date(), cancel_reason: reason }, user._id, reason)
   await audit(user, 'WORK_ORDER_CANCELLED', updated, { reason })
@@ -979,7 +996,7 @@ export async function verifyWorkOrders(now = new Date()): Promise<{ verified: nu
   // Work Order cũ chưa có assigned_at thì tính từ lúc mở
   const cutoff = new Date(now.getTime() - ESCALATION_MS)
   const stale = await WorkOrder.find({
-    status: 'OPEN', assignee_id: { $exists: true }, escalated_at: null, kind: { $ne: 'PREVENTIVE' },
+    status: 'OPEN', assignee_id: { $exists: true }, escalated_at: null, kind: 'REPAIR',
     $or: [{ assigned_at: { $lte: cutoff } }, { assigned_at: { $exists: false }, opened_at: { $lte: cutoff } }],
   })
   for (const wo of stale) {
@@ -1024,8 +1041,9 @@ const KIND_LABEL = { SENSOR: 'Bộ điều khiển', CAMERA: 'Camera đếm chim
 
 // Quản trị viên chỉ thấy nơi và loại máy cần thay, không thấy dữ liệu vận hành
 export async function listReplacementRequests(query: { status?: 'OPEN' | 'ALLOCATED'; page?: string | number; limit?: string | number }) {
+  // Phiếu lắp đặt chờ máy thì Quản trị viên cấp ở kế hoạch lắp đặt
   const filter = {
-    status: 'WAITING_PARTS',
+    status: 'WAITING_PARTS', replacement: { $exists: true },
     ...(query.status === 'OPEN' && { 'replacement.allocated_at': null }),
     ...(query.status === 'ALLOCATED' && { 'replacement.allocated_at': { $ne: null } }),
   }
@@ -1099,4 +1117,142 @@ export async function receiveReplacement(id: string, user: CurrentUser, deviceId
     `Đã nhận máy thay ${allocated.device_id}`)
   await audit(user, 'REPLACEMENT_RECEIVED', updated, { device_id: allocated.device_id })
   return presentWorkOrder(updated, true)
+}
+
+const DEVICE_KIND_LABEL = { SENSOR: 'Bộ điều khiển', CAMERA: 'Camera đếm chim' } as const
+// Chữ do nhóm viết; một kỹ thuật viên đọc trước khi phát hành
+export const INSTALLATION_CHECKLIST = {
+  SENSOR: ['Ảnh vị trí lắp Bộ điều khiển', 'Ảnh dây và nguồn', 'Mọi cảm biến đã nối và có số đo', 'Nhãn thiết bị còn đọc được'],
+  CAMERA: ['Ảnh vị trí Camera đếm chim', 'Camera thấy rõ lỗ ra vào', 'Nhãn thiết bị còn đọc được'],
+} as const
+
+type PlanLine = IInstallationPlan['devices'][number]
+
+// Máy vừa nhận mở phiếu lắp đặt giao kỹ thuật viên đang trực của nhà (không có thì Chủ nhà yến)
+export async function openInstallationWorkOrder(plan: IInstallationPlan, line: PlanLine, deviceId: string, user: CurrentUser): Promise<IWorkOrder> {
+  const [house, farm, zone] = await Promise.all([
+    House.findById(plan.house_id), Farm.findById(plan.farm_id).select('members'),
+    line.zone_id ? Zone.findById(line.zone_id).select('name').lean() : null,
+  ])
+  if (!house || !farm) throw NotFoundError('Không tìm thấy nhà của kế hoạch lắp đặt')
+  const assignee = await activeTechnicianOnDuty(house, farm)
+  const place = zone ? `Zone "${zone.name}"` : `nhà "${house.name}"`
+  const wo = await WorkOrder.create({
+    farm_id: plan.farm_id, house_id: plan.house_id, zone_id: line.zone_id, kind: 'INSTALLATION', origin: 'INSTALLATION',
+    installation_plan_id: plan._id, installation_line_id: line._id,
+    title: `Lắp đặt: ${DEVICE_KIND_LABEL[line.kind]} ${deviceId}`,
+    description: `Lắp ${DEVICE_KIND_LABEL[line.kind]} ${deviceId} vào ${place} rồi đăng ký bằng hai lần quét.`,
+    checklist: [...INSTALLATION_CHECKLIST[line.kind], ...plan.extra_checklist].map(item => ({ item })),
+    assignee_id: assignee ?? undefined, ...(assignee && { assigned_at: new Date() }), opened_by: user._id,
+    history: [historyEntry(undefined, 'OPEN', user._id)],
+  })
+  await notifyAll(await handlerIds(wo), wo, `Phiếu lắp đặt mới: ${wo.title}`, wo.description ?? '')
+  return wo
+}
+
+// Nhận máy thay của một dòng kế hoạch: phiếu lắp đặt đang chờ máy làm tiếp
+export async function resumeInstallationWorkOrder(workOrderId: unknown, user: CurrentUser, deviceId: string): Promise<void> {
+  const wo = await WorkOrder.findById(workOrderId)
+  if (!wo || wo.status !== 'WAITING_PARTS') return
+  await transition(wo, ['WAITING_PARTS'], 'IN_PROGRESS', {}, user._id, `Đã nhận máy thay ${deviceId}`)
+}
+
+// Máy thiếu hay hỏng: bỏ máy khỏi dòng (giữ lại để Quản trị viên thu hồi), xin máy khác, phiếu lắp đặt chờ máy
+export async function requestInstallationReplacement(
+  planId: unknown, lineId: unknown, user: CurrentUser, problem: { kind: PlanProblem; note?: string; photo?: string },
+): Promise<IWorkOrder | null> {
+  const plan = await InstallationPlan.findById(planId)
+  const line = plan?.devices.id(lineId as Types.ObjectId)
+  if (!plan || !line) throw NotFoundError('Không tìm thấy máy trong kế hoạch lắp đặt')
+  if (!line.provisioned_device_id) throw ConflictError('Máy này đang chờ Quản trị viên cấp')
+  if (line.node_id) throw ConflictError('Máy đã đăng ký: dùng luồng thay thiết bị')
+  const now = new Date()
+  const updated = await InstallationPlan.findOneAndUpdate(
+    { _id: plan._id, devices: { $elemMatch: { _id: line._id, provisioned_device_id: line.provisioned_device_id } } },
+    {
+      $set: {
+        'devices.$.problem': { ...problem, provisioned_device_id: line.provisioned_device_id, at: now },
+        'devices.$.replacement_requested_at': now,
+      },
+      $unset: { 'devices.$.provisioned_device_id': 1, 'devices.$.received_at': 1 },
+    },
+    { new: true },
+  )
+  if (!updated) throw ConflictError('Kế hoạch lắp đặt vừa được người khác cập nhật, hãy tải lại')
+  const house = await House.findById(plan.house_id).select('name').lean()
+  await notifyAdmins({
+    title: `Cần cấp máy thay cho kế hoạch lắp đặt: ${DEVICE_KIND_LABEL[line.kind]}`,
+    body: `Nhà "${house?.name ?? ''}": máy ${problem.kind === 'MISSING' ? 'không có trong hàng nhận' : 'hỏng khi nhận'}. Cấp một máy cùng loại từ kho.`,
+    scope: { farm_id: plan.farm_id, house_id: plan.house_id },
+  })
+  const wo = line.work_order_id ? await WorkOrder.findById(line.work_order_id) : null
+  if (!wo || !['OPEN', 'IN_PROGRESS'].includes(wo.status)) return wo
+  return transition(wo, ['OPEN', 'IN_PROGRESS'], 'WAITING_PARTS', {}, user._id, 'Máy hỏng, chờ máy thay từ kho')
+}
+
+// Duyệt phiếu lắp đặt là đưa máy vào vận hành; máy cuối thì cả kế hoạch
+async function commissionInstallationLine(wo: IWorkOrder, now: Date): Promise<void> {
+  const plan = await InstallationPlan.findOneAndUpdate(
+    { _id: wo.installation_plan_id, 'devices._id': wo.installation_line_id },
+    { $set: { 'devices.$.commissioned_at': now } },
+    { new: true },
+  )
+  if (!plan || plan.status !== 'INSTALLING' || plan.devices.some(d => !d.commissioned_at)) return
+  const done = await InstallationPlan.findOneAndUpdate(
+    { _id: plan._id, status: 'INSTALLING' }, { $set: { status: 'COMMISSIONED', commissioned_at: now } }, { new: true },
+  )
+  if (!done) return
+  const house = await House.findById(plan.house_id).select('name').lean()
+  const message = { title: `Nhà "${house?.name ?? ''}" đã vào vận hành`, body: 'Mọi thiết bị trong kế hoạch lắp đặt đã chạy đủ dữ liệu và được duyệt.' }
+  await Promise.all((await ownerIdsOf(plan.farm_id)).map(id => notifyUser(id, { ...message, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })))
+  await notifyAdmins({ ...message, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })
+}
+
+const READING_LABEL: Record<typeof RS485_FIELDS[number], string> = {
+  temperature: 'nhiệt độ', humidity: 'độ ẩm', light_lux: 'ánh sáng', nh3_ppm: 'NH3', co2_ppm: 'CO2', sound_db: 'âm thanh',
+}
+
+// Điều kiện vận hành còn thiếu; rỗng là đạt
+async function commissionMissing(wo: IWorkOrder, now: Date): Promise<string[]> {
+  const sensor = wo.node_id ? await SensorNode.findById(wo.node_id).select('status config_sync').lean() : null
+  if (sensor) {
+    const missing: string[] = []
+    if (sensor.status !== 'ONLINE') missing.push('Bộ điều khiển chưa online')
+    if (sensor.config_sync !== 'APPLIED') missing.push('Bộ điều khiển chưa chạy cấu hình của Zone')
+    const latest = await Telemetry.findOne({ node_id: wo.node_id }).sort({ timestamp: -1 }).lean()
+    const absent = RS485_FIELDS.filter(field => latest?.[field] === undefined)
+    if (absent.length > 0) missing.push(`Thiếu số đo: ${absent.map(field => READING_LABEL[field]).join(', ')}`)
+    else if (!(await sensorReadingsRecovered(wo.node_id, wo.done_at ?? now))) missing.push(`Chưa đủ ${RECOVERY_VERIFY_MIN} phút có mọi số đo`)
+    return missing
+  }
+  const camera = wo.node_id ? await CameraNode.findById(wo.node_id).select('status camera_status camera_status_at fps').lean() : null
+  if (!camera) return ['Chưa đăng ký thiết bị']
+  const missing: string[] = []
+  if (camera.status !== 'ONLINE') missing.push('Camera đếm chim chưa online')
+  if (camera.camera_status !== 'OK' || !(camera.fps && camera.fps > 0)) missing.push('Camera chưa báo hình ảnh tốt')
+  else if (!camera.camera_status_at || now.getTime() - camera.camera_status_at.getTime() < RECOVERY_VERIFY_MS) {
+    missing.push(`Chưa đủ ${RECOVERY_VERIFY_MIN} phút camera báo tốt`)
+  }
+  return missing
+}
+
+export async function verifyInstallationWorkOrders(now = new Date()): Promise<number> {
+  let ready = 0
+  for (const wo of await WorkOrder.find({ kind: 'INSTALLATION', status: 'VERIFYING' })) {
+    try {
+      const missing = await commissionMissing(wo, now)
+      if (missing.length > 0) {
+        await WorkOrder.updateOne({ _id: wo._id, status: 'VERIFYING' }, { $set: { commission_check: { checked_at: now, missing } } })
+        continue
+      }
+      const updated = await transition(wo, ['VERIFYING'], 'AWAITING_APPROVAL', { verified_at: now, commission_check: { checked_at: now, missing: [] } },
+        undefined, `Thiết bị chạy đủ dữ liệu ${RECOVERY_VERIFY_MIN} phút`)
+      await notifyAll(await ownerIdsOf(updated.farm_id), updated, `Thiết bị chờ duyệt vận hành: ${updated.title}`,
+        'Thiết bị đã online, chạy cấu hình của Zone và gửi đủ dữ liệu. Chủ nhà yến duyệt để đưa vào vận hành.')
+      ready++
+    } catch (err) {
+      if (!(err instanceof AppError && err.statusCode === 409)) logger.error('Kiểm vận hành phiếu lắp đặt thất bại', { workOrderId: String(wo._id), err })
+    }
+  }
+  return ready
 }
