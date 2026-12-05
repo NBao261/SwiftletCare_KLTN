@@ -1,10 +1,10 @@
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { DEVICE_ALERT_TYPES } from '@/constants/deviceAlertTypes';
-import { otaFailureKind } from '@/constants/otaFailure';
+import { otaFailureKind } from '@/constants/ota';
 import type { DevicesKey } from '@/constants/devices.i18n';
 import { restartBlockCode } from '@/lib/deviceCommand';
 import { wifiQuality } from '@/lib/helpers';
-import type { Alert, WorkOrder } from '@/types';
+import type { Alert, OtaStage, WorkOrder } from '@/types';
 
 // Thiết bị còn PENDING quá ngần này sau khi đăng ký thì coi là chưa kết nối được (Report 3, BR-27)
 const PENDING_LIMIT_MS = 15 * 60_000;
@@ -48,7 +48,16 @@ export interface DeviceWork {
   version?: string;
   // Câu thứ hai: lý do và cách xử lý
   cause?: DevicesKey;
+  // % đã tải của lần cập nhật đang chạy (có thanh tiến độ)
+  percent?: number;
 }
+
+// Bước bộ điều khiển báo (firmware từ 2.4.11) → câu; bản cũ không báo thì chỉ nói đang cập nhật
+const OTA_STAGE_KEY: Record<OtaStage, DevicesKey> = {
+  RECEIVED: 'work.otaReceived',
+  DOWNLOADING: 'work.otaDownloading',
+  REBOOTING: 'work.otaRebooting',
+};
 
 // Tình trạng thiết bị → một câu việc cần làm; null = không có gì cần nói
 export function deviceWork(device: DeviceItem, now = Date.now()): DeviceWork | null {
@@ -74,7 +83,13 @@ export function deviceWork(device: DeviceItem, now = Date.now()): DeviceWork | n
     }
   }
   // Cập nhật firmware Quản trị viên gửi: đang lên bản mới, hoặc không lên được và gửi lại được
-  if (device.otaPendingVersion) return { key: 'work.otaPending', tone: 'info', version: device.otaPendingVersion };
+  if (device.otaPendingVersion) {
+    const stage = device.otaProgress?.stage;
+    return {
+      key: stage ? OTA_STAGE_KEY[stage] : 'work.otaPending', tone: 'info', version: device.otaPendingVersion,
+      percent: stage === 'DOWNLOADING' ? device.otaProgress?.percent ?? 0 : undefined,
+    };
+  }
   if (device.otaFailedVersion) {
     return { key: 'work.otaFailed', tone: 'warn', canRetryOta: true, version: device.otaFailedVersion, cause: `otaReason.${otaFailureKind(device.otaFailedReason)}` };
   }
