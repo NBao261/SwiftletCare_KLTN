@@ -34,7 +34,7 @@ export default function DeviceDetailInfo({ device, zoneName, items = NO_OPEN_ITE
     <div className="flex flex-col gap-5">
       <DeviceWorkPanel device={device} items={items} />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+      <div className="flex flex-col gap-5">
         <InfoSection title={t('detail.sectionStatus')}>
           <InfoRow keep label={t('detail.location')} value={isSensor ? zoneName ?? NO_VALUE : t('detail.wholeHouse')} />
           <InfoRow keep label={t(isSensor ? 'device.firmware' : 'device.model')} value={device.version ? `v${device.version}` : NO_VALUE} />
@@ -78,12 +78,13 @@ export default function DeviceDetailInfo({ device, zoneName, items = NO_OPEN_ITE
   );
 }
 
+// Cùng kiểu khung chi tiết của Admin: tiêu đề nhóm, rồi các dòng nhãn trái / giá trị phải kẻ vạch giữa dòng
 function InfoSection({ title, children }: { title: string; children: ReactNode }): JSX.Element {
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl border border-warmGray/15 p-4">
-      <p className="label-caption text-graphite">{title}</p>
-      <dl className="flex flex-col gap-2">{children}</dl>
-    </div>
+    <section>
+      <h3 className="text-body font-bold text-charcoal">{title}</h3>
+      <dl className="mt-1 divide-y divide-warmGray/10 border-y border-warmGray/10">{children}</dl>
+    </section>
   );
 }
 
@@ -91,10 +92,12 @@ function InfoSection({ title, children }: { title: string; children: ReactNode }
 function InfoRow({ label, value, sub, keep = false, warn = false }: { label: string; value: ReactNode; sub?: string; keep?: boolean; warn?: boolean }): JSX.Element | null {
   if (value === NO_VALUE && !sub && !keep) return null;
   return (
-    <div>
-      <dt className="text-small text-warmGray">{label}</dt>
-      <dd className={cn('text-body font-semibold', value === NO_VALUE ? 'text-warmGray' : warn ? 'text-climateOrange' : 'text-charcoal')}>{value}</dd>
-      {sub && <dd className="text-small text-warmGray">{sub}</dd>}
+    <div className="flex items-center justify-between gap-4 py-2.5 text-small">
+      <dt className="shrink-0 text-warmGray">{label}</dt>
+      <dd className={cn('min-w-0 text-right font-semibold', value === NO_VALUE ? 'font-normal text-warmGray' : warn ? 'text-climateOrange' : 'text-charcoal')}>
+        {value}
+        {sub && <span className="block font-normal text-charcoal">{sub}</span>}
+      </dd>
     </div>
   );
 }
