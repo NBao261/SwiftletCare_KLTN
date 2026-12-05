@@ -94,8 +94,8 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     const outdoorTemperature = outdoor.map(point => point?.temperature ?? null);
     const outdoorHumidity = outdoor.map(point => point?.humidity ?? null);
     // NH3, CO2 chỉ có trong nhà; null là khoảng không có số đo, không vẽ thành 0
-    const nh3 = series.map(point => point.nh3_ppm ?? null);
-    const co2 = series.map(point => point.co2_ppm ?? null);
+    const nh3Series = series.map(point => point.nh3_ppm ?? null);
+    const co2Series = series.map(point => point.co2_ppm ?? null);
     const build = (indoor: Array<number | null>, outdoorValues: Array<number | null>): LineSeries[] => [
       ...(series.length > 0 ? [{ label: t('chart.indoor'), data: indoor, color: SERIES_COLORS.own }] : []),
       ...(hasOutdoor ? [{ label: t('chart.outdoor'), data: outdoorValues, color: SERIES_COLORS.reference, isDashed: true }] : []),
@@ -106,7 +106,7 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
       labels: timeline.map(timestamp => labelForRange(timestamp, range)),
       temperature: build(indoorTemperature, outdoorTemperature),
       humidity: build(indoorHumidity, outdoorHumidity),
-      indoorTemperature, indoorHumidity, outdoorTemperature, outdoorHumidity, nh3, co2,
+      indoorTemperature, indoorHumidity, outdoorTemperature, outdoorHumidity, nh3Series, co2Series,
       nowIndoorTemperature: lastValue(indoorTemperature),
       nowIndoorHumidity: lastValue(indoorHumidity),
       latestOutdoor,
@@ -202,8 +202,8 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
           <LineChartPanel title={t('env.humidityTitle')} unit="%" labels={model.labels} series={model.humidity} band={humidityBand} outOfRange={outOfRange} extraLine={humidityDiff} formatValue={oneDecimal} heightClass="h-64" />
         </div>
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-          {gasChart('NH3', model.nh3, thresholds?.nh3_max)}
-          {gasChart('CO2', model.co2, thresholds?.co2_max)}
+          {gasChart('NH3', model.nh3Series, thresholds?.nh3_max)}
+          {gasChart('CO2', model.co2Series, thresholds?.co2_max)}
         </div>
       </>
     );
