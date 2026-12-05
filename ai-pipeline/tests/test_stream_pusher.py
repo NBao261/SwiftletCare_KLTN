@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-import stream_pusher
 from stream_pusher import StreamPusher, mask_url
 
 
@@ -29,8 +28,7 @@ def test_unknown_encoder_is_refused_at_start():
         StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 25, "100k", "nvenc")
 
 
-def test_hung_ffmpeg_is_killed_and_started_again(monkeypatch):
-    monkeypatch.setattr(stream_pusher, "STALL_SEC", 0.2)
+def test_hung_ffmpeg_is_killed_and_started_again():
     started = []
 
     def hung_ffmpeg():                              # còn sống nhưng không đọc: lệnh ghi chỉ trả về khi bị tắt
@@ -43,7 +41,7 @@ def test_hung_ffmpeg_is_killed_and_started_again(monkeypatch):
         started.append(killed)
         return SimpleNamespace(stdin=SimpleNamespace(write=write), kill=killed.set, wait=lambda: 0)
 
-    p = StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 30, "100k")
+    p = StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 30, "100k", stall_sec=0.2)
     p._start = hung_ffmpeg
     p.start()
     deadline = time.time() + 5
