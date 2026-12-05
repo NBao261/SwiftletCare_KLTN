@@ -204,7 +204,7 @@ export default function FarmOwnerHealthPage(): JSX.Element {
 
               {/* Bảng đầy đủ các ngày: gập lại để trang không lặp dải ô ngày */}
               <details className="group rounded-2xl border border-warmGray/15">
-                <summary className="flex cursor-pointer select-none items-center justify-between gap-3 px-5 py-3 text-sm font-semibold text-charcoal">
+                <summary className="flex cursor-pointer select-none items-center justify-between gap-3 rounded-2xl px-5 py-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:bg-warmGray/10 group-open:rounded-b-none">
                   {t('overview.tableToggle', { n: days.length })}
                 </summary>
                 <div className="flex flex-col gap-4 px-5 pb-5">

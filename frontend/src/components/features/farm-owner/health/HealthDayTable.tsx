@@ -29,7 +29,9 @@ export default function HealthDayTable({ days, canRate, onRate, onView }: Health
 
 
   const columns = useMemo(() => {
+    // Ngoại lệ FE_Design: bảng này có cột STT và căn giữa mọi cột (tiêu đề lẫn ô); STT đếm trên cả danh sách, không theo trang
     const all: DataTableColumn<HouseHealthDay>[] = [
+      { key: 'index', header: t('col.index'), className: 'w-20', render: day => <span className="text-sm tabular-nums text-graphite">{days.indexOf(day) + 1}</span> },
       // Ngày và nhà là khoá của dòng nên in đậm, như HarvestTable
       { key: 'date', header: t('col.date'), render: day => <span className="text-sm font-semibold text-charcoal">{date(day.date)}</span> },
       { key: 'house', header: t('col.house'), render: day => <span title={day.house_name} className="block truncate text-sm font-semibold text-charcoal">{day.house_name}</span> },
@@ -58,14 +60,14 @@ export default function HealthDayTable({ days, canRate, onRate, onView }: Health
       {
         key: 'actions',
         header: t('col.actions'),
-        align: 'right',
         render: day => (day.my_rating_state === 'PENDING'
           ? <Button size="sm" variant="secondary" className={HOVER_DARK_BUTTON} onClick={event => { event.stopPropagation(); onRate(day); }}>{t('action.rate')}</Button>
           : <Button size="sm" variant="secondary" onClick={event => { event.stopPropagation(); onView(day); }}>{t('action.view')}</Button>),
       },
     ];
-    return canRate ? all : all.filter(column => column.key !== 'myRating');
-  }, [t, date, canRate, onRate, onView]);
+    const shown = canRate ? all : all.filter(column => column.key !== 'myRating');
+    return shown.map(column => ({ ...column, align: 'center' as const }));
+  }, [t, date, days, canRate, onRate, onView]);
 
   return (
     <FixedRowsTable

@@ -277,6 +277,7 @@ export default function DomainExpertReviewsPage() {
 
   return (
     <SectionCard
+      className="flex-1"
       description={activeTab === 'reviews'
         ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
         : t('Duyệt hoặc từ chối gợi ý hệ số mờ chủ nhà yến gửi lên.')}

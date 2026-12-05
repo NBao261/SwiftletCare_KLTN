@@ -40,11 +40,13 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
     if (value) setText(value);
   }, [value]);
 
-  // Mở bảng thì cuộn giờ, phút đang chọn lên đầu cột
+  // Mở bảng thì cuộn giờ, phút đang chọn lên đầu cột; chỉ cuộn trong cột (scrollIntoView cuộn cả trang làm trang nhảy lên)
   useEffect(() => {
     if (!isOpen) return;
-    hourListRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'start' });
-    minuteListRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'start' });
+    for (const list of [hourListRef.current, minuteListRef.current]) {
+      const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (list && selected) list.scrollTop = selected.offsetTop - list.offsetTop;
+    }
   }, [isOpen]);
 
   // Bấm ra ngoài hoặc Esc thì đóng bảng

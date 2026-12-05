@@ -18,6 +18,7 @@ import { formatHourMinute, formatStandardDate } from '@/lib/i18n'
 import { t, translated } from '@/i18n'
 import { useLanguageStore } from '@/stores/languageStore'
 import LoadError from '@/components/ui/LoadError'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 
 const ACTION_OPTIONS: SelectMenuOption<string>[] = [
   { value: 'ALL', label: 'Tất cả hành động' },
@@ -271,11 +272,9 @@ export default function DomainExpertHistoryPage() {
     body = <LoadError title={t('Không tải được lịch sử quyết định')} error={error} onRetry={() => void refetch()} />
   }
   if (selectedFarmId && !isLoading && !isError && records.length === 0) {
-    body = (
-      <p className="py-6 text-center text-sm text-warmGray">
-        {isFiltered ? t('Không có bản ghi nào khớp bộ lọc.') : t('Chưa có bản ghi hoạt động nào.')}
-      </p>
-    )
+    body = isFiltered
+      ? <FilteredEmptyState title={t('Không có bản ghi nào khớp bộ lọc.')} onShowAll={() => { setActionType('ALL'); setPage(1) }} />
+      : <FilteredEmptyState title={t('Chưa có bản ghi hoạt động nào.')} />
   }
   if (selectedFarmId && !isLoading && !isError && records.length > 0) {
     body = (
@@ -289,6 +288,7 @@ export default function DomainExpertHistoryPage() {
   return (
     // Dòng mô tả cỡ chữ đọc, không in đậm (như các trang chuyên gia khác): đây là gì, của ai; dòng dưới là số lượng
     <SectionCard
+      className="flex-1"
       description={(
         <>
           <p>{t('Quyết định chuyên môn của chuyên gia và chủ nhà yến ở trang trại đang chọn')}</p>

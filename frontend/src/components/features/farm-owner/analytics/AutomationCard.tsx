@@ -196,8 +196,10 @@ export default function AutomationCard({ zoneId }: AutomationCardProps): JSX.Ele
       {data && data.relay_usage.length > 0 && (
         <div className="flex flex-col gap-2 border-t border-warmGray/15 pt-4">
           <p className="label-caption">{t('automation.maintenanceTitle')}</p>
+          {/* Lưới 3 cột (thiết bị · Bơm · Quạt): mỗi thiết bị một dòng, Bơm và Quạt thẳng cột giữa các dòng; màn hẹp xếp dọc */}
+          <div className="grid grid-cols-1 gap-x-6 gap-y-2 text-small text-charcoal sm:grid-cols-[max-content_max-content_max-content]">
           {data.relay_usage.map(usage => (
-            <div key={usage.device_id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-charcoal">
+            <div key={usage.device_id} className="contents">
               <span className="inline-flex items-center gap-1.5 font-semibold">{usage.device_id}<SimulatedBadge simulated={usage.simulated} /></span>
               <span>
                 {t('automation.maintenancePump', {
@@ -217,6 +219,7 @@ export default function AutomationCard({ zoneId }: AutomationCardProps): JSX.Ele
               </span>
             </div>
           ))}
+          </div>
         </div>
       )}
 

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CaretRightIcon, ChecksIcon, ClipboardTextIcon, FileTextIcon, LightbulbFilamentIcon, ShieldCheckIcon } from '@phosphor-icons/react'
 import StatusTabs from '@/components/common/StatusTabs'
-import TableEmptyState from '@/components/common/TableEmptyState'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import {
   hiddenCounts, queueRows, sectionOf, sectionTotal, targetOf, type QueueRow, type QueueSection, type QueueTab,
 } from '@/components/features/domain-expert/queue/queue.utils'
@@ -104,7 +104,7 @@ export default function DomainExpertQueuePage() {
 
   return (
     <div className="relative flex w-full flex-1 flex-col gap-6">
-      <SectionCard description={t('Việc chủ nhà yến đã nhắc và việc chờ lâu nhất đứng trước.')}>
+      <SectionCard className="flex-1" description={t('Việc chủ nhà yến đã nhắc và việc chờ lâu nhất đứng trước.')}>
         <StatusTabs
           variant="underline"
           ariaLabel={t('Lọc việc theo loại')}
@@ -116,6 +116,14 @@ export default function DomainExpertQueuePage() {
           ]}
         />
 
+        {/* Trống: khung viền đứt giãn tới đáy thẻ như trang Kiểm chứng cảnh báo; tab đang lọc thì có nút về "Tất cả" */}
+        {rows.length === 0 ? (
+          <FilteredEmptyState
+            title={t('Không có việc gì đang chờ')}
+            description={t('Cảnh báo cần kết luận, thay đổi và đề xuất của chủ nhà yến sẽ hiện ở đây.')}
+            onShowAll={tab !== 'all' && total > 0 ? () => setTab('all') : undefined}
+          />
+        ) : (
         <FixedRowsTable
           columns={columns}
           rows={rows}
@@ -123,7 +131,6 @@ export default function DomainExpertQueuePage() {
           onRowClick={open}
           rowHeight={72}
           emptyNotice={t('Không có việc gì đang chờ')}
-          emptyContent={<TableEmptyState title={t('Không có việc gì đang chờ')} description={t('Cảnh báo cần kết luận, thay đổi và đề xuất của chủ nhà yến sẽ hiện ở đây.')} />}
           mobileCard={row => (
             <div className="flex flex-col gap-1.5">
               <p className="text-small text-warmGray">{kindTitle(row.kind)}</p>
@@ -133,6 +140,7 @@ export default function DomainExpertQueuePage() {
             </div>
           )}
         />
+        )}
 
         {hidden.length > 0 && (
           <div className="flex flex-col gap-2">
