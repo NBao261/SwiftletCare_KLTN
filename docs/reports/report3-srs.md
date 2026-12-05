@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.2.52 (Review 2, final scope) |
+| Document version | 4.2.53 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -710,6 +710,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Proposal retry on concurrent submission | 3 attempts | Absorbs concurrent submission on the same zone before failing with duplicate-key error (EXPERT-FR-011) |
 | Live-stream viewing token | 60 s | A leaked token expires quickly (VISION-FR-013) |
 | Live stream sent by the AI node | 1280×720, 25 frames/s, 2500 kbit/s | The frame rate of the test camera, so viewers see its motion; the bit rate picked by hand (VISION-FR-013) |
+| Video sender of the AI node counted as stuck | one frame not accepted for 10 s | It is then restarted; without this a connection made while the video server was not ready never ends or retries (reproduced 05/12/2026). Picked by hand (VISION-FR-013) |
 | Counting ring vertices | 3–12 | Input check (VISION-FR-018) |
 | Counting rings per camera | 0–4 drawn | Rings around the entrance holes a camera sees, the test house has two; none drawn = the AI node's default ring. Rings must not overlap: a bird crossing two rings is counted twice (VISION-FR-018) |
 | Vertices before the next ring | 4 | An entrance hole is a rectangle, so after 4 taps the next one starts a new ring; a ring selected again takes up to 12 vertices (VISION-FR-018) |
@@ -1195,6 +1196,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.2.53 | 05/12/2026 | Section 4.5: time after which the AI node restarts a stuck video sender (VISION-FR-013) |
 | 4.2.52 | 04/12/2026 | VISION-FR-004, Section 1 and the context diagram: every moving object is tracked and YOLO confirms the swiftlets, YOLO + ByteTrack kept as a fallback mode; Section 4.5: constants of the motion tracking |
 | 4.2.51 | 03/12/2026 | Section 4.5: size, frame rate and bit rate of the live stream sent by the AI node (VISION-FR-013) |
 | 4.2.50 | 02/12/2026 | Section 4.5: lullaby track upload limited to 50 MB (was 10 MB in the code), so a swiftlet call of about 50 min fits (ENV-FR-013c) |

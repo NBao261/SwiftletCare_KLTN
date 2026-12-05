@@ -1,8 +1,11 @@
+import threading
 import time
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+import stream_pusher
 from stream_pusher import StreamPusher, mask_url
 
 
@@ -24,6 +27,31 @@ def test_every_encoder_sends_webrtc_playable_video(encoder):
 def test_unknown_encoder_is_refused_at_start():
     with pytest.raises(ValueError):
         StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 25, "100k", "nvenc")
+
+
+def test_hung_ffmpeg_is_killed_and_started_again(monkeypatch):
+    monkeypatch.setattr(stream_pusher, "STALL_SEC", 0.2)
+    started = []
+
+    def hung_ffmpeg():                              # còn sống nhưng không đọc: lệnh ghi chỉ trả về khi bị tắt
+        killed = threading.Event()
+
+        def write(_):
+            killed.wait()
+            raise BrokenPipeError
+
+        started.append(killed)
+        return SimpleNamespace(stdin=SimpleNamespace(write=write), kill=killed.set, wait=lambda: 0)
+
+    p = StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 30, "100k")
+    p._start = hung_ffmpeg
+    p.start()
+    deadline = time.time() + 5
+    while len(started) < 2 and time.time() < deadline:
+        p.update(np.zeros((36, 64, 3), dtype=np.uint8))
+        time.sleep(0.05)
+    assert started[0].is_set()
+    assert len(started) >= 2
 
 
 def test_pusher_survives_missing_ffmpeg_and_never_blocks_update():
