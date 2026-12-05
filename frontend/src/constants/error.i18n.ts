@@ -43,7 +43,13 @@ export type ApiErrorCode =
   | 'DUPLICATE_NAME'
   | 'RATING_CLOSED'
   | 'INVALID_UPLOAD'
-  | 'SERVICE_UNAVAILABLE';
+  | 'SERVICE_UNAVAILABLE'
+  | 'OTA_NOTHING_TO_RETRY'
+  | 'OTA_ALREADY_ON_VERSION'
+  | 'OTA_ROLLOUT_CANCELLED'
+  | 'OTA_IMAGE_GONE'
+  | 'OTA_IN_ROLLOUT'
+  | 'DEVICE_NOT_ONLINE';
 
 const viCodes: Record<ApiErrorCode, string> = {
   INVALID_CURRENT_PASSWORD: 'Mật khẩu hiện tại chưa đúng.',
@@ -55,6 +61,12 @@ const viCodes: Record<ApiErrorCode, string> = {
   RATING_CLOSED: 'Đã hết hạn chấm ngày này.',
   INVALID_UPLOAD: 'File quá lớn, quá nhiều file hoặc không đúng định dạng.',
   SERVICE_UNAVAILABLE: 'Tính năng này tạm chưa dùng được. Thử lại sau ít phút.',
+  OTA_NOTHING_TO_RETRY: 'Bản cập nhật này đã được gửi lại hoặc không còn lỗi. Tải lại trang để xem tình trạng mới.',
+  OTA_ALREADY_ON_VERSION: 'Bộ điều khiển đã chạy bản firmware này, không cần gửi lại.',
+  OTA_ROLLOUT_CANCELLED: 'Quản trị viên đã huỷ đợt cập nhật của bản này nên không gửi lại được.',
+  OTA_IMAGE_GONE: 'Bản firmware này không còn trên hệ thống. Nhờ Quản trị viên gửi bản mới.',
+  OTA_IN_ROLLOUT: 'Bộ điều khiển đang trong một đợt cập nhật firmware khác. Chờ đợt đó xong rồi thử lại.',
+  DEVICE_NOT_ONLINE: 'Bộ điều khiển đang mất kết nối. Chỉ gửi được khi bộ điều khiển đang kết nối.',
 };
 
 const enCodes: Record<ApiErrorCode, string> = {
@@ -67,6 +79,12 @@ const enCodes: Record<ApiErrorCode, string> = {
   RATING_CLOSED: 'The rating period for this day has ended.',
   INVALID_UPLOAD: 'The file is too large, there are too many files, or the format is wrong.',
   SERVICE_UNAVAILABLE: 'This feature is not available right now. Try again in a few minutes.',
+  OTA_NOTHING_TO_RETRY: 'This update was already sent again or has no error any more. Reload the page to see the latest state.',
+  OTA_ALREADY_ON_VERSION: 'The controller already runs this firmware, so there is nothing to send again.',
+  OTA_ROLLOUT_CANCELLED: 'The Administrator cancelled the rollout of this version, so it cannot be sent again.',
+  OTA_IMAGE_GONE: 'This firmware is no longer on the system. Ask the Administrator to send a new version.',
+  OTA_IN_ROLLOUT: 'The controller is in another firmware rollout. Wait until it ends and try again.',
+  DEVICE_NOT_ONLINE: 'The controller is offline. It can only be sent while the controller is connected.',
 };
 
 export const errorCodeDict: Dictionary<ApiErrorCode> = { vi: viCodes, en: enCodes };
