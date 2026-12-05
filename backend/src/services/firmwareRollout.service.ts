@@ -157,11 +157,11 @@ export function firmwareSentNotice(deviceId: string, version: string, retry?: { 
 // Gửi lại bản của đợt cập nhật cho một máy cập nhật lỗi; đợt giữ nguyên trạng thái (tạm dừng vẫn tạm dừng)
 export async function resendFailedTarget(rolloutId: unknown, nodeId: unknown, by: RetryBy): Promise<void> {
   const rollout = await FirmwareRollout.findById(rolloutId)
-  if (!rollout || rollout.status === 'CANCELLED') throw ConflictError('Đợt cập nhật của bản này đã huỷ, không gửi lại được')
+  if (!rollout || rollout.status === 'CANCELLED') throw ConflictError('Đợt cập nhật của bản này đã huỷ, không gửi lại được', 'OTA_ROLLOUT_CANCELLED')
   const target = rollout.targets.find(t => String(t.node_id) === String(nodeId))
   if (!target || target.state !== 'FAILED') throw ConflictError(CHANGED_MEANWHILE)
   const image = await FirmwareImage.findById(rollout.image_id).select('app_sha256').lean()
-  if (!image?.app_sha256) throw ConflictError(`Firmware ${rollout.version} không còn trong kho, không gửi lại được`)
+  if (!image?.app_sha256) throw ConflictError(`Firmware ${rollout.version} không còn trong kho, không gửi lại được`, 'OTA_IMAGE_GONE')
   if (!(await sendTarget(rollout, target, image as { app_sha256: string }, downloadBase(), by))) {
     throw ServiceUnavailableError('Không gửi được bản cập nhật lúc này. Thử lại sau ít phút.')
   }
@@ -273,6 +273,8 @@ export async function changeRollout(adminId: string, id: string, action: Rollout
       { $set: { 'targets.$[t].state': 'CANCELLED', 'targets.$[t].finished_at': new Date() } },
       { arrayFilters: [{ 't.state': 'QUEUED' }] },
     )
+    // Bản lỗi của đợt đã huỷ không còn gửi lại được: thẻ thiết bị thôi mời "Cập nhật lại"
+    await SensorNode.updateMany({ 'ota_failed.rollout_id': rollout._id }, { $unset: { ota_failed: '' } })
   }
   await logAction(adminId, `FIRMWARE_ROLLOUT_${action.toUpperCase()}`, 'firmware_rollout', id, { version: rollout.version })
   await dispatchRollout(rollout._id)
@@ -322,17 +324,40 @@ export async function onControllerHeartbeat(nodeId: Types.ObjectId, firmwareVers
   }
 }
 
-// Job OTA báo một máy quá hạn xác nhận. true = máy thuộc một đợt, đợt đã báo người tạo
-export async function onOtaTimedOut(nodeId: Types.ObjectId, version: string, runningVersion: string): Promise<boolean> {
+// Lý do firmware (≥ 2.4.10) báo khi không tải được bản mới, kèm HTTP_<mã> khi máy chủ tải trả lỗi; TIMEOUT là backend tự ghi
+export const OTA_DEVICE_FAILURE = /^(?:BAD_URL|CONNECT|NO_LENGTH|NO_SPACE|INCOMPLETE|SHA_MISMATCH|WRITE_FAILED|HTTP_\d{3})$/
+const OTA_FAILURE_CAUSE: Record<string, string> = {
+  BAD_URL: 'link tải không hợp lệ',
+  CONNECT: 'không kết nối được máy chủ tải firmware',
+  NO_LENGTH: 'máy chủ tải không báo dung lượng file',
+  NO_SPACE: 'bộ nhớ không đủ chỗ cho bản mới',
+  INCOMPLETE: 'mất mạng giữa lúc tải',
+  SHA_MISMATCH: 'file tải về bị hỏng',
+  WRITE_FAILED: 'không ghi được bản mới vào bộ nhớ',
+}
+
+// Câu báo một lần cập nhật không thành công, dùng chung cho thành viên và người tạo đợt
+export function otaFailureSentence(device: string, version: string, runningVersion: string, reason: string): string {
+  if (reason === 'TIMEOUT') return `${device} chưa lên được firmware ${version} sau 30 phút, vẫn chạy ${runningVersion}, có thể đã quay về bản cũ.`
+  const cause = OTA_FAILURE_CAUSE[reason] ?? `máy chủ tải firmware trả lỗi ${reason.replace('HTTP_', '')}`
+  return `${device} không tải được firmware ${version}: ${cause}. Bộ điều khiển vẫn chạy ${runningVersion}.`
+}
+
+export async function isRolloutCancelled(rolloutId: unknown): Promise<boolean> {
+  return Boolean(await FirmwareRollout.exists({ _id: rolloutId, status: 'CANCELLED' }))
+}
+
+// Một máy của đợt cập nhật không lên được bản (quá hạn hay thiết bị báo lỗi). true = máy thuộc một đợt, đợt đã báo người tạo
+export async function onOtaFailed(nodeId: Types.ObjectId, version: string, runningVersion: string, reason: string): Promise<boolean> {
   const rollout = await FirmwareRollout.findOne({ version, targets: { $elemMatch: { node_id: nodeId, state: 'SENT' } } })
     .select('_id version status created_by targets.node_id targets.device_id').lean()
   if (!rollout) return false
-  await moveTarget(rollout._id, nodeId, ['SENT'], { state: 'FAILED', reason: 'TIMEOUT', finished_at: new Date() }, ['token_hash'])
+  await moveTarget(rollout._id, nodeId, ['SENT'], { state: 'FAILED', reason, finished_at: new Date() }, ['token_hash'])
   const paused = await FirmwareRollout.updateOne({ _id: rollout._id, status: 'ACTIVE' }, { status: 'PAUSED', paused_reason: 'FAILURE' })
   const deviceId = rollout.targets.find(t => String(t.node_id) === String(nodeId))?.device_id ?? ''
   notifyCreator(rollout, {
     title: paused.modifiedCount === 1 ? `Đợt cập nhật firmware ${version} đã tạm dừng` : 'Cập nhật firmware không thành công',
-    body: `${deviceId} vẫn chạy ${runningVersion} sau 30 phút, có thể đã quay về bản cũ.` +
+    body: otaFailureSentence(deviceId, version, runningVersion, reason) +
       (paused.modifiedCount === 1 ? ' Các máy còn lại chưa được gửi. Kiểm tra rồi tiếp tục hoặc huỷ đợt.' : ''),
     // Nói về một bộ điều khiển: bấm vào mở trang Thiết bị, xoá Zone hay nhà của nó thì thông báo được dọn theo
     ref: { kind: 'device_action', id: String(nodeId) },
@@ -359,7 +384,7 @@ export async function sweepRollouts(): Promise<void> {
         await moveTarget(rollout._id, target.node_id, ['SENT'], { state: 'SUCCEEDED', finished_at: new Date() }, ['token_hash'])
         await advanceRollout(rollout._id)
       } else if (target.sent_at && target.sent_at < stuckBefore) {
-        await onOtaTimedOut(node._id, rollout.version, node.firmware_version)
+        await onOtaFailed(node._id, rollout.version, node.firmware_version, 'TIMEOUT')
       }
     }
   }
@@ -371,7 +396,7 @@ export async function assertNotInRollout(nodeId: unknown): Promise<void> {
   const inRollout = await FirmwareRollout.exists({
     status: { $in: ROLLOUT_OPEN_STATUSES }, targets: { $elemMatch: { node_id: nodeId, state: { $in: TARGET_OPEN_STATES } } },
   })
-  if (inRollout) throw ConflictError('Thiết bị đang trong một đợt cập nhật firmware. Cập nhật ở trang Cập nhật firmware')
+  if (inRollout) throw ConflictError('Thiết bị đang trong một đợt cập nhật firmware. Cập nhật ở trang Cập nhật firmware', 'OTA_IN_ROLLOUT')
 }
 
 // Link tải của máy: chỉ phần firmware, kèm độ dài để chip biết đã tải đủ

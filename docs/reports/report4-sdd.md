@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.50 (Review 2, final scope) |
+| Document version | 2.2.51 (Review 2, final scope) |
 | Date | 30/11/2026 |
 | Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -612,7 +612,7 @@ erDiagram
     object weather_offset "value, expires_at"
     bool simulated
     object ota_pending "version, requested_at, sha256 or rollout_id"
-    object ota_failed "version, failed_at, url and sha256 or rollout_id (to send it again)"
+    object ota_failed "version, failed_at, reason (TIMEOUT or the reason the controller reported), url and sha256 or rollout_id (to send it again)"
   }
   CAMERA_NODE {
     ObjectId _id PK
@@ -1069,7 +1069,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | --- | --- | --- | --- |
 | `telemetry` | controller → cloud | `deviceId`, six readings, stale sensors, `control_output`, `pump_current_a`, `fan_current_a`, timestamp | 0 |
 | `telemetry/buffered` | controller → cloud | Samples from the offline buffer, each with its own timestamp; deleted from flash on PUBACK | 1 |
-| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use) and `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) | 0 |
+| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use) `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) and `otaError` (`version`, `reason`, `issuedAt` of the OTA command whose download failed, until the next OTA command or restart; firmware 2.4.10 or later, FARM-FR-013) | 0 |
 | `heartbeat` | AI node → cloud | `deviceId`, model version, processed frames per second (0 while the camera gives no video), `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED`, `UNREACHABLE`, `NO_FRAMES`; D22), `defaultRings` (its default counting ring, shown on the web while no ring is drawn); sent by its own timer, so it goes out while the camera gives no frames | 0 |
 | `relay/status` | controller → cloud | `deviceId`, per relay: state, mode, expiry; `commandId` of the command that caused the change, if any | 1 |
 | `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`; `sensors`, the keys of the sensors that did not answer, for `SENSOR_FAULT` and `RS485_BUS_FAILURE` from firmware 2.4.6); kept in NVS until PUBACK | 1 |
@@ -1922,6 +1922,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.2.51 | 05/12/2026 | Section 7.2 heartbeat `otaError` and SENSOR_NODE `ota_failed.reason`: a failed download is recorded at once with its reason (firmware 2.4.10, Report 3 4.2.53, FARM-FR-013) |
 | 2.2.50 | 04/12/2026 | Section 5.2, the deployment diagram and the technology table: motion tracking with YOLO confirmation is the default, YOLO + ByteTrack a fallback mode, only confirmed tracks are drawn (Report 3 4.2.52, VISION-FR-004) |
 | 2.2.49 | 02/12/2026 | Section 5.5: where the lullaby track upload limit of 50 MB lives (Report 3 4.2.50, ENV-FR-013c) |
 | 2.2.48 | 01/12/2026 | Section 7.2 `alert`: `sensors` names the sensors that did not answer (firmware 2.4.6, Report 3 4.2.49, THREAT-FR-013) |
