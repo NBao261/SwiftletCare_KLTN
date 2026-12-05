@@ -161,8 +161,9 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
   return (
     <>
       <Drawer open={Boolean(device)} onClose={onClose} title={device?.deviceId} size="lg" header={header} footer={footer}>
+        {/* [&>*]:shrink-0: trong cột flex, thẻ overflow-hidden co lại và cắt nội dung thay vì để cột cuộn */}
         {device && (
-          <div className="-mx-6 -my-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
+          <div className="-mx-6 -my-5 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5 [&>*]:shrink-0">
             {openItems.isError && (
               <ErrorNotice onRetry={openItems.refetch}>{apiErrorMessage(openItems.error, t('open.loadFailed'))}</ErrorNotice>
             )}

@@ -69,7 +69,7 @@ export default function WorkOrderDetailDrawer({
   return (
     <Drawer open={Boolean(workOrderId)} onClose={onClose} title={t('detail.title')}>
       {/* Drawer không tự cuộn: vùng cuộn đặt ở đây như HealthDayDrawer */}
-      <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-2">
+      <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-2 [&>*]:shrink-0">
         {isLoading ? (
           <LoadingSkeleton count={4} className="h-16 w-full" />
         ) : isError || !workOrder ? (
