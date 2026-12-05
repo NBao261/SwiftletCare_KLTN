@@ -35,12 +35,12 @@ requirements.txt
 src/
   stream.py           live loop: latest-frame reader, sessions in Vietnam time, state.json, MQTT publisher, 5-minute buckets
   pipeline.py         FramePipeline: mask → motion tracks confirmed by YOLO on 2 tiles (mode motion, one frame late: draw on `shown`) or 2 tiles → YOLO → sv.ByteTrack (mode yolo); is_confirmed() for the counters; draw() green boxes with ids and one bottom-left line of the day's exits, entries and total in Vietnamese (Pillow, DejaVu Sans Bold from matplotlib, sized to the frame), rings only when `overlay.show_rings` or for the tools (the rings count, viewers do not see them)
-  motion.py           3-frame difference + MOG2, merge of close-up fragments, Linker (predicted position, wide gate, still/crawler filter)
+  motion.py           3-frame difference + MOG2, merge of close-up fragments (split again per YOLO bird), Linker (predicted position, wide gate, MOG2 ghosts matched last, still/crawler filter)
   mjpeg_server.py     MJPEG preview on 127.0.0.1 (encodes only while someone watches)
   stream_pusher.py    pushes the annotated frames to MediaMTX with ffmpeg; masks the password in its logs
   frame_prep.py       mask + tiles, shared with the dataset tools so training and production see the same pixels
   inference.py        ONNX inference, YOLO26 (300, 6) and YOLOv8/11 outputs, per-tile run + merge
-  counting.py         RingCounter (each track counted once from where it appeared and was lost, or every crossing; extrapolation at the hole), MultiRingCounter (1–4 rings summed; set_rings() swaps them live), sessions, BucketClock
+  counting.py         RingCounter (each track counted once from where it appeared and was lost, or every crossing; extrapolation at the hole, a track broken at the hole continued across the ring), MultiRingCounter (1–4 rings summed; set_rings() swaps them live), sessions, BucketClock
   remote_config.py    VISION-FR-018: 1–4 rings drawn on the web, from the retained config topic → state/counting_ring.json
   camera_source.py    FARM-FR-004b: camera address from /agent/camera-source (memory only), cameraStatus via ffprobe
 tools/setup_node.py   setup code from the stock screen → /agent/enroll → identity written into .env, broker login checked
