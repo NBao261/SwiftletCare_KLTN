@@ -48,3 +48,9 @@ bool sha256HexMatches(const char *hex, const uint8_t digest[32]);
  * phải quay về bản cũ, nếu không sẽ không bao giờ nhận được lệnh OTA tiếp theo.
  */
 bool otaShouldRollback(bool pendingVerify, bool everConnected, uint32_t uptimeMs, uint32_t timeoutMs);
+
+/**
+ * Tiến độ tải OTA cần báo (FARM-FR-013): % đã tải làm tròn xuống bậc 10 khi vừa qua một bậc mới
+ * so với `lastReported`, -1 khi chưa qua bậc nào. Báo theo bậc để chỉ có khoảng 10 tin mỗi lần tải.
+ */
+int otaProgressStep(uint32_t written, uint32_t total, int lastReported);

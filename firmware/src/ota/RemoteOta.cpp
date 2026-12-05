@@ -10,7 +10,7 @@
 
 namespace RemoteOta {
 
-const char *download(const char *url, const char *sha256Hex) {
+const char *download(const char *url, const char *sha256Hex, ProgressFn onProgress) {
   static char httpReason[12];
   // DF-4: chứng chỉ máy chủ OTA phải do Let's Encrypt cấp; SHA-256 đi kèm lệnh chặn thêm file bị tráo
   WiFiClientSecure client;
@@ -47,7 +47,10 @@ const char *download(const char *url, const char *sha256Hex) {
   static uint8_t buf[1024]; // static: stack mqttTask còn phải gánh TLS
   WiFiClient *stream = http.getStreamPtr();
   int written = 0;
+  int reported = -1;
   while (written < total) {
+    int step = otaProgressStep(written, total, reported);
+    if (step >= 0) onProgress(reported = step);
     esp_task_wdt_reset();
     int n = stream->readBytes(buf, min((int)sizeof buf, total - written));
     if (n <= 0) break; // hết thời gian chờ đọc = mất mạng giữa chừng
