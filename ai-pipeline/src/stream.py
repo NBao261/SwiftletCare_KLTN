@@ -79,7 +79,9 @@ def make_counter(cfg: dict, width: int, height: int, rings: Optional[Sequence[Ri
                             extrapolate_frames=t["extrapolate_frames"], min_speed_px=t["extrapolate_min_speed_px"],
                             once_per_track=t.get("count_once_per_track", False),
                             counts=counts if motion else None,
-                            max_side_px=t.get("count_max_side_px") if motion else None)
+                            max_side_px=t.get("count_max_side_px") if motion else None,
+                            stitch_px=t.get("count_stitch_px", 0) if motion else 0,
+                            stitch_frames=t.get("count_stitch_frames", 0) if motion else 0)
 
 
 class FrameGrabber(threading.Thread):

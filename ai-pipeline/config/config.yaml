@@ -73,6 +73,12 @@ tracking:
   # trên ảnh mà không ở chỗ lỗ. 24/10/2026 (1000 s sáng + 1000 s tối, 513 lần đếm): 486 lần ô < 100 px, vệt mờ
   # của chim qua lỗ dài 250–550 px, 3 lần 766–1304 px đều là chim che nửa khung. Chọn tay.
   count_max_side_px: 600
+  # Vết đứt ở mép vòng: vệt mờ qua lỗ làm vết tách thành mẩu trong lỗ + vết bay trong phòng. Lúc chốt, vết chỉ
+  # có một đầu (mẩu sinh và mất trong lỗ, hoặc chim từ phòng mất ngoài vòng) được nối với vết sinh phía bên kia
+  # vòng ≤ ngần này frame sau và cách ≤ ngần này px. 24/10/2026 (15 phút sáng + 15 phút tối): các cặp đúng
+  # cách 59–246 px, 0–2 frame; 2 hay 3 frame cho cùng kết quả. Chọn tay. 0 = không nối.
+  count_stitch_px: 250
+  count_stitch_frames: 2
   # Vòng Domain Expert vẽ trên web (backend gửi qua `config` retained của thiết bị) được lưu
   # vào file này và thắng ring/into_ring_is_exit ở trên, kể cả sau khi khởi động lại.
   ring_override_file: "state/counting_ring.json"

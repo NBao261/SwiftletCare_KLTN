@@ -9,7 +9,7 @@ drawn nor counted. Every constant comes from the `motion` section of config.yaml
 import math
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Deque, List, Optional, Sequence, Tuple
+from typing import Callable, Deque, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
@@ -111,24 +111,67 @@ def _side(b: Sequence[float]) -> float:
     return max(b[2] - b[0], b[3] - b[1])
 
 
-def merge(boxes: Sequence[Sequence[float]], pad_px: float, share: float, cap_px: float) -> List[Box]:
-    """Union boxes closer than max(pad_px, share × the larger box's side), at most cap_px: a bird close to the lens
-    is one box, not its wing fragments, while two small birds a few body lengths apart stay two."""
-    out: List[List[float]] = []
+def merge_groups(boxes: Sequence[Sequence[float]], pad_px: float, share: float, cap_px: float) -> List[List[Box]]:
+    """Group boxes closer than max(pad_px, share × the larger box's side), at most cap_px: a bird close to the lens
+    is one group, not its wing fragments, while two small birds a few body lengths apart stay two."""
+    out: List[Tuple[List[float], List[Box]]] = []
     for b in boxes:
-        b = list(b)
+        u, parts = list(b), [tuple(b)]
         k = 0
         while k < len(out):
-            o = out[k]
-            pad = min(cap_px, max(pad_px, share * max(_side(b), _side(o))))
-            if b[0] - pad < o[2] and o[0] - pad < b[2] and b[1] - pad < o[3] and o[1] - pad < b[3]:
-                b = [min(b[0], o[0]), min(b[1], o[1]), max(b[2], o[2]), max(b[3], o[3])]
+            o, o_parts = out[k]
+            pad = min(cap_px, max(pad_px, share * max(_side(u), _side(o))))
+            if u[0] - pad < o[2] and o[0] - pad < u[2] and u[1] - pad < o[3] and o[1] - pad < u[3]:
+                u = [min(u[0], o[0]), min(u[1], o[1]), max(u[2], o[2]), max(u[3], o[3])]
+                parts += o_parts
                 out.pop(k)
                 k = 0
             else:
                 k += 1
-        out.append(b)
-    return [tuple(b) for b in out]
+        out.append((u, parts))
+    return [parts for _, parts in out]
+
+
+def union(parts: Sequence[Sequence[float]]) -> Box:
+    return (min(p[0] for p in parts), min(p[1] for p in parts), max(p[2] for p in parts), max(p[3] for p in parts))
+
+
+def merge(boxes: Sequence[Sequence[float]], pad_px: float, share: float, cap_px: float) -> List[Box]:
+    return [union(g) for g in merge_groups(boxes, pad_px, share, cap_px)]
+
+
+def _overlap(a: Sequence[float], b: Sequence[float]) -> float:
+    return max(0.0, min(a[2], b[2]) - max(a[0], b[0])) * max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def _center_in(a: Sequence[float], b: Sequence[float]) -> bool:
+    cx, cy = (a[0] + a[2]) / 2, (a[1] + a[3]) / 2
+    return b[0] <= cx <= b[2] and b[1] <= cy <= b[3]
+
+
+def split_by_birds(parts: List[Box], birds: Sequence[Sequence[float]]) -> List[List[Box]]:
+    """A group whose parts YOLO sees as two or more birds is split, one group per bird: swiftlets flying side by side
+    are close enough to merge. Two YOLO boxes are one bird when the centre of one lies in the other (tile copies)."""
+    if len(parts) < 2:
+        return [parts]
+    g = union(parts)
+    distinct: List[Sequence[float]] = []
+    for b in birds:
+        if _overlap(b, g) > 0 and not any(_center_in(b, o) or _center_in(o, b) for o in distinct):
+            distinct.append(b)
+    if len(distinct) < 2:
+        return [parts]
+    groups: List[List[Box]] = [[] for _ in distinct]
+    for p in parts:
+        overlaps = [_overlap(p, b) for b in distinct]
+        if max(overlaps) > 0:
+            k = int(np.argmax(overlaps))
+        else:       # a fragment on no bird joins the nearest one
+            pc = ((p[0] + p[2]) / 2, (p[1] + p[3]) / 2)
+            k = min(range(len(distinct)), key=lambda i: math.dist(pc, ((distinct[i][0] + distinct[i][2]) / 2,
+                                                                      (distinct[i][1] + distinct[i][3]) / 2)))
+        groups[k].append(p)
+    return [grp for grp in groups if grp]
 
 
 @dataclass
@@ -179,7 +222,12 @@ class Linker:
             (x, y), (vx, vy), n = t.points[-1], t.velocity, t.missed + 1
             for di, c in enumerate(cents):
                 d = math.dist((x + vx * n, y + vy * n), c)
-                if d <= self._gate(t, _side(boxes[di])):
+                gate = self._gate(t, _side(boxes[di]))
+                if d <= gate:
+                    # MOG2 leaves a small ghost where the bird just was; a box under size_match of the track's side
+                    # goes last, so the ghost does not take the id and the bird become a new track
+                    if _side(boxes[di]) < self.c["gate"]["size_match"] * t.side:
+                        d += gate
                     pairs.append((d, ti, di))
         used_t, out = set(), [None] * len(boxes)
         for _, ti, di in sorted(pairs):
@@ -222,12 +270,20 @@ class MotionTracker:
         self.linker = Linker(c)
         self._prev_blobs: Optional[List[Box]] = None
 
-    def __call__(self, masked: np.ndarray) -> List[Tuple[int, Box]]:
+    def __call__(self, masked: np.ndarray,
+                 birds: Optional[Callable[[], Sequence[Sequence[float]]]] = None) -> List[Tuple[int, Box]]:
+        """birds: YOLO boxes of the previous frame, asked only when separate fragments were merged (split side-by-side
+        birds)."""
         streaks, blobs = self.streaks(masked), self.blobs(masked)
         prev, self._prev_blobs = self._prev_blobs, blobs
         if prev is None:
             return []
         m = self.c["merge"]
-        boxes = merge(streaks + prev, m["pad_px"], m["share"], m["cap_px"])
+        groups = merge_groups(streaks + prev, m["pad_px"], m["share"], m["cap_px"])
+        # parts that only lie close (not overlapping) may be birds side by side: ask YOLO
+        if birds is not None and any(len(merge_groups(g, 0, 0, 0)) > 1 for g in groups if len(g) > 1):
+            seen = birds()
+            groups = [h for g in groups for h in split_by_birds(g, seen)]
+        boxes = [union(g) for g in groups]
         tracks = self.linker.update(boxes)
         return [(t.id, b) for b, t in zip(boxes, tracks) if not self.linker.still(t)]
