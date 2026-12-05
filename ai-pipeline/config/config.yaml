@@ -143,6 +143,7 @@ push:                                       # đẩy hình đã vẽ khung lên 
   height: 720
   fps: 25                                   # bằng camera cho mượt, chỉ cho người xem; việc đếm vẫn chạy đủ camera.fps
   bitrate: "2500k"                          # tăng theo fps. Chọn tay (Report 3 §4.5)
+  stall_sec: 10                             # một khung ghi vào ffmpeg quá lâu thế này là ffmpeg treo, tắt để nối lại. Chọn tay (Report 3 §4.5)
 
 overlay:                                    # hình đã vẽ cho người xem (MediaMTX) và bản xem thử
   # Vòng đếm chỉ để đếm: người xem chỉ thấy khung và số hiệu của chim, cộng tổng trong ngày (VISION-FR-014).
