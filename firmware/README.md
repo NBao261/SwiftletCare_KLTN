@@ -35,6 +35,17 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.9 (lấy giờ từ ba máy chủ NTP, BR-35, ENV-FR-016) — chưa thử trên board.** Đã làm 05/12/2026. Board `real_1-2` chạy 2.4.8 bỏ mọi lệnh bật tay: web báo đã gửi, lịch sử ghi "Đang điều khiển tay" nhưng relay vẫn TẮT, rồi lần bật trước kết thúc "Tắt sớm". Lệnh relay chỉ được áp khi biết tuổi của lệnh (`CommandFilter`, `FRESH_REQUIRED`), mà firmware chỉ hỏi giờ `pool.ntp.org`; trên mạng thử, máy chủ `pool.ntp.org` trả về không trả lời (laptop cùng nhà: `w32tm` hết thời gian với `pool.ntp.org`, trả lời được với `time.google.com` và `time.cloudflare.com`), nên đồng hồ không bao giờ có giờ. Lệnh RESTART vẫn chạy vì chỉ bị bỏ khi biết chắc là trễ, khớp với dấu hiệu này. Nay `configTime` nhận ba máy chủ và SNTP tự chuyển máy khi một máy không trả lời (core 2.0.17 build với `CONFIG_LWIP_SNTP_MAX_SERVERS=3`, giữ được cả ba); lúc có giờ, Serial ghi `[NTP] Đã có giờ: …`. Còn phải thử trên board:
+> - vài giây sau khi vào Wi-Fi, Serial ghi `[NTP] Đã có giờ: …` đúng giờ Việt Nam;
+> - chặn `time.google.com` ở router (hoặc DNS trỏ sai): vẫn có dòng `[NTP] Đã có giờ` từ máy chủ kế tiếp;
+> - sau khi khởi động, Serial không còn ghi `[MQTT] Bỏ lệnh trễ hoặc chưa kiểm được tuổi` khi bấm Bật trên web; relay bật và thẻ trên web chuyển BẬT;
+> - lịch loa ru chạy đúng giờ Việt Nam.
+
+> **2.4.8 (bật tay relay loa ru thì có tiếng, ENV-FR-013b, ENV-FR-016) — chưa thử trên board.** Đã làm 02/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 130/130 (gồm `test_speaker_manual`). Trước đây bật tay relay loa chỉ cấp nguồn amply (relay kêu "tách") mà DFPlayer không phát, nên loa im. Nay `AudioManager::updateSchedule(manual)` nhận trạng thái điều khiển tay của relay loa (quyết định ở `audio/SpeakerManual`): bật tay thì phát lặp bài đang chọn, tắt tay thì dừng, lịch đứng ngoài; hết hạn điều khiển tay thì dừng bài phát tay và lịch quyết định lại ngay chu kỳ đó. Nghe thử vẫn ưu tiên hơn cả hai. Còn phải thử trên board:
+> - bật tay relay loa trên web: đèn DFPlayer sáng, loa phát bài đang chọn, Serial ghi `[Audio] Bật tay relay loa → phát track N`;
+> - tắt tay lúc đang trong khung giờ phát: loa dừng; bấm "Về tự động": loa phát lại theo lịch;
+> - bật tay lúc chưa cắm DFPlayer: relay vẫn bật, Serial ghi "DFPlayer chưa sẵn sàng".
+
 > **2.4.7 (âm lượng loa ru đổi ngay khi đang phát, ENV-FR-013c) — chưa thử trên board.** Đã làm 02/12/2026: `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 125/125 (gồm `test_speaker_volume`). Trước đây mức âm lượng chỉnh trên web chỉ gửi cho DFPlayer lúc bắt đầu phát, nên kéo âm lượng lúc đang phát không đổi gì. Nay `AudioManager::updateSchedule` (pidTask, chu kỳ điều khiển) so mức trong cấu hình với mức đã gửi (`audio/SpeakerVolume`) và gửi ngay khi đang phát; mức nhận từ `config` được kẹp 0–30 lúc nhận. Hàm `AudioManager::setVolume` không ai gọi nên bỏ. Còn phải thử trên board:
 > - bấm Nghe thử trên web rồi kéo âm lượng: tiếng đổi trong vòng một chu kỳ điều khiển, Serial ghi `[Audio] Đổi âm lượng khi đang phát → N`;
 > - đổi âm lượng lúc loa không phát: không có lệnh gửi, lần phát sau dùng mức mới.
