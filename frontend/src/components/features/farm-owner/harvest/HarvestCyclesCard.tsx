@@ -155,7 +155,7 @@ export default function HarvestCyclesCard({ farmId, houseId, zones, embedded = f
       >
         {selected && (
           // Drawer không tự cuộn: vùng cuộn đặt ở đây như HealthDayDrawer
-          <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-2 text-sm">
+          <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-2 text-sm [&>*]:shrink-0">
             <div className="flex items-center justify-between gap-3">
               <h3 className="flex min-w-0 items-center gap-2 text-h2 text-charcoal">
                 <HouseIcon size={24} weight="bold" className="shrink-0" aria-hidden />

@@ -112,7 +112,7 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
               </li>
             ))}
           </ul>
-          {rows.length > MAX_OPEN_ROWS && <p className="text-small text-warmGray">{t('open.more', { n: rows.length - MAX_OPEN_ROWS })}</p>}
+          {rows.length > MAX_OPEN_ROWS && <p className="mt-2 text-small text-warmGray">{t('open.more', { n: rows.length - MAX_OPEN_ROWS })}</p>}
         </section>
       )}
     </div>
