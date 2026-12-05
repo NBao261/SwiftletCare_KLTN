@@ -88,8 +88,15 @@ describe('cập nhật firmware Quản trị viên gửi', () => {
   it('đang lên bản mới thì chỉ báo; không lên được thì cần xử lý và có nút gửi lại', () => {
     expect(deviceWork(device({ otaPendingVersion: '2.4.5' }), NOW)).toMatchObject({ key: 'work.otaPending', tone: 'info', version: '2.4.5' });
     expect(deviceWork(device({ otaFailedVersion: '2.4.5' }), NOW)).toMatchObject({
-      key: 'work.otaFailed', tone: 'warn', canRetryOta: true, version: '2.4.5',
+      key: 'work.otaFailed', tone: 'warn', canRetryOta: true, version: '2.4.5', cause: 'otaReason.TIMEOUT',
     });
+  });
+
+  it('nói lý do bộ điều khiển báo; mã HTTP gộp một câu, lý do lạ coi như quá hạn', () => {
+    const cause = (reason: string) => deviceWork(device({ otaFailedVersion: '2.4.5', otaFailedReason: reason }), NOW)?.cause;
+    expect(cause('NO_SPACE')).toBe('otaReason.NO_SPACE');
+    expect(cause('HTTP_403')).toBe('otaReason.HTTP');
+    expect(cause('SOMETHING_NEW')).toBe('otaReason.TIMEOUT');
   });
 
   it('mất kết nối thì nói việc kết nối trước, chưa gửi lại được', () => {

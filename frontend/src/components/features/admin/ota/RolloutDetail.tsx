@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ArrowRightIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge, Button, ConfirmModal, DataTable, type DataTableColumn } from '@/components/ui'
-import { ROLLOUT_STATUS, isOpenRollout, rolloutCounts, targetStatus } from '@/components/features/admin/ota/rollout.utils'
+import { OTA_FAILURE_LABEL, ROLLOUT_STATUS, isOpenRollout, rolloutCounts, targetStatus } from '@/components/features/admin/ota/rollout.utils'
+import { otaFailureKind } from '@/constants/otaFailure'
 import { useFirmwareRolloutAction, useRetryRolloutTarget } from '@/hooks/admin/useFirmwareRollouts'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { formatDateTime } from '@/lib/i18n'
@@ -60,7 +61,12 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
       key: 'state', header: 'Trạng thái',
       render: target => {
         const status = targetStatus(target, rollout, onlineIds.has(target.node_id))
-        return <Badge tone={status.tone}>{t(status.label)}</Badge>
+        return (
+          <span className="flex flex-col items-start gap-1">
+            <Badge tone={status.tone}>{t(status.label)}</Badge>
+            {target.state === 'FAILED' && <span className="text-xs text-warmGray">{t(OTA_FAILURE_LABEL[otaFailureKind(target.reason)])}</span>}
+          </span>
+        )
       },
     },
     {

@@ -44,6 +44,10 @@ static char pendingWifiPassword[64] = "";
 static volatile bool wifiChangePending = false;
 // Lần đổi gần nhất thất bại (đến lần khởi động sau): báo trong heartbeat
 static char failedWifiSsid[33] = "";
+// Lần OTA gần nhất không tải được: heartbeat báo tới khi có lệnh OTA mới hay khởi động lại
+static char otaErrorVersion[32] = "";
+static char otaErrorReason[16] = "";
+static uint64_t otaErrorIssuedAt = 0;
 
 // ≈30 lần thử ở nhịp 1 giây (reconnect_timeout_ms) ≈ 30 giây — đủ lâu để không trigger nhầm lúc
 // broker mới khởi động chưa kịp lên, nhưng không quá lâu để người dùng phải chờ.
@@ -299,14 +303,22 @@ static void handleCommand(const char *payload) {
     failedWifiSsid[0] = '\0'; // lần thử mới: thôi báo thất bại của lần trước (có thể cùng tên Wi-Fi)
     wifiChangePending = true;
     break;
-  case RemoteCommand::OTA:
+  case RemoteCommand::OTA: {
     if (filterCommand(cmd, CommandFilter::ANY_AGE) != CommandFilter::APPLY) break;
+    otaErrorReason[0] = '\0'; // lần tải mới: thôi báo lỗi của lần trước
     Serial.println("[OTA] Tải " + String(cmd.version) + " từ " + cmd.url);
-    // Thất bại thì giữ bản cũ; backend biết qua heartbeat vẫn báo bản cũ (markOtaTimeouts)
-    if (!RemoteOta::download(cmd.url, cmd.sha256)) break;
+    const char *failure = RemoteOta::download(cmd.url, cmd.sha256);
+    if (failure) {
+      // Giữ bản cũ; heartbeat báo lý do để backend ghi lỗi ngay, không đợi hết 30 phút (markOtaTimeouts)
+      snprintf(otaErrorVersion, sizeof otaErrorVersion, "%s", cmd.version);
+      snprintf(otaErrorReason, sizeof otaErrorReason, "%s", failure);
+      otaErrorIssuedAt = cmd.issuedAt;
+      break;
+    }
     Serial.println("[OTA] Đã ghi " + String(cmd.version) + " — khởi động lại vào bản mới");
     restartAfter(cmd);
     break;
+  }
   }
 }
 
@@ -586,6 +598,12 @@ bool publishHeartbeat() {
   if (failedWifiSsid[0] != '\0') {
     doc["wifiChange"]["ssid"] = failedWifiSsid;
     doc["wifiChange"]["result"] = "FAILED";
+  }
+  // FARM-FR-013: lần OTA gần nhất không tải được; issuedAt của lệnh để backend không nhầm với lần gửi lại sau đó
+  if (otaErrorReason[0] != '\0') {
+    doc["otaError"]["version"] = otaErrorVersion;
+    doc["otaError"]["reason"] = otaErrorReason;
+    doc["otaError"]["issuedAt"] = otaErrorIssuedAt;
   }
   // BR-45 — chỉ tải đã học; backend giữ mức cũ của tải không có trong tin
   if (actuatorBaselineA[0] > 0) doc["actuatorBaseline"]["misting"] = actuatorBaselineA[0];

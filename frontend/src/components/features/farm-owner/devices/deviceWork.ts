@@ -1,5 +1,6 @@
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { DEVICE_ALERT_TYPES } from '@/constants/deviceAlertTypes';
+import { otaFailureKind } from '@/constants/otaFailure';
 import type { DevicesKey } from '@/constants/devices.i18n';
 import { restartBlockCode } from '@/lib/deviceCommand';
 import { wifiQuality } from '@/lib/helpers';
@@ -45,6 +46,8 @@ export interface DeviceWork {
   canRetryOta?: boolean;
   // Phiên bản firmware nhắc trong câu
   version?: string;
+  // Câu thứ hai: lý do và cách xử lý
+  cause?: DevicesKey;
 }
 
 // Tình trạng thiết bị → một câu việc cần làm; null = không có gì cần nói
@@ -72,7 +75,9 @@ export function deviceWork(device: DeviceItem, now = Date.now()): DeviceWork | n
   }
   // Cập nhật firmware Quản trị viên gửi: đang lên bản mới, hoặc không lên được và gửi lại được
   if (device.otaPendingVersion) return { key: 'work.otaPending', tone: 'info', version: device.otaPendingVersion };
-  if (device.otaFailedVersion) return { key: 'work.otaFailed', tone: 'warn', canRetryOta: true, version: device.otaFailedVersion };
+  if (device.otaFailedVersion) {
+    return { key: 'work.otaFailed', tone: 'warn', canRetryOta: true, version: device.otaFailedVersion, cause: `otaReason.${otaFailureKind(device.otaFailedReason)}` };
+  }
   if (wifiQuality(device.rssi) === 'weak') return { key: 'work.weakWifi', tone: 'info' };
   const block = restartBlockCode({ status: device.status, firmware_version: device.version });
   if (block === 'noVersion' || block === 'oldFirmware') return { key: 'work.oldFirmware', tone: 'info' };

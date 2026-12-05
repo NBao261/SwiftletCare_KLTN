@@ -17,7 +17,7 @@ export interface IRolloutTarget {
   attempts: number
   sent_at?: Date
   finished_at?: Date
-  // TIMEOUT (quá hạn xác nhận, máy đã quay về bản cũ), NOT_IN_SERVICE (máy bị gỡ trước khi tới lượt)
+  // TIMEOUT (quá hạn xác nhận, máy đã quay về bản cũ), NOT_IN_SERVICE (máy bị gỡ trước khi tới lượt), hoặc lý do thiết bị báo (OTA_DEVICE_FAILURE)
   reason?: string
   // SHA-256 của token trong link tải; link chỉ dùng cho máy này, hết hạn cùng hạn xác nhận
   token_hash?: string

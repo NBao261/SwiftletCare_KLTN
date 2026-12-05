@@ -2194,6 +2194,9 @@ ensureCollection("sensornodes", {
         "running_version": {
           "bsonType": ["string", "null"]
         },
+        "reason": {
+          "bsonType": ["string", "null"]
+        },
         "url": {
           "bsonType": ["string", "null"]
         },
