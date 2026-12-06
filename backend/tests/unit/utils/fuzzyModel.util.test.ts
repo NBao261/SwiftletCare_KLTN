@@ -98,7 +98,7 @@ describe('grid search', () => {
   })
 })
 
-describe('switching model (BR-06, BR-48)', () => {
+describe('switching model', () => {
   it('counts 2 switches per window while 0 < demand < 1, none at 0 or 100 %', () => {
     expect(relaySwitching(0, 120).switches).toBe(0)
     expect(relaySwitching(1, 120).switches).toBe(0)

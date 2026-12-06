@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.3.2 (Review 2, final scope) |
+| Document version | 4.3.3 (Review 2, final scope) |
 | Date | 05/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -814,6 +814,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Installation evidence | at least 1 photo per installation Work Order | Every installed device has a picture of how it was installed (FARM-FR-019) |
 | Target service life of a relay | 365 days | Daily switching budget of BR-48 = 100 000 switchings / 365 ≈ 274; replaced together with the service limits by the maker's figures of the installed relay |
 | Short relay cycle | 10 s (`short_cycle_sec`, one control cycle) | A pulse shorter than one control cycle wears the relay without an effect the sensors can show (BR-48) |
+| Coefficient suggestion grid | `fuzzy_humidity_band` 4, 6, 8, 12, 16; `fuzzy_temp_band` 2, 4, 6; `fuzzy_fan_dry_level` 0.2, 0.4; `fuzzy_window_sec` 60, 120, 300, 600 | 5 × 3 × 2 × 4 = the 120 candidate sets of BR-06, the default set included; the four windows span the 60–600 s range of the coefficient so that the switching review can trade switches against in-range time. A zone set to a value outside the grid (e.g. a fan dry level of 0.5) is never suggested to keep it (BR-06, ANALYTICS-FR-010, 019) |
 | Switching suggestion trade-off | 2 percentage points of in-range time (`switching_tradeoff_pts`) | Fewer switches never at a visible cost to the climate (BR-06, ANALYTICS-FR-019) |
 | False-alert suggestion | 14 days, at least 5 alerts, at least 50 % false (`false_alert_window_days`, `false_alert_min_count`, `false_alert_min_share`) | Enough alerts that the share means something, few enough to show within two weeks (BR-49) |
 
@@ -1268,6 +1269,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.3.3 | 06/12/2026 | Section 4.5: the grid of the 120 candidate coefficient sets of BR-06, with `fuzzy_window_sec` among them |
 | 4.3.2 | 05/12/2026 | BR-49 made consistent with 4.3.1 while coding gap G-39: `SENSOR_ANOMALY` is not counted, since BR-14 has no parameter to change; after a decision on a false-alert suggestion, only later alerts count, so a rejected suggestion does not come back the next day from the same alerts |
 | 4.3.1 | 05/12/2026 | OPS-FR-010 made consistent with OPS-FR-008 and BR-14 while coding gap G-38: `FIXED` keeps the photos of a repair optional, as OPS-FR-008 says; `FALSE_ALERT` is accepted for the alert types with a parameter that can be changed (`THRESHOLD_BREACH`, `FORECAST_BREACH`, `NOISE_ANOMALY`, `LOW_RETURN_RATE`) and proposes a value of that parameter; `SENSOR_ANOMALY` has no such parameter |
 | 4.3.0 | 05/12/2026 | Supervisor review of 05/12/2026 (BM03 rows 23–25). New main flow MF-09 installation and commissioning of a house (FARM-FR-016…021, OPS-FR-011, BR-47, Sections 6.25, 6.26), Administrator and Farm Technician tasks in Sections 2.3 and 2.4. MF-02: a visit ends with one outcome (OPS-FR-010) and a Work Order may wait for a replacement (`WAITING_PARTS`, Section 6.19); a threshold breach still open after `breach_visit_min` opens a Work Order (BR-39). MF-01 and MF-05: relay log with causes (ENV-FR-031, ANALYTICS-FR-018), daily switching review with a switching-aware suggestion (ANALYTICS-FR-019, BR-06, 48) and false-alert suggestions (EXPERT-FR-023, BR-49), proposals in Sections 6.10, 6.11. BR-36 keeps relay changes 90 days; Section 4.5: seven constants; Section 8: buying devices and self-tuning out of scope |

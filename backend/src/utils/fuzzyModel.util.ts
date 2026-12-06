@@ -163,7 +163,7 @@ export function searchTuning(model: PlantModel, day: Step[], limits: Limits): Ca
   return simulateGrid(model, day, limits).reduce((best, c) => (c.result.score < best.result.score ? c : best))
 }
 
-// Rà soát đóng cắt (BR-06): ít lần đóng cắt nhất mà thời gian trong ngưỡng không thấp hơn bộ hiện tại quá tradeoffPts.
+// Rà soát đóng cắt: ít lần đóng cắt nhất mà thời gian trong ngưỡng không thấp hơn bộ hiện tại quá tradeoffPts.
 // null kèm bộ ít đóng cắt nhất bị loại khi không bộ nào vừa ít đóng cắt hơn vừa giữ được khí hậu
 export function searchFewerSwitches(model: PlantModel, day: Step[], limits: Limits, current: SimResult, tradeoffPts: number) {
   const fewer = simulateGrid(model, day, limits).filter(c =>

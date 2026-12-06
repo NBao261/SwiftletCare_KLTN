@@ -55,7 +55,7 @@ async function seed(withExpert = true) {
   ctx.farm.members.push({ user_id: tech.user._id, role: 'FARM_TECHNICIAN' } as never)
   await ctx.farm.save()
   const house = (await House.findById(ctx.zone.house_id))!
-  return { ...ctx, house, owner$: as(ctx.token), expert$: as(expert.token), tech$: as(tech.token) }
+  return { ...ctx, house, techUser: tech.user, owner$: as(ctx.token), expert$: as(expert.token), tech$: as(tech.token) }
 }
 
 // Nhà khô nhanh, 4 ngày tới hết ngày được rà soát (như tuningSuggestion.test)
@@ -155,6 +155,37 @@ describe('rà soát đóng cắt mỗi ngày', () => {
     const proposal = (await CoefficientProposal.findOne({ zone_id: solo.zone._id }).lean())!
     await solo.owner$.put(`/expert-activity/proposals/${proposal._id}/approve`).expect(200)
     expect((await Zone.findById(solo.zone._id).lean())!.fuzzy_tuning.fuzzy_window_sec).toBe((proposal.suggested_values as { fuzzy_window_sec: number }).fuzzy_window_sec)
+  })
+
+  it('từ chối đề xuất của rà soát: thợ của nhà không quyết; Chủ nhà yến chỉ quyết khi trang trại chưa có chuyên gia', async () => {
+    for (const withExpert of [true, false]) {
+      const ctx = await seed(withExpert)
+      await House.updateOne({ _id: ctx.house._id }, { $set: { technicians: [{ user_id: ctx.techUser._id, primary: true }] } })
+      await writeDryHouse(ctx.node._id, ctx.zone._id)
+      await switches(ctx.node, 400, 'AUTO')
+      await runSwitchingReview(NOW)
+      const proposal = (await CoefficientProposal.findOne({ zone_id: ctx.zone._id, status: 'PROPOSED' }).lean())!
+      const reject = (who: ReturnType<typeof as>) => who.put(`/expert-activity/proposals/${proposal._id}/reject`, { note: 'Nhà đang thử máy phun mới' })
+      await reject(ctx.tech$).expect(403)
+      await reject(ctx.owner$).expect(withExpert ? 403 : 200)
+      if (withExpert) await reject(ctx.expert$).expect(200)
+      expect((await CoefficientProposal.findById(proposal._id).lean())!.status).toBe('REJECTED')
+      await Telemetry.deleteMany({})
+    }
+  })
+
+  it('xem rà soát: quyền và kiểm đầu vào', async () => {
+    const ctx = await seed()
+    const admin = await account('ADMIN')
+    const q = { zoneId: String(ctx.zone._id), date: DAY }
+    await as(admin.token).get('/analytics/switching-review', q).expect(403)
+    // Thợ chưa được giao nhà thì không xem; được giao thì xem được
+    await ctx.tech$.get('/analytics/switching-review', q).expect(403)
+    await House.updateOne({ _id: ctx.house._id }, { $set: { technicians: [{ user_id: ctx.techUser._id, primary: true }] } })
+    await ctx.tech$.get('/analytics/switching-review', q).expect(200)
+    await ctx.owner$.get('/analytics/switching-review', { ...q, date: '2999-01-01' }).expect(400)
+    await ctx.owner$.get('/analytics/switching-review', { ...q, date: '04/12/2026' }).expect(422)
+    await ctx.owner$.get('/analytics/switching-review', { date: DAY }).expect(422)
   })
 })
 
