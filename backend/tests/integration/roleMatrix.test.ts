@@ -124,6 +124,8 @@ describe('Report 3 §2.4 — route từ chối role không có quyền (403)', (
       ['post',   `/work-orders/${node._id}/cancel`,           [tech, admin]],
       ['post',   `/work-orders/${node._id}/reassign`,         [tech, admin]],
       ['put',    `/work-orders/${node._id}/checklist`,        [admin]],
+      ['post',   `/work-orders/${node._id}/done`,             [admin]],
+      ['post',   `/work-orders/${node._id}/replacement/receive`, [admin]],
       // Farm Owner định nghĩa kế hoạch; thợ đọc; chuyên gia góp ý; Administrator không thấy
       ['get',    '/maintenance/plans',                        [admin]],
       ['post',   '/maintenance/plans',                        [tech, admin]],
