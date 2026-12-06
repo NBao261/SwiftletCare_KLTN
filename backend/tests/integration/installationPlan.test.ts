@@ -292,6 +292,19 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.owner$.post(`/installation-plans/${id}/cancel`, { reason: 'Đổi thiết kế' }).expect(409)
   })
 
+  it('sửa bản nháp với ghi chú trống thì xoá ghi chú cũ', async () => {
+    const ctx = await seed()
+    const body = { cameras: 0, zones: [{ zone_id: String(ctx.zone._id), controllers: 1 }] }
+    const created = await ctx.owner$.post('/installation-plans', { ...body, house_id: String(ctx.house._id), note: 'Lắp trước Tết' }).expect(201)
+    const id = created.body.data._id as string
+    expect(created.body.data.note).toBe('Lắp trước Tết')
+    const cleared = await request(app).put(`/installation-plans/${id}`).set('Authorization', `Bearer ${ctx.token}`).send({ ...body, note: '  ' }).expect(200)
+    expect(cleared.body.data.note).toBeNull()
+    expect((await InstallationPlan.findById(id).lean())!.note).toBeUndefined()
+    const kept = await request(app).put(`/installation-plans/${id}`).set('Authorization', `Bearer ${ctx.token}`).send({ ...body, note: 'Lắp sau Tết' }).expect(200)
+    expect(kept.body.data.note).toBe('Lắp sau Tết')
+  })
+
   it('mỗi nhà một kế hoạch mở; giới hạn số máy', async () => {
     const ctx = await seed()
     const body = { house_id: String(ctx.house._id), cameras: 0, zones: [{ zone_id: String(ctx.zone._id), controllers: 1 }] }

@@ -115,8 +115,10 @@ export async function createPlan(user: CurrentUser, houseId: string, input: Plan
 export async function updatePlan(id: string, user: CurrentUser, input: PlanInput) {
   const { plan } = await loadPlan(id, user)
   assertStatus(plan, ['DRAFT'], 'sửa')
-  const fields = await planLines(plan.house_id, input)
-  const updated = await InstallationPlan.findOneAndUpdate({ _id: plan._id, status: 'DRAFT' }, { $set: fields }, { new: true })
+  const { note, ...fields } = await planLines(plan.house_id, input)
+  // Mongoose bỏ khoá undefined khỏi $set: ghi chú đã xoá phải $unset, không thì bản nháp giữ ghi chú cũ
+  const update = note ? { $set: { ...fields, note } } : { $set: fields, $unset: { note: 1 } }
+  const updated = await InstallationPlan.findOneAndUpdate({ _id: plan._id, status: 'DRAFT' }, update, { new: true })
   if (!updated) throw ConflictError('Kế hoạch lắp đặt vừa được người khác cập nhật, hãy tải lại')
   return presentPlan(updated)
 }
