@@ -225,6 +225,40 @@ describe('kế hoạch lắp đặt', () => {
     expect(final.devices.every((d: { state: string }) => d.state === 'COMMISSIONED')).toBe(true)
   })
 
+  it('đăng ký trước rồi mới quét nhận: phiếu mang sẵn máy và Zone đã lắp, báo xong được', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    const reg = await ctx.tech$.post('/devices/sensor-nodes/register', {
+      device_id: 'ctl_a', zone_id: String(ctx.zone2._id), secret_key: ctx.keys.ctl_a,
+    }).expect(201)
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    const wo = await workOrderOf(id, 0)
+    expect(String(wo.node_id)).toBe(reg.body.data._id)
+    expect(String(wo.zone_id)).toBe(String(ctx.zone2._id))
+    await ctx.tech$.post(`/work-orders/${wo._id}/start`).expect(200)
+    expect((await finishChecklist(ctx, String(wo._id))).body.data.status).toBe('VERIFYING')
+  })
+
+  it('đã nhận mà chưa có phiếu (lần mở phiếu trước lỗi): quét lại thì mở phiếu', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    await InstallationPlan.updateOne({ _id: id }, { $set: { 'devices.0.received_at': new Date(), status: 'INSTALLING' } })
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    expect((await workOrderOf(id, 0)).status).toBe('OPEN')
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    expect(await WorkOrder.countDocuments({ installation_plan_id: id })).toBe(1)
+  })
+
+  it('báo máy hỏng cần ảnh; thợ nhà khác không nhận hay báo được; kế hoạch đang lắp không huỷ được', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    await ctx.other$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(403)
+    await ctx.other$.upload(`/installation-plans/${id}/report`).field('index', '0').field('problem', 'MISSING').expect(403)
+    await ctx.tech$.upload(`/installation-plans/${id}/report`).field('index', '0').field('problem', 'DEFECTIVE').expect(422)
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    await ctx.owner$.post(`/installation-plans/${id}/cancel`, { reason: 'Đổi thiết kế' }).expect(409)
+  })
+
   it('mỗi nhà một kế hoạch mở; giới hạn số máy', async () => {
     const ctx = await seed()
     const body = { house_id: String(ctx.house._id), cameras: 0, zones: [{ zone_id: String(ctx.zone._id), controllers: 1 }] }
@@ -265,6 +299,9 @@ describe('kế hoạch lắp đặt', () => {
       (await ctx.admin$.get(`/admin/provisioned-devices?available=true&kind=${kind}`).expect(200)).body.data.map((d: { device_id: string }) => d.device_id)
     expect(await available('SENSOR')).toEqual(['ctl_e'])
     expect(await available('CAMERA')).toEqual(['cam_b'])
+    // deviceId và revoked không gỡ điều kiện cấp được
+    expect((await ctx.admin$.get('/admin/provisioned-devices?available=true&deviceId=ctl_c').expect(200)).body.data).toEqual([])
+    expect((await ctx.admin$.get('/admin/provisioned-devices?available=true&revoked=true').expect(200)).body.data).toEqual([])
 
     // Máy bị báo thiếu vẫn chưa rảnh: không cấp lại cho dòng đó, không hiện trong kho rảnh
     await ctx.tech$.upload(`/installation-plans/${id}/report`).field('index', '0').field('problem', 'MISSING').expect(200)
@@ -293,6 +330,7 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.expert$.get(`/installation-plans/${id}`).expect(403)
     await ctx.other$.get(`/installation-plans/${id}`).expect(403)
     expect((await ctx.admin$.get('/installation-plans').expect(200)).body.data).toHaveLength(0)
+    await ctx.admin$.get(`/installation-plans/${id}`).expect(404)
     await ctx.owner$.post(`/installation-plans/${id}/submit`).expect(200)
     expect((await ctx.admin$.get('/installation-plans').expect(200)).body.data).toHaveLength(1)
     await ctx.admin$.post(`/installation-plans/${id}/return`, { reason: 'Thiếu ghi chú vị trí' }).expect(200)

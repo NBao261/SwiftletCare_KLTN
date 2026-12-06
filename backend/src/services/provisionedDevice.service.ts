@@ -86,9 +86,8 @@ export async function listProvisionedDevices(query: {
       CameraNode.distinct('device_id', IN_SERVICE),
     ])
     // ponytail: $nin trên mọi máy đang dùng, đủ cho vài trăm máy; nhiều hơn thì lưu trạng thái kho trên mục kho
-    filter.revoked_at = null
-    filter._id = { $nin: reserved }
-    filter.device_id = { $nin: [...sensorIds, ...cameraIds] }
+    // $and: không bị deviceId hay revoked bên dưới ghi đè
+    filter.$and = [{ revoked_at: null }, { _id: { $nin: reserved } }, { device_id: { $nin: [...sensorIds, ...cameraIds] } }]
   }
   if (query.kind) filter.kind = query.kind
   if (query.claimed === 'true') filter.claimed_at = { $ne: null }

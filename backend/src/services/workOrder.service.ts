@@ -1185,7 +1185,8 @@ export async function openInstallationWorkOrder(plan: IInstallationPlan, line: P
   const assignee = await activeTechnicianOnDuty(house, farm)
   const place = zone ? `Zone "${zone.name}"` : `nhà "${house.name}"`
   const wo = await WorkOrder.create({
-    farm_id: plan.farm_id, house_id: plan.house_id, zone_id: line.zone_id, kind: 'INSTALLATION', origin: 'INSTALLATION',
+    // Máy đã đăng ký trước khi quét nhận: phiếu mang sẵn máy đó
+    farm_id: plan.farm_id, house_id: plan.house_id, zone_id: line.zone_id, node_id: line.node_id, kind: 'INSTALLATION', origin: 'INSTALLATION',
     installation_plan_id: plan._id, installation_line_id: line._id,
     title: `Lắp đặt: ${DEVICE_KIND_LABEL[line.kind]} ${deviceId}`,
     description: `Lắp ${DEVICE_KIND_LABEL[line.kind]} ${deviceId} vào ${place} rồi đăng ký bằng hai lần quét.`,

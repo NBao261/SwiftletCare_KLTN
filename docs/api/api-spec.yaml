@@ -721,7 +721,7 @@ paths:
         - { name: kind, in: query, schema: { type: string, enum: [SENSOR, CAMERA] } }
         - { name: claimed, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa kích hoạt" }
         - { name: revoked, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa bị thu hồi" }
-        - { name: available, in: query, schema: { type: string, enum: ["true"] }, description: "Chỉ máy cấp được (màn cấp máy cho kế hoạch lắp đặt và phiếu chờ máy thay): chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho dòng của kế hoạch mở hay phiếu chờ máy thay, không bị báo thiếu hay hỏng ở kế hoạch mở" }
+        - { name: available, in: query, schema: { type: string, enum: ["true"] }, description: "Chỉ máy cấp được (màn cấp máy cho kế hoạch lắp đặt và phiếu chờ máy thay): chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho dòng của kế hoạch mở hay phiếu chờ máy thay, không bị báo thiếu hay hỏng ở kế hoạch mở; đi cùng `deviceId`, `revoked` thì vẫn giữ các điều kiện này" }
         - { name: deviceId, in: query, schema: { type: string, pattern: "^[A-Za-z0-9_-]+$" }, description: "Đúng một mã: màn nạp tìm mục kho của bo mạch đang cắm" }
         - { name: chipMac, in: query, schema: { type: string, pattern: "^[0-9A-Fa-f]{12}$" }, description: "MAC của chip: bo đã nạp mà mất mã (nạp lại toàn bộ chip) vẫn tìm được mục kho" }
         - { $ref: "#/components/parameters/Page" }
@@ -5553,6 +5553,7 @@ paths:
     get:
       tags: [InstallationPlans]
       summary: "Một kế hoạch với tiến độ từng máy (FARM-FR-021) — FARM_OWNER, FARM_TECHNICIAN của nhà, ADMIN"
+      description: "ADMIN chỉ thấy kế hoạch đã gửi: bản `DRAFT` trả 404, như danh sách."
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "200": { $ref: "#/components/responses/InstallationPlanOk" }

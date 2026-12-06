@@ -65,7 +65,8 @@ async function planLines(houseId: Types.ObjectId, input: PlanInput) {
 
 async function loadPlan(id: string, user: CurrentUser) {
   const plan = await InstallationPlan.findById(id)
-  if (!plan) throw NotFoundError('Không tìm thấy kế hoạch lắp đặt')
+  // Quản trị viên chỉ thấy kế hoạch đã gửi, như ở danh sách
+  if (!plan || (user.role === 'ADMIN' && plan.status === 'DRAFT')) throw NotFoundError('Không tìm thấy kế hoạch lắp đặt')
   // Quản trị viên xem cấu trúc và thiết bị của mọi trang trại, không thấy dữ liệu vận hành
   const { house, farm } = await assertHouseAccess(String(plan.house_id), user, user.role === 'ADMIN' ? 'device' : 'farm')
   return { plan, house, farm }
@@ -204,14 +205,18 @@ export async function receiveDevice(id: string, user: CurrentUser, deviceId: str
   const index = entry ? plan.devices.findIndex(d => String(d.provisioned_device_id) === String(entry._id)) : -1
   if (index < 0) throw ConflictError(`Nhãn ${deviceId.trim()} không thuộc kế hoạch này`, 'DEVICE_NOT_IN_PLAN')
   const line = plan.devices[index]
-  if (line.received_at) return presentPlan(plan)
+  if (line.received_at && line.work_order_id) return presentPlan(plan)
 
-  const updated = await InstallationPlan.findOneAndUpdate(
-    { _id: plan._id, status: { $in: ['ALLOCATED', 'INSTALLING'] }, [`devices.${index}.received_at`]: null },
-    { $set: { [`devices.${index}.received_at`]: new Date(), status: 'INSTALLING' } },
-    { new: true },
-  )
-  if (!updated) return presentPlan((await InstallationPlan.findById(plan._id))!)
+  // Đã nhận mà chưa có phiếu (lần mở phiếu trước lỗi): quét lại thì mở phiếu
+  let updated: IInstallationPlan | null = plan
+  if (!line.received_at) {
+    updated = await InstallationPlan.findOneAndUpdate(
+      { _id: plan._id, status: { $in: ['ALLOCATED', 'INSTALLING'] }, [`devices.${index}.received_at`]: null },
+      { $set: { [`devices.${index}.received_at`]: new Date(), status: 'INSTALLING' } },
+      { new: true },
+    )
+    if (!updated) return presentPlan((await InstallationPlan.findById(plan._id))!)
+  }
   const wo = line.work_order_id ? await WorkOrder.findById(line.work_order_id).select('status is_open').lean() : null
   if (wo?.status === 'WAITING_PARTS') {
     await resumeInstallationWorkOrder(wo._id, user, entry!.device_id)
