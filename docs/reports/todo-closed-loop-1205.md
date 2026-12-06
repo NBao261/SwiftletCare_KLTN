@@ -211,6 +211,8 @@ Unit `fuzzyModel.util`: số đóng cắt của nhu cầu 0, 50 %, 100 % ở c�
 | Đề xuất (Chuyên gia; Chủ nhà yến khi không có chuyên gia) | Hàng đợi chuyên gia thêm nhóm "Đề xuất": ngưỡng từ phiếu, cảnh báo giả, hệ số từ rà soát đóng cắt | Màn "Việc chờ chuyên gia" thêm nhóm tương ứng |
 | Nhật ký relay (Chủ nhà yến, Kỹ thuật viên, Chuyên gia) | Tab ở trang Zone: biểu đồ đóng cắt mỗi giờ có đường ngân sách, giờ mất kết nối tô xám, bảng thay đổi lọc theo relay và nguyên nhân, thẻ rà soát hôm qua | Tab ở màn Zone, cùng nội dung, bảng rút gọn |
 
+Chi tiết từng màn (API, trường, quyền, kiểm): `todo-closed-loop-fe-1206.md`.
+
 Chữ trên màn theo bảng thuật ngữ FE_Design §6.2: "phiếu công việc", "Bộ điều khiển", "Zone", không hiện mã enum hay mã yêu cầu.
 
 ## 9. Việc mở cần hỏi
