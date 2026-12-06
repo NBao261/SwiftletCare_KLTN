@@ -62,6 +62,12 @@ export function resolveVerdictFilter(type: AlertType | null, verdict: VerdictFil
   return type && !isInferredAlert({ type }) ? null : verdict
 }
 
+// Người dùng vừa chọn một phán quyết (Chờ duyệt, Đã xác nhận, Đã bác bỏ) trong lúc đang lọc một loại không suy luận: phải bỏ loại đó
+// trước, không thì resolveVerdictFilter bỏ phán quyết và danh sách không đổi mà không báo gì (review PR, 07/12/2026)
+export function shouldClearTypeForVerdict(type: AlertType | null, verdict: VerdictFilter | null): boolean {
+  return verdict !== null && verdict !== 'any' && type !== null && !isInferredAlert({ type })
+}
+
 // Mốc thời gian gần nhất của cảnh báo: lần lặp gần nhất, chưa lặp thì lúc tạo
 function getLatestTime(alert: Alert): string {
   return alert.last_seen_at ?? alert.created_at

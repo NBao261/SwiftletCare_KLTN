@@ -5,7 +5,7 @@ import { UnderlineTabs, type UnderlineTabOption } from '@/components/ui/underlin
 import { Spacing } from '@/constants/theme'
 import type { AlertsScope } from '@/hooks/alert/useAlertsScope'
 import { usePalette } from '@/hooks/theme/usePalette'
-import type { VerdictFilter, VerdictListFilter } from '@/utils/alertList.utils'
+import { shouldClearTypeForVerdict, type VerdictFilter, type VerdictListFilter } from '@/utils/alertList.utils'
 import { getAlertTypeLabel, getVerdictTabLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { getSeverityLevelLabel } from '@/utils/severity.utils'
@@ -52,7 +52,11 @@ export function VerdictFilterBar({ scope, filter, verdict, pendingCount, hasFilt
       <UnderlineTabs<VerdictFilter>
         options={verdictOptions}
         selectedId={verdict}
-        onSelect={scope.selectVerdict}
+        onSelect={next => {
+          // Tab "Chờ duyệt" chỉ có cảnh báo suy luận: đang lọc một loại thiết bị thì bỏ loại đó, để tab đổi được (review PR, 07/12/2026)
+          if (shouldClearTypeForVerdict(scope.type, next)) scope.selectType(null)
+          scope.selectVerdict(next)
+        }}
         accessibilityLabel={t('Kết luận')}
       />
       {(hasFilter || isConclusionFiltered) && (

@@ -9,6 +9,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import {
   FILTERABLE_ALERT_TYPES,
   INFERRED_ALERT_TYPES,
+  shouldClearTypeForVerdict,
   summarizeVerdictRates,
   type VerdictFilter,
   type VerdictListFilter,
@@ -58,7 +59,12 @@ export function VerdictFilterSheet({ visible, onClose, scope, filter, verdict, h
         { id: 'rejected', label: getVerdictTabLabel('rejected') },
       ],
       selectedId: isConclusionFiltered ? verdict : ALL,
-      onSelect: (id: string) => scope.selectVerdict(id === 'confirmed' || id === 'rejected' ? id : 'any'),
+      onSelect: (id: string) => {
+        const next: VerdictFilter = id === 'confirmed' || id === 'rejected' ? id : 'any'
+        // Kết luận chỉ có ở cảnh báo suy luận: đang lọc một loại thiết bị thì bỏ loại đó, để danh sách đổi theo kết luận vừa chọn
+        if (shouldClearTypeForVerdict(scope.type, next)) scope.selectType(null)
+        scope.selectVerdict(next)
+      },
     },
     // Một nhà chỉ một tầng thì không có gì để lọc
     ...(scope.zoneChoices.length > 1
