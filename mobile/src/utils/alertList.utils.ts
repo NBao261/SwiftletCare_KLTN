@@ -141,7 +141,7 @@ export const CLOSED_ALERT_STATUSES: readonly Alert['status'][] = ['RESOLVED', 'D
 
 export const ALERT_SEVERITIES: readonly AlertSeverity[] = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
 
-// Tab trạng thái như web: đang mở (chờ xác nhận và đã xác nhận, mặc định), từng trạng thái, hoặc tất cả
+// Tab trạng thái như web: chưa xử lý (chờ xác nhận và đã xác nhận, mặc định), từng trạng thái, hoặc tất cả
 export type AlertStatusTab = 'open' | 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'DISMISSED' | 'all'
 
 // Thứ tự tab: việc cần làm trước, trạng thái đã đóng sau

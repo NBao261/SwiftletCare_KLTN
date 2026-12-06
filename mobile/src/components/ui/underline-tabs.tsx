@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native'
 import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
@@ -11,6 +11,8 @@ const TAB_HEIGHT = 44
 const INDICATOR_HEIGHT = 3
 const SLIDE = { duration: 220, reduceMotion: ReduceMotion.System }
 const COUNT_SIZE = 20
+// Thanh kéo ngang: khi chọn tab, cuộn để tab đó cách mép trái một khoảng, tab trước nó vẫn ló ra cho biết còn kéo được
+const SCROLL_LEAD = Spacing.xl
 
 export interface UnderlineTabOption<T extends string> {
   id: T
@@ -24,69 +26,128 @@ interface UnderlineTabsProps<T extends string> {
   selectedId: T
   onSelect: (id: T) => void
   accessibilityLabel: string
+  // Nhiều tab trên một thanh (user, 06/12/2026): ô rộng theo tên, một dòng, kéo ngang để xem thêm; không truyền thì các ô rộng bằng nhau
+  isScrollable?: boolean
+}
+
+interface CellLayout {
+  x: number
+  width: number
 }
 
 // Thanh tab kiểu gạch chân (user, 01/12/2026): các ô rộng bằng nhau trên nền trang, đường kẻ mảnh bên dưới; tab đang chọn chữ Ink
-// đậm, vạch Lime trượt qua lại theo tab đang chọn (máy bật giảm chuyển động thì nhảy thẳng), tab khác chữ xám. Dùng ở màn nhà và tab
-// Cảnh báo của chuyên gia
-export function UnderlineTabs<T extends string>({ options, selectedId, onSelect, accessibilityLabel }: UnderlineTabsProps<T>) {
+// (cùng độ đậm với tab khác), vạch Lime trượt qua lại theo tab đang chọn (máy bật giảm chuyển động thì nhảy thẳng), tab khác chữ xám.
+// isScrollable: ô rộng theo tên và cả thanh kéo ngang (tab Cảnh báo của chủ trại và kỹ thuật viên, 6 trạng thái)
+export function UnderlineTabs<T extends string>({
+  options,
+  selectedId,
+  onSelect,
+  accessibilityLabel,
+  isScrollable = false,
+}: UnderlineTabsProps<T>) {
   const palette = usePalette()
-  // Bề ngang một ô (đo khi hàng tab dựng) và vị trí vạch đang trượt
-  const [tabWidth, setTabWidth] = useState(0)
+  // Vị trí và bề ngang từng ô (đo khi ô dựng) — vạch trượt theo ô đang chọn
+  const [cellLayouts, setCellLayouts] = useState<Record<string, CellLayout>>({})
+  const scrollRef = useRef<ScrollViewInstance>(null)
   const indicatorX = useSharedValue(0)
-  const indicatorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: indicatorX.get() }] }))
-  const selectedIndex = Math.max(
-    0,
-    options.findIndex(option => option.id === selectedId),
-  )
+  const indicatorWidth = useSharedValue(0)
+  const indicatorStyle = useAnimatedStyle(() => ({
+    width: indicatorWidth.get(),
+    transform: [{ translateX: indicatorX.get() }],
+  }))
+  // selectedId không thuộc tab nào: không tab nào sáng, ẩn vạch
+  const selectedLayout = cellLayouts[selectedId]
+  const hasSelection = options.some(option => option.id === selectedId) && selectedLayout !== undefined
 
   useEffect(() => {
-    indicatorX.set(withTiming(selectedIndex * tabWidth, SLIDE))
-  }, [selectedIndex, tabWidth, indicatorX])
+    if (!selectedLayout) return
+    indicatorX.set(withTiming(selectedLayout.x, SLIDE))
+    indicatorWidth.set(withTiming(selectedLayout.width, SLIDE))
+    if (isScrollable) scrollRef.current?.scrollTo({ x: Math.max(0, selectedLayout.x - SCROLL_LEAD), animated: true })
+  }, [selectedLayout, isScrollable, indicatorX, indicatorWidth])
+
+  const cells = options.map(option => {
+    const isSelected = option.id === selectedId
+    const count = option.count ?? 0
+    return (
+      <Pressable
+        key={option.id}
+        onPress={() => onSelect(option.id)}
+        onLayout={event => {
+          const { x, width } = event.nativeEvent.layout
+          setCellLayouts(previous =>
+            previous[option.id]?.x === x && previous[option.id]?.width === width
+              ? previous
+              : { ...previous, [option.id]: { x, width } },
+          )
+        }}
+        style={[styles.cell, isScrollable ? styles.scrollCell : styles.equalCell]}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={count > 0 ? `${option.label}, ${count}` : option.label}
+      >
+        {/* Tên luôn hiện đủ: thanh ô bằng nhau thì dài xuống dòng (user, 05/12/2026), thanh kéo ngang thì một dòng, ô rộng theo tên.
+            Cùng độ đậm ở mọi trạng thái để tên không rộng ra lúc bấm — tab đang chọn nhận ra bằng chữ Ink và vạch Lime */}
+        <Text
+          variant="body"
+          weight="semiBold"
+          color={isSelected ? palette.text : palette.textSecondary}
+          numberOfLines={isScrollable ? 1 : undefined}
+          style={isScrollable ? undefined : styles.label}
+        >
+          {option.label}
+        </Text>
+        {count > 0 && (
+          <View style={[styles.count, { backgroundColor: palette.alert }]}>
+            <Text variant="label" weight="bold" color={palette.onInverse}>
+              {count > 99 ? '99+' : count}
+            </Text>
+          </View>
+        )}
+      </Pressable>
+    )
+  })
+
+  const indicator = hasSelection && (
+    <Animated.View
+      style={[
+        styles.indicator,
+        isScrollable ? styles.scrollIndicator : styles.equalIndicator,
+        { backgroundColor: palette.primary },
+        indicatorStyle,
+      ]}
+      pointerEvents="none"
+    />
+  )
+
+  if (isScrollable) {
+    return (
+      // collapsable={false}: khung chỉ có nhãn trợ năng, không có style, bị New Architecture gộp mất nên trình đọc màn hình không đọc
+      // được tên thanh tab (vd. "Trạng thái cảnh báo")
+      <View accessibilityRole="tablist" accessibilityLabel={accessibilityLabel} collapsable={false}>
+        {/* Đường kẻ mảnh nằm dưới thanh cuộn, vạch Lime trong thanh cuộn đè lên nó */}
+        <View style={[styles.baseLine, { backgroundColor: palette.divider }]} />
+        <ScrollView
+          ref={scrollRef}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+        >
+          {cells}
+          {indicator}
+        </ScrollView>
+      </View>
+    )
+  }
 
   return (
     <View
       style={[styles.row, { borderBottomColor: palette.divider }]}
-      onLayout={event => setTabWidth(event.nativeEvent.layout.width / Math.max(options.length, 1))}
       accessibilityRole="tablist"
       accessibilityLabel={accessibilityLabel}
     >
-      {options.map(option => {
-        const isSelected = option.id === selectedId
-        const count = option.count ?? 0
-        return (
-          <Pressable
-            key={option.id}
-            onPress={() => onSelect(option.id)}
-            style={styles.cell}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: isSelected }}
-            accessibilityLabel={count > 0 ? `${option.label}, ${count}` : option.label}
-          >
-            <Text
-              variant="body"
-              weight={isSelected ? 'bold' : 'semiBold'}
-              color={isSelected ? palette.text : palette.textSecondary}
-              numberOfLines={1}
-            >
-              {option.label}
-            </Text>
-            {count > 0 && (
-              <View style={[styles.count, { backgroundColor: palette.alert }]}>
-                <Text variant="label" weight="bold" color={palette.onInverse}>
-                  {count > 99 ? '99+' : count}
-                </Text>
-              </View>
-            )}
-          </Pressable>
-        )
-      })}
-      {tabWidth > 0 && (
-        <Animated.View
-          style={[styles.indicator, { width: tabWidth, backgroundColor: palette.primary }, indicatorStyle]}
-          pointerEvents="none"
-        />
-      )}
+      {cells}
+      {indicator}
     </View>
   )
 }
@@ -95,16 +156,24 @@ const styles = StyleSheet.create({
   // Đường kẻ mảnh chạy ngang dưới các tab
   row: { flexDirection: 'row', borderBottomWidth: BorderWidth.regular },
   cell: {
-    flex: 1,
     minHeight: TAB_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.sm,
   },
+  equalCell: { flex: 1, paddingHorizontal: Spacing.sm },
+  // Ô rộng theo tên; ít tab thì các ô giãn ra cho kín thanh
+  scrollCell: { flexGrow: 1, paddingHorizontal: Spacing.md },
+  scrollContent: { flexGrow: 1 },
+  baseLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: BorderWidth.regular },
+  label: { flexShrink: 1, textAlign: 'center' },
   // Vạch của tab đang chọn đè lên đường kẻ mảnh; trượt bằng translateX
-  indicator: { position: 'absolute', left: 0, bottom: -BorderWidth.regular, height: INDICATOR_HEIGHT },
+  indicator: { position: 'absolute', left: 0, height: INDICATOR_HEIGHT },
+  // Thanh ô bằng nhau: đường kẻ là viền dưới của hàng nên vạch hạ xuống đúng bề dày viền
+  equalIndicator: { bottom: -BorderWidth.regular },
+  // Thanh kéo ngang: đường kẻ là một lớp riêng dưới đáy, vạch nằm sát đáy thanh cuộn
+  scrollIndicator: { bottom: 0 },
   count: {
     minWidth: COUNT_SIZE,
     height: COUNT_SIZE,

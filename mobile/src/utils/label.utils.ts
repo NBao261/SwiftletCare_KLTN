@@ -320,9 +320,10 @@ export function getAlertStatusLabel(status: AlertStatus): string {
 }
 
 // Tab kết luận của trang kiểm chứng, cùng chữ với web (TAB_LABEL của alertFilters, user 03/12/2026)
+// Tab chờ đổi chữ "Chờ duyệt" (user, 05/12/2026); nhãn trên hàng cảnh báo vẫn là "Chờ kiểm chứng"
 const VERDICT_TAB_LABELS: Record<'any' | 'pending' | 'confirmed' | 'rejected', string> = {
   any: 'Tất cả',
-  pending: 'Chờ kiểm chứng',
+  pending: 'Chờ duyệt',
   confirmed: 'Đã xác nhận',
   rejected: 'Đã bác bỏ',
 }
@@ -333,7 +334,7 @@ export function getVerdictTabLabel(verdict: keyof typeof VERDICT_TAB_LABELS): st
 
 // Kết luận hiện tại của một cảnh báo suy luận, nhãn trên hàng của trang kiểm chứng
 export function getAlertVerdictLabel(verdict: { result: 'CONFIRMED' | 'REJECTED' } | undefined): string {
-  if (!verdict) return t(VERDICT_TAB_LABELS.pending)
+  if (!verdict) return t('Chờ kiểm chứng')
   return t(verdict.result === 'CONFIRMED' ? VERDICT_TAB_LABELS.confirmed : VERDICT_TAB_LABELS.rejected)
 }
 

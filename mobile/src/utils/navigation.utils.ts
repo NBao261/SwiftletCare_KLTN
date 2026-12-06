@@ -3,8 +3,9 @@ import type { User } from '@/types'
 import { canPerform } from '@/utils/permission.utils'
 
 // Màn mở từ lối tắt nhận param returnTo = đường dẫn màn gốc, để hiện nút ‹ quay về đúng chỗ (MOBILE_GUIDE §2.3).
-// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chuông hoặc việc chờ — không nhận link ngoài hay chuỗi lạ từ deep link
-const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/notifications', '/pending-tasks'] as const
+// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chi tiết phiếu công việc, chuông hoặc việc chờ — không nhận link ngoài hay
+// chuỗi lạ từ deep link
+const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/work-orders/', '/notifications', '/pending-tasks'] as const
 
 // Đường dẫn màn gốc hay dùng
 export const RETURN_TO_HOME = '/(tabs)/home'
@@ -41,6 +42,16 @@ export function buildAlertReturnTo(alertId: string): string {
   return `/alert/${encodeURIComponent(alertId)}`
 }
 
+// Chi tiết một phiếu công việc: '/work-orders/<workOrderId>'
+export function buildWorkOrderReturnTo(workOrderId: string): string {
+  return `/work-orders/${encodeURIComponent(workOrderId)}`
+}
+
+// Trang chi tiết một thông báo: '/notifications/<notificationId>'
+export function buildNotificationReturnTo(notificationId: string): string {
+  return `/notifications/${encodeURIComponent(notificationId)}`
+}
+
 // returnTo là màn của stack gốc (chi tiết cảnh báo, chuông), không phải màn trong tab: quay về bằng cách gỡ các màn phía trên
 // cho tới màn đó (màn mở tab từ stack gốc đã chồng thêm một bản tab), không mở thêm một bản mới của màn đó
 export function isRootStackReturnTo(returnTo: string): boolean {
@@ -71,4 +82,43 @@ export function isSafeReturnTo(value: unknown): value is Href & string {
   if (typeof value !== 'string' || value.length === 0) return false
   if (value.includes('..') || value.includes('//') || value.includes('?') || value.includes('://')) return false
   return RETURN_PREFIXES.some(prefix => value.startsWith(prefix))
+}
+
+// Cây trạng thái điều hướng, chỉ phần cần để tìm màn nhà dưới một màn của stack gốc
+interface NestedRoute {
+  name: string
+  params?: object
+  state?: NestedState
+}
+interface NestedState {
+  index?: number
+  routes: readonly NestedRoute[]
+}
+
+// Màn nhà houseId có phải chỗ người dùng vừa đi tới cảnh báo này không, nhìn bộ tab gần nhất bên dưới màn của stack gốc: tab Trang trại
+// đang hiện màn nhà đó (nhà → phiếu → cảnh báo), hoặc tab Cảnh báo đang hiện, mở từ màn nhà đó (returnTo = màn nhà) trong khi tab
+// Trang trại vẫn giữ màn nhà đó (nhà → tab Cảnh báo lọc nhà → cảnh báo). Có thì trả tham số của màn nhà, để "Đi tới khu vực" quay về
+// màn nhà cũ thay vì chồng thêm một bản
+export function findHouseScreenBelow(
+  rootState: NestedState | undefined,
+  houseId: string,
+): Record<string, string | undefined> | null {
+  if (!rootState) return null
+  const currentIndex = rootState.index ?? rootState.routes.length - 1
+  const tabState = rootState.routes.slice(0, currentIndex).findLast(route => route.name === '(tabs)')?.state
+  if (!tabState) return null
+  // Màn trên cùng của một tab: tab có stack riêng (farms) thì màn cuối stack, tab một màn (alerts → alerts/index) thì chính route tab
+  const isTab = (route: NestedRoute | undefined, name: string) => route?.name === name || route?.name === `${name}/index`
+  const topOfTab = (name: string): NestedRoute | undefined => {
+    const tabRoute = tabState.routes.find(route => isTab(route, name))
+    const stack = tabRoute?.state
+    return stack ? stack.routes[stack.index ?? stack.routes.length - 1] : tabRoute
+  }
+  const houseRoute = topOfTab('farms')
+  const houseParams = (houseRoute?.params ?? {}) as Record<string, string | undefined>
+  if (houseRoute?.name !== '[houseId]/index' || houseParams.houseId !== houseId) return null
+  const focusedTab = tabState.routes[tabState.index ?? 0]
+  if (isTab(focusedTab, 'farms')) return houseParams
+  const alertsParams = (topOfTab('alerts')?.params ?? {}) as Record<string, string | undefined>
+  return isTab(focusedTab, 'alerts') && alertsParams.returnTo === buildHouseReturnTo(houseId) ? houseParams : null
 }
