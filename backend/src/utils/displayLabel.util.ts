@@ -47,6 +47,7 @@ export const DEVICE_STATUS_LABEL: Record<DeviceStatus, string> = {
 export const WORK_ORDER_STATUS_LABEL: Record<WorkOrderStatus, string> = {
   OPEN: 'Chưa bắt đầu',
   IN_PROGRESS: 'Đang làm',
+  WAITING_PARTS: 'Chờ thiết bị thay',
   VERIFYING: 'Đang kiểm dữ liệu',
   AWAITING_APPROVAL: 'Chờ duyệt',
   CLOSED: 'Đã đóng',

@@ -414,6 +414,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Escalation time, recovery verification | backend `ESCALATION_MIN` (`alertRouting.service.ts`), `RECOVERY_VERIFY_MIN` (`workOrder.service.ts`); the same for every farm, not set per farm |
 | Weather compensation limits and rule inputs | backend `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `MAX_WEATHER_RULES`, `WEATHER_METRIC_LIMITS` (`utils/weatherCompensation.util.ts`); firmware `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `WEATHER_COMP_OFFLINE_MS` (`pid/WeatherCompensation.h`) |
 | Automatic Work Order for offline devices | backend `WORK_ORDER_OFFLINE_DELAY_MIN` |
+| Threshold breach that calls for a visit | backend `BREACH_VISIT_MIN` (`workOrder.service.ts`), checked each minute by `recoveryCheck.job.ts` |
 | On-site photos | backend `MAX_PHOTO_BYTES`, `MAX_WORK_ORDER_PHOTOS` (`workOrder.service.ts`) |
 | Lullaby track upload | backend `MAX_AUDIO_BYTES` (`audioTrack.service.ts`), web `MAX_AUDIO_BYTES` (`audioTrack.validation.ts`), nginx `client_max_body_size` (`deploy/nginx/nginx.conf`) |
 | Supply voltage of the demo loads (A-9) | backend `LOAD_SUPPLY_VOLTAGE` (`energy.service.ts`): 5 V misting, 12 V fan, as the controller board of Section 3 |

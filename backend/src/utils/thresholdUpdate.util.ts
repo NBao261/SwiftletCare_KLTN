@@ -18,7 +18,7 @@ export async function applyThresholdUpdate(
     thresholds: Thresholds
     // Chỉ field thực sự đổi, hoặc cả bộ khi reset
     historyValues: Partial<Thresholds>
-    source: 'MANUAL' | 'RESET_TO_DEFAULT' | 'EXPERT_REVERT'
+    source: 'MANUAL' | 'RESET_TO_DEFAULT' | 'EXPERT_REVERT' | 'PROPOSAL'
     logDetails?: Record<string, unknown>
   },
 ): Promise<IZone> {
@@ -48,8 +48,8 @@ export async function applyThresholdUpdate(
     source: params.source, before: oldValues, after: newValues, zone_id: String(zone._id), house_id: String(house._id),
     ...params.logDetails,
   }, { farmId: String(farm._id) })
-  // Mục duyệt tự báo Farm Owner và tự đóng
-  if (params.source === 'EXPERT_REVERT') return zone
+  // Mục duyệt và đề xuất tự báo Farm Owner và ghi dòng quyết định riêng
+  if (params.source === 'EXPERT_REVERT' || params.source === 'PROPOSAL') return zone
 
   await notifyExpertDecision(user, farm._id, auditId, {
     what: params.source === 'RESET_TO_DEFAULT' ? 'đặt lại ngưỡng về mặc định' : 'sửa ngưỡng',

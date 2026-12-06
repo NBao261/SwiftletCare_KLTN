@@ -4,9 +4,13 @@ export const PARAMETER_GROUPS = [
   'thresholds', 'fuzzy', 'detection', 'return_rate_drop', 'health_levels', 'counting_schedule', 'counting_ring',
 ] as const
 export type ParameterGroup = typeof PARAMETER_GROUPS[number]
-export type ParameterReviewStatus = 'PENDING_REVIEW' | 'ACCEPTED' | 'REVERTED' | 'ADJUSTED'
+export const PARAMETER_REVIEW_STATUSES = ['PENDING_REVIEW', 'ACCEPTED', 'REVERTED', 'ADJUSTED', 'PROPOSED', 'REJECTED'] as const
+export type ParameterReviewStatus = typeof PARAMETER_REVIEW_STATUSES[number]
+// CHANGE: thay đổi đã áp ngay, chờ chuyên gia duyệt. PROPOSAL: chưa áp gì, người quyết định áp hoặc bác
+export type ParameterReviewKind = 'CHANGE' | 'PROPOSAL'
+export type ParameterReviewSource = 'OWNER' | 'TECHNICIAN' | 'FALSE_ALERT_REVIEW'
 
-// thay đổi đã áp ngay; old_values là giá trị trước lần sửa đầu tiên
+// old_values là giá trị trước lần sửa đầu tiên (đề xuất: giá trị lúc đề xuất)
 export interface IParameterReview extends Document {
   _id: Types.ObjectId
   target_id: Types.ObjectId
@@ -18,6 +22,11 @@ export interface IParameterReview extends Document {
   old_values: Record<string, unknown>
   new_values: Record<string, unknown>
   status: ParameterReviewStatus
+  kind: ParameterReviewKind
+  source?: ParameterReviewSource
+  work_order_id?: Types.ObjectId
+  alert_id?: Types.ObjectId
+  note?: string
   changed_by: Types.ObjectId
   reviewed_by?: Types.ObjectId
   reviewed_at?: Date
@@ -36,9 +45,15 @@ const parameterReviewSchema = new Schema<IParameterReview>(
     old_values:  { type: Schema.Types.Mixed, required: true },
     new_values:  { type: Schema.Types.Mixed, required: true },
     status:      {
-      type: String, enum: ['PENDING_REVIEW', 'ACCEPTED', 'REVERTED', 'ADJUSTED'] satisfies ParameterReviewStatus[],
+      type: String, enum: PARAMETER_REVIEW_STATUSES,
       default: 'PENDING_REVIEW',
     },
+    // Bản ghi cũ không có kind là CHANGE
+    kind:          { type: String, enum: ['CHANGE', 'PROPOSAL'] satisfies ParameterReviewKind[], default: 'CHANGE' },
+    source:        { type: String, enum: ['OWNER', 'TECHNICIAN', 'FALSE_ALERT_REVIEW'] satisfies ParameterReviewSource[] },
+    work_order_id: { type: Schema.Types.ObjectId, ref: 'WorkOrder' },
+    alert_id:      { type: Schema.Types.ObjectId, ref: 'Alert' },
+    note:          { type: String },
     changed_by:  { type: Schema.Types.ObjectId, ref: 'User', required: true },
     reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' },
     reviewed_at: { type: Date },
@@ -49,6 +64,8 @@ const parameterReviewSchema = new Schema<IParameterReview>(
 parameterReviewSchema.index({ zone_id: 1, group: 1, status: 1 })
 // Mỗi đối tượng, mỗi nhóm chỉ 1 mục đang chờ
 parameterReviewSchema.index({ target_id: 1, group: 1 }, { unique: true, partialFilterExpression: { status: 'PENDING_REVIEW' } })
+// Đề xuất mới cùng nguồn gộp vào đề xuất đang chờ; không chặn thay đổi đang chờ duyệt
+parameterReviewSchema.index({ target_id: 1, group: 1, source: 1 }, { unique: true, partialFilterExpression: { status: 'PROPOSED' } })
 parameterReviewSchema.index({ farm_id: 1, created_at: -1 })
 
 export const ParameterReview = model<IParameterReview>('ParameterReview', parameterReviewSchema)

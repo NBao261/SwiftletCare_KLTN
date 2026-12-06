@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { openWorkOrdersForOutages, verifyWorkOrders } from '@/services/workOrder.service'
+import { openWorkOrdersForLongBreaches, openWorkOrdersForOutages, verifyWorkOrders } from '@/services/workOrder.service'
 import logger from '@/utils/logger.util'
 
 // Giây 15 để lệch các job khác
@@ -19,5 +19,10 @@ export function startRecoveryCheckJob(): void {
         if (count > 0) logger.info(`Mở ${count} Work Order cho thiết bị mất kết nối quá 30 phút (BR-39)`)
       })
       .catch((err: Error) => logger.error('openWorkOrdersForOutages failed', { err }))
+    openWorkOrdersForLongBreaches()
+      .then(count => {
+        if (count > 0) logger.info(`Mở ${count} Work Order cho vi phạm ngưỡng quá 60 phút (BR-39)`)
+      })
+      .catch((err: Error) => logger.error('openWorkOrdersForLongBreaches failed', { err }))
   })
 }

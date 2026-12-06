@@ -48,9 +48,9 @@ Lý do thứ tự: B-1 nhỏ nhất và B-3 cần cơ chế thay máy của nó;
 - `WORK_ORDER_STATUSES` thêm `WAITING_PARTS`. Đây là enum dùng chung: thêm vào `frontend/src/types/` và `mobile/src/types/` trong cùng PR, hoặc ghi rõ PR web, mobile nào theo sau.
 - `workorders` thêm:
   - `outcome`: `FIXED | FALSE_ALERT | DEVICE_DAMAGED | NOT_RESOLVED`;
-  - `false_alert`: `{ metric, measured_value, proposed: { min?, max? } }`;
-  - `damage`: `{ part, replaced_on_site }`, với `part` thuộc `CONTROLLER | SENSOR | RELAY | PUMP | FAN | SPEAKER | WIRING | POWER | AI_NODE | CAMERA`;
-  - `replacement`: `{ kind, provisioned_device_id, requested_at, allocated_at, allocated_by, received_at }`;
+  - `false_alert`: `{ measured_value, proposed, review_id }`, `proposed` là các khoá của nhóm tham số theo loại cảnh báo (`THRESHOLD_BREACH`, `FORECAST_BREACH` → `thresholds`; `NOISE_ANOMALY` → `detection`; `LOW_RETURN_RATE` → `return_rate_drop`);
+  - `damage`: `{ part, replaced_on_site }`, `part` là chữ tự do (kho chỉ có Bộ điều khiển và Camera đếm chim, nên máy thay theo loại thiết bị của phiếu, không theo bộ phận);
+  - `replacement`: `{ kind: SENSOR | CAMERA, provisioned_device_id, requested_at, allocated_at, allocated_by, received_at }`;
   - `tried_note`;
   - `result` thêm `FALSE_ALERT`.
 - `parameterreviews` thêm:
@@ -65,19 +65,19 @@ Lý do thứ tự: B-1 nhỏ nhất và B-3 cần cơ chế thay máy của nó;
 
 | Method, đường dẫn | Ai | Vào | Ra, lỗi |
 | --- | --- | --- | --- |
-| `POST /work-orders/:id/done` (đã có, mở rộng) | Kỹ thuật viên của nhà, Chủ nhà yến | multipart: `outcome` (bắt buộc với phiếu `REPAIR`), `cause`, `work_note`, `photos[]`; `FALSE_ALERT`: `measured_value`, `proposed_min`/`proposed_max`; `DEVICE_DAMAGED`: `part`, `replaced_on_site` (bool); `NOT_RESOLVED`: `tried_note` | Phiếu sau khi đổi trạng thái. 422 thiếu trường của kết cục; 422 `FALSE_ALERT` cho loại cảnh báo không phải `THRESHOLD_BREACH` hay loại suy luận; 409 sai trạng thái |
+| `POST /work-orders/:id/done` (đã có, mở rộng) | Kỹ thuật viên của nhà, Chủ nhà yến | multipart: `outcome` (không gửi = `FIXED`, để web và mobile hiện tại vẫn chạy tới W-1/M-1), `cause`, `work_note`, `photos[]`; `FALSE_ALERT`: `measured_value`, `proposed[khoá]`; `DEVICE_DAMAGED`: `part`, `replaced_on_site` (bool); `NOT_RESOLVED`: `tried_note` | Phiếu sau khi đổi trạng thái. 422 thiếu trường của kết cục; 422 `FALSE_ALERT` cho loại cảnh báo không có tham số chỉnh được (kể cả `SENSOR_ANOMALY`, Report 3 4.3.1); 409 sai trạng thái |
 | `POST /work-orders/:id/replacement/receive` | Kỹ thuật viên của nhà, Chủ nhà yến | `deviceId` (quét nhãn) | Phiếu về `IN_PROGRESS`. 409 nhãn không phải máy được cấp; 409 phiếu không ở `WAITING_PARTS` |
 | `GET /admin/replacement-requests` | Quản trị viên | `?status=OPEN|ALLOCATED` | Danh sách: trang trại, nhà, loại máy, thiết bị hỏng, lúc yêu cầu (không dữ liệu vận hành) |
 | `POST /admin/replacement-requests/:workOrderId/allocate` | Quản trị viên | `provisionedDeviceId` | 409 máy đang dùng, đã thu hồi, khác loại, đã cấp cho nơi khác |
 | `GET /expert-activity/reviews?kind=PROPOSAL` (đã có, thêm lọc) | Chuyên gia, Chủ nhà yến | — | Đề xuất kèm phiếu, số đo tại chỗ, ảnh |
-| `POST /expert-activity/reviews/:id/accept` | Chuyên gia (Chủ nhà yến khi trang trại không có chuyên gia) | `values` của nhóm | Áp qua hàm sửa ngưỡng sẵn có, lịch sử ghi nguồn `PROPOSAL`; 409 không ở `PROPOSED` |
-| `POST /expert-activity/reviews/:id/reject` | như trên | `note` | Báo cho người đề xuất |
+| `PUT /expert-activity/reviews/:id/apply` | Chuyên gia (Chủ nhà yến khi trang trại không có chuyên gia) | `values` của nhóm, không gửi thì dùng số đề xuất | Áp qua hàm sửa ngưỡng sẵn có, lịch sử ghi nguồn `PROPOSAL`; 409 không ở `PROPOSED` |
+| `PUT /expert-activity/reviews/:id/reject` | như trên | `note` | Báo cho người đề xuất |
 
-Ba route cuối cần đối chiếu tên route review đang có trong `expertActivity.route.ts` lúc làm, và dùng lại nếu đã có `accept`.
+`PUT /reviews/:id/accept` đã có và dành cho thay đổi `PENDING_REVIEW`, nên đề xuất dùng `apply`/`reject` riêng (cùng kiểu `PUT` của router).
 
 ### 4.3 Logic
 
-- `completeWorkOrder`: phiếu `REPAIR` bắt buộc `outcome`.
+- `completeWorkOrder`: phiếu `REPAIR` ghi `outcome` (không gửi = `FIXED`).
   - `FIXED`, hoặc `DEVICE_DAMAGED` đã thay tại chỗ: giữ luồng cũ, sang `VERIFYING`.
   - `FALSE_ALERT`: sang `AWAITING_APPROVAL` với `verified: false`, `result: FALSE_ALERT`; mở review `PROPOSAL` nhóm `thresholds` của zone, ghi `new_values` từ đề xuất. Không áp ngưỡng.
   - `DEVICE_DAMAGED` không thay tại chỗ: sang `WAITING_PARTS`, ghi `replacement.requested_at`, báo Quản trị viên (in-app).

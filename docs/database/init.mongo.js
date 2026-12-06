@@ -1876,7 +1876,24 @@ ensureCollection("parameterreviews", {
     "new_values": {},
     "status": {
       "bsonType": ["string", "null"],
-      "enum": ["PENDING_REVIEW", "ACCEPTED", "REVERTED", "ADJUSTED", null]
+      "enum": ["PENDING_REVIEW", "ACCEPTED", "REVERTED", "ADJUSTED", "PROPOSED", "REJECTED", null]
+    },
+    "kind": {
+      "bsonType": ["string", "null"],
+      "enum": ["CHANGE", "PROPOSAL", null]
+    },
+    "source": {
+      "bsonType": ["string", "null"],
+      "enum": ["OWNER", "TECHNICIAN", "FALSE_ALERT_REVIEW", null]
+    },
+    "work_order_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "alert_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "note": {
+      "bsonType": ["string", "null"]
     },
     "changed_by": {
       "bsonType": "objectId"
@@ -1901,6 +1918,7 @@ ensureCollection("parameterreviews", {
 })
 db.getCollection("parameterreviews").createIndex({"zone_id":1,"group":1,"status":1})
 db.getCollection("parameterreviews").createIndex({"target_id":1,"group":1}, {"unique":true,"partialFilterExpression":{"status":"PENDING_REVIEW"}})
+db.getCollection("parameterreviews").createIndex({"target_id":1,"group":1,"source":1}, {"unique":true,"partialFilterExpression":{"status":"PROPOSED"}})
 db.getCollection("parameterreviews").createIndex({"farm_id":1,"created_at":-1})
 
 // ── provisioneddevices (model ProvisionedDevice) ──
@@ -2939,7 +2957,7 @@ ensureCollection("workorders", {
     },
     "status": {
       "bsonType": ["string", "null"],
-      "enum": ["OPEN", "IN_PROGRESS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
+      "enum": ["OPEN", "IN_PROGRESS", "WAITING_PARTS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
     },
     "is_open": {
       "bsonType": ["bool", "null"]
@@ -2965,7 +2983,64 @@ ensureCollection("workorders", {
     },
     "result": {
       "bsonType": ["string", "null"],
-      "enum": ["REPAIRED", "SELF_RECOVERED", "DONE", null]
+      "enum": ["REPAIRED", "SELF_RECOVERED", "DONE", "FALSE_ALERT", null]
+    },
+    "outcome": {
+      "bsonType": ["string", "null"],
+      "enum": ["FIXED", "FALSE_ALERT", "DEVICE_DAMAGED", "NOT_RESOLVED", null]
+    },
+    "false_alert": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "measured_value": {
+          "bsonType": "number"
+        },
+        "proposed": {},
+        "review_id": {
+          "bsonType": ["objectId", "null"]
+        }
+      },
+      "required": ["measured_value", "proposed"]
+    },
+    "damage": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "part": {
+          "bsonType": "string"
+        },
+        "replaced_on_site": {
+          "bsonType": "bool"
+        }
+      },
+      "required": ["part", "replaced_on_site"]
+    },
+    "replacement": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "kind": {
+          "bsonType": "string",
+          "enum": ["SENSOR", "CAMERA"]
+        },
+        "provisioned_device_id": {
+          "bsonType": ["objectId", "null"]
+        },
+        "requested_at": {
+          "bsonType": "date"
+        },
+        "allocated_at": {
+          "bsonType": ["date", "null"]
+        },
+        "allocated_by": {
+          "bsonType": ["objectId", "null"]
+        },
+        "received_at": {
+          "bsonType": ["date", "null"]
+        }
+      },
+      "required": ["kind", "requested_at"]
+    },
+    "tried_note": {
+      "bsonType": ["string", "null"]
     },
     "cancel_reason": {
       "bsonType": ["string", "null"]
@@ -3011,11 +3086,11 @@ ensureCollection("workorders", {
         "properties": {
           "from": {
             "bsonType": ["string", "null"],
-            "enum": ["OPEN", "IN_PROGRESS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
+            "enum": ["OPEN", "IN_PROGRESS", "WAITING_PARTS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
           },
           "to": {
             "bsonType": "string",
-            "enum": ["OPEN", "IN_PROGRESS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED"]
+            "enum": ["OPEN", "IN_PROGRESS", "WAITING_PARTS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED"]
           },
           "by": {
             "bsonType": ["objectId", "null"]
@@ -3038,6 +3113,8 @@ ensureCollection("workorders", {
 })
 db.getCollection("workorders").createIndex({"house_id":1,"status":1})
 db.getCollection("workorders").createIndex({"assignee_id":1,"status":1})
+db.getCollection("workorders").createIndex({"status":1,"replacement.requested_at":1}, {"partialFilterExpression":{"status":"WAITING_PARTS"}})
+db.getCollection("workorders").createIndex({"replacement.provisioned_device_id":1}, {"unique":true,"partialFilterExpression":{"is_open":true,"replacement.provisioned_device_id":{"$exists":true}}})
 db.getCollection("workorders").createIndex({"plan_id":1,"status":1}, {"partialFilterExpression":{"plan_id":{"$exists":true}}})
 db.getCollection("workorders").createIndex({"alert_id":1}, {"unique":true,"partialFilterExpression":{"is_open":true,"alert_id":{"$exists":true}}})
 
@@ -3107,7 +3184,7 @@ ensureCollection("zones", {
           "new_values": {},
           "source": {
             "bsonType": ["string", "null"],
-            "enum": ["MANUAL", "RESET_TO_DEFAULT", "EXPERT_REVERT", "PROFILE", null]
+            "enum": ["MANUAL", "RESET_TO_DEFAULT", "EXPERT_REVERT", "PROFILE", "PROPOSAL", null]
           },
           "changed_by_role": {
             "bsonType": ["string", "null"]

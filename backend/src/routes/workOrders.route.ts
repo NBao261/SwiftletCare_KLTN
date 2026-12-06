@@ -5,7 +5,7 @@ import * as workOrderController from '@/controllers/workOrders.controller'
 import { authenticate, requireRole } from '@/middlewares/auth.middleware'
 import { validate } from '@/middlewares/validate.middleware'
 import { isoRange } from '@/utils/inputRules.util'
-import { SITE_CAUSES, WORK_ORDER_STATUSES } from '@/models/workOrder.model'
+import { SITE_CAUSES, VISIT_OUTCOMES, WORK_ORDER_STATUSES } from '@/models/workOrder.model'
 import { MAX_PHOTO_BYTES, MAX_WORK_ORDER_PHOTOS } from '@/services/workOrder.service'
 
 const router = Router()
@@ -53,7 +53,17 @@ router.post('/:id/done',
   idParam,
   body('cause').optional().isString().isIn(SITE_CAUSES),
   body('work_note').optional().isString().isLength({ max: 2000 }),
+  // Trường riêng của từng kết cục: service trả 422 khi thiếu
+  body('outcome').optional().isString().isIn(VISIT_OUTCOMES),
+  body('measured_value').optional().isFloat().toFloat(),
+  body('proposed').optional().isObject(),
+  body('part').optional().isString().isLength({ max: 200 }),
+  body('replaced_on_site').optional().isBoolean().toBoolean(),
+  body('tried_note').optional().isString().isLength({ max: 2000 }),
   validate, workOrderController.done)
+router.post('/:id/replacement/receive', requireRole(...DOERS), idParam,
+  body('deviceId').isString().trim().notEmpty().isLength({ max: 40 }),
+  validate, workOrderController.receiveReplacement)
 
 const checklistPhoto = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } })
 router.put('/:id/checklist',
