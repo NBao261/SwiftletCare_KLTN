@@ -1,18 +1,28 @@
-import { useState } from 'react'
-import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { useRef, useState, type ComponentRef } from 'react'
+import {
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native'
+import { BlurTargetView } from 'expo-blur'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { ClipboardTextIcon, ScalesIcon, SealCheckIcon, WarningCircleIcon } from 'phosphor-react-native'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ExpertCalendar } from '@/components/home/ExpertCalendar'
-import { HomeHeader } from '@/components/home/HomeHeader'
+import { HomeGlowTop } from '@/components/home/HomeGlowTop'
 import { HomeSection } from '@/components/home/HomeSection'
 import { QuickApprovalCarousel } from '@/components/home/QuickApprovalCarousel'
 import { QuickStatTile } from '@/components/home/QuickStatTile'
 import { RecommendationTasksCard } from '@/components/home/RecommendationTasksCard'
 import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
+import { StatusBarGlass } from '@/components/layout/StatusBarGlass'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
@@ -53,6 +63,13 @@ export function TaskWorkbench() {
   // Đổi ngôn ngữ thì dựng lại cả trang (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ ngay, như các màn khác
   const language = useLanguage()
   const insets = useSafeAreaInsets()
+  const [isScrolled, setScrolled] = useState(false)
+  // Android chỉ làm nhoè được nội dung nằm trong BlurTargetView này
+  const blurTargetRef = useRef<ComponentRef<typeof View>>(null)
+  // Rời đầu trang thì hiện kính mờ vùng giờ/pin như Trang chủ chủ trại (user, 05/12/2026); React bỏ qua khi giá trị không đổi
+  const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    setScrolled(event.nativeEvent.contentOffset.y > 0)
+  }
   const queryClient = useQueryClient()
   const { userId } = useFarmPrefs()
   const setAlertsPrefs = useFarmPrefsStore(state => state.setAlertsPrefs)
@@ -109,7 +126,7 @@ export function TaskWorkbench() {
             <View style={styles.statCell}>
               <QuickStatTile
                 icon={WarningCircleIcon}
-                label={t('Cảnh báo đang mở')}
+                label={t('Cảnh báo chưa xử lý')}
                 count={alertCountQuery.data}
                 isLoading={alertCountQuery.isLoading}
                 onPress={() => openAlerts(null)}
@@ -154,15 +171,21 @@ export function TaskWorkbench() {
     )
   }
 
-  const renderBody = () => {
+  // Khối đầu tiên, nằm trên dải loang của đầu trang: ô số khi đã có farm, còn lại trạng thái tải / lỗi / chưa có farm
+  const renderFirstBlock = () => {
     if (farmQuery.isLoading) return <Skeleton width="100%" height={BODY_SKELETON_HEIGHT} radius={Radius.lg} />
     if (farmQuery.isError) {
       return <EmptyState message={t('Không tải được')} actionLabel={t('Thử lại')} onAction={() => farmQuery.refetch()} />
     }
     if (!farm) return <EmptyState message={t('Bạn chưa được mời vào farm nào')} />
+    return renderStats()
+  }
+
+  // Các khối sau ô số, chỉ khi đã có farm
+  const renderBody = () => {
+    if (!farm) return null
     return (
       <>
-        {renderStats()}
         <ExpertCalendar farmIds={farmIds} showsFarmName={hasMultipleFarms} />
         <QuickApprovalCarousel
           farmIds={farmIds}
@@ -183,26 +206,32 @@ export function TaskWorkbench() {
   }
 
   return (
-    <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: TAB_BAR_OVERLAP + Spacing.lg }}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={palette.textSecondary}
-            colors={[palette.text]}
-            // iOS: chữ dưới vòng tải khi đang tải; Android: vòng tải hiện ngay dưới vùng giờ/pin, không bị che (như Trang chủ chủ trại)
-            title={isRefreshing ? t('Đang tải lại') : undefined}
-            titleColor={palette.textSecondary}
-            progressViewOffset={insets.top}
-          />
-        }
-      >
-        <HomeHeader />
-        <View style={styles.content}>{renderBody()}</View>
-      </ScrollView>
+    <View key={language} style={styles.screen}>
+      <BlurTargetView ref={blurTargetRef} style={[styles.screen, { backgroundColor: palette.background }]}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: TAB_BAR_OVERLAP + Spacing.lg }}
+          onScroll={handleScroll}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={palette.textSecondary}
+              colors={[palette.text]}
+              // iOS: chữ dưới vòng tải khi đang tải; Android: vòng tải hiện ngay dưới vùng giờ/pin, không bị che (như Trang chủ chủ trại)
+              title={isRefreshing ? t('Đang tải lại') : undefined}
+              titleColor={palette.textSecondary}
+              progressViewOffset={insets.top}
+            />
+          }
+        >
+          {/* Dải loang Lime + đầu trang, kéo tới ngang nửa khối ô số (như Trang chủ chủ trại, user 05/12/2026) */}
+          <HomeGlowTop>{renderFirstBlock()}</HomeGlowTop>
+          <View style={styles.content}>{renderBody()}</View>
+        </ScrollView>
+      </BlurTargetView>
+      <StatusBarGlass blurTarget={blurTargetRef} isScrolled={isScrolled} />
       {/* Android không có chữ dưới vòng tải: tự hiện "Đang tải lại" ngay dưới vòng tải khi đang tải */}
       {isRefreshing && Platform.OS === 'android' && (
         <View style={[styles.refreshLabel, { top: insets.top + ANDROID_REFRESH_LABEL_OFFSET }]} pointerEvents="none">
@@ -224,14 +253,15 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
   },
-  // Cách thanh avatar một khoảng để ô số không dính sát tên người dùng
+  // Cách khối ô số bằng khoảng giữa các khối
   content: {
     paddingHorizontal: Spacing.lg,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.xl,
     gap: Spacing.xl,
   },
-  statGrid: { gap: Spacing.md },
-  statRow: { flexDirection: 'row', gap: Spacing.md },
+  // Khoảng hở giữa các ô số bằng lưới việc của chủ trại và kỹ thuật viên (user, 05/12/2026)
+  statGrid: { gap: Spacing.sm },
+  statRow: { flexDirection: 'row', gap: Spacing.sm },
   statCell: { flex: 1 },
   followList: { gap: Spacing.sm },
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Alert } from '@/types'
-import { ACTIVE_ALERT_STATUSES, type AlertChainLink, buildAlertChain, buildBellAlertRows, fetchAlertChainPage, getNextAlertChainPage, getRenotifyState, isInferredAlert, resolveVerdictFilter, sortAlerts, sumLevelCounts, toAlertQueryParams, uniqueById, getAlertTabStatuses, isLiveAlertTab, parseAlertStatusTab, buildVerdictStatsSummary, toInferredAlertParams, isAlertHandled, splitHandledAlerts, summarizeVerdictRates, toVerdictQueryParams } from '@/utils/alertList.utils'
+import { ACTIVE_ALERT_STATUSES, type AlertChainLink, buildAlertChain, buildBellAlertRows, fetchAlertChainPage, getNextAlertChainPage, getRenotifyState, isInferredAlert, resolveVerdictFilter, shouldClearTypeForVerdict, sortAlerts, sumLevelCounts, toAlertQueryParams, uniqueById, getAlertTabStatuses, isLiveAlertTab, parseAlertStatusTab, buildVerdictStatsSummary, toInferredAlertParams, isAlertHandled, splitHandledAlerts, summarizeVerdictRates, toVerdictQueryParams } from '@/utils/alertList.utils'
 
 // Cảnh báo tối thiểu cho test
 function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
@@ -29,6 +29,20 @@ describe('sortAlerts', () => {
     expect(sorted.map(alert => alert._id)).toEqual(['critical', 'medium-new', 'medium-old', 'medium-ack', 'low'])
   })
 })
+describe('shouldClearTypeForVerdict', () => {
+  it('chọn phán quyết khi đang lọc loại không suy luận thì phải bỏ loại', () => {
+    expect(shouldClearTypeForVerdict('NODE_OFFLINE', 'confirmed')).toBe(true)
+    expect(shouldClearTypeForVerdict('THRESHOLD_BREACH', 'pending')).toBe(true)
+  })
+
+  it('loại suy luận, chưa lọc loại, hoặc về "Tất cả" thì giữ loại', () => {
+    expect(shouldClearTypeForVerdict('NOISE_ANOMALY', 'rejected')).toBe(false)
+    expect(shouldClearTypeForVerdict(null, 'confirmed')).toBe(false)
+    expect(shouldClearTypeForVerdict('NODE_OFFLINE', 'any')).toBe(false)
+    expect(shouldClearTypeForVerdict('NODE_OFFLINE', null)).toBe(false)
+  })
+})
+
 describe('resolveVerdictFilter', () => {
   it('loại không suy luận thì bỏ phán quyết, tránh backend trả 400', () => {
     expect(resolveVerdictFilter('THRESHOLD_BREACH', 'pending')).toBeNull()

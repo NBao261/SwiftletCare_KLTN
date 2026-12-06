@@ -4,11 +4,11 @@ import { useLocalSearchParams } from 'expo-router'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { HealthReportDetailPage } from '@/components/analytics/HealthReportDetailPage'
+import { HealthReportExportBar } from '@/components/analytics/HealthReportExportBar'
 import { HouseReportDetail } from '@/components/analytics/HouseReportDetail'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { useHouseHealthReport } from '@/hooks/analytics/useHouseHealthReport'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
@@ -24,7 +24,8 @@ const SKELETON_HEIGHT = 420
 
 /** Chi tiết một báo cáo sức khoẻ theo nhà (EXPERT-FR-005/006), màn riêng như trang chi tiết báo cáo của web: mở từ danh sách Báo cáo,
  * thông báo báo cáo mới, khối "Báo cáo mới" ở Trang chủ và việc chờ chuyên gia. Chuyên gia viết hoặc sửa kết luận ngay trên màn;
- * chủ trại trên farm có chuyên gia nhắc chuyên gia một lần (BR-22). Tải PDF ở web */
+ * chủ trại trên farm có chuyên gia nhắc chuyên gia một lần (BR-22). Chủ trại và kỹ thuật viên chia sẻ CSV, xem trước rồi xuất PDF ở thanh đáy
+ * (Report 3 §2.4) */
 function HealthReportOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -35,6 +36,8 @@ function HealthReportOperationsScreen() {
   const reportQuery = useHouseHealthReport(reportId || null)
   const report = reportQuery.data
   const hasExpert = useFarmHasExpert(report?.farm_id ?? '') ?? false
+  const canShare = canPerform(user, 'exportHealthReport')
+  const showsExportBar = canShare && Boolean(report)
   const [isRefreshing, setRefreshing] = useState(false)
 
   const handleRefresh = async () => {
@@ -71,7 +74,7 @@ function HealthReportOperationsScreen() {
         bottomOffset={Spacing.xl}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
+        contentContainerStyle={[styles.content, { paddingBottom: (showsExportBar ? 0 : insets.bottom) + Spacing.lg }]}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -82,10 +85,8 @@ function HealthReportOperationsScreen() {
         }
       >
         {renderBody()}
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Tải PDF, CSV trên bản web.')}
-        </Text>
       </KeyboardAwareScrollView>
+      {showsExportBar && report && <HealthReportExportBar report={report} />}
     </View>
   )
 }

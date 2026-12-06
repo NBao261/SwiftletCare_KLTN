@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Alert as NativeAlert, StyleSheet } from 'react-native'
+import { StyleSheet } from 'react-native'
 import { StackIcon } from 'phosphor-react-native'
 import { SettingsEditActions } from '@/components/farm/settings/SettingsEditActions'
 import { SettingsMetaGrid } from '@/components/farm/settings/SettingsMetaGrid'
 import { SettingsSection } from '@/components/farm/settings/SettingsSection'
 import { Button } from '@/components/ui/button'
-import { useDeleteZone } from '@/hooks/farm/useDeleteZone'
+import { useConfirmDeleteZone } from '@/hooks/farm/useConfirmDeleteZone'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateZone } from '@/hooks/farm/useUpdateZone'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -34,13 +34,13 @@ interface ZoneInfoSectionProps {
   onDeleted: (message: string) => void
 }
 
-interface ZoneDraft {
+export interface ZoneDraft {
   name: string
   floor: string
 }
 
-// Trường đã đổi so với khu vực đang lưu, để Cập nhật chỉ gửi những trường đó
-function buildZoneChanges(zone: Zone, draft: ZoneDraft) {
+// Trường đã đổi so với khu vực đang lưu, để Cập nhật chỉ gửi những trường đó (dùng cả ở khung Thông tin nhà)
+export function buildZoneChanges(zone: Zone, draft: ZoneDraft) {
   const floor = parseNumberInput(draft.floor)
   return {
     ...(draft.name.trim() !== zone.name ? { name: draft.name.trim() } : {}),
@@ -114,31 +114,13 @@ export function ZoneInfoSection(props: ZoneInfoSectionProps) {
   const { zone, editor, onDeleted } = props
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
-  const deleteZone = useDeleteZone()
+  const deleteZone = useConfirmDeleteZone()
   const id = `zone-info:${zone._id}`
   const isEditing = editor.isEditing(id)
   const canEdit = canPerform(user, 'editHouse')
   const canDelete = canPerform(user, 'deleteHouse')
 
-  const confirmDelete = () =>
-    NativeAlert.alert(
-      t('Xoá khu vực?'),
-      t('{zone} sẽ bị ẩn; dữ liệu cũ vẫn được giữ. Cảnh báo đang mở được đóng, phiếu công việc chưa xong bị huỷ.', {
-        zone: zone.name,
-      }),
-      [
-        { text: t('Huỷ'), style: 'cancel' },
-        {
-          text: t('Xoá'),
-          style: 'destructive',
-          onPress: () =>
-            deleteZone.mutate(zone._id, {
-              onSuccess: () => onDeleted(t('Đã xoá khu vực {zone}', { zone: zone.name })),
-              onError: error => NativeAlert.alert(t('Không xoá được'), getStructureErrorMessage(error, 'zone')),
-            }),
-        },
-      ],
-    )
+  const confirmDelete = () => deleteZone.confirmDelete(zone, onDeleted)
 
   return (
     <SettingsSection
@@ -167,7 +149,7 @@ export function ZoneInfoSection(props: ZoneInfoSectionProps) {
               variant="link"
               color={palette.alert}
               onPress={confirmDelete}
-              loading={deleteZone.isPending}
+              loading={deleteZone.deletingZoneId === zone._id}
               style={styles.center}
             />
           )}

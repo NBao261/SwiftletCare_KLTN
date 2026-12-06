@@ -41,6 +41,11 @@ export interface HouseTechnician {
   user_id: string
   primary: boolean
 }
+// Nhà người gọi đã ghim, theo thứ tự ghim (GET /farms/houses/pinned)
+export interface PinnedHouses {
+  house_ids: string[]
+}
+
 export interface House {
   _id: string
   farm_id: string
@@ -261,8 +266,16 @@ export interface FarmOverview {
 }
 // Chỉ số sắp xếp được của so sánh nhà (ANALYTICS-FR-016, api-spec `sort`)
 export type ComparisonSortKey =
-  | 'name' | 'time_in_range_pct' | 'good_days_pct' | 'return_rate_avg' | 'flock_trend_pct'
-  | 'alerts_raised' | 'alerts_open' | 'mttr_min' | 'energy_kwh' | 'last_cycle_yield_g'
+  | 'name'
+  | 'time_in_range_pct'
+  | 'good_days_pct'
+  | 'return_rate_avg'
+  | 'flock_trend_pct'
+  | 'alerts_raised'
+  | 'alerts_open'
+  | 'mttr_min'
+  | 'energy_kwh'
+  | 'last_cycle_yield_g'
 export type SortOrder = 'asc' | 'desc'
 // Một nhà trong so sánh: không có điểm tổng hay xếp hạng; null là chưa có số
 export interface HouseComparisonRow {

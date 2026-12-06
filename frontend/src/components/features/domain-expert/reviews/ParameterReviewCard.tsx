@@ -9,6 +9,7 @@ import type { ParameterReview, ParameterReviewGroup, ParameterReviewStatus } fro
 import { t, translated } from '@/i18n';
 import { ringList } from '@/components/common/countingRing.utils';
 import { describeStructuredChange, type ChangeLine } from '@/components/features/domain-expert/reviews/reviewChanges.utils';
+import { PARAMETER_LABELS } from '@/constants/parameterLabels';
 
 interface ParameterReviewCardProps {
   review: ParameterReview;
@@ -36,11 +37,14 @@ export function reviewPlace(review: Pick<ParameterReview, 'group' | 'zone_id' | 
   return houseName;
 }
 
-const STATUS_TONE: Record<ParameterReviewStatus, { label: string; tone: BadgeTone }> = {
+// Nhãn và màu trạng thái; PROPOSED, REJECTED chỉ có ở đề xuất (ParameterProposalCard)
+export const REVIEW_STATUS_TONE: Record<ParameterReviewStatus, { label: string; tone: BadgeTone }> = {
   PENDING_REVIEW: { label: 'Chờ duyệt', tone: 'warning' },
   ACCEPTED: { label: 'Đã giữ', tone: 'positive' },
   REVERTED: { label: 'Đã hoàn tác', tone: 'critical' },
   ADJUSTED: { label: 'Chuyên gia đã chỉnh', tone: 'neutral' },
+  PROPOSED: { label: 'Chờ quyết định', tone: 'warning' },
+  REJECTED: { label: 'Đã bác', tone: 'critical' },
 };
 
 // Tên mục theo nhóm tham số (Zone, nhà hoặc camera)
@@ -54,37 +58,6 @@ const GROUP_TITLE: Record<ParameterReviewGroup, string> = translated({
   counting_ring: 'Vẽ lại vòng đếm',
 });
 
-const FIELD_LABELS: Record<string, string> = translated({
-  temp_min: 'Nhiệt độ tối thiểu (°C)',
-  temp_max: 'Nhiệt độ tối đa (°C)',
-  humidity_min: 'Độ ẩm tối thiểu (%)',
-  humidity_max: 'Độ ẩm tối đa (%)',
-  light_max: 'Ánh sáng tối đa (lux)',
-  nh3_max: 'Khí NH3 tối đa (ppm)',
-  co2_max: 'Khí CO2 tối đa (ppm)',
-  fuzzy_humidity_band: 'Dải biên độ ẩm (%RH)',
-  fuzzy_temp_band: 'Dải biên nhiệt độ (°C)',
-  fuzzy_fan_dry_level: 'Mức quạt khử ẩm (%)',
-  fuzzy_window_sec: 'Chu kỳ điều khiển (giây)',
-  fuzzy_input_filter: 'Lọc nhiễu số đo',
-  noise_margin_db: 'Mức ồn vượt nền (dB)',
-  noise_min_sec: 'Thời gian ồn kéo dài tối thiểu (giây)',
-  pump_dry_on_sec: 'Thời gian bơm chạy không tăng ẩm (giây)',
-  pump_dry_min_rise_pct: 'Độ ẩm cần tăng tối thiểu (%)',
-  speaker_drop_pct: 'Độ sụt âm lượng báo hỏng loa (%)',
-  return_rate_drop_pct: 'Mức giảm tỷ lệ chim về (%)',
-  in_range_slight_pct: 'Môi trường lệch nhẹ',
-  in_range_clear_pct: 'Môi trường lệch rõ',
-  air_slight_h: 'Không khí lệch nhẹ',
-  air_clear_h: 'Không khí lệch rõ',
-  noise_slight: 'Tiếng ồn lệch nhẹ',
-  noise_clear: 'Tiếng ồn lệch rõ',
-  profiles: 'Hồ sơ theo mùa',
-  temporary: 'Khung tạm',
-  default_windows: 'Khung mặc định của nhà',
-  ring: 'Vòng đếm',
-  rings: 'Vòng đếm',
-});
 
 // Lấy danh sách các trường có thay đổi giữa old_values và new_values; trường bị bỏ (chỉ còn ở bản cũ) cũng là thay đổi
 export function getChangedParameterKeys(
@@ -138,7 +111,7 @@ export default function ParameterReviewCard({
   places,
 }: ParameterReviewCardProps): JSX.Element {
   const [showConfirmRevert, setShowConfirmRevert] = useState(false);
-  const status = STATUS_TONE[review.status] || STATUS_TONE.PENDING_REVIEW;
+  const status = REVIEW_STATUS_TONE[review.status] || REVIEW_STATUS_TONE.PENDING_REVIEW;
   const isPending = review.status === 'PENDING_REVIEW';
   const changedKeys = getChangedParameterKeys(review.old_values, review.new_values);
 
@@ -181,7 +154,7 @@ export default function ParameterReviewCard({
             }
             return [(
               <li key={key} className="flex items-center justify-between gap-3 py-2 text-sm">
-                <span className="min-w-0 truncate text-charcoal">{FIELD_LABELS[key] || key}</span>
+                <span className="min-w-0 truncate text-charcoal">{PARAMETER_LABELS[key] || key}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
                   <span className="text-warmGray line-through">{formatParamValue(review.old_values?.[key], key)}</span>
                   <ArrowRightIcon size={12} className="text-warmGray" />

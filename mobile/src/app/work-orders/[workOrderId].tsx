@@ -229,9 +229,14 @@ function WorkOrderDetailScreen() {
         {workOrder.device_left && (
           <Card style={styles.gap}>
             <StatRow label={getDeviceLeftLabel(workOrder) ?? ''} value={formatDateTime(workOrder.device_left.at)} isWarning />
-            <Text variant="small" color={palette.textSecondary}>
-              {t('Hệ thống không còn tự kiểm phục hồi bằng dữ liệu. Kiểm tại nhà yến rồi duyệt, hoặc huỷ phiếu nếu không cần sửa nữa.')}
-            </Text>
+            {/* Câu hướng dẫn duyệt / huỷ chỉ cho chủ trại; chuyên gia chỉ đọc phiếu (X4) */}
+            {actor === 'owner' && (
+              <Text variant="small" color={palette.textSecondary}>
+                {t(
+                  'Hệ thống không còn tự kiểm phục hồi bằng dữ liệu. Kiểm tại nhà yến rồi duyệt, hoặc huỷ phiếu nếu không cần sửa nữa.',
+                )}
+              </Text>
+            )}
           </Card>
         )}
 
@@ -262,11 +267,13 @@ function WorkOrderDetailScreen() {
         )}
 
         {/* Phiếu bảo trì chưa đóng không huỷ được: chỉ chủ trại xoá kế hoạch nên chỉ họ thấy lối này, như web */}
-        {actor === 'owner' && workOrder.kind === 'PREVENTIVE' && (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS') && (
-          <Text variant="small" color={palette.textSecondary}>
-            {t('Phiếu bảo trì không huỷ được. Nếu không cần bảo trì nữa, hãy xoá kế hoạch ở màn Bảo trì.')}
-          </Text>
-        )}
+        {actor === 'owner' &&
+          workOrder.kind === 'PREVENTIVE' &&
+          (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS') && (
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Phiếu bảo trì không huỷ được. Nếu không cần bảo trì nữa, hãy xoá kế hoạch ở màn Bảo trì.')}
+            </Text>
+          )}
 
         {workOrder.plan_id && (
           <Button label={t('Xem kế hoạch bảo trì')} variant="secondary" onPress={() => router.push('/maintenance')} />

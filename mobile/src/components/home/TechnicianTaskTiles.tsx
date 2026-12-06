@@ -4,7 +4,7 @@ import { BellIcon, CalendarCheckIcon, ClipboardTextIcon, WrenchIcon, type Icon }
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
+import { Spacing } from '@/constants/theme'
 import { useAlertBadgeCount } from '@/hooks/alert/useAlertBadgeCount'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useDueMaintenance } from '@/hooks/maintenance/useDueMaintenance'
@@ -12,9 +12,8 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useOpenWorkOrderCount } from '@/hooks/work-order/useOpenWorkOrderCount'
 import { t } from '@/utils/i18n.utils'
 
-const ICON_BOX_SIZE = 40
-// Lề 12×2 + icon 40 + khoảng 8 + nhãn 2 dòng 32 + khoảng 4 + số 26
-const TILE_HEIGHT = 134
+// Lề 16×2 + số 34 + khoảng 8 + tên việc 2 dòng 22×2
+const TILE_HEIGHT = 118
 
 interface TaskTileProps {
   icon: Icon
@@ -37,18 +36,17 @@ function TaskTile({ icon: IconComponent, label, count, onPress }: TaskTileProps)
   const hasWork = (count ?? 0) > 0
   const value = count === null ? '_' : String(count)
   return (
+    // Bố cục như ô việc Trang chủ chủ trại (user, 05/12/2026): số lớn trên trái, icon xám góc phải, tên việc đậm bên dưới
     <Card style={styles.tile} onPress={onPress} accessibilityLabel={`${label}: ${value}`}>
-      <View style={[styles.iconBox, { backgroundColor: palette.surfaceStrong }]}>
-        <IconComponent size={20} color={hasWork ? palette.alert : palette.text} />
-      </View>
-      <View style={styles.texts}>
-        <Text variant="small" numberOfLines={2}>
-          {label}
-        </Text>
-        <Text variant="heading" weight="semiBold" color={hasWork ? palette.alert : palette.textSecondary}>
+      <View style={styles.topRow}>
+        <Text variant="title" weight="semiBold" color={hasWork ? palette.alert : palette.text}>
           {value}
         </Text>
+        <IconComponent size={20} color={palette.textSecondary} />
       </View>
+      <Text variant="body" weight="semiBold" numberOfLines={2}>
+        {label}
+      </Text>
     </Card>
   )
 }
@@ -106,13 +104,6 @@ const styles = StyleSheet.create({
   grid: { gap: Spacing.sm },
   row: { flexDirection: 'row', gap: Spacing.sm },
   slot: { flex: 1 },
-  tile: { flex: 1, padding: Spacing.md, gap: Spacing.sm },
-  iconBox: {
-    width: ICON_BOX_SIZE,
-    height: ICON_BOX_SIZE,
-    borderRadius: Radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  texts: { gap: Spacing.xs },
+  tile: { flex: 1, minHeight: TILE_HEIGHT, gap: Spacing.sm },
+  topRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
 })

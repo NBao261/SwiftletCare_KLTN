@@ -1,30 +1,51 @@
 import { StyleSheet, View } from 'react-native'
+import { CaretRightIcon } from 'phosphor-react-native'
+import { StatRow } from '@/components/analytics/StatRow'
 import { HealthStatusBadge } from '@/components/health/HealthStatusBadge'
+import { PressableScale } from '@/components/ui/pressable-scale'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { HealthDisagreementDay } from '@/types'
-import { formatHealthDate, formatHealthReason, getHealthStatusLabel } from '@/utils/healthDay.utils'
+import {
+  HEALTH_SOURCES,
+  formatHealthDate,
+  formatHealthReason,
+  formatIndicatorValue,
+  getHealthSourceLabel,
+  getHealthStatusLabel,
+  getIndicatorLevelLabel,
+} from '@/utils/healthDay.utils'
 import { getRoleLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 
 interface DisagreementDayRowProps {
   day: HealthDisagreementDay
   hasDivider: boolean
+  // Chạm dòng: mở chi tiết ngày (lý do, chỉ số, các lượt chấm)
+  onPress: () => void
 }
 
-// Một ngày có đánh giá lệch (EXPERT-FR-022): ngày, trạng thái hiện tại của hệ thống, rồi từng người chấm — họ chọn gì, hệ thống
-// lúc đó ra gì, lý do của hệ thống và ghi chú của người chấm. Giúp người quyết định mức thấy mức nào không khớp thực tế
-export function DisagreementDayRow({ day, hasDivider }: DisagreementDayRowProps) {
+// Một ngày có đánh giá lệch (EXPERT-FR-022: kèm chỉ số và lý do của ngày): ngày, trạng thái hiện tại của hệ thống, từng người chấm —
+// họ chọn gì, hệ thống lúc đó ra gì, lý do của hệ thống và ghi chú —, rồi bốn chỉ số trong ngày với mức của chúng. Giúp chuyên gia thấy
+// mức nào không khớp thực tế trước khi chỉnh mức chỉ số của nhà
+export function DisagreementDayRow({ day, hasDivider, onPress }: DisagreementDayRowProps) {
   const palette = usePalette()
+  const indicators = day.indicators ?? {}
 
   return (
-    <View style={[styles.row, hasDivider && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}>
+    <PressableScale
+      onPress={onPress}
+      style={[styles.row, hasDivider && { borderBottomWidth: BorderWidth.hairline, borderBottomColor: palette.divider }]}
+      accessibilityRole="button"
+      accessibilityLabel={t('Ngày khác hệ thống {date} · {house}', { date: formatHealthDate(day.date), house: day.house_name })}
+    >
       <View style={styles.header}>
         <Text variant="body" weight="semiBold" style={styles.flex}>
           {formatHealthDate(day.date)}
         </Text>
         <HealthStatusBadge status={day.current_status} />
+        <CaretRightIcon size={16} color={palette.textSecondary} />
       </View>
       {day.disagreements.map(item => (
         <View key={`${item.at}-${item.assessor.role}`} style={[styles.item, { backgroundColor: palette.surfaceStrong }]}>
@@ -41,12 +62,26 @@ export function DisagreementDayRow({ day, hasDivider }: DisagreementDayRowProps)
               {`· ${formatHealthReason(reason)}`}
             </Text>
           ))}
-          {item.note ? (
-            <Text variant="small">{t('Ghi chú: {note}', { note: item.note })}</Text>
-          ) : null}
+          {item.note ? <Text variant="small">{t('Ghi chú: {note}', { note: item.note })}</Text> : null}
         </View>
       ))}
-    </View>
+      <View style={styles.indicators}>
+        <Text variant="small" weight="semiBold">
+          {t('Các chỉ số trong ngày')}
+        </Text>
+        {HEALTH_SOURCES.map(source => {
+          const indicator = indicators[source]
+          return (
+            <StatRow
+              key={source}
+              label={getHealthSourceLabel(source)}
+              value={`${formatIndicatorValue(source, indicator?.value ?? null)} · ${getIndicatorLevelLabel(indicator?.level ?? null)}`}
+              isWarning={indicator?.level === 'CLEAR'}
+            />
+          )
+        })}
+      </View>
+    </PressableScale>
   )
 }
 
@@ -55,4 +90,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1 },
   item: { gap: Spacing.xs, padding: Spacing.md, borderRadius: Radius.md },
+  indicators: { gap: Spacing.xs },
 })

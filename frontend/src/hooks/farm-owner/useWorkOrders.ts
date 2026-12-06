@@ -75,6 +75,8 @@ export function useWorkOrderActions() {
     void queryClient.invalidateQueries({ queryKey: [WORK_ORDERS_KEY] });
     void queryClient.invalidateQueries({ queryKey: ['alerts'] });
     void queryClient.invalidateQueries({ queryKey: ['farm-overview'] });
+    // Báo động giả mở đề xuất ở hàng đợi chuyên gia
+    void queryClient.invalidateQueries({ queryKey: ['expert'] });
   };
   const options = { onSettled: refresh };
   return {
@@ -89,6 +91,11 @@ export function useWorkOrderActions() {
     complete: useMutation({
       mutationFn: ({ workOrder, input }: { workOrder: WorkOrder; input: CompleteWorkOrderInput }) =>
         workOrderApi.complete(workOrder._id, input),
+      ...options,
+    }),
+    receiveReplacement: useMutation({
+      mutationFn: ({ workOrder, deviceId }: { workOrder: WorkOrder; deviceId: string }) =>
+        workOrderApi.receiveReplacement(workOrder._id, deviceId),
       ...options,
     }),
     recordChecklist: useMutation({

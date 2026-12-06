@@ -3,12 +3,14 @@ import { expertActivityApi } from '@/services/api/expertActivity.api'
 
 const PAGE_SIZE = 20
 
-// Lịch sử quyết định của chuyên gia trên farm (EXPERT-FR-009), mới nhất trước, tải thêm theo meta
-export function useExpertActivityList(farmId: string, enabled: boolean, type?: string) {
+// Lịch sử quyết định của chuyên gia trên farm (EXPERT-FR-009), mới nhất trước, tải thêm theo meta; houseId lọc một nhà
+export function useExpertActivityList(farmId: string, enabled: boolean, type?: string, houseId?: string) {
   return useInfiniteQuery({
-    queryKey: ['expert-activity', 'decisions', farmId, type],
+    queryKey: ['expert-activity', 'decisions', farmId, type, houseId],
     queryFn: ({ pageParam }) =>
-      expertActivityApi.listActivity({ farmId, page: pageParam, limit: PAGE_SIZE, type }).then(response => response.data),
+      expertActivityApi
+        .listActivity({ farmId, page: pageParam, limit: PAGE_SIZE, type, houseId })
+        .then(response => response.data),
     initialPageParam: 1,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.reduce((total, page) => total + page.data.length, 0)

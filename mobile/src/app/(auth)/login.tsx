@@ -104,8 +104,11 @@ export default function LoginScreen() {
           clearErrors()
         }}
         onBlur={handleEmailBlur}
-        error={emailError}
+        // Không giữ sẵn chỗ dòng lỗi (user, 05/12/2026): hai ô sát nhau, có lỗi thì dòng lỗi hiện dưới ô Email và đẩy ô Mật khẩu xuống
+        error={emailError ?? undefined}
         hasError={missingFields.email}
+        // Nút ⓧ xoá nhanh cả email đã gõ (user, 05/12/2026)
+        isClearable
         keyboardType="email-address"
         autoComplete="email"
         textContentType="emailAddress"

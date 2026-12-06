@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
+import { usePinnedHouseIds } from '@/hooks/farm/usePinnedHouseIds'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { orderHousesByFarm } from '@/utils/houseOrder.utils'
@@ -48,6 +49,7 @@ export function useAnalyticsScope() {
   }
   const params = useLocalSearchParams<AnalyticsParams & Record<string, string>>()
   const { userId, prefs } = useFarmPrefs()
+  const pinnedHouseIds = usePinnedHouseIds()
   const setAnalyticsPrefs = useFarmPrefsStore(state => state.setAnalyticsPrefs)
   const setAnalyticsZone = useFarmPrefsStore(state => state.setAnalyticsZone)
   const setLastHouse = useFarmPrefsStore(state => state.setLastHouse)
@@ -97,7 +99,7 @@ export function useAnalyticsScope() {
     if (userId) setAnalyticsPrefs(userId, change)
   }
 
-  const houseChoices = orderHousesByFarm(farmQuery.farms, allHouses.houses, prefs.pinnedHouseIds)
+  const houseChoices = orderHousesByFarm(farmQuery.farms, allHouses.houses, pinnedHouseIds)
 
   // Đổi nhà ở đây (kể cả nhà của farm khác) thì tab Farm cũng mở farm và nhà này
   const selectHouse = (nextHouseId: string) => {
@@ -113,8 +115,7 @@ export function useAnalyticsScope() {
   // (nhà ghim lên đầu); farm chưa có nhà thì chỉ đổi farm
   const selectFarm = (nextFarmId: string) => {
     const farmHouses = houseChoices.filter(choice => choice.house.farm_id === nextFarmId)
-    const nextHouse =
-      farmHouses.find(choice => choice.house._id === prefs.lastHouseIdByFarm[nextFarmId]) ?? farmHouses[0]
+    const nextHouse = farmHouses.find(choice => choice.house._id === prefs.lastHouseIdByFarm[nextFarmId]) ?? farmHouses[0]
     if (nextHouse) {
       selectHouse(nextHouse.house._id)
       return
@@ -168,8 +169,7 @@ export function useAnalyticsScope() {
     selectRange: (nextRange: AnalyticsRange) => remember({ range: nextRange }),
     selectBirdPeriod: (period: BirdPeriod) => remember({ birdPeriod: period }),
     selectComparisonPeriod: (period: ComparisonPeriod) => remember({ comparisonPeriod: period }),
-    setComparisonSort: (sort: ComparisonSortKey, order: SortOrder) =>
-      remember({ comparisonSort: sort, comparisonOrder: order }),
+    setComparisonSort: (sort: ComparisonSortKey, order: SortOrder) => remember({ comparisonSort: sort, comparisonOrder: order }),
   }
 }
 

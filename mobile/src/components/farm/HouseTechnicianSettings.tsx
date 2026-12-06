@@ -8,14 +8,9 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { TechnicianDeviceDetailSheet, type TechnicianSelectedDevice } from '@/components/farm/TechnicianDeviceDetailSheet'
 import { TechnicianAddDeviceSheet, type TechnicianAddDeviceTarget } from '@/components/farm/settings/TechnicianAddDeviceSheet'
-import { TechnicianBirdCountTuningSection } from '@/components/farm/settings/TechnicianBirdCountTuningSection'
-import { TechnicianCountingScheduleSection } from '@/components/farm/settings/TechnicianCountingScheduleSection'
-import { TechnicianDetectionTuningSection } from '@/components/farm/settings/TechnicianDetectionTuningSection'
 import { TechnicianDeviceListSection } from '@/components/farm/settings/TechnicianDeviceListSection'
-import { TechnicianFuzzyTuningSection } from '@/components/farm/settings/TechnicianFuzzyTuningSection'
 import { TechnicianLullabySection } from '@/components/farm/settings/TechnicianLullabySection'
 import { TechnicianThresholdSection } from '@/components/farm/settings/TechnicianThresholdSection'
-import { TechnicianWeatherRulesSection } from '@/components/farm/settings/TechnicianWeatherRulesSection'
 import { TechnicianZoneSettingsTabs } from '@/components/farm/settings/TechnicianZoneSettingsTabs'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -60,9 +55,9 @@ function findSelectedDevice(
 
 /** Thiết bị và tham số của một nhà được giao (⚙ ở màn nhà của kỹ thuật viên). Thiết bị trước vì là việc của thợ (SF-01, G-34):
  * camera đếm chim (thêm bằng QR, địa chỉ camera IP, gỡ — FARM-FR-004/004b/008) và bộ điều khiển của tầng đang chọn (thêm, dời
- * tầng, thay, gỡ — FARM-FR-007b/008; chi tiết có khởi động lại, cài lại Wi-Fi — FARM-FR-003b/013), loa ru chỉ xem. Sau đó tham
- * số chỉ xem để đối chiếu khi kiểm tra tại chỗ: ngưỡng, hệ số, phát hiện của tầng; đếm chim, lịch đếm, luật thời tiết của nhà
- * (chủ trại và chuyên gia sửa). Không có mức chỉ số sức khỏe (backend 403). Màn riêng của kỹ thuật viên, dùng chung các mục */
+ * tầng, thay, gỡ — FARM-FR-007b/008; chi tiết có khởi động lại, cài lại Wi-Fi — FARM-FR-003b/013), loa ru chỉ xem. Sau đó chỉ
+ * ngưỡng môi trường của tầng, chỉ xem: hệ số, phát hiện, mức giảm tỷ lệ về tổ, lịch đếm, luật thời tiết ẩn với kỹ thuật viên
+ * (Report 3 §2.4 "read" là được xem, không bắt buộc hiện; user 05/12/2026). Màn riêng của kỹ thuật viên */
 export function HouseTechnicianSettings() {
   const palette = usePalette()
   const returnBack = useReturnBack()
@@ -206,27 +201,16 @@ export function HouseTechnicianSettings() {
     )
   }
 
-  // Tham số của tầng đang chọn, chỉ xem
-  const renderZoneParameters = () => {
+  // Ngưỡng môi trường của tầng đang chọn, chỉ xem
+  const renderZoneThresholds = () => {
     if (!zone) return null
     return (
-      <>
-        <View
-          key={`thresholds-${zone._id}`}
-          onLayout={event => handleSectionLayout(getSettingsSectionId('thresholds', zone._id), event)}
-        >
-          <TechnicianThresholdSection zone={zone} editor={editor} />
-        </View>
-        <View key={`fuzzy-${zone._id}`} onLayout={event => handleSectionLayout(getSettingsSectionId('fuzzy', zone._id), event)}>
-          <TechnicianFuzzyTuningSection zone={zone} editor={editor} />
-        </View>
-        <View
-          key={`detection-${zone._id}`}
-          onLayout={event => handleSectionLayout(getSettingsSectionId('detection', zone._id), event)}
-        >
-          <TechnicianDetectionTuningSection zone={zone} editor={editor} />
-        </View>
-      </>
+      <View
+        key={`thresholds-${zone._id}`}
+        onLayout={event => handleSectionLayout(getSettingsSectionId('thresholds', zone._id), event)}
+      >
+        <TechnicianThresholdSection zone={zone} editor={editor} />
+      </View>
     )
   }
 
@@ -264,21 +248,7 @@ export function HouseTechnicianSettings() {
             onOpenDetail={device => setSelectedDeviceKey({ kind: 'camera', id: device._id })}
           />
           {renderZoneDevices()}
-
-          {renderGroupLabel(t('Tham số (chỉ xem)'))}
-          <Text variant="small" color={palette.textSecondary}>
-            {t('Chủ trại và chuyên gia sửa tham số. Bạn xem để đối chiếu khi kiểm tra tại nhà yến.')}
-          </Text>
-          {renderZoneParameters()}
-          <View onLayout={event => handleSectionLayout(getSettingsSectionId('bird-count'), event)}>
-            <TechnicianBirdCountTuningSection house={house} editor={editor} />
-          </View>
-          <View onLayout={event => handleSectionLayout(getSettingsSectionId('counting-schedule'), event)}>
-            <TechnicianCountingScheduleSection house={house} editor={editor} />
-          </View>
-          <View onLayout={event => handleSectionLayout(getSettingsSectionId('weather'), event)}>
-            <TechnicianWeatherRulesSection house={house} editor={editor} />
-          </View>
+          {renderZoneThresholds()}
         </KeyboardAwareScrollView>
         <FormKeyboardToolbar />
 

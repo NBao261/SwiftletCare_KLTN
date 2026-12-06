@@ -5,18 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { CaretRightIcon, ChartLineIcon, GearSixIcon } from 'phosphor-react-native'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { BellButton } from '@/components/common/BellButton'
 import { RetryLine } from '@/components/common/RetryLine'
 import { ActuatorSection } from '@/components/farm/ActuatorSection'
 import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
-import { DeviceDetailSheet } from '@/components/farm/DeviceDetailSheet'
-import { DeviceSection, type SelectedDevice } from '@/components/farm/DeviceSection'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
 import { HouseYieldRow } from '@/components/farm/HouseYieldRow'
 import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
 import { OptionSheet } from '@/components/farm/OptionSheet'
-import { ZoneSettingsSection } from '@/components/farm/ZoneSettingsSection'
 import { ZoneTabs } from '@/components/farm/ZoneTabs'
 import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
 import { HealthDayCard } from '@/components/health/HealthDayCard'
@@ -42,9 +38,8 @@ import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
-import type { CameraNode, ExpertQueueKind, SensorNode } from '@/types'
+import type { ExpertQueueKind } from '@/types'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
-import type { SettingsSectionKind } from '@/utils/settingsSection.utils'
 import { sortAlerts } from '@/utils/alertList.utils'
 import { t } from '@/utils/i18n.utils'
 import type { QueueGroupId } from '@/utils/pendingWork.utils'
@@ -61,24 +56,9 @@ type HouseTab = 'monitor' | 'tasks'
 
 const parseHouseTab = (value: string | undefined): HouseTab => (value === 'tasks' ? 'tasks' : 'monitor')
 
-// Thiết bị đang mở trong sheet, tra theo id trong danh sách hiện tại; thiết bị không còn trong nhà thì null, sheet đóng
-function findSelectedDevice(
-  key: { kind: SelectedDevice['kind']; id: string } | null,
-  controllers: SensorNode[],
-  cameras: CameraNode[],
-): SelectedDevice | null {
-  if (!key) return null
-  if (key.kind === 'controller') {
-    const device = controllers.find(controller => controller._id === key.id)
-    return device ? { kind: 'controller', device } : null
-  }
-  const device = cameras.find(camera => camera._id === key.id)
-  return device ? { kind: 'camera', device } : null
-}
-
 /** Màn B của chuyên gia — một nhà yến chia 2 tab (user, 01/12/2026). "Giám sát": camera (live stream, số chim — VISION-FR-012/013),
- * đàn chim hôm nay, trạng thái ngày, sản lượng, bảng Zone, tab tầng, cảm biến, thiết bị chấp hành (chỉ xem), thiết bị, cài đặt zone
- * xem nhanh. "Cảnh báo & việc chờ": cảnh báo đang mở của nhà (chờ quyết định ghi trên hàng) và việc chờ chuyên gia của nhà, gom 3 nhóm
+ * đàn chim hôm nay, trạng thái ngày, sản lượng, bảng Zone, tab tầng, cảm biến, thiết bị chấp hành (chỉ xem); danh sách thiết bị và
+ * tham số khu vực chỉ ở Cài đặt nhà (bỏ khối trùng — user, 05/12/2026). "Cảnh báo & việc chờ": cảnh báo đang mở của nhà (chờ quyết định ghi trên hàng) và việc chờ chuyên gia của nhà, gom 3 nhóm
  * như Trang chủ, duyệt ngay trong sheet. ?tab=tasks mở thẳng tab thứ hai (dòng "việc chờ duyệt" ở thẻ nhà). Chủ trại và kỹ thuật
  * viên giữ màn B một trang (ngoại lệ đã chốt, MOBILE_GUIDE §2.1) */
 export function HouseExpertView() {
@@ -108,7 +88,6 @@ export function HouseExpertView() {
   const farms = farmsQuery.data?.data ?? []
   const farmName = farms.length > 1 ? farms.find(item => item._id === detail.house?.farm_id)?.name : undefined
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
-  const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: SelectedDevice['kind']; id: string } | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const pendingWork = usePendingWork()
   const toast = useToastMessage()
@@ -117,8 +96,7 @@ export function HouseExpertView() {
   const houseAlertsQuery = useHousePendingVerdicts(houseId, Boolean(detail.house))
   const setAlertsPrefs = useFarmPrefsStore(state => state.setAlertsPrefs)
 
-  const selectedDevice = findSelectedDevice(selectedDeviceKey, detail.controllers, detail.cameras)
-  const isSheetOpen = isHouseSheetOpen || selectedDevice !== null
+  const isSheetOpen = isHouseSheetOpen
 
   // ‹ về màn đã mở lối tắt (Trang chủ, cảnh báo…); mở từ danh sách nhà thì về danh sách nhà của farm
   const returnBack = useReturnBack()
@@ -165,12 +143,6 @@ export function HouseExpertView() {
   ).length
   // Số trên chip tab thứ hai: mọi việc chờ chuyên gia ở nhà này (cùng số với thẻ nhà)
   const houseTaskCount = pendingWork.summarize({ farmId: detail.house?.farm_id ?? null, houseId }).total
-  // Từ nút ⋮ của khối Cài đặt zone: mở đúng mục, đúng tầng đang xem; edit = mở sẵn chế độ sửa
-  const openSettingsSection = (section: SettingsSectionKind, isEditing: boolean) =>
-    router.push({
-      pathname: '/(tabs)/farms/[houseId]/settings',
-      params: { houseId, section, zoneId: detail.zone?._id, edit: isEditing ? '1' : undefined },
-    })
 
   const renderSensors = () => {
     if (detail.isSensorsLoading || detail.isZonesLoading) {
@@ -277,12 +249,6 @@ export function HouseExpertView() {
         zoneAlerts={detail.zoneAlerts}
         onSelectRelay={() => undefined}
       />
-      <DeviceSection
-        controllers={detail.controllers}
-        cameras={detail.cameras}
-        onSelect={selected => setSelectedDeviceKey({ kind: selected.kind, id: selected.device._id })}
-      />
-      {detail.zone && <ZoneSettingsSection zone={detail.zone} house={house} onOpenSettings={openSettingsSection} />}
     </>
   )
 
@@ -318,8 +284,8 @@ export function HouseExpertView() {
           />
         }
         right={
+          // Không có chuông ở màn nhà, như màn nhà của chủ trại (user, 05/12/2026): việc và cảnh báo của nhà xem ở các tab bên dưới
           <View style={styles.headerActions}>
-            <BellButton />
             <IconButton icon={ChartLineIcon} label={t('Phân tích nhà yến này')} onPress={() => openAnalytics()} />
             <IconButton icon={GearSixIcon} label={t('Cài đặt nhà')} onPress={openSettings} badgeCount={settingsPendingCount} />
           </View>
@@ -355,7 +321,6 @@ export function HouseExpertView() {
         onSelect={handleSelectHouse}
         onClose={() => setHouseSheetOpen(false)}
       />
-      <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>
   )
