@@ -24,7 +24,7 @@ import { LogoutButton } from '@/components/auth/LogoutButton'
 import { HomeSection } from '@/components/home/HomeSection'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { LanguageFlag } from '@/components/profile/LanguageFlag'
-import { ProfileAvatar } from '@/components/profile/ProfileAvatar'
+import { UserAvatar } from '@/components/common/UserAvatar'
 import { ProfileBasicContent } from '@/components/profile/ProfileBasicContent'
 import { PushDeviceRow } from '@/components/profile/PushDeviceRow'
 import { ProfileRow } from '@/components/profile/ProfileRow'
@@ -184,7 +184,7 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
       >
         {/* Hồ sơ: ảnh, tên, vai trò — Report 3 không có yêu cầu sửa hồ sơ nên chỉ đọc */}
         <View style={styles.identity}>
-          <ProfileAvatar fullName={user?.full_name} avatarUrl={user?.avatar_url} />
+          <UserAvatar size="large" />
           <Text variant="heading" weight="semiBold" center>
             {user?.full_name || '_'}
           </Text>

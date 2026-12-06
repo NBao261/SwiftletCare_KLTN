@@ -87,6 +87,10 @@ export const Colors = {
     headerGlowClear: "#C3FD4700",     // Lime mờ 0% — cuối dải loang
     headerSwirl: "#0B0B0C17",         // Ink mờ 9% — vệt cong tối
     headerHighlight: "#FFFFFF66",     // Trắng mờ 40% — vệt cong sáng
+    // Avatar chữ cái đầu ở Trang chủ và trang Tài khoản: nền Ink loang sáng ở góc trên trái, bóng Ink cho nổi (thêm theo yêu cầu 2026-12-06)
+    avatarHighlight: "#FFFFFF4D",     // Trắng mờ 30% — góc trên trái của dải loang trên nền Ink
+    avatarHighlightClear: "#FFFFFF00",// Trắng mờ 0% — cuối dải loang, phần còn lại là Ink
+    avatarShadow: "#0B0B0C",          // Ink — màu bóng đổ dưới avatar
     backgroundClear: "#F3F3EE00",     // Paper mờ 0% — mép dưới hoà vào nền màn
   },
   // Các mã màu thuần túy (Raw Hex) để lập trình viên sử dụng bất kỳ đâu
