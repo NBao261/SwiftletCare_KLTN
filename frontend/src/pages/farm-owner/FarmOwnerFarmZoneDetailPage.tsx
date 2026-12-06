@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { PlusIcon, SlidersHorizontalIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button, EmptyState } from '@/components/ui'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
+import RelayLogTab from '@/components/features/farm-owner/farms/RelayLogTab'
+import StatusTabs from '@/components/common/StatusTabs'
+import { relayLogDict } from '@/constants/relayLog.i18n'
 import ThresholdMetricCard from '@/components/features/farm-owner/farms/ThresholdMetricCard'
 import DeviceListTable from '@/components/features/farm-owner/farms/DeviceListTable'
 import DeviceDetailDrawer from '@/components/features/farm-owner/farms/DeviceDetailDrawer'
@@ -40,6 +43,11 @@ export default function FarmOwnerFarmZoneDetailPage() {
   const navigate = useNavigate()
   const location = useLocation()
   const { t, ago } = useTranslation(farmDict)
+  const { t: tRelay } = useTranslation(relayLogDict)
+  // Tab chọn bằng ?tab=relay-log để thông báo, hàng đợi mở thẳng được
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab: 'overview' | 'relay-log' = searchParams.get('tab') === 'relay-log' ? 'relay-log' : 'overview'
+  const selectTab = (tab: 'overview' | 'relay-log') => setSearchParams(tab === 'overview' ? {} : { tab }, { replace: true })
   useScrollToTop(zoneId)
   const { structure, isLoading, isError, canViewHarvest, refetch } = useFarmStructure()
   const node = zoneId ? structure.zoneById.get(zoneId) : undefined
@@ -163,32 +171,43 @@ export default function FarmOwnerFarmZoneDetailPage() {
         }
       />
 
-      <FarmFrame title={t('zone.metricsTitle')} help={t('zone.metricsDesc')}>
-        {live.isError && !live.hasEverReceived ? (
-          <EmptyState title={t('zone.noData')} description={t('zone.noDataDesc')} />
-        ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
-            {ZONE_METRICS.map(metric => <ThresholdMetricCard key={metric.key} {...metricProps(metric)} />)}
-          </div>
-        )}
-      </FarmFrame>
+      <StatusTabs
+        ariaLabel={tRelay('tab.label')}
+        value={activeTab}
+        onChange={selectTab}
+        tabs={[{ id: 'overview', label: tRelay('tab.overview') }, { id: 'relay-log', label: tRelay('tab.relayLog') }]}
+      />
 
-      {/* tham số phát hiện chuyên gia đặt cho Zone, chủ nhà yến chỉ xem */}
-      <DetectionTuningCard tuning={zone.detection_tuning} />
+      {activeTab === 'relay-log' && <RelayLogTab zoneId={zone._id} />}
 
-      <FarmFrame
-        title={t('zone.devicesTitle', { n: node.devices.length })}
-        help={t('zone.devicesDesc')}
-        action={canSetUpDevice && farmId && houseId && zoneId && (
-          // Mở thiết lập với vị trí của Zone này đã chọn sẵn
-          <Button size="sm" onClick={() => navigate(DEVICE_SETUP_PATH, { state: { location: { farmId, houseId, zoneId }, returnTo: location.pathname } satisfies DeviceSetupState })}>
-            <PlusIcon size={14} weight="bold" />
-            {t('zone.setupDevice')}
-          </Button>
-        )}
-      >
-        <DeviceListTable devices={node.devices} onSelect={setSelected} onRemove={canRemove ? setRemoving : undefined} />
-      </FarmFrame>
+      {activeTab === 'overview' && (<>
+        <FarmFrame title={t('zone.metricsTitle')} help={t('zone.metricsDesc')}>
+          {live.isError && !live.hasEverReceived ? (
+            <EmptyState title={t('zone.noData')} description={t('zone.noDataDesc')} />
+          ) : (
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              {ZONE_METRICS.map(metric => <ThresholdMetricCard key={metric.key} {...metricProps(metric)} />)}
+            </div>
+          )}
+        </FarmFrame>
+
+        {/* tham số phát hiện chuyên gia đặt cho Zone, chủ nhà yến chỉ xem */}
+        <DetectionTuningCard tuning={zone.detection_tuning} />
+
+        <FarmFrame
+          title={t('zone.devicesTitle', { n: node.devices.length })}
+          help={t('zone.devicesDesc')}
+          action={canSetUpDevice && farmId && houseId && zoneId && (
+            // Mở thiết lập với vị trí của Zone này đã chọn sẵn
+            <Button size="sm" onClick={() => navigate(DEVICE_SETUP_PATH, { state: { location: { farmId, houseId, zoneId }, returnTo: location.pathname } satisfies DeviceSetupState })}>
+              <PlusIcon size={14} weight="bold" />
+              {t('zone.setupDevice')}
+            </Button>
+          )}
+        >
+          <DeviceListTable devices={node.devices} onSelect={setSelected} onRemove={canRemove ? setRemoving : undefined} />
+        </FarmFrame>
+      </>)}
 
       <DeviceDetailDrawer device={selected} zoneNode={{ ...node, metrics, breaches }} onClose={() => setSelected(null)} />
       {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}

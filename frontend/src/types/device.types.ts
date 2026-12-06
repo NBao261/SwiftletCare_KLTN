@@ -13,6 +13,9 @@ export interface OtaProgress { stage: OtaStage; percent?: number; at: string }
 export interface RelayStates { misting: boolean; speaker: boolean; ventilation: boolean }
 export type RelayName = keyof RelayStates
 
+// Nguyên nhân một lần đổi relay trong nhật ký (GET /analytics/relay-log)
+export type RelayChangeCause = 'AUTO' | 'MANUAL' | 'OVERRIDE_END' | 'SAFE_STATE' | 'MISTING_LATCH'
+
 // % công suất 0-100 do bộ mờ trên ESP32 tính; chỉ có qua socket
 export interface ControlOutput { misting: number; ventilation: number }
 
