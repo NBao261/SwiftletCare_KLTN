@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, FieldError, Input } from '@/components/ui';
 import { formatDateTime } from '@/lib/i18n';
+import { alertBreach } from '@/lib/helpers';
 import { t, translated } from '@/i18n';
 import { PARAMETER_LABELS } from '@/constants/parameterLabels';
 import { parameterKeysOf, parameterLimitOf, type ProposalGroup } from '@/constants/tuningLimits';
@@ -16,6 +17,7 @@ import {
 } from '@/components/features/domain-expert/reviews/ParameterReviewCard';
 import ProposalRejectModal from '@/components/features/domain-expert/reviews/ProposalRejectModal';
 import type { FalseAlertEvidence, ParameterReview, ParameterReviewSource } from '@/types/expert/reviews.types';
+import type { Alert } from '@/types';
 
 interface ParameterProposalCardProps {
   review: ParameterReview;
@@ -57,6 +59,9 @@ function numericValues(values: Record<string, unknown>): Record<string, number> 
 
 // Số đo lúc cảnh báo: chỉ các khoá đã có nhãn
 function readingText(reading: FalseAlertEvidence['reading']): string {
+  // Cảnh báo vượt ngưỡng: backend gửi details { metric, observed, threshold }
+  const breach = alertBreach({ details: reading ?? undefined, metadata: undefined } as Pick<Alert, 'details' | 'metadata'>);
+  if (breach) return t('Đo được {{value}} {{unit}}, ngưỡng {{limit}} {{unit}}', { value: breach.value, limit: breach.limit, unit: breach.unit });
   return Object.entries(reading ?? {})
     .filter(([key, value]) => PARAMETER_LABELS[key] && typeof value === 'number')
     .map(([key, value]) => `${PARAMETER_LABELS[key]}: ${String(value)}`)
@@ -87,7 +92,7 @@ export default function ParameterProposalCard({
     const initial = review.new_values?.[key] ?? review.old_values?.[key];
     return [key, initial === undefined || initial === null ? '' : String(initial)];
   })));
-  const [showReject, setShowReject] = useState(false);
+  const [isRejectOpen, setIsRejectOpen] = useState(false);
 
   const errors = useMemo(() => proposalValueErrors(values, group, current), [values, group, current]);
   // Chỉ gửi các khoá khác giá trị hiện tại
@@ -103,12 +108,9 @@ export default function ParameterProposalCard({
   const { data: workOrder } = useWorkOrder(review.work_order_id ?? null);
   const measuredValue = workOrder?.false_alert?.measured_value;
   const evidence = review.evidence ?? [];
-  const authorName = typeof review.changed_by === 'object' && review.changed_by?.full_name
-    ? review.changed_by.full_name
-    : t('Hệ thống');
-  const deciderName = typeof review.reviewed_by === 'object' && review.reviewed_by?.full_name
-    ? review.reviewed_by.full_name
-    : t('Người quyết định');
+  // Danh sách chỉ trả mã người (không populate): chỉ hiện tên khi có, nguồn đã nói ai gửi
+  const authorName = typeof review.changed_by === 'object' && review.changed_by?.full_name ? review.changed_by.full_name : null;
+  const deciderName = typeof review.reviewed_by === 'object' && review.reviewed_by?.full_name ? review.reviewed_by.full_name : null;
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-warmGray/15 bg-white p-4">
@@ -117,7 +119,7 @@ export default function ParameterProposalCard({
           <h4 className="text-sm font-semibold text-charcoal">{GROUP_TITLE[group] ?? t('Đề xuất sửa tham số')}</h4>
           <p className="mt-0.5 text-small text-warmGray">
             <span className="font-semibold text-charcoal">{reviewPlace(review, places)}</span>
-            {review.source && <> · {SOURCE_LABEL[review.source]}</>} · {authorName} · {formatDateTime(review.created_at)}
+            {review.source && <> · {SOURCE_LABEL[review.source]}</>}{authorName && <> · {authorName}</>} · {formatDateTime(review.created_at)}
           </p>
         </div>
         <Badge tone={status.tone}>{t(status.label)}</Badge>
@@ -189,13 +191,13 @@ export default function ParameterProposalCard({
 
       {review.status === 'REJECTED' && review.note && (
         <p className="rounded-xl bg-alertRed/10 px-3 py-2 text-small text-alertRed">
-          <span className="font-semibold">{t('Lý do bác ({{name}}):', { name: deciderName })}</span> {review.note}
+          <span className="font-semibold">{deciderName ? t('Lý do bác ({{name}}):', { name: deciderName }) : t('Lý do bác:')}</span> {review.note}
         </p>
       )}
 
       {isPending && canDecide && (
         <div className="flex items-center justify-end gap-2">
-          <Button type="button" variant="secondary" size="sm" onClick={() => setShowReject(true)} disabled={isProcessing}>
+          <Button type="button" variant="secondary" size="sm" onClick={() => setIsRejectOpen(true)} disabled={isProcessing}>
             {t('Bác đề xuất')}
           </Button>
           <Button type="button" size="sm" loading={isProcessing} disabled={!canApply} onClick={() => void onApply(review._id, changed)}>
@@ -205,11 +207,11 @@ export default function ParameterProposalCard({
       )}
 
       <ProposalRejectModal
-        isOpen={showReject}
+        isOpen={isRejectOpen}
         title={t('Bác đề xuất sửa tham số')}
-        onClose={() => setShowReject(false)}
+        onClose={() => setIsRejectOpen(false)}
         onConfirm={async note => {
-          if (await onReject(review._id, note)) setShowReject(false);
+          if (await onReject(review._id, note)) setIsRejectOpen(false);
         }}
         isSubmitting={isProcessing}
       />

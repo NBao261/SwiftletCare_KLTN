@@ -16,8 +16,7 @@ export type WorkOrderOrigin = 'ALERT' | 'OUTAGE' | 'EXPERT' | 'ONSITE_CHECK' | '
 // nguyên nhân thợ tìm thấy tại chỗ
 export type SiteCause = 'WATER' | 'NOZZLE' | 'PUMP' | 'FAN' | 'DOOR' | 'SENSOR' | 'SPEAKER' | 'OTHER';
 
-// Kết quả khi đóng: sửa chữa (REPAIRED, SELF_RECOVERED) hoặc phòng ngừa đã duyệt (DONE: một lần ghi bảo trì)
-// FALSE_ALERT: duyệt kết cục báo động giả
+// Kết quả khi đóng: sửa chữa (REPAIRED, SELF_RECOVERED, FALSE_ALERT) hoặc phòng ngừa đã duyệt (DONE: một lần ghi bảo trì)
 export type WorkOrderResult = 'REPAIRED' | 'SELF_RECOVERED' | 'DONE' | 'FALSE_ALERT';
 
 // kết quả 1 mục checklist; null = chưa làm
