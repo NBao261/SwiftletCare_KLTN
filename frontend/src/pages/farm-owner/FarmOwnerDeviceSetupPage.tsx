@@ -37,9 +37,11 @@ export default function FarmOwnerDeviceSetupPage() {
   const [returnTo, setReturnTo] = useState(preset?.returnTo)
   // Thiết bị của chính người này đã đăng ký mà chưa xong (tải lại trang, hay rời đi giữa chừng): hỏi nối lại hay làm mới, không tự nối
   const [unfinished, setUnfinished] = useState(() => loadSetupProgress(userId))
-  const leaveLabel = returnTo ? 'Quay lại Zone' : 'Về danh sách thiết bị'
+  // Mở từ phiếu lắp đặt thì quay về Phiếu công việc, từ trang Zone thì về Zone
+  const returnName = returnTo?.startsWith('/work-orders') ? 'Phiếu công việc' : 'Zone'
+  const leaveLabel = returnTo ? `Quay lại ${returnName}` : 'Về danh sách thiết bị'
   // Nút quay lại ở đầu trang ở mọi bước; đang thiết lập dở thì tiến trình vẫn giữ để nối lại lần sau
-  usePageBack(returnTo ?? DEVICE_LIST_PATH, returnTo ? 'Zone' : 'Thiết bị')
+  usePageBack(returnTo ?? DEVICE_LIST_PATH, returnTo ? returnName : 'Thiết bị')
 
   const patch = (partial: Partial<OnboardingState>) =>
     setData(prev => ({ ...prev, ...partial }))

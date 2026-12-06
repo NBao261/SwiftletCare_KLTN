@@ -247,7 +247,7 @@ export default function WorkOrderDetailDrawer({
             {/* checklist của phiếu phòng ngừa và lắp đặt: kết quả, ghi chú, ảnh từng mục */}
             {hasChecklist(workOrder) && (workOrder.checklist ?? []).length > 0 && (
               <section className="flex flex-col gap-3">
-                <p className="text-sm font-semibold text-charcoal">{t('detail.checklist')}</p>
+                <p className="text-sm font-semibold text-charcoal">{t(workOrder.kind === 'INSTALLATION' ? 'detail.checklistInstallation' : 'detail.checklist')}</p>
                 <ol className="flex flex-col gap-2">
                   {(workOrder.checklist ?? []).map((entry, index) => (
                     <li key={`${index}-${entry.item}`} className="flex flex-col gap-1 rounded-xl border border-warmGray/30 p-3">
@@ -261,7 +261,7 @@ export default function WorkOrderDetailDrawer({
                       </div>
                       {entry.note && <p className="whitespace-pre-line break-words text-xs text-graphite">{entry.note}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warmGray">
-                        {entry.at && <span>{dateTime(entry.at)} · {entry.by ? personNames.get(entry.by) ?? NO_VALUE : NO_VALUE}</span>}
+                        {entry.at && <span>{dateTime(entry.at)} · {entry.by_name ?? (entry.by && personNames.get(entry.by)) ?? NO_VALUE}</span>}
                         {entry.photo_url && (
                           <a href={entry.photo_url} target="_blank" rel="noreferrer" className="font-semibold text-charcoal underline">
                             {t('detail.checklistPhoto')}
@@ -300,10 +300,15 @@ export default function WorkOrderDetailDrawer({
                 </dl>
               ) : workOrder.done_at || workOrder.result ? (
                 <div className="flex flex-col gap-3 rounded-xl border border-warmGray/30 p-3">
-                  <dl className="grid grid-cols-2 gap-3">
-                    <Field label={t('detail.cause')}>{workOrder.cause ? t(`cause.${workOrder.cause}`) : NO_VALUE}</Field>
-                    <Field label={t('detail.result')}>{workOrder.result ? t(workOrder.kind === 'INSTALLATION' ? 'result.installed' : `result.${workOrder.result}`) : NO_VALUE}</Field>
-                  </dl>
+                  {/* Lắp đặt không có nguyên nhân hỏng; kết quả chỉ có khi đã duyệt */}
+                  {workOrder.kind === 'INSTALLATION' ? workOrder.result && (
+                    <dl><Field label={t('detail.result')}>{t('result.installed')}</Field></dl>
+                  ) : (
+                    <dl className="grid grid-cols-2 gap-3">
+                      <Field label={t('detail.cause')}>{workOrder.cause ? t(`cause.${workOrder.cause}`) : NO_VALUE}</Field>
+                      <Field label={t('detail.result')}>{workOrder.result ? t(`result.${workOrder.result}`) : NO_VALUE}</Field>
+                    </dl>
+                  )}
                   {workOrder.work_note && (
                     <dl><Field label={t('detail.workNote')}><span className="whitespace-pre-line font-normal">{workOrder.work_note}</span></Field></dl>
                   )}
@@ -337,7 +342,7 @@ export default function WorkOrderDetailDrawer({
                     <li key={`${entry.at}-${entry.to}`} className="flex flex-col gap-0.5 text-sm">
                       <span className="font-semibold text-charcoal">{isReassign ? t('action.reassign') : t(`status.${entry.to}`)}</span>
                       <span className="text-xs text-warmGray">
-                        {dateTime(entry.at)} · {entry.by ? personNames.get(entry.by) ?? NO_VALUE : t('detail.system')}
+                        {dateTime(entry.at)} · {entry.by ? entry.by_name ?? personNames.get(entry.by) ?? NO_VALUE : t('detail.system')}
                       </span>
                       {note && <span className="text-xs text-graphite">{t('detail.historyNote', { note })}</span>}
                     </li>

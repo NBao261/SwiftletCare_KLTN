@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { ArrowRightIcon } from '@phosphor-icons/react';
 import { Badge, Button, type BadgeTone } from '@/components/ui';
-import { formatDateTime, formatStandardDate } from '@/lib/i18n';
+import { formatDateTime, formatExactNumber, formatStandardDate } from '@/lib/i18n';
+import { useLanguageStore } from '@/stores/languageStore';
 import { switchingPredictions, type SwitchingMetric } from '@/lib/switchingPrediction';
 import { useAllZones } from '@/hooks/shared/useFarms';
 import ProposalRejectModal from './ProposalRejectModal';
@@ -44,6 +45,9 @@ const SWITCHING_LABELS: Record<SwitchingMetric, string> = translated({
   shortCycles: 'Chu kỳ ngắn',
 });
 
+// Số theo ngôn ngữ đang chọn: "74,3" ở tiếng Việt, "74.3" ở tiếng Anh
+const num = (value: number, digits = 2): string => formatExactNumber(value, useLanguageStore.getState().lang, digits);
+
 // Định dạng giá trị hệ số mờ hiển thị
 export function formatFuzzyProposalValue(keyOrValue: unknown, optionalValue?: unknown): string {
   let key: string | undefined;
@@ -59,11 +63,11 @@ export function formatFuzzyProposalValue(keyOrValue: unknown, optionalValue?: un
   if (value === undefined || value === null) return '—';
   if (typeof value === 'boolean') return value ? t('Bật') : t('Tắt');
   if (typeof value === 'number' && key) {
-    if (key.includes('humidity') || key.includes('level')) return `${value}%`;
-    if (key.includes('temp')) return `${value}°C`;
-    if (key.includes('sec') || key.includes('window')) return `${value}s`;
+    if (key.includes('humidity') || key.includes('level')) return `${num(value)} %`;
+    if (key.includes('temp')) return `${num(value)} °C`;
+    if (key.includes('sec') || key.includes('window')) return `${num(value)} s`;
   }
-  return String(value);
+  return typeof value === 'number' ? num(value) : String(value);
 }
 
 // Thẻ đề xuất hệ số mờ của Farm Owner: tên và trạng thái, Zone · người gửi · giờ, từng hệ số hiện tại → đề xuất, dự báo tác động
@@ -98,10 +102,11 @@ export default function CoefficientProposalCard({
   // Dự báo tác động: mỗi chỉ số một đoạn "tên now% → mới%", ghép thành một dòng
   const predicted = proposal.predicted;
   const predictedParts: string[] = [];
-  if (predicted?.inRangeSuggested !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${predicted.inRangeNow ?? '—'}% → ${predicted.inRangeSuggested}%`);
-  if (predicted?.mistingSuggested !== undefined) predictedParts.push(`${t('Tần suất phun sương')} ${predicted.mistingNow ?? '—'}% → ${predicted.mistingSuggested}%`);
-  if (predicted?.in_range_pct !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${predicted.in_range_pct}%`);
-  for (const row of switchingPredictions(predicted)) predictedParts.push(`${SWITCHING_LABELS[row.metric]} ${row.now} → ${row.suggested}`);
+  const pct = (value: number | undefined | null): string => (typeof value === 'number' ? `${num(value, 1)} %` : '—');
+  if (predicted?.inRangeSuggested !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${pct(predicted.inRangeNow)} → ${pct(predicted.inRangeSuggested)}`);
+  if (predicted?.mistingSuggested !== undefined) predictedParts.push(`${t('Tần suất phun sương')} ${pct(predicted.mistingNow)} → ${pct(predicted.mistingSuggested)}`);
+  if (predicted?.in_range_pct !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${pct(predicted.in_range_pct)}`);
+  for (const row of switchingPredictions(predicted)) predictedParts.push(`${SWITCHING_LABELS[row.metric]} ${num(row.now, 0)} → ${num(row.suggested, 0)}`);
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-warmGray/15 bg-white p-4">
