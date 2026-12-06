@@ -2,11 +2,13 @@ import { Alert, OPEN_ALERT_STATUSES } from '@/models/alert.model'
 import { SensorNode } from '@/models/device.model'
 import { RelayEvent, type RelayEventCause, type RelayEventRelay } from '@/models/relayEvent.model'
 import { RelayOverrideLog } from '@/models/relayOverrideLog.model'
+import { DEVICE_CONFIRM_GRACE_MS } from '@/services/relayOverrideLog.service'
 import { User } from '@/models/user.model'
 import { RELAY_SERVICE_LIMITS } from '@/services/relayUsage.service'
 import { BadRequestError } from '@/utils/appError.util'
 import { assertZoneAccess } from '@/utils/farmAccess.util'
 import { paginate } from '@/utils/helpers.util'
+import { parsePeriodParam } from '@/utils/period.util'
 import type { CurrentUser } from '@/types'
 import { Telemetry } from '@/models/telemetry.model'
 import { WeatherCompensation } from '@/models/weatherCompensation.model'
@@ -29,7 +31,7 @@ export interface RelayChange {
   relay: RelayEventRelay
   state: boolean
   mode: 'AUTO' | 'MANUAL'
-  // relay vừa rời chế độ tay ở tin này
+  // relay vừa rời chế độ tay ở tin này, do thiết bị tự hết hạn (backend trả về tự động thì DB đã là AUTO trước tin này)
   leftManual: boolean
 }
 
@@ -44,21 +46,28 @@ function safeState(sample: Sample | null, at: Date): boolean {
 export async function logRelayChanges(node: { _id: unknown; zone_id: unknown }, changes: RelayChange[], at = new Date()): Promise<void> {
   if (changes.length === 0) return
   try {
-    const [sample, overrides, latch, compensation] = await Promise.all([
+    const autoRelays = changes.filter(c => c.mode === 'AUTO' && !c.leftManual).map(c => c.relay)
+    const [sample, overrides, latch, compensation, justEnded] = await Promise.all([
       Telemetry.findOne({ node_id: node._id }).sort({ timestamp: -1 })
         .select('timestamp temperature humidity misting_pct ventilation_pct stale_fields').lean<Sample>(),
       changes.some(c => c.mode === 'MANUAL')
         ? RelayOverrideLog.find({ node_id: node._id, ended_at: null }).select('relay').lean() : [],
       changes.some(c => c.relay === 'misting' && !c.state)
         ? Alert.exists({ node_id: node._id, type: 'MISTING_INEFFECTIVE', status: { $in: OPEN_ALERT_STATUSES } }) : null,
-      compensationInForce(node.zone_id, at),
+      changes.some(c => c.relay === 'misting') ? compensationInForce(node.zone_id, at) : 0,
+      // Người dùng trả về tự động hoặc job hết hạn đã đóng log và đặt AUTO trước khi thiết bị báo lại trong hạn xác nhận
+      autoRelays.length > 0
+        ? RelayOverrideLog.find({ node_id: node._id, relay: { $in: autoRelays }, ended_at: { $gte: new Date(at.getTime() - DEVICE_CONFIRM_GRACE_MS) } })
+          .select('relay').lean()
+        : [],
     ])
     const overrideOf = new Map(overrides.map(o => [o.relay, o._id]))
+    const endedNow = new Set(justEnded.map(o => o.relay))
     const rows = changes.map(change => {
       const climate = change.relay !== 'speaker'
       let cause: RelayEventCause = 'AUTO'
       if (change.mode === 'MANUAL') cause = 'MANUAL'
-      else if (change.leftManual) cause = 'OVERRIDE_END'
+      else if (change.leftManual || endedNow.has(change.relay)) cause = 'OVERRIDE_END'
       else if (climate && safeState(sample, at)) cause = 'SAFE_STATE'
       else if (change.relay === 'misting' && !change.state && latch) cause = 'MISTING_LATCH'
       const demand = change.relay === 'misting' ? sample?.misting_pct : change.relay === 'ventilation' ? sample?.ventilation_pct : undefined
@@ -102,8 +111,8 @@ export interface RelayLogQuery {
 }
 
 function rangeOf(query: { from?: string; to?: string }): { from: Date; to: Date } {
-  const to = query.to ? new Date(query.to) : new Date()
-  const from = query.from ? new Date(query.from) : new Date(to.getTime() - DEFAULT_RANGE_MS)
+  const to = parsePeriodParam(query.to) ?? new Date()
+  const from = parsePeriodParam(query.from) ?? new Date(to.getTime() - DEFAULT_RANGE_MS)
   if (from >= to) throw BadRequestError('from phải trước to')
   if (to.getTime() - from.getTime() > MAX_RANGE_MS) throw BadRequestError('Mỗi lần xem tối đa 7 ngày')
   return { from, to }

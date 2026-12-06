@@ -1274,10 +1274,9 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
   syncOverrideSummary(node)
   await node.save()
   await Promise.all(leftManual.map(name => closeOverrideLogFromDevice(node._id, name)))
-  await logRelayChanges(node, changes.map(name => ({
-    relay: name, state: states[name], mode: reported[name], leftManual: leftManual.includes(name),
-  })))
 
+  // Màn Zone nhận trạng thái trước, nhật ký ghi sau với giờ nhận tin
+  const receivedAt = new Date()
   const zoneId = String(node.zone_id)
   for (const relayName of RELAY_NAMES) {
     emitRelayUpdate(zoneId, {
@@ -1288,6 +1287,9 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
       overrideExpiry: node.relays[relayName].override_expiry?.toISOString(),
     })
   }
+  await logRelayChanges(node, changes.map(name => ({
+    relay: name, state: states[name], mode: reported[name], leftManual: leftManual.includes(name),
+  })), receivedAt)
 }
 
 export interface DeviceStatusSummary {
