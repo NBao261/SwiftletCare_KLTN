@@ -49,6 +49,9 @@ router.get('/relay-log',
   query('page').optional().isString().isInt({ min: 1 }), query('limit').optional().isString().isInt({ min: 1 }),
   validate, analyticsController.relayLog)
 router.get('/relay-log/hourly', query('zoneId').isString().isMongoId(), ...isoInstant, validate, analyticsController.relayLogHourly)
+router.get('/switching-review', query('zoneId').isString().isMongoId(),
+  query('date').optional().isString().isISO8601({ strict: true }).matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('date là YYYY-MM-DD'),
+  validate, analyticsController.switchingReview)
 router.get('/correlation',       query('zoneId').isString().isMongoId(), validate, analyticsController.envBirdCorrelation)
 
 export default router

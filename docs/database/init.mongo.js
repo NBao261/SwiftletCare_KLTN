@@ -549,7 +549,14 @@ ensureCollection("coefficientproposals", {
       "bsonType": "objectId"
     },
     "submitted_by": {
-      "bsonType": "objectId"
+      "bsonType": ["objectId", "null"]
+    },
+    "source": {
+      "bsonType": ["string", "null"],
+      "enum": ["OWNER", "SWITCHING_REVIEW", null]
+    },
+    "review_date": {
+      "bsonType": ["string", "null"]
     },
     "suggested_values": {},
     "current_values": {},
@@ -577,7 +584,7 @@ ensureCollection("coefficientproposals", {
       "bsonType": ["date", "null"]
     }
   },
-  "required": ["zone_id", "farm_id", "submitted_by", "suggested_values", "current_values"]
+  "required": ["zone_id", "farm_id", "suggested_values", "current_values"]
 })
 db.getCollection("coefficientproposals").createIndex({"zone_id":1,"status":1})
 db.getCollection("coefficientproposals").createIndex({"zone_id":1}, {"unique":true,"partialFilterExpression":{"status":"PROPOSED"}})
@@ -2011,11 +2018,34 @@ ensureCollection("parameterreviews", {
     "alert_id": {
       "bsonType": ["objectId", "null"]
     },
+    "evidence": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "object",
+        "properties": {
+          "alert_id": {
+            "bsonType": "objectId"
+          },
+          "at": {
+            "bsonType": "date"
+          },
+          "title": {
+            "bsonType": "string"
+          },
+          "false_by": {
+            "bsonType": ["string", "null"],
+            "enum": ["REJECTED", "NOTHING_UNUSUAL", "FALSE_ALERT", null]
+          },
+          "reading": {}
+        },
+        "required": ["alert_id", "at", "title"]
+      }
+    },
     "note": {
       "bsonType": ["string", "null"]
     },
     "changed_by": {
-      "bsonType": "objectId"
+      "bsonType": ["objectId", "null"]
     },
     "reviewed_by": {
       "bsonType": ["objectId", "null"]
@@ -2033,7 +2063,7 @@ ensureCollection("parameterreviews", {
       "bsonType": ["date", "null"]
     }
   },
-  "required": ["target_id", "farm_id", "group", "old_values", "new_values", "changed_by"]
+  "required": ["target_id", "farm_id", "group", "old_values", "new_values"]
 })
 db.getCollection("parameterreviews").createIndex({"zone_id":1,"group":1,"status":1})
 db.getCollection("parameterreviews").createIndex({"target_id":1,"group":1}, {"unique":true,"partialFilterExpression":{"status":"PENDING_REVIEW"}})

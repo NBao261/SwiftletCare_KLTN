@@ -7,6 +7,7 @@ import * as tuningSuggestionService from '@/services/tuningSuggestion.service'
 import { asyncHandler } from '@/utils/asyncHandler.util'
 import { parsePeriodParam } from '@/utils/period.util'
 import * as relayEventService from '@/services/relayEvent.service'
+import * as switchingReviewService from '@/services/switchingReview.service'
 import type { RelayEventCause, RelayEventRelay } from '@/models/relayEvent.model'
 
 export const envSummary = asyncHandler(async (req: Request, res: Response) => {
@@ -116,5 +117,10 @@ export const relayLogHourly = asyncHandler(async (req: Request, res: Response) =
     from:   req.query.from as string | undefined,
     to:     req.query.to as string | undefined,
   })
+  res.json({ success: true, data })
+})
+
+export const switchingReview = asyncHandler(async (req: Request, res: Response) => {
+  const data = await switchingReviewService.getSwitchingReview(req.user, req.query.zoneId as string, req.query.date as string | undefined)
   res.json({ success: true, data })
 })

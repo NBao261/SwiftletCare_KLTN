@@ -6,6 +6,7 @@ import { initSocket }   from './socket'
 import { connectMQTT }  from './mqtt/mqtt.client'
 import { startWeatherCompensationJob } from './jobs/weatherCompensation.job'
 import { startRecommendationEffectJob } from './jobs/recommendationEffect.job'
+import { startSwitchingReviewJob } from './jobs/switchingReview.job'
 import { startDeviceOfflineJob } from './jobs/deviceOffline.job'
 import { startAlertEscalationJob } from './jobs/alertEscalation.job'
 import { startRecoveryCheckJob } from './jobs/recoveryCheck.job'
@@ -38,6 +39,7 @@ async function bootstrap(): Promise<void> {
 
   startWeatherCompensationJob()
   startRecommendationEffectJob()
+  startSwitchingReviewJob()
   startDeviceOfflineJob()
   startAlertEscalationJob()
   startRecoveryCheckJob()

@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
-import { ParameterReview, type IParameterReview, type ParameterGroup, type ParameterReviewSource } from '@/models/parameterReview.model'
+import {
+  ParameterReview, type FalseAlertEvidence, type IParameterReview, type ParameterGroup, type ParameterReviewSource,
+} from '@/models/parameterReview.model'
 import { User } from '@/models/user.model'
 import { createInAppNotification, findFarmExperts, findRecipients } from '@/services/notification.service'
 import { farmHasActiveExpert } from '@/utils/farmAccess.util'
@@ -131,10 +133,13 @@ export interface ParameterProposal {
   source: ParameterReviewSource
   workOrderId?: unknown
   alertId?: unknown
+  evidence?: FalseAlertEvidence[]
+  // Đề xuất của hệ thống: thông báo riêng thay câu về phiếu công việc
+  notice?: { title: string; body: string }
 }
 
 // Không áp gì. Đề xuất mới cùng nguồn thay đề xuất đang chờ của cùng đối tượng, để người quyết định chỉ xét số mới nhất
-export async function proposeParameterChange(input: ParameterProposal, user: CurrentUser): Promise<IParameterReview> {
+export async function proposeParameterChange(input: ParameterProposal, user?: CurrentUser): Promise<IParameterReview> {
   const houseLevel = input.group === 'return_rate_drop'
   const target = houseLevel ? input.house : input.zone
   if (!target) throw new Error(`Nhóm ${input.group} cần Zone`)
@@ -142,8 +147,8 @@ export async function proposeParameterChange(input: ParameterProposal, user: Cur
   const update = {
     $set: {
       kind: 'PROPOSAL', farm_id: input.farm._id, house_id: input.house._id, ...(!houseLevel && { zone_id: input.zone?._id }),
-      old_values: input.current, new_values: input.proposed, changed_by: user._id,
-      work_order_id: input.workOrderId, alert_id: input.alertId,
+      old_values: input.current, new_values: input.proposed, ...(user && { changed_by: user._id }),
+      work_order_id: input.workOrderId, alert_id: input.alertId, ...(input.evidence && { evidence: input.evidence }),
     },
   }
   let review: IParameterReview | null = null
@@ -162,13 +167,15 @@ export async function proposeParameterChange(input: ParameterProposal, user: Cur
       (await farmHasActiveExpert(input.farm))
         ? findFarmExperts(input.farm._id)
         : findRecipients(String(input.farm._id)).then(users => users.map(u => String(u._id))),
-      User.findById(user._id).select('full_name').lean(),
+      user ? User.findById(user._id).select('full_name').lean() : null,
     ])
     const place = houseLevel ? `Nhà "${input.house.name}"` : `Zone "${input.zone?.name}"`
-    await Promise.all(deciders.map(id => createInAppNotification(id, {
-      title: `Cần quyết định: ${author?.full_name ?? user.email} đề xuất sửa ${GROUP_LABEL[input.group]}`,
+    const notice = input.notice ?? {
+      title: `Cần quyết định: ${author?.full_name ?? user?.email ?? ''} đề xuất sửa ${GROUP_LABEL[input.group]}`,
       body: `${place}: phiếu công việc kết luận cảnh báo là báo động giả. Chưa áp dụng gì cho tới khi đề xuất được chấp nhận.`,
-      ref: { kind: 'parameter_review', id: String(review._id) },
+    }
+    await Promise.all(deciders.map(id => createInAppNotification(id, {
+      ...notice, ref: { kind: 'parameter_review', id: String(review._id) },
     })))
   } catch (err) {
     logger.warn('Báo người quyết định về đề xuất tham số thất bại', { err, reviewId: String(review._id) })
