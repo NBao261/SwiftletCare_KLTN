@@ -1,6 +1,6 @@
 import type { Dictionary } from '@/lib/i18n';
 import type {
-  AlertStatus, AlertType, ChecklistResult, DeviceStatus, OnsiteObservation, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
+  AlertStatus, AlertType, ChecklistResult, DeviceStatus, OnsiteObservation, RelayChangeCause, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
   WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
 } from '@/types';
 import type { HarvestCycleStatus } from '@/types/harvest.types';
@@ -189,6 +189,12 @@ export const workOrderResultDict: Dictionary<WorkOrderResult> = {
 export const checklistResultDict: Dictionary<ChecklistResult> = {
   vi: { OK: 'Đạt', DEFECT: 'Hỏng' },
   en: { OK: 'OK', DEFECT: 'Defective' },
+};
+
+// Nguyên nhân một lần đổi relay
+export const relayChangeCauseDict: Dictionary<RelayChangeCause> = {
+  vi: { AUTO: 'Tự động', MANUAL: 'Chỉnh tay', OVERRIDE_END: 'Hết chỉnh tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
+  en: { AUTO: 'Automatic', MANUAL: 'Manual', OVERRIDE_END: 'Manual control ended', SAFE_STATE: 'Safe mode', MISTING_LATCH: 'Misting lock' },
 };
 
 // Trạng thái chu kỳ thu hoạch
