@@ -9217,6 +9217,7 @@ components:
           properties:
             kind: { type: string, enum: [SENSOR, CAMERA] }
             provisioned_device_id: { type: string, nullable: true }
+            device_id: { type: string, nullable: true, description: "Mã trên nhãn của máy được cấp; trống khi chưa cấp" }
             requested_at: { type: string, format: date-time }
             allocated_at: { type: string, format: date-time, nullable: true }
             allocated_by: { type: string, nullable: true }
