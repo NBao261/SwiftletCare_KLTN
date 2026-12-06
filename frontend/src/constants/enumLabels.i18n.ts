@@ -1,7 +1,7 @@
 import type { Dictionary } from '@/lib/i18n';
 import type {
   AlertStatus, AlertType, ChecklistResult, DeviceStatus, OnsiteObservation, RelayChangeCause, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
-  WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
+  VisitOutcome, WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
 } from '@/types';
 import type { HarvestCycleStatus } from '@/types/harvest.types';
 
@@ -78,6 +78,7 @@ export const workOrderStatusDict: Dictionary<WorkOrderStatus> = {
   vi: {
     OPEN: 'Chưa bắt đầu',
     IN_PROGRESS: 'Đang làm',
+    WAITING_PARTS: 'Chờ thiết bị thay',
     VERIFYING: 'Đang kiểm dữ liệu',
     AWAITING_APPROVAL: 'Chờ duyệt',
     CLOSED: 'Đã đóng',
@@ -86,6 +87,7 @@ export const workOrderStatusDict: Dictionary<WorkOrderStatus> = {
   en: {
     OPEN: 'Not started',
     IN_PROGRESS: 'In progress',
+    WAITING_PARTS: 'Waiting for a replacement',
     VERIFYING: 'Verifying data',
     AWAITING_APPROVAL: 'Awaiting approval',
     CLOSED: 'Closed',
@@ -181,8 +183,19 @@ export const onsiteObservationDict: Dictionary<OnsiteObservation> = {
 
 // Kết quả Work Order thợ báo khi xong
 export const workOrderResultDict: Dictionary<WorkOrderResult> = {
-  vi: { REPAIRED: 'Đã sửa', SELF_RECOVERED: 'Tự phục hồi trước khi sửa', DONE: 'Đã bảo trì' },
-  en: { REPAIRED: 'Repaired', SELF_RECOVERED: 'Recovered on its own before the repair', DONE: 'Maintenance done' },
+  vi: { REPAIRED: 'Đã sửa', SELF_RECOVERED: 'Tự phục hồi trước khi sửa', DONE: 'Đã bảo trì', FALSE_ALERT: 'Báo động giả' },
+  en: {
+    REPAIRED: 'Repaired',
+    SELF_RECOVERED: 'Recovered on its own before the repair',
+    DONE: 'Maintenance done',
+    FALSE_ALERT: 'False alarm',
+  },
+};
+
+// Kết cục một lần tới nhà của phiếu sửa chữa
+export const visitOutcomeDict: Dictionary<VisitOutcome> = {
+  vi: { FIXED: 'Đã xử lý xong', FALSE_ALERT: 'Báo động giả', DEVICE_DAMAGED: 'Thiết bị hỏng', NOT_RESOLVED: 'Chưa xử lý được' },
+  en: { FIXED: 'Fixed', FALSE_ALERT: 'False alarm', DEVICE_DAMAGED: 'Device damaged', NOT_RESOLVED: 'Not resolved' },
 };
 
 // Kết quả 1 mục checklist bảo trì, cùng chữ với mobile

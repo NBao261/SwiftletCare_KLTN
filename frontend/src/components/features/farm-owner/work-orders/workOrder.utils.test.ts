@@ -112,4 +112,15 @@ describe('workOrderActions — thao tác theo người xem', () => {
     expect(workOrderActions(repair('OPEN'), 'reader')).toEqual([]);
     expect(workOrderActions(repair('AWAITING_APPROVAL'), 'owner')).toEqual(['approve', 'reopen']);
   });
+
+  it('chờ thiết bị thay: nhận máy chỉ khi Quản trị viên đã cấp mà chưa nhận', () => {
+    const replacement = { kind: 'SENSOR' as const, provisioned_device_id: null, requested_at: '2026-12-06T00:00:00Z', allocated_by: null };
+    const waiting = { ...repair('WAITING_PARTS'), replacement: { ...replacement, allocated_at: null, received_at: null } };
+    const allocated = { ...repair('WAITING_PARTS'), replacement: { ...replacement, allocated_at: '2026-12-06T01:00:00Z', received_at: null } };
+    expect(workOrderActions(waiting, 'technician')).toEqual([]);
+    expect(workOrderActions(allocated, 'technician')).toEqual(['receive']);
+    expect(workOrderActions(waiting, 'owner')).toEqual(['reassign', 'cancel']);
+    expect(workOrderActions(allocated, 'owner')).toEqual(['receive', 'reassign', 'cancel']);
+    expect(workOrderActions(allocated, 'reader')).toEqual([]);
+  });
 });

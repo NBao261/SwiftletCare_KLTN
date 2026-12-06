@@ -1,4 +1,4 @@
-// DomainExpertReviewsPage.tsx: Màn hình thẩm định thay đổi tham số và đề xuất hệ số mờ
+// DomainExpertReviewsPage.tsx: Màn hình thẩm định thay đổi tham số, đề xuất sửa tham số và đề xuất hệ số mờ
 
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -20,10 +20,13 @@ import {
   useCoefficientProposals,
   useApproveCoefficientProposal,
   useRejectCoefficientProposal,
+  useApplyProposal,
+  useRejectReviewProposal,
 } from '@/hooks/domain-expert/useExpertReviews';
 import ParameterReviewCard, { type ReviewPlaces } from '@/components/features/domain-expert/reviews/ParameterReviewCard';
 import { useAllZones, useHouses } from '@/hooks/shared/useFarms';
 import CoefficientProposalCard from '@/components/features/domain-expert/reviews/CoefficientProposalCard';
+import ParameterProposalCard from '@/components/features/domain-expert/reviews/ParameterProposalCard';
 import type {
   ParameterReviewStatus,
   CoefficientProposalStatus,
@@ -41,16 +44,30 @@ const REVIEW_STATUS_OPTIONS: SelectMenuOption<ParameterReviewStatus | 'ALL'>[] =
   { value: 'ADJUSTED', label: 'Chuyên gia đã chỉnh' },
 ];
 
-const PROPOSAL_STATUS_OPTIONS: SelectMenuOption<CoefficientProposalStatus | 'ALL'>[] = [
+// Một bộ lọc cho cả đề xuất sửa tham số và đề xuất hệ số mờ
+type ProposalFilter = 'PENDING' | 'APPLIED' | 'REJECTED' | 'ALL';
+
+const PROPOSAL_STATUS_OPTIONS: SelectMenuOption<ProposalFilter>[] = [
+  { value: 'PENDING', label: 'Chờ quyết định' },
+  { value: 'APPLIED', label: 'Đã áp dụng' },
+  { value: 'REJECTED', label: 'Đã bác' },
   { value: 'ALL', label: 'Tất cả trạng thái' },
-  { value: 'PROPOSED', label: 'Chờ duyệt' },
-  { value: 'APPROVED', label: 'Đã duyệt và áp dụng' },
-  { value: 'REJECTED', label: 'Đã từ chối' },
-  { value: 'SUPERSEDED', label: 'Đã bị thay thế' },
 ];
 
+const PARAMETER_PROPOSAL_STATUS: Record<Exclude<ProposalFilter, 'ALL'>, ParameterReviewStatus> = {
+  PENDING: 'PROPOSED',
+  APPLIED: 'ACCEPTED',
+  REJECTED: 'REJECTED',
+};
+
+const COEFFICIENT_PROPOSAL_STATUS: Record<Exclude<ProposalFilter, 'ALL'>, CoefficientProposalStatus> = {
+  PENDING: 'PROPOSED',
+  APPLIED: 'APPROVED',
+  REJECTED: 'REJECTED',
+};
+
 export default function DomainExpertReviewsPage() {
-  const { isExpert } = useExpertDecisionRights();
+  const { isExpert, canDecide } = useExpertDecisionRights();
   // Trang ở cấp farm: mục theo nhà, theo camera không có Zone nên không lọc theo Zone đang chọn
   const { selectedFarmId } = useZoneStore();
   const farmId = selectedFarmId || '';
@@ -69,7 +86,7 @@ export default function DomainExpertReviewsPage() {
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<ActiveTab>(searchParams.get('tab') === 'proposals' ? 'proposals' : 'reviews');
   const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>('PENDING_REVIEW');
-  const [proposalStatusFilter, setProposalStatusFilter] = useState<CoefficientProposalStatus | 'ALL'>('PROPOSED');
+  const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>('PENDING');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // 1. Data hooks với usePaginatedListQuery
@@ -80,7 +97,19 @@ export default function DomainExpertReviewsPage() {
     refetch: refetchReviews,
   } = useParameterReviews({
     farmId,
+    kind: 'CHANGE',
     status: reviewStatusFilter === 'ALL' ? undefined : reviewStatusFilter,
+  });
+
+  const {
+    records: parameterProposals,
+    isLoading: isLoadingParameterProposals,
+    isError: isParameterProposalsError,
+    refetch: refetchParameterProposals,
+  } = useParameterReviews({
+    farmId,
+    kind: 'PROPOSAL',
+    status: proposalStatusFilter === 'ALL' ? undefined : PARAMETER_PROPOSAL_STATUS[proposalStatusFilter],
   });
 
   const {
@@ -90,13 +119,19 @@ export default function DomainExpertReviewsPage() {
     refetch: refetchProposals,
   } = useCoefficientProposals({
     farmId,
-    status: proposalStatusFilter === 'ALL' ? undefined : proposalStatusFilter,
+    status: proposalStatusFilter === 'ALL' ? undefined : COEFFICIENT_PROPOSAL_STATUS[proposalStatusFilter],
   });
 
   // Query đếm tổng số pending để hiển thị badge tab
   const { total: pendingReviewsCount = 0 } = useParameterReviews({
     farmId,
+    kind: 'CHANGE',
     status: 'PENDING_REVIEW',
+  });
+  const { total: pendingParameterProposalsCount = 0 } = useParameterReviews({
+    farmId,
+    kind: 'PROPOSAL',
+    status: 'PROPOSED',
   });
   const { total: pendingProposalsCount = 0 } = useCoefficientProposals({
     farmId,
@@ -108,6 +143,8 @@ export default function DomainExpertReviewsPage() {
   const revertMutation = useRevertParameterReview();
   const approveProposalMutation = useApproveCoefficientProposal();
   const rejectProposalMutation = useRejectCoefficientProposal();
+  const applyParameterProposalMutation = useApplyProposal();
+  const rejectParameterProposalMutation = useRejectReviewProposal();
 
   // Handlers for Parameter Reviews
   const handleAcceptReview = async (reviewId: string) => {
@@ -159,6 +196,35 @@ export default function DomainExpertReviewsPage() {
       return true;
     } catch (error: unknown) {
       pushToast(apiErrorMessage(error, 'Không từ chối được đề xuất. Thử lại.'), 'error');
+      return false;
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  // Handlers for parameter proposals
+  const handleApplyParameterProposal = async (reviewId: string, values: Record<string, number>) => {
+    try {
+      setProcessingId(reviewId);
+      await applyParameterProposalMutation.mutateAsync({ reviewId, values });
+      pushToast('Đã áp dụng đề xuất sửa tham số.', 'success');
+      void refetchParameterProposals();
+    } catch (error: unknown) {
+      pushToast(apiErrorMessage(error, 'Không áp dụng được đề xuất. Thử lại.'), 'error');
+    } finally {
+      setProcessingId(null);
+    }
+  };
+
+  const handleRejectParameterProposal = async (reviewId: string, note: string): Promise<boolean> => {
+    try {
+      setProcessingId(reviewId);
+      await rejectParameterProposalMutation.mutateAsync({ reviewId, note });
+      pushToast('Đã bác đề xuất sửa tham số.', 'success');
+      void refetchParameterProposals();
+      return true;
+    } catch (error: unknown) {
+      pushToast(apiErrorMessage(error, 'Không bác được đề xuất. Thử lại.'), 'error');
       return false;
     } finally {
       setProcessingId(null);
@@ -224,22 +290,25 @@ export default function DomainExpertReviewsPage() {
 
   // Render danh sách đề xuất hệ số mờ
   const renderProposalsContent = () => {
-    if (isLoadingProposals) {
+    if (isLoadingProposals || isLoadingParameterProposals) {
       return <LoadingSkeleton count={3} className="h-44 w-full rounded-2xl" />;
     }
 
-    if (isProposalsError) {
+    if (isProposalsError || isParameterProposalsError) {
       return (
         <div className="p-8">
           <EmptyState
             icon={<AlertTriangle className="h-8 w-8 text-alertRed" />}
-            title={t('Không tải được danh sách đề xuất hệ số mờ')}
+            title={t('Không tải được danh sách đề xuất')}
             description={t('Kiểm tra kết nối mạng rồi thử lại.')}
             action={
               <Button
                 variant="secondary"
                 size="sm"
-                onClick={() => void refetchProposals()}
+                onClick={() => {
+                  void refetchProposals();
+                  void refetchParameterProposals();
+                }}
               >
                 {t('Thử lại')}
               </Button>
@@ -249,18 +318,29 @@ export default function DomainExpertReviewsPage() {
       );
     }
 
-    if (proposals.length === 0) {
-      if (proposalStatusFilter === 'PROPOSED') {
-        return <FilteredEmptyState title={t('Không có đề xuất nào chờ duyệt')} description={t('Các đề xuất đã duyệt hoặc đã từ chối vẫn được lưu lại.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
+    if (proposals.length === 0 && parameterProposals.length === 0) {
+      if (proposalStatusFilter === 'PENDING') {
+        return <FilteredEmptyState title={t('Không có đề xuất nào chờ quyết định')} description={t('Các đề xuất đã áp dụng hoặc đã bác vẫn được lưu lại.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
       }
       if (isProposalFiltered) {
         return <FilteredEmptyState title={t('Không có mục nào ở trạng thái này')} description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
       }
-      return <FilteredEmptyState title={t('Chưa có đề xuất hệ số mờ nào')} description={t('Đề xuất hệ số mờ chủ nhà yến gửi sẽ hiện ở đây để chuyên gia duyệt.')} />;
+      return <FilteredEmptyState title={t('Chưa có đề xuất nào')} description={t('Đề xuất sửa tham số từ phiếu công việc và đề xuất hệ số mờ sẽ hiện ở đây.')} />;
     }
 
     return (
       <div className="grid grid-cols-1 gap-4">
+        {parameterProposals.map((review) => (
+          <ParameterProposalCard
+            key={review._id}
+            review={review}
+            places={places}
+            canDecide={canDecide}
+            onApply={handleApplyParameterProposal}
+            onReject={handleRejectParameterProposal}
+            isProcessing={processingId === review._id}
+          />
+        ))}
         {proposals.map((proposal) => (
           <CoefficientProposalCard
             key={proposal._id}
@@ -279,7 +359,7 @@ export default function DomainExpertReviewsPage() {
     <SectionCard
       description={activeTab === 'reviews'
         ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
-        : t('Duyệt hoặc từ chối gợi ý hệ số mờ chủ nhà yến gửi lên.')}
+        : t('Áp dụng hoặc bác đề xuất sửa tham số và gợi ý hệ số mờ.')}
       // Hai tab nằm góc trên phải của khung, ngang dòng mô tả
       action={(
         <StatusTabs
@@ -288,7 +368,7 @@ export default function DomainExpertReviewsPage() {
           onChange={setActiveTab}
           tabs={[
             { id: 'reviews', label: t('Duyệt thay đổi tham số'), badge: pendingReviewsCount },
-            { id: 'proposals', label: t('Đề xuất hệ số mờ'), badge: pendingProposalsCount },
+            { id: 'proposals', label: t('Đề xuất'), badge: pendingProposalsCount + pendingParameterProposalsCount },
           ]}
         />
       )}
@@ -298,7 +378,7 @@ export default function DomainExpertReviewsPage() {
       {activeTab === 'reviews' ? (
         <ChoiceChips value={reviewStatusFilter} options={REVIEW_STATUS_OPTIONS} onChange={setReviewStatusFilter} ariaLabel={t('Lọc theo trạng thái duyệt tham số')} />
       ) : (
-        <ChoiceChips value={proposalStatusFilter} options={PROPOSAL_STATUS_OPTIONS} onChange={setProposalStatusFilter} ariaLabel={t('Lọc theo trạng thái đề xuất hệ số')} />
+        <ChoiceChips value={proposalStatusFilter} options={PROPOSAL_STATUS_OPTIONS} onChange={setProposalStatusFilter} ariaLabel={t('Lọc theo trạng thái đề xuất')} />
       )}
 
       {activeTab === 'reviews' ? renderReviewsContent() : renderProposalsContent()}

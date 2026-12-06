@@ -45,6 +45,9 @@ describe('hàng đợi việc của chuyên gia', () => {
     expect(targetOf('alert_verdict')).toBe('/domain-expert/alert-verdicts?tab=PENDING')
     expect(targetOf('profile_draft')).toBe('/domain-expert/profiles?status=DRAFT')
     expect(targetOf('coefficient_proposal')).toBe('/domain-expert/reviews?tab=proposals')
+    const item = { id: 'r1', house_name: null, at: '', reminded: false }
+    expect(targetOf('parameter_review', { ...item, title: 'Đề xuất sửa ngưỡng' })).toBe('/domain-expert/reviews?tab=proposals')
+    expect(targetOf('parameter_review', { ...item, title: 'Thay đổi ngưỡng' })).toBe('/domain-expert/reviews?tab=reviews')
     expect(targetOf('disagreeing_day')).toBe('/domain-expert/reports?tab=disagreements')
     expect(targetOf('season_conclusion')).toBe('/domain-expert/reports?tab=harvest-cycles')
   })
