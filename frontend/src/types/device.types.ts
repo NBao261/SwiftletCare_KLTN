@@ -170,6 +170,21 @@ export interface ProvisionedDevice {
   chip_mac?: string | null
 }
 
+// Yêu cầu máy thay của phiếu chờ thiết bị (GET /admin/replacement-requests): chỉ nơi và loại máy
+export type ReplacementRequestStatus = 'OPEN' | 'ALLOCATED'
+
+export interface ReplacementRequest {
+  work_order_id: string
+  farm_name: string | null
+  house_name: string | null
+  kind: ProvisionedDeviceKind
+  damaged_device_id: string | null
+  damaged_part: string | null
+  requested_at: string
+  allocated_device_id: string | null
+  allocated_at: string | null
+}
+
 // Mã chỉ trả đúng 1 lần: thêm vào kho trả cả hai, cấp lại mã kích hoạt / mật khẩu broker trả 1 trong 2
 export interface IssuedDeviceSecrets {
   device_id: string; kind: ProvisionedDeviceKind

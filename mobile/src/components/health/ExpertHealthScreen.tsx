@@ -15,7 +15,6 @@ import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useFarms } from '@/hooks/farm/useFarms'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
-import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
@@ -32,17 +31,13 @@ export function ExpertHealthScreen() {
   const params = useLocalSearchParams<{ houseId?: string; tab?: string }>()
   const allHouses = useAllHouses()
   const farmsQuery = useFarms()
-  const pendingDays = usePendingHealthDays()
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
   const { lastHouseId, rememberHouse } = useRememberFarmChoice()
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
-  // Nhà: chọn trên màn → tham số route → nhà chọn lần cuối → nhà đầu tiên còn ngày chờ chấm → nhà đầu tiên
+  // Nhà: chọn trên màn → tham số route → nhà chọn lần cuối → nhà đầu tiên (chuyên gia không chấm ngày nên không có ngày chờ chấm)
   const house =
-    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId ?? lastHouseId)) ??
-    allHouses.houses.find(item => pendingDays.data.some(day => day.house_id === item._id)) ??
-    allHouses.houses[0] ??
-    null
+    allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId ?? lastHouseId)) ?? allHouses.houses[0] ?? null
   const farm = (farmsQuery.data?.data ?? []).find(item => item._id === house?.farm_id) ?? null
   // Bộ chọn nhà theo trang trại đang xem: chỉ các nhà của farm đó, nhà ghim lên đầu
   const farmHouses = useOrderedHouses(house?.farm_id ?? '').houses

@@ -63,7 +63,8 @@ export function sectionTotal(groups: ExpertQueueGroup[], section: QueueSection):
 export function targetOf(kind: ExpertQueueKind, item?: ExpertQueueItem): string {
   switch (kind) {
     case 'alert_verdict': return item ? `/domain-expert/alert-verdicts?tab=PENDING&alertId=${item.id}` : '/domain-expert/alert-verdicts?tab=PENDING'
-    case 'parameter_review': return '/domain-expert/reviews?tab=reviews'
+    // Đề xuất sửa tham số (tiêu đề backend "Đề xuất sửa …") nằm ở tab đề xuất
+    case 'parameter_review': return item?.title.startsWith('Đề xuất sửa') ? '/domain-expert/reviews?tab=proposals' : '/domain-expert/reviews?tab=reviews'
     case 'coefficient_proposal': return '/domain-expert/reviews?tab=proposals'
     case 'disagreeing_day': return '/domain-expert/reports?tab=disagreements'
     case 'report_conclusion': return '/domain-expert/reports?tab=reports'

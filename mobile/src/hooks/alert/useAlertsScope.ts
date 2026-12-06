@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useFarms } from '@/hooks/farm/useFarms'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
+import { usePinnedHouseIds } from '@/hooks/farm/usePinnedHouseIds'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useZonesOfHouses } from '@/hooks/farm/useZonesOfHouses'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
@@ -33,6 +34,7 @@ export function useAlertsScope() {
   const params = useLocalSearchParams<AlertsParams & Record<string, string>>()
   const user = useAuthStore(state => state.user)
   const { userId, prefs } = useFarmPrefs()
+  const pinnedHouseIds = usePinnedHouseIds()
   const setAlertsPrefs = useFarmPrefsStore(state => state.setAlertsPrefs)
   const farmsQuery = useFarms()
   const farms = farmsQuery.data?.data ?? []
@@ -99,13 +101,13 @@ export function useAlertsScope() {
     // Lựa chọn của bộ lọc Zone (tên tầng, hoặc "Nhà › Tầng" khi chưa chọn nhà)
     zoneChoices,
     // Nhà của mọi farm cho bảng chọn dùng chung với Phân tích (FarmHousePickerSheet): farm tạo trước đứng đầu, nhà ghim lên đầu
-    houseChoices: orderHousesByFarm(farms, allHouses.houses, prefs.pinnedHouseIds),
+    houseChoices: orderHousesByFarm(farms, allHouses.houses, pinnedHouseIds),
     zones,
     zoneId,
     severity,
     type,
     verdict,
-    // Tab trạng thái như web, mặc định Đang mở
+    // Tab trạng thái như web, mặc định Chưa xử lý
     statusTab: parseAlertStatusTab(remembered.segment),
     isExpert,
     // Danh sách farm đã tải (mới biết "tất cả" gồm những farm nào); mở bằng ?houseId thì chờ cả danh sách nhà, để lần gọi đầu

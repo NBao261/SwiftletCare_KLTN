@@ -809,6 +809,28 @@ const en: Record<string, string> = {
   'Cập nhật {{time}}': 'Updated {{time}}',
   'Trang trại chưa có toạ độ nên chưa biết trời đang nắng hay mưa.': 'The farm has no coordinates yet, so the weather outside is unknown.',
   'Chưa lấy được thời tiết ngoài trời. Thử lại sau ít phút.': 'Could not get the weather outside. Try again in a few minutes.',
+  // Yêu cầu máy thay của Quản trị viên (W-1)
+  'Nơi': 'Place',
+  'Máy hỏng': 'Damaged device',
+  'Yêu cầu lúc': 'Requested at',
+  'Máy đã cấp': 'Allocated device',
+  'Đổi máy': 'Change device',
+  'Cấp máy': 'Allocate',
+  'Cấp máy thay': 'Allocate a replacement',
+  'Đã cấp máy thay': 'Replacement allocated',
+  'Không cấp được máy này. Chọn máy khác.': 'Could not allocate this device. Choose another one.',
+  'Hỏng: {{part}}': 'Damaged: {{part}}',
+  'Tìm theo mã nhãn': 'Search by label code',
+  'Kho không còn máy cùng loại để cấp': 'No device of this type left in stock',
+  'Máy trong kho': 'Devices in stock',
+  'Đã gỡ về kho': 'Returned to stock',
+  'Phiếu công việc chờ máy thay, yêu cầu cũ nhất trước. Máy đã cấp chờ Kỹ thuật viên nhận bằng mã trên nhãn.': 'Work Orders waiting for a replacement, oldest first. An allocated device waits for the Farm Technician to receive it by its label code.',
+  'Trạng thái yêu cầu máy thay': 'Replacement request status',
+  'Chờ cấp': 'Waiting',
+  'Đã cấp': 'Allocated',
+  'Không tải được yêu cầu máy thay': 'Could not load the replacement requests',
+  'Không có yêu cầu máy thay nào chờ cấp.': 'No replacement requests waiting.',
+  'Chưa có máy nào đã cấp mà chờ nhận.': 'No allocated device is waiting to be received.',
 }
 
 export default en

@@ -3,15 +3,10 @@ import { ScrollView, StyleSheet } from 'react-native'
 import { FilterChip } from '@/components/common/FilterChip'
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { Spacing } from '@/constants/theme'
-import type { House, Zone } from '@/types'
+import type { Zone } from '@/types'
 import { t } from '@/utils/i18n.utils'
 
-type OpenSheet = 'house' | 'zone' | null
-
 interface HouseZoneFilterBarProps {
-  houses: House[]
-  house: House
-  onSelectHouse: (houseId: string) => void
   zones: Zone[]
   // Nhà chưa có khu vực thì null: nút Zone không hiện
   zone: Zone | null
@@ -22,37 +17,24 @@ interface HouseZoneFilterBarProps {
   onSheetVisibleChange?: (isVisible: boolean) => void
 }
 
-// Hàng lọc dưới thanh trên của màn nhà: chọn nhà yến của farm, rồi khu vực của nhà; cảm biến và thiết bị bên dưới theo khu vực đã chọn
-export function HouseZoneFilterBar({
-  houses,
-  house,
-  onSelectHouse,
-  zones,
-  zone,
-  alertZoneIds,
-  onSelectZone,
-  onSheetVisibleChange,
-}: HouseZoneFilterBarProps) {
-  const [openSheet, setOpenSheetState] = useState<OpenSheet>(null)
-  const setOpenSheet = (next: OpenSheet) => {
-    setOpenSheetState(next)
-    onSheetVisibleChange?.(next !== null)
+// Hàng lọc dưới thanh trên của màn nhà: chọn khu vực của nhà (không đổi nhà ở đây — user, 05/12/2026); cảm biến và thiết bị bên dưới
+// theo khu vực đã chọn
+export function HouseZoneFilterBar({ zones, zone, alertZoneIds, onSelectZone, onSheetVisibleChange }: HouseZoneFilterBarProps) {
+  const [isSheetOpen, setSheetOpenState] = useState(false)
+  const setSheetOpen = (isVisible: boolean) => {
+    setSheetOpenState(isVisible)
+    onSheetVisibleChange?.(isVisible)
   }
   const hasZoneAlert = zones.some(item => alertZoneIds.has(item._id))
 
   return (
     <>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-        <FilterChip
-          label={house.name}
-          onPress={() => setOpenSheet('house')}
-          accessibilityLabel={t('{house}, bấm để đổi nhà', { house: house.name })}
-        />
         {zone && (
           <FilterChip
             label={zone.name}
             hasAlert={hasZoneAlert}
-            onPress={() => setOpenSheet('zone')}
+            onPress={() => setSheetOpen(true)}
             accessibilityLabel={[
               t('{zone}, bấm để đổi khu vực', { zone: zone.name }),
               hasZoneAlert ? t('có khu vực đang có cảnh báo') : '',
@@ -64,18 +46,7 @@ export function HouseZoneFilterBar({
       </ScrollView>
 
       <OptionSheet
-        visible={openSheet === 'house'}
-        title={t('Chọn nhà yến')}
-        options={houses.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={house._id}
-        onSelect={houseId => {
-          setOpenSheet(null)
-          onSelectHouse(houseId)
-        }}
-        onClose={() => setOpenSheet(null)}
-      />
-      <OptionSheet
-        visible={openSheet === 'zone'}
+        visible={isSheetOpen}
         title={t('Chọn khu vực')}
         options={zones.map(item => ({
           id: item._id,
@@ -84,10 +55,10 @@ export function HouseZoneFilterBar({
         }))}
         selectedId={zone?._id}
         onSelect={zoneId => {
-          setOpenSheet(null)
+          setSheetOpen(false)
           onSelectZone(zoneId)
         }}
-        onClose={() => setOpenSheet(null)}
+        onClose={() => setSheetOpen(false)}
       />
     </>
   )

@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native'
-import { getSeverityStyle, SEVERITY_DOT_SIZE } from '@/components/alert/SeverityLabel'
+import { getSeverityStyle } from '@/components/alert/SeverityLabel'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
@@ -7,7 +7,10 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
 import { getSeverityLevelLabel, SEVERITY_LEVELS, type SeverityLevel } from '@/utils/severity.utils'
 
-const TILE_HEIGHT = 64
+// Viên gọn một dòng (user, 05/12/2026: ô cao 64 chiếm nhiều chỗ): tên mức, số — không chấm màu (user, 06/12/2026)
+const TILE_HEIGHT = 40
+// Số lớn hơn thế ghi gọn "999+" để viên không phình ra
+const MAX_SHOWN_COUNT = 999
 // Độ mờ của ô không được chọn khi đang lọc một cấp — cùng mức với nút bị khoá (button.tsx)
 const DIMMED_OPACITY = 0.5
 
@@ -19,12 +22,12 @@ interface SeveritySummaryProps {
   isLoading: boolean
 }
 
-// Dải tóm tắt theo 4 cấp như web (Khẩn cấp · Cao · Trung bình · Thấp), cũng là bộ lọc nhanh (đặc tả §2.2): chạm một ô để
+// Dải tóm tắt theo 4 cấp như web (Khẩn cấp · Cao · Trung bình · Thấp), 4 viên gọn một hàng, rộng theo chữ và số rồi chia đều phần còn lại, cũng là bộ lọc nhanh (đặc tả §2.2): chạm một ô để
 // chỉ xem cấp đó, chạm lại để bỏ lọc. Màu mỗi ô là màu badge của cấp, giữ nguyên cả khi số 0; đang lọc một cấp thì các ô
 // khác mờ đi (không viền) để ô đang chọn nổi lên
 export function SeveritySummary({ counts, selected, onToggle, isLoading }: SeveritySummaryProps) {
   const palette = usePalette()
-  if (isLoading) return <Skeleton width="100%" height={TILE_HEIGHT} radius={Radius.md} />
+  if (isLoading) return <Skeleton width="100%" height={TILE_HEIGHT} radius={Radius.full} />
 
   return (
     <View style={styles.row}>
@@ -32,7 +35,8 @@ export function SeveritySummary({ counts, selected, onToggle, isLoading }: Sever
         const style = getSeverityStyle(level, palette)
         const isSelected = selected === level
         const isDimmed = selected !== null && !isSelected
-        const count = counts?.[level] ?? '_'
+        const rawCount = counts?.[level]
+        const count = rawCount === undefined ? '_' : rawCount > MAX_SHOWN_COUNT ? `${MAX_SHOWN_COUNT}+` : rawCount
         const label = getSeverityLevelLabel(level)
         return (
           <Pressable
@@ -43,13 +47,12 @@ export function SeveritySummary({ counts, selected, onToggle, isLoading }: Sever
             accessibilityState={{ selected: isSelected }}
             accessibilityLabel={t('{severity}: {count} cảnh báo', { severity: label, count })}
           >
-            <View style={styles.labelRow}>
-              <View style={[styles.dot, { backgroundColor: style.dot }]} />
-              <Text variant="small" weight="semiBold" color={style.text} numberOfLines={1} style={styles.flex}>
-                {label}
-              </Text>
-            </View>
-            <Text variant="heading" weight="semiBold" color={style.text}>
+            {/* Không tự thu nhỏ chữ: Android bỏ qua cỡ tối thiểu nên "Trung bình" từng teo lại khi số có 3 chữ số (user, 06/12/2026).
+                Viên rộng theo nội dung; máy quá hẹp thì tên cắt "…" chứ chữ giữ nguyên cỡ */}
+            <Text variant="small" weight="semiBold" color={style.text} numberOfLines={1} style={styles.label}>
+              {label}
+            </Text>
+            <Text variant="body" weight="bold" color={style.text}>
               {count}
             </Text>
           </Pressable>
@@ -61,16 +64,19 @@ export function SeveritySummary({ counts, selected, onToggle, isLoading }: Sever
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: Spacing.sm },
+  // Rộng theo tên và số (flexBasis auto), rồi chia đều phần thừa; thiếu chỗ thì co lại
   tile: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: 'auto',
     height: TILE_HEIGHT,
-    borderRadius: Radius.md,
+    borderRadius: Radius.full,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.sm,
-    justifyContent: 'space-between',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
   },
-  labelRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  dot: { width: SEVERITY_DOT_SIZE, height: SEVERITY_DOT_SIZE, borderRadius: Radius.full },
-  flex: { flex: 1 },
+  label: { flexShrink: 1 },
   dimmed: { opacity: DIMMED_OPACITY },
 })

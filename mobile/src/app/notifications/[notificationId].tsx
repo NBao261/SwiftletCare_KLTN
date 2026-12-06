@@ -27,7 +27,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { humanizeChangeText } from '@/utils/account.utils'
 import type { CoefficientProposal, ParameterReview } from '@/types'
 import { formatDateTime } from '@/utils/date.utils'
-import { RETURN_TO_NOTIFICATIONS } from '@/utils/navigation.utils'
+import { buildNotificationReturnTo } from '@/utils/navigation.utils'
 import { getNotificationActionLabel, getNotificationTarget } from '@/utils/notification.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
@@ -132,7 +132,7 @@ export default function NotificationDetailScreen() {
         label={label}
         size="md"
         trailingIcon={ArrowRightIcon}
-        onPress={() => openNotificationTarget(target)}
+        onPress={() => openNotificationTarget(target, buildNotificationReturnTo(notificationId))}
         style={styles.linkButton}
       />
     )
@@ -197,7 +197,7 @@ export default function NotificationDetailScreen() {
         onCloseReview={() => setOpenedReview(null)}
         onCloseProposal={() => setOpenedProposal(null)}
         onDone={toast.show}
-        returnTo={RETURN_TO_NOTIFICATIONS}
+        returnTo={buildNotificationReturnTo(notificationId)}
       />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>

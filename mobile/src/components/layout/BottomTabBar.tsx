@@ -57,12 +57,13 @@ interface BottomTabBarProps extends NavigatorTabBarProps {
   tabs: readonly RoleTab[]
 }
 
-// Màn không hiện thanh tab để nội dung chiếm cả màn — chỉ chi tiết nhà yến, Cài đặt nhà, Thông tin nhà (yêu cầu của Len, chủ phần
-// mobile Farm Owner, 2026-11-03). So cả đường dẫn để màn cùng tên ở tab khác vẫn giữ thanh tab
+// Màn không hiện thanh tab để nội dung chiếm cả màn — chi tiết nhà yến, Cài đặt nhà, Thông tin nhà (yêu cầu của Len, chủ phần
+// mobile Farm Owner, 2026-11-03) và Hoạt động chuyên gia (06/12/2026). So cả đường dẫn để màn cùng tên ở tab khác vẫn giữ thanh tab
 const ROUTES_WITHOUT_TAB_BAR = new Set([
   '(tabs)/farms/[houseId]',
   '(tabs)/farms/[houseId]/settings',
   '(tabs)/farms/[houseId]/info',
+  '(tabs)/profile/expert-activity',
 ])
 
 // Route "alerts/index" của expo-router ứng với tab name "alerts"
@@ -157,7 +158,9 @@ export function BottomTabBar({ state, emitter, navigateToTab, insets, tabs }: Bo
                   <TabIcon size={TAB_ICON_SIZE} color={color} weight={isFocused ? 'fill' : 'regular'} />
                 </View>
               )}
-              <Text variant="label" color={color} numberOfLines={1} style={styles.label}>{translate(tab.title, language)}</Text>
+              <Text variant="label" color={color} numberOfLines={1} style={styles.label}>
+                {translate(tab.title, language)}
+              </Text>
             </Pressable>
           )
         })}
@@ -188,6 +191,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  featuredCircle: { width: FEATURED_SIZE, height: FEATURED_SIZE, borderRadius: Radius.full, alignItems: 'center', justifyContent: 'center' },
+  featuredCircle: {
+    width: FEATURED_SIZE,
+    height: FEATURED_SIZE,
+    borderRadius: Radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   iconBox: { width: ICON_BOX_SIZE, height: ICON_BOX_SIZE, alignItems: 'center', justifyContent: 'center' },
 })

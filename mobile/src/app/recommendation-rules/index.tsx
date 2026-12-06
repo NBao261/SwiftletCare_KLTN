@@ -18,11 +18,13 @@ import { Toast } from '@/components/ui/toast'
 import { Radius, Spacing } from '@/constants/theme'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
+import { useFarms } from '@/hooks/farm/useFarms'
 import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { useRecommendationRuleEffects } from '@/hooks/recommendation/useRecommendationRuleEffects'
 import { useRecommendationRules } from '@/hooks/recommendation/useRecommendationRules'
+import { useRuleFarmId } from '@/hooks/recommendation/useRuleFarmId'
 import { useSaveRecommendationRule } from '@/hooks/recommendation/useSaveRecommendationRule'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
@@ -64,7 +66,10 @@ export default function RecommendationRulesScreen() {
   const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId)
   const { rememberFarm } = useRememberFarmChoice()
   const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
-  const farmQuery = useCurrentFarm(pickedFarmId)
+  // Mở từ thông báo hoặc việc chờ chỉ có ruleId: người thuộc nhiều farm thì tìm farm của luật để mở đúng farm đó (chưa chọn farm tay)
+  const allFarmIds = (useFarms().data?.data ?? []).map(item => item._id)
+  const ruleFarmId = useRuleFarmId(params.ruleId, allFarmIds, !pickedFarmId && allFarmIds.length > 1)
+  const farmQuery = useCurrentFarm(pickedFarmId ?? ruleFarmId)
   const farm = farmQuery.farm
   const farmId = farm?._id ?? ''
   const hasExpert = useFarmHasExpert(farmId)
@@ -85,14 +90,19 @@ export default function RecommendationRulesScreen() {
   const canView = canPerform(user, 'viewRecommendationRules')
   const canEdit = canPerform(user, 'editRecommendationRules')
   const canActivate = canPerform(user, 'activateRecommendationRule', { farmHasExpert: hasExpert })
-  const awaitsExpert = canEdit && !canActivate
+  // Chờ chuyên gia chỉ khi đã biết farm có chuyên gia (đang tải thì chưa nói gì)
+  const awaitsExpert = canEdit && hasExpert === true && !canActivate
+  // Farm Owner trên farm có chuyên gia chỉ sửa luật còn chờ bật; luật chuyên gia đã bật thì chỉ xem (EXPERT-FR-016, backend trả 403).
+  // Chưa biết farm có chuyên gia hay không thì cũng chỉ mở luật chờ bật, để không mời một thao tác bị từ chối
+  const canEditRule = (rule: RecommendationRule) => canEdit && (canActivate || Boolean(rule.pending_approval))
 
   const openForm = (rule?: RecommendationRule) => {
     saveRule.reset()
     setForm(current => ({ draft: createRuleDraft(rule), ruleId: rule?._id, key: (current?.key ?? 0) + 1 }))
   }
 
-  const deepLinkRule = !isDeepLinkDone && canEdit ? rules.find(rule => rule._id === params.ruleId) : undefined
+  const linkedRule = !isDeepLinkDone ? rules.find(rule => rule._id === params.ruleId) : undefined
+  const deepLinkRule = linkedRule && canEditRule(linkedRule) ? linkedRule : undefined
   const shownForm = form ?? (deepLinkRule ? { draft: createRuleDraft(deepLinkRule), ruleId: deepLinkRule._id, key: 0 } : null)
   const closeForm = () => {
     setDeepLinkDone(true)
@@ -117,9 +127,9 @@ export default function RecommendationRulesScreen() {
     saveRule.mutate(
       { farmId, ruleId: shownForm.ruleId, input: ruleInputOf(draft) },
       {
-        onSuccess: () => {
+        onSuccess: saved => {
           closeForm()
-          toast.show(awaitsExpert ? t('Đã lưu luật, chờ chuyên gia bật') : t('Đã lưu luật'))
+          toast.show(saved.pending_approval ? t('Đã lưu luật, chờ chuyên gia bật') : t('Đã lưu luật'))
         },
       },
     )
@@ -181,7 +191,7 @@ export default function RecommendationRulesScreen() {
           label={rule.name}
           caption={describeRuleCondition(rule)}
           details={details}
-          onPress={canEdit ? () => openForm(rule) : undefined}
+          onPress={canEditRule(rule) ? () => openForm(rule) : undefined}
           trailing={
             canActivate ? (
               <Switch

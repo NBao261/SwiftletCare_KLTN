@@ -1,16 +1,15 @@
-import { StyleSheet, View } from 'react-native'
-import { DotsThreeVerticalIcon } from 'phosphor-react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { GearSixIcon } from 'phosphor-react-native'
+import { AlertGlowFrame } from '@/components/common/AlertGlowFrame'
+import { CARD_CORNER_BUTTON_SIZE, CARD_CORNER_HIT_SLOP, CardRings } from '@/components/farm/CardRings'
 import { Card } from '@/components/ui/card'
-import { IconButton } from '@/components/ui/icon-button'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { useActiveAlertCountsBySeverity } from '@/hooks/alert/useActiveAlertCountsBySeverity'
-import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
 import { useFarmSummary } from '@/hooks/farm/useFarmSummary'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { AlertSeverity, Farm } from '@/types'
-import { resolveEntryHouseId } from '@/utils/houseOrder.utils'
 import { t } from '@/utils/i18n.utils'
 import { getSeverityLevel, getSeverityLevelLabel, SEVERITY_LEVELS } from '@/utils/severity.utils'
 
@@ -19,9 +18,9 @@ export const FARM_CARD_HEIGHT = 140
 
 interface FarmCardProps {
   farm: Farm
-  // Bấm thẻ: mở màn nhà (nhà xem gần nhất của farm, không thì nhà đầu)
-  onOpenHouse: (houseId: string) => void
-  // Có quyền sửa farm hoặc nhà thì truyền: nút ⋮ mở Cài đặt trang trại; farm chưa có nhà thì bấm thẻ cũng mở đó để thêm nhà
+  // Bấm thẻ: mở danh sách nhà yến của farm, mỗi nhà một thẻ
+  onOpen: () => void
+  // Có quyền sửa farm thì truyền: nút bánh răng mở Cài đặt trang trại
   onOpenSettings?: () => void
 }
 
@@ -37,54 +36,81 @@ function getAlertText(severityCounts: Record<AlertSeverity, number> | undefined)
   return activeLevels.map(level => `${getSeverityLevelLabel(level)} ${levelCounts[level]}`).join(' · ')
 }
 
-// Thẻ một trang trại ở tab Trang trại: tên, số nhà và khu vực, thiết bị online, cảnh báo theo cấp; ⋮ mở cài đặt
-export function FarmCard({ farm, onOpenHouse, onOpenSettings }: FarmCardProps) {
+// Thẻ một trang trại ở tab Trang trại (user, 05/12/2026): nền trắng, hai vòng Ink ở góc dưới phải (khác thẻ nhà), nút bánh răng
+// (chỉ icon) ở góc trên phải; tên farm, số nhà và khu vực, thiết bị online, cảnh báo theo cấp. Bấm thẻ mở danh sách nhà của farm; bánh răng mở Cài đặt
+// trang trại. Farm có cảnh báo đang mở thì thẻ có viền cam loang chạy quanh
+export function FarmCard({ farm, onOpen, onOpenSettings }: FarmCardProps) {
   const palette = usePalette()
-  const { prefs } = useFarmPrefs()
   const housesQuery = useOrderedHouses(farm._id)
   const houses = housesQuery.houses
   const summaryQuery = useFarmSummary(houses.map(house => house._id))
   const severityQuery = useActiveAlertCountsBySeverity(farm._id)
   const summary = summaryQuery.summary
   const isDetailLoading = housesQuery.isLoading || summaryQuery.isLoading
-  const entryHouseId = resolveEntryHouseId(houses, prefs.lastHouseIdByFarm[farm._id])
 
   const houseText = housesQuery.isLoading ? '_' : String(houses.length)
   const zoneText = isDetailLoading ? '_' : String(summary.zoneCount)
   const deviceText = isDetailLoading ? '_' : `${summary.deviceOnlineCount}/${summary.deviceCount}`
   const alertText = getAlertText(severityQuery.data)
   const isEmpty = !housesQuery.isLoading && houses.length === 0
-  const handlePress = entryHouseId ? () => onOpenHouse(entryHouseId) : isEmpty ? onOpenSettings : undefined
+  const hasAlert = Object.values(severityQuery.data ?? {}).some(count => count > 0)
 
-  return (
+  const card = (
     <Card
       style={styles.card}
-      onPress={handlePress}
+      onPress={onOpen}
+      hasPressEffect={false}
       accessibilityLabel={t('{farm}, {houses} nhà, {alerts}', { farm: farm.name, houses: houseText, alerts: alertText })}
-      accessibilityHint={entryHouseId ? t('Mở nhà yến của trang trại') : undefined}
+      accessibilityHint={t('Mở danh sách nhà yến của trang trại')}
     >
-      <View style={styles.row}>
-        <Text variant="heading" numberOfLines={1} style={styles.flexText}>
+      <CardRings outerColor={palette.farmCardRingOuter} innerColor={palette.farmCardRingInner} placement="bottomRight" />
+      <View style={styles.topRow}>
+        <Text variant="heading" weight="semiBold" numberOfLines={1} style={styles.name}>
           {farm.name}
         </Text>
         {onOpenSettings && (
-          <IconButton icon={DotsThreeVerticalIcon} label={t('Cài đặt {farm}', { farm: farm.name })} onPress={onOpenSettings} />
+          <Pressable
+            style={styles.cornerButton}
+            onPress={onOpenSettings}
+            hitSlop={CARD_CORNER_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel={t('Cài đặt {farm}', { farm: farm.name })}
+          >
+            <GearSixIcon size={24} color={palette.text} />
+          </Pressable>
         )}
       </View>
-      <Text variant="body" weight="semiBold">
-        {t('{houses} nhà · {zones} khu vực', { houses: houseText, zones: zoneText })}
-      </Text>
-      <Text variant="small" color={palette.textSecondary}>
-        {isEmpty
-          ? t('Farm chưa có nhà yến')
-          : t('{devices} thiết bị online · {alerts}', { devices: deviceText, alerts: alertText })}
-      </Text>
+      <View style={styles.summary}>
+        <Text variant="body" weight="semiBold" color={palette.text}>
+          {t('{houses} nhà · {zones} khu vực', { houses: houseText, zones: zoneText })}
+        </Text>
+        <Text
+          variant="small"
+          weight={hasAlert ? 'semiBold' : 'regular'}
+          color={hasAlert ? palette.alert : palette.textSecondary}
+          numberOfLines={1}
+        >
+          {isEmpty
+            ? t('Farm chưa có nhà yến')
+            : t('{devices} thiết bị online · {alerts}', { devices: deviceText, alerts: alertText })}
+        </Text>
+      </View>
     </Card>
   )
+  return hasAlert ? <AlertGlowFrame>{card}</AlertGlowFrame> : card
 }
 
 const styles = StyleSheet.create({
-  card: { gap: Spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  flexText: { flex: 1 },
+  card: { height: FARM_CARD_HEIGHT, justifyContent: 'space-between', overflow: 'hidden' },
+  // Tên và bánh răng cùng một hàng ngang
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  name: { flex: 1 },
+  // Chỉ icon, không nền (user, 05/12/2026); ô 32 ngang hàng tên, hitSlop nới vùng chạm đủ 48 × 48
+  cornerButton: {
+    width: CARD_CORNER_BUTTON_SIZE,
+    height: CARD_CORNER_BUTTON_SIZE,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  summary: { gap: Spacing.xs },
 })

@@ -3,13 +3,13 @@ import { StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BellButton } from '@/components/common/BellButton'
-import { SegmentedTabs } from '@/components/common/SegmentedTabs'
 import { TechnicianHouseFilterBar } from '@/components/farm/TechnicianHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { TechnicianMaintenanceList } from '@/components/maintenance/TechnicianMaintenanceList'
 import { TechnicianWorkOrderList } from '@/components/work-order/TechnicianWorkOrderList'
 import { EmptyState } from '@/components/ui/empty-state'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Spacing } from '@/constants/theme'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
@@ -67,9 +67,10 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader title={t('Công việc')} onBack={isStacked ? goBack : undefined} right={<BellButton />} />
+      <AppHeader isTinted title={t('Công việc')} onBack={isStacked ? goBack : undefined} right={<BellButton />} />
+      {/* Thanh tab gạch chân dùng chung (components/ui/underline-tabs), cùng kiểu màn nhà và màn Sức khoẻ của kỹ thuật viên */}
       <View style={styles.tabs}>
-        <SegmentedTabs
+        <UnderlineTabs
           options={[
             { id: 'orders', label: t('Phiếu công việc') },
             { id: 'maintenance', label: t('Bảo trì định kỳ') },
@@ -92,6 +93,6 @@ export function TechnicianWorkScreen({ isStacked = false, defaultSection = 'orde
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  tabs: { paddingHorizontal: Spacing.lg, paddingBottom: Spacing.sm, gap: Spacing.sm },
+  tabs: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, paddingBottom: Spacing.sm, gap: Spacing.md },
   message: { padding: Spacing.lg },
 })

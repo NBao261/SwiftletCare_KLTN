@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Alert as NativeAlert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { router, useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams, useNavigation } from 'expo-router'
 import { Image } from 'expo-image'
 import { InfoIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -37,6 +37,7 @@ import {
 } from '@/utils/label.utils'
 import { getChecklistProgress } from '@/utils/maintenance.utils'
 import { t } from '@/utils/i18n.utils'
+import { buildWorkOrderReturnTo, findHouseScreenBelow } from '@/utils/navigation.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
 import {
   getDeviceLeftLabel,
@@ -61,6 +62,7 @@ export function TechnicianWorkOrderDetail() {
   const insets = useSafeAreaInsets()
   const goBack = useGoBackOrHome()
   const pushOrBack = usePushOrBack()
+  const navigation = useNavigation()
   const toast = useToastMessage()
   const { workOrderId = '' } = useLocalSearchParams<{ workOrderId?: string }>()
   const detailQuery = useWorkOrderDetail(workOrderId)
@@ -221,8 +223,18 @@ export function TechnicianWorkOrderDetail() {
             <Button
               label={t('Mở nhà yến')}
               variant="secondary"
-              // Mở từ màn nhà này thì quay lại đúng màn đó, không mở thêm một màn nhà
-              onPress={() => router.dismissTo({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: house._id } })}
+              // Mở từ màn nhà này thì quay lại đúng màn đó, không mở thêm một màn nhà; mở từ chỗ khác (tab Công việc, chuông) thì mở màn
+              // nhà với ‹ về lại phiếu này, không rơi về danh sách nhà
+              onPress={() => {
+                const houseBelow = findHouseScreenBelow(navigation.getState(), house._id)
+                if (houseBelow)
+                  router.dismissTo({ pathname: '/(tabs)/farms/[houseId]', params: { ...houseBelow, houseId: house._id } })
+                else
+                  router.navigate({
+                    pathname: '/(tabs)/farms/[houseId]',
+                    params: { houseId: house._id, returnTo: buildWorkOrderReturnTo(workOrder._id) },
+                  })
+              }}
             />
           )}
           {workOrder.alert_id && (

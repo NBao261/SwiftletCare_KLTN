@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Redirect, router } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { VerdictQueueRow } from '@/components/alert/VerdictQueueRow'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { FilterChip } from '@/components/common/FilterChip'
 import { ScopeFilterBar } from '@/components/common/ScopeFilterBar'
 import { OptionSheet } from '@/components/farm/OptionSheet'
@@ -15,6 +14,7 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Radius, Spacing } from '@/constants/theme'
 import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
 import { useInferredAlertCount } from '@/hooks/alert/useInferredAlertCount'
@@ -39,11 +39,13 @@ const ALL = '__all__'
 const ROW_SKELETON_HEIGHT = 88
 const SKELETON_ROWS = 3
 
-// Tab theo kết luận như web: chờ kiểm chứng trước, 'any' = tất cả
+// Hai tab Tất cả · Chờ duyệt (user, 05/12/2026); Đã xác nhận / Đã bác bỏ chọn ở chip "Kết luận"
 type VerdictTab = InferredAlertFilter['verdict']
-const VERDICT_TABS: readonly VerdictTab[] = ['pending', 'confirmed', 'rejected', 'any']
+const MAIN_VERDICT_TABS: readonly VerdictTab[] = ['any', 'pending']
+const CONCLUSION_TABS: readonly VerdictTab[] = ['confirmed', 'rejected']
 const VERDICT_TAB_LABELS: Record<VerdictTab, string> = {
-  pending: 'Chờ kiểm chứng',
+  // "Chờ duyệt" thay "Chờ kiểm chứng" (user, 05/12/2026)
+  pending: 'Chờ duyệt',
   confirmed: 'Đã xác nhận',
   rejected: 'Đã bác bỏ',
   any: 'Tất cả',
@@ -54,7 +56,7 @@ const INFERRED_TYPES: readonly AlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY',
 // Cảnh báo suy luận chỉ ở mức Trung bình và Thấp (BR-15)
 const INFERRED_SEVERITIES: readonly AlertSeverity[] = ['MEDIUM', 'LOW']
 
-type OpenSheet = 'type' | 'severity' | null
+type OpenSheet = 'type' | 'severity' | 'conclusion' | null
 
 /** Kiểm chứng cảnh báo (MF-04, EXPERT-FR-003), như trang cùng tên của web: hàng lọc Trang trại · Nhà · Khu vực, tab Chờ kiểm chứng (số) ·
  * Đã xác nhận · Đã bác bỏ · Tất cả, lọc loại và mức độ, tỷ lệ xác nhận sự cố thật theo loại, danh sách cảnh báo suy luận. Chạm một cảnh
@@ -68,16 +70,20 @@ export default function AlertVerdictsScreen() {
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewAlertVerdicts')
-  const farmQuery = useCurrentFarm()
+  // farmId, houseId: lọc sẵn trang trại và nhà (khối "Cảnh báo chờ kiểm chứng" ở màn nhà); chọn trên hàng lọc thì thắng
+  const params = useLocalSearchParams<{ farmId?: string; houseId?: string }>()
+  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId || undefined)
+  const farmQuery = useCurrentFarm(pickedFarmId)
   const farm = farmQuery.farm
   const { rememberFarm } = useRememberFarmChoice()
   const houses = useOrderedHouses(farm?._id ?? '').houses
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(params.houseId || null)
   const house = houses.find(item => item._id === pickedHouseId) ?? null
   const zones = useHouseZones(house?._id ?? '').data ?? []
   const [pickedZoneId, setPickedZoneId] = useState<string | null>(null)
   const zone = zones.find(item => item._id === pickedZoneId) ?? null
-  const [tab, setTab] = useState<VerdictTab>('pending')
+  // Mở ở tab đầu "Tất cả" như mọi hàng tab (user, 06/12/2026); tab Chờ duyệt ghi số chờ
+  const [tab, setTab] = useState<VerdictTab>('any')
   const [type, setType] = useState<AlertType | null>(null)
   const [severity, setSeverity] = useState<AlertSeverity | null>(null)
   const [openSheet, setOpenSheet] = useState<OpenSheet>(null)
@@ -93,7 +99,8 @@ export default function AlertVerdictsScreen() {
   const pendingCount = useInferredAlertCount({ ...scope, verdict: 'pending' }, canView).data ?? 0
   const statsSummary = buildVerdictStatsSummary(useVerdictStats(farm?._id).data ?? [], getAlertTypeLabel)
   const alerts = listQuery.data?.pages.flatMap(page => page.data) ?? []
-  const hasFilter = Boolean(type || severity)
+  const isConclusionFiltered = CONCLUSION_TABS.includes(tab)
+  const hasFilter = Boolean(type || severity || isConclusionFiltered)
 
   if (!canView) return <Redirect href="/(tabs)/home" />
 
@@ -171,6 +178,7 @@ export default function AlertVerdictsScreen() {
               options: farmQuery.farms.map(item => ({ id: item._id, label: item.name })),
               selectedId: farm._id,
               onSelect: farmId => {
+                setPickedFarmId(farmId)
                 setPickedHouseId(null)
                 setPickedZoneId(null)
                 rememberFarm(farmId)
@@ -205,20 +213,30 @@ export default function AlertVerdictsScreen() {
         <Card>
           <Text variant="small" color={palette.textSecondary}>
             {hasExpert
-              ? t('Hệ thống suy luận cảnh báo từ số liệu; chuyên gia kết luận là sự cố thật hay báo động giả. Bạn nhắc chuyên gia được một lần mỗi cảnh báo.')
-              : t('Hệ thống suy luận cảnh báo từ số liệu; trang trại chưa có chuyên gia nên bạn kết luận là sự cố thật hay báo động giả.')}
+              ? t(
+                  'Hệ thống suy luận cảnh báo từ số liệu; chuyên gia kết luận là sự cố thật hay báo động giả. Bạn nhắc chuyên gia được một lần mỗi cảnh báo.',
+                )
+              : t(
+                  'Hệ thống suy luận cảnh báo từ số liệu; trang trại chưa có chuyên gia nên bạn kết luận là sự cố thật hay báo động giả.',
+                )}
           </Text>
-          <ChoiceChips
-            placement="card"
-            options={VERDICT_TABS.map(id => ({
+          <UnderlineTabs<VerdictTab>
+            options={MAIN_VERDICT_TABS.map(id => ({
               id,
-              label: id === 'pending' && pendingCount > 0 ? `${t(VERDICT_TAB_LABELS[id])} (${pendingCount})` : t(VERDICT_TAB_LABELS[id]),
+              label: t(VERDICT_TAB_LABELS[id]),
+              count: id === 'pending' ? pendingCount : 0,
             }))}
             selectedId={tab}
             onSelect={setTab}
             accessibilityLabel={t('Lọc cảnh báo theo kết luận')}
           />
           <View style={styles.filterRow}>
+            <FilterChip
+              label={isConclusionFiltered ? t(VERDICT_TAB_LABELS[tab]) : t('Kết luận')}
+              onPress={() => setOpenSheet('conclusion')}
+              placement="card"
+              accessibilityLabel={t('Lọc theo kết luận')}
+            />
             <FilterChip
               label={type ? getAlertTypeLabel(type) : t('Loại cảnh báo')}
               onPress={() => setOpenSheet('type')}
@@ -238,6 +256,7 @@ export default function AlertVerdictsScreen() {
                 onPress={() => {
                   setType(null)
                   setSeverity(null)
+                  if (isConclusionFiltered) setTab('any')
                 }}
               />
             )}
@@ -284,9 +303,26 @@ export default function AlertVerdictsScreen() {
         {renderBody()}
       </ScrollView>
       <OptionSheet
+        visible={openSheet === 'conclusion'}
+        title={t('Kết luận')}
+        options={[
+          { id: ALL, label: t('Tất cả') },
+          ...CONCLUSION_TABS.map(item => ({ id: item, label: t(VERDICT_TAB_LABELS[item]) })),
+        ]}
+        selectedId={isConclusionFiltered ? tab : ALL}
+        onSelect={id => {
+          setOpenSheet(null)
+          setTab(CONCLUSION_TABS.find(item => item === id) ?? 'any')
+        }}
+        onClose={() => setOpenSheet(null)}
+      />
+      <OptionSheet
         visible={openSheet === 'type'}
         title={t('Loại cảnh báo')}
-        options={[{ id: ALL, label: t('Tất cả loại') }, ...INFERRED_TYPES.map(item => ({ id: item, label: getAlertTypeLabel(item) }))]}
+        options={[
+          { id: ALL, label: t('Tất cả loại') },
+          ...INFERRED_TYPES.map(item => ({ id: item, label: getAlertTypeLabel(item) })),
+        ]}
         selectedId={type ?? ALL}
         onSelect={id => {
           setOpenSheet(null)

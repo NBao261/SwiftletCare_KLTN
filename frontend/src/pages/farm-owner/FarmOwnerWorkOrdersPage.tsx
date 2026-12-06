@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { PlusIcon } from '@phosphor-icons/react';
 
 import ScopeFilter from '@/components/common/ScopeFilter';
@@ -8,6 +8,7 @@ import WorkOrderCreateModal from '@/components/features/farm-owner/work-orders/W
 import WorkOrderDetailDrawer from '@/components/features/farm-owner/work-orders/WorkOrderDetailDrawer';
 import WorkOrderDoneModal from '@/components/features/farm-owner/work-orders/WorkOrderDoneModal';
 import WorkOrderReassignModal from '@/components/features/farm-owner/work-orders/WorkOrderReassignModal';
+import WorkOrderReceiveModal from '@/components/features/farm-owner/work-orders/WorkOrderReceiveModal';
 import WorkOrderTable from '@/components/features/farm-owner/work-orders/WorkOrderTable';
 import {
   approvalDescriptionKey, memberNames, reassignCandidates, statusFilterQuery, type OwnerAction, type StatusFilter,
@@ -38,7 +39,9 @@ const HELP_KEY = { owner: 'list.subtitle', technician: 'list.subtitleTechnician'
 // Lựa chọn của ô Trạng thái: việc còn làm trước, đã đóng sau; huỷ và đang kiểm dữ liệu xem ở "Tất cả"
 // Mặc định xem phiếu chưa đóng
 const DEFAULT_STATUS: StatusFilter = 'open';
-const STATUS_TABS = ['open', 'OPEN', 'IN_PROGRESS', 'AWAITING_APPROVAL', 'CLOSED', 'all'] as const satisfies readonly StatusFilter[];
+const STATUS_TABS = [
+  'open', 'OPEN', 'IN_PROGRESS', 'WAITING_PARTS', 'AWAITING_APPROVAL', 'CLOSED', 'all',
+] as const satisfies readonly StatusFilter[];
 
 // Chủ nhà yến thao tác mọi việc, kỹ thuật viên làm phiếu của nhà được giao, chuyên gia chỉ xem
 export default function FarmOwnerWorkOrdersPage(): JSX.Element {
@@ -83,7 +86,9 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
     }
   }, [isLoading, isError, workOrders.length, page, total, filterKey]);
 
-  const [detailId, setDetailId] = useState<string | null>(null);
+  // Thẻ đề xuất của chuyên gia mở thẳng một phiếu qua state của liên kết (không đưa id lên URL)
+  const location = useLocation();
+  const [detailId, setDetailId] = useState<string | null>(() => (location.state as { workOrderId?: string } | null)?.workOrderId ?? null);
   const [pending, setPending] = useState<{ action: OwnerAction; workOrder: WorkOrder } | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
@@ -223,6 +228,7 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
         onCancel={closePending}
       />
       <WorkOrderDoneModal workOrder={pending?.action === 'done' ? pending.workOrder : null} onClose={closePending} />
+      <WorkOrderReceiveModal workOrder={pending?.action === 'receive' ? pending.workOrder : null} onClose={closePending} />
       {/* Duyệt đóng cả cảnh báo nên hỏi lại trước */}
       <ConfirmModal
         open={pending?.action === 'approve'}

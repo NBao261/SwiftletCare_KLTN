@@ -8,17 +8,18 @@ import TuningStepperInput from './TuningStepperInput'
 import { TuningRangeList } from './TuningRangeTip'
 import type { ExpertDetectionTuning, ExpertVerdictStats } from '@/types/expert.types'
 import { t, translated } from '@/i18n'
+import { DEFAULT_DETECTION_TUNING, DETECTION_TUNING_LIMITS } from '@/constants/tuningLimits'
 
 // 5 tham số phát hiện của Zone; khoảng và mặc định khớp backend detectionTuning.util.ts
 const FIELDS: Array<{
   key: keyof ExpertDetectionTuning; label: string; min: number; max: number; step: number; decimals?: number
   unit: string; range: string; defaultHint: string
 }> = [
-  { key: 'noise_margin_db', label: 'Mức ồn vượt nền', min: 5, max: 30, step: 1, unit: 'dB', range: 'Phạm vi: 5–30 dB', defaultHint: 'Mặc định: 15 dB' },
-  { key: 'noise_min_sec', label: 'Thời gian ồn kéo dài tối thiểu', min: 5, max: 15, step: 1, unit: 'giây', range: 'Phạm vi: 5–15s', defaultHint: 'Mặc định: 10s' },
-  { key: 'pump_dry_on_sec', label: 'Thời gian bơm chạy không tăng ẩm', min: 120, max: 900, step: 30, unit: 'giây', range: 'Phạm vi: 120–900s', defaultHint: 'Mặc định: 300s' },
-  { key: 'pump_dry_min_rise_pct', label: 'Độ ẩm cần tăng tối thiểu', min: 0.5, max: 10, step: 0.5, decimals: 1, unit: '%RH', range: 'Phạm vi: 0,5–10', defaultHint: 'Mặc định: 2 %RH' },
-  { key: 'speaker_drop_pct', label: 'Độ sụt âm lượng báo hỏng loa', min: 30, max: 90, step: 5, unit: '%', range: 'Phạm vi: 30–90%', defaultHint: 'Mặc định: 70%' },
+  { key: 'noise_margin_db', label: 'Mức ồn vượt nền', ...DETECTION_TUNING_LIMITS.noise_margin_db, step: 1, unit: 'dB', range: 'Phạm vi: 5–30 dB', defaultHint: 'Mặc định: 15 dB' },
+  { key: 'noise_min_sec', label: 'Thời gian ồn kéo dài tối thiểu', ...DETECTION_TUNING_LIMITS.noise_min_sec, step: 1, unit: 'giây', range: 'Phạm vi: 5–15s', defaultHint: 'Mặc định: 10s' },
+  { key: 'pump_dry_on_sec', label: 'Thời gian bơm chạy không tăng ẩm', ...DETECTION_TUNING_LIMITS.pump_dry_on_sec, step: 30, unit: 'giây', range: 'Phạm vi: 120–900s', defaultHint: 'Mặc định: 300s' },
+  { key: 'pump_dry_min_rise_pct', label: 'Độ ẩm cần tăng tối thiểu', ...DETECTION_TUNING_LIMITS.pump_dry_min_rise_pct, step: 0.5, decimals: 1, unit: '%RH', range: 'Phạm vi: 0,5–10', defaultHint: 'Mặc định: 2 %RH' },
+  { key: 'speaker_drop_pct', label: 'Độ sụt âm lượng báo hỏng loa', ...DETECTION_TUNING_LIMITS.speaker_drop_pct, step: 5, unit: '%', range: 'Phạm vi: 30–90%', defaultHint: 'Mặc định: 70%' },
 ]
 
 interface Props {
@@ -33,10 +34,7 @@ interface Props {
   updatedAt?: string
 }
 
-const DEFAULT_DETECTION: ExpertDetectionTuning = {
-  noise_margin_db: 15, noise_min_sec: 10, pump_dry_on_sec: 300,
-  pump_dry_min_rise_pct: 2.0, speaker_drop_pct: 70,
-}
+const DEFAULT_DETECTION: ExpertDetectionTuning = DEFAULT_DETECTION_TUNING
 
 const TYPE_LABELS: Record<string, string> = translated({
   NOISE_ANOMALY: 'Tiếng ồn bất thường',

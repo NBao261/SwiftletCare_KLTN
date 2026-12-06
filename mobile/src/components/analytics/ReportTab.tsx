@@ -72,7 +72,8 @@ function ReportRow({ report, hasDivider }: ReportRowProps) {
             {period}
           </Text>
           {report.has_conclusion ? (
-            <View style={[styles.badge, { backgroundColor: palette.houseHealthy }]}>
+            // Có kết luận là trạng thái tĩnh của báo cáo, không phải nhà ổn: nhãn nền Ink, chữ trắng
+            <View style={[styles.badge, { backgroundColor: palette.inverse }]}>
               <Text variant="small" weight="semiBold" color={palette.onInverse}>
                 {t('Có kết luận')}
               </Text>
@@ -187,7 +188,7 @@ export function ReportTab({ farm, house }: ReportTabProps) {
         )}
       </Card>
       <Text variant="small" color={palette.textSecondary}>
-        {t('Tải PDF, CSV trên bản web.')}
+        {t('Mở một báo cáo để chia sẻ CSV hoặc xem trước PDF.')}
       </Text>
 
       {house && (
