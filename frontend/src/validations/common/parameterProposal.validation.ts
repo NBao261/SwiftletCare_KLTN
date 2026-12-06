@@ -42,7 +42,8 @@ export function proposalValueErrors(
     if (errors[minKey] || errors[maxKey]) continue;
     const minValue = filled.get(minKey) ?? currentValues[minKey];
     const maxValue = filled.get(maxKey) ?? currentValues[maxKey];
-    if (minValue < maxValue) continue;
+    // Thiếu một đầu (đề xuất chỉ có khoá của một chỉ số, zone chưa tải): để backend kiểm
+    if (minValue === undefined || maxValue === undefined || minValue < maxValue) continue;
     errors[filled.has(minKey) ? minKey : maxKey] = 'range';
   }
   return errors;

@@ -332,7 +332,8 @@ export default function DomainExpertReviewsPage() {
       <div className="grid grid-cols-1 gap-4">
         {parameterProposals.map((review) => (
           <ParameterProposalCard
-            key={review._id}
+            // Backend cập nhật đề xuất cảnh báo giả tại chỗ: đổi key để ô nhập lấy lại giá trị mới
+            key={`${review._id}-${review.updated_at}`}
             review={review}
             places={places}
             canDecide={canDecide}
