@@ -6071,7 +6071,8 @@ paths:
         Mới nhất trước. `cause`: `AUTO` (kèm nhiệt độ, độ ẩm, `demand_pct` của mẫu mới nhất, và `compensation_pct` với phun sương),
         `MANUAL` (kèm `override`: người chỉnh và hạn), `OVERRIDE_END`, `SAFE_STATE` (mẫu cũ hơn 20 giây hoặc nhiệt độ, độ ẩm
         đọc lỗi, BR-18), `MISTING_LATCH` (tắt phun khi `MISTING_INEFFECTIVE` còn mở). `OVERRIDE_END` cả khi backend đã trả relay
-        về tự động (người dùng bấm, hoặc hết hạn) và thiết bị báo đổi trong 30 giây sau khi log can thiệp đóng.
+        về tự động (người dùng bấm, hoặc hết hạn) và thiết bị báo đổi trong 30 giây sau khi log can thiệp đóng
+        (hết hạn: 90 giây, vì job hết hạn chạy mỗi phút và ghi giờ đóng là giờ hết hạn).
         `from`/`to` như `/analytics/energy`: `YYYY-MM-DD` (đầu ngày giờ Việt Nam) hoặc ngày giờ ISO có múi giờ, khác → 422.
         Không gửi thì 24 giờ qua; mỗi lần tối đa 7 ngày, `from` sau `to` → 400. Administrator, thợ nhà khác → 403.
       parameters:
