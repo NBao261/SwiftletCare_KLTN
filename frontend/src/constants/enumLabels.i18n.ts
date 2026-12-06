@@ -1,6 +1,6 @@
 import type { Dictionary } from '@/lib/i18n';
 import type {
-  AlertStatus, AlertType, ChecklistResult, DeviceStatus, OnsiteObservation, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
+  AlertStatus, AlertType, ChecklistResult, DeviceStatus, InstallationLineState, InstallationPlanStatus, InstallationProblem, OnsiteObservation, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
   WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
 } from '@/types';
 import type { HarvestCycleStatus } from '@/types/harvest.types';
@@ -189,6 +189,24 @@ export const workOrderResultDict: Dictionary<WorkOrderResult> = {
 export const checklistResultDict: Dictionary<ChecklistResult> = {
   vi: { OK: 'Đạt', DEFECT: 'Hỏng' },
   en: { OK: 'OK', DEFECT: 'Defective' },
+};
+
+// Trạng thái kế hoạch lắp đặt
+export const installationPlanStatusDict: Dictionary<InstallationPlanStatus> = {
+  vi: { DRAFT: 'Nháp', SUBMITTED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp máy', INSTALLING: 'Đang lắp đặt', COMMISSIONED: 'Đã đưa vào vận hành', CANCELLED: 'Đã huỷ' },
+  en: { DRAFT: 'Draft', SUBMITTED: 'Waiting for devices', ALLOCATED: 'Devices allocated', INSTALLING: 'Installing', COMMISSIONED: 'In operation', CANCELLED: 'Cancelled' },
+};
+
+// Trạng thái một dòng máy của kế hoạch lắp đặt
+export const installationLineStateDict: Dictionary<InstallationLineState> = {
+  vi: { PLANNED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp, chờ nhận', RECEIVED: 'Đã nhận, chờ lắp', REPLACEMENT_REQUESTED: 'Chờ máy thay', INSTALLED: 'Đã lắp, đang kiểm tra', COMMISSIONED: 'Đang vận hành' },
+  en: { PLANNED: 'Waiting for a device', ALLOCATED: 'Allocated, waiting to be received', RECEIVED: 'Received, waiting to be installed', REPLACEMENT_REQUESTED: 'Waiting for a replacement', INSTALLED: 'Installed, being checked', COMMISSIONED: 'In operation' },
+};
+
+// Vấn đề khi nhận máy của kế hoạch
+export const installationProblemDict: Dictionary<InstallationProblem> = {
+  vi: { MISSING: 'Không có trong hàng nhận', DEFECTIVE: 'Hỏng khi nhận' },
+  en: { MISSING: 'Not in the delivery', DEFECTIVE: 'Defective on arrival' },
 };
 
 // Trạng thái chu kỳ thu hoạch

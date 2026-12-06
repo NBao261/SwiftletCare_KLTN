@@ -13,6 +13,7 @@ const AdminAuditLogPage = lazy(() => import('@/pages/admin/AdminAuditLogPage'))
 const AdminOtaPage = lazy(() => import('@/pages/admin/AdminOtaPage'))
 // kho thiết bị: thêm, in nhãn QR, cấp lại mã, thu hồi
 const AdminDeviceStockPage = lazy(() => import('@/pages/admin/AdminDeviceStockPage'))
+const AdminInstallationPlansPage = lazy(() => import('@/pages/admin/AdminInstallationPlansPage'))
 
 export const adminRoutes = (
   <>
@@ -45,6 +46,14 @@ export const adminRoutes = (
       element={
         <RequireRole allow={ADMIN_ONLY}>
           <AdminDeviceStockPage />
+        </RequireRole>
+      }
+    />
+    <Route
+      path="system/installation-plans"
+      element={
+        <RequireRole allow={ADMIN_ONLY}>
+          <AdminInstallationPlansPage />
         </RequireRole>
       }
     />
