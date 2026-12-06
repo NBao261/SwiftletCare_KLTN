@@ -95,8 +95,8 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
   const badPhoto = form.photos.some(photo => photo.size > MAX_PHOTO_BYTES || !PHOTO_TYPES.includes(photo.type));
   // Nguyên nhân hỏi khi đã sửa: xử lý xong, hoặc thiết bị hỏng đã thay tại chỗ; lắp đặt không có nguyên nhân hỏng
   const isInstallation = workOrder?.kind === 'INSTALLATION';
-  const showsCause = !isInstallation && (!isRepair || outcome === 'FIXED' || (outcome === 'DEVICE_DAMAGED' && form.replacedOnSite === true));
-  const showsPhotos = !isRepair || outcome !== 'NOT_RESOLVED';
+  const shouldShowCause = !isInstallation && (!isRepair || outcome === 'FIXED' || (outcome === 'DEVICE_DAMAGED' && form.replacedOnSite === true));
+  const shouldShowPhotos = !isRepair || outcome !== 'NOT_RESOLVED';
 
   // Popup không unmount giữa các lần mở: xoá lựa chọn cũ mỗi lần mở
   useEffect(() => {
@@ -108,6 +108,12 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
 
   function update(patch: Partial<OutcomeForm>): void {
     setForm(current => ({ ...current, ...patch }));
+  }
+
+  // Đổi kết cục thì bỏ ảnh đã chọn: ô ảnh dựng lại trống, không gửi hay kiểm ảnh người dùng không còn thấy
+  function chooseOutcome(next: VisitOutcome): void {
+    setOutcome(next);
+    update({ photos: [] });
   }
 
   function handleSubmit(event: FormEvent): void {
@@ -142,7 +148,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
             <legend className="mb-1 text-h3 text-charcoal">{t('done.outcome')}</legend>
             <div className="grid grid-cols-2 gap-2">
               {outcomes.map(item => (
-                <FilterChip key={item} size="lg" active={outcome === item} label={t(`outcome.${item}`)} onClick={() => setOutcome(item)} />
+                <FilterChip key={item} size="lg" active={outcome === item} label={t(`outcome.${item}`)} onClick={() => chooseOutcome(item)} />
               ))}
             </div>
           </fieldset>
@@ -200,7 +206,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
         )}
 
         {/* Nguyên nhân tìm thấy tại chỗ */}
-        {showsCause && (
+        {shouldShowCause && (
           <fieldset className="flex flex-col gap-3">
             <legend className="mb-1 text-h3 text-charcoal">{t('done.cause')}</legend>
             <p className="text-sm text-warmGray">{t(needsCause ? 'done.causeRequired' : 'done.causeHint')}</p>
@@ -220,7 +226,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
         )}
 
         {/* Việc đã làm và ảnh tại nhà */}
-        {showsPhotos && (
+        {shouldShowPhotos && (
           <>
             <Textarea
               id="work-order-note"
@@ -235,6 +241,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
               <label htmlFor="work-order-photos" className="label-caption">{t('done.photos', { n: photoSlots })}</label>
               <input
                 id="work-order-photos"
+                key={outcome}
                 type="file"
                 accept={PHOTO_TYPES.join(',')}
                 multiple

@@ -672,6 +672,8 @@ const enExpert: Record<string, string> = {
   'Các đề xuất đã áp dụng hoặc đã bác vẫn được lưu lại.': 'Applied and rejected proposals are kept.',
   'Không có đề xuất nào chờ quyết định': 'No proposals awaiting a decision',
   'Không tải được danh sách đề xuất': 'Could not load the proposals',
+  'Đo được {{value}} {{unit}}, ngưỡng {{limit}} {{unit}}': 'Measured {{value}} {{unit}}, threshold {{limit}} {{unit}}',
+  'Lý do bác:': 'Reason for rejection:',
   'Lý do bác ({{name}}):': 'Reason for rejection ({{name}}):',
   'Lọc theo trạng thái đề xuất': 'Filter by proposal status',
   'Giá trị đo tại chỗ': 'Value measured on site',

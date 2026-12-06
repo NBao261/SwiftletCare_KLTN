@@ -14,8 +14,7 @@ export interface WorkOrderListQuery {
   limit?: number;
 }
 
-// báo xong: kết cục (chỉ phiếu sửa chữa), nguyên nhân tại chỗ, việc đã làm, ảnh (multipart `photos`)
-// và trường riêng của từng kết cục
+// Dữ liệu báo xong phiếu: kết cục, trường riêng của từng kết cục, ảnh (multipart `photos`)
 export interface CompleteWorkOrderInput {
   outcome?: VisitOutcome;
   cause?: SiteCause;

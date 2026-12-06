@@ -75,6 +75,10 @@ describe('approvalDescriptionKey — câu trong hộp duyệt', () => {
     expect(approvalDescriptionKey({ kind: 'REPAIR', alert_id: null, alert_type: null })).toBe('approve.descUnverified');
   });
 
+  it('báo động giả: chưa kiểm bằng dữ liệu, kể cả cảnh báo vượt ngưỡng', () => {
+    expect(approvalDescriptionKey({ kind: 'REPAIR', alert_id: 'a1', alert_type: 'THRESHOLD_BREACH', outcome: 'FALSE_ALERT' })).toBe('approve.descUnverified');
+  });
+
   it('sửa chữa có thiết bị đã rời chỗ: không nói "dữ liệu đã phục hồi"', () => {
     const deviceLeft = { kind: 'MOVED' as const, at: '2026-11-29T01:00:00Z' };
     expect(approvalDescriptionKey({ kind: 'REPAIR', alert_id: 'a1', alert_type: 'MISTING_INEFFECTIVE', device_left: deviceLeft }))
