@@ -495,7 +495,11 @@ export async function updateChecklistItem(
     throw ConflictError('Chỉ ghi checklist của phiếu bảo trì hoặc lắp đặt đang làm')
   }
   const installation = wo.kind === 'INSTALLATION'
-  if (installation && input.result === 'DEFECT' && wo.node_id) throw ConflictError('Máy đã đăng ký: dùng luồng thay thiết bị')
+  // Kiểm trước khi ghi: bước xin máy thay lỗi thì không để lại mục DEFECT
+  if (installation && input.result === 'DEFECT') {
+    const plan = await InstallationPlan.findById(wo.installation_plan_id).select('devices')
+    assertReplaceable(wo.installation_line_id ? plan?.devices.id(wo.installation_line_id) ?? undefined : undefined)
+  }
   const current = wo.checklist[input.item_index]
   if (!current) throw BadRequestError('Mục checklist không tồn tại')
 
@@ -1176,7 +1180,9 @@ export const INSTALLATION_CHECKLIST = {
 type PlanLine = IInstallationPlan['devices'][number]
 
 // Máy vừa nhận mở phiếu lắp đặt giao kỹ thuật viên đang trực của nhà (không có thì Chủ nhà yến)
-export async function openInstallationWorkOrder(plan: IInstallationPlan, line: PlanLine, deviceId: string, user: CurrentUser): Promise<IWorkOrder> {
+export async function openInstallationWorkOrder(
+  plan: IInstallationPlan, line: PlanLine, deviceId: string, user: CurrentUser, id = new Types.ObjectId(),
+): Promise<IWorkOrder> {
   const [house, farm, zone] = await Promise.all([
     House.findById(plan.house_id), Farm.findById(plan.farm_id).select('members'),
     line.zone_id ? Zone.findById(line.zone_id).select('name').lean() : null,
@@ -1186,7 +1192,7 @@ export async function openInstallationWorkOrder(plan: IInstallationPlan, line: P
   const place = zone ? `Zone "${zone.name}"` : `nhà "${house.name}"`
   const wo = await WorkOrder.create({
     // Máy đã đăng ký trước khi quét nhận: phiếu mang sẵn máy đó
-    farm_id: plan.farm_id, house_id: plan.house_id, zone_id: line.zone_id, node_id: line.node_id, kind: 'INSTALLATION', origin: 'INSTALLATION',
+    _id: id, farm_id: plan.farm_id, house_id: plan.house_id, zone_id: line.zone_id, node_id: line.node_id, kind: 'INSTALLATION', origin: 'INSTALLATION',
     installation_plan_id: plan._id, installation_line_id: line._id,
     title: `Lắp đặt: ${DEVICE_KIND_LABEL[line.kind]} ${deviceId}`,
     description: `Lắp ${DEVICE_KIND_LABEL[line.kind]} ${deviceId} vào ${place} rồi đăng ký bằng hai lần quét.`,
@@ -1205,6 +1211,12 @@ export async function resumeInstallationWorkOrder(workOrderId: unknown, user: Cu
   await transition(wo, ['WAITING_PARTS'], 'IN_PROGRESS', {}, user._id, `Đã nhận máy thay ${deviceId}`)
 }
 
+function assertReplaceable(line: PlanLine | undefined): void {
+  if (!line) throw NotFoundError('Không tìm thấy máy trong kế hoạch lắp đặt')
+  if (!line.provisioned_device_id) throw ConflictError('Máy này đang chờ Quản trị viên cấp')
+  if (line.node_id) throw ConflictError('Máy đã đăng ký: dùng luồng thay thiết bị')
+}
+
 // Máy thiếu hay hỏng: bỏ máy khỏi dòng (giữ lại để Quản trị viên thu hồi), xin máy khác, phiếu lắp đặt chờ máy
 export async function requestInstallationReplacement(
   planId: unknown, lineId: unknown, user: CurrentUser, problem: { kind: PlanProblem; note?: string; photo?: string },
@@ -1212,8 +1224,7 @@ export async function requestInstallationReplacement(
   const plan = await InstallationPlan.findById(planId)
   const line = plan?.devices.id(lineId as Types.ObjectId)
   if (!plan || !line) throw NotFoundError('Không tìm thấy máy trong kế hoạch lắp đặt')
-  if (!line.provisioned_device_id) throw ConflictError('Máy này đang chờ Quản trị viên cấp')
-  if (line.node_id) throw ConflictError('Máy đã đăng ký: dùng luồng thay thiết bị')
+  assertReplaceable(line)
   const now = new Date()
   const updated = await InstallationPlan.findOneAndUpdate(
     { _id: plan._id, devices: { $elemMatch: { _id: line._id, provisioned_device_id: line.provisioned_device_id } } },

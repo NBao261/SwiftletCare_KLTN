@@ -210,9 +210,10 @@ export async function receiveDevice(id: string, user: CurrentUser, deviceId: str
   // Đã nhận mà chưa có phiếu (lần mở phiếu trước lỗi): quét lại thì mở phiếu
   let updated: IInstallationPlan | null = plan
   if (!line.received_at) {
+    // $elemMatch theo _id: so null với `devices.<số>.x` khớp cả khi phần tử đã có giá trị
     updated = await InstallationPlan.findOneAndUpdate(
-      { _id: plan._id, status: { $in: ['ALLOCATED', 'INSTALLING'] }, [`devices.${index}.received_at`]: null },
-      { $set: { [`devices.${index}.received_at`]: new Date(), status: 'INSTALLING' } },
+      { _id: plan._id, status: { $in: ['ALLOCATED', 'INSTALLING'] }, devices: { $elemMatch: { _id: line._id, received_at: null } } },
+      { $set: { 'devices.$.received_at': new Date(), status: 'INSTALLING' } },
       { new: true },
     )
     if (!updated) return presentPlan((await InstallationPlan.findById(plan._id))!)
@@ -221,8 +222,19 @@ export async function receiveDevice(id: string, user: CurrentUser, deviceId: str
   if (wo?.status === 'WAITING_PARTS') {
     await resumeInstallationWorkOrder(wo._id, user, entry!.device_id)
   } else if (!wo?.is_open) {
-    const opened = await openInstallationWorkOrder(updated, updated.devices[index], entry!.device_id, user)
-    await InstallationPlan.updateOne({ _id: plan._id }, { $set: { [`devices.${index}.work_order_id`]: opened._id } })
+    // Giữ chỗ id phiếu bằng cập nhật có điều kiện: hai lần quét cùng lúc chỉ mở một phiếu
+    const woId = new Types.ObjectId()
+    const claimed = await InstallationPlan.updateOne(
+      { _id: plan._id, devices: { $elemMatch: { _id: line._id, work_order_id: line.work_order_id ?? null } } },
+      { $set: { 'devices.$.work_order_id': woId } },
+    )
+    if (claimed.modifiedCount === 1) {
+      await openInstallationWorkOrder(updated, updated.devices[index], entry!.device_id, user, woId).catch(async (err: unknown) => {
+        await InstallationPlan.updateOne({ _id: plan._id, devices: { $elemMatch: { _id: line._id, work_order_id: woId } } },
+          line.work_order_id ? { $set: { 'devices.$.work_order_id': line.work_order_id } } : { $unset: { 'devices.$.work_order_id': 1 } })
+        throw err
+      })
+    }
   }
   await audit(user, 'INSTALLATION_DEVICE_RECEIVED', updated, { device_id: entry!.device_id })
   return presentPlan((await InstallationPlan.findById(plan._id))!)

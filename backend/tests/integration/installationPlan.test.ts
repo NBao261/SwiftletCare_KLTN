@@ -247,6 +247,27 @@ describe('kế hoạch lắp đặt', () => {
     expect((await workOrderOf(id, 0)).status).toBe('OPEN')
     await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
     expect(await WorkOrder.countDocuments({ installation_plan_id: id })).toBe(1)
+
+    // Hai lần quét cùng lúc chỉ mở một phiếu
+    await InstallationPlan.updateOne({ _id: id }, { $set: { 'devices.1.received_at': new Date() } })
+    const scans = await Promise.all([1, 2].map(() => ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_b' })))
+    expect(scans.map(r => r.status)).toEqual([200, 200])
+    expect(await WorkOrder.countDocuments({ installation_line_id: (await InstallationPlan.findById(id).lean())!.devices[1]._id })).toBe(1)
+  })
+
+  it('mục checklist hỏng không xin được máy thay thì không được ghi', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    const wo = await workOrderOf(id, 0)
+    await ctx.tech$.post(`/work-orders/${wo._id}/start`).expect(200)
+    // Dòng đã có máy đăng ký (phiếu chưa biết): xin máy thay sẽ bị từ chối
+    await InstallationPlan.updateOne({ _id: id }, { $set: { 'devices.0.node_id': ctx.node._id } })
+    await ctx.tech$.putForm(`/work-orders/${wo._id}/checklist`).field('item_index', '0').field('result', 'DEFECT')
+      .field('note', 'Vỡ vỏ').attach('photo', photo, jpg).expect(409)
+    const after = (await WorkOrder.findById(wo._id).lean())!
+    expect(after.status).toBe('IN_PROGRESS')
+    expect(after.checklist[0].result).toBeUndefined()
   })
 
   it('báo máy hỏng cần ảnh; thợ nhà khác không nhận hay báo được; kế hoạch đang lắp không huỷ được', async () => {
