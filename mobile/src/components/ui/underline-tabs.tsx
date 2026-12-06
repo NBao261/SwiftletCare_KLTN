@@ -59,12 +59,32 @@ export function UnderlineTabs<T extends string>({
   const selectedLayout = cellLayouts[selectedId]
   const hasSelection = options.some(option => option.id === selectedId) && selectedLayout !== undefined
 
+  // Vạch đã đặt lần đầu chưa; thanh kéo ngang đã cuộn tới tab nào, và người dùng đã tự vuốt thanh từ lần đổi tab đó chưa
+  // (review PR, 07/12/2026)
+  const hasPlacedIndicator = useRef(false)
+  const scrolledToId = useRef<T | null>(null)
+  const hasUserDragged = useRef(false)
+
   useEffect(() => {
     if (!selectedLayout) return
-    indicatorX.set(withTiming(selectedLayout.x, SLIDE))
-    indicatorWidth.set(withTiming(selectedLayout.width, SLIDE))
-    if (isScrollable) scrollRef.current?.scrollTo({ x: Math.max(0, selectedLayout.x - SCROLL_LEAD), animated: true })
-  }, [selectedLayout, isScrollable, indicatorX, indicatorWidth])
+    // Lần đo đầu đặt thẳng vạch dưới tab đang chọn, không trượt từ mép trái; sau đó mới trượt
+    if (hasPlacedIndicator.current) {
+      indicatorX.set(withTiming(selectedLayout.x, SLIDE))
+      indicatorWidth.set(withTiming(selectedLayout.width, SLIDE))
+    } else {
+      indicatorX.set(selectedLayout.x)
+      indicatorWidth.set(selectedLayout.width)
+    }
+    // Đổi tab thì cuộn tới tab đó. Số đếm hiện ra hay đổi làm ô rộng ra cũng đo lại: chỉ cuộn theo khi người dùng chưa tự vuốt thanh,
+    // để không kéo thanh về tab đang chọn lúc họ đang xem các tab khác
+    const isNewTab = scrolledToId.current !== selectedId
+    if (isScrollable && (isNewTab || !hasUserDragged.current)) {
+      scrollRef.current?.scrollTo({ x: Math.max(0, selectedLayout.x - SCROLL_LEAD), animated: hasPlacedIndicator.current })
+      scrolledToId.current = selectedId
+      hasUserDragged.current = false
+    }
+    hasPlacedIndicator.current = true
+  }, [selectedLayout, selectedId, isScrollable, indicatorX, indicatorWidth])
 
   const cells = options.map(option => {
     const isSelected = option.id === selectedId
@@ -132,6 +152,9 @@ export function UnderlineTabs<T extends string>({
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
+          onScrollBeginDrag={() => {
+            hasUserDragged.current = true
+          }}
         >
           {cells}
           {indicator}
