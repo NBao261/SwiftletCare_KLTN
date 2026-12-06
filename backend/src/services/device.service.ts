@@ -29,6 +29,7 @@ import {
   closeOrphanedOverrideLogs, closeOverrideLogs, closeOverrideLogFromDevice, closeRelayOverrideLog,
   openOverrideLog, openOverrideStates, DEVICE_CONFIRM_GRACE_MS,
 } from '@/services/relayOverrideLog.service'
+import { logRelayChanges } from '@/services/relayEvent.service'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError, ServiceUnavailableError, NotImplementedError } from '@/utils/appError.util'
 import { clampRemainingMs, parseHeartbeatBasics } from '@/utils/deviceInput.util'
 import logger from '@/utils/logger.util'
@@ -1257,6 +1258,7 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
     return
   }
 
+  const changes = RELAY_NAMES.filter(name => !!node.relay_states?.[name] !== states[name])
   node.relay_states = states
   leftManual.forEach(name => setRelayAuto(node, name))
   // Luôn đặt hạn để job có cái mà làm: thời gian còn lại thiết bị báo, rồi log mở, rồi mặc định
@@ -1273,6 +1275,8 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
   await node.save()
   await Promise.all(leftManual.map(name => closeOverrideLogFromDevice(node._id, name)))
 
+  // Màn Zone nhận trạng thái trước, nhật ký ghi sau với giờ nhận tin
+  const receivedAt = new Date()
   const zoneId = String(node.zone_id)
   for (const relayName of RELAY_NAMES) {
     emitRelayUpdate(zoneId, {
@@ -1283,6 +1287,9 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
       overrideExpiry: node.relays[relayName].override_expiry?.toISOString(),
     })
   }
+  await logRelayChanges(node, changes.map(name => ({
+    relay: name, state: states[name], mode: reported[name], leftManual: leftManual.includes(name),
+  })), receivedAt)
 }
 
 export interface DeviceStatusSummary {

@@ -6188,6 +6188,118 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /analytics/relay-log:
+    get:
+      tags: [Analytics]
+      summary: "Nhật ký relay của Zone: mỗi lần đổi kèm nguyên nhân (ENV-FR-031, ANALYTICS-FR-018) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN ở nhà được giao"
+      description: |
+        Mới nhất trước. `cause`: `AUTO` (kèm nhiệt độ, độ ẩm, `demand_pct` của mẫu mới nhất, và `compensation_pct` với phun sương),
+        `MANUAL` (kèm `override`: người chỉnh và hạn), `OVERRIDE_END`, `SAFE_STATE` (mẫu cũ hơn 20 giây hoặc nhiệt độ, độ ẩm
+        đọc lỗi, BR-18), `MISTING_LATCH` (tắt phun khi `MISTING_INEFFECTIVE` còn mở). `OVERRIDE_END` cả khi backend đã trả relay
+        về tự động (người dùng bấm, hoặc hết hạn) và thiết bị báo đổi trong 30 giây sau khi log can thiệp đóng
+        (hết hạn: 90 giây, vì job hết hạn chạy mỗi phút và ghi giờ đóng là giờ hết hạn).
+        `from`/`to` như `/analytics/energy`: `YYYY-MM-DD` (đầu ngày giờ Việt Nam) hoặc ngày giờ ISO có múi giờ, khác → 422.
+        Không gửi thì 24 giờ qua; mỗi lần tối đa 7 ngày, `from` sau `to` → 400. Administrator, thợ nhà khác → 403.
+      parameters:
+        - { name: zoneId, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: relay, in: query, schema: { type: string, enum: [misting, ventilation, speaker] } }
+        - { name: cause, in: query, schema: { type: string, enum: [AUTO, MANUAL, OVERRIDE_END, SAFE_STATE, MISTING_LATCH] } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id: { type: string }
+                            node_id: { type: string }
+                            device_id: { type: string, nullable: true }
+                            at: { type: string, format: date-time }
+                            relay: { type: string, enum: [misting, ventilation, speaker] }
+                            state: { type: boolean }
+                            mode: { type: string, enum: [AUTO, MANUAL] }
+                            cause: { type: string, enum: [AUTO, MANUAL, OVERRIDE_END, SAFE_STATE, MISTING_LATCH] }
+                            temperature: { type: number, nullable: true }
+                            humidity: { type: number, nullable: true }
+                            demand_pct: { type: number, nullable: true }
+                            compensation_pct: { type: number, nullable: true }
+                            override:
+                              type: object
+                              nullable: true
+                              properties:
+                                by_name: { type: string, nullable: true }
+                                expires_at: { type: string, format: date-time }
+                      meta: { type: object, properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer } } }
+        "400": { description: "from sau to, hoặc quá 7 ngày", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /analytics/relay-log/hourly:
+    get:
+      tags: [Analytics]
+      summary: "Số lần đóng cắt mỗi giờ của từng relay so với hạn mức mỗi ngày (ANALYTICS-FR-018, BR-48) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN ở nhà được giao"
+      description: |
+        Mỗi giờ (giờ tròn UTC), mỗi relay: `auto` (tính vào hạn mức), `manual` (`MANUAL`, `OVERRIDE_END`), `forced` (`SAFE_STATE`,
+        `MISTING_LATCH`). `budget_per_day` = số lần đóng cắt định mức / tuổi thọ mục tiêu (Report 3 §4.5). `offline`: các khoảng
+        `NODE_OFFLINE` của bộ điều khiển trong Zone, lúc đó không có dòng nào. Khoảng thời gian như `/analytics/relay-log`.
+      parameters:
+        - { name: zoneId, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          from: { type: string, format: date-time }
+                          to: { type: string, format: date-time }
+                          budget_per_day:
+                            type: object
+                            properties:
+                              misting: { type: integer }
+                              ventilation: { type: integer }
+                          hours:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                hour: { type: string, format: date-time }
+                                relay: { type: string, enum: [misting, ventilation, speaker] }
+                                auto: { type: integer }
+                                manual: { type: integer }
+                                forced: { type: integer }
+                          offline:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                device_id: { type: string, nullable: true }
+                                from: { type: string, format: date-time }
+                                to: { type: string, format: date-time, nullable: true }
+        "400": { description: "from sau to, hoặc quá 7 ngày", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /analytics/correlation:
     get:
       tags: [Analytics]

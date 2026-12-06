@@ -2111,6 +2111,59 @@ db.getCollection("recommendations").createIndex({"farm_id":1,"status":1,"raised_
 db.getCollection("recommendations").createIndex({"status":1,"raised_at":1})
 db.getCollection("recommendations").createIndex({"status":1,"decided_at":1})
 
+// ── relayevents (model RelayEvent) ──
+ensureCollection("relayevents", {
+  "bsonType": "object",
+  "properties": {
+    "node_id": {
+      "bsonType": "objectId"
+    },
+    "zone_id": {
+      "bsonType": "objectId"
+    },
+    "at": {
+      "bsonType": "date"
+    },
+    "relay": {
+      "bsonType": "string",
+      "enum": ["misting", "ventilation", "speaker"]
+    },
+    "state": {
+      "bsonType": "bool"
+    },
+    "mode": {
+      "bsonType": "string",
+      "enum": ["AUTO", "MANUAL"]
+    },
+    "cause": {
+      "bsonType": "string",
+      "enum": ["AUTO", "MANUAL", "OVERRIDE_END", "SAFE_STATE", "MISTING_LATCH"]
+    },
+    "temperature": {
+      "bsonType": ["number", "null"]
+    },
+    "humidity": {
+      "bsonType": ["number", "null"]
+    },
+    "demand_pct": {
+      "bsonType": ["number", "null"]
+    },
+    "compensation_pct": {
+      "bsonType": ["number", "null"]
+    },
+    "override_log_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "_id": {
+      "bsonType": ["objectId", "null"]
+    }
+  },
+  "required": ["node_id", "zone_id", "at", "relay", "state", "mode", "cause"]
+})
+db.getCollection("relayevents").createIndex({"node_id":1,"relay":1,"at":1}, {"unique":true})
+db.getCollection("relayevents").createIndex({"zone_id":1,"at":1})
+db.getCollection("relayevents").createIndex({"at":1}, {"expireAfterSeconds":7776000})
+
 // ── relayoverridelogs (model RelayOverrideLog) ──
 ensureCollection("relayoverridelogs", {
   "bsonType": "object",
