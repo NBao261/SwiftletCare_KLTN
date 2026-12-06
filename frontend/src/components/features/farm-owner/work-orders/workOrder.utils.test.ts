@@ -1,7 +1,7 @@
 // Test logic thuần của trang Work Order
 import { describe, expect, it } from 'vitest';
 import {
-  WORK_ORDER_STATUSES, approvalDescriptionKey, workOrderActions, isRecoveryUnverified, memberNames, ownerActions, reassignCandidates, statusFilterQuery,
+  WORK_ORDER_STATUSES, approvalDescriptionKey, hasChecklist, needsDeviceRegistration, workOrderActions, isRecoveryUnverified, memberNames, ownerActions, reassignCandidates, statusFilterQuery,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
 import type { Farm, House, WorkOrderStatus } from '@/types';
 
@@ -51,6 +51,20 @@ describe('ownerActions — thao tác của Farm Owner theo trạng thái', () =>
     expect(preventive('OPEN')).toEqual(['start', 'reassign']);
     expect(preventive('IN_PROGRESS')).toEqual(['done', 'reassign']);
     expect(preventive('AWAITING_APPROVAL')).toEqual(['approve', 'reopen']);
+  });
+});
+
+describe('phiếu lắp đặt (FARM-FR-020)', () => {
+  it('kiểm bằng checklist, không huỷ riêng; chưa đăng ký thiết bị thì chưa báo xong', () => {
+    expect(hasChecklist({ kind: 'INSTALLATION' })).toBe(true);
+    expect(WORK_ORDER_STATUSES.some(status => ownerActions({ status, kind: 'INSTALLATION' }).includes('cancel'))).toBe(false);
+    expect(needsDeviceRegistration({ kind: 'INSTALLATION', node_id: null })).toBe(true);
+    expect(needsDeviceRegistration({ kind: 'INSTALLATION', node_id: 'n1' })).toBe(false);
+    expect(needsDeviceRegistration({ kind: 'REPAIR', node_id: null })).toBe(false);
+    expect(approvalDescriptionKey({ kind: 'INSTALLATION', alert_id: null, alert_type: null })).toBe('approve.descInstallation');
+    expect(ownerActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null })).toEqual(['reassign']);
+    expect(workOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null }, 'technician')).toEqual([]);
+    expect(workOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: 'n1' }, 'technician')).toEqual(['done']);
   });
 });
 

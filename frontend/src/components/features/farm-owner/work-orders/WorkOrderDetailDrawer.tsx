@@ -1,7 +1,10 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { WORK_ORDER_STATUS_TONE, workOrderActions, type OwnerAction, type WorkOrderActor } from '@/components/features/farm-owner/work-orders/workOrder.utils';
-import { Badge, Button, LoadingSkeleton, type BadgeTone } from '@/components/ui';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  WORK_ORDER_STATUS_TONE, hasChecklist, needsDeviceRegistration, workOrderActions, type OwnerAction, type WorkOrderActor,
+} from '@/components/features/farm-owner/work-orders/workOrder.utils';
+import { DEVICE_SETUP_PATH, type DeviceSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
+import { Badge, Button, ConfirmModal, LoadingSkeleton, type BadgeTone } from '@/components/ui';
 import { Drawer } from '@/components/ui/Drawer';
 import { NO_VALUE } from '@/constants/display';
 import { PARAMETER_LABELS } from '@/constants/parameterLabels';
@@ -80,16 +83,37 @@ export default function WorkOrderDetailDrawer({
     return t('detail.replacementAllocatedNoLabel');
   }
   const push = useToastStore(state => state.push);
+  const navigate = useNavigate();
   const { recordChecklist } = useWorkOrderActions();
+  // Mục checklist chờ xác nhận ghi Lỗi khi máy lắp đặt chưa đăng ký (là báo máy hỏng)
+  const [pendingDefect, setPendingDefect] = useState<{ itemIndex: number; note?: string | null } | null>(null);
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
   // Đổi kết quả thì giữ ghi chú cũ, vì backend xoá ghi chú khi không gửi
   function recordItem(itemIndex: number, result: ChecklistResult, current: { result: ChecklistResult | null; note?: string | null }): void {
     if (!workOrder || current.result === result) return;
+    if (result === 'DEFECT' && needsDeviceRegistration(workOrder)) {
+      setPendingDefect({ itemIndex, note: current.note });
+      return;
+    }
+    saveItem(itemIndex, result, current.note);
+  }
+  function saveItem(itemIndex: number, result: ChecklistResult, note?: string | null): void {
+    if (!workOrder) return;
     recordChecklist.mutate(
-      { workOrder, itemIndex, result, note: current.note },
-      { onSuccess: () => push(t('checklist.saved')), onError: error => push(apiErrorMessage(error), 'error') },
+      { workOrder, itemIndex, result, note },
+      {
+        onSuccess: () => { push(t('checklist.saved')); setPendingDefect(null); },
+        onError: error => push(apiErrorMessage(error), 'error'),
+      },
     );
+  }
+  // Mở thiết lập thiết bị với nhà và Zone của phiếu điền sẵn; camera không có Zone thì tự chọn
+  function openDeviceSetup(order: WorkOrder): void {
+    const state: DeviceSetupState | undefined = order.zone_id
+      ? { location: { farmId: order.farm_id, houseId: order.house_id, zoneId: order.zone_id }, returnTo: '/work-orders' }
+      : undefined;
+    navigate(DEVICE_SETUP_PATH, { state });
   }
 
   return (
@@ -193,8 +217,35 @@ export default function WorkOrderDetailDrawer({
               </section>
             )}
 
-            {/* checklist của phiếu phòng ngừa: kết quả, ghi chú, ảnh từng mục */}
-            {workOrder.kind === 'PREVENTIVE' && (workOrder.checklist ?? []).length > 0 && (
+            {/* Phiếu lắp đặt: máy đã đăng ký chưa; đang kiểm tra thì các điều còn thiếu */}
+            {workOrder.kind === 'INSTALLATION' && (
+              <section className="flex flex-col gap-3">
+                <p className="text-sm font-semibold text-charcoal">{t('detail.device')}</p>
+                <div className="flex flex-col gap-2 rounded-xl border border-warmGray/30 p-3">
+                  <p className="text-sm text-graphite">{workOrder.node_id ? t('detail.deviceRegistered') : t('detail.deviceNotRegistered')}</p>
+                  {!workOrder.node_id && actor !== 'reader' && ['OPEN', 'IN_PROGRESS'].includes(workOrder.status) && (
+                    <Button size="sm" className="self-start" onClick={() => openDeviceSetup(workOrder)}>{t('detail.registerDevice')}</Button>
+                  )}
+                </div>
+                {workOrder.status === 'VERIFYING' && (
+                  <div className="flex flex-col gap-1.5 rounded-xl border border-warmGray/30 p-3 text-sm">
+                    <span className="font-semibold text-charcoal">{t('detail.commissionTitle')}</span>
+                    {workOrder.commission_check && workOrder.commission_check.missing.length > 0 && (
+                      <>
+                        <span className="text-xs text-warmGray">{t('detail.commissionChecked', { time: dateTime(workOrder.commission_check.checked_at) })}</span>
+                        <ul className="list-disc pl-5 text-graphite">
+                          {workOrder.commission_check.missing.map(item => <li key={item}>{item}</li>)}
+                        </ul>
+                      </>
+                    )}
+                    <span className="text-xs text-warmGray">{t('detail.commissionWaiting')}</span>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* checklist của phiếu phòng ngừa và lắp đặt: kết quả, ghi chú, ảnh từng mục */}
+            {hasChecklist(workOrder) && (workOrder.checklist ?? []).length > 0 && (
               <section className="flex flex-col gap-3">
                 <p className="text-sm font-semibold text-charcoal">{t('detail.checklist')}</p>
                 <ol className="flex flex-col gap-2">
@@ -220,7 +271,8 @@ export default function WorkOrderDetailDrawer({
                       {entry.repair_work_order_id && <span className="text-xs font-semibold text-safetyOrange">{t('detail.checklistRepair')}</span>}
                       {canRecordChecklist && (
                         <div className="flex gap-2 pt-1">
-                          {(['OK', 'DEFECT'] as const).map(result => (
+                          {/* Phiếu lắp đặt đã đăng ký máy: máy hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
+                          {(workOrder.kind === 'INSTALLATION' && workOrder.node_id ? ['OK'] as const : ['OK', 'DEFECT'] as const).map(result => (
                             <Button
                               key={result}
                               size="sm"
@@ -250,7 +302,7 @@ export default function WorkOrderDetailDrawer({
                 <div className="flex flex-col gap-3 rounded-xl border border-warmGray/30 p-3">
                   <dl className="grid grid-cols-2 gap-3">
                     <Field label={t('detail.cause')}>{workOrder.cause ? t(`cause.${workOrder.cause}`) : NO_VALUE}</Field>
-                    <Field label={t('detail.result')}>{workOrder.result ? t(`result.${workOrder.result}`) : NO_VALUE}</Field>
+                    <Field label={t('detail.result')}>{workOrder.result ? t(workOrder.kind === 'INSTALLATION' ? 'result.installed' : `result.${workOrder.result}`) : NO_VALUE}</Field>
                   </dl>
                   {workOrder.work_note && (
                     <dl><Field label={t('detail.workNote')}><span className="whitespace-pre-line font-normal">{workOrder.work_note}</span></Field></dl>
@@ -304,7 +356,12 @@ export default function WorkOrderDetailDrawer({
         </p>
       )}
 
-      {/* Nút thao tác theo trạng thái và người xem (workOrderActions) */}
+      {/* Phiếu lắp đặt chưa đóng không huỷ riêng được */}
+      {workOrder && actor === 'owner' && workOrder.kind === 'INSTALLATION' && ['OPEN', 'IN_PROGRESS', 'WAITING_PARTS'].includes(workOrder.status) && (
+        <p className="pt-3 text-xs text-warmGray">{t(workOrder.node_id ? 'detail.installationHintRegistered' : 'detail.installationHint')}</p>
+      )}
+
+      {/* Nút thao tác theo trạng thái và người xem (workOrderActions); lắp đặt chưa đăng ký thì khoá báo xong */}
       {workOrder && actions.length > 0 && (
         <div className="flex flex-wrap justify-end gap-2 border-t border-warmGray/15 pt-4">
           {actions.map(action => (
@@ -312,6 +369,7 @@ export default function WorkOrderDetailDrawer({
               key={action}
               size="sm"
               variant={ACTION_VARIANT[action]}
+              disabled={action === 'done' && needsDeviceRegistration(workOrder)}
               onClick={() => onAction(action, workOrder)}
             >
               {t(`action.${action}`)}
@@ -319,6 +377,16 @@ export default function WorkOrderDetailDrawer({
           ))}
         </div>
       )}
+      <ConfirmModal
+        open={Boolean(pendingDefect)}
+        title={t('checklist.defectConfirmTitle')}
+        description={t('checklist.defectConfirmDesc')}
+        confirmLabel={t('checklist.defectConfirm')}
+        danger
+        loading={recordChecklist.isPending}
+        onCancel={() => setPendingDefect(null)}
+        onConfirm={() => pendingDefect && saveItem(pendingDefect.itemIndex, 'DEFECT', pendingDefect.note)}
+      />
     </Drawer>
   );
 }

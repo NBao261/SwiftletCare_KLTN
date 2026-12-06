@@ -6,9 +6,9 @@ const failWith = (status: number, code?: string) => ({ response: { status, data:
 
 describe('lý do đăng ký thiết bị thất bại', () => {
   it('mỗi mã lỗi của backend có câu riêng', () => {
-    const titles = ['INVALID_DEVICE_LABEL', 'DEVICE_REVOKED', 'DEVICE_ALREADY_REGISTERED', 'DEVICE_IN_OTHER_FARM', 'SETUP_LOCATION_NOT_ALLOWED']
+    const titles = ['INVALID_DEVICE_LABEL', 'DEVICE_REVOKED', 'DEVICE_ALREADY_REGISTERED', 'DEVICE_IN_OTHER_FARM', 'SETUP_LOCATION_NOT_ALLOWED', 'DEVICE_RESERVED']
       .map(code => describeRegistrationFailure(failWith(409, code)).title)
-    expect(new Set(titles).size).toBe(5)
+    expect(new Set(titles).size).toBe(6)
   })
 
   it('đã đăng ký trong farm này khác với đang thuộc farm khác', () => {

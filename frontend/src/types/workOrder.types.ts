@@ -4,14 +4,14 @@ import type { AlertType } from '@/types/alert.types';
 export type WorkOrderStatus =
   'OPEN' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'VERIFYING' | 'AWAITING_APPROVAL' | 'CLOSED' | 'CANCELLED';
 
-// Loại phiếu: sửa chữa hoặc bảo trì phòng ngừa
-export type WorkOrderKind = 'REPAIR' | 'PREVENTIVE';
+// Loại phiếu: sửa chữa, bảo trì phòng ngừa, hoặc lắp một máy của kế hoạch lắp đặt
+export type WorkOrderKind = 'REPAIR' | 'PREVENTIVE' | 'INSTALLATION';
 
 // Kết cục một lần tới nhà của phiếu sửa chữa
 export type VisitOutcome = 'FIXED' | 'FALSE_ALERT' | 'DEVICE_DAMAGED' | 'NOT_RESOLVED';
 
 // Nguồn mở Work Order
-export type WorkOrderOrigin = 'ALERT' | 'OUTAGE' | 'EXPERT' | 'ONSITE_CHECK' | 'MANUAL' | 'PLAN' | 'CHECKLIST' | 'RECOMMENDATION';
+export type WorkOrderOrigin = 'ALERT' | 'OUTAGE' | 'EXPERT' | 'ONSITE_CHECK' | 'MANUAL' | 'PLAN' | 'CHECKLIST' | 'RECOMMENDATION' | 'INSTALLATION';
 
 // nguyên nhân thợ tìm thấy tại chỗ
 export type SiteCause = 'WATER' | 'NOZZLE' | 'PUMP' | 'FAN' | 'DOOR' | 'SENSOR' | 'SPEAKER' | 'OTHER';
@@ -22,7 +22,7 @@ export type WorkOrderResult = 'REPAIRED' | 'SELF_RECOVERED' | 'DONE' | 'FALSE_AL
 // kết quả 1 mục checklist; null = chưa làm
 export type ChecklistResult = 'OK' | 'DEFECT';
 
-// Một mục checklist của Work Order phòng ngừa (api-spec ChecklistItem)
+// Một mục checklist của Work Order phòng ngừa hoặc lắp đặt (api-spec ChecklistItem)
 export interface WorkOrderChecklistItem {
   item: string;
   result: ChecklistResult | null;
@@ -86,8 +86,13 @@ export interface WorkOrder {
   plan_id?: string | null;
   // Khuyến nghị đã mở Work Order này (nguồn RECOMMENDATION)
   recommendation_id?: string | null;
-  // Work Order phòng ngừa: checklist chép từ mẫu của kế hoạch; sửa chữa thì rỗng
+  // Phòng ngừa: checklist chép từ mẫu của kế hoạch; lắp đặt: checklist mặc định của loại máy cộng mục thêm; sửa chữa thì rỗng
   checklist?: WorkOrderChecklistItem[];
+  // Phiếu lắp đặt: kế hoạch và dòng máy của nó
+  installation_plan_id?: string | null;
+  installation_line_id?: string | null;
+  // Phiếu lắp đặt đang kiểm tra: lần kiểm vận hành gần nhất, missing là chữ backend viết sẵn cho người đọc
+  commission_check?: { checked_at: string; missing: string[] } | null;
   title: string;
   description: string | null;
   status: WorkOrderStatus;

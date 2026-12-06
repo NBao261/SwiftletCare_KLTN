@@ -106,6 +106,7 @@ export const workOrderOriginDict: Dictionary<WorkOrderOrigin> = {
     PLAN: 'Kế hoạch bảo trì đến hạn',
     CHECKLIST: 'Mục checklist bảo trì ghi hỏng',
     RECOMMENDATION: 'Chủ nhà yến chấp nhận khuyến nghị',
+    INSTALLATION: 'Kế hoạch lắp đặt',
   },
   en: {
     ALERT: 'Equipment alert',
@@ -116,6 +117,7 @@ export const workOrderOriginDict: Dictionary<WorkOrderOrigin> = {
     PLAN: 'Maintenance plan due',
     CHECKLIST: 'Maintenance checklist item marked defective',
     RECOMMENDATION: 'Recommendation accepted by the Farm Owner',
+    INSTALLATION: 'Installation plan',
   },
 };
 
