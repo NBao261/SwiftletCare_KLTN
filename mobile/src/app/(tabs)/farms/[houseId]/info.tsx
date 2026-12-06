@@ -1,21 +1,17 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller'
-import { router, useLocalSearchParams } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
+import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { CreateItemSheet } from '@/components/farm/settings/CreateItemSheet'
-import { HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
-import { HouseLocationSection } from '@/components/farm/settings/HouseLocationSection'
-import { HouseStageSection } from '@/components/farm/settings/HouseStageSection'
-import { ZoneInfoSection } from '@/components/farm/settings/ZoneInfoSection'
-import { ZoneSettingsTabs } from '@/components/farm/settings/ZoneSettingsTabs'
+import { HOUSE_INFO_SECTION_ID, HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
@@ -24,6 +20,7 @@ import { useFarms } from '@/hooks/farm/useFarms'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useSingleSectionEdit } from '@/hooks/farm/useSingleSectionEdit'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
+import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
@@ -32,58 +29,49 @@ import { getZoneFloorRule } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
 const SECTION_SKELETON_HEIGHT = 76
-const SKELETON_COUNT = 3
 
-/** Thông tin một nhà yến (⋮ của thẻ farm › Cài đặt trang trại › Nhà yến): thông tin nhà, giai đoạn nhà, vị trí nhà yến, rồi các
- * khu vực của nhà — thêm, sửa tên và tầng, xoá (FARM-FR-002/003, BR-46). Tham số, camera và bộ điều khiển ở Cài đặt nhà (⚙ của
- * màn nhà). Mỗi mục sửa và lưu riêng, mỗi lúc một mục */
-export default function HouseInfoScreen() {
+/** Trang "Thông tin nhà" của chủ trại (bánh răng của thẻ nhà trong danh sách nhà của farm — user, 05/12/2026): một khung ba phần nhà
+ * · khu vực · vị trí, mở sẵn; "Sửa" sửa nhà và các khu vực trong một form, xoá khu vực ngay trong form; "+ Thêm khu vực" dưới danh
+ * sách khu vực; xoá nhà ở cuối khung (FARM-FR-002). Cài đặt của nhà (tham số, thiết bị, loa ru) ở ⚙ trong màn nhà */
+function HouseInfoScreen() {
   const palette = usePalette()
   const language = useLanguage()
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
-  const { houseId } = useLocalSearchParams<{ houseId: string }>()
+  // Mở từ lối tắt thì ‹ về màn đó, không thì về danh sách nhà
+  const returnBack = useReturnBack()
+  const goBack = returnBack ?? (() => router.back())
+  const { houseId = '' } = useLocalSearchParams<{ houseId?: string }>()
+  const user = useAuthStore(state => state.user)
   const housesQuery = useAllHouses()
   const house = housesQuery.houses.find(item => item._id === houseId) ?? null
   // Nhà dùng toạ độ của trang trại chứa nó (backend chưa có toạ độ riêng của nhà)
   const farmsQuery = useFarms()
   const farmCoordinates = (farmsQuery.data?.data ?? []).find(item => item._id === house?.farm_id)?.coordinates ?? null
-  const user = useAuthStore(state => state.user)
   const zonesQuery = useHouseZones(houseId)
   const zones = zonesQuery.data ?? []
-  const [selectedZoneId, setSelectedZoneId] = useState<string | null>(null)
-  const zone = zones.find(item => item._id === selectedZoneId) ?? zones[0] ?? null
-  const createZone = useCreateZone()
-  const canCreateZone = canPerform(user, 'createZone')
-  const editor = useSingleSectionEdit()
+  const editor = useSingleSectionEdit({ sectionId: HOUSE_INFO_SECTION_ID, isEditing: false })
   const toast = useToastMessage()
+  const createZone = useCreateZone()
+  const [isZoneSheetOpen, setZoneSheetOpen] = useState(false)
   // Mỗi lần mở sheet một key mới để sheet bắt đầu trống
   const [sheetKey, setSheetKey] = useState(0)
-  const [isZoneSheetOpen, setZoneSheetOpen] = useState(false)
-
-  // Đổi khu vực khi đang sửa dở thì hỏi bỏ thay đổi trước
-  const selectZone = (zoneId: string) =>
-    editor.confirmDiscard(() => {
-      editor.finishEditing()
-      setSelectedZoneId(zoneId)
-    })
+  const canCreateZone = canPerform(user, 'createZone')
+  const canDeleteZone = canPerform(user, 'deleteHouse')
 
   const openZoneSheet = () => {
     setSheetKey(key => key + 1)
     setZoneSheetOpen(true)
   }
-
   const retry = () => refetchVisibleQueries(queryClient)
 
   if (!house) {
     return (
       <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-        <AppHeader title={t('Thông tin nhà')} onBack={() => router.back()} />
+        <AppHeader title={t('Thông tin nhà')} onBack={goBack} />
         <View style={styles.content}>
           {housesQuery.isLoading ? (
-            Array.from({ length: SKELETON_COUNT }, (_, index) => (
-              <Skeleton key={index} width="100%" height={SECTION_SKELETON_HEIGHT} delayMs={index * 75} />
-            ))
+            <Skeleton width="100%" height={SECTION_SKELETON_HEIGHT} />
           ) : (
             <EmptyState
               message={housesQuery.isError ? t('Không tải được') : t('Không tìm thấy nhà yến')}
@@ -96,50 +84,21 @@ export default function HouseInfoScreen() {
     )
   }
 
-  const renderZone = () => {
-    if (zonesQuery.isLoading) return <Skeleton width="100%" height={SECTION_SKELETON_HEIGHT} />
-    if (zonesQuery.isError) {
-      return <EmptyState message={t('Không tải được danh sách khu vực')} actionLabel={t('Thử lại')} onAction={retry} />
-    }
-    if (!zone) {
-      return (
-        <EmptyState
-          message={t('Nhà chưa có khu vực')}
-          actionLabel={canCreateZone ? t('Thêm khu vực') : undefined}
-          onAction={canCreateZone ? openZoneSheet : undefined}
-        />
-      )
-    }
-    return (
-      // key = zone: đổi khu vực thì mục dựng lại, không mang bản nháp của khu vực trước
-      <ZoneInfoSection
-        key={zone._id}
-        zone={zone}
-        houseFloors={house.floors}
-        otherZoneNames={zones.flatMap(item => (item._id === zone._id ? [] : [item.name]))}
-        editor={editor}
-        onSaved={toast.show}
-        onDeleted={message => {
-          setSelectedZoneId(null)
-          toast.show(message)
-        }}
-      />
-    )
-  }
+  const farmId = house.farm_id
 
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
-        <AppHeader title={t('Thông tin nhà')} onBack={() => router.back()} />
+        <AppHeader
+          onBack={goBack}
+          leading={<HeaderPicker title={t('Thông tin nhà')} subtitle={house.name} accessibilityLabel={t('Thông tin nhà')} />}
+        />
         <KeyboardAwareScrollView
           bottomOffset={FORM_KEYBOARD_BOTTOM_OFFSET}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxl }]}
         >
-          <Text variant="small" weight="semiBold" color={palette.textSecondary} style={styles.groupLabel}>
-            {house.name}
-          </Text>
           <HouseInfoSection
             house={house}
             zones={zones}
@@ -148,24 +107,12 @@ export default function HouseInfoScreen() {
             )}
             editor={editor}
             onSaved={toast.show}
-            // Nhà đã xoá: không còn gì để xem, về danh sách farm của tab Trang trại
-            onDeleted={() => router.dismissTo('/(tabs)/farms')}
+            // Nhà đã xoá: về danh sách nhà của farm
+            onDeleted={() => router.dismissTo({ pathname: '/(tabs)/farms/houses/[farmId]', params: { farmId } })}
+            farmCoordinates={farmCoordinates}
+            onAddZone={canCreateZone ? openZoneSheet : undefined}
+            onZoneDeleted={canDeleteZone ? toast.show : undefined}
           />
-          <HouseStageSection house={house} editor={editor} onSaved={toast.show} />
-          <HouseLocationSection farmCoordinates={farmCoordinates} editor={editor} />
-
-          <Text variant="small" weight="semiBold" color={palette.textSecondary} style={styles.groupLabel}>
-            {t('Theo khu vực')}
-          </Text>
-          {zones.length > 0 && (
-            <ZoneSettingsTabs
-              zones={zones}
-              selectedZoneId={zone?._id ?? null}
-              onSelect={selectZone}
-              onAdd={canCreateZone ? openZoneSheet : undefined}
-            />
-          )}
-          {renderZone()}
         </KeyboardAwareScrollView>
         <FormKeyboardToolbar />
 
@@ -180,8 +127,7 @@ export default function HouseInfoScreen() {
           existingNames={zones.map(item => item.name)}
           duplicateMessage={t('Nhà đã có khu vực tên này')}
           submit={async (name, floor) => {
-            const created = await createZone.mutateAsync({ houseId: house._id, payload: { name, floor } })
-            setSelectedZoneId(created._id)
+            await createZone.mutateAsync({ houseId: house._id, payload: { name, floor } })
           }}
           onCreated={() => {
             setZoneSheetOpen(false)
@@ -199,6 +145,14 @@ export default function HouseInfoScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
-  // Nhãn nhóm viết hoa như "BILL TO" trong ảnh mẫu
-  groupLabel: { textTransform: 'uppercase', letterSpacing: 1, marginTop: Spacing.sm },
 })
+
+/** Thông tin nhà là trang của chủ trại; vai trò khác (link cũ) sang Cài đặt nhà của cùng nhà như trước */
+export default function HouseInfoRoute() {
+  const user = useAuthStore(state => state.user)
+  const { houseId = '' } = useLocalSearchParams<{ houseId?: string }>()
+  if (!canPerform(user, 'editHouse')) {
+    return <Redirect href={{ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId } }} />
+  }
+  return <HouseInfoScreen />
+}

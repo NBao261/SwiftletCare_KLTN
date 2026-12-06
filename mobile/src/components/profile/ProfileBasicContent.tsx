@@ -17,7 +17,7 @@ import { LogoutButton } from '@/components/auth/LogoutButton'
 import { HomeSection } from '@/components/home/HomeSection'
 import { ExpertActivityCard } from '@/components/profile/ExpertActivityCard'
 import { LanguageFlag } from '@/components/profile/LanguageFlag'
-import { ProfileAvatar } from '@/components/profile/ProfileAvatar'
+import { UserAvatar } from '@/components/common/UserAvatar'
 import { ProfileRow } from '@/components/profile/ProfileRow'
 import { PushDeviceRow } from '@/components/profile/PushDeviceRow'
 import { Card } from '@/components/ui/card'
@@ -38,7 +38,7 @@ interface ProfileBasicContentProps {
   bottomPadding: number
 }
 
-// Trang Tài khoản cơ bản cho role chưa có trang đầy đủ (Domain Expert, Farm Technician) — cùng khung OwnerProfileContent (ProfileAvatar,
+// Trang Tài khoản cơ bản cho role chưa có trang đầy đủ (Domain Expert, Farm Technician) — cùng khung OwnerProfileContent (UserAvatar,
 // ProfileRow, LanguageFlag, Privacy): hồ sơ, thẻ Hoạt động chuyên gia nổi bật ngay dưới (chuyên gia), thông tin tài khoản, thông báo trong app, nhận push trên máy này (kỹ thuật
 // viên, ALERT-FR-002), đổi mật khẩu, ngôn ngữ, đăng xuất
 export function ProfileBasicContent({ user, language, isSwitching, onSwitchLanguage, bottomPadding }: ProfileBasicContentProps) {
@@ -56,7 +56,7 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
     >
       {/* Hồ sơ: ảnh đại diện, họ tên, vai trò — đồng bộ với OwnerProfileContent */}
       <View style={styles.identity}>
-        <ProfileAvatar fullName={user?.full_name} avatarUrl={user?.avatar_url} />
+        <UserAvatar size="large" />
         <Text variant="heading" weight="semiBold" center>
           {user?.full_name || '_'}
         </Text>

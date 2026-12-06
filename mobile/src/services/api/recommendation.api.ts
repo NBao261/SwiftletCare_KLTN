@@ -20,6 +20,10 @@ export const recommendationApi = {
       params: { farmId: houseId ? undefined : farmId, houseId, status, page, limit },
     }),
 
+  // Một khuyến nghị (GET /recommendations/{id}); không có quyền 403, không có 404
+  get: (recommendationId: string) =>
+    apiClient.get<ApiResponse<Recommendation>>(ENDPOINTS.RECOMMENDATION_DETAIL(recommendationId)),
+
   // Mở một phiếu công việc hoặc đổi tham số mọi zone của nhà theo luật; khuyến nghị không còn mở thì 409
   accept: (recommendationId: string) =>
     apiClient.post<ApiResponse<Recommendation>>(ENDPOINTS.RECOMMENDATION_ACCEPT(recommendationId)),

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { CaretRightIcon, GraduationCapIcon, WarningCircleIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
@@ -13,7 +13,7 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
-import { PressableScale } from '@/components/ui/pressable-scale'
+import { AlertGlowFrame } from '@/components/common/AlertGlowFrame'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
@@ -124,14 +124,17 @@ export function HouseCheckBoard() {
     // Cảnh báo & việc chờ của nhà, cùng nội dung tab thứ hai của màn nhà: "1 cảnh báo · 7 việc chờ"
     const alertTaskText = `${t('{count} cảnh báo', { count: openAlerts })} · ${t('{count} việc chờ', { count: taskCount })}`
     const hasAlertOrTask = openAlerts > 0 || taskCount > 0
+    // Nhà có cảnh báo đang mở: viền cam loang chạy quanh thẻ, như thẻ nhà của kỹ thuật viên (user, 05/12/2026)
+    const hasAlert = openAlerts > 0
 
-    return (
+    const card = (
       <Card
         key={house._id}
         onPress={() => openHouse(house)}
+        hasPressEffect={false}
         accessibilityLabel={`${house.name}, ${alertTaskText}, ${connectionText}`}
         accessibilityHint={t('Mở màn nhà yến')}
-        style={[styles.houseCard, { borderColor: palette.border }]}
+        style={[styles.houseCard, hasAlert ? styles.cardInGlow : { borderColor: palette.border }]}
       >
         <View style={styles.texts}>
           {/* Hàng 1: tên nhà bên trái, on/off ở góc phải cùng hàng (user, 01/12/2026) */}
@@ -170,7 +173,7 @@ export function HouseCheckBoard() {
           </View>
         </View>
         {/* Lối vào chi tiết kiểu chữ nhạt bên phải như ảnh mẫu (user, 01/12/2026): chỉ mũi tên › cỡ 24, không chữ, không nền */}
-        <PressableScale
+        <Pressable
           style={styles.openLink}
           onPress={() => openHouse(house)}
           hitSlop={Spacing.md}
@@ -178,9 +181,10 @@ export function HouseCheckBoard() {
           accessibilityLabel={t('Xem chi tiết {name}', { name: house.name })}
         >
           <CaretRightIcon size={24} color={palette.textSecondary} weight="bold" />
-        </PressableScale>
+        </Pressable>
       </Card>
     )
+    return hasAlert ? <AlertGlowFrame key={house._id}>{card}</AlertGlowFrame> : card
   }
 
   const renderBody = () => {
@@ -205,6 +209,7 @@ export function HouseCheckBoard() {
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
+        isTinted
         title={t('Nhà yến')}
         right={
           <View style={styles.headerActions}>
@@ -272,6 +277,8 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   // Thẻ trắng một hàng, viền mảnh để tách khỏi nền Paper (user, 01/12/2026)
   houseCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, borderWidth: BorderWidth.regular },
+  // Trong khung cam: không viền xám
+  cardInGlow: { borderWidth: 0 },
   houseList: { gap: Spacing.md },
   texts: { flex: 1, minWidth: 0, gap: Spacing.sm },
   // Tên co lại, cắt "…" khi dài; on/off giữ nguyên bề ngang ở góc phải

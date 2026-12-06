@@ -8,6 +8,7 @@ import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
+import { RETURN_TO_HOME } from '@/utils/navigation.utils'
 import { selectTechnicianHouses, type TechnicianHouseRow } from '@/utils/technicianHouse.utils'
 
 // Trang chủ chỉ nêu vài nhà gấp nhất; đủ danh sách ở tab Nhà được giao
@@ -58,7 +59,9 @@ export function TechnicianHousesToCheck({ rows, isLoading, isError, onRetry }: T
         return (
           <Pressable
             key={row.house._id}
-            onPress={() => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: row.house._id } })}
+            onPress={() =>
+              router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: row.house._id, returnTo: RETURN_TO_HOME } })
+            }
             style={[styles.row, index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider }]}
             accessibilityRole="button"
             accessibilityLabel={`${row.house.name}, ${issues}`}

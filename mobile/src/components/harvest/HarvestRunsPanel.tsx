@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { PlusIcon } from 'phosphor-react-native'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { HarvestCycleCard } from '@/components/harvest/HarvestCycleCard'
 import { HarvestRunDetailSheet } from '@/components/harvest/HarvestRunDetailSheet'
 import { HarvestRunRow } from '@/components/harvest/HarvestRunRow'
@@ -10,6 +9,7 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Radius } from '@/constants/theme'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
@@ -120,7 +120,9 @@ export function HarvestRunsPanel({ house, onDone, initialTab = 'runs' }: Harvest
   const renderCycles = () => {
     if (cyclesQuery.isLoading) return <Skeleton width="100%" height={ROW_SKELETON_HEIGHT} radius={Radius.md} />
     if (cyclesQuery.isError) {
-      return <EmptyState message={t('Không tải được chu kỳ thu')} actionLabel={t('Thử lại')} onAction={() => cyclesQuery.refetch()} />
+      return (
+        <EmptyState message={t('Không tải được chu kỳ thu')} actionLabel={t('Thử lại')} onAction={() => cyclesQuery.refetch()} />
+      )
     }
     const cycles = cyclesQuery.data ?? []
     if (cycles.length === 0) {
@@ -146,20 +148,22 @@ export function HarvestRunsPanel({ house, onDone, initialTab = 'runs' }: Harvest
   return (
     <>
       {canRecord && (
-        <Button label={t('Ghi lần thu')} trailingIcon={PlusIcon} onPress={() => openRunSheet(null)} disabled={targetZoneId === ''} />
+        <Button
+          label={t('Ghi lần thu')}
+          trailingIcon={PlusIcon}
+          onPress={() => openRunSheet(null)}
+          disabled={targetZoneId === ''}
+        />
       )}
       {canRecord && hasNoZone && (
         <Text variant="small" color={palette.textSecondary}>
           {t('Nhà này chưa có Zone nên chưa ghi được đợt thu')}
         </Text>
       )}
-      <ChoiceChips
-        isFullBleed
+      {/* Thanh tab gạch chân dùng chung (components/ui/underline-tabs); số lần thu chờ xác nhận là ô cam trên tab */}
+      <UnderlineTabs
         options={[
-          {
-            id: 'runs',
-            label: pendingCount > 0 ? t('Các lần thu · {count} chờ xác nhận', { count: pendingCount }) : t('Các lần thu'),
-          },
+          { id: 'runs', label: t('Các lần thu'), count: pendingCount },
           { id: 'cycles', label: t('Chu kỳ thu') },
         ]}
         selectedId={tab}

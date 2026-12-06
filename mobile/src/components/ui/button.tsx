@@ -20,7 +20,7 @@ interface ButtonProps {
   trailingIcon?: Icon
   loading?: boolean
   disabled?: boolean
-  // Chỉ cho variant link
+  // Màu chữ thay màu mặc định của variant (link mặc định textSecondary; nút Đăng xuất chữ xanh lá)
   color?: string
   // Câu đọc cho trình đọc màn hình khi cần rõ hơn chữ trên nút
   accessibilityLabel?: string
@@ -49,21 +49,20 @@ export function Button({
   const variantStyle = {
     primary: [filledStyle, { backgroundColor: palette.primary }],
     secondary: [filledStyle, { backgroundColor: palette.surface }],
-    outline: [
-      filledStyle,
-      { backgroundColor: palette.surface, borderWidth: BorderWidth.strong, borderColor: palette.border },
-    ],
+    outline: [filledStyle, { backgroundColor: palette.surface, borderWidth: BorderWidth.strong, borderColor: palette.border }],
     inverse: [filledStyle, { backgroundColor: palette.inverse }],
     link: styles.link,
   }[variant]
 
-  const textColor = {
-    primary: palette.onPrimary,
-    secondary: palette.text,
-    outline: palette.text,
-    inverse: palette.onInverse,
-    link: color ?? palette.textSecondary,
-  }[variant]
+  const textColor =
+    color ??
+    {
+      primary: palette.onPrimary,
+      secondary: palette.text,
+      outline: palette.text,
+      inverse: palette.onInverse,
+      link: palette.textSecondary,
+    }[variant]
 
   return (
     <PressableScale
@@ -76,7 +75,7 @@ export function Button({
       style={[variantStyle, isDisabled && styles.disabled, style]}
     >
       {loading ? (
-        <ActivityIndicator color={isLink ? palette.textSecondary : textColor} />
+        <ActivityIndicator color={textColor} />
       ) : (
         <>
           <Text variant="button" color={textColor} style={[styles.label, isLink && styles.underline]}>

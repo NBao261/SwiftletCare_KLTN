@@ -14,8 +14,9 @@ import { getAlertStatusLabel, getAlertTypeLabel, getAlertVerdictLabel, getSeveri
 import { t } from '@/utils/i18n.utils'
 
 // Hàng cao cố định để danh sách dài cuộn mượt (đặc tả §8)
-// 4 dòng chữ (tiêu đề + 3 dòng nhỏ) cộng lề; cỡ chữ nội dung tăng 1 pt (02/12/2026) nên cao thêm 8 cho còn khoảng thở
-export const ALERT_ROW_HEIGHT = 120
+// Nhãn mức độ (26) + tiêu đề 1 dòng (22) + 3 dòng nhỏ (vị trí 18, giờ có nhãn 26, nhắc lại 18) + lề 24 + viền 3 = 137, làm tròn
+// 144 cho còn khoảng thở (mức độ lên hàng riêng, user 05/12/2026)
+export const ALERT_ROW_HEIGHT = 144
 const ACTION_WIDTH = 96
 
 interface AlertRowProps {
@@ -85,12 +86,13 @@ export const AlertRow = memo(function AlertRow({
         .join(', ')}
       accessibilityHint={canSwipe ? t('Vuốt sang trái để xác nhận, hoặc mở chi tiết') : t('Mở chi tiết cảnh báo')}
     >
-      <View style={styles.titleRow}>
+      {/* Bố cục chung với dòng cảnh báo của chuông (user, 05/12/2026): mức độ / tiêu đề / vị trí / giờ ngày */}
+      <View style={styles.severityRow}>
         <SeverityLabel severity={alert.severity} />
-        <Text variant="body" weight="semiBold" numberOfLines={1} style={styles.flex}>
-          {getAlertTypeLabel(alert.type)}
-        </Text>
       </View>
+      <Text variant="body" weight="semiBold" numberOfLines={1}>
+        {getAlertTypeLabel(alert.type)}
+      </Text>
       <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
         {locationText}
       </Text>
@@ -153,7 +155,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.md,
     justifyContent: 'space-between',
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  severityRow: { flexDirection: 'row' },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1 },
   tag: { borderRadius: Radius.full, paddingHorizontal: Spacing.sm, paddingVertical: Spacing.xs },

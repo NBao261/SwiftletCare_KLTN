@@ -37,7 +37,8 @@ function OverrideRow({ log, hasDivider }: { log: RelayOverrideLog; hasDivider: b
         <Text variant="body" weight="semiBold" style={styles.flex}>
           {`${getRelayLabel(log.relay)} · ${log.state ? t('Bật') : t('Tắt')}`}
         </Text>
-        <Text variant="small" color={log.ended_at ? palette.textSecondary : palette.houseHealthy}>
+        {/* Lệnh ép đang chạy là relay đang ở tay người, cùng màu cam như RelayRow và ActuatorSection */}
+        <Text variant="small" color={log.ended_at ? palette.textSecondary : palette.alert}>
           {getEndReasonLabel(log)}
         </Text>
       </View>

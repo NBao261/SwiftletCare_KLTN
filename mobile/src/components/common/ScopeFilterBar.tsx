@@ -7,12 +7,12 @@ import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
 
-// Mỗi ô cao tối thiểu 56: nhãn nhỏ + tên, đủ vùng chạm 44 (MOBILE_GUIDE 3.7)
-const FIELD_MIN_HEIGHT = 56
+// Mỗi ô cao tối thiểu 48: một dòng tên, đủ vùng chạm 44 (MOBILE_GUIDE 3.7)
+const FIELD_MIN_HEIGHT = 48
 
 export interface ScopeFilterField {
   key: string
-  // Nhãn nhỏ xám ở trên, ví dụ "Trang trại đang xem"
+  // Tên ô cho trình đọc màn hình, ví dụ "Trang trại đang xem" — không hiện trên ô (user, 05/12/2026: bỏ dòng chữ nhỏ)
   label: string
   // Tên đang chọn, đậm ở dưới
   value: string
@@ -25,7 +25,7 @@ export interface ScopeFilterField {
   disabled?: boolean
 }
 
-// Một ô của hàng lọc: nhãn nhỏ xám ở trên, tên đang chọn đậm ở dưới, ▾ bên phải
+// Một ô của hàng lọc: tên đang chọn đậm và ▾ bên phải; nhãn ô chỉ đọc cho trình đọc màn hình
 function ScopeField({ field, onPress }: { field: ScopeFilterField; onPress?: () => void }) {
   const palette = usePalette()
 
@@ -40,14 +40,15 @@ function ScopeField({ field, onPress }: { field: ScopeFilterField; onPress?: () 
         onPress ? t('{label}: {value}, bấm để đổi', { label: field.label, value: field.value }) : `${field.label}: ${field.value}`
       }
     >
-      <View style={styles.fieldTexts}>
-        <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
-          {field.label}
-        </Text>
-        <Text variant="body" weight="semiBold" numberOfLines={1} color={onPress ? palette.text : palette.textSecondary}>
-          {field.value}
-        </Text>
-      </View>
+      <Text
+        variant="body"
+        weight="semiBold"
+        numberOfLines={1}
+        color={onPress ? palette.text : palette.textSecondary}
+        style={styles.fieldTexts}
+      >
+        {field.value}
+      </Text>
       {onPress && <CaretDownIcon size={14} color={palette.text} weight="bold" />}
     </Pressable>
   )
@@ -115,6 +116,6 @@ const styles = StyleSheet.create({
   fieldTexts: { flex: 1, minWidth: 0 },
   divider: { width: BorderWidth.hairline, marginVertical: Spacing.md },
   clearCell: { flexDirection: 'row' },
-  // Vùng chạm 48 × 56, đủ 44 (MOBILE_GUIDE 3.7)
+  // Vùng chạm 48 × 48, đủ 44 (MOBILE_GUIDE 3.7)
   clear: { width: 48, minHeight: FIELD_MIN_HEIGHT, alignItems: 'center', justifyContent: 'center' },
 })

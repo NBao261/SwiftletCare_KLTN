@@ -30,7 +30,7 @@ export interface AlertsPrefs {
   verdict: VerdictFilter | null
 }
 
-// Lựa chọn ở màn Phân tích, nhớ khi tắt app (đặc tả Menu Phân tích §8)
+// Lựa chọn ở màn Phân tích; tắt app vẫn nhớ khoảng, chỉ số, kỳ, cách sắp — tab và mục đang xem chỉ giữ trong lúc mở app
 export interface AnalyticsPrefs {
   tab: AnalyticsTab
   range: AnalyticsRange
@@ -47,8 +47,6 @@ export interface AnalyticsPrefs {
 export interface FarmPrefs {
   currentFarmId?: string
   lastHouseIdByFarm: Record<string, string>
-  // Nhà đã ghim lên đầu danh sách, chung mọi farm — như web (pinnedHouseStore)
-  pinnedHouseIds: string[]
   lastZoneIdByHouse: Record<string, string>
   isCameraCollapsed: boolean
   // Tự phát camera khi dùng dữ liệu di động; chưa chọn thì hỏi một lần
@@ -63,7 +61,6 @@ export interface FarmPrefs {
 // Giá trị mặc định dùng chung, đông cứng để selector trả về cùng một object khi chưa có gì
 export const EMPTY_FARM_PREFS: Readonly<FarmPrefs> = Object.freeze({
   lastHouseIdByFarm: {},
-  pinnedHouseIds: [],
   lastZoneIdByHouse: {},
   isCameraCollapsed: false,
 })
@@ -72,7 +69,6 @@ interface FarmPrefsState {
   byUserId: Record<string, FarmPrefs>
   setCurrentFarm: (userId: string, farmId: string) => void
   setLastHouse: (userId: string, farmId: string, houseId: string) => void
-  togglePinnedHouse: (userId: string, houseId: string) => void
   setLastZone: (userId: string, houseId: string, zoneId: string) => void
   setCameraCollapsed: (userId: string, isCollapsed: boolean) => void
   setCellularAutoplay: (userId: string, choice: CellularAutoplay) => void
@@ -92,21 +88,27 @@ function updatePrefs(
 }
 
 // Lựa chọn của một tài khoản để lưu xuống máy: bỏ bộ lọc tab Cảnh báo — bộ lọc chỉ giữ trong lúc mở app, tắt app mở lại là về "tất cả"
-// (user, 02/12/2026)
-function withoutAlertsPrefs(prefs: FarmPrefs): FarmPrefs {
+// (user, 02/12/2026); bỏ cả tab và mục đang xem ở Phân tích — mở lại app là về tab đầu như mọi hàng tab (user, 06/12/2026)
+function withoutSessionPrefs(prefs: FarmPrefs): FarmPrefs {
   const saved = { ...prefs }
   delete saved.alerts
+  if (saved.analytics) {
+    const analytics = { ...saved.analytics }
+    delete analytics.tab
+    delete analytics.sectionByGroup
+    saved.analytics = analytics
+  }
   return saved
 }
 
 // Đọc dữ liệu đã lưu của bản cũ. Trước bản 2 (thứ tự nhà tự sắp) thì bỏ hết; từ bản 2 giữ mọi lựa chọn, trừ bộ lọc tab Cảnh báo
-// (từ bản 5 không còn lưu)
+// (từ bản 5 không còn lưu) và tab, mục đang xem ở Phân tích (từ bản 6)
 export function migrateFarmPrefs(persistedState: unknown, version: number): Pick<FarmPrefsState, 'byUserId'> {
   const byUserId = (persistedState as { byUserId?: unknown } | null)?.byUserId
   if (version < 2 || typeof byUserId !== 'object' || byUserId === null) return { byUserId: {} }
   const migrated: Record<string, FarmPrefs> = {}
   for (const [userId, prefs] of Object.entries(byUserId as Record<string, FarmPrefs>)) {
-    migrated[userId] = withoutAlertsPrefs(prefs)
+    migrated[userId] = withoutSessionPrefs(prefs)
   }
   return { byUserId: migrated }
 }
@@ -119,14 +121,6 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
       setLastHouse: (userId, farmId, houseId) =>
         set(state =>
           updatePrefs(state, userId, prefs => ({ lastHouseIdByFarm: { ...prefs.lastHouseIdByFarm, [farmId]: houseId } })),
-        ),
-      togglePinnedHouse: (userId, houseId) =>
-        set(state =>
-          updatePrefs(state, userId, prefs => ({
-            pinnedHouseIds: prefs.pinnedHouseIds.includes(houseId)
-              ? prefs.pinnedHouseIds.filter(id => id !== houseId)
-              : [...prefs.pinnedHouseIds, houseId],
-          })),
         ),
       setLastZone: (userId, houseId, zoneId) =>
         set(state =>
@@ -149,14 +143,15 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
     {
       name: 'farm-prefs',
       // Bản 2: bỏ thứ tự nhà tự sắp (↑↓), thay bằng nhà ghim như web. Bản 3: tab Cảnh báo có farmId riêng. Bản 4: bốn cấp cảnh
-      // báo như web (M-16), bỏ cấp đã nhớ theo cách gộp cũ. Bản 5: bộ lọc tab Cảnh báo không lưu nữa (user, 02/12/2026)
-      version: 5,
+      // báo như web (M-16), bỏ cấp đã nhớ theo cách gộp cũ. Bản 5: bộ lọc tab Cảnh báo không lưu nữa (user, 02/12/2026). Bản 6: tab,
+      // mục đang xem ở Phân tích không lưu nữa, mở lại app là về tab đầu (user, 06/12/2026)
+      version: 6,
       migrate: (persistedState, version) => migrateFarmPrefs(persistedState, version),
       storage: createJSONStorage(() => preferenceStateStorage),
-      // Chỉ lưu lựa chọn theo tài khoản, trừ bộ lọc tab Cảnh báo
+      // Chỉ lưu lựa chọn theo tài khoản, trừ bộ lọc tab Cảnh báo và tab, mục đang xem ở Phân tích
       partialize: state => ({
         byUserId: Object.fromEntries(
-          Object.entries(state.byUserId).map(([userId, prefs]) => [userId, withoutAlertsPrefs(prefs)]),
+          Object.entries(state.byUserId).map(([userId, prefs]) => [userId, withoutSessionPrefs(prefs)]),
         ),
       }),
     },

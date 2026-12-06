@@ -22,6 +22,7 @@ import { Switch } from '@/components/ui/switch'
 import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
@@ -84,13 +85,30 @@ function WorkOrdersOperationsScreen() {
   const toast = useToastMessage()
   const user = useAuthStore(state => state.user)
   const actor = useWorkOrderActor()
-  const params = useLocalSearchParams<{ create?: string; houseId?: string; alertId?: string; title?: string }>()
+  // farmId: mở sẵn trang trại; allFarms '1': mở ở "Tất cả trang trại" · "Tất cả nhà" (ô Phiếu công việc ở Trang chủ đếm mọi farm)
+  const params = useLocalSearchParams<{
+    create?: string
+    farmId?: string
+    allFarms?: string
+    houseId?: string
+    alertId?: string
+    title?: string
+  }>()
   const canView = canPerform(user, 'viewWorkOrders')
   const canCreate = canPerform(user, 'createWorkOrder')
-  const farmQuery = useCurrentFarm()
-  const farm = farmQuery.farm
+  // Trang trại chọn trên hàng lọc; null là tất cả trang trại. Khởi đầu theo link (allFarms rồi farmId), chọn trên hàng lọc thì thắng
+  const [pickedFarmId, setPickedFarmId] = useState<string | null | undefined>(
+    params.allFarms === '1' ? null : params.farmId || undefined,
+  )
+  const farmQuery = useCurrentFarm(pickedFarmId ?? undefined)
+  // Chỉ một farm thì "tất cả trang trại" chính là farm đó
+  const isAllFarms = pickedFarmId === null && farmQuery.hasMultipleFarms
+  const farm = isAllFarms ? null : farmQuery.farm
+  const hasFarm = farmQuery.farms.length > 0
   const { rememberFarm } = useRememberFarmChoice()
   const houses = useOrderedHouses(farm?._id ?? '').houses
+  // Tên nhà và farm của mọi farm cho dòng phiếu khi xem tất cả trang trại (dùng chung cache nhà)
+  const allHouses = useAllHouses().houses
   // Nhà đang lọc; null là tất cả nhà của trang trại (như web, phiếu lọc tới nhà là tuỳ chọn). Trang trại chỉ có một nhà thì
   // "tất cả nhà" chính là nhà đó: chọn luôn để nút + tạo phiếu hiện ngay
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
@@ -110,12 +128,19 @@ function WorkOrdersOperationsScreen() {
   const scopeQuery = house ? { houseId: house._id } : farm ? { farmId: farm._id } : {}
   const workOrdersQuery = useWorkOrders(
     { ...scopeQuery, ...getStatusFilterQuery(statusFilter), assigneeId: isMineFilterOn ? 'me' : undefined },
-    canView && Boolean(farm),
+    canView && hasFarm,
   )
   // Số phiếu chờ duyệt ghi trên tab (chỉ chủ trại duyệt)
-  const awaitingQuery = useWorkOrderCount({ ...scopeQuery, status: 'AWAITING_APPROVAL' }, actor === 'owner' && Boolean(farm))
+  const awaitingQuery = useWorkOrderCount({ ...scopeQuery, status: 'AWAITING_APPROVAL' }, actor === 'owner' && hasFarm)
   const workOrders = workOrdersQuery.data?.pages.flatMap(page => page.data) ?? []
-  const houseNameById = new Map(houses.map(item => [item._id, item.name]))
+  const farmNameById = new Map(farmQuery.farms.map(item => [item._id, item.name]))
+  // Xem tất cả trang trại thì dòng phiếu ghi cả farm, vì hai farm có thể có nhà trùng tên
+  const houseNameById = new Map(
+    (isAllFarms ? allHouses : houses).map(item => [
+      item._id,
+      isAllFarms ? `${farmNameById.get(item.farm_id) ?? '_'} · ${item.name}` : item.name,
+    ]),
+  )
 
   if (!canView) return <Redirect href="/(tabs)/home" />
 
@@ -141,7 +166,9 @@ function WorkOrdersOperationsScreen() {
     ? t('Không có phiếu nào giao cho bạn. Tắt "Chỉ phiếu giao cho tôi" để xem cả phiếu chưa giao ở các nhà bạn được giao.')
     : actor === 'owner'
       ? t('Phiếu công việc được tạo tự động khi có cảnh báo thiết bị cần tới nhà hoặc kế hoạch bảo trì đến hạn, hoặc do bạn tạo.')
-      : t('Phiếu công việc được tạo tự động khi có cảnh báo thiết bị cần tới nhà hoặc kế hoạch bảo trì đến hạn, hoặc do chủ trại tạo.')
+      : t(
+          'Phiếu công việc được tạo tự động khi có cảnh báo thiết bị cần tới nhà hoặc kế hoạch bảo trì đến hạn, hoặc do chủ trại tạo.',
+        )
 
   const renderList = () => {
     if (workOrdersQuery.isLoading) {
@@ -202,12 +229,8 @@ function WorkOrdersOperationsScreen() {
     if (farmQuery.isError) {
       return <EmptyState message={t('Không tải được')} actionLabel={t('Thử lại')} onAction={() => farmQuery.refetch()} />
     }
-    if (!farm) {
-      return (
-        <EmptyState
-          message={actor === 'technician' ? t('Bạn chưa được giao nhà nào') : t('Bạn chưa có trang trại nào')}
-        />
-      )
+    if (!hasFarm) {
+      return <EmptyState message={actor === 'technician' ? t('Bạn chưa được giao nhà nào') : t('Bạn chưa có trang trại nào')} />
     }
     return (
       <>
@@ -216,12 +239,24 @@ function WorkOrdersOperationsScreen() {
           farm={farm}
           onSelectFarm={farmId => {
             setPickedHouseId(null)
+            setPickedFarmId(farmId)
             rememberFarm(farmId)
           }}
           houses={houses}
           house={house}
           onSelectHouse={setPickedHouseId}
           allHouses={{ label: t('Tất cả nhà'), onSelect: () => setPickedHouseId(null) }}
+          allFarms={
+            farmQuery.hasMultipleFarms
+              ? {
+                  label: t('Tất cả trang trại'),
+                  onSelect: () => {
+                    setPickedHouseId(null)
+                    setPickedFarmId(null)
+                  },
+                }
+              : undefined
+          }
         />
         <Card>
           <ChoiceChips

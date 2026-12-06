@@ -6,13 +6,18 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { OptionSheet } from '@/components/farm/OptionSheet'
-import { HealthReportsPanel, isHealthTab } from '@/components/health/HealthReportsPanel'
+import {
+  TechnicianHealthReportsPanel,
+  isTechnicianHealthTab,
+  type TechnicianHealthTab,
+} from '@/components/health/TechnicianHealthReportsPanel'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Spacing } from '@/constants/theme'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useFarms } from '@/hooks/farm/useFarms'
@@ -28,9 +33,10 @@ import { countPendingDaysByHouse, pickNextPendingDay } from '@/utils/technicianR
 const SKELETON_HEIGHT = 168
 
 /** Sức khoẻ và báo cáo của kỹ thuật viên (MF-06): chọn trong mọi nhà được giao (không theo farm), dòng phụ ghi số ngày chờ chấm;
- * mở màn là nhà còn ngày chờ chấm. Đầu màn nhắc ngày chờ chấm của nhà và mở thẳng ngày cũ nhất (BR-31: chấm tại nhà yến trong hạn
- * 7 ngày); bên dưới là trạng thái ngày và báo cáo của nhà (ANALYTICS-FR-012, EXPERT-FR-005). Không có ngày lệch (việc của chuyên
- * gia). Màn riêng của kỹ thuật viên, dùng chung khối HealthReportsPanel */
+ * mở màn là nhà còn ngày chờ chấm. Thanh tab gạch chân Trạng thái ngày · Báo cáo nằm ngay dưới tiêu đề, ngoài vùng cuộn (user
+ * 05/12/2026), tab Trạng thái ngày đếm ngày chờ chấm của nhà; trong vùng cuộn: nhắc ngày chờ chấm và mở thẳng ngày cũ nhất (BR-31:
+ * chấm tại nhà yến trong hạn 7 ngày), rồi nội dung tab (ANALYTICS-FR-012, EXPERT-FR-005). Không có ngày lệch (việc của chuyên
+ * gia). Màn riêng của kỹ thuật viên */
 export function TechnicianHealthScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -46,6 +52,9 @@ export function TechnicianHealthScreen() {
   const { lastHouseId, rememberHouse } = useRememberFarmChoice()
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
+  // Tab: chọn trên màn → tham số route → Trạng thái ngày
+  const [pickedTab, setPickedTab] = useState<TechnicianHealthTab | null>(null)
+  const tab = pickedTab ?? (isTechnicianHealthTab(params.tab) ? params.tab : 'days')
   // Nhà: chọn trên màn → tham số route → nhà đầu tiên còn ngày chờ chấm → nhà chọn lần cuối → nhà đầu tiên
   const house =
     allHouses.houses.find(item => item._id === (pickedHouseId ?? params.houseId)) ??
@@ -94,13 +103,8 @@ export function TechnicianHealthScreen() {
             />
           </Card>
         )}
-        {/* key = nhà: đổi nhà thì tab và bộ lọc về mặc định */}
-        <HealthReportsPanel
-          key={house._id}
-          house={house}
-          farm={farm}
-          initialTab={isHealthTab(params.tab) ? params.tab : undefined}
-        />
+        {/* key = nhà: đổi nhà thì bộ lọc ngày về mặc định */}
+        <TechnicianHealthReportsPanel key={house._id} house={house} farm={farm} tab={tab} />
       </>
     )
   }
@@ -118,7 +122,23 @@ export function TechnicianHealthScreen() {
           />
         }
       />
+      {/* Hai tab nằm ngoài vùng cuộn nên luôn thấy — thanh tab gạch chân dùng chung (components/ui/underline-tabs), như màn nhà */}
+      {house && (
+        <View style={styles.tabBar}>
+          <UnderlineTabs
+            options={[
+              { id: 'days', label: t('Trạng thái ngày'), count: housePendingCount },
+              { id: 'reports', label: t('Báo cáo') },
+            ]}
+            selectedId={tab}
+            onSelect={setPickedTab}
+            accessibilityLabel={t('Chọn mục sức khoẻ và báo cáo')}
+          />
+        </View>
+      )}
       <ScrollView
+        // Đổi tab thì cuộn về đầu tab mới
+        key={tab}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
         refreshControl={
@@ -158,6 +178,7 @@ export function TechnicianHealthScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
+  tabBar: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
+  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.md, gap: Spacing.md },
   pendingCard: { gap: Spacing.sm },
 })
