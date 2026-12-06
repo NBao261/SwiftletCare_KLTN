@@ -111,7 +111,8 @@ function WorkOrdersOperationsScreen() {
   const allHouses = useAllHouses().houses
   // Nhà đang lọc; null là tất cả nhà của trang trại (như web, phiếu lọc tới nhà là tuỳ chọn). Trang trại chỉ có một nhà thì
   // "tất cả nhà" chính là nhà đó: chọn luôn để nút + tạo phiếu hiện ngay
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  // Mở từ "Xem tất cả" ở màn nhà (farmId, houseId) thì lọc sẵn nhà đó; mở để tạo phiếu (create) thì houseId chỉ là nhà của sheet
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(params.create === '1' ? null : params.houseId || null)
   const house = houses.find(item => item._id === pickedHouseId) ?? (houses.length === 1 ? houses[0] : null)
   const [statusFilter, setStatusFilter] = useState<WorkOrderStatusFilter>('open')
   // Kỹ thuật viên mặc định chỉ xem phiếu giao cho mình (backend assigneeId=me), như web

@@ -81,7 +81,9 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
       pathname: '/(tabs)/alerts',
       params: { houseId: house._id, zoneId: '', returnTo: buildHouseReturnTo(house._id) },
     })
-  const openRecommendations = () => router.push({ pathname: '/recommendations', params: { farmId: house.farm_id } })
+  // "Xem tất cả" mở danh sách lọc sẵn đúng nhà này, khớp số trên tiêu đề khối (review PR, 07/12/2026)
+  const houseScope = { farmId: house.farm_id, houseId: house._id }
+  const openRecommendations = () => router.push({ pathname: '/recommendations', params: houseScope })
   const retryAlerts = () => queryClient.invalidateQueries({ queryKey: ['alerts'] })
 
   // Hai khối cảnh báo chỉ là một dòng tổng, màu theo mức cao nhất (user, 05/12/2026): chạm mở danh sách cảnh báo, không liệt kê từng cái
@@ -128,7 +130,7 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
                 count={work.totals.verdicts ?? 0}
                 label={t('{count} cảnh báo chờ kiểm chứng', { count: work.totals.verdicts ?? 0 })}
                 severity={highestVerdictAlert.severity}
-                onPress={() => router.push('/alert-verdicts')}
+                onPress={() => router.push({ pathname: '/alert-verdicts', params: houseScope })}
               />
             )}
           </WorkBlock>
@@ -173,7 +175,7 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
       <HomeSection
         title={titleWithCount(t('Phiếu công việc đang mở'), work.totals.workOrders)}
         actionLabel={(work.totals.workOrders ?? 0) > VISIBLE_ROWS ? t('Xem tất cả') : undefined}
-        onAction={() => router.push('/work-orders')}
+        onAction={() => router.push({ pathname: '/work-orders', params: houseScope })}
         hasChevron
       >
         <WorkBlock
@@ -208,7 +210,7 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
       <HomeSection
         title={titleWithCount(t('Bảo trì đến hạn'), work.totals.maintenance)}
         actionLabel={(work.totals.maintenance ?? 0) > VISIBLE_ROWS ? t('Xem tất cả') : undefined}
-        onAction={() => router.push('/maintenance')}
+        onAction={() => router.push({ pathname: '/maintenance', params: houseScope })}
         hasChevron
       >
         <WorkBlock

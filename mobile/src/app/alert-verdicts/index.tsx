@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Redirect, router } from 'expo-router'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
@@ -70,11 +70,14 @@ export default function AlertVerdictsScreen() {
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewAlertVerdicts')
-  const farmQuery = useCurrentFarm()
+  // farmId, houseId: lọc sẵn trang trại và nhà (khối "Cảnh báo chờ kiểm chứng" ở màn nhà); chọn trên hàng lọc thì thắng
+  const params = useLocalSearchParams<{ farmId?: string; houseId?: string }>()
+  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId || undefined)
+  const farmQuery = useCurrentFarm(pickedFarmId)
   const farm = farmQuery.farm
   const { rememberFarm } = useRememberFarmChoice()
   const houses = useOrderedHouses(farm?._id ?? '').houses
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(params.houseId || null)
   const house = houses.find(item => item._id === pickedHouseId) ?? null
   const zones = useHouseZones(house?._id ?? '').data ?? []
   const [pickedZoneId, setPickedZoneId] = useState<string | null>(null)
@@ -175,6 +178,7 @@ export default function AlertVerdictsScreen() {
               options: farmQuery.farms.map(item => ({ id: item._id, label: item.name })),
               selectedId: farm._id,
               onSelect: farmId => {
+                setPickedFarmId(farmId)
                 setPickedHouseId(null)
                 setPickedZoneId(null)
                 rememberFarm(farmId)
