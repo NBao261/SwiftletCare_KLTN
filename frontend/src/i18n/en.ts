@@ -814,6 +814,7 @@ const en: Record<string, string> = {
   'Máy hỏng': 'Damaged device',
   'Yêu cầu lúc': 'Requested at',
   'Máy đã cấp': 'Allocated device',
+  'Đổi máy': 'Change device',
   'Cấp máy': 'Allocate',
   'Cấp máy thay': 'Allocate a replacement',
   'Đã cấp máy thay': 'Replacement allocated',

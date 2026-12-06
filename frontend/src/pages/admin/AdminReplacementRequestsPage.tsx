@@ -52,10 +52,14 @@ export default function AdminReplacementRequestsPage() {
       }
       : {
         key: 'allocated', header: 'Máy đã cấp', className: 'w-[30%]',
+        // Cấp nhầm máy: cấp lại trước khi nhận thì thay máy đã cấp (api-spec allocate)
         render: r => (
-          <div className="flex min-w-0 flex-col">
-            <span className="truncate font-semibold text-charcoal">{r.allocated_device_id ?? NO_VALUE}</span>
-            {r.allocated_at && <span className="text-small text-warmGray">{formatDateTime(r.allocated_at)}</span>}
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-semibold text-charcoal">{r.allocated_device_id ?? NO_VALUE}</span>
+              {r.allocated_at && <span className="text-small text-warmGray">{formatDateTime(r.allocated_at)}</span>}
+            </div>
+            <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setTarget(r)}>{t('Đổi máy')}</Button>
           </div>
         ),
       },
