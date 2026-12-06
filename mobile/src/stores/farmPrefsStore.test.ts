@@ -71,6 +71,16 @@ describe('migrateFarmPrefs', () => {
     )
     expect(migrated.byUserId['user-1']?.analytics).toEqual({ range: '30d', metric: 'humidity' })
   })
+
+  it('bản 6: bỏ nhà ghim lưu trên máy (từ bản 7 ghim ở backend theo tài khoản), giữ lựa chọn khác', () => {
+    const migrated = migrateFarmPrefs(
+      { byUserId: { 'user-1': { ...EMPTY_FARM_PREFS, currentFarmId: 'farm-1', pinnedHouseIds: ['house-1'] } } },
+      6,
+    )
+    const prefs = migrated.byUserId['user-1']
+    expect(prefs?.currentFarmId).toBe('farm-1')
+    expect(prefs && 'pinnedHouseIds' in prefs).toBe(false)
+  })
 })
 
 describe('lưu xuống máy', () => {

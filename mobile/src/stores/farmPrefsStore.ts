@@ -102,13 +102,16 @@ function withoutSessionPrefs(prefs: FarmPrefs): FarmPrefs {
 }
 
 // Đọc dữ liệu đã lưu của bản cũ. Trước bản 2 (thứ tự nhà tự sắp) thì bỏ hết; từ bản 2 giữ mọi lựa chọn, trừ bộ lọc tab Cảnh báo
-// (từ bản 5 không còn lưu) và tab, mục đang xem ở Phân tích (từ bản 6)
+// (từ bản 5 không còn lưu), tab, mục đang xem ở Phân tích (từ bản 6) và nhà ghim lưu trên máy — từ bản 7 ghim nằm ở backend theo tài
+// khoản (GET /farms/houses/pinned, chung web); ghim cũ trên máy không chuyển lên, bỏ khỏi file lưu (Breaking Changes của PR)
 export function migrateFarmPrefs(persistedState: unknown, version: number): Pick<FarmPrefsState, 'byUserId'> {
   const byUserId = (persistedState as { byUserId?: unknown } | null)?.byUserId
   if (version < 2 || typeof byUserId !== 'object' || byUserId === null) return { byUserId: {} }
   const migrated: Record<string, FarmPrefs> = {}
-  for (const [userId, prefs] of Object.entries(byUserId as Record<string, FarmPrefs>)) {
-    migrated[userId] = withoutSessionPrefs(prefs)
+  for (const [userId, prefs] of Object.entries(byUserId as Record<string, FarmPrefs & { pinnedHouseIds?: unknown }>)) {
+    const current = { ...prefs }
+    delete current.pinnedHouseIds
+    migrated[userId] = withoutSessionPrefs(current)
   }
   return { byUserId: migrated }
 }
@@ -144,8 +147,9 @@ export const useFarmPrefsStore = create<FarmPrefsState>()(
       name: 'farm-prefs',
       // Bản 2: bỏ thứ tự nhà tự sắp (↑↓), thay bằng nhà ghim như web. Bản 3: tab Cảnh báo có farmId riêng. Bản 4: bốn cấp cảnh
       // báo như web (M-16), bỏ cấp đã nhớ theo cách gộp cũ. Bản 5: bộ lọc tab Cảnh báo không lưu nữa (user, 02/12/2026). Bản 6: tab,
-      // mục đang xem ở Phân tích không lưu nữa, mở lại app là về tab đầu (user, 06/12/2026)
-      version: 6,
+      // mục đang xem ở Phân tích không lưu nữa, mở lại app là về tab đầu (user, 06/12/2026). Bản 7: bỏ nhà ghim lưu trên máy, ghim ở
+      // backend theo tài khoản (review PR, 07/12/2026)
+      version: 7,
       migrate: (persistedState, version) => migrateFarmPrefs(persistedState, version),
       storage: createJSONStorage(() => preferenceStateStorage),
       // Chỉ lưu lựa chọn theo tài khoản, trừ bộ lọc tab Cảnh báo và tab, mục đang xem ở Phân tích
