@@ -13,7 +13,6 @@ import {
   IdentificationBadgeIcon,
   InfoIcon,
   KeyIcon,
-  ListChecksIcon,
   PhoneIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -37,7 +36,6 @@ import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useCancelAccountDeletion } from '@/hooks/auth/useCancelAccountDeletion'
 import { useRequestAccountDeletion } from '@/hooks/auth/useRequestAccountDeletion'
-import { usePendingExpertReviewCount } from '@/hooks/expert-activity/usePendingExpertReviewCount'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
 import { useSwitchLanguage } from '@/hooks/i18n/useSwitchLanguage'
@@ -132,7 +130,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
   // Lối tắt Thông báo mở chuông nên hiện cùng số với chuông: thông báo chưa đọc + cảnh báo chưa xác nhận
   const bellCounts = useBellCounts()
   const pendingDaysQuery = usePendingHealthDays()
-  const pendingReviewQuery = usePendingExpertReviewCount(farm?._id ?? '')
   const requestDeletion = useRequestAccountDeletion()
   const cancelDeletion = useCancelAccountDeletion()
   // Số ngày còn lại tới hạn xử lý yêu cầu xoá: cập nhật mỗi giờ là đủ
@@ -240,14 +237,6 @@ function OwnerProfileContent({ language, isSwitching, onSwitchLanguage, bottomPa
                   : t('{count} ngày chờ chấm', { count: pendingDaysQuery.data.length })
               }
               onPress={() => router.push('/health')}
-            />
-            <ProfileShortcutCard
-              icon={ListChecksIcon}
-              title={t('Quyết định chuyên gia')}
-              caption={
-                pendingReviewQuery.data === undefined ? '_' : t('{count} mục chờ duyệt', { count: pendingReviewQuery.data })
-              }
-              onPress={() => router.push('/(tabs)/profile/expert-activity')}
             />
           </ScrollView>
         </HomeSection>

@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { BasketIcon } from 'phosphor-react-native'
-import { HomeLinkCard } from '@/components/home/HomeLinkCard'
+import { HomeLinkRow } from '@/components/home/HomeLinkRow'
 import { useFarmHouseScope } from '@/hooks/farm/useFarmHouseScope'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useFarmHarvests } from '@/hooks/harvest/useFarmHarvests'
@@ -12,9 +12,9 @@ import { formatDecimal } from '@/utils/number.utils'
 // Như dải số của màn Thu hoạch: số kg hiện 2 chữ số lẻ
 const KILOGRAM_DIGITS = 2
 
-// Mục "Thu hoạch" ở Trang chủ (SF-06): sản lượng năm nay (lần thu đã xác nhận) của nhà đang chọn ở hàng lọc Trang trại · Nhà (nhớ
+// Dòng "Thu hoạch" của khung Theo dõi ở Trang chủ (SF-06): sản lượng năm nay (lần thu đã xác nhận) của nhà đang chọn ở hàng lọc Trang trại · Nhà (nhớ
 // chung với tab Trang trại); chạm mở màn /harvests — dải số, các lần thu, chu kỳ thu, biểu đồ, đổi trang trại / nhà ở đó
-export function HarvestCard() {
+export function HarvestRow() {
   const scope = useFarmHouseScope()
   const house = scope.house
   // Cùng query với màn Thu hoạch nên mở màn là có số ngay
@@ -37,7 +37,7 @@ export function HarvestCard() {
   }
 
   return (
-    <HomeLinkCard
+    <HomeLinkRow
       icon={BasketIcon}
       title={t('Thu hoạch')}
       summary={getSummary()}

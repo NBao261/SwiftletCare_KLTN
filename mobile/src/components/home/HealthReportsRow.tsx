@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { HeartbeatIcon } from 'phosphor-react-native'
-import { HomeLinkCard } from '@/components/home/HomeLinkCard'
+import { HomeLinkRow } from '@/components/home/HomeLinkRow'
 import { useFarmHouseScope } from '@/hooks/farm/useFarmHouseScope'
 import { useHealthDays } from '@/hooks/health/useHealthDays'
 import { getVietnamDate } from '@/utils/date.utils'
@@ -10,9 +10,9 @@ import { t } from '@/utils/i18n.utils'
 // 7 ngày gần nhất: cùng khoảng (và cùng cache) với bộ lọc mặc định của tab Trạng thái ngày trên màn chi tiết
 const RECENT_DAYS = 7
 
-// Mục "Sức khoẻ và báo cáo" ở Trang chủ (MF-06): tóm tắt trạng thái ngày gần nhất của nhà đang chọn ở hàng lọc Trang trại · Nhà
+// Dòng "Sức khoẻ và báo cáo" của khung Theo dõi ở Trang chủ (MF-06): tóm tắt trạng thái ngày gần nhất của nhà đang chọn ở hàng lọc Trang trại · Nhà
 // (nhớ chung với tab Trang trại); chạm mở màn /health — trạng thái ngày, báo cáo, ngày lệch, đổi trang trại / nhà ở đó
-export function HealthReportsCard() {
+export function HealthReportsRow() {
   const scope = useFarmHouseScope()
   const today = getVietnamDate()
   const daysQuery = useHealthDays({ houseId: scope.house?._id }, shiftDate(today, 1 - RECENT_DAYS), today)
@@ -33,7 +33,7 @@ export function HealthReportsCard() {
         : house.name
 
   return (
-    <HomeLinkCard
+    <HomeLinkRow
       icon={HeartbeatIcon}
       title={t('Sức khoẻ và báo cáo')}
       summary={summary}

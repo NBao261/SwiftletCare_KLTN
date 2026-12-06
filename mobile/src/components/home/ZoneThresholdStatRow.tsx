@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { router } from 'expo-router'
 import { ThermometerIcon } from 'phosphor-react-native'
 import { StatDetailSheet } from '@/components/home/StatDetailSheet'
-import { StatTile, type StatTone } from '@/components/home/StatTile'
+import { StatRow, type StatTone } from '@/components/home/StatRow'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useZonesOfHouses } from '@/hooks/farm/useZonesOfHouses'
 import { useLatestTelemetryOfZones } from '@/hooks/telemetry/useLatestTelemetryOfZones'
@@ -35,8 +35,8 @@ function getBreachTone(isReady: boolean, breachCount: number): StatTone {
   return isReady && breachCount > 0 ? 'problem' : 'neutral'
 }
 
-// Ô 3: số tầng có số đo mới nhất nằm ngoài ngưỡng của khu vực, cộng mọi Farm
-export function ZoneThresholdStatTile() {
+// Dòng ngưỡng của thẻ Tổng quan: số khu vực có số đo mới nhất nằm ngoài ngưỡng, cộng mọi Farm
+export function ZoneThresholdStatRow() {
   const [isSheetOpen, setSheetOpen] = useState(false)
   const housesQuery = useAllHouses()
   const zonesQuery = useZonesOfHouses(housesQuery.houses.map(house => house._id))
@@ -56,7 +56,10 @@ export function ZoneThresholdStatTile() {
   const handleViewAll = () => {
     if (breaches.length === 1) {
       const { zone } = breaches[0]
-      router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: zone.house_id, zoneId: zone._id, returnTo: RETURN_TO_HOME } })
+      router.navigate({
+        pathname: '/(tabs)/farms/[houseId]',
+        params: { houseId: zone.house_id, zoneId: zone._id, returnTo: RETURN_TO_HOME },
+      })
       return
     }
     // shortcut: chưa có màn danh sách khu vực lệch nhóm theo nhà — tạm mở tab Trang trại
@@ -65,10 +68,10 @@ export function ZoneThresholdStatTile() {
 
   return (
     <>
-      <StatTile
+      <StatRow
         icon={ThermometerIcon}
         tone={getBreachTone(isReady, breaches.length)}
-        label={t('Vượt ngưỡng')}
+        label={t('Khu vực ngoài ngưỡng')}
         value={value}
         onPress={() => setSheetOpen(true)}
         isLoading={[housesQuery, zonesQuery, telemetryQuery].some(query => query.isLoading)}

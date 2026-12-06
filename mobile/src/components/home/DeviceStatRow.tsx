@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { router } from 'expo-router'
 import { WifiHighIcon } from 'phosphor-react-native'
 import { StatDetailSheet } from '@/components/home/StatDetailSheet'
-import { StatTile, type StatTone } from '@/components/home/StatTile'
+import { StatRow, type StatTone } from '@/components/home/StatRow'
 import { useCameraNodes } from '@/hooks/device/useCameraNodes'
 import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { summarizeDeviceStatuses, withSimulatedLabel, type DeviceStatusSummary } from '@/utils/device.utils'
@@ -25,8 +25,8 @@ function getDeviceTone(summary: DeviceStatusSummary | null): StatTone {
   return summary.pending > 0 ? 'neutral' : 'healthy'
 }
 
-// Ô 1: số thiết bị (bộ điều khiển + camera) đang online trên tổng, cộng mọi Farm
-export function DeviceStatTile() {
+// Dòng thiết bị của thẻ Tổng quan: số thiết bị (bộ điều khiển + camera) đang online trên tổng, cộng mọi Farm
+export function DeviceStatRow() {
   const [isSheetOpen, setSheetOpen] = useState(false)
   const sensorNodesQuery = useSensorNodes()
   const cameraNodesQuery = useCameraNodes()
@@ -40,10 +40,10 @@ export function DeviceStatTile() {
 
   return (
     <>
-      <StatTile
+      <StatRow
         icon={WifiHighIcon}
         tone={getDeviceTone(summary)}
-        label={t('Thiết bị')}
+        label={t('Thiết bị online')}
         value={summary ? `${summary.online}/${summary.total}` : '_'}
         onPress={() => setSheetOpen(true)}
         isLoading={sensorNodesQuery.isLoading || cameraNodesQuery.isLoading}

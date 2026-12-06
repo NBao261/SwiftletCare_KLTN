@@ -1,14 +1,13 @@
-import { StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { CaretRightIcon, type Icon } from 'phosphor-react-native'
-import { Card } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 
-const ICON_BOX_SIZE = 48
-const ICON_SIZE = 24
+const ICON_BOX_SIZE = 44
+const ICON_SIZE = 22
 
-interface HomeLinkCardProps {
+interface HomeLinkRowProps {
   icon: Icon
   title: string
   // Dòng tóm tắt dưới tên mục, tối đa 2 dòng
@@ -17,13 +16,19 @@ interface HomeLinkCardProps {
   accessibilityHint: string
 }
 
-// Một mục của Trang chủ mở sang màn chi tiết, cùng bố cục với khối "Khuyến nghị": ô vuông nền Ink bên trái (ở đây là biểu tượng thay
-// cho số), tên mục và dòng tóm tắt, mũi tên ›
-export function HomeLinkCard({ icon: IconComponent, title, summary, onPress, accessibilityHint }: HomeLinkCardProps) {
+// Một dòng của khung "Theo dõi" ở Trang chủ chủ trại (user, 05/12/2026): ô vuông nền Ink có biểu tượng Lime, tên mục và dòng tóm tắt,
+// mũi tên ›; chạm mở màn chi tiết. Các dòng nằm chung một khung trắng, kẻ ngăn giữa (HomeFollowUpCard)
+export function HomeLinkRow({ icon: IconComponent, title, summary, onPress, accessibilityHint }: HomeLinkRowProps) {
   const palette = usePalette()
 
   return (
-    <Card style={styles.card} onPress={onPress} accessibilityLabel={`${title}: ${summary}`} accessibilityHint={accessibilityHint}>
+    <Pressable
+      style={styles.row}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}: ${summary}`}
+      accessibilityHint={accessibilityHint}
+    >
       {/* Lime chỉ làm chữ, biểu tượng trên nền Ink */}
       <View style={[styles.iconBox, { backgroundColor: palette.inverse }]}>
         <IconComponent size={ICON_SIZE} color={palette.primary} weight="bold" />
@@ -37,12 +42,12 @@ export function HomeLinkCard({ icon: IconComponent, title, summary, onPress, acc
         </Text>
       </View>
       <CaretRightIcon size={16} color={palette.textSecondary} />
-    </Card>
+    </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
-  card: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, padding: Spacing.lg },
   iconBox: {
     width: ICON_BOX_SIZE,
     height: ICON_BOX_SIZE,
