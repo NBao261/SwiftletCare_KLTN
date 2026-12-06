@@ -3254,6 +3254,7 @@ ensureCollection("workorders", {
 db.getCollection("workorders").createIndex({"house_id":1,"status":1})
 db.getCollection("workorders").createIndex({"assignee_id":1,"status":1})
 db.getCollection("workorders").createIndex({"status":1,"replacement.requested_at":1}, {"partialFilterExpression":{"status":"WAITING_PARTS"}})
+db.getCollection("workorders").createIndex({"replacement.provisioned_device_id":1}, {"unique":true,"partialFilterExpression":{"is_open":true,"replacement.provisioned_device_id":{"$exists":true}}})
 db.getCollection("workorders").createIndex({"plan_id":1,"status":1}, {"partialFilterExpression":{"plan_id":{"$exists":true}}})
 db.getCollection("workorders").createIndex({"alert_id":1}, {"unique":true,"partialFilterExpression":{"is_open":true,"alert_id":{"$exists":true}}})
 

@@ -12,6 +12,7 @@ import {
 import { CameraNode, SensorNode } from '@/models/device.model'
 import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { InstallationPlan, type IInstallationPlan, type PlanProblem } from '@/models/installationPlan.model'
+import { ParameterReview } from '@/models/parameterReview.model'
 import { findAlertHouse, ESCALATION_MS } from '@/services/alertRouting.service'
 import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
@@ -616,6 +617,16 @@ async function falseAlertProposal(wo: IWorkOrder, input: CompleteWorkOrderInput,
   return { ...base, zone, current }
 }
 
+// Nơi và máy hỏng, không mang chữ của cảnh báo môi trường: Quản trị viên chỉ thấy thiết bị
+async function replacementPlace(wo: IWorkOrder): Promise<string> {
+  const [house, sensor, camera] = await Promise.all([
+    House.findById(wo.house_id).select('name').lean(),
+    SensorNode.findById(wo.node_id).select('device_id').lean(),
+    CameraNode.findById(wo.node_id).select('device_id').lean(),
+  ])
+  return `Nhà "${house?.name ?? ''}", máy ${(sensor ?? camera)?.device_id ?? ''}`
+}
+
 async function replacementKind(wo: IWorkOrder): Promise<'SENSOR' | 'CAMERA'> {
   if (wo.node_id && await SensorNode.exists({ _id: wo.node_id })) return 'SENSOR'
   if (wo.node_id && await CameraNode.exists({ _id: wo.node_id })) return 'CAMERA'
@@ -655,6 +666,10 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
   const proposal = outcome === 'FALSE_ALERT' ? await falseAlertProposal(wo, input, user) : undefined
   const waitsForPart = outcome === 'DEVICE_DAMAGED' && !fixes
   const kind = waitsForPart ? await replacementKind(wo) : undefined
+  // Một thiết bị một yêu cầu máy thay đang mở: hai phiếu của cùng máy không xin hai máy
+  if (kind && await WorkOrder.exists({ node_id: wo.node_id, status: 'WAITING_PARTS', _id: { $ne: wo._id } })) {
+    throw ConflictError('Thiết bị này đã có một phiếu công việc đang chờ máy thay')
+  }
 
   const photos = await storePhotos(files, `work-orders/${wo._id}`)
   const now = new Date()
@@ -704,7 +719,18 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
     })
   }
   if (proposal) {
-    const review = await proposeParameterChange(proposal, user)
+    let review: Awaited<ReturnType<typeof proposeParameterChange>>
+    try {
+      review = await proposeParameterChange(proposal, user)
+    } catch (err) {
+      // Không có đề xuất thì phiếu không được chờ duyệt: trả về đang làm để thợ báo lại
+      await WorkOrder.updateOne(
+        { _id: updated._id, status: 'AWAITING_APPROVAL' },
+        { $set: { status: 'IN_PROGRESS' }, $unset: { outcome: 1, false_alert: 1, done_at: 1 },
+          $push: { history: historyEntry('AWAITING_APPROVAL', 'IN_PROGRESS', undefined, 'Chưa gửi được đề xuất, báo lại') } },
+      ).catch((revertErr: Error) => logger.error('Trả phiếu về đang làm thất bại', { err: revertErr, workOrderId: String(wo._id) }))
+      throw err
+    }
     updated = await WorkOrder.findByIdAndUpdate(updated._id, { $set: { 'false_alert.review_id': review._id } }, { new: true }) ?? updated
     await notifyAll(await ownerIdsOf(updated.farm_id), updated, `Phiếu công việc chờ duyệt: ${updated.title}`,
       'Lần tới nhà kết luận báo động giả và đã gửi đề xuất sửa tham số. Chủ nhà yến kiểm tại nhà yến rồi duyệt để đóng phiếu.')
@@ -714,7 +740,7 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
   if (kind) {
     await notifyAdmins({
       title: `Cần cấp máy thay: ${kind === 'SENSOR' ? 'Bộ điều khiển' : 'Camera đếm chim'}`,
-      body: `Thiết bị của phiếu công việc "${updated.title}" bị hỏng (${input.part?.trim()}). Cấp một máy cùng loại từ kho.`,
+      body: `${await replacementPlace(updated)}: ${kind === 'SENSOR' ? 'Bộ điều khiển' : 'Camera đếm chim'} hỏng (${input.part?.trim()}). Cấp một máy cùng loại từ kho.`,
       scope: { farm_id: updated.farm_id, house_id: updated.house_id },
     })
   }
@@ -763,7 +789,17 @@ export async function approveWorkOrder(id: string, user: CurrentUser) {
 
 export async function reopenWorkOrder(id: string, user: CurrentUser, note: string) {
   const wo = await findWorkOrderWithAccess(id, user)
-  const updated = await transition(wo, ['AWAITING_APPROVAL'], 'IN_PROGRESS', { verified_at: null, done_at: null }, user._id, note)
+  const falseAlertReview = wo.outcome === 'FALSE_ALERT' ? wo.false_alert?.review_id : undefined
+  const updated = await transition(wo, ['AWAITING_APPROVAL'], 'IN_PROGRESS', {
+    verified_at: null, done_at: null, ...(falseAlertReview && { outcome: null, false_alert: null }),
+  }, user._id, note)
+  // Cảnh báo hoá ra là thật: rút đề xuất nới tham số của lần báo động giả, trừ khi phiếu khác đã gộp vào
+  if (falseAlertReview) {
+    await ParameterReview.updateOne(
+      { _id: falseAlertReview, status: 'PROPOSED', work_order_id: wo._id },
+      { status: 'REJECTED', note: `Phiếu công việc bị mở lại: ${note}`, reviewed_by: user._id, reviewed_at: new Date() },
+    )
+  }
   await audit(user, 'WORK_ORDER_REOPENED', updated, { note })
   await notifyAll(await handlerIds(updated), updated, `Phiếu công việc bị mở lại: ${updated.title}`, note)
   return presentWorkOrder(updated, true)
@@ -782,6 +818,7 @@ export async function cancelWorkOrder(id: string, user: CurrentUser, reason: str
   return presentWorkOrder(updated, true)
 }
 
+// Không có WAITING_PARTS: thợ đã thấy máy hỏng tại chỗ, cảnh báo bị bác không làm máy hết hỏng
 const VERDICT_CANCELLABLE: WorkOrderStatus[] = ['OPEN', 'IN_PROGRESS', 'VERIFYING']
 
 // Cảnh báo bị bác bỏ: phiếu do chính lần "cần tới nhà" mở và chưa làm xong thì huỷ. Phiếu khác (thợ thấy hỏng tại chỗ,
@@ -1095,6 +1132,7 @@ export async function allocateReplacement(user: CurrentUser, workOrderId: string
     throw ConflictError('Thiết bị này đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt khác')
   }
   const now = new Date()
+  // Index unique của máy đang cấp chặn hai lần cấp cùng lúc mà kiểm ở trên không thấy
   const updated = await WorkOrder.findOneAndUpdate(
     { _id: wo._id, status: 'WAITING_PARTS' },
     {
@@ -1102,7 +1140,10 @@ export async function allocateReplacement(user: CurrentUser, workOrderId: string
       $push: { history: historyEntry('WAITING_PARTS', 'WAITING_PARTS', user._id, `Quản trị viên cấp máy thay ${device.device_id}`) },
     },
     { new: true },
-  )
+  ).catch((err: { code?: number }) => {
+    if (err.code === 11000) throw ConflictError('Thiết bị này đã được cấp cho một phiếu công việc khác')
+    throw err
+  })
   if (!updated) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
   await audit(user, 'REPLACEMENT_ALLOCATED', updated, { provisioned_device_id: String(device._id), device_id: device.device_id })
   const recipients = new Set([...await handlerIds(updated), ...await ownerIdsOf(updated.farm_id)])
@@ -1115,8 +1156,9 @@ export async function allocateReplacement(user: CurrentUser, workOrderId: string
 export async function receiveReplacement(id: string, user: CurrentUser, deviceId: string) {
   const wo = await findWorkOrderWithAccess(id, user)
   if (wo.status !== 'WAITING_PARTS') throw ConflictError('Phiếu công việc không chờ máy thay')
-  const allocated = wo.replacement?.provisioned_device_id && await ProvisionedDevice.findById(wo.replacement.provisioned_device_id).select('device_id').lean()
+  const allocated = wo.replacement?.provisioned_device_id && await ProvisionedDevice.findById(wo.replacement.provisioned_device_id).select('device_id revoked_at').lean()
   if (!allocated) throw ConflictError('Quản trị viên chưa cấp máy thay cho phiếu này')
+  if (allocated.revoked_at) throw ConflictError('Máy được cấp đã bị thu hồi, chờ Quản trị viên cấp máy khác')
   if (allocated.device_id !== deviceId.trim()) throw ConflictError(`Nhãn quét được không phải máy đã cấp (${allocated.device_id})`)
   const updated = await transition(wo, ['WAITING_PARTS'], 'IN_PROGRESS', { 'replacement.received_at': new Date() }, user._id,
     `Đã nhận máy thay ${allocated.device_id}`)

@@ -182,6 +182,12 @@ export async function revokeProvisionedDevice(adminId: string, id: string, reaso
   if (await isInService(device)) {
     throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi')
   }
+  // Máy đã cấp thì thu lại trước; máy bị báo hỏng ở kế hoạch thì thu hồi được
+  const [replacement, planned] = await Promise.all([
+    WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': device._id }),
+    InstallationPlan.exists({ status: { $in: OPEN_PLAN_STATUSES }, 'devices.provisioned_device_id': device._id }),
+  ])
+  if (replacement || planned) throw ConflictError('Thiết bị đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt đang mở')
 
   device.revoked_at = new Date()
   device.revoke_reason = reason.trim()
