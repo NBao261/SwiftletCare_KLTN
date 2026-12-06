@@ -6,6 +6,7 @@ import ChoiceChips from '@/components/ui/ChoiceChips'
 import LoadError from '@/components/ui/LoadError'
 import TableEmptyState from '@/components/common/TableEmptyState'
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
+import SwitchingReviewCard from '@/components/features/farm-owner/farms/SwitchingReviewCard'
 import { BAR_MARK, CHART_LEGEND, X_AXIS_TICKS, axisTitle } from '@/components/features/farm-owner/analytics/analytics.constants'
 import {
   BUDGET_RELAYS, RELAY_LOG_RANGES, buildRelayChart, rangeBounds, type BudgetRelay, type RelayChart, type RelayLogRange,
@@ -186,6 +187,7 @@ export default function RelayLogTab({ zoneId }: { zoneId: string }): JSX.Element
 
   return (
     <div className="flex flex-col gap-6">
+      <SwitchingReviewCard zoneId={zoneId} />
       <ChoiceChips
         value={range}
         onChange={resetPage(setRange)}

@@ -17,6 +17,20 @@ export function rangeBounds(range: RelayLogRange, now = Date.now()): { from: str
   return { from: new Date(now - RANGE_DAYS[range] * DAY_MS).toISOString(), to: new Date(now).toISOString() }
 }
 
+// Ngày theo giờ Việt Nam, yyyy-mm-dd (en-CA viết đúng dạng này)
+const VIETNAM_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit' })
+
+// Ngày rà soát mặc định và ngày muộn nhất chọn được: hôm qua theo giờ Việt Nam
+export function yesterdayInVietnam(now = Date.now()): string {
+  return VIETNAM_DATE.format(now - DAY_MS)
+}
+
+// Thời gian bật của rà soát (giây) → giờ và phút, để màn ghép chữ
+export function onDuration(seconds: number): { hours: number; minutes: number } {
+  const minutes = Math.round(seconds / 60)
+  return { hours: Math.floor(minutes / 60), minutes: minutes % 60 }
+}
+
 export interface RelaySeries {
   auto: number[]
   manual: number[]

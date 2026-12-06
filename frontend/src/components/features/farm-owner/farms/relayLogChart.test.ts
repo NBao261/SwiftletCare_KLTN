@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildRelayChart, rangeBounds } from '@/components/features/farm-owner/farms/relayLogChart'
+import { buildRelayChart, onDuration, rangeBounds, yesterdayInVietnam } from '@/components/features/farm-owner/farms/relayLogChart'
 import type { RelayLogHourly } from '@/apis/farm-owner/analytics.api'
 
 const base: RelayLogHourly = {
@@ -46,5 +46,17 @@ describe('buildRelayChart', () => {
   it('khoảng gửi backend lùi đúng số ngày', () => {
     const now = Date.parse('2026-12-07T00:00:00.000Z')
     expect(rangeBounds('3d', now)).toEqual({ from: '2026-12-04T00:00:00.000Z', to: '2026-12-07T00:00:00.000Z' })
+  })
+})
+
+describe('ngày rà soát và thời gian bật', () => {
+  it('hôm qua theo giờ Việt Nam, kể cả lúc 23 giờ UTC đã sang ngày mới ở Việt Nam', () => {
+    expect(yesterdayInVietnam(Date.parse('2026-12-07T23:30:00Z'))).toBe('2026-12-07')
+    expect(yesterdayInVietnam(Date.parse('2026-12-07T10:00:00Z'))).toBe('2026-12-06')
+  })
+
+  it('giây bật thành giờ và phút', () => {
+    expect(onDuration(5 * 3600 + 12 * 60 + 20)).toEqual({ hours: 5, minutes: 12 })
+    expect(onDuration(0)).toEqual({ hours: 0, minutes: 0 })
   })
 })
