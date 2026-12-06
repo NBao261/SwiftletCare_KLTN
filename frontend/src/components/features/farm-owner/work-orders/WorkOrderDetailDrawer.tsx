@@ -37,7 +37,7 @@ const ACTION_VARIANT: Record<OwnerAction, 'primary' | 'secondary' | 'danger'> = 
   start: 'primary', done: 'primary', receive: 'primary', approve: 'primary', reopen: 'secondary', reassign: 'secondary', cancel: 'danger',
 };
 
-// Ba mốc của máy thay theo thứ tự
+// Ba mốc của thiết bị thay theo thứ tự
 function replacementSteps(replacement: WorkOrderReplacement): { key: WorkOrderKey; at: string | null }[] {
   return [
     { key: 'detail.replacementRequested', at: replacement.requested_at },
@@ -85,7 +85,7 @@ export default function WorkOrderDetailDrawer({
   const push = useToastStore(state => state.push);
   const navigate = useNavigate();
   const { recordChecklist } = useWorkOrderActions();
-  // Mục checklist chờ xác nhận ghi Lỗi khi máy lắp đặt chưa đăng ký (là báo máy hỏng)
+  // Mục checklist chờ xác nhận ghi Lỗi khi thiết bị lắp đặt chưa đăng ký (là báo thiết bị hỏng)
   const [pendingDefect, setPendingDefect] = useState<{ itemIndex: number; note?: string | null } | null>(null);
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
@@ -193,7 +193,7 @@ export default function WorkOrderDetailDrawer({
               </section>
             )}
 
-            {/* Máy thay từ kho: đã yêu cầu, Quản trị viên đã cấp, đã nhận */}
+            {/* Thiết bị thay từ kho: đã yêu cầu, Quản trị viên đã cấp, đã nhận */}
             {workOrder.replacement && (
               <section className="flex flex-col gap-3">
                 <p className="text-sm font-semibold text-charcoal">{t('detail.replacement')}</p>
@@ -207,7 +207,7 @@ export default function WorkOrderDetailDrawer({
                     ))}
                   </ol>
                   <p className="text-sm text-graphite">{replacementLine(workOrder.replacement)}</p>
-                  {/* Đã nhận máy: thay thiết bị bằng luồng thay sẵn có ở trang Thiết bị rồi báo xong */}
+                  {/* Đã nhận thiết bị: thay thiết bị bằng luồng thay sẵn có ở trang Thiết bị rồi báo xong */}
                   {workOrder.replacement.received_at && workOrder.status === 'IN_PROGRESS' && actor !== 'reader' && (
                     <p className="text-sm text-graphite">
                       {t('detail.replaceHint')} <Link to="/devices" className="font-semibold text-charcoal underline">{t('detail.openDevices')}</Link>
@@ -217,7 +217,7 @@ export default function WorkOrderDetailDrawer({
               </section>
             )}
 
-            {/* Phiếu lắp đặt: máy đã đăng ký chưa; đang kiểm tra thì các điều còn thiếu */}
+            {/* Phiếu lắp đặt: thiết bị đã đăng ký chưa; đang kiểm tra thì các điều còn thiếu */}
             {workOrder.kind === 'INSTALLATION' && (
               <section className="flex flex-col gap-3">
                 <p className="text-sm font-semibold text-charcoal">{t('detail.device')}</p>
@@ -271,7 +271,7 @@ export default function WorkOrderDetailDrawer({
                       {entry.repair_work_order_id && <span className="text-xs font-semibold text-safetyOrange">{t('detail.checklistRepair')}</span>}
                       {canRecordChecklist && (
                         <div className="flex gap-2 pt-1">
-                          {/* Phiếu lắp đặt đã đăng ký máy: máy hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
+                          {/* Phiếu lắp đặt đã đăng ký thiết bị: thiết bị hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
                           {(workOrder.kind === 'INSTALLATION' && workOrder.node_id ? ['OK'] as const : ['OK', 'DEFECT'] as const).map(result => (
                             <Button
                               key={result}

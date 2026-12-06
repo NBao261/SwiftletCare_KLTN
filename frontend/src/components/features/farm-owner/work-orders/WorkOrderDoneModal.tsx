@@ -44,7 +44,7 @@ const ERROR_KEY: Record<OutcomeErrorCode, WorkOrderKey> = {
 // Câu báo thành công theo trạng thái phiếu sau khi gửi
 function successKey(status: WorkOrderStatus, isTechnician: boolean, isInstallation: boolean): WorkOrderKey {
   if (status === 'WAITING_PARTS') return 'done.doneWaitingParts';
-  // Phiếu lắp đặt kiểm máy gửi đủ dữ liệu, không kiểm phục hồi
+  // Phiếu lắp đặt kiểm thiết bị gửi đủ dữ liệu, không kiểm phục hồi
   if (status === 'VERIFYING' && isInstallation) return isTechnician ? 'done.doneCommissioningTechnician' : 'done.doneCommissioning';
   if (status === 'IN_PROGRESS') return 'done.doneNotResolved';
   if (status === 'VERIFYING') return isTechnician ? 'done.doneVerifyingTechnician' : 'done.doneVerifying';
@@ -185,7 +185,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
               <legend className="label-caption mb-1">{t('done.replacedOnSite')}</legend>
               <div className="flex flex-wrap gap-2">
                 <FilterChip active={form.replacedOnSite === true} label={t('done.replacedYes')} onClick={() => update({ replacedOnSite: true })} />
-                {/* Phiếu không gắn thiết bị thì không xin được máy từ kho (backend 422) */}
+                {/* Phiếu không gắn thiết bị thì không xin được thiết bị từ kho (backend 422) */}
                 {workOrder?.node_id && (
                   <FilterChip active={form.replacedOnSite === false} label={t('done.replacedNo')} onClick={() => update({ replacedOnSite: false })} />
                 )}
