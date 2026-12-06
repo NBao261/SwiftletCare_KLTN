@@ -39,6 +39,10 @@ describe('buildRelayChart', () => {
     expect(chart.offline).toEqual([[], ['node_1'], ['node_1'], ['node_2'], ['node_2']])
   })
 
+  it('khoảng 24 giờ lệch giờ tròn vẫn là đúng 1 ngày khi tính hạn mức', () => {
+    expect(buildRelayChart({ ...base, from: '2026-12-05T04:30:00.000Z', to: '2026-12-06T04:30:00.000Z' }).days).toBe(1)
+  })
+
   it('khoảng gửi backend lùi đúng số ngày', () => {
     const now = Date.parse('2026-12-07T00:00:00.000Z')
     expect(rangeBounds('3d', now)).toEqual({ from: '2026-12-04T00:00:00.000Z', to: '2026-12-07T00:00:00.000Z' })

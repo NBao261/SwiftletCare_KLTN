@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSocket } from '@/hooks/common/useSocket'
+import { usePaginatedListQuery } from '@/hooks/common/usePaginatedListQuery'
 import { joinHouse, leaveHouse, onBirdCountUpdate } from '@/lib/socket'
 import { analyticsApi } from '@/apis/farm-owner/analytics.api'
 import { deviceApi } from '@/apis/shared/devices.api'
@@ -216,9 +217,7 @@ export function useHouseEnergy(houseId: string | undefined) {
 
 // Nhật ký relay của Zone theo trang; giữ trang cũ khi đổi lọc để bảng không nháy
 export function useRelayLog(query: RelayLogQuery) {
-  return useQuery({
-    queryKey: ['analytics', 'relay-log', query],
-    queryFn: () => analyticsApi.relayLog(query).then(response => response.data),
+  return usePaginatedListQuery(['analytics', 'relay-log', query], () => analyticsApi.relayLog(query), query.page, query.limit, {
     enabled: !!query.zoneId,
     placeholderData: keepPreviousData,
   })

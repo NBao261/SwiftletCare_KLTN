@@ -147,8 +147,7 @@ export default function RelayLogTab({ zoneId }: { zoneId: string }): JSX.Element
     relay: relay === 'ALL' ? undefined : relay,
     cause: cause === 'ALL' ? undefined : cause,
   })
-  const rows = log.data?.data ?? []
-  const total = log.data?.meta?.total ?? 0
+  const { records: rows, total } = log
 
   // Đổi khoảng hay bộ lọc thì về trang 1
   function resetPage<T>(setter: (value: T) => void) {
@@ -218,7 +217,7 @@ export default function RelayLogTab({ zoneId }: { zoneId: string }): JSX.Element
           />
           {log.isLoading && <LoadingSkeleton count={5} className="h-12 w-full" />}
           {log.isError && <LoadError title={t('table.loadError')} error={log.error} onRetry={() => void log.refetch()} />}
-          {log.data && (rows.length === 0 ? (
+          {!log.isLoading && !log.isError && (rows.length === 0 ? (
             <TableEmptyState title={t('table.emptyTitle')} description={t('table.emptyDesc')} />
           ) : (
             <>

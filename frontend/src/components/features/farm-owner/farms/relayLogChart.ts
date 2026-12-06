@@ -87,5 +87,6 @@ export function buildRelayChart(hourly: RelayLogHourly): RelayChart {
     }
   }
 
-  return { slots, series, offline, days: (end - start) / DAY_MS }
+  // Số ngày của khoảng đã chọn (không tính phần làm tròn xuống giờ), để hạn mức là budget_per_day × số ngày
+  return { slots, series, offline, days: (end - Date.parse(hourly.from)) / DAY_MS }
 }
