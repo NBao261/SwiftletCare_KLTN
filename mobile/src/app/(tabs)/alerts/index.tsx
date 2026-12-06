@@ -2,16 +2,13 @@ import { useCallback, useState } from 'react'
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { CheckCircleIcon, GearSixIcon } from 'phosphor-react-native'
+import { CheckCircleIcon, FunnelSimpleIcon, GearSixIcon } from 'phosphor-react-native'
 import { ExpertAlertsScreen } from '@/components/alert/ExpertAlertsScreen'
-import { TechnicianAlertScopeBar } from '@/components/alert/TechnicianAlertScopeBar'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
-import { AlertFilterChips } from '@/components/alert/AlertFilterChips'
+import { AlertFilterSheet, countAlertFilters } from '@/components/alert/AlertFilterSheet'
 import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
 import { SeveritySummary } from '@/components/alert/SeveritySummary'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BellButton } from '@/components/common/BellButton'
-import { ScopeFilterBar } from '@/components/common/ScopeFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { Button } from '@/components/ui/button'
@@ -20,6 +17,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Radius, Spacing } from '@/constants/theme'
 import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
 import { useAlertRooms } from '@/hooks/alert/useAlertRooms'
@@ -35,6 +33,7 @@ import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import type { Alert } from '@/types'
 import { ALERT_STATUS_TABS, type AlertStatusTab } from '@/utils/alertList.utils'
+import { getAlertTypeLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -42,22 +41,24 @@ import { t } from '@/utils/i18n.utils'
 const CLOCK_INTERVAL_MS = 30 * 1000
 const SKELETON_ROW_COUNT = 5
 const ROW_GAP = Spacing.sm
-// Giá trị "Tất cả" trong bảng chọn farm, nhà, khu vực
-const ALL = '__all__'
+const VERDICT_FILTER_LABELS = { pending: 'Chờ phán quyết', confirmed: 'Đã xác nhận đúng', rejected: 'Đã bác bỏ' } as const
 
 // Tên tab trạng thái, cùng web
 const STATUS_TAB_LABELS: Record<AlertStatusTab, string> = {
-  open: 'Đang mở',
-  ACTIVE: 'Chờ xác nhận',
+  // "Chưa xử lý" thay "Đang mở" (user, 06/12/2026): cảnh báo còn hiệu lực — chưa ai nhận hoặc đã nhận mà chưa xong
+  open: 'Chưa xử lý',
+  // "Chờ duyệt" thay "Chờ xác nhận" (user, 05/12/2026)
+  ACTIVE: 'Chờ duyệt',
   ACKNOWLEDGED: 'Đã xác nhận',
   RESOLVED: 'Đã xử lý',
-  DISMISSED: 'Bác bỏ',
+  // "Đã bác bỏ" thay "Bác bỏ" (user, 06/12/2026), cùng kiểu "Đã xử lý"
+  DISMISSED: 'Đã bác bỏ',
   all: 'Tất cả',
 }
 
 /** Cảnh báo – một danh sách, một lớp chi tiết (ALERT-FR-007…009, 013…015, EXPERT-FR-003), như trang Cảnh báo của web: hàng lọc
- * Trang trại · Nhà · Khu vực, dải tóm tắt theo mức là bộ lọc nhanh (màu giữ của mobile), tab trạng thái Đang mở · Chờ xác nhận (số) ·
- * Đã xác nhận · Đã xử lý · Bác bỏ · Tất cả, lọc loại, phán quyết; vuốt để xác nhận */
+ * Trang trại · Nhà · Khu vực, dải tóm tắt theo mức là bộ lọc nhanh (màu giữ của mobile), tab trạng thái trên một thanh kéo ngang
+ * Chưa xử lý · Chờ duyệt (số) · Đã xác nhận · Đã xử lý · Đã bác bỏ · Tất cả, lọc loại, phán quyết; vuốt để xác nhận */
 function AlertsOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -79,8 +80,10 @@ function AlertsOperationsScreen() {
   const [isRefreshing, setRefreshing] = useState(false)
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
   const canEditSettings = canPerform(user, 'editNotificationSettings')
-  // Kỹ thuật viên lọc theo nhà được giao (không có ô Trang trại) và có nút ✕ xoá lọc
+  // Kỹ thuật viên lọc theo nhà được giao (không có nhóm Trang trại trong bảng lọc)
   const isTechnician = canPerform(user, 'viewTechnicianWork')
+  const [isFilterSheetOpen, setFilterSheetOpen] = useState(false)
+  const filterCount = countAlertFilters(scope, !isTechnician)
   const zoneIds = scope.zones.map(zone => zone._id)
 
   useAlertRooms(scope.house?._id ?? null, zoneIds)
@@ -147,56 +150,34 @@ function AlertsOperationsScreen() {
   }
 
   const pendingTotal = list.pendingTotal
+  // Dòng "Đang lọc" dưới dải mức: phạm vi, loại, phán quyết đang áp (mức thấy ngay ở dải mức)
+  const zoneName = scope.zoneChoices.find(zone => zone.id === scope.zoneId)?.label
+  const activeFilterText = [
+    !isTechnician && scope.hasMultipleFarms ? scope.farm?.name : undefined,
+    scope.house?.name,
+    zoneName,
+    scope.type ? getAlertTypeLabel(scope.type) : undefined,
+    scope.verdict && scope.verdict !== 'any' ? t(VERDICT_FILTER_LABELS[scope.verdict]) : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+  const clearAllFilters = () => scope.clearAll()
+
+  // Đầu danh sách gọn (user, 05/12/2026): tab trạng thái gạch chân (6 trạng thái trên một thanh kéo ngang, 06/12/2026),
+  // dải 4 mức, dòng "Đang lọc" khi có bộ lọc. Phạm vi, loại, phán quyết ở bảng Bộ lọc mở từ nút phễu trên thanh tiêu đề — như trang kiểm chứng của chuyên gia
   const header = (
     <View style={styles.header}>
-      {/* Phạm vi như bộ lọc Trang trại · Nhà · Zone của web; khu vực chọn được khi đang xem một nhà. Kỹ thuật viên: Nhà · Khu vực */}
-      {isTechnician ? (
-        <TechnicianAlertScopeBar scope={scope} />
-      ) : (
-        <ScopeFilterBar
-          fields={[
-            {
-              key: 'farm',
-              label: t('Trang trại'),
-              value: scope.farm?.name ?? t('Tất cả trang trại'),
-              sheetTitle: t('Chọn trang trại'),
-              options: [
-                ...(scope.hasMultipleFarms ? [{ id: ALL, label: t('Tất cả trang trại') }] : []),
-                ...scope.farms.map(farm => ({ id: farm._id, label: farm.name })),
-              ],
-              selectedId: scope.farmId ?? ALL,
-              onSelect: id => scope.selectFarm(id === ALL ? null : id),
-              disabled: !scope.hasMultipleFarms,
-            },
-            {
-              key: 'house',
-              label: t('Nhà'),
-              value: scope.house?.name ?? t('Tất cả nhà'),
-              sheetTitle: t('Chọn nhà yến'),
-              options: [
-                { id: ALL, label: t('Tất cả nhà') },
-                ...scope.houses.map(house => ({ id: house._id, label: house.name })),
-              ],
-              selectedId: scope.house?._id ?? ALL,
-              onSelect: id => scope.selectHouse(id === ALL ? null : id),
-              disabled: scope.farmId === null || scope.houses.length === 0,
-            },
-            {
-              key: 'zone',
-              label: t('Khu vực'),
-              value: scope.zones.find(zone => zone._id === scope.zoneId)?.name ?? t('Tất cả'),
-              sheetTitle: t('Chọn khu vực'),
-              options: [
-                { id: ALL, label: t('Tất cả khu vực') },
-                ...scope.zones.map(zone => ({ id: zone._id, label: zone.name })),
-              ],
-              selectedId: scope.zoneId ?? ALL,
-              onSelect: id => scope.selectZone(id === ALL ? null : id),
-              disabled: !scope.house || scope.zones.length === 0,
-            },
-          ]}
-        />
-      )}
+      <UnderlineTabs<AlertStatusTab>
+        options={ALERT_STATUS_TABS.map(id => ({
+          id,
+          label: t(STATUS_TAB_LABELS[id]),
+          count: id === 'ACTIVE' ? (pendingTotal ?? 0) : 0,
+        }))}
+        selectedId={scope.statusTab}
+        onSelect={scope.selectStatusTab}
+        accessibilityLabel={t('Trạng thái cảnh báo')}
+        isScrollable
+      />
       <SeveritySummary
         counts={list.counts}
         selected={scope.severity}
@@ -204,21 +185,14 @@ function AlertsOperationsScreen() {
         // Không tải được số thì dải vẫn hiện "_" và vẫn lọc được, không quay khung xương mãi
         isLoading={list.isListLoading || (list.counts === null && !list.isCountsError && !scope.isFarmsError)}
       />
-      {/* Tab trạng thái như web; số chờ xác nhận ghi ngay trên tab */}
-      <ChoiceChips
-        isFullBleed
-        options={ALERT_STATUS_TABS.map(id => ({
-          id,
-          label:
-            id === 'ACTIVE' && pendingTotal !== null && pendingTotal > 0
-              ? `${t(STATUS_TAB_LABELS[id])} (${pendingTotal})`
-              : t(STATUS_TAB_LABELS[id]),
-        }))}
-        selectedId={scope.statusTab}
-        onSelect={scope.selectStatusTab}
-        accessibilityLabel={t('Trạng thái cảnh báo')}
-      />
-      <AlertFilterChips scope={scope} />
+      {activeFilterText !== '' && (
+        <View style={styles.activeFilterRow}>
+          <Text variant="small" color={palette.textSecondary} numberOfLines={1} style={styles.flex}>
+            {t('Đang lọc: {filters}', { filters: activeFilterText })}
+          </Text>
+          <Button label={t('Xoá lọc')} variant="link" onPress={clearAllFilters} />
+        </View>
+      )}
     </View>
   )
 
@@ -226,11 +200,19 @@ function AlertsOperationsScreen() {
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
         <AppHeader
+          isTinted
           title={t('Cảnh báo')}
           onBack={returnBack}
           // Chuông như tab Trang trại, rồi nút cài đặt thông báo
           right={
             <View style={styles.headerActions}>
+              {/* Phạm vi, trạng thái khác, loại, phán quyết gom vào bảng Bộ lọc; số trên nút là số bộ lọc đang bật */}
+              <IconButton
+                icon={FunnelSimpleIcon}
+                label={t('Bộ lọc')}
+                onPress={() => setFilterSheetOpen(true)}
+                badgeCount={filterCount}
+              />
               <BellButton />
               {canEditSettings && (
                 <IconButton
@@ -285,6 +267,12 @@ function AlertsOperationsScreen() {
           }
         />
 
+        <AlertFilterSheet
+          visible={isFilterSheetOpen}
+          onClose={() => setFilterSheetOpen(false)}
+          scope={scope}
+          showsFarm={!isTechnician}
+        />
         <AcknowledgeSheet
           key={sheetKey}
           alert={acknowledgeTarget}
@@ -305,6 +293,7 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm },
   header: { gap: Spacing.md, marginBottom: Spacing.md },
+  activeFilterRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   list: { gap: ROW_GAP },
   separator: { height: ROW_GAP },
   flex: { flex: 1 },

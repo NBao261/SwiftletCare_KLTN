@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useNavigation } from 'expo-router'
 import { Image } from 'expo-image'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { ExpertAlertEvidence } from '@/components/alert/ExpertAlertEvidence'
@@ -36,6 +36,7 @@ import { getAlertStatusLabel, getAlertTypeLabel, getRelayLabel, getSiteCauseLabe
 import { canPerform } from '@/utils/permission.utils'
 import { getPendingOnsiteCheck } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
+import { findHouseScreenBelow } from '@/utils/navigation.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const RELAYS: RelayName[] = ['misting', 'ventilation', 'speaker']
@@ -87,6 +88,7 @@ export function ExpertAlertDetailContent({
 }: AlertDetailContentProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
+  const navigation = useNavigation()
   const detailQuery = useAlertDetail(alertId)
   const alert = detailQuery.data ?? initialAlert ?? null
   const { locate } = useAlertLocations()
@@ -141,6 +143,12 @@ export function ExpertAlertDetailContent({
       router.navigate({ pathname: '/(tabs)/analytics', params: { houseId, tab: 'birds', returnTo } })
       return
     }
+    // Vừa đi từ màn nhà này tới (qua tab Cảnh báo lọc nhà): quay về màn nhà cũ, đổi tầng, không chồng thêm một bản
+    const houseBelow = findHouseScreenBelow(navigation.getState(), houseId)
+    if (houseBelow) {
+      router.dismissTo({ pathname: '/(tabs)/farms/[houseId]', params: { ...houseBelow, houseId, zoneId: alert.zone_id ?? '' } })
+      return
+    }
     router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId, zoneId: alert.zone_id ?? '', returnTo } })
   }
 
@@ -148,7 +156,7 @@ export function ExpertAlertDetailContent({
   // Có nơi để đi tới, trừ khi vừa mở từ chính màn nhà đó (tỉ lệ về tổ mở Phân tích nên vẫn giữ)
   const showsSourceLink = Boolean(houseId) && !(fromHouseId === houseId && alert.type !== 'LOW_RETURN_RATE')
   // Chuyên gia phán quyết (user, 01/12/2026): thanh đáy chỉ còn Bác bỏ / Xác nhận đúng cho bấm một tay, nút về nơi phát sinh lên dưới
-  // tiêu đề. Chủ trại phán quyết thay (farm chưa có chuyên gia) vẫn cần "Xác nhận đã biết", "Điều khiển tay" nên giữ thanh đáy cũ
+  // tiêu đề. Chủ trại phán quyết thay (farm chưa có chuyên gia) vẫn cần "Xác nhận", "Điều khiển tay" nên giữ thanh đáy cũ
   const isVerdictBar = canVerdict && isOnsiteFirst
 
   return (
@@ -319,7 +327,7 @@ export function ExpertAlertDetailContent({
           />
         )}
         {canAcknowledge && (
-          <Button label={t('Xác nhận đã biết')} size="md" onPress={() => setAcknowledgeOpen(true)} style={styles.action} />
+          <Button label={t('Xác nhận')} size="md" onPress={() => setAcknowledgeOpen(true)} style={styles.action} />
         )}
         {canVerdict && verdict && !isChangingVerdict && (
           <>

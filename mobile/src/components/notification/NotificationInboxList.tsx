@@ -14,9 +14,6 @@ import {
   type Icon,
 } from 'phosphor-react-native'
 import { ActionPill } from '@/components/common/ActionPill'
-import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
-import { RecommendationTasksCard } from '@/components/home/RecommendationTasksCard'
-import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
 import { BellListRow } from '@/components/notification/BellListRow'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -29,14 +26,12 @@ import { useOpenNotification } from '@/hooks/notification/useOpenNotification'
 import { usePendingNotificationState } from '@/hooks/notification/usePendingNotificationState'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
-import { useAuthStore } from '@/stores/authStore'
 import type { InAppNotification } from '@/types'
 import { formatTimeThenDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { getNotificationGroup, isAlertNotification, type NotificationGroup } from '@/utils/notification.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
 import { flattenUniquePages } from '@/utils/pagination.utils'
-import { canPerform } from '@/utils/permission.utils'
 
 const SKELETON_ROW_COUNT = 4
 const SKELETON_ROW_HEIGHT = 72
@@ -56,10 +51,10 @@ const GROUP_ICONS: Record<NotificationGroup, Icon> = {
 }
 
 // Mục "Thông báo" của chuông (EXPERT-FR-007): mọi thông báo trừ thông báo về cảnh báo (nằm ở mục Cảnh báo), mới nhất trước, tải thêm khi
-// cuộn. Các dòng chung một khung trắng: icon, tiêu đề, giờ - ngày, chấm đỏ là chưa đọc; chạm mở trang chi tiết (nút cuối trang mở thẳng
-// việc của thông báo); vuốt trái hiện nút xoá (DELETE /notifications; thông báo chưa đọc được đánh dấu đã đọc trước). Thông báo trỏ tới
-// việc còn chờ có nút "Cần xử lý ›", việc đã xong ghi "Đã xử lý"; đầu danh sách là khối "Việc cần theo dõi" (user, 01/12/2026).
-// Thứ tự vẫn mới nhất trước vì danh sách tải theo trang
+// cuộn. Các dòng chung một khung trắng: icon, tiêu đề, giờ - ngày; chưa đọc chữ đậm, đã đọc mờ đi (mọi role, user 05/12/2026); chạm mở
+// trang chi tiết (nút cuối trang mở thẳng việc của thông báo); vuốt trái hiện nút xoá (DELETE /notifications; thông báo chưa đọc được
+// đánh dấu đã đọc trước). Thông báo trỏ tới việc còn chờ có nút "Cần xử lý ›" dưới phần chữ, việc đã xong ghi "Đã xử lý". Không còn khối
+// "Việc cần theo dõi" (user, 05/12/2026): phiếu công việc, bảo trì, khuyến nghị ở Trang chủ. Thứ tự mới nhất trước vì danh sách tải theo trang
 export function NotificationInboxList() {
   const palette = usePalette()
   // Màn chuông không có thanh tab: chừa vùng an toàn dưới đáy máy
@@ -67,10 +62,6 @@ export function NotificationInboxList() {
   const query = useNotifications()
   const openNotification = useOpenNotification()
   const getWorkState = usePendingNotificationState()
-  const user = useAuthStore(state => state.user)
-  // Kỹ thuật viên: không có chấm đỏ, thông báo đã đọc mờ đi, nút "Cần xử lý" dưới phần chữ (user, 04/12/2026); vai trò khác
-  // giữ chấm đỏ và nút bên phải
-  const fadesReadRows = canPerform(user, 'viewTechnicianWork')
   const toast = useToastMessage()
   // Bỏ mục trùng _id: thông báo mới qua socket đẩy dòng cuối trang 1 sang trang 2 trong lúc đang tải
   const notifications = flattenUniquePages(query.data?.pages).filter(notification => !isAlertNotification(notification))
@@ -128,29 +119,23 @@ export function NotificationInboxList() {
         keyExtractor={notification => notification._id}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={palette.textSecondary} colors={[palette.text]} />
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={palette.textSecondary}
+            colors={[palette.text]}
+          />
         }
         contentContainerStyle={[styles.listContent, { paddingBottom: Spacing.lg + insets.bottom }]}
-        ListEmptyComponent={hasNextPage ? <ActivityIndicator color={palette.text} /> : <EmptyState message={t('Bạn đã xem hết thông báo')} />}
+        ListEmptyComponent={
+          hasNextPage ? <ActivityIndicator color={palette.text} /> : <EmptyState message={t('Bạn đã xem hết thông báo')} />
+        }
         onEndReached={() => {
           if (hasNextPage && !isFetchingNextPage) void fetchNextPage()
         }}
         onEndReachedThreshold={0.4}
-        ListFooterComponent={isFetchingNextPage && notifications.length > 0 ? <ActivityIndicator color={palette.text} /> : undefined}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            {/* Việc gửi về cần theo dõi (user, 01/12/2026): phiếu công việc đang mở, bảo trì đến hạn, khuyến nghị chờ — cùng thẻ ở
-                Trang chủ, nên chuông thấy đủ việc dù backend không gửi thông báo riêng cho từng việc */}
-            <Text variant="body" weight="semiBold">
-              {t('Việc cần theo dõi')}
-            </Text>
-            <WorkOrderTasksCard />
-            <MaintenanceDueCard />
-            {canPerform(user, 'viewRecommendations') && <RecommendationTasksCard />}
-            <Text variant="body" weight="semiBold" style={styles.listTitle}>
-              {t('Thông báo')}
-            </Text>
-          </View>
+        ListFooterComponent={
+          isFetchingNextPage && notifications.length > 0 ? <ActivityIndicator color={palette.text} /> : undefined
         }
         renderItem={({ item: notification, index }) => {
           const title = translateNotificationText(notification.title)
@@ -163,13 +148,11 @@ export function NotificationInboxList() {
               isFirst={index === 0}
               isLast={index === notifications.length - 1}
               isUnread={!notification.read_at}
-              readMarker={fadesReadRows ? 'faded' : 'dot'}
-              isTrailingBelow={fadesReadRows}
               onPress={() => openNotification(notification)}
               onDelete={() => deleteNotification(notification)}
               trailing={
                 workState === 'pending' ? (
-                  <ActionPill label={t('Cần xử lý')} tone="pending" onPress={() => openNotification(notification)} />
+                  <ActionPill label={t('Cần xử lý')} tone="pending" isFullWidth onPress={() => openNotification(notification)} />
                 ) : workState === 'done' ? (
                   <Text variant="small" color={palette.textSecondary}>
                     {t('Đã xử lý')}
@@ -197,7 +180,5 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.sm },
   // Các dòng liền nhau trong một khung trắng chung, không có khoảng giữa
   listContent: { padding: Spacing.lg },
-  header: { gap: Spacing.sm, marginBottom: Spacing.sm },
-  listTitle: { marginTop: Spacing.sm },
   flex: { flex: 1 },
 })

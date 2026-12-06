@@ -18,14 +18,15 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import type { Farm, House } from '@/types'
 import { getVietnamDate } from '@/utils/date.utils'
-import { getPendingRatingRange, shiftDate } from '@/utils/healthDay.utils'
+import { shiftDate } from '@/utils/healthDay.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 
 // Ba tab như trang "Sức khoẻ & báo cáo" của web: trạng thái ngày, báo cáo, ngày lệch
 export type HealthTab = 'days' | 'reports' | 'disagreements'
-// Lọc các ngày: còn chờ chấm, hoặc 7 / 14 / 30 ngày gần nhất (backend nhận tối đa 31 ngày)
-type DayFilter = 'pending' | '7' | '14' | '30'
+// Lọc các ngày: 7 / 14 / 30 ngày gần nhất (backend nhận tối đa 31 ngày). Không có "Cần đánh giá": chuyên gia không chấm ngày
+// (Report 3 §2.4, BR-31) mà xem ngày người chấm khác hệ thống ở tab Ngày lệch
+type DayFilter = '7' | '14' | '30'
 // Ngày lệch xem trong 30 ngày gần nhất
 // Khoảng xem ngày lệch của chuyên gia, như web (DisagreementsSection: 7 / 14 / 30 / 90 ngày; backend nhận tới 366 ngày); mặc định 14
 type DisagreementRange = '7' | '14' | '30' | '90'
@@ -69,15 +70,8 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
   const range =
     tab === 'disagreements'
       ? { from: shiftDate(today, 1 - Number(disagreementRange)), to: today }
-      : filter === 'pending'
-        ? getPendingRatingRange()
-        : { from: shiftDate(today, 1 - Number(filter)), to: today }
-  const daysQuery = useHealthDays(
-    tab === 'days' ? { houseId: house._id } : {},
-    range.from,
-    range.to,
-    filter === 'pending' ? 'PENDING' : undefined,
-  )
+      : { from: shiftDate(today, 1 - Number(filter)), to: today }
+  const daysQuery = useHealthDays(tab === 'days' ? { houseId: house._id } : {}, range.from, range.to)
   const days = daysQuery.data ?? []
   const disagreementsQuery = useHealthDisagreements(house._id, range.from, range.to, tab === 'disagreements')
 
@@ -112,7 +106,7 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
     if (days.length === 0) {
       return (
         <Text variant="small" color={palette.textSecondary}>
-          {filter === 'pending' ? t('Không có ngày nào chờ bạn đánh giá') : t('Chưa có trạng thái ngày trong khoảng này')}
+          {t('Chưa có trạng thái ngày trong khoảng này')}
         </Text>
       )
     }
@@ -140,7 +134,12 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
       )
     }
     return disagreementDays.map((day, index) => (
-      <DisagreementDayRow key={day.day_id} day={day} hasDivider={index < disagreementDays.length - 1} />
+      <DisagreementDayRow
+        key={day.day_id}
+        day={day}
+        hasDivider={index < disagreementDays.length - 1}
+        onPress={() => router.push({ pathname: '/health/[dayId]', params: { dayId: day.day_id } })}
+      />
     ))
   }
 
@@ -171,7 +170,6 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
         <ChoiceChips
           isFullBleed
           options={[
-            { id: 'pending', label: t('Cần đánh giá') },
             { id: '7', label: t('7 ngày') },
             { id: '14', label: t('14 ngày') },
             { id: '30', label: t('30 ngày') },
@@ -185,7 +183,7 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
         {canViewLevels && <Button label={t('Mức chỉ số của nhà')} variant="secondary" onPress={openHealthLevels} />}
         <Text variant="small" color={palette.textSecondary}>
           {t(
-            'Mỗi ngày hệ thống tính trạng thái của nhà từ môi trường, không khí, đàn chim và tiếng ồn. Bạn xem trạng thái rồi xác nhận hoặc sửa theo quan sát tại nhà yến. Trạng thái là chỉ báo từ dữ liệu, không phải chẩn đoán.',
+            'Mỗi ngày hệ thống tính trạng thái của nhà từ môi trường, không khí, đàn chim và tiếng ồn; chủ trại và kỹ thuật viên xác nhận hoặc sửa theo quan sát tại nhà yến. Ngày họ chấm khác hệ thống nằm ở tab Ngày lệch. Trạng thái là chỉ báo từ dữ liệu, không phải chẩn đoán.',
           )}
         </Text>
       </>

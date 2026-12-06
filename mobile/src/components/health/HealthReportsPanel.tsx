@@ -135,10 +135,11 @@ export function HealthReportsPanel({ house, farm, initialTab, onTabChange }: Hea
           <ChoiceChips
             placement="card"
             options={[
-              { id: 'pending', label: t('Cần đánh giá') },
               { id: '7', label: t('7 ngày') },
               { id: '14', label: t('14 ngày') },
               { id: '30', label: t('30 ngày') },
+              // Lọc ngày cần đánh giá đứng cuối: chip đầu "7 ngày" là chip chọn sẵn (user, 06/12/2026)
+              { id: 'pending', label: t('Cần đánh giá') },
             ]}
             selectedId={filter}
             onSelect={setFilter}

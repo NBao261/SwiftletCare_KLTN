@@ -6,7 +6,6 @@ import {
   countHousesByHealth,
   getTechnicianHouseHealth,
   parseTechnicianHouseTab,
-  pickTechnicianHouseTab,
   selectTechnicianHouses,
 } from '@/utils/technicianHouse.utils'
 
@@ -87,18 +86,13 @@ describe('buildTechnicianHouseRows + selectTechnicianHouses', () => {
   })
 })
 
-describe('parseTechnicianHouseTab + pickTechnicianHouseTab', () => {
-  it('nhận đúng 3 tab; không có hoặc giá trị lạ (tab cũ field, birds) thì để màn tự chọn', () => {
+describe('parseTechnicianHouseTab', () => {
+  it('nhận đúng 3 tab; không có hoặc giá trị lạ (tab cũ field, birds) thì null để màn mở tab đầu Việc', () => {
     expect(parseTechnicianHouseTab('history')).toBe('history')
     expect(parseTechnicianHouseTab('work')).toBe('work')
     expect(parseTechnicianHouseTab('devices')).toBe('devices')
     expect(parseTechnicianHouseTab(undefined)).toBeNull()
     expect(parseTechnicianHouseTab('field')).toBeNull()
     expect(parseTechnicianHouseTab('birds')).toBeNull()
-  })
-
-  it('còn việc chờ thì mở Việc, hết việc thì mở thẳng Thiết bị', () => {
-    expect(pickTechnicianHouseTab(2)).toBe('work')
-    expect(pickTechnicianHouseTab(0)).toBe('devices')
   })
 })

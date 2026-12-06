@@ -289,6 +289,21 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewAlertVerdicts')).toBe(false)
   })
 
+  it('ghim nhà lên đầu danh sách: cả ba vai trò của mobile (kỹ thuật viên chỉ nhà được giao, backend lọc)', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'pinHouse')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'pinHouse')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'pinHouse')).toBe(true)
+    expect(canPerform(buildUser('ADMIN'), 'pinHouse')).toBe(false)
+  })
+
+  it('loa ru: chuyên gia chỉ xem, chỉ chủ trại sửa lịch và bài (Report 3 §2.4, ENV-FR-013b/c)', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewLullaby')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewLullaby')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewLullaby')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'editSpeakerSchedule')).toBe(false)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'manageLullabyTracks')).toBe(false)
+  })
+
   it('chưa đăng nhập thì không được thao tác nào', () => {
     expect(canPerform(null, 'setupDevice')).toBe(false)
   })

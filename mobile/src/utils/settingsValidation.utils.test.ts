@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   COORDINATE_RULES,
   DETECTION_TUNING_RULES,
+  findDuplicateNames,
   formatStoredNumber,
   FUZZY_TUNING_RULES,
   getZoneFloorRule,
@@ -158,5 +159,15 @@ describe('validateName', () => {
     expect(validateName(' nhà  a', houseNames, 'Trùng')).toBe('Trùng')
     expect(validateName('Nhà C', houseNames, 'Trùng')).toBeNull()
     expect(validateName('Nhà Á', houseNames, 'Trùng')).toBeNull()
+  })
+})
+
+describe('findDuplicateNames', () => {
+  it('trả các tên trùng sau khi chuẩn hoá', () => {
+    expect(findDuplicateNames(['Tầng 1', ' tầng  1 ', 'Tầng 2'])).toEqual(new Set(['tầng 1']))
+  })
+
+  it('không có tên trùng thì rỗng', () => {
+    expect(findDuplicateNames(['Tầng 1', 'Tầng 2']).size).toBe(0)
   })
 })

@@ -1,13 +1,14 @@
 import { useRef, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { CalendarDotsIcon, ClockIcon, WrenchIcon } from 'phosphor-react-native'
+import { CalendarDotsIcon, CaretRightIcon, ClockIcon, WarningCircleIcon, WrenchIcon } from 'phosphor-react-native'
 import { CALENDAR_DAY_TILE_WIDTH, CalendarDayTile } from '@/components/home/CalendarDayTile'
 import { CalendarEventRow } from '@/components/home/CalendarEventRow'
 import { HomeSection } from '@/components/home/HomeSection'
 import { RetryLine } from '@/components/common/RetryLine'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { PressableScale } from '@/components/ui/pressable-scale'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
@@ -157,13 +158,30 @@ export function ExpertCalendar({ farmIds, showsFarmName }: ExpertCalendarProps) 
 
   // Lịch của ngày đang chọn, cùng thẻ với hàng ô ngày (dưới đường kẻ mảnh)
   const renderAgenda = () => {
+    // Khung báo đỏ (user, 06/12/2026): còn bảo trì quá hạn chưa xong ở ngày đã qua; chạm để nhảy tới ngày gần nhất đó
+    const lateDetail = latestLateDate
+      ? lateDates.length > 1
+        ? t('Gần nhất: {day} · {count} ngày còn việc', { day: formatDayName(latestLateDate), count: lateDates.length })
+        : formatDayName(latestLateDate)
+      : ''
     const lateShortcut = latestLateDate ? (
-      <Button
-        label={t('Còn việc quá hạn chưa xong ở ngày trước: {day}', { day: formatDayName(latestLateDate) })}
-        variant="link"
+      <PressableScale
         onPress={() => jumpTo(latestLateDate)}
-        style={styles.lateLink}
-      />
+        style={[styles.lateBox, { borderColor: palette.severityCritical, backgroundColor: palette.surface }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('Còn việc quá hạn chưa xong')}, ${lateDetail}`}
+      >
+        <WarningCircleIcon size={24} color={palette.severityCritical} weight="fill" />
+        <View style={styles.lateTexts}>
+          <Text variant="body" weight="semiBold" color={palette.severityCritical}>
+            {t('Còn việc quá hạn chưa xong')}
+          </Text>
+          <Text variant="small" color={palette.text}>
+            {lateDetail}
+          </Text>
+        </View>
+        <CaretRightIcon size={16} color={palette.severityCritical} weight="bold" />
+      </PressableScale>
     ) : null
     if (selectedEvents.length > 0) {
       return (
@@ -264,5 +282,15 @@ const styles = StyleSheet.create({
   // Mỗi ô kèm khoảng cách bên phải, để getItemLayout tính đúng vị trí khi nhảy tới một ngày
   tileSlot: { width: TILE_STEP, alignItems: 'flex-start' },
   empty: { gap: Spacing.xs, alignItems: 'flex-start' },
-  lateLink: { alignSelf: 'flex-start' },
+  lateBox: {
+    alignSelf: 'stretch',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    marginBottom: Spacing.sm,
+    borderWidth: BorderWidth.strong,
+    borderRadius: Radius.md,
+  },
+  lateTexts: { flex: 1, minWidth: 0, gap: Spacing.xs },
 })

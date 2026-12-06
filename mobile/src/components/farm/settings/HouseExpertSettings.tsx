@@ -5,13 +5,14 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { DeviceDetailSheet, type SelectedDevice } from '@/components/farm/DeviceDetailSheet'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
 import { ExpertCountingScheduleSection } from '@/components/farm/settings/ExpertCountingScheduleSection'
 import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
 import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
 import { ExpertFuzzyTuningSection } from '@/components/farm/settings/ExpertFuzzyTuningSection'
+import { ExpertLullabySection } from '@/components/farm/settings/ExpertLullabySection'
 import { HealthLevelsSection } from '@/components/farm/settings/HealthLevelsSection'
 import { HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
 import { HouseLocationSection } from '@/components/farm/settings/HouseLocationSection'
@@ -25,6 +26,7 @@ import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Toast } from '@/components/ui/toast'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Spacing } from '@/constants/theme'
 import { useCameraNodes } from '@/hooks/device/useCameraNodes'
 import { useSensorNodes } from '@/hooks/device/useSensorNodes'
@@ -38,6 +40,7 @@ import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
+import type { CameraNode, SensorNode } from '@/types'
 import { canPerform } from '@/utils/permission.utils'
 import {
   getExpertSettingsPlace,
@@ -51,9 +54,24 @@ import { t } from '@/utils/i18n.utils'
 const SECTION_SKELETON_HEIGHT = 76
 const SKELETON_COUNT = 4
 
-/** Cài đặt một nhà yến của chuyên gia (user, 01/12/2026): 2 tab lớn "Toàn nhà" và "Theo khu vực", mỗi tab vài nhóm accordion.
- * Toàn nhà — Vận hành & Thuật toán (giai đoạn, mức giảm tỷ lệ về tổ, bù phun sương theo thời tiết, mức chỉ số sức khỏe), Lịch & Phần
- * cứng (lịch đếm chim, camera chỉ xem), Hồ sơ cơ bản (thông tin nhà, vị trí). Theo khu vực (chip khu vực dính trên khi cuộn) — Điều
+// Thiết bị đang mở trong sheet chi tiết, tra theo id trong danh sách hiện tại; thiết bị không còn (gỡ, dời) thì null, sheet đóng
+function findSelectedDevice(
+  key: { kind: SelectedDevice['kind']; id: string } | null,
+  controllers: SensorNode[],
+  cameras: CameraNode[],
+): SelectedDevice | null {
+  if (!key) return null
+  if (key.kind === 'controller') {
+    const device = controllers.find(controller => controller._id === key.id)
+    return device ? { kind: 'controller', device } : null
+  }
+  const device = cameras.find(camera => camera._id === key.id)
+  return device ? { kind: 'camera', device } : null
+}
+
+/** Cài đặt một nhà yến của chuyên gia (user, 01/12/2026): 2 tab lớn "Nhà" và "Khu vực", mỗi tab vài nhóm accordion.
+ * Nhà — Vận hành & Thuật toán (giai đoạn, mức giảm tỷ lệ về tổ, bù phun sương theo thời tiết, mức chỉ số sức khỏe), Lịch & Phần
+ * cứng (lịch đếm chim, camera chỉ xem), Hồ sơ cơ bản (thông tin nhà, vị trí). Khu vực (chip khu vực dính trên khi cuộn) — Điều
  * khiển tự động (ngưỡng, hệ số fuzzy), AI & Phần cứng vùng (tham số phát hiện, controller chỉ xem, thông tin khu vực). Mỗi mục sửa
  * và lưu riêng như bản của chủ trại; ?section= mở đúng tab, đúng nhóm rồi cuộn tới mục. Chuyên gia không thêm camera, controller,
  * khu vực (Report 3 §2.4) nên không có sheet thêm */
@@ -101,6 +119,10 @@ export function HouseExpertSettings() {
   const sensorNodesQuery = useSensorNodes()
   const cameras = (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === houseId)
   const controllers = (sensorNodesQuery.data?.data ?? []).filter(node => node.zone_id === zone?._id)
+  // Chạm một thiết bị mở chi tiết chẩn đoán, chỉ xem (Khởi động lại, Cài lại Wi-Fi tự ẩn vì chuyên gia không có quyền) — trước ở tab
+  // Giám sát của màn nhà, nay chỉ ở đây (user, 05/12/2026)
+  const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: SelectedDevice['kind']; id: string } | null>(null)
+  const selectedDevice = findSelectedDevice(selectedDeviceKey, controllers, cameras)
 
   const retry = () => refetchVisibleQueries(queryClient)
 
@@ -121,7 +143,7 @@ export function HouseExpertSettings() {
   const scrollToTarget = () => {
     if (isUserScrolled.current || !targetRef.current || !contentRef.current) return
     targetRef.current.measureLayout(contentRef.current, (_x, y) => {
-      // Đo so với khối nội dung: tab Theo khu vực có hàng chip dính phía trên, cuộn tới đúng y này thì mục nằm ngay dưới hàng chip
+      // Đo so với khối nội dung: tab Khu vực có hàng chip dính phía trên, cuộn tới đúng y này thì mục nằm ngay dưới hàng chip
       scrollRef.current?.scrollTo({ y: Math.max(0, y - Spacing.sm), animated: true })
     })
   }
@@ -177,7 +199,14 @@ export function HouseExpertSettings() {
           getSettingsSectionId('counting-schedule'),
           <ExpertCountingScheduleSection house={house} editor={editor} onSaved={toast.show} />,
         )}
-        <DeviceListSection id="cameras" kind="camera" devices={cameras} scopeLabel={t('Nhà')} editor={editor} />
+        <DeviceListSection
+          id="cameras"
+          kind="camera"
+          devices={cameras}
+          scopeLabel={t('Nhà')}
+          editor={editor}
+          onOpenDetail={device => setSelectedDeviceKey({ kind: 'camera', id: device._id })}
+        />
       </SettingsGroup>
       <SettingsGroup title={t('Hồ sơ cơ bản')} isInitiallyExpanded>
         <HouseInfoSection
@@ -225,7 +254,19 @@ export function HouseExpertSettings() {
             devices={controllers}
             scopeLabel={zone.name}
             editor={editor}
+            onOpenDetail={device => setSelectedDeviceKey({ kind: 'controller', id: device._id })}
           />
+          {/* Loa ru chỉ xem, mỗi bộ điều khiển một mục (X6) */}
+          {canPerform(user, 'viewLullaby') &&
+            controllers.map(controller => (
+              <ExpertLullabySection
+                key={controller._id}
+                controller={controller}
+                zoneName={zone.name}
+                showDeviceId={controllers.length > 1}
+                editor={editor}
+              />
+            ))}
           <ZoneInfoSection
             zone={zone}
             houseFloors={house.floors}
@@ -251,13 +292,13 @@ export function HouseExpertSettings() {
           onBack={goBack}
           leading={<HeaderPicker title={t('Cài đặt nhà')} subtitle={house.name} accessibilityLabel={t('Cài đặt nhà')} />}
         />
-        {/* Hai tab lớn nằm ngoài vùng cuộn nên luôn thấy */}
+        {/* Tên tab Nhà · Khu vực như Cài đặt nhà của chủ trại (user, 05/12/2026). Hai tab lớn nằm ngoài vùng cuộn nên luôn thấy — thanh tab gạch chân dùng chung (components/ui/underline-tabs), như màn
+            nhà và màn Sức khoẻ */}
         <View style={styles.tabBar}>
-          <ChoiceChips
-            isFullBleed
+          <UnderlineTabs
             options={[
-              { id: 'house', label: t('Toàn nhà') },
-              { id: 'zone', label: t('Theo khu vực') },
+              { id: 'house', label: t('Nhà') },
+              { id: 'zone', label: t('Khu vực') },
             ]}
             selectedId={tab}
             onSelect={selectTab}
@@ -271,7 +312,7 @@ export function HouseExpertSettings() {
           bottomOffset={Spacing.xl}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          // Tab Theo khu vực: hàng chip khu vực dính trên khi cuộn
+          // Tab Khu vực: hàng chip khu vực dính trên khi cuộn
           stickyHeaderIndices={isZoneTab && zones.length > 0 ? [0] : undefined}
           onScrollBeginDrag={() => {
             isUserScrolled.current = true
@@ -287,6 +328,7 @@ export function HouseExpertSettings() {
             {isZoneTab ? renderZoneSections() : renderHouseTab()}
           </View>
         </KeyboardAwareScrollView>
+        <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
       </View>
       {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}

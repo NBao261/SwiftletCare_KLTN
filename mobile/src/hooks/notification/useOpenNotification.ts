@@ -14,8 +14,10 @@ export function openAlertFromBell(alertId: string) {
 
 // Mở đúng màn có việc của một thông báo (nút ở trang chi tiết thông báo): cảnh báo ở trang chi tiết cảnh báo, báo cáo ở màn chi tiết báo cáo
 // (chuyên gia: trang báo cáo riêng có kết luận), phiếu công việc, ngày đánh giá, luật thời tiết ở Cài đặt nhà, mùa vụ ở màn Thu hoạch,
-// hồ sơ cấu hình, luật khuyến nghị, quyết định của chuyên gia ở Hoạt động chuyên gia. Mục duyệt và gợi ý hệ số mở thẳng sheet ngay trên trang chi tiết nên không đi qua đây
-export function openNotificationTarget(target: NotificationTarget) {
+// hồ sơ cấu hình, luật khuyến nghị, quyết định của chuyên gia ở Hoạt động chuyên gia. Mục duyệt và gợi ý hệ số mở thẳng sheet ngay trên trang chi tiết nên không đi qua đây.
+// returnTo: màn đã mở nút này (trang chi tiết thông báo) — màn đích nằm trong một tab (Cài đặt nhà, Hoạt động chuyên gia) thì ‹ về đó,
+// không về màn gốc của tab
+export function openNotificationTarget(target: NotificationTarget, returnTo: string = RETURN_TO_NOTIFICATIONS) {
   if (target.kind === 'alert') {
     openAlertFromBell(target.alertId)
     return
@@ -43,7 +45,7 @@ export function openNotificationTarget(target: NotificationTarget) {
   if (target.kind === 'weatherRules') {
     router.navigate({
       pathname: '/(tabs)/farms/[houseId]/settings',
-      params: { houseId: target.houseId, section: 'weather', returnTo: RETURN_TO_NOTIFICATIONS },
+      params: { houseId: target.houseId, section: 'weather', returnTo },
     })
     return
   }
@@ -59,7 +61,7 @@ export function openNotificationTarget(target: NotificationTarget) {
     router.push({ pathname: '/recommendation-rules', params: { ruleId: target.ruleId } })
     return
   }
-  if (target.kind === 'expertActivity') router.push('/(tabs)/profile/expert-activity')
+  if (target.kind === 'expertActivity') router.push({ pathname: '/(tabs)/profile/expert-activity', params: { returnTo } })
 }
 
 // Bấm một thông báo trong chuông: đánh dấu đã đọc (số giảm ngay) rồi mở trang chi tiết của thông báo đó; trang chi tiết có nút mở thẳng

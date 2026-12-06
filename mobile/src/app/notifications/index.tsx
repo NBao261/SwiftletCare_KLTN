@@ -3,13 +3,13 @@ import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BellSlashIcon, ChecksIcon, GearSixIcon, TrashIcon } from 'phosphor-react-native'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { NotificationInboxList } from '@/components/notification/NotificationInboxList'
 import { BellAlertList } from '@/components/notification/BellAlertList'
 import { ActionMenuSheet, type MenuAction } from '@/components/farm/ActionMenuSheet'
 import { IconButton } from '@/components/ui/icon-button'
 import { Toast } from '@/components/ui/toast'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Spacing } from '@/constants/theme'
 import { useBellCounts } from '@/hooks/notification/useBellCounts'
 import { useDeleteReadNotifications } from '@/hooks/notification/useDeleteReadNotifications'
@@ -45,7 +45,14 @@ export default function NotificationsScreen() {
   // Bảng thao tác của nút bánh răng: cài đặt kênh (chỉ ai chọn kênh được — chuyên gia không có, M-10), đọc hết, xoá đã đọc
   const menuActions: MenuAction[] = [
     ...(canPerform(user, 'editNotificationSettings')
-      ? [{ icon: BellSlashIcon, label: t('Cài đặt thông báo'), caption: t('Kênh nhận theo mức độ, giờ im lặng'), onPress: () => router.push('/notification-settings') }]
+      ? [
+          {
+            icon: BellSlashIcon,
+            label: t('Cài đặt thông báo'),
+            caption: t('Kênh nhận theo mức độ, giờ im lặng'),
+            onPress: () => router.push('/notification-settings'),
+          },
+        ]
       : []),
     {
       icon: ChecksIcon,
@@ -95,11 +102,11 @@ export default function NotificationsScreen() {
       />
       {hasAlertSection && (
         <View style={styles.sections}>
-          <ChoiceChips
-            isFullBleed
+          {/* Thanh tab gạch chân dùng chung (components/ui/underline-tabs); số việc còn chờ là ô cam trên tab */}
+          <UnderlineTabs
             options={[
-              { id: 'notifications', label: t('Thông báo ({count})', { count: counts.notificationCount }) },
-              { id: 'alerts', label: t('Cảnh báo ({count})', { count: counts.alertCount }) },
+              { id: 'notifications', label: t('Thông báo'), count: counts.notificationCount },
+              { id: 'alerts', label: t('Cảnh báo'), count: counts.alertCount },
             ]}
             selectedId={section}
             onSelect={setSection}
@@ -116,6 +123,5 @@ export default function NotificationsScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  // Cách thanh tiêu đề một khoảng để hàng chip không dính sát tiêu đề
-  sections: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.lg, paddingBottom: Spacing.sm },
+  sections: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, paddingBottom: Spacing.sm },
 })

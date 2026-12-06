@@ -9,7 +9,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native'
-import { EyeIcon, EyeSlashIcon, type Icon } from 'phosphor-react-native'
+import { EyeIcon, EyeSlashIcon, XCircleIcon, type Icon } from 'phosphor-react-native'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing, Typography } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -28,6 +28,8 @@ interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   helperText?: string
   // Ô mật khẩu: ẩn chữ, có nút mắt để hiện
   isPassword?: boolean
+  // Nút ⓧ bên phải khi ô có chữ: xoá hết chữ trong một chạm (gọi onChangeText('')) — ô email đăng nhập (user, 05/12/2026)
+  isClearable?: boolean
   // Hiện label thành tiêu đề cố định phía trên ô (form nhiều ô số): gõ vào ô vẫn thấy ô đó là gì; khi đó không lặp label làm chữ gợi ý
   showsTitle?: boolean
   // Ô nằm trên nền trắng (sheet, card): nền Paper như ô của SettingsInput / ReasonSheet; mặc định nền trắng cho màn nền Paper
@@ -47,6 +49,7 @@ export function TextField({
   hasError,
   helperText,
   isPassword = false,
+  isClearable = false,
   showsTitle = false,
   isOnSurface = false,
   placeholder,
@@ -87,11 +90,7 @@ export function TextField({
           secureTextEntry={isPassword && !isPasswordVisible}
           autoCapitalize="none"
           autoCorrect={false}
-          style={[
-            styles.input,
-            { color: palette.text },
-            isMultiline && styles.inputMultiline,
-          ]}
+          style={[styles.input, { color: palette.text }, isMultiline && styles.inputMultiline]}
           onFocus={event => {
             setFocused(true)
             onFocus?.(event)
@@ -102,6 +101,16 @@ export function TextField({
           }}
           {...props}
         />
+        {isClearable && Boolean(props.value) && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Xoá {label}', { label })}
+            hitSlop={Spacing.md}
+            onPress={() => props.onChangeText?.('')}
+          >
+            <XCircleIcon size={20} color={palette.textSecondary} weight="fill" />
+          </Pressable>
+        )}
         {isPassword && (
           <Pressable
             accessibilityRole="button"

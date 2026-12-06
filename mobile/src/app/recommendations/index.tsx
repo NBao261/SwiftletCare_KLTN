@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -25,6 +25,7 @@ import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { useAcceptRecommendation } from '@/hooks/recommendation/useAcceptRecommendation'
+import { useRecommendation } from '@/hooks/recommendation/useRecommendation'
 import { useRecommendationCount } from '@/hooks/recommendation/useRecommendationCount'
 import { useRecommendations } from '@/hooks/recommendation/useRecommendations'
 import { useRejectRecommendation } from '@/hooks/recommendation/useRejectRecommendation'
@@ -66,10 +67,12 @@ function RecommendationsOperationsScreen() {
   const queryClient = useQueryClient()
   const goBack = useGoBackOrHome()
   const toast = useToastMessage()
+  const showToast = toast.show
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewRecommendations')
   const canDecide = canPerform(user, 'decideRecommendation')
-  const params = useLocalSearchParams<{ farmId?: string }>()
+  // houseId: lọc sẵn nhà; recommendationId: mở thẳng một khuyến nghị (từ tab Việc & cảnh báo của màn nhà, user 05/12/2026)
+  const params = useLocalSearchParams<{ farmId?: string; houseId?: string; recommendationId?: string }>()
   // Farm đang xem: chọn trên màn → farm truyền từ khối ở Trang chủ → farm đang xem ở tab Trang trại → farm đầu tiên
   const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId)
   const { rememberFarm } = useRememberFarmChoice()
@@ -77,11 +80,15 @@ function RecommendationsOperationsScreen() {
   const farm = farmQuery.farm
   const houses = useOrderedHouses(farm?._id ?? '').houses
   // Nhà đang lọc; null là tất cả nhà của trang trại (như web)
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(params.houseId || null)
   const house = houses.find(item => item._id === pickedHouseId) ?? null
   // Mặc định chỉ hiện khuyến nghị chờ quyết định, như web
   const [statusFilter, setStatusFilter] = useState<RecommendationStatusFilter>('OPEN')
   const [selected, setSelected] = useState<Recommendation | null>(null)
+  // Khuyến nghị được yêu cầu mở qua tham số: tải theo id, hiện trong sheet tới khi người dùng đóng (đóng thì bỏ tham số)
+  const requestedQuery = useRecommendation(params.recommendationId || undefined)
+  const shownRecommendation = selected ?? (params.recommendationId ? (requestedQuery.data ?? null) : null)
+  const reportedMissingId = useRef<string | null>(null)
   // Sheet nhập lý do từ chối: key mới mỗi lần mở để ô nhập trống
   const [rejectTarget, setRejectTarget] = useState<{ recommendation: Recommendation; key: number } | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
@@ -93,6 +100,21 @@ function RecommendationsOperationsScreen() {
   const rejectRecommendation = useRejectRecommendation()
   const recommendations = recommendationsQuery.data?.pages.flatMap(page => page.data) ?? []
   const houseNameById = new Map(houses.map(item => [item._id, item.name]))
+
+  // Khuyến nghị không còn hoặc không có quyền: báo một lần rồi bỏ tham số (mỗi id chỉ báo một lần)
+  const missingId = requestedQuery.isError ? params.recommendationId : undefined
+  useEffect(() => {
+    if (!missingId || reportedMissingId.current === missingId) return
+    reportedMissingId.current = missingId
+    showToast(t('Không tìm thấy khuyến nghị này'))
+    router.setParams({ recommendationId: '' })
+  }, [missingId, showToast])
+
+  // Đóng sheet: bỏ cả tham số recommendationId để sheet không tự mở lại
+  const closeSheet = () => {
+    setSelected(null)
+    if (params.recommendationId) router.setParams({ recommendationId: '' })
+  }
 
   if (!canView) return <Redirect href="/(tabs)/home" />
 
@@ -109,8 +131,8 @@ function RecommendationsOperationsScreen() {
 
   // Chấp nhận: hỏi lại, nói rõ việc hệ thống sẽ làm
   const accept = () => {
-    if (!selected) return
-    const target = selected
+    if (!shownRecommendation) return
+    const target = shownRecommendation
     NativeAlert.alert(t('Chấp nhận khuyến nghị?'), describeRecommendationAction(getRecommendationAction(target)), [
       { text: t('Huỷ'), style: 'cancel' },
       {
@@ -118,7 +140,7 @@ function RecommendationsOperationsScreen() {
         onPress: () =>
           acceptRecommendation.mutate(target._id, {
             onSuccess: () => {
-              setSelected(null)
+              closeSheet()
               toast.show(
                 getRecommendationAction(target)?.type === 'WORK_ORDER'
                   ? t('Đã chấp nhận, đã mở phiếu công việc')
@@ -132,11 +154,12 @@ function RecommendationsOperationsScreen() {
 
   // Từ chối: đóng sheet chi tiết rồi mở sheet nhập lý do (không chồng hai bảng lên nhau)
   const openReject = () => {
-    if (!selected) return
+    if (!shownRecommendation) return
+    const target = shownRecommendation
     // Bỏ lỗi của lần từ chối trước để sheet mới không hiện dòng lỗi cũ
     rejectRecommendation.reset()
-    setRejectTarget(current => ({ recommendation: selected, key: (current?.key ?? 0) + 1 }))
-    setSelected(null)
+    setRejectTarget(current => ({ recommendation: target, key: (current?.key ?? 0) + 1 }))
+    closeSheet()
   }
 
   const submitReject = (reason: string) => {
@@ -182,7 +205,9 @@ function RecommendationsOperationsScreen() {
             {isAll ? t('Chưa có khuyến nghị') : t('Không có khuyến nghị khớp bộ lọc')}
           </Text>
           <Text variant="small" color={palette.textSecondary}>
-            {isAll ? t('Khuyến nghị xuất hiện khi một nhà yến gặp tình huống của luật chuyên gia.') : t('Thử chọn trạng thái khác.')}
+            {isAll
+              ? t('Khuyến nghị xuất hiện khi một nhà yến gặp tình huống của luật chuyên gia.')
+              : t('Thử chọn trạng thái khác.')}
           </Text>
         </View>
       )
@@ -275,18 +300,18 @@ function RecommendationsOperationsScreen() {
         </ScrollView>
       </View>
       <RecommendationSheet
-        recommendation={selected}
-        houseName={selected ? houseNameOf(selected) : '_'}
+        recommendation={shownRecommendation}
+        houseName={shownRecommendation ? houseNameOf(shownRecommendation) : '_'}
         canDecide={canDecide}
         isAccepting={acceptRecommendation.isPending}
         error={acceptRecommendation.error ? getDecisionErrorMessage(acceptRecommendation.error) : null}
         onAccept={accept}
         onReject={openReject}
         onOpenWorkOrder={workOrderId => {
-          setSelected(null)
+          closeSheet()
           router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId } })
         }}
-        onClose={() => setSelected(null)}
+        onClose={closeSheet}
       />
       {rejectTarget && (
         <ReasonSheet
