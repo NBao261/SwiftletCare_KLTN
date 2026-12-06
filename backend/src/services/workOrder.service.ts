@@ -17,7 +17,7 @@ import { findAlertHouse, ESCALATION_MS } from '@/services/alertRouting.service'
 import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
 import { proposeParameterChange, type ParameterProposal } from '@/services/parameterReview.service'
-import { isInService, isReservedElsewhere } from '@/services/provisionedDevice.service'
+import { isInService, isReservedElsewhere, revokeProvisionedDevice } from '@/services/provisionedDevice.service'
 import { recordMaintenance } from '@/services/maintenanceRecord.service'
 import { presignedGetUrl, putObject, removeObject } from '@/config/minio.config'
 import { AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/utils/appError.util'
@@ -1163,7 +1163,7 @@ export async function receiveReplacement(id: string, user: CurrentUser, deviceId
   const allocated = wo.replacement?.provisioned_device_id && await ProvisionedDevice.findById(wo.replacement.provisioned_device_id).select('device_id revoked_at').lean()
   if (!allocated) throw ConflictError('Quản trị viên chưa cấp máy thay cho phiếu này')
   if (allocated.revoked_at) throw ConflictError('Máy được cấp đã bị thu hồi, chờ Quản trị viên cấp máy khác')
-  if (allocated.device_id !== deviceId.trim()) throw ConflictError(`Nhãn quét được không phải máy đã cấp (${allocated.device_id})`)
+  if (allocated.device_id !== deviceId.trim()) throw ConflictError(`Nhãn quét được không phải máy đã cấp (${allocated.device_id})`, 'WRONG_REPLACEMENT_DEVICE')
   const updated = await transition(wo, ['WAITING_PARTS'], 'IN_PROGRESS', { 'replacement.received_at': new Date() }, user._id,
     `Đã nhận máy thay ${allocated.device_id}`)
   await audit(user, 'REPLACEMENT_RECEIVED', updated, { device_id: allocated.device_id })
@@ -1244,6 +1244,11 @@ export async function requestInstallationReplacement(
   )
   if (!updated) throw ConflictError('Kế hoạch lắp đặt vừa được người khác cập nhật, hãy tải lại')
   const house = await House.findById(plan.house_id).select('name').lean()
+  // Máy hỏng không quay lại kho: thu hồi luôn, kẻo lại được cấp cho nhà khác hay chính dòng này
+  if (problem.kind === 'DEFECTIVE' && line.provisioned_device_id) {
+    const reason = `Hỏng khi nhận ở nhà "${house?.name ?? ''}"${problem.note ? `: ${problem.note}` : ''}`
+    await revokeProvisionedDevice(String(user._id), String(line.provisioned_device_id), reason)
+  }
   await notifyAdmins({
     title: `Cần cấp máy thay cho kế hoạch lắp đặt: ${DEVICE_KIND_LABEL[line.kind]}`,
     body: `Nhà "${house?.name ?? ''}": máy ${problem.kind === 'MISSING' ? 'không có trong hàng nhận' : 'hỏng khi nhận'}. Cấp một máy cùng loại từ kho.`,

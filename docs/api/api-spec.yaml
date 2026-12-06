@@ -5407,8 +5407,8 @@ paths:
       summary: "Nhận máy thay bằng nhãn quét được (OPS-FR-011) — FARM_TECHNICIAN ở nhà được giao, FARM_OWNER"
       description: |
         `WAITING_PARTS` → `IN_PROGRESS`, ghi `replacement.received_at`; sau đó thay thiết bị bằng luồng thay sẵn có
-        (FARM-FR-008) rồi báo xong `FIXED`. Phiếu không chờ máy, chưa được cấp, máy được cấp đã bị thu hồi, hoặc nhãn
-        không phải máy đã cấp → 409.
+        (FARM-FR-008) rồi báo xong `FIXED`. Phiếu không chờ máy, chưa được cấp, máy được cấp đã bị thu hồi → 409; nhãn
+        không phải máy đã cấp → 409 `WRONG_REPLACEMENT_DEVICE`.
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5699,8 +5699,9 @@ paths:
       summary: "Báo máy thiếu hay hỏng khi nhận (FARM-FR-018, OPS-FR-011) — FARM_OWNER, FARM_TECHNICIAN của nhà"
       description: |
         Kế hoạch `ALLOCATED` hoặc `INSTALLING`. Dòng chưa được cấp máy hoặc máy đã đăng ký → 409 (máy đã đăng ký thì
-        dùng luồng thay thiết bị). `DEFECTIVE` cần một ảnh (→ 422). Máy bị bỏ khỏi dòng (giữ trong `problem` để
-        Quản trị viên thu hồi), dòng thành `REPLACEMENT_REQUESTED`, báo mọi Administrator; phiếu lắp đặt của dòng nếu có
+        dùng luồng thay thiết bị). `DEFECTIVE` cần một ảnh (→ 422). Máy bị bỏ khỏi dòng (giữ trong `problem`); máy
+        `DEFECTIVE` bị thu hồi khỏi kho (`revoke_reason` "Hỏng khi nhận ở nhà …", audit `DEVICE_PROVISION_REVOKED`) nên
+        không được cấp lại. Dòng thành `REPLACEMENT_REQUESTED`, báo mọi Administrator; phiếu lắp đặt của dòng nếu có
         chuyển `WAITING_PARTS`. Ghi `DEFECT` một mục checklist của phiếu lắp đặt chưa đăng ký máy có cùng tác dụng.
         Audit `INSTALLATION_DEVICE_REPORTED`.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
@@ -9759,7 +9760,8 @@ components:
                   kind: { type: string, enum: [MISSING, DEFECTIVE] }
                   note: { type: string, nullable: true }
                   at: { type: string, format: date-time }
-                  device_id: { type: string, nullable: true, description: "Máy bị báo, để Administrator thu hồi" }
+                  photo_url: { type: string, nullable: true, description: "Link xem ảnh máy hỏng (có hạn)" }
+                  device_id: { type: string, nullable: true, description: "Máy bị báo" }
               replacement_requested_at: { type: string, format: date-time, nullable: true }
               commissioned_at: { type: string, format: date-time, nullable: true }
     ChecklistItem:

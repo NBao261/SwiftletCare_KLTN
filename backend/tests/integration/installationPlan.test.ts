@@ -292,6 +292,20 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.owner$.post(`/installation-plans/${id}/cancel`, { reason: 'Đổi thiết kế' }).expect(409)
   })
 
+  it('máy báo hỏng bị thu hồi khỏi kho kèm lý do, không cấp lại được kể cả sau khi kế hoạch xong', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    await ctx.tech$.upload(`/installation-plans/${id}/report`)
+      .field('index', '0').field('problem', 'DEFECTIVE').field('note', 'Vỏ hộp nứt').attach('photo', photo, jpg).expect(200)
+    const entry = (await ProvisionedDevice.findOne({ device_id: 'ctl_a' }).lean())!
+    expect(entry.revoked_at).toBeInstanceOf(Date)
+    expect(entry.revoke_reason).toBe('Hỏng khi nhận ở nhà "H": Vỏ hộp nứt')
+    await ctx.admin$.post(`/installation-plans/${id}/allocate`, { items: [{ index: 0, provisioned_device_id: await ctx.stock('ctl_a') }] }).expect(409)
+    await InstallationPlan.updateOne({ _id: id }, { $set: { status: 'COMMISSIONED' } })
+    const stock = await ctx.admin$.get('/admin/provisioned-devices?available=true&kind=SENSOR').expect(200)
+    expect(stock.body.data.map((d: { device_id: string }) => d.device_id)).not.toContain('ctl_a')
+  })
+
   it('sửa bản nháp với ghi chú trống thì xoá ghi chú cũ', async () => {
     const ctx = await seed()
     const body = { cameras: 0, zones: [{ zone_id: String(ctx.zone._id), controllers: 1 }] }

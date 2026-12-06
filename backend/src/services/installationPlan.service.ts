@@ -11,7 +11,7 @@ import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
 import { isInService, isReservedElsewhere } from '@/services/provisionedDevice.service'
 import {
-  openInstallationWorkOrder, requestInstallationReplacement, resumeInstallationWorkOrder, storePhotos, withStoredPhotos,
+  openInstallationWorkOrder, photoUrls, requestInstallationReplacement, resumeInstallationWorkOrder, storePhotos, withStoredPhotos,
   type UploadedPhoto,
 } from '@/services/workOrder.service'
 import { AppError, BadRequestError, ConflictError, NotFoundError } from '@/utils/appError.util'
@@ -325,6 +325,9 @@ async function presentPlan(plan: IInstallationPlan) {
   const deviceId = new Map(entries.map(e => [String(e._id), e.device_id]))
   const order = new Map(orders.map(o => [String(o._id), o]))
   const node = new Map([...sensors, ...cameras].map(n => [String(n._id), n]))
+  // Ảnh máy hỏng: Quản trị viên xem để quyết định cấp máy thay
+  const photoKeys = lines.map(line => line.problem?.photo).filter((key): key is string => !!key)
+  const problemPhoto = new Map((await photoUrls(photoKeys)).map((url, i) => [photoKeys[i], url]))
   return {
     _id: plan._id, farm_id: plan.farm_id, farm_name: farm?.name ?? null, house_id: plan.house_id, house_name: house?.name ?? null,
     status: plan.status, note: plan.note ?? null, return_reason: plan.return_reason ?? null, cancel_reason: plan.cancel_reason ?? null,
@@ -347,6 +350,7 @@ async function presentPlan(plan: IInstallationPlan) {
         node: registered ? { _id: registered._id, device_id: registered.device_id, status: registered.status, first_seen: registered.last_heartbeat ?? null } : null,
         problem: line.problem ? {
           kind: line.problem.kind, note: line.problem.note ?? null, at: line.problem.at,
+          photo_url: line.problem.photo ? problemPhoto.get(line.problem.photo) ?? null : null,
           device_id: line.problem.provisioned_device_id ? deviceId.get(String(line.problem.provisioned_device_id)) ?? null : null,
         } : null,
         replacement_requested_at: line.replacement_requested_at ?? null,
