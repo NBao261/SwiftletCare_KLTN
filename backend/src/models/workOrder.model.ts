@@ -16,8 +16,11 @@ export type WorkOrderResult = typeof WORK_ORDER_RESULTS[number]
 export const SITE_CAUSES = ['WATER', 'NOZZLE', 'PUMP', 'FAN', 'DOOR', 'SENSOR', 'SPEAKER', 'OTHER'] as const
 export type SiteCause = typeof SITE_CAUSES[number]
 
-export const WORK_ORDER_ORIGINS = ['ALERT', 'OUTAGE', 'EXPERT', 'ONSITE_CHECK', 'MANUAL', 'PLAN', 'CHECKLIST', 'RECOMMENDATION'] as const
+export const WORK_ORDER_ORIGINS = ['ALERT', 'OUTAGE', 'EXPERT', 'ONSITE_CHECK', 'MANUAL', 'PLAN', 'CHECKLIST', 'RECOMMENDATION', 'INSTALLATION'] as const
 export type WorkOrderOrigin = typeof WORK_ORDER_ORIGINS[number]
+
+export const WORK_ORDER_KINDS = ['REPAIR', 'PREVENTIVE', 'INSTALLATION'] as const
+export type WorkOrderKind = typeof WORK_ORDER_KINDS[number]
 
 export interface ChecklistItem {
   item: string
@@ -49,8 +52,12 @@ export interface IWorkOrder extends Document {
   node_id?: Types.ObjectId
   alert_id?: Types.ObjectId
   alert_type?: AlertType
-  kind: 'REPAIR' | 'PREVENTIVE'
+  kind: WorkOrderKind
   plan_id?: Types.ObjectId
+  installation_plan_id?: Types.ObjectId
+  installation_line_id?: Types.ObjectId
+  // Lần kiểm vận hành gần nhất của phiếu lắp đặt: các điều kiện còn thiếu, để màn hình ghi rõ
+  commission_check?: { checked_at: Date; missing: string[] }
   recommendation_id?: Types.ObjectId
   checklist: ChecklistItem[]
   origin: WorkOrderOrigin
@@ -100,8 +107,13 @@ const workOrderSchema = new Schema<IWorkOrder>(
     node_id:     { type: Schema.Types.ObjectId },
     alert_id:    { type: Schema.Types.ObjectId, ref: 'Alert' },
     alert_type:  { type: String },
-    kind:        { type: String, enum: ['REPAIR', 'PREVENTIVE'], default: 'REPAIR' },
+    kind:        { type: String, enum: WORK_ORDER_KINDS, default: 'REPAIR' },
     plan_id:     { type: Schema.Types.ObjectId, ref: 'MaintenancePlan' },
+    installation_plan_id: { type: Schema.Types.ObjectId, ref: 'InstallationPlan' },
+    installation_line_id: { type: Schema.Types.ObjectId },
+    commission_check: {
+      type: { checked_at: { type: Date, required: true }, missing: { type: [String], default: [] }, _id: false },
+    },
     recommendation_id: { type: Schema.Types.ObjectId, ref: 'Recommendation' },
     checklist: [{
       item:   { type: String, required: true },

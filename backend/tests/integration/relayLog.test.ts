@@ -122,6 +122,20 @@ describe('nhật ký relay: nguyên nhân mỗi lần đổi', () => {
     await status({ ventilation: true })
     expect(await RelayEvent.findOne({ state: true }).lean()).toMatchObject({ mode: 'AUTO', cause: 'AUTO' })
   })
+
+  it.each([['EXPIRED', 'OVERRIDE_END'], ['CLEARED_EARLY', 'AUTO']] as const)(
+    'log đóng 40 giây trước (%s): job hết hạn chạy muộn tới 1 phút nên vẫn là hết can thiệp, trả về tay thì không → %s',
+    async (endReason, cause) => {
+      const { owner, farm, zone, node, sample, status } = await seed()
+      await sample(5)
+      await SensorNode.updateOne({ _id: node._id }, { $set: { 'relay_states.ventilation': true } })
+      await RelayOverrideLog.create({
+        node_id: node._id, zone_id: zone._id, farm_id: farm._id, relay: 'ventilation', state: true,
+        started_by: owner._id, started_by_role: 'FARM_OWNER', started_at: ago(600), expires_at: ago(40), ended_at: ago(40), end_reason: endReason,
+      })
+      await status({ ventilation: false })
+      expect(await RelayEvent.findOne({ state: false }).lean()).toMatchObject({ mode: 'AUTO', cause })
+    })
 })
 
 describe('đọc nhật ký relay', () => {

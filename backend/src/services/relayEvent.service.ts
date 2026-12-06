@@ -23,6 +23,8 @@ export const RELAY_TARGET_LIFE_DAYS = 365
 const MAX_RANGE_MS = 7 * 24 * 60 * 60_000
 const DEFAULT_RANGE_MS = 24 * 60 * 60_000
 const HOUR_MS = 60 * 60_000
+// overrideExpiry.job chạy mỗi phút
+const EXPIRY_JOB_PERIOD_MS = 60_000
 
 export const switchingBudgetPerDay = (relay: RelayEventRelay): number | null =>
   relay === 'speaker' ? null : Math.round(RELAY_SERVICE_LIMITS[relay].switches / RELAY_TARGET_LIFE_DAYS)
@@ -57,7 +59,14 @@ export async function logRelayChanges(node: { _id: unknown; zone_id: unknown }, 
       changes.some(c => c.relay === 'misting') ? compensationInForce(node.zone_id, at) : 0,
       // Người dùng trả về tự động hoặc job hết hạn đã đóng log và đặt AUTO trước khi thiết bị báo lại trong hạn xác nhận
       autoRelays.length > 0
-        ? RelayOverrideLog.find({ node_id: node._id, relay: { $in: autoRelays }, ended_at: { $gte: new Date(at.getTime() - DEVICE_CONFIRM_GRACE_MS) } })
+        ? RelayOverrideLog.find({
+          node_id: node._id, relay: { $in: autoRelays },
+          // Job hết hạn chạy mỗi phút mà ghi ended_at là giờ hết hạn: lệnh trả về có thể đi muộn thêm tới 1 phút
+          $or: [
+            { ended_at: { $gte: new Date(at.getTime() - DEVICE_CONFIRM_GRACE_MS) } },
+            { end_reason: 'EXPIRED', ended_at: { $gte: new Date(at.getTime() - DEVICE_CONFIRM_GRACE_MS - EXPIRY_JOB_PERIOD_MS) } },
+          ],
+        })
           .select('relay').lean()
         : [],
     ])

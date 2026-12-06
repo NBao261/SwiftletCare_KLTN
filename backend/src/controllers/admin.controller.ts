@@ -65,6 +65,7 @@ export const listProvisionedDevices = asyncHandler(async (req: Request, res: Res
     revoked: req.query.revoked as string | undefined,
     deviceId: req.query.deviceId as string | undefined,
     chipMac: req.query.chipMac as string | undefined,
+    available: req.query.available as string | undefined,
     page:    req.query.page as string | undefined,
     limit:   req.query.limit as string | undefined,
   })

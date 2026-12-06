@@ -16,6 +16,7 @@ import { User } from '@/models/user.model'
 import { WorkOrder } from '@/models/workOrder.model'
 import { createAlert } from '@/services/alert.service'
 import { notifyUser } from '@/services/notification.service'
+import * as parameterReviewService from '@/services/parameterReview.service'
 import { openWorkOrdersForLongBreaches } from '@/services/workOrder.service'
 import type { AlertType, Role } from '@/types'
 import { seedOwnerFarm, useTestDb } from '../helpers/ownerFarm'
@@ -219,6 +220,67 @@ describe('kết cục của lần tới nhà', () => {
     const wo = await startedOrder('SENSOR_FAULT')
     await tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '30')
       .field('proposed[temp_max]', '32').attach('photos', photo, jpg).expect(422)
+  })
+
+  it('báo động giả theo loại: dự báo vượt ngưỡng đề xuất ngưỡng, tỷ lệ chim về giảm đề xuất mức giảm, bất thường cảm biến → 422', async () => {
+    const { farm, zone, node, house, tech, tech$ } = await seed()
+    const order = async (type: AlertType, withZone: boolean) => {
+      const alert = await Alert.create({
+        farm_id: farm._id, house_id: house._id, ...(withZone && { zone_id: zone._id, node_id: node._id }),
+        type, severity: 'LOW', title: type, message: 'x', status: 'ACTIVE',
+      })
+      return WorkOrder.create({
+        farm_id: farm._id, house_id: house._id, ...(withZone && { zone_id: zone._id, node_id: node._id }), alert_id: alert._id,
+        alert_type: type, kind: 'REPAIR', origin: 'EXPERT', title: type, status: 'IN_PROGRESS', assignee_id: tech.user._id,
+      })
+    }
+    const falseAlert = (id: unknown, key: string, value: string) => tech$.upload(`/work-orders/${id}/done`).field('outcome', 'FALSE_ALERT')
+      .field('measured_value', '30').field(`proposed[${key}]`, value).attach('photos', photo, jpg)
+
+    const forecast = await order('FORECAST_BREACH', true)
+    await falseAlert(forecast._id, 'temp_max', '32').expect(200)
+    expect(await ParameterReview.findOne({ work_order_id: forecast._id }).lean()).toMatchObject({ group: 'thresholds', new_values: { temp_max: 32 } })
+
+    const returnRate = await order('LOW_RETURN_RATE', false)
+    await falseAlert(returnRate._id, 'temp_max', '32').expect(400)
+    await falseAlert(returnRate._id, 'return_rate_drop_pct', '30').expect(200)
+    expect(await ParameterReview.findOne({ work_order_id: returnRate._id }).lean())
+      .toMatchObject({ group: 'return_rate_drop', new_values: { return_rate_drop_pct: 30 } })
+
+    const anomaly = await order('SENSOR_ANOMALY', true)
+    await falseAlert(anomaly._id, 'temp_max', '32').expect(422)
+  })
+
+  it('gửi đề xuất lỗi: phiếu trả về đang làm, không giữ kết cục, thợ báo lại được', async () => {
+    const { tech$, startedOrder } = await seed()
+    const wo = await startedOrder('THRESHOLD_BREACH')
+    const spy = jest.spyOn(parameterReviewService, 'proposeParameterChange').mockRejectedValueOnce(new Error('Mongo mất kết nối'))
+    const done = () => tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '30')
+      .field('proposed[temp_max]', '32').attach('photos', photo, jpg)
+    await done().expect(500)
+    const after = (await WorkOrder.findById(wo._id).lean())!
+    expect(after).toMatchObject({ status: 'IN_PROGRESS' })
+    expect(after.outcome).toBeUndefined()
+    expect(after.false_alert).toBeUndefined()
+    expect(after.history.at(-1)).toMatchObject({ to: 'IN_PROGRESS', note: 'Chưa gửi được đề xuất, báo lại' })
+    spy.mockRestore()
+    await done().expect(200)
+  })
+
+  it('một máy kho chỉ cấp cho một phiếu đang mở, kể cả hai lần cấp cùng lúc', async () => {
+    const { farm, house, admin$ } = await seed()
+    const waiting = () => WorkOrder.create({
+      farm_id: farm._id, house_id: house._id, kind: 'REPAIR', origin: 'MANUAL', title: 'Thay Bộ điều khiển',
+      status: 'WAITING_PARTS', replacement: { kind: 'SENSOR', requested_at: new Date() },
+    })
+    const [a, b] = [await waiting(), await waiting()]
+    const spare = await ProvisionedDevice.create({ device_id: 'ESP-SPARE-3', kind: 'SENSOR', secret_key_hash: 'x' })
+    const statuses = await Promise.all([a, b].map(wo =>
+      admin$.post(`/admin/replacement-requests/${wo._id}/allocate`, { provisionedDeviceId: String(spare._id) }).then(r => r.status)))
+    expect(statuses.sort()).toEqual([200, 409])
+    // Chặn ở tầng dữ liệu, không chỉ ở bước kiểm trước
+    await expect(WorkOrder.updateMany({ _id: { $in: [a._id, b._id] } }, { $set: { 'replacement.provisioned_device_id': spare._id } }))
+      .rejects.toMatchObject({ code: 11000 })
   })
 
   it('thiết bị hỏng: chờ máy thay; Quản trị viên cấp đúng loại, máy rảnh; nhận đúng nhãn thì về đang làm', async () => {

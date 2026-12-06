@@ -1,3 +1,4 @@
+import { assertNotReservedElsewhere, attachRegisteredDevice } from '@/services/installationPlan.service'
 import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, OTA_STAGES, type CameraStatus, type OtaStage } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { Farm } from '@/models/farm.model'
@@ -134,6 +135,7 @@ async function inSetupLocation<T>(find: () => Promise<T>): Promise<T> {
 export async function registerSensorNode(user: CurrentUser, input: RegisterDeviceInput): Promise<ISensorNode> {
   const { zone, farm } = await inSetupLocation(() => assertZoneAccess(input.zone_id, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'SENSOR', input.secret_key)
+  await assertNotReservedElsewhere(input.device_id, zone.house_id)
 
   const existing = await SensorNode.findOne({ device_id: input.device_id }).select('zone_id decommissioned_at').lean()
   if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
@@ -143,6 +145,7 @@ export async function registerSensorNode(user: CurrentUser, input: RegisterDevic
     device_id: input.device_id, zone_id: input.zone_id, status: 'PENDING', registered_by: user._id, simulated,
   })
   await markClaimed(input.device_id)
+  await attachRegisteredDevice(input.device_id, node, { zoneId: input.zone_id })
   await logAction(user._id, 'DEVICE_REGISTERED', 'sensor_node', String(node._id), {
     deviceId: input.device_id, zoneId: input.zone_id,
   })
@@ -355,6 +358,7 @@ export interface RegisterCameraInput {
 export async function registerCameraNode(user: CurrentUser, input: RegisterCameraInput) {
   const { house, farm } = await inSetupLocation(() => assertHouseAccessByParams({ houseId: input.house_id, zoneId: input.zone_id }, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'CAMERA', input.secret_key)
+  await assertNotReservedElsewhere(input.device_id, house._id)
 
   const existing = await CameraNode.findOne({ device_id: input.device_id }).select('house_id decommissioned_at').lean()
   if (existing?.decommissioned_at) await retireDeviceId(CameraNode as never, existing._id, input.device_id)
@@ -366,6 +370,7 @@ export async function registerCameraNode(user: CurrentUser, input: RegisterCamer
     status: 'PENDING', registered_by: user._id, simulated,
   })
   await markClaimed(input.device_id)
+  await attachRegisteredDevice(input.device_id, node, {})
   await logAction(user._id, 'DEVICE_REGISTERED', 'camera_node', String(node._id), {
     deviceId: input.device_id, houseId: String(house._id),
   })

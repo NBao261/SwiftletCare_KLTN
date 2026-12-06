@@ -1,5 +1,5 @@
 import cron from 'node-cron'
-import { openWorkOrdersForLongBreaches, openWorkOrdersForOutages, verifyWorkOrders } from '@/services/workOrder.service'
+import { openWorkOrdersForLongBreaches, openWorkOrdersForOutages, verifyInstallationWorkOrders, verifyWorkOrders } from '@/services/workOrder.service'
 import logger from '@/utils/logger.util'
 
 // Giây 15 để lệch các job khác
@@ -24,5 +24,10 @@ export function startRecoveryCheckJob(): void {
         if (count > 0) logger.info(`Mở ${count} Work Order cho vi phạm ngưỡng quá 60 phút (BR-39)`)
       })
       .catch((err: Error) => logger.error('openWorkOrdersForLongBreaches failed', { err }))
+    verifyInstallationWorkOrders()
+      .then(count => {
+        if (count > 0) logger.info(`${count} phiếu lắp đặt đủ dữ liệu, chờ Chủ nhà yến duyệt`)
+      })
+      .catch((err: Error) => logger.error('verifyInstallationWorkOrders failed', { err }))
   })
 }
