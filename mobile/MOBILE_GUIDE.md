@@ -703,7 +703,7 @@ Màu trạng thái — **chép đúng từ web** (`frontend/tailwind.config.ts`)
 |                          | `deviceError`                          | `#D53F35`                         | Lỗi                            |
 |                          | `deviceDegraded`                       | `#ED8F50`                         | Suy giảm                       |
 |                          | `devicePending`                        | `#F3B287`                         | Chờ kết nối                    |
-| Nhà yến (thẻ Trang chủ)  | `houseHealthy`                         | `#446401`                         | Nhà ổn (thêm theo yêu cầu)     |
+| Nhà yến (thẻ Trang chủ)  | `houseHealthy`                         | `#446401`                         | Nhà ổn (thêm theo yêu cầu); cũng là chữ nút Đăng xuất (`components/auth/LogoutButton`, theo yêu cầu 2026-12-06) |
 | Thẻ tab Trang trại (thay `farmRing…` / `houseRing…` của Trang chủ cũ, 2026-12-05) | `farmCardRingOuter` / `farmCardRingInner` | `#0B0B0C24` / `#0B0B0C47` | Hai vòng trang trí trên thẻ farm nền trắng (Ink 14% / 28%) |
 |                          | `houseCardRingOuter` / `houseCardRingInner` | `#C3FD4780` / `#C3FD47D9`  | Hai vòng trang trí trên thẻ nhà nền trắng (Lime 50% / 85%) |
 |                          | `cardShade` / `cardShadeClear`         | `#0B0B0C2E` / `#0B0B0C00`         | Loang tối nhẹ ở góc dưới phải của hai thẻ đó (Ink 18% → 0%) |
@@ -717,6 +717,8 @@ Màu trạng thái — **chép đúng từ web** (`frontend/tailwind.config.ts`)
 | Nền tiêu đề tab (thêm theo yêu cầu 2026-12-05) | `headerGlow` / `headerGlowSoft` / `headerGlowClear` | `#C3FD478C` / `#C3FD4742` / `#C3FD4700` | Dải loang Lime 55% → 26% → 0% sau tiêu đề Trang trại, Cảnh báo, Nhà yến, Công việc (`components/layout/HeaderBackdrop`) |
 |                          | `headerSwirl` / `headerHighlight`      | `#0B0B0C17` / `#FFFFFF66`         | Vệt cong tối (Ink 9%) / sáng (trắng 40%) trên dải loang |
 |                          | `backgroundClear`                      | `#F3F3EE00`                       | Paper 0%: mép dưới nền tiêu đề hoà vào nền màn |
+| Avatar chữ cái đầu (thêm theo yêu cầu 2026-12-06) | `avatarHighlight` / `avatarHighlightClear` | `#FFFFFF4D` / `#FFFFFF00` | Dải loang trắng 30% → 0% ở góc trên trái của nền Ink (`components/common/UserAvatar`, Trang chủ và trang Tài khoản) |
+|                          | `avatarShadow`                         | `#0B0B0C`                         | Bóng đổ Ink dưới avatar (ngoại lệ đổ bóng ở §3.4) |
 | Loại yến                 | `nestWhite` / `nestPink` / `nestBlood` | `#B5D32C` / `#89A022` / `#414C10` | Yến trắng / hồng / huyết       |
 
 `Colors.raw`: `lime #C3FD47`, `ink #0B0B0C`, `paper #F3F3EE`, `pureWhite #FFFFFF`, `safetyOrange #FF7426`, `successLime #B5D32C`, `alertRed #D53F35`.
@@ -780,7 +782,7 @@ Quy tắc ngắn: chữ nào **mở đầu một nhóm nội dung** (người đ
 
 ### 3.4 Bo góc, viền & khoảng cách
 
-- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai: chữ đè trên video live (số "Chim ra / Chim vào", nhãn LIVE trên camera của màn nhà) có bóng chữ `textShadow` màu `inverse` để đọc được trên mọi khung hình — chỉ cho chữ nằm trên video, không cho card hay nút.
+- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai: chữ đè trên video live (số "Chim ra / Chim vào", nhãn LIVE trên camera của màn nhà) có bóng chữ `textShadow` màu `inverse` để đọc được trên mọi khung hình — chỉ cho chữ nằm trên video, không cho card hay nút. Ngoại lệ thứ ba (user, 06/12/2026): avatar chữ cái đầu (`components/common/UserAvatar.tsx`, Trang chủ và trang Tài khoản) có bóng đổ Ink (`avatarShadow`; Android `elevation`) cho nổi trên nền — chỉ avatar này, không cho card hay nút.
 - `Radius` (theo ảnh mẫu, không còn `none`): `sm 8` (khối nhỏ bên trong card như dòng tiêu đề bảng, checkbox) · `md 16` (ô hành động nhanh, dòng danh sách, khối nhấn trong card, ô mã số) · `lg 24` (card, card tối nổi bật, sheet, hộp thoại, khối logo icon, góc thanh tab) · `full` (nút bấm, ô nhập, nút tròn icon, avatar, badge, chip).
 - `BorderWidth`: `hairline 0.5` (đường kẻ chia dòng) · `regular 1` (ô nhập) · `strong 1.5` (nút outline).
 - `Spacing`: `xs 4` · `sm 8` · `md 12` · `lg 16` (lề màn hình) · `xl 24` · `xxl 32`.

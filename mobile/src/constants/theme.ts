@@ -60,8 +60,7 @@ export const Colors = {
     deviceError: "#D53F35",     // Lỗi (Alert Red)
     deviceDegraded: "#ED8F50",  // Suy giảm
     devicePending: "#F3B287",   // Chờ kết nối
-    houseHealthy: "#446401",    // Nhà yến ổn — chấm xanh trên thẻ nhà ở Trang chủ (thêm theo yêu cầu)
-    logoutText: "#446401",      // Xanh lá — chữ nút Đăng xuất, cùng mã xanh đã duyệt (thêm theo yêu cầu 2026-12-06)
+    houseHealthy: "#446401",    // Nhà yến ổn — chấm xanh trên thẻ nhà ở Trang chủ (thêm theo yêu cầu); cũng là chữ nút Đăng xuất (2026-12-06)
 
     // Trang chủ — token riêng cho phần trang trí và lớp phủ, cùng mã màu đã duyệt (thêm theo yêu cầu 2026-10-31)
     // Hai vòng trang trí trên thẻ farm và thẻ nhà nền trắng ở tab Trang trại, không pha Ink cho khỏi đục (thay farmRing / houseRing

@@ -31,7 +31,7 @@ export function LogoutButton({ variant = 'secondary', style }: LogoutButtonProps
     <Button
       variant={variant}
       label={t('Đăng xuất')}
-      color={palette.logoutText}
+      color={palette.houseHealthy}
       onPress={confirmLogout}
       loading={logout.isPending}
       style={style}
