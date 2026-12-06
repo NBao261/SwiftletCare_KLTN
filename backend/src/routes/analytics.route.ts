@@ -40,8 +40,9 @@ router.get('/bird-count/buckets',
 const energyPeriod = ['from', 'to'].map(name =>
   query(name).optional().isString().bail().custom(isPeriodParam).withMessage(`${name} phải là YYYY-MM-DD hoặc ngày giờ ISO có múi giờ`))
 router.get('/energy', query('houseId').isString().bail().isMongoId(), ...energyPeriod, validate, analyticsController.energy)
+// Cùng quy ước với /energy: ngày là đầu ngày giờ Việt Nam, giờ phải có múi giờ
 const isoInstant = ['from', 'to'].map(name =>
-  query(name).optional().isString().isISO8601().custom((v: string) => !Number.isNaN(Date.parse(v))).withMessage(`${name} không phải thời điểm hợp lệ`))
+  query(name).optional().isString().bail().custom(isPeriodParam).withMessage(`${name} phải là YYYY-MM-DD hoặc ngày giờ ISO có múi giờ`))
 router.get('/relay-log',
   query('zoneId').isString().isMongoId(), ...isoInstant,
   query('relay').optional().isString().isIn(RELAY_EVENT_RELAYS), query('cause').optional().isString().isIn(RELAY_EVENT_CAUSES),
