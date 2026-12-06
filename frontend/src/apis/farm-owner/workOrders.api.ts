@@ -1,12 +1,12 @@
 import api from '@/lib/axios';
-import type { ApiResponse, ChecklistResult, OpsMetrics, SiteCause, WorkOrder, WorkOrderStatus } from '@/types';
+import type { ApiResponse, ChecklistResult, OpsMetrics, SiteCause, VisitOutcome, WorkOrder, WorkOrderStatus } from '@/types';
 
 // GET /work-orders: houseId hoặc farmId; không truyền cả hai = mọi farm của người gọi
 export interface WorkOrderListQuery {
   farmId?: string;
   houseId?: string;
   status?: WorkOrderStatus;
-  // 'true' = chưa đóng/huỷ (OPEN, IN_PROGRESS, VERIFYING, AWAITING_APPROVAL)
+  // 'true' = chưa đóng/huỷ (OPEN, IN_PROGRESS, WAITING_PARTS, VERIFYING, AWAITING_APPROVAL)
   open?: 'true' | 'false';
   // 'me' = phiếu giao cho người gọi (kỹ thuật viên)
   assigneeId?: string;
@@ -14,11 +14,33 @@ export interface WorkOrderListQuery {
   limit?: number;
 }
 
-// báo xong: nguyên nhân tìm thấy tại chỗ, việc đã làm, ảnh (multipart `photos`)
+// báo xong: kết cục (chỉ phiếu sửa chữa), nguyên nhân tại chỗ, việc đã làm, ảnh (multipart `photos`)
+// và trường riêng của từng kết cục
 export interface CompleteWorkOrderInput {
+  outcome?: VisitOutcome;
   cause?: SiteCause;
   work_note?: string;
+  measured_value?: number;
+  proposed?: Record<string, number>;
+  part?: string;
+  replaced_on_site?: boolean;
+  tried_note?: string;
   photos: File[];
+}
+
+// multipart: đề xuất gửi dạng proposed[khoá], không gửi một chuỗi JSON
+function completeFormData(input: CompleteWorkOrderInput): FormData {
+  const form = new FormData();
+  if (input.outcome) form.append('outcome', input.outcome);
+  if (input.cause) form.append('cause', input.cause);
+  if (input.work_note) form.append('work_note', input.work_note);
+  if (input.measured_value !== undefined) form.append('measured_value', String(input.measured_value));
+  for (const [key, value] of Object.entries(input.proposed ?? {})) form.append(`proposed[${key}]`, String(value));
+  if (input.part) form.append('part', input.part);
+  if (input.replaced_on_site !== undefined) form.append('replaced_on_site', String(input.replaced_on_site));
+  if (input.tried_note) form.append('tried_note', input.tried_note);
+  input.photos.forEach(photo => form.append('photos', photo));
+  return form;
 }
 
 export interface CreateWorkOrderInput {
@@ -33,14 +55,12 @@ export const workOrderApi = {
   getOne: (id: string) => api.get<ApiResponse<WorkOrder>>(`/work-orders/${id}`),
   create: (input: CreateWorkOrderInput) => api.post<ApiResponse<WorkOrder>>('/work-orders', input),
   start: (id: string) => api.post<ApiResponse<WorkOrder>>(`/work-orders/${id}/start`),
-  complete: (id: string, input: CompleteWorkOrderInput) => {
-    const form = new FormData();
-    if (input.cause) form.append('cause', input.cause);
-    if (input.work_note) form.append('work_note', input.work_note);
-    input.photos.forEach(photo => form.append('photos', photo));
-    // Tới 5 ảnh × 5 MB trên mạng nhà yến: timeout riêng thay cho 10 s mặc định của axios
-    return api.post<ApiResponse<WorkOrder>>(`/work-orders/${id}/done`, form, { timeout: 120_000 });
-  },
+  // Tới 5 ảnh × 5 MB trên mạng nhà yến: timeout riêng thay cho 10 s mặc định của axios
+  complete: (id: string, input: CompleteWorkOrderInput) =>
+    api.post<ApiResponse<WorkOrder>>(`/work-orders/${id}/done`, completeFormData(input), { timeout: 120_000 }),
+  // Nhận máy thay bằng mã trên nhãn: phiếu về đang làm
+  receiveReplacement: (id: string, deviceId: string) =>
+    api.post<ApiResponse<WorkOrder>>(`/work-orders/${id}/replacement/receive`, { deviceId }),
   // Backend xoá ghi chú khi không gửi `note`, nên ghi lại một mục phải gửi kèm ghi chú đang có
   recordChecklist: (id: string, itemIndex: number, result: ChecklistResult, note?: string | null) => {
     const form = new FormData();

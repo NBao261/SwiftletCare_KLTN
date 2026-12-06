@@ -4,14 +4,19 @@ import { WORK_ORDER_STATUS_TONE, workOrderActions, type OwnerAction, type WorkOr
 import { Badge, Button, LoadingSkeleton, type BadgeTone } from '@/components/ui';
 import { Drawer } from '@/components/ui/Drawer';
 import { NO_VALUE } from '@/constants/display';
-import { workOrderDict } from '@/constants/workOrders.i18n';
+import { PARAMETER_LABELS } from '@/constants/parameterLabels';
+import { workOrderDict, type WorkOrderKey } from '@/constants/workOrders.i18n';
+import { expertDecisionRights } from '@/hooks/domain-expert/expertDecisionRights';
+import { useFarms } from '@/hooks/shared/useFarms';
+import { formatExactNumber } from '@/lib/i18n';
+import { useAuthStore } from '@/stores/authStore';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { localizeWorkOrderTitle } from '@/lib/helpers';
 import { useLanguageStore } from '@/stores/languageStore';
 import { useWorkOrder, useWorkOrderActions } from '@/hooks/farm-owner/useWorkOrders';
 import { useToastStore } from '@/stores/toastStore';
-import type { ChecklistResult, WorkOrder } from '@/types';
+import type { ChecklistResult, WorkOrder, WorkOrderReplacement } from '@/types';
 import LoadError from '@/components/ui/LoadError'
 
 // Một dòng nhãn: giá trị
@@ -26,8 +31,17 @@ function Field({ label, children }: { label: string; children: ReactNode }): JSX
 
 // Nút thao tác: việc chính nổi bật, huỷ màu nguy hiểm
 const ACTION_VARIANT: Record<OwnerAction, 'primary' | 'secondary' | 'danger'> = {
-  start: 'primary', done: 'primary', approve: 'primary', reopen: 'secondary', reassign: 'secondary', cancel: 'danger',
+  start: 'primary', done: 'primary', receive: 'primary', approve: 'primary', reopen: 'secondary', reassign: 'secondary', cancel: 'danger',
 };
+
+// Ba mốc của máy thay theo thứ tự
+function replacementSteps(replacement: WorkOrderReplacement): { key: WorkOrderKey; at: string | null }[] {
+  return [
+    { key: 'detail.replacementRequested', at: replacement.requested_at },
+    { key: 'detail.replacementAllocated', at: replacement.allocated_at },
+    { key: 'detail.replacementReceived', at: replacement.received_at },
+  ];
+}
 
 // Mục checklist: đạt xanh, hỏng đỏ
 const CHECKLIST_TONE: Record<ChecklistResult, BadgeTone> = { OK: 'positive', DEFECT: 'critical' };
@@ -53,6 +67,18 @@ export default function WorkOrderDetailDrawer({
   const apiErrorMessage = useApiErrorMessage();
   const { data: workOrder, isLoading, isError, error, refetch } = useWorkOrder(workOrderId);
   const actions = workOrder ? workOrderActions(workOrder, actor) : [];
+  // Số giữ chữ số lẻ có thật, không thêm số 0 thừa
+  const exact = (value: number): string => formatExactNumber(value, lang, 2);
+  // Người quyết đề xuất: chuyên gia, hoặc chủ nhà yến khi trang trại chưa có chuyên gia
+  const role = useAuthStore(state => state.user?.role);
+  const { data: farms } = useFarms();
+  const farm = farms?.find(item => item._id === workOrder?.farm_id);
+  const canDecideProposal = expertDecisionRights(role, farm).canDecide;
+  function replacementLine(replacement: WorkOrderReplacement): string {
+    if (!replacement.allocated_at) return t('detail.replacementWaiting');
+    if (replacement.device_id) return t('detail.replacementDevice', { device: replacement.device_id });
+    return t('detail.replacementAllocatedNoLabel');
+  }
   const push = useToastStore(state => state.push);
   const { recordChecklist } = useWorkOrderActions();
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
@@ -103,6 +129,69 @@ export default function WorkOrderDetailDrawer({
                 </div>
               )}
             </section>
+
+            {/* Kết cục của lần tới nhà (phiếu sửa chữa) */}
+            {workOrder.outcome && (
+              <section className="flex flex-col gap-3">
+                <p className="text-sm font-semibold text-charcoal">{t('detail.outcome')}</p>
+                <div className="flex flex-col gap-3 rounded-xl border border-warmGray/30 p-3">
+                  <Badge tone="neutral" className="self-start">{t(`outcome.${workOrder.outcome}`)}</Badge>
+                  {workOrder.outcome === 'FALSE_ALERT' && workOrder.false_alert && (
+                    <>
+                      <dl><Field label={t('detail.measured')}>{exact(workOrder.false_alert.measured_value)}</Field></dl>
+                      <div className="flex flex-col gap-1">
+                        <span className="text-xs text-warmGray">{t('detail.proposed')}</span>
+                        <ul className="flex flex-col gap-0.5 text-sm text-charcoal">
+                          {Object.entries(workOrder.false_alert.proposed).map(([key, value]) => (
+                            <li key={key}>{t('detail.proposedRow', { name: PARAMETER_LABELS[key] ?? key, value: exact(value) })}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      {workOrder.false_alert.review_id && canDecideProposal && (
+                        <Link to="/domain-expert/reviews?tab=proposals" className="self-start text-sm font-semibold text-charcoal underline">
+                          {t('detail.viewProposal')}
+                        </Link>
+                      )}
+                    </>
+                  )}
+                  {workOrder.outcome === 'DEVICE_DAMAGED' && workOrder.damage && (
+                    <dl className="grid grid-cols-2 gap-3">
+                      <Field label={t('detail.part')}>{workOrder.damage.part}</Field>
+                      <Field label={t('detail.replacedOnSite')}>
+                        {t(workOrder.damage.replaced_on_site ? 'detail.replacedYes' : 'detail.replacedNo')}
+                      </Field>
+                    </dl>
+                  )}
+                  {workOrder.outcome === 'NOT_RESOLVED' && workOrder.tried_note && (
+                    <dl><Field label={t('detail.tried')}><span className="whitespace-pre-line font-normal">{workOrder.tried_note}</span></Field></dl>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Máy thay từ kho: đã yêu cầu, Quản trị viên đã cấp, đã nhận */}
+            {workOrder.replacement && (
+              <section className="flex flex-col gap-3">
+                <p className="text-sm font-semibold text-charcoal">{t('detail.replacement')}</p>
+                <div className="flex flex-col gap-3 rounded-xl border border-warmGray/30 p-3">
+                  <ol className="flex flex-col gap-2 border-l-2 border-warmGray/30 pl-3">
+                    {replacementSteps(workOrder.replacement).map(step => (
+                      <li key={step.key} className="flex flex-col gap-0.5 text-sm">
+                        <span className={step.at ? 'font-semibold text-charcoal' : 'text-warmGray'}>{t(step.key)}</span>
+                        <span className="text-xs text-warmGray">{step.at ? dateTime(step.at) : NO_VALUE}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <p className="text-sm text-graphite">{replacementLine(workOrder.replacement)}</p>
+                  {/* Đã nhận máy: thay thiết bị bằng luồng thay sẵn có ở trang Thiết bị rồi báo xong */}
+                  {workOrder.replacement.received_at && workOrder.status === 'IN_PROGRESS' && actor !== 'reader' && (
+                    <p className="text-sm text-graphite">
+                      {t('detail.replaceHint')} <Link to="/devices" className="font-semibold text-charcoal underline">{t('detail.openDevices')}</Link>
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
 
             {/* checklist của phiếu phòng ngừa: kết quả, ghi chú, ảnh từng mục */}
             {workOrder.kind === 'PREVENTIVE' && (workOrder.checklist ?? []).length > 0 && (
