@@ -423,6 +423,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Grace before an overdue plan escalates | backend `MAINTENANCE_GRACE_DAYS` |
 | Reminder of a due or overdue plan, every 1 day at 07:00 | backend `maintenance.service` (`remindDuePlans`, `last_reminder_at` on the plan) |
 | Photos required to report a preventive Work Order done | backend `MIN_PREVENTIVE_PHOTOS` in `workOrder.service` |
+| Installation plan limits, default checklists of installation Work Orders | backend `MAX_CONTROLLERS_PER_ZONE`, `MAX_AI_NODES_PER_HOUSE`, `MAX_EXTRA_CHECKLIST`, `EXTRA_CHECKLIST_ITEM_MAX`, `PLAN_NOTE_MAX` (`installationPlan.service.ts`), `INSTALLATION_CHECKLIST` (`workOrder.service.ts`); an installation Work Order needs `MIN_PREVENTIVE_PHOTOS` too, and its commissioning check runs each minute in `recoveryCheck.job.ts` |
 | Same period of the previous year, complete cycle | backend `HARVEST_SAME_PERIOD_DAYS`, `HARVEST_CYCLE_MIN_COMPLETENESS` |
 | Gap between two telemetry samples | backend `MAX_GAP_MS` (`relayUsage.service.ts`), shared by the run hours and the energy estimate |
 | Farm overview and house comparison | backend `LATEST_RETURN_RATE_DAYS` (`farmOverview.service.ts`), `DEFAULT_COMPARISON_DAYS` (`farms.controller.ts`), `DEFAULT_ENERGY_DAYS` (`analytics.controller.ts`), `MAX_PERIOD_DAYS` (`utils/period.util.ts`) |

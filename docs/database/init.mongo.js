@@ -1638,6 +1638,125 @@ ensureCollection("houses", {
 db.getCollection("houses").createIndex({"technicians.user_id":1})
 db.getCollection("houses").createIndex({"farm_id":1})
 
+// ── installationplans (model InstallationPlan) ──
+ensureCollection("installationplans", {
+  "bsonType": "object",
+  "properties": {
+    "farm_id": {
+      "bsonType": "objectId"
+    },
+    "house_id": {
+      "bsonType": "objectId"
+    },
+    "created_by": {
+      "bsonType": "objectId"
+    },
+    "status": {
+      "bsonType": ["string", "null"],
+      "enum": ["DRAFT", "SUBMITTED", "ALLOCATED", "INSTALLING", "COMMISSIONED", "CANCELLED", null]
+    },
+    "note": {
+      "bsonType": ["string", "null"]
+    },
+    "return_reason": {
+      "bsonType": ["string", "null"]
+    },
+    "cancel_reason": {
+      "bsonType": ["string", "null"]
+    },
+    "extra_checklist": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "string"
+      }
+    },
+    "devices": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "object",
+        "properties": {
+          "kind": {
+            "bsonType": "string",
+            "enum": ["SENSOR", "CAMERA"]
+          },
+          "zone_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "provisioned_device_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "work_order_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "node_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "received_at": {
+            "bsonType": ["date", "null"]
+          },
+          "replacement_requested_at": {
+            "bsonType": ["date", "null"]
+          },
+          "problem": {
+            "bsonType": ["object", "null"],
+            "properties": {
+              "kind": {
+                "bsonType": "string",
+                "enum": ["MISSING", "DEFECTIVE"]
+              },
+              "note": {
+                "bsonType": ["string", "null"]
+              },
+              "photo": {
+                "bsonType": ["string", "null"]
+              },
+              "provisioned_device_id": {
+                "bsonType": ["objectId", "null"]
+              },
+              "at": {
+                "bsonType": "date"
+              }
+            },
+            "required": ["kind", "at"]
+          },
+          "commissioned_at": {
+            "bsonType": ["date", "null"]
+          },
+          "_id": {
+            "bsonType": ["objectId", "null"]
+          }
+        },
+        "required": ["kind"]
+      }
+    },
+    "submitted_at": {
+      "bsonType": ["date", "null"]
+    },
+    "allocated_at": {
+      "bsonType": ["date", "null"]
+    },
+    "commissioned_at": {
+      "bsonType": ["date", "null"]
+    },
+    "cancelled_at": {
+      "bsonType": ["date", "null"]
+    },
+    "_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "created_at": {
+      "bsonType": ["date", "null"]
+    },
+    "updated_at": {
+      "bsonType": ["date", "null"]
+    }
+  },
+  "required": ["farm_id", "house_id", "created_by"]
+})
+db.getCollection("installationplans").createIndex({"house_id":1}, {"unique":true,"partialFilterExpression":{"status":{"$in":["DRAFT","SUBMITTED","ALLOCATED","INSTALLING"]}}})
+db.getCollection("installationplans").createIndex({"devices.provisioned_device_id":1})
+db.getCollection("installationplans").createIndex({"status":1,"submitted_at":1})
+
 // ── invitations (model Invitation) ──
 ensureCollection("invitations", {
   "bsonType": "object",
@@ -2959,10 +3078,31 @@ ensureCollection("workorders", {
     },
     "kind": {
       "bsonType": ["string", "null"],
-      "enum": ["REPAIR", "PREVENTIVE", null]
+      "enum": ["REPAIR", "PREVENTIVE", "INSTALLATION", null]
     },
     "plan_id": {
       "bsonType": ["objectId", "null"]
+    },
+    "installation_plan_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "installation_line_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "commission_check": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "checked_at": {
+          "bsonType": "date"
+        },
+        "missing": {
+          "bsonType": ["array", "null"],
+          "items": {
+            "bsonType": "string"
+          }
+        }
+      },
+      "required": ["checked_at"]
     },
     "recommendation_id": {
       "bsonType": ["objectId", "null"]
@@ -3000,7 +3140,7 @@ ensureCollection("workorders", {
     },
     "origin": {
       "bsonType": "string",
-      "enum": ["ALERT", "OUTAGE", "EXPERT", "ONSITE_CHECK", "MANUAL", "PLAN", "CHECKLIST", "RECOMMENDATION"]
+      "enum": ["ALERT", "OUTAGE", "EXPERT", "ONSITE_CHECK", "MANUAL", "PLAN", "CHECKLIST", "RECOMMENDATION", "INSTALLATION"]
     },
     "title": {
       "bsonType": "string"

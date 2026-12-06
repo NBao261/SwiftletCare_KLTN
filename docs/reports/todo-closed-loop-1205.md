@@ -166,6 +166,14 @@ Các mục thêm của kế hoạch nối vào cuối.
 - **Xoá và hủy.** `farm.service#deleteHouse` hủy kế hoạch đang mở và các phiếu lắp đặt. Hủy kế hoạch thì trả máy chưa đăng ký về kho.
 - **Phạm vi Quản trị viên.** Dùng scope `device` của `farmAccess.util`; không trả telemetry hay cảnh báo môi trường (FARM-FR-009).
 
+### 6.3b Đã làm khác plan (B-3)
+
+- Máy thay của một dòng kế hoạch cấp bằng chính `POST /installation-plans/:id/allocate`, không qua `replacement` của B-1: máy báo thiếu chưa có phiếu nào. Phiếu lắp đặt ở `WAITING_PARTS` không có `replacement`, nên danh sách `GET /admin/replacement-requests` chỉ lấy phiếu có trường đó.
+- Ghi `DEFECT` một mục checklist của phiếu lắp đặt (máy chưa đăng ký) có cùng tác dụng với `report` `DEFECTIVE`, không mở phiếu sửa chữa. Máy đã đăng ký thì 409, dùng luồng thay thiết bị.
+- Kiểm vận hành là hàm riêng `verifyInstallationWorkOrders` trong `recoveryCheck.job`, tính 10 phút từ lúc báo xong (`sensorReadingsRecovered`); lý do còn thiếu lưu ở `commission_check.missing` của phiếu.
+- Checklist bộ điều khiển ghi "Mọi cảm biến đã nối và có số đo" thay vì "đủ năm cảm biến": telemetry có sáu chỉ số RS485.
+- Phiếu lắp đặt không huỷ được bằng tay (409); xoá nhà huỷ kế hoạch mở và phiếu của nhà như mọi phiếu khác.
+
 ### 6.4 Test
 
 Đi trọn một kế hoạch 2 zone × 1 bộ điều khiển + 1 camera đến `COMMISSIONED`; kế hoạch thứ hai cho cùng nhà bị 409; máy đã giữ chỗ đăng ký vào nhà khác bị 409; nhãn lạ khi nhận bị 409; báo thiếu thì mở yêu cầu và cấp lại; phiếu lắp đặt thiếu ảnh bị 422; thiếu một chỉ số thì ở lại `VERIFYING`; quyền 403 cho chuyên gia, kỹ thuật viên nhà khác, và Quản trị viên khi tạo kế hoạch.

@@ -15,6 +15,7 @@ import { HarvestCycle } from '@/models/harvestCycle.model'
 import { HouseHealthDay } from '@/models/houseHealthDay.model'
 import { HouseHealthReport } from '@/models/houseHealthReport.model'
 import { House, Zone } from '@/models/houseZone.model'
+import { InstallationPlan } from '@/models/installationPlan.model'
 import { Invitation } from '@/models/invitation.model'
 import { MaintenancePlan } from '@/models/maintenancePlan.model'
 import { Notification } from '@/models/notification.model'
@@ -42,7 +43,7 @@ export const ALL_MODELS: AnyModel[] = [
   Recommendation,
   RecommendationRule,
   Alert, AudioTrack, AuditLog, BirdCountBucket, BirdCountRecord, SensorNode, CameraNode, CoefficientProposal,
-  Farm, FirmwareImage, FirmwareRollout, HarvestBatch, HarvestCycle, House, HouseHealthDay, HouseHealthReport, Zone, Invitation, MaintenancePlan, Notification, ParameterReview,
+  Farm, FirmwareImage, FirmwareRollout, HarvestBatch, HarvestCycle, House, HouseHealthDay, HouseHealthReport, Zone, InstallationPlan, Invitation, MaintenancePlan, Notification, ParameterReview,
   PushToken, ProvisionedDevice, RelayEvent, RelayOverrideLog, SystemSetting, Telemetry, User, WeatherObservation, WorkOrder,
 ]
 
