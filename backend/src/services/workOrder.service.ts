@@ -384,9 +384,14 @@ export async function presentWorkOrder(wo: IWorkOrder, withPhotos: boolean) {
     wo.populate([{ path: 'assignee_id', select: 'full_name' }, { path: 'opened_by', select: 'full_name' }]),
   ])
   const nameOf = (by?: Types.ObjectId) => (by && names.get(String(by))) ?? null
-  const { assignee_id: assignee, opened_by: openedBy, photos, checklist, history, ...rest } = wo.toObject()
+  const { assignee_id: assignee, opened_by: openedBy, photos, checklist, history, replacement, ...rest } = wo.toObject()
+  // Mã trên nhãn của máy được cấp, để màn hiện trước khi quét nhận
+  const allocated = replacement?.provisioned_device_id
+    ? await ProvisionedDevice.findById(replacement.provisioned_device_id).select('device_id').lean()
+    : null
   return {
     ...rest,
+    replacement: replacement ? { ...replacement, device_id: allocated?.device_id ?? null } : null,
     assignee: assignee ?? null,
     opened_by: openedBy ?? null,
     history: (history ?? []).map((entry: WorkOrderHistoryEntry) => ({ ...entry, by_name: nameOf(entry.by) })),
