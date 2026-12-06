@@ -1009,8 +1009,8 @@ paths:
         Mất/lộ nhãn, hàng lỗi. Từ đó kích hoạt bị từ chối: nhập đúng secretKey thì 409 "đã
         bị thu hồi", sai key vẫn chỉ là 400 "mã không đúng" (không lộ thiết bị nào bị thu
         hồi). Thiết bị đang chạy ở một farm phải gỡ trước (`.../decommission`) — thu hồi
-        không tắt được thiết bị đang hoạt động. Thu hồi là trạng thái cuối. Audit
-        `DEVICE_PROVISION_REVOKED`.
+        không tắt được thiết bị đang hoạt động. Máy đã cấp làm máy thay cho một phiếu công việc đang mở → 409.
+        Thu hồi là trạng thái cuối. Audit `DEVICE_PROVISION_REVOKED`.
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string }, description: "_id trong kho (không phải device_id)" }]
       requestBody:
@@ -5191,7 +5191,7 @@ paths:
         - { name: alertId, in: query, schema: { type: string }, description: "Work Order của một cảnh báo (mở từ màn chi tiết cảnh báo)" }
         - { name: assigneeId, in: query, schema: { type: string }, description: "id người được giao, hoặc `me`" }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/WorkOrderStatus" } }
-        - { name: open, in: query, schema: { type: string, enum: ["true", "false"] }, description: "`true` = chưa đóng/huỷ (OPEN, IN_PROGRESS, VERIFYING, AWAITING_APPROVAL)" }
+        - { name: open, in: query, schema: { type: string, enum: ["true", "false"] }, description: "`true` = chưa đóng/huỷ (OPEN, IN_PROGRESS, WAITING_PARTS, VERIFYING, AWAITING_APPROVAL)" }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
@@ -5326,10 +5326,11 @@ paths:
           `LOW_RETURN_RATE` (`return_rate_drop`); loại khác → 422. Cần `measured_value`, ít nhất 1 ảnh gửi kèm và
           `proposed` (khoá của nhóm, ví dụ `proposed[temp_max]=33.5`); thiếu → 422, khoá lạ hoặc số ngoài khoảng → 400.
           Sang `AWAITING_APPROVAL` không có `verified_at` và mở một mục `ParameterReview` `kind=PROPOSAL`, `status=PROPOSED`
-          (đề xuất mới cùng nguồn của cùng Zone hay nhà thay đề xuất đang chờ); không đổi tham số nào. Duyệt phiếu thì
-          `result=FALSE_ALERT`.
+          (đề xuất mới cùng nguồn của cùng Zone hay nhà thay đề xuất đang chờ); không đổi tham số nào. Ghi đề xuất lỗi thì
+          phiếu trở lại `IN_PROGRESS` để báo lại. Duyệt phiếu thì `result=FALSE_ALERT`; mở lại phiếu thì đề xuất bị rút.
         - `DEVICE_DAMAGED`: cần `part`, `replaced_on_site` và ít nhất 1 ảnh gửi kèm. Đã thay tại chỗ → như `FIXED`; chưa thay →
-          `WAITING_PARTS` với `replacement` (loại máy theo thiết bị của phiếu; phiếu không gắn thiết bị → 422), báo Quản trị viên.
+          `WAITING_PARTS` với `replacement` (loại máy theo thiết bị của phiếu; phiếu không gắn thiết bị → 422), báo Quản trị viên
+          (chỉ nơi, loại máy, mã máy hỏng và bộ phận). Thiết bị đã có một phiếu khác đang `WAITING_PARTS` → 409.
         - `NOT_RESOLVED`: cần `tried_note`; giữ `IN_PROGRESS`, ghi diễn biến và báo Chủ nhà yến ngay.
         Work Order `PREVENTIVE` không nhận `outcome` (→ 422).
 
@@ -5371,11 +5372,13 @@ paths:
                 cause: { $ref: "#/components/schemas/SiteCause" }
                 work_note: { type: string, maxLength: 2000 }
                 measured_value: { type: number, description: "FALSE_ALERT: số đo tại chỗ" }
-                proposed: { type: object, additionalProperties: { type: number }, description: "FALSE_ALERT: giá trị đề xuất theo khoá của nhóm, gửi dạng proposed[khoá]" }
+                proposed: { type: object, additionalProperties: { type: number }, description: "FALSE_ALERT: giá trị đề xuất theo khoá của nhóm, gửi dạng proposed[khoá] (không gửi một chuỗi JSON)" }
                 part: { type: string, maxLength: 200, description: "DEVICE_DAMAGED: bộ phận hỏng" }
                 replaced_on_site: { type: boolean, description: "DEVICE_DAMAGED: đã thay tại chỗ (FARM-FR-008)" }
                 tried_note: { type: string, maxLength: 2000, description: "NOT_RESOLVED: những gì đã thử" }
                 photos: { type: array, maxItems: 5, items: { type: string, format: binary } }
+            encoding:
+              proposed: { style: deepObject, explode: true }
           application/json:
             schema:
               type: object
@@ -5388,10 +5391,10 @@ paths:
                 tried_note: { type: string, maxLength: 2000 }
       responses:
         "200": { $ref: "#/components/responses/WorkOrderOk" }
-        "400": { description: "Ảnh không phải JPEG/PNG/WebP hoặc quá 5 MB", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "400": { description: "Ảnh không phải JPEG/PNG/WebP hoặc quá 5 MB, quá 5 ảnh, hoặc `proposed` có khoá lạ hay số ngoài khoảng", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/WorkOrderWrongState" }
+        "409": { description: "Trạng thái khác, hoặc thiết bị đã có phiếu khác chờ máy thay", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "422": { description: "Thiếu nguyên nhân của cảnh báo thiết bị (ALERT-FR-018), Work Order phòng ngừa còn mục checklist chưa ghi (OPS-FR-007), thiếu trường của kết cục, hoặc FALSE_ALERT cho loại cảnh báo không có tham số chỉnh được (OPS-FR-010)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
 
   /work-orders/{id}/replacement/receive:
@@ -5400,7 +5403,8 @@ paths:
       summary: "Nhận máy thay bằng nhãn quét được (OPS-FR-011) — FARM_TECHNICIAN ở nhà được giao, FARM_OWNER"
       description: |
         `WAITING_PARTS` → `IN_PROGRESS`, ghi `replacement.received_at`; sau đó thay thiết bị bằng luồng thay sẵn có
-        (FARM-FR-008) rồi báo xong `FIXED`. Phiếu không chờ máy, chưa được cấp, hoặc nhãn không phải máy đã cấp → 409.
+        (FARM-FR-008) rồi báo xong `FIXED`. Phiếu không chờ máy, chưa được cấp, máy được cấp đã bị thu hồi, hoặc nhãn
+        không phải máy đã cấp → 409.
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5436,7 +5440,7 @@ paths:
     post:
       tags: [WorkOrders]
       summary: "Mở lại kèm ghi chú (OPS-FR-004) — chỉ FARM_OWNER"
-      description: "`AWAITING_APPROVAL` → `IN_PROGRESS`, báo người được giao. Thiếu `note` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_REOPENED`."
+      description: "`AWAITING_APPROVAL` → `IN_PROGRESS`, báo người được giao. Phiếu kết luận `FALSE_ALERT`: xoá `outcome`, `false_alert` và rút đề xuất đang `PROPOSED` của nó (`REJECTED`, ghi chú \"Phiếu công việc bị mở lại\"), trừ khi phiếu khác đã gộp vào đề xuất đó. Thiếu `note` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_REOPENED`."
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5455,7 +5459,7 @@ paths:
     post:
       tags: [WorkOrders]
       summary: "Huỷ kèm lý do (OPS-FR-004) — chỉ FARM_OWNER"
-      description: "`OPEN`, `IN_PROGRESS`, `VERIFYING` → `CANCELLED` (huỷ từ `VERIFYING` là lối ra khi điều kiện không phục hồi theo cách hệ thống đo được); cảnh báo của nó không đổi. Work Order `PREVENTIVE` không huỷ được (409): kế hoạch còn đến hạn chỉ rời `DUE` khi ghi bảo trì hoặc khi Farm Owner xoá kế hoạch (`DELETE /maintenance/plans/{id}` huỷ luôn Work Order phòng ngừa của nó), nếu huỷ thì lượt kiểm kế tiếp sẽ mở lại. Thiếu `reason` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_CANCELLED`."
+      description: "`OPEN`, `IN_PROGRESS`, `WAITING_PARTS`, `VERIFYING` → `CANCELLED` (huỷ từ `VERIFYING` là lối ra khi điều kiện không phục hồi theo cách hệ thống đo được); cảnh báo của nó không đổi. Work Order `PREVENTIVE` không huỷ được (409): kế hoạch còn đến hạn chỉ rời `DUE` khi ghi bảo trì hoặc khi Farm Owner xoá kế hoạch (`DELETE /maintenance/plans/{id}` huỷ luôn Work Order phòng ngừa của nó), nếu huỷ thì lượt kiểm kế tiếp sẽ mở lại. Thiếu `reason` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_CANCELLED`."
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5474,7 +5478,7 @@ paths:
     post:
       tags: [WorkOrders]
       summary: "Giao lại cho một thợ của nhà (OPS-FR-004) — chỉ FARM_OWNER"
-      description: "`OPEN`, `IN_PROGRESS`; người nhận phải là Farm Technician đang được giao nhà và còn hoạt động (khác → 400); trạng thái khác → 409. Báo người mới. Ghi audit `WORK_ORDER_REASSIGNED`."
+      description: "`OPEN`, `IN_PROGRESS`, `WAITING_PARTS`; người nhận phải là Farm Technician đang được giao nhà và còn hoạt động (khác → 400); trạng thái khác → 409. Báo người mới. Ghi audit `WORK_ORDER_REASSIGNED`."
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -6938,7 +6942,8 @@ paths:
         (`DETECTION_TUNING_UPDATED`), mức giảm tỷ lệ chim về (`BIRD_COUNT_TUNING_UPDATED`), vòng đếm
         (`COUNTING_RING_UPDATED`), kết luận cảnh báo (`ALERT_VERDICT_SET`), kết luận báo cáo
         (`HEALTH_REPORT_CONCLUDED`), chấp nhận / hoàn lại thay đổi của Farm Owner (`REVIEW_ACCEPTED`,
-        `REVIEW_REVERTED`), duyệt / từ chối đề xuất hệ số (`PROPOSAL_APPROVED`, `PROPOSAL_REJECTED`),
+        `REVIEW_REVERTED`), duyệt / từ chối đề xuất hệ số (`PROPOSAL_APPROVED`, `PROPOSAL_REJECTED`), áp / bác đề xuất
+        tham số từ hiện trường (`PROPOSAL_ACCEPTED`, `PARAMETER_PROPOSAL_REJECTED`; Chủ nhà yến cũng có khi trang trại chưa có chuyên gia),
         mức chỉ số sức khỏe của nhà (`HEALTH_LEVELS_UPDATED`), luật bù thời tiết (`WEATHER_RULES_UPDATED`), lịch đếm
         (`COUNTING_SCHEDULE_UPDATED`).
         Mỗi quyết định một dòng: hoàn lại hoặc duyệt đề xuất chỉ hiện `REVIEW_REVERTED` / `PROPOSAL_APPROVED`,
@@ -6954,7 +6959,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [THRESHOLD_UPDATED, FUZZY_TUNING_UPDATED, DETECTION_TUNING_UPDATED, BIRD_COUNT_TUNING_UPDATED, COUNTING_RING_UPDATED, ALERT_VERDICT_SET, HEALTH_REPORT_CONCLUDED, REVIEW_ACCEPTED, REVIEW_REVERTED, PROPOSAL_APPROVED, PROPOSAL_REJECTED, HEALTH_LEVELS_UPDATED, WEATHER_RULES_UPDATED, CONFIG_PROFILE_APPROVED, COUNTING_SCHEDULE_UPDATED, WEATHER_RULES_PROPOSAL_REJECTED]
+            enum: [THRESHOLD_UPDATED, FUZZY_TUNING_UPDATED, DETECTION_TUNING_UPDATED, BIRD_COUNT_TUNING_UPDATED, COUNTING_RING_UPDATED, ALERT_VERDICT_SET, HEALTH_REPORT_CONCLUDED, REVIEW_ACCEPTED, REVIEW_REVERTED, PROPOSAL_APPROVED, PROPOSAL_REJECTED, HEALTH_LEVELS_UPDATED, WEATHER_RULES_UPDATED, CONFIG_PROFILE_APPROVED, COUNTING_SCHEDULE_UPDATED, WEATHER_RULES_PROPOSAL_REJECTED, PROPOSAL_ACCEPTED, PARAMETER_PROPOSAL_REJECTED]
         - { name: zoneId, in: query, schema: { type: string } }
         - { name: houseId, in: query, schema: { type: string } }
         - { $ref: "#/components/parameters/Page" }
@@ -7148,7 +7153,9 @@ paths:
       description: |
         Đặt giá trị qua đúng hàm sửa của nhóm: `values` (khoá của nhóm), không gửi thì dùng số đề xuất. `thresholds` ghi lịch sử
         `source=PROPOSAL` và gửi lại cấu hình mọi controller của Zone; `detection`, `return_rate_drop` như lần sửa thường.
-        `PROPOSED` → `ACCEPTED` (`new_values` là giá trị đã áp), audit `PROPOSAL_ACCEPTED`, báo người đề xuất. Áp lỗi thì đề xuất
+        Một quyết định một dòng lịch sử: dòng sửa tham số của chính lần áp có `metadata.decided_in` và không hiện ở `/expert-activity`.
+        `PROPOSED` → `ACCEPTED` (`new_values` là giá trị đã áp), audit `PROPOSAL_ACCEPTED`, báo người đề xuất và (chuyên gia quyết)
+        Chủ nhà yến. Áp lỗi thì đề xuất
         trở lại `PROPOSED`. Sai người quyết định (Chủ nhà yến khi có chuyên gia, chuyên gia khi không có) → 403; đã quyết → 409.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -7178,7 +7185,7 @@ paths:
     put:
       tags: [ExpertActivity]
       summary: "Bác một đề xuất tham số (OPS-FR-010) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
-      description: "`PROPOSED` → `REJECTED` với `note`, audit `PROPOSAL_REJECTED`, báo người đề xuất. Sai người quyết định → 403; đã quyết → 409."
+      description: "`PROPOSED` → `REJECTED` với `note`, audit `PARAMETER_PROPOSAL_REJECTED`, báo người đề xuất và (chuyên gia quyết) Chủ nhà yến. Sai người quyết định → 403; đã quyết → 409."
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
         required: true
@@ -9180,7 +9187,7 @@ components:
         origin:
           type: string
           enum: [ALERT, OUTAGE, EXPERT, ONSITE_CHECK, MANUAL, PLAN, CHECKLIST, RECOMMENDATION]
-          description: "ALERT: cảnh báo thiết bị của BR-39; OUTAGE: NODE_OFFLINE / EDGE_AI_DEGRADED còn mở sau 30 phút; EXPERT: chuyên gia xác nhận cần tới nhà; ONSITE_CHECK: thợ thấy cảm biến hỏng (EXPERT-FR-021); MANUAL: Farm Owner mở; PLAN: kế hoạch bảo trì đến hạn (OPS-FR-006); CHECKLIST: mục checklist ghi DEFECT (OPS-FR-007); RECOMMENDATION: Farm Owner chấp nhận khuyến nghị (EXPERT-FR-018)"
+          description: "ALERT: cảnh báo thiết bị của BR-39, hoặc `THRESHOLD_BREACH` kéo dài quá `breach_visit_min`; OUTAGE: NODE_OFFLINE / EDGE_AI_DEGRADED còn mở sau 30 phút; EXPERT: chuyên gia xác nhận cần tới nhà; ONSITE_CHECK: thợ thấy cảm biến hỏng (EXPERT-FR-021); MANUAL: Farm Owner mở; PLAN: kế hoạch bảo trì đến hạn (OPS-FR-006); CHECKLIST: mục checklist ghi DEFECT (OPS-FR-007); RECOMMENDATION: Farm Owner chấp nhận khuyến nghị (EXPERT-FR-018)"
         plan_id: { type: string, nullable: true, description: "Kế hoạch bảo trì của Work Order phòng ngừa" }
         recommendation_id: { type: string, nullable: true, description: "Khuyến nghị đã chấp nhận thành Work Order này (EXPERT-FR-018)" }
         checklist:

@@ -5,9 +5,11 @@ import adminRoutes from '@/routes/admin.route'
 import expertActivityRoutes from '@/routes/expertActivity.route'
 import workOrderRoutes from '@/routes/workOrders.route'
 import { errorHandler } from '@/middlewares/errorHandler.middleware'
+import { requestContext } from '@/middlewares/requestContext.middleware'
 import { Alert } from '@/models/alert.model'
 import { SensorNode } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
+import { Notification } from '@/models/notification.model'
 import { ParameterReview } from '@/models/parameterReview.model'
 import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { User } from '@/models/user.model'
@@ -37,6 +39,8 @@ process.env.JWT_ACCESS_SECRET = 'test-access-secret'
 
 const app = express()
 app.use(express.json())
+// Audit ghi vai người làm từ requestContext: lịch sử chuyên gia lọc theo vai
+app.use(requestContext)
 app.use('/work-orders', workOrderRoutes)
 app.use('/admin', adminRoutes)
 app.use('/expert-activity', expertActivityRoutes)
@@ -156,21 +160,58 @@ describe('kết cục của lần tới nhà', () => {
     expect(await ParameterReview.findById(review._id).lean()).toMatchObject({ status: 'ACCEPTED', new_values: { temp_max: 33 } })
     expect(notifyUser).toHaveBeenCalledWith(String(owner._id), expect.objectContaining({ title: expect.stringContaining('chờ duyệt') }))
     await expert$.put(`/expert-activity/reviews/${review._id}/apply`).expect(409)
+    // Một quyết định một dòng lịch sử: dòng áp đề xuất, không có dòng sửa ngưỡng của chính lần áp
+    const history = await expert$.get(`/expert-activity?farmId=${farm._id}`).expect(200)
+    expect(history.body.data.map((row: { action: string }) => row.action)).toEqual(['PROPOSAL_ACCEPTED'])
+    expect(await Notification.exists({ user_id: owner._id, title: /áp đề xuất sửa/ })).toBeTruthy()
 
     const approved = await owner$.post(`/work-orders/${wo._id}/approve`).expect(200)
     expect(approved.body.data).toMatchObject({ status: 'CLOSED', result: 'FALSE_ALERT' })
   })
 
   it('trang trại không có chuyên gia: Chủ nhà yến bác đề xuất, phải ghi lý do', async () => {
-    const { tech$, owner$, expert$, startedOrder } = await seed(false)
+    const { farm, tech$, owner$, startedOrder } = await seed(false)
     const wo = await startedOrder('THRESHOLD_BREACH')
     await tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '30')
       .field('proposed[temp_max]', '32').attach('photos', photo, jpg).expect(200)
     const review = (await ParameterReview.findOne({ work_order_id: wo._id }).lean())!
-    await expert$.put(`/expert-activity/reviews/${review._id}/reject`, { note: 'x' }).expect(403)
+    await tech$.put(`/expert-activity/reviews/${review._id}/reject`, { note: 'x' }).expect(403)
     await owner$.put(`/expert-activity/reviews/${review._id}/reject`).expect(422)
     await owner$.put(`/expert-activity/reviews/${review._id}/reject`, { note: 'Ngưỡng đúng, cảm biến cần lau' }).expect(200)
     expect(await ParameterReview.findById(review._id).lean()).toMatchObject({ status: 'REJECTED', note: 'Ngưỡng đúng, cảm biến cần lau' })
+    const history = await owner$.get(`/expert-activity?farmId=${farm._id}&type=PARAMETER_PROPOSAL_REJECTED`).expect(200)
+    expect(history.body.data).toEqual([expect.objectContaining({ actor_role: 'FARM_OWNER' })])
+  })
+
+  it('trang trại không có chuyên gia: Chủ nhà yến áp đề xuất tham số phát hiện, lịch sử có một dòng', async () => {
+    const { farm, zone, node, house, tech, tech$, owner$, raise } = await seed(false)
+    const alert = (await raise('NOISE_ANOMALY'))!
+    const wo = await WorkOrder.create({
+      farm_id: farm._id, house_id: house._id, zone_id: zone._id, node_id: node._id, alert_id: alert._id, alert_type: 'NOISE_ANOMALY',
+      kind: 'REPAIR', origin: 'EXPERT', title: 'Kiểm tiếng ồn', status: 'IN_PROGRESS', assignee_id: tech.user._id,
+    })
+    await tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '55')
+      .field('proposed[noise_margin_db]', '20').attach('photos', photo, jpg).expect(200)
+    const review = (await ParameterReview.findOne({ work_order_id: wo._id }).lean())!
+    expect(review).toMatchObject({ group: 'detection', status: 'PROPOSED' })
+    await owner$.put(`/expert-activity/reviews/${review._id}/apply`).expect(200)
+    expect((await Zone.findById(zone._id).lean())!.detection_tuning).toMatchObject({ noise_margin_db: 20 })
+    const history = await owner$.get(`/expert-activity?farmId=${farm._id}`).expect(200)
+    expect(history.body.data.map((row: { action: string }) => row.action)).toEqual(['PROPOSAL_ACCEPTED'])
+  })
+
+  it('mở lại phiếu báo động giả: rút đề xuất, xoá kết cục; báo xong lại là đã sửa', async () => {
+    const { tech$, owner$, expert$, startedOrder } = await seed()
+    const wo = await startedOrder('THRESHOLD_BREACH')
+    await tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '30')
+      .field('proposed[temp_max]', '32').attach('photos', photo, jpg).expect(200)
+    const review = (await ParameterReview.findOne({ work_order_id: wo._id }).lean())!
+    const reopened = await owner$.post(`/work-orders/${wo._id}/reopen`, { note: 'Nhà yến nóng thật' }).expect(200)
+    expect(reopened.body.data).toMatchObject({ status: 'IN_PROGRESS', outcome: null, false_alert: null })
+    expect(await ParameterReview.findById(review._id).lean()).toMatchObject({ status: 'REJECTED', note: 'Phiếu công việc bị mở lại: Nhà yến nóng thật' })
+    await expert$.put(`/expert-activity/reviews/${review._id}/apply`).expect(409)
+    const done = await tech$.post(`/work-orders/${wo._id}/done`, {}).expect(200)
+    expect(done.body.data.outcome).toBe('FIXED')
   })
 
   it('báo động giả trên cảnh báo không có tham số chỉnh được → 422', async () => {
@@ -211,6 +252,27 @@ describe('kết cục của lần tới nhà', () => {
     expect(received.body.data.status).toBe('IN_PROGRESS')
     expect(received.body.data.replacement.received_at).toBeTruthy()
     await tech$.post(`/work-orders/${wo._id}/done`, { cause: 'SENSOR' }).expect(200)
+  })
+
+  it('một thiết bị một yêu cầu máy thay; máy cấp rồi bị thu hồi thì không nhận được; thợ nhà khác → 403; huỷ được khi chờ máy', async () => {
+    const { tech$, other$, owner$, admin$, startedOrder } = await seed()
+    const damaged = (id: unknown) => tech$.upload(`/work-orders/${id}/done`).field('outcome', 'DEVICE_DAMAGED')
+      .field('part', 'Bo mạch').field('replaced_on_site', 'false').attach('photos', photo, jpg)
+    const first = await startedOrder('SENSOR_FAULT')
+    const second = await startedOrder('RS485_BUS_FAILURE')
+    await damaged(first._id).expect(200)
+    await damaged(second._id).expect(409)
+
+    const spare = await ProvisionedDevice.create({ device_id: 'ESP-SPARE-2', kind: 'SENSOR', secret_key_hash: 'x' })
+    await admin$.post(`/admin/replacement-requests/${first._id}/allocate`, { provisionedDeviceId: String(spare._id) }).expect(200)
+    await admin$.put(`/admin/provisioned-devices/${spare._id}/revoke`, { reason: 'Lỗi' }).expect(409)
+    await other$.post(`/work-orders/${first._id}/replacement/receive`, { deviceId: 'ESP-SPARE-2' }).expect(403)
+    await ProvisionedDevice.updateOne({ _id: spare._id }, { $set: { revoked_at: new Date() } })
+    await tech$.post(`/work-orders/${first._id}/replacement/receive`, { deviceId: 'ESP-SPARE-2' }).expect(409)
+
+    const cancelled = await owner$.post(`/work-orders/${first._id}/cancel`, { reason: 'Đổi cả Bộ điều khiển' }).expect(200)
+    expect(cancelled.body.data.status).toBe('CANCELLED')
+    await damaged(second._id).expect(200)
   })
 
   it('thiết bị hỏng đã thay tại chỗ: sang kiểm dữ liệu', async () => {
