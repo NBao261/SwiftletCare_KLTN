@@ -87,6 +87,19 @@ export function normalizeName(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi')
 }
 
+// Các tên (đã chuẩn hoá như normalizeName) xuất hiện từ hai lần trở lên trong cùng danh sách — một lượt duyệt, dùng khi sửa nhiều
+// tên cùng lúc (các khu vực trong khung Thông tin nhà)
+export function findDuplicateNames(names: readonly string[]): Set<string> {
+  const seen = new Set<string>()
+  const duplicates = new Set<string>()
+  for (const name of names) {
+    const normalized = normalizeName(name)
+    if (seen.has(normalized)) duplicates.add(normalized)
+    else seen.add(normalized)
+  }
+  return duplicates
+}
+
 // Câu lỗi của ô tên; hợp lệ thì null. existingNames: tên đang có cùng cấp (nhà trong farm, khu vực trong nhà) để chặn trùng
 export function validateName(name: string, existingNames: readonly string[] = [], duplicateMessage = ''): string | null {
   const trimmed = name.trim()
@@ -147,10 +160,7 @@ export function formatRuleRange(rule: NumberRule): string {
 }
 
 // Lỗi của từng ô trong bản nháp theo luật của ô đó
-export function validateNumberDraft<K extends string>(
-  draft: NumberDraft<K>,
-  rules: Record<K, NumberRule>,
-): DraftErrors<K> {
+export function validateNumberDraft<K extends string>(draft: NumberDraft<K>, rules: Record<K, NumberRule>): DraftErrors<K> {
   const errors: DraftErrors<K> = {}
   for (const key of Object.keys(rules) as K[]) {
     const error = validateNumber(draft[key], rules[key])
@@ -219,7 +229,11 @@ export const HEALTH_LEVEL_RULES: Record<keyof HealthLevels, NumberRule> = {
 export function validateHealthLevelsDraft(draft: NumberDraft<keyof HealthLevels>): DraftErrors<keyof HealthLevels> {
   const errors = validateNumberDraft(draft, HEALTH_LEVEL_RULES)
   const valueOf = (key: keyof HealthLevels) => parseNumberInput(draft[key]) as number
-  if (!errors.in_range_slight_pct && !errors.in_range_clear_pct && valueOf('in_range_clear_pct') > valueOf('in_range_slight_pct')) {
+  if (
+    !errors.in_range_slight_pct &&
+    !errors.in_range_clear_pct &&
+    valueOf('in_range_clear_pct') > valueOf('in_range_slight_pct')
+  ) {
     errors.in_range_clear_pct = t('Không được lớn hơn mức nhẹ')
   }
   if (!errors.air_slight_h && !errors.air_clear_h && valueOf('air_clear_h') < valueOf('air_slight_h')) {

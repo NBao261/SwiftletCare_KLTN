@@ -5,26 +5,23 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChartLineIcon, GearSixIcon } from 'phosphor-react-native'
-import { BellButton } from '@/components/common/BellButton'
 import { ActuatorSection } from '@/components/farm/ActuatorSection'
 import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
+import { HouseWorkPanel } from '@/components/farm/HouseWorkPanel'
 import { HouseZoneFilterBar } from '@/components/farm/HouseZoneFilterBar'
 import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
 import { RelayControlSheet } from '@/components/farm/RelayControlSheet'
-import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
 import { AppHeader } from '@/components/layout/AppHeader'
-import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
 import { Spacing } from '@/constants/theme'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
-import { useFarms } from '@/hooks/farm/useFarms'
 import { useHouseDetail } from '@/hooks/farm/useHouseDetail'
-import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
+import { useHouseWorkSummary } from '@/hooks/farm/useHouseWorkSummary'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -40,14 +37,18 @@ import { buildHouseReturnTo } from '@/utils/navigation.utils'
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
 const SENSOR_SKELETON_HEIGHT = 262
 
+// Hai tab của màn nhà chủ trại (user, 05/12/2026): Giám sát — camera, cảm biến, relay; Việc & cảnh báo — cảnh báo và phiếu đang mở
+type HouseTab = 'devices' | 'work'
+
 interface RelaySelection {
   controllerId: string
   relay: RelayName
 }
 
-/** Màn B – nhà yến của một farm (mở bằng thẻ farm): tên farm ở thanh trên, hàng lọc Nhà ▾ · Zone ▾, camera ghim đầu, đàn chim hôm
- * nay, 6 ô cảm biến và relay của Zone đang chọn (VISION-FR-012/013, ENV-FR-005). Thiết bị và cài đặt ở ⚙ (Cài đặt nhà); sức khoẻ,
- * báo cáo và thu hoạch ở Trang chủ */
+/** Màn B – một nhà yến (mở bằng thẻ nhà trong danh sách nhà của farm): tên nhà ở thanh trên (không đổi nhà ở đây), hai tab Giám sát ·
+ * Việc & cảnh báo (user, 05/12/2026; tab Việc & cảnh báo: components/farm/HouseWorkPanel). Tab Giám sát: camera ghim đầu, đàn chim
+ * hôm nay, khối Môi trường với chọn Zone ▾ ngay trên cảnh báo của tầng và 6 ô cảm biến, rồi relay của Zone đang chọn
+ * (VISION-FR-012/013, ENV-FR-005). Thiết bị và cài đặt ở ⚙ (Cài đặt nhà); sức khoẻ, báo cáo và thu hoạch ở Trang chủ */
 
 function HouseOperationsView() {
   const palette = usePalette()
@@ -56,7 +57,13 @@ function HouseOperationsView() {
   const queryClient = useQueryClient()
   const isFocused = useIsFocused()
   const insets = useSafeAreaInsets()
-  const { houseId, zoneId: requestedZoneId } = useLocalSearchParams<{ houseId: string; zoneId?: string }>()
+  const {
+    houseId,
+    zoneId: requestedZoneId,
+    tab: requestedTab,
+  } = useLocalSearchParams<{ houseId: string; zoneId?: string; tab?: string }>()
+  // ?tab=work mở thẳng tab Việc & cảnh báo; không có thì tab Thiết bị
+  const [tab, setTab] = useState<HouseTab>(requestedTab === 'work' ? 'work' : 'devices')
   const { userId } = useFarmPrefs()
   const setLastZone = useFarmPrefsStore(state => state.setLastZone)
   const [selectedZoneId, setSelectedZoneId] = useState<string | undefined>(requestedZoneId)
@@ -68,10 +75,8 @@ function HouseOperationsView() {
     if (requestedZoneId) setSelectedZoneId(requestedZoneId)
   }
   const detail = useHouseDetail(houseId, selectedZoneId)
-  const { houses: farmHouses } = useOrderedHouses(detail.house?.farm_id ?? '')
-  // Tên farm là tiêu đề màn: màn mở từ thẻ farm, hàng lọc bên dưới chọn nhà và Zone của farm đó
-  const farmsQuery = useFarms()
-  const farmName = (farmsQuery.data?.data ?? []).find(item => item._id === detail.house?.farm_id)?.name
+  // Số việc trên tab: mọi việc của chủ trại ở nhà này (cùng query với khối trong tab nên không tải hai lần)
+  const houseWork = useHouseWorkSummary(houseId, detail.house?.farm_id ?? '')
   const [isFilterSheetOpen, setFilterSheetOpen] = useState(false)
   const [relaySelection, setRelaySelection] = useState<RelaySelection | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
@@ -81,19 +86,19 @@ function HouseOperationsView() {
     ? (detail.controllers.find(controller => controller._id === relaySelection.controllerId) ?? null)
     : null
 
-  // ‹ về màn đã mở lối tắt (Trang chủ, cảnh báo…); mở từ thẻ farm thì về danh sách farm
+  // ‹ về màn đã mở lối tắt (Trang chủ, cảnh báo…); mở từ thẻ nhà thì về danh sách nhà của farm, chưa biết farm thì về danh sách farm
   const returnBack = useReturnBack()
-  const goBack = returnBack ?? (() => router.dismissTo('/(tabs)/farms'))
+  const farmId = detail.house?.farm_id
+  const goBack =
+    returnBack ??
+    (() =>
+      farmId
+        ? router.dismissTo({ pathname: '/(tabs)/farms/houses/[farmId]', params: { farmId } })
+        : router.dismissTo('/(tabs)/farms'))
 
   const handleSelectZone = (zoneId: string) => {
     setSelectedZoneId(zoneId)
     if (userId) setLastZone(userId, houseId, zoneId)
-  }
-
-  // Đổi nhà thay màn hiện tại để nút ‹ không phải bấm qua nhiều nhà
-  const handleSelectHouse = (nextHouseId: string) => {
-    if (nextHouseId !== houseId)
-      router.replace({ pathname: '/(tabs)/farms/[houseId]', params: { houseId: nextHouseId } })
   }
 
   const handleRefresh = async () => {
@@ -106,12 +111,6 @@ function HouseOperationsView() {
   }
 
   const retry = () => refetchVisibleQueries(queryClient)
-  // Tab Cảnh báo lọc sẵn nhà này (chuông) hoặc tầng đang xem (hàng cảnh báo tầng)
-  const openAlerts = (zoneId?: string) =>
-    router.navigate({
-      pathname: '/(tabs)/alerts',
-      params: { houseId, zoneId: zoneId ?? '', returnTo: buildHouseReturnTo(houseId) },
-    })
   // Phân tích đúng nhà và tầng đang xem: dải chim mở tab Đàn chim, nút ở đầu màn mở tab đã xem lần trước
   const openAnalytics = (params: { tab?: 'birds' } = {}) =>
     router.navigate({
@@ -132,16 +131,14 @@ function HouseOperationsView() {
     if (!detail.zone) return <EmptyState message={t('Nhà chưa có khu vực')} />
     if (detail.controllers.length === 0) return <EmptyState message={t('Zone chưa có thiết bị gửi dữ liệu')} />
 
-    return (
-      <LiveSensorPanel telemetry={detail.telemetry} thresholds={detail.zone.thresholds} zoneAlerts={detail.zoneAlerts} />
-    )
+    return <LiveSensorPanel telemetry={detail.telemetry} thresholds={detail.zone.thresholds} zoneAlerts={detail.zoneAlerts} />
   }
 
   // Chưa tìm được nhà (đang tải, lỗi, hoặc nhà đã bị xoá / mất quyền)
   if (!detail.house) {
     return (
       <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-        <AppHeader title={t('Nhà yến')} onBack={goBack} />
+        <AppHeader title={t('Nhà yến')} titleAlign="left" onBack={goBack} />
         <View style={styles.content}>
           {detail.isHouseLoading ? (
             <Skeleton width="100%" height={SENSOR_SKELETON_HEIGHT} />
@@ -163,76 +160,101 @@ function HouseOperationsView() {
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
         onBack={goBack}
-        leading={
-          <HeaderPicker title={farmName ?? t('Trang trại')} accessibilityLabel={farmName ?? t('Trang trại')} />
-        }
+        title={house.name}
+        // Tên nhà sát nút ‹ bên trái, dài thì cắt "…" trước cụm nút bên phải (user, 05/12/2026)
+        titleAlign="left"
         right={
+          // Không có chuông ở màn nhà (user, 05/12/2026): việc và cảnh báo của nhà xem ở tab Việc & cảnh báo
           <View style={styles.headerActions}>
-            <BellButton />
             <IconButton icon={ChartLineIcon} label={t('Phân tích nhà yến này')} onPress={() => openAnalytics()} />
             <IconButton icon={GearSixIcon} label={t('Cài đặt nhà')} onPress={openSettings} />
           </View>
         }
       />
 
-      <View style={styles.filterArea}>
-        <HouseZoneFilterBar
-          houses={farmHouses.length > 0 ? farmHouses : [house]}
-          house={house}
-          onSelectHouse={handleSelectHouse}
-          zones={detail.zones}
-          zone={detail.zone}
-          alertZoneIds={detail.alertZoneIds}
-          onSelectZone={handleSelectZone}
-          onSheetVisibleChange={setFilterSheetOpen}
+      {/* Hai tab nằm ngoài vùng cuộn nên luôn thấy — thanh tab gạch chân dùng chung */}
+      <View style={styles.tabBar}>
+        <UnderlineTabs
+          options={[
+            { id: 'devices', label: t('Giám sát') },
+            { id: 'work', label: t('Việc & cảnh báo'), count: houseWork.workCount },
+          ]}
+          selectedId={tab}
+          onSelect={setTab}
+          accessibilityLabel={t('Chọn phần của nhà yến')}
         />
       </View>
 
-      {/* Camera nằm ngoài vùng cuộn nên luôn ở đầu màn */}
-      <View style={styles.cameraArea}>
-        <HouseCameraPanel
-          cameras={detail.cameras}
-          today={detail.today}
-          isLoading={detail.isCamerasLoading}
-          isError={detail.isCamerasError}
-          onRetry={retry}
-          isActive={isFocused && !isSheetOpen}
-        />
-      </View>
-
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        // Màn này không có thanh tab (BottomTabBar tự ẩn): chỉ chừa vùng an toàn dưới
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefreshing}
-            onRefresh={handleRefresh}
-            tintColor={palette.textSecondary}
-            colors={[palette.text]}
-          />
-        }
-      >
-        <BirdCountStrip today={detail.today} onPress={() => openAnalytics({ tab: 'birds' })} />
-        {detail.isZoneAlertsError && (
-          <View style={styles.alertError}>
-            <Text variant="small" weight="semiBold" color={palette.alert} style={styles.flex}>
-              {t('Không tải được cảnh báo của tầng')}
-            </Text>
-            <Button variant="link" size="sm" label={t('Thử lại')} onPress={retry} />
+      {tab === 'devices' ? (
+        <>
+          {/* Camera nằm ngoài vùng cuộn nên luôn ở đầu màn */}
+          <View style={styles.cameraArea}>
+            <HouseCameraPanel
+              cameras={detail.cameras}
+              today={detail.today}
+              isLoading={detail.isCamerasLoading}
+              isError={detail.isCamerasError}
+              onRetry={retry}
+              isActive={isFocused && !isSheetOpen}
+            />
           </View>
-        )}
-        {detail.zoneAlertCount > 0 && detail.zoneHighestSeverity && (
-          <ZoneAlertRow count={detail.zoneAlertCount} severity={detail.zoneHighestSeverity} onPress={() => openAlerts(detail.zone?._id)} />
-        )}
-        {renderSensors()}
-        <ActuatorSection
-          controllers={detail.controllers}
-          telemetry={detail.telemetry}
-          zoneAlerts={detail.zoneAlerts}
-          onSelectRelay={(controller, relay) => setRelaySelection({ controllerId: controller._id, relay })}
-        />
-      </ScrollView>
+
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            // Màn này không có thanh tab (BottomTabBar tự ẩn): chỉ chừa vùng an toàn dưới
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefreshing}
+                onRefresh={handleRefresh}
+                tintColor={palette.textSecondary}
+                colors={[palette.text]}
+              />
+            }
+          >
+            <BirdCountStrip today={detail.today} onPress={() => openAnalytics({ tab: 'birds' })} />
+            {/* Khối Môi trường (user, 05/12/2026): chọn Zone ▾ nằm ngay trên 6 ô số đo; tổng cảnh báo của nhà ở tab Việc & cảnh báo */}
+            <View style={styles.environment}>
+              <View style={styles.environmentHeader}>
+                <Text variant="body" weight="semiBold" accessibilityRole="header" style={styles.flex}>
+                  {t('Môi trường')}
+                </Text>
+                <View style={styles.zonePicker}>
+                  <HouseZoneFilterBar
+                    zones={detail.zones}
+                    zone={detail.zone}
+                    alertZoneIds={detail.alertZoneIds}
+                    onSelectZone={handleSelectZone}
+                    onSheetVisibleChange={setFilterSheetOpen}
+                  />
+                </View>
+              </View>
+              {renderSensors()}
+            </View>
+            <ActuatorSection
+              controllers={detail.controllers}
+              telemetry={detail.telemetry}
+              zoneAlerts={detail.zoneAlerts}
+              onSelectRelay={(controller, relay) => setRelaySelection({ controllerId: controller._id, relay })}
+            />
+          </ScrollView>
+        </>
+      ) : (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={palette.textSecondary}
+              colors={[palette.text]}
+            />
+          }
+        >
+          <HouseWorkPanel house={house} />
+        </ScrollView>
+      )}
 
       {/* Mỗi lần chọn relay dựng lại sheet để lựa chọn BẬT/TẮT bắt đầu từ trạng thái hiện tại */}
       <RelayControlSheet
@@ -248,14 +270,17 @@ function HouseOperationsView() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
-  // Hàng lọc Nhà · Zone ngay dưới thanh tiêu đề
-  filterArea: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
-  // Khoảng dưới hàng lọc để khung camera không dính vào hàng lọc
+  tabBar: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
+  // Khối Môi trường: tiêu đề + chọn Zone ở bên phải, rồi cảnh báo của tầng và các ô cảm biến
+  environment: { gap: Spacing.sm },
+  environmentHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  // Chip Zone co lại khi tên dài, không đẩy tiêu đề ra ngoài
+  zonePicker: { flexShrink: 1 },
+  // Khoảng dưới thanh tab để khung camera không dính vào thanh tab
   cameraArea: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.xs },
   // Khoảng giữa các khối gọn hơn các màn khác để dải chim và cả lưới cảm biến nằm trong màn đầu
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },
   flex: { flex: 1 },
-  alertError: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 })
 
 /** Màn B – một nhà yến. Chuyên gia mở bản 2 tab (Giám sát · Cảnh báo & việc chờ, components/farm/HouseExpertView — ngoại lệ đã

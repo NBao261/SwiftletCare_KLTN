@@ -5,6 +5,9 @@ import {
   RETURN_TO_NOTIFICATIONS,
   buildAlertReturnTo,
   buildHouseReturnTo,
+  buildNotificationReturnTo,
+  buildWorkOrderReturnTo,
+  findHouseScreenBelow,
   getBirdTrendTarget,
   isPreviousRoute,
   isRootStackReturnTo,
@@ -81,5 +84,106 @@ describe('getBirdTrendTarget', () => {
     expect(getBirdTrendTarget(buildUser('FARM_OWNER'), 'house-1', '/alerts')).toEqual(ownerTarget)
     expect(getBirdTrendTarget(buildUser('DOMAIN_EXPERT'), 'house-1', '/alerts')).toEqual(ownerTarget)
     expect(getBirdTrendTarget(null, 'house-1', '/alerts')).toEqual(ownerTarget)
+  })
+})
+
+describe('findHouseScreenBelow', () => {
+  const tabsWithHouse = (houseId: string, extra: Record<string, string> = {}) => ({
+    name: '(tabs)',
+    state: {
+      index: 1,
+      routes: [
+        { name: 'home' },
+        {
+          name: 'farms',
+          state: {
+            index: 1,
+            routes: [{ name: 'index' }, { name: '[houseId]/index', params: { houseId, ...extra } }],
+          },
+        },
+      ],
+    },
+  })
+
+  it('trả tham số màn nhà khi màn nhà đó nằm ngay dưới các màn của stack gốc', () => {
+    const state = {
+      index: 2,
+      routes: [
+        tabsWithHouse('h1', { returnTo: '/(tabs)/home' }),
+        { name: 'work-orders/[workOrderId]' },
+        { name: 'alert/[alertId]' },
+      ],
+    }
+    expect(findHouseScreenBelow(state, 'h1')).toEqual({ houseId: 'h1', returnTo: '/(tabs)/home' })
+  })
+
+  it('null khi màn dưới là nhà khác, tab khác hoặc không có bộ tab', () => {
+    const otherHouse = { index: 1, routes: [tabsWithHouse('h2'), { name: 'alert/[alertId]' }] }
+    expect(findHouseScreenBelow(otherHouse, 'h1')).toBeNull()
+    const homeTab = {
+      index: 1,
+      routes: [{ name: '(tabs)', state: { index: 0, routes: [{ name: 'home' }] } }, { name: 'alert/[alertId]' }],
+    }
+    expect(findHouseScreenBelow(homeTab, 'h1')).toBeNull()
+    expect(findHouseScreenBelow({ index: 0, routes: [{ name: 'alert/[alertId]' }] }, 'h1')).toBeNull()
+    expect(findHouseScreenBelow(undefined, 'h1')).toBeNull()
+  })
+
+  it('nhận cả tab Cảnh báo mở từ màn nhà đó (returnTo) khi tab Trang trại còn giữ màn nhà', () => {
+    const tabs = (alertsReturnTo: string) => {
+      const base = tabsWithHouse('h1')
+      return {
+        ...base,
+        state: {
+          index: 2,
+          routes: [
+            ...base.state.routes,
+            { name: 'alerts', state: { index: 0, routes: [{ name: 'index', params: { returnTo: alertsReturnTo } }] } },
+          ],
+        },
+      }
+    }
+    const fromHouse = { index: 1, routes: [tabs('/(tabs)/farms/h1'), { name: 'alert/[alertId]' }] }
+    expect(findHouseScreenBelow(fromHouse, 'h1')).toEqual({ houseId: 'h1' })
+    const fromHome = { index: 1, routes: [tabs('/(tabs)/home'), { name: 'alert/[alertId]' }] }
+    expect(findHouseScreenBelow(fromHome, 'h1')).toBeNull()
+    // Tab một màn không có stack riêng: route tab mang tên alerts/index và giữ tham số của chính nó
+    const base = tabsWithHouse('h1')
+    const singleScreenTab = {
+      index: 1,
+      routes: [
+        {
+          ...base,
+          state: { index: 2, routes: [...base.state.routes, { name: 'alerts/index', params: { returnTo: '/(tabs)/farms/h1' } }] },
+        },
+        { name: 'alert/[alertId]' },
+      ],
+    }
+    expect(findHouseScreenBelow(singleScreenTab, 'h1')).toEqual({ houseId: 'h1' })
+  })
+
+  it('lấy bộ tab gần nhất bên dưới khi stack gốc có hai bộ tab', () => {
+    const state = {
+      index: 3,
+      routes: [tabsWithHouse('h1'), { name: 'notifications/index' }, tabsWithHouse('h2'), { name: 'alert/[alertId]' }],
+    }
+    expect(findHouseScreenBelow(state, 'h1')).toBeNull()
+    expect(findHouseScreenBelow(state, 'h2')).toEqual({ houseId: 'h2' })
+  })
+})
+
+describe('buildNotificationReturnTo', () => {
+  it('là đường dẫn trang chi tiết thông báo và qua được isSafeReturnTo', () => {
+    expect(buildNotificationReturnTo('n1')).toBe('/notifications/n1')
+    expect(isSafeReturnTo(buildNotificationReturnTo('n1'))).toBe(true)
+    expect(isRootStackReturnTo(buildNotificationReturnTo('n1'))).toBe(true)
+  })
+})
+
+describe('buildWorkOrderReturnTo', () => {
+  it('là đường dẫn chi tiết phiếu, màn của stack gốc, qua được isSafeReturnTo', () => {
+    expect(buildWorkOrderReturnTo('w1')).toBe('/work-orders/w1')
+    expect(isSafeReturnTo(buildWorkOrderReturnTo('w1'))).toBe(true)
+    expect(isRootStackReturnTo(buildWorkOrderReturnTo('w1'))).toBe(true)
   })
 })

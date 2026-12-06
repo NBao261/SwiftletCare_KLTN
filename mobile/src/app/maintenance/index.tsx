@@ -1,14 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { Redirect } from 'expo-router'
-import { ChatCircleTextIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from 'phosphor-react-native'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExpertMaintenanceScreen } from '@/components/maintenance/ExpertMaintenanceScreen'
 import { TechnicianWorkScreen } from '@/components/work-order/TechnicianWorkScreen'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
-import { ReasonSheet } from '@/components/common/ReasonSheet'
 import { ActionMenuSheet, type MenuAction } from '@/components/farm/ActionMenuSheet'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
@@ -27,7 +26,6 @@ import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
-import { useCommentMaintenancePlan } from '@/hooks/maintenance/useCommentMaintenancePlan'
 import { useDueMaintenance } from '@/hooks/maintenance/useDueMaintenance'
 import { useMaintenancePlanContext } from '@/hooks/maintenance/useMaintenancePlanContext'
 import { useMaintenancePlans } from '@/hooks/maintenance/useMaintenancePlans'
@@ -59,11 +57,10 @@ type OpenSheet =
   | { kind: 'detail'; plan: MaintenancePlan }
   | { kind: 'form'; plan: MaintenancePlan | null; key: number }
   | { kind: 'menu'; plan: MaintenancePlan }
-  | { kind: 'comment'; plan: MaintenancePlan; key: number }
 
 /** Bảo trì định kỳ (OPS-FR-005…008, G-22), như trang Bảo trì định kỳ của web: hàng lọc Trang trại ▾ · Nhà ▾ (có Tất cả nhà), tab Cần
  * bảo trì (kèm số) · Đã lên lịch · Tất cả kế hoạch · Đã xoá. Chủ trại tạo kế hoạch cho nhà đang lọc (nút + ẩn khi xem tất cả nhà),
- * sửa, xoá ở nút ⋯; chuyên gia góp ý; kỹ thuật viên chỉ xem, làm checklist trong phiếu công việc phòng ngừa. Màn riêng ở stack gốc */
+ * sửa, xoá ở nút ⋯. Chuyên gia góp ý ở màn riêng (ExpertMaintenanceScreen), kỹ thuật viên ở màn Công việc. Màn riêng ở stack gốc */
 function MaintenanceOperationsScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -74,30 +71,66 @@ function MaintenanceOperationsScreen() {
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewMaintenance')
   const canManage = canPerform(user, 'manageMaintenancePlans')
-  const canComment = canPerform(user, 'commentMaintenancePlan')
-  const farmQuery = useCurrentFarm()
-  const farm = farmQuery.farm
+  // farmId, houseId: lọc sẵn trang trại và nhà; planId: mở thẳng một kế hoạch (từ tab Việc & cảnh báo của màn nhà, user 05/12/2026);
+  // allFarms '1': mở ở "Tất cả trang trại" · "Tất cả nhà" (ô Bảo trì ở Trang chủ đếm mọi farm)
+  const params = useLocalSearchParams<{ farmId?: string; allFarms?: string; houseId?: string; planId?: string }>()
+  // Trang trại chọn trên hàng lọc; null là tất cả trang trại. Khởi đầu theo link (allFarms rồi farmId), chọn trên hàng lọc thì thắng
+  const [pickedFarmId, setPickedFarmId] = useState<string | null | undefined>(
+    params.allFarms === '1' ? null : params.farmId || undefined,
+  )
+  const farmQuery = useCurrentFarm(pickedFarmId ?? undefined)
+  // Chỉ một farm thì "tất cả trang trại" chính là farm đó
+  const isAllFarms = pickedFarmId === null && farmQuery.hasMultipleFarms
+  const farm = isAllFarms ? null : farmQuery.farm
+  const hasFarm = farmQuery.farms.length > 0
   const { rememberFarm } = useRememberFarmChoice()
   const houses = useOrderedHouses(farm?._id ?? '').houses
   // Nhà đang lọc; null là tất cả nhà của trang trại (như web)
-  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(params.houseId || null)
   // Trang trại chỉ có một nhà thì "tất cả nhà" chính là nhà đó: chọn luôn để nút + tạo kế hoạch hiện ngay
   const house = houses.find(item => item._id === pickedHouseId) ?? (houses.length === 1 ? houses[0] : null)
   const [tab, setTab] = useState<MaintenanceTab>('due')
-  const [sheet, setSheet] = useState<OpenSheet | null>(null)
+  const [pickedSheet, setSheet] = useState<OpenSheet | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
   const scope = house ? { houseId: house._id } : farm ? { farmId: farm._id } : {}
-  const hasScope = canView && Boolean(farm)
+  const hasScope = canView && hasFarm
   const dueQuery = useDueMaintenance(hasScope, scope)
   const plansQuery = useMaintenancePlans(
     { ...scope, state: tab === 'due' ? undefined : getMaintenanceTabState(tab) },
     hasScope && tab !== 'due',
   )
   const retirePlan = useRetireMaintenancePlan()
-  const commentPlan = useCommentMaintenancePlan()
-  const { getHouseName, getUsage } = useMaintenancePlanContext()
+  const { getHouseName: getPlainHouseName, getUsage } = useMaintenancePlanContext()
+  const farmNameById = new Map(farmQuery.farms.map(item => [item._id, item.name]))
+  // Xem tất cả trang trại thì dòng kế hoạch ghi cả farm, vì hai farm có thể có nhà trùng tên
+  const getHouseName = (plan: MaintenancePlan) =>
+    isAllFarms ? `${farmNameById.get(plan.farm_id) ?? '_'} · ${getPlainHouseName(plan)}` : getPlainHouseName(plan)
   const plans = tab === 'due' ? (dueQuery.data ?? []) : (plansQuery.data?.pages.flatMap(page => page.data) ?? [])
   const activeQuery = tab === 'due' ? dueQuery : plansQuery
+  // Kế hoạch được yêu cầu mở: tìm trong danh sách đến hạn (dòng ở màn nhà là kế hoạch đến hạn) rồi danh sách đang hiện. Backend không
+  // có GET một kế hoạch nên không tải riêng được
+  const requestedPlan = params.planId ? [...(dueQuery.data ?? []), ...plans].find(plan => plan._id === params.planId) : undefined
+  const sheet: OpenSheet | null = pickedSheet ?? (requestedPlan ? { kind: 'detail', plan: requestedPlan } : null)
+  const showToast = toast.show
+  const reportedMissingPlanId = useRef<string | null>(null)
+  const missingPlanId =
+    params.planId && !requestedPlan && !dueQuery.isLoading && !activeQuery.isLoading && dueQuery.isSuccess
+      ? params.planId
+      : undefined
+
+  // Không thấy kế hoạch (đã xoá, khác nhà đang lọc): báo một lần rồi bỏ tham số planId
+  useEffect(() => {
+    if (!missingPlanId || reportedMissingPlanId.current === missingPlanId) return
+    reportedMissingPlanId.current = missingPlanId
+    showToast(t('Không tìm thấy kế hoạch bảo trì này'))
+    router.setParams({ planId: '' })
+  }, [missingPlanId, showToast])
+
+  // Đóng bảng: bỏ cả tham số planId để bảng chi tiết không tự mở lại
+  const closeSheet = () => {
+    setSheet(null)
+    if (params.planId) router.setParams({ planId: '' })
+  }
 
   if (!canView) return <Redirect href="/(tabs)/home" />
 
@@ -131,22 +164,26 @@ function MaintenanceOperationsScreen() {
       ],
     )
 
-  const openForm = (plan: MaintenancePlan | null) => setSheet(current => ({ kind: 'form', plan, key: (current?.kind === 'form' ? current.key : 0) + 1 }))
-  const openComment = (plan: MaintenancePlan) => {
-    commentPlan.reset()
-    setSheet(current => ({ kind: 'comment', plan, key: (current?.kind === 'comment' ? current.key : 0) + 1 }))
-  }
+  const openForm = (plan: MaintenancePlan | null) =>
+    setSheet(current => ({ kind: 'form', plan, key: (current?.kind === 'form' ? current.key : 0) + 1 }))
 
-  // Thao tác ngoài "Xem", như menu ⋯ của web: sửa, xoá (chủ trại), góp ý (chuyên gia); kế hoạch đã xoá thì không còn
+  // Thao tác ngoài "Xem", như menu ⋯ của web: sửa, xoá (chủ trại); kế hoạch đã xoá thì không còn
   const getMenuActions = (plan: MaintenancePlan): MenuAction[] => {
     if (plan.state === 'RETIRED') return []
     const actions: MenuAction[] = []
     if (canManage) {
-      actions.push({ icon: PencilSimpleIcon, label: t('Sửa kế hoạch'), caption: t('Chu kỳ, danh sách kiểm, nguồn, ghi chú'), onPress: () => openForm(plan) })
-      actions.push({ icon: TrashIcon, label: t('Xoá kế hoạch'), caption: t('Kế hoạch không đến hạn nữa'), onPress: () => confirmRetire(plan) })
-    }
-    if (canComment) {
-      actions.push({ icon: ChatCircleTextIcon, label: t('Góp ý'), caption: t('Chủ trại nhận thông báo trong ứng dụng'), onPress: () => openComment(plan) })
+      actions.push({
+        icon: PencilSimpleIcon,
+        label: t('Sửa kế hoạch'),
+        caption: t('Chu kỳ, danh sách kiểm, nguồn, ghi chú'),
+        onPress: () => openForm(plan),
+      })
+      actions.push({
+        icon: TrashIcon,
+        label: t('Xoá kế hoạch'),
+        caption: t('Kế hoạch không đến hạn nữa'),
+        onPress: () => confirmRetire(plan),
+      })
     }
     return actions
   }
@@ -160,10 +197,12 @@ function MaintenanceOperationsScreen() {
     tab === 'due'
       ? t('Kế hoạch đã đến hạn hoặc quá hạn. Hệ thống đã tạo phiếu công việc phòng ngừa cho kỹ thuật viên của nhà.')
       : canManage
-        ? t('Chu kỳ bảo trì của bơm, quạt, cảm biến và béc phun theo từng nhà. Bạn nhập chu kỳ theo khuyến cáo của nhà sản xuất hoặc kinh nghiệm nuôi.')
-        : canComment
-          ? t('Chu kỳ bảo trì do chủ trại đặt. Bạn góp ý chu kỳ hoặc danh sách kiểm; chủ trại quyết định sửa.')
-          : t('Chu kỳ bảo trì do chủ trại đặt cho các nhà bạn được giao. Đến hạn, hệ thống mở phiếu công việc phòng ngừa ở màn Phiếu công việc.')
+        ? t(
+            'Chu kỳ bảo trì của bơm, quạt, cảm biến và béc phun theo từng nhà. Bạn nhập chu kỳ theo khuyến cáo của nhà sản xuất hoặc kinh nghiệm nuôi.',
+          )
+        : t(
+            'Chu kỳ bảo trì do chủ trại đặt cho các nhà bạn được giao. Đến hạn, hệ thống mở phiếu công việc phòng ngừa ở màn Phiếu công việc.',
+          )
 
   const renderList = () => {
     if (activeQuery.isLoading) {
@@ -220,10 +259,12 @@ function MaintenanceOperationsScreen() {
     if (farmQuery.isError) {
       return <EmptyState message={t('Không tải được')} actionLabel={t('Thử lại')} onAction={() => farmQuery.refetch()} />
     }
-    if (!farm) {
+    if (!hasFarm) {
       return (
         <EmptyState
-          message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa được giao nhà nào') : t('Bạn chưa có trang trại nào')}
+          message={
+            canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa được giao nhà nào') : t('Bạn chưa có trang trại nào')
+          }
         />
       )
     }
@@ -235,12 +276,24 @@ function MaintenanceOperationsScreen() {
           farm={farm}
           onSelectFarm={farmId => {
             setPickedHouseId(null)
+            setPickedFarmId(farmId)
             rememberFarm(farmId)
           }}
           houses={houses}
           house={house}
           onSelectHouse={setPickedHouseId}
           allHouses={{ label: t('Tất cả nhà'), onSelect: () => setPickedHouseId(null) }}
+          allFarms={
+            farmQuery.hasMultipleFarms
+              ? {
+                  label: t('Tất cả trang trại'),
+                  onSelect: () => {
+                    setPickedHouseId(null)
+                    setPickedFarmId(null)
+                  },
+                }
+              : undefined
+          }
         />
         <Card>
           <ChoiceChips
@@ -287,7 +340,11 @@ function MaintenanceOperationsScreen() {
         right={
           // Như web, kế hoạch tạo cho nhà đang lọc: đang xem "Tất cả nhà" thì ẩn nút
           canManage && house ? (
-            <IconButton icon={PlusIcon} label={t('Tạo kế hoạch cho {house}', { house: house.name })} onPress={() => openForm(null)} />
+            <IconButton
+              icon={PlusIcon}
+              label={t('Tạo kế hoạch cho {house}', { house: house.name })}
+              onPress={() => openForm(null)}
+            />
           ) : undefined
         }
       />
@@ -310,15 +367,13 @@ function MaintenanceOperationsScreen() {
           plan={sheet.plan}
           houseName={getHouseName(sheet.plan)}
           usage={getUsage(sheet.plan)}
-          onClose={() => setSheet(null)}
+          onClose={closeSheet}
           footerAction={
             sheet.plan.state === 'RETIRED'
               ? undefined
               : canManage
                 ? { label: t('Sửa kế hoạch'), onPress: () => openForm(sheet.plan) }
-                : canComment
-                  ? { label: t('Góp ý'), onPress: () => openComment(sheet.plan) }
-                  : undefined
+                : undefined
           }
         />
       )}
@@ -333,10 +388,10 @@ function MaintenanceOperationsScreen() {
           }
           plan={sheet.plan}
           onSaved={message => {
-            setSheet(null)
+            closeSheet()
             toast.show(message)
           }}
-          onClose={() => setSheet(null)}
+          onClose={closeSheet}
         />
       )}
       <ActionMenuSheet
@@ -345,30 +400,6 @@ function MaintenanceOperationsScreen() {
         actions={menuPlan ? getMenuActions(menuPlan) : []}
         onClose={() => setSheet(current => (current?.kind === 'menu' ? null : current))}
       />
-      {sheet?.kind === 'comment' && (
-        <ReasonSheet
-          key={sheet.key}
-          visible
-          title={t('Góp ý kế hoạch bảo trì')}
-          description={t('Chủ trại nhận thông báo trong ứng dụng. Góp ý không sửa kế hoạch.')}
-          placeholder={t('VD: bơm chạy nhiều mùa khô, nên rút chu kỳ còn 400 giờ')}
-          submitLabel={t('Gửi góp ý')}
-          isSubmitting={commentPlan.isPending}
-          error={commentPlan.error ? getSettingsErrorMessage(commentPlan.error) : null}
-          onSubmit={text =>
-            commentPlan.mutate(
-              { planId: sheet.plan._id, text },
-              {
-                onSuccess: () => {
-                  setSheet(null)
-                  toast.show(t('Đã gửi góp ý'))
-                },
-              },
-            )
-          }
-          onClose={() => setSheet(null)}
-        />
-      )}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>
   )

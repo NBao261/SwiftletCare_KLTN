@@ -1,7 +1,7 @@
 import type { Dictionary } from '@/lib/i18n';
 import type {
-  AlertStatus, AlertType, ChecklistResult, DeviceStatus, InstallationLineState, InstallationPlanStatus, InstallationProblem, OnsiteObservation,
-  RecommendationIndicator, RecommendationStatus, Role, SiteCause, VisitOutcome, WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
+  AlertStatus, AlertType, ChecklistResult, DeviceStatus, InstallationLineState, InstallationPlanStatus, InstallationProblem, OnsiteObservation, RelayChangeCause, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
+  VisitOutcome, WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
 } from '@/types';
 import type { HarvestCycleStatus } from '@/types/harvest.types';
 
@@ -222,6 +222,12 @@ export const installationLineStateDict: Dictionary<InstallationLineState> = {
 export const installationProblemDict: Dictionary<InstallationProblem> = {
   vi: { MISSING: 'Không có trong hàng nhận', DEFECTIVE: 'Hỏng khi nhận' },
   en: { MISSING: 'Not in the delivery', DEFECTIVE: 'Defective on arrival' },
+};
+
+// Nguyên nhân một lần đổi relay
+export const relayChangeCauseDict: Dictionary<RelayChangeCause> = {
+  vi: { AUTO: 'Tự động', MANUAL: 'Chỉnh tay', OVERRIDE_END: 'Hết chỉnh tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
+  en: { AUTO: 'Automatic', MANUAL: 'Manual', OVERRIDE_END: 'Manual control ended', SAFE_STATE: 'Safe mode', MISTING_LATCH: 'Misting lock' },
 };
 
 // Trạng thái chu kỳ thu hoạch

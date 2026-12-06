@@ -13,6 +13,9 @@ export interface OtaProgress { stage: OtaStage; percent?: number; at: string }
 export interface RelayStates { misting: boolean; speaker: boolean; ventilation: boolean }
 export type RelayName = keyof RelayStates
 
+// Nguyên nhân một lần đổi relay trong nhật ký (GET /analytics/relay-log)
+export type RelayChangeCause = 'AUTO' | 'MANUAL' | 'OVERRIDE_END' | 'SAFE_STATE' | 'MISTING_LATCH'
+
 // % công suất 0-100 do bộ mờ trên ESP32 tính; chỉ có qua socket
 export interface ControlOutput { misting: number; ventilation: number }
 
@@ -165,6 +168,21 @@ export interface ProvisionedDevice {
   stock_status: StockStatus
   // MAC của chip khi nạp qua USB ở màn Kho thiết bị
   chip_mac?: string | null
+}
+
+// Yêu cầu máy thay của phiếu chờ thiết bị (GET /admin/replacement-requests): chỉ nơi và loại máy
+export type ReplacementRequestStatus = 'OPEN' | 'ALLOCATED'
+
+export interface ReplacementRequest {
+  work_order_id: string
+  farm_name: string | null
+  house_name: string | null
+  kind: ProvisionedDeviceKind
+  damaged_device_id: string | null
+  damaged_part: string | null
+  requested_at: string
+  allocated_device_id: string | null
+  allocated_at: string | null
 }
 
 // Mã chỉ trả đúng 1 lần: thêm vào kho trả cả hai, cấp lại mã kích hoạt / mật khẩu broker trả 1 trong 2

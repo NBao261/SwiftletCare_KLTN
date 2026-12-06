@@ -1,0 +1,253 @@
+# Chức năng và màn hình mobile theo 3 role
+
+Lập ngày 05/12/2026 trên nhánh `refactor/mobile-ui-roles`, đọc từ code mobile hiện tại (cập nhật cuối ngày 05/12/2026 theo các sửa đổi: ghim nhà, Thông tin nhà, hai tab màn nhà FO, Trang chủ mới, ẩn tham số ở màn kỹ thuật viên):
+
+- quyền: `src/utils/permission.utils.ts` (`canPerform`, `ALLOWED_ROLES`)
+- tab của từng role: `src/constants/roleTabs.ts`
+- màn riêng của từng role: các route trong `src/app/` chọn màn ở gốc bằng `viewExpertQueue` (Domain Expert) và `viewTechnicianWork` (Farm Technician)
+
+**Ký hiệu**
+
+| Ký hiệu | Nghĩa |
+|---|---|
+| ✅ | Được thao tác (có nút, sửa được) |
+| 👁 | Chỉ xem (thấy dữ liệu hoặc khối đó nhưng không có nút thao tác) |
+| — | Không có (không thấy, hoặc backend trả 403) |
+| ✅\* | Farm Owner chỉ làm được khi farm **chưa có** Domain Expert (BR-22) |
+| ✅\*\* | Farm Owner chỉ làm được khi farm **có** Domain Expert (BR-22) |
+| ✅ᴾ | Chỉ chủ chính (người tạo farm) làm được, đồng sở hữu chỉ xem |
+
+FO = Farm Owner · Expert = Domain Expert · Tech = Farm Technician. Tech chỉ thấy và thao tác trên **các nhà được giao**: backend trả 403 ở nhà khác.
+
+---
+
+## 1. Tổng hợp
+
+| | FO | Expert | Tech |
+|---|---|---|---|
+| Số chức năng có (✅ hoặc 👁) | 78 | 56 | 42 |
+| Được thao tác (✅) | 51 | 25 | 20 |
+| Chỉ xem (👁) | 27 | 31 | 22 |
+| Không có (—) | 6 | 28 | 42 |
+
+Tổng cộng **84 chức năng** trong 12 nhóm (mục 3).
+
+| Kiểu | Số chức năng |
+|---|---|
+| Cả 3 role đều có | 32 |
+| Chỉ FO | 18 |
+| Chỉ Expert | 5 |
+| Chỉ Tech | 1 |
+| FO + Expert (không có Tech) | 19 |
+| FO + Tech (không có Expert) | 9 |
+| Expert + Tech (không có FO) | 0 |
+
+---
+
+## 2. Màn hình: màn nào dùng chung, màn nào tách riêng
+
+**Chung** = cùng một file màn. Sửa UI ở đó thì mọi role có màn đó đều đổi theo.
+**Riêng** = route chọn component khác cho từng role. Sửa một role không ảnh hưởng role khác.
+
+### 2.1 Thanh tab
+
+| Tab | FO | Expert | Tech |
+|---|---|---|---|
+| Trang chủ | ✅ | ✅ | ✅ |
+| Trang trại / Nhà yến | ✅ "Trang trại" | ✅ "Trang trại" | ✅ "Nhà yến" |
+| Cảnh báo (nút tròn giữa) | ✅ | ✅ | ✅ |
+| Phân tích | ✅ | ✅ | — |
+| Công việc | — | — | ✅ |
+| Tài khoản | ✅ | ✅ | ✅ |
+
+Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh sách tab.
+
+### 2.2 Từng màn
+
+| Màn | Route | FO | Expert | Tech | Chung / Riêng |
+|---|---|---|---|---|---|
+| Đăng nhập, quên / đặt lại mật khẩu | `(auth)/*` | ✅ | ✅ | ✅ | **Chung cả 3** |
+| Trang chủ | `(tabs)/home` | các khối `components/home/*` (thẻ Tổng quan, lưới Việc cần làm, khung Theo dõi) | `TaskWorkbench` | `TechnicianHome` | Riêng cả 3; phần đầu chung `HomeGlowTop` (dải loang Lime + `HomeHeader`), ô việc cùng bố cục |
+| Danh sách trang trại / nhà | `(tabs)/farms` · `(tabs)/farms/houses/[farmId]` | thẻ farm (màn A) → danh sách thẻ nhà `FarmHouseList` | `HouseCheckBoard` | `TechnicianHouseList` | Riêng cả 3 |
+| Màn một nhà (màn B) | `(tabs)/farms/[houseId]` | màn mặc định, 2 tab Giám sát · Việc & cảnh báo (`HouseWorkPanel`) | `HouseExpertView` (Giám sát không còn danh sách thiết bị / cài đặt zone — ở Cài đặt nhà) | `HouseTechnicianView` | Riêng cả 3 |
+| Cài đặt nhà | `(tabs)/farms/[houseId]/settings` | màn mặc định, 2 tab Nhà · Khu vực (⚙ trong màn nhà) | `HouseExpertSettings` | `HouseTechnicianSettings` | Riêng cả 3 |
+| Thông tin nhà, khu vực | `(tabs)/farms/[houseId]/info` | ✅ (bánh răng thẻ nhà) | — | — | Chỉ FO (role khác chuyển sang Cài đặt nhà) |
+| Cài đặt farm | `(tabs)/farms/farm-settings` | ✅ | — | — | Chỉ FO |
+| Tạo farm | `(tabs)/farms/farm-create` | ✅ | — | — | Chỉ FO |
+| Tab Cảnh báo | `(tabs)/alerts` | danh sách mặc định | `ExpertAlertsScreen` | danh sách mặc định (bảng Bộ lọc không có Trang trại) | **Chung FO + Tech**: thanh tab kéo ngang Chưa xử lý · Chờ duyệt · Đã xác nhận · Đã xử lý · Đã bác bỏ · Tất cả, dải mức, nút phễu mở bảng Bộ lọc; Expert riêng (tab kết luận gạch chân + nút phễu) |
+| Chi tiết cảnh báo | `alert/[alertId]` | `AlertDetailContent` | `ExpertAlertDetailContent` | `AlertDetailContent` | **Chung FO + Tech**, Expert riêng |
+| Kiểm chứng cảnh báo | `alert-verdicts` | ✅ | — (dùng tab Cảnh báo) | — | Chỉ FO |
+| Phân tích | `(tabs)/analytics` | 3 nhóm: Môi trường · Vận hành · So sánh nhà | `ExpertAnalyticsView` | — | Riêng FO / Expert |
+| Lịch sử ghi đè relay | `override-history/[zoneId]` | — (thẻ trong Phân tích) | — (thẻ trong Phân tích) | `TechnicianOverrideHistoryScreen` | Chỉ Tech |
+| Công việc | `(tabs)/work` | — | — | `TechnicianWorkScreen` | Chỉ Tech |
+| Phiếu công việc | `work-orders` | màn mặc định | `ExpertWorkOrdersScreen` | `TechnicianWorkScreen` | Riêng cả 3 |
+| Chi tiết phiếu công việc | `work-orders/[workOrderId]` | màn mặc định | màn mặc định (chỉ đọc) | `TechnicianWorkOrderDetail` | **Chung FO + Expert**, Tech riêng |
+| Bảo trì | `maintenance` | màn mặc định | `ExpertMaintenanceScreen` | `TechnicianWorkScreen` | Riêng cả 3 |
+| Khuyến nghị | `recommendations` | màn mặc định | `ExpertRecommendationsScreen` | `TechnicianRecommendations` | Riêng cả 3 |
+| Sức khoẻ và báo cáo | `health` | `HealthReportsPanel` | `ExpertHealthScreen` | `TechnicianHealthScreen` + `TechnicianHealthReportsPanel` | Riêng cả 3 |
+| Chi tiết / chấm một ngày | `health/[dayId]` | màn mặc định | màn mặc định | `TechnicianHealthDayScreen` | **Chung FO + Expert**, Tech riêng |
+| Chi tiết báo cáo sức khoẻ | `health/report/[reportId]` · `report-detail/[reportId]` | `health/report` | `report-detail` | `health/report` | **Chung FO + Tech**, Expert riêng |
+| Báo cáo (tạo, nhật ký xuất) | `reports` | ✅ | ✅ | — | **Chung FO + Expert** |
+| Xem trước báo cáo PDF | `report-preview/[reportId]` | ✅ | ✅ | — | **Chung FO + Expert** |
+| Đánh giá ngày / Việc chờ | `pending-tasks` | màn mặc định (ngày chờ chấm; cảnh báo chờ kiểm chứng chỉ ở `alert-verdicts`) | `ExpertQueueSections` | `TechnicianPendingRatings` | Riêng cả 3 |
+| Thu hoạch | `harvests` | màn mặc định | màn mặc định (chỉ đọc + kết luận mùa vụ) | `TechnicianHarvestScreen` | **Chung FO + Expert**, Tech riêng |
+| Hồ sơ cấu hình | `profiles` | ✅ | ✅ | — | **Chung FO + Expert** |
+| Luật khuyến nghị | `recommendation-rules` | ✅ | ✅ | — | **Chung FO + Expert** |
+| Chuông thông báo | `notifications` | ✅ | ✅ (phần cảnh báo là "Chờ kiểm chứng") | ✅ | **Chung cả 3** (khác nội dung theo quyền) |
+| Chi tiết thông báo | `notifications/[notificationId]` | ✅ | ✅ | ✅ | **Chung cả 3** |
+| Cài đặt thông báo | `notification-settings` | ✅ | — | ✅ | **Chung FO + Tech** |
+| Tài khoản | `(tabs)/profile` | trang đầy đủ | trang cơ bản | trang cơ bản | **Chung cả 3** (FO hiện thêm phần) |
+| Thành viên farm | `(tabs)/profile/members` | ✅ | — | — | Chỉ FO |
+| Đổi mật khẩu | `(tabs)/profile/change-password` | ✅ | ✅ | ✅ | **Chung cả 3** |
+| Hoạt động của chuyên gia | `(tabs)/profile/expert-activity` | ✅ | ✅ (`ExpertDecisionList`, việc của chính mình) | — | Chung route, nội dung riêng |
+| Chính sách quyền riêng tư | `(tabs)/profile/privacy` | ✅ | ✅ | ✅ | **Chung cả 3** |
+
+**Thành phần dùng chung theo luật** (`mobile/CLAUDE.md`): khung điều hướng (`AppHeader`, `BottomTabBar`), dòng danh sách (`AlertRow`, `WorkOrderRow`, `RecommendationRow`…), bộ lọc (`ChoiceChips`, `OptionSheet`, `HeaderPicker`, `ScopeFilterBar`), primitive `components/ui/*`, hooks, utils, types, services.
+
+---
+
+## 3. Bảng chức năng
+
+### A. Tài khoản
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| A1 | Đăng nhập, quên mật khẩu, đặt lại mật khẩu | ✅ | ✅ | ✅ | Không có đăng ký công khai; ô Email có nút ⓧ xoá nhanh |
+| A2 | Đổi mật khẩu | ✅ | ✅ | ✅ | |
+| A3 | Trang tài khoản cơ bản: ngôn ngữ, phiên bản, đăng xuất | ✅ | ✅ | ✅ | Ngôn ngữ lưu theo tài khoản; tài khoản chưa chọn dùng tiếng Việt |
+| A4 | Trang tài khoản đầy đủ: hồ sơ, lối tắt (báo cáo, sức khoẻ…) | ✅ | — | — | `viewOwnerProfile` |
+| A5 | Xem, mời, gỡ thành viên farm | ✅ᴾ | — | — | Đồng sở hữu chỉ xem |
+| A6 | Lịch sử quyết định của chuyên gia | 👁 | 👁 | — | FO: khối "Hoạt động chuyên gia" ở Trang chủ; màn đủ như web: lọc trang trại · nhà (mặc định Tất cả trang trại · Tất cả nhà), 3 tab ngắn Quyết định (nút Loại ▾, tổng số) · Tham số · Hệ số (nút Trạng thái ▾, mặc định Chờ duyệt, số mục); Expert xem việc của chính mình |
+| A7 | Chính sách quyền riêng tư | 👁 | 👁 | 👁 | |
+| A8 | Gửi, huỷ yêu cầu xoá tài khoản | ✅ | — | — | Report 3 AUTH-FR-012 cho **mọi người dùng**: trang Tài khoản cơ bản của Expert, Tech còn thiếu (`ROLE_REVIEW.md` mục 2) |
+
+### B. Trang trại, nhà, khu vực
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| B1 | Danh sách farm / nhà | 👁 | 👁 | 👁 | Tech: chỉ nhà được giao |
+| B2 | Tạo farm | ✅ | — | — | |
+| B3 | Sửa thông tin, toạ độ farm | ✅ | — | — | |
+| B4 | Xoá farm | ✅ᴾ | — | — | |
+| B5 | Tạo, sửa, xoá nhà | ✅ | — | — | Tạo ở danh sách nhà; sửa, xoá ở Thông tin nhà |
+| B6 | Tạo, đổi tên, xoá khu vực (zone) | ✅ | — | — | Ở Thông tin nhà, sửa chung form với nhà |
+| B7 | Đặt giai đoạn nhà (Đang dẫn dụ / Đã có chim) | ✅ | ✅ | 👁 | |
+| B8 | Tổng quan farm hôm nay trên thẻ nhà | 👁 | 👁 | — | |
+| B9 | Tên kỹ thuật viên phụ trách nhà | 👁 | — | — | Giao người làm ở web |
+| B10 | Ghim nhà lên đầu danh sách (★) | ✅ | 👁 | 👁 | Lưu ở backend theo tài khoản, chung web; nút ★ chỉ trên thẻ nhà FO, role khác thấy thứ tự theo ghim đã đặt trên web |
+
+### C. Giám sát và điều khiển
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| C1 | Cảm biến realtime theo khu vực | 👁 | 👁 | 👁 | |
+| C2 | Điều khiển tay relay (bơm, quạt…) | ✅ | 👁 | ✅ | |
+| C3 | Trả relay về tự động (AUTO) | ✅ | 👁 | ✅ | |
+| C4 | Lịch sử ghi đè relay, tỷ lệ thời gian tự động | 👁 | 👁 | 👁 | |
+| C5 | Camera trực tiếp, số chim hôm nay | 👁 | 👁 | 👁 | |
+| C6 | Vẽ vòng đếm chim của camera | ✅ | ✅ | ✅ | Farm có Expert: vòng của FO áp ngay và mở mục duyệt |
+
+### D. Thiết bị
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| D1 | Danh sách thiết bị, trạng thái, đồng bộ cấu hình | 👁 | 👁 | 👁 | Expert: ở Cài đặt nhà, chạm mở chi tiết chẩn đoán (chỉ xem) |
+| D2 | Thiết lập controller bằng QR, dời tầng, thay, gỡ, khôi phục | ✅ | — | ✅ | SF-01, G-34; Expert chỉ thấy danh sách (D1) |
+| D3 | Đăng ký, gỡ camera AI; nhập địa chỉ camera IP | ✅ | — | ✅ | Expert chỉ thấy danh sách (D1) |
+| D4 | Khởi động lại controller | ✅ | — | ✅ | |
+| D5 | Cài lại Wi-Fi cho controller | ✅ | — | ✅ | |
+| D6 | Loa ru: lịch, âm lượng, bài | ✅ | 👁 | 👁 | Expert: `ExpertLullabySection` (05/12) |
+
+### E. Tham số và cấu hình
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| E1 | Ngưỡng môi trường của khu vực | ✅ | ✅ | 👁 | Farm có Expert: thay đổi của FO áp ngay và mở mục duyệt |
+| E2 | Hệ số fuzzy | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E3 | Tham số phát hiện của khu vực | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E4 | Mức giảm tỷ lệ chim về tổ của nhà | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E5 | Lịch đếm chim | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E6 | Mức chỉ số sức khoẻ của nhà | ✅ | ✅ | — | |
+| E7 | Luật bù thời tiết cho phun sương | ✅\* | ✅ | — | Ẩn ở màn kỹ thuật viên (05/12) |
+| E8 | Gửi đề xuất luật thời tiết cho chuyên gia | ✅\*\* | — | — | |
+| E9 | Duyệt, từ chối đề xuất luật thời tiết | — | ✅ | — | |
+| E10 | Xem và áp gợi ý hệ số | ✅\* | ✅ | — | |
+| E11 | Hồ sơ cấu hình: xem, soạn bản nháp | ✅ | ✅ | — | |
+| E12 | Hồ sơ cấu hình: duyệt, lưu trữ | — | ✅ | — | |
+| E13 | Hồ sơ cấu hình: áp cho các nhà | ✅ | — | — | |
+| E14 | Luật khuyến nghị: xem, viết, sửa | ✅ | ✅ | — | |
+| E15 | Luật khuyến nghị: bật, tắt | ✅\* | ✅ | — | Farm có Expert: luật của FO tắt, chờ Expert bật |
+
+### F. Cảnh báo và thông báo
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| F1 | Danh sách cảnh báo | 👁 | 👁 | 👁 | Expert: tab Tất cả có mọi cảnh báo của phạm vi, kể cả cảnh báo thiết bị (user 03/12/2026); tab Chờ duyệt và lọc Kết luận chỉ cảnh báo suy luận |
+| F2 | Chi tiết cảnh báo | 👁 | 👁 | 👁 | |
+| F3 | Xác nhận đã biết, ghi nguyên nhân tại chỗ | ✅ | 👁 | ✅ | |
+| F4 | Bằng chứng của cảnh báo suy luận | 👁 | 👁 | — | Backend chưa mở cho Tech |
+| F5 | Phán quyết cảnh báo suy luận (xác nhận / bác bỏ) | ✅\* | ✅ | — | |
+| F6 | Thống kê kiểm chứng cảnh báo | 👁 | 👁 | — | FO: màn `alert-verdicts` (nơi duy nhất), ô Trang chủ đếm mọi farm, tách "Bạn kết luận" / "Chuyên gia kết luận"; Expert: tab Cảnh báo + Phân tích |
+| F7 | Nhắc chuyên gia (cảnh báo, báo cáo, mùa vụ) | ✅\*\* | — | — | |
+| F8 | Trả lời yêu cầu kiểm tra tại chỗ | 👁 | 👁 | ✅ | |
+| F9 | Chuông thông báo: đọc, xoá | ✅ | ✅ | ✅ | |
+| F10 | Cài đặt thông báo: Push, Telegram, kênh theo mức | ✅ | — | ✅ | Expert không nhận push / Telegram |
+| F11 | Giờ yên lặng | ✅ | — | — | |
+| F12 | Việc của một nhà ngay trong màn nhà | 👁 | 👁 | 👁 | FO: tab Việc & cảnh báo — cảnh báo, chờ kiểm chứng, khuyến nghị, phiếu (+ tạo phiếu), bảo trì, ngày chờ chấm, lần thu nháp; Expert: tab Cảnh báo & việc chờ; Tech: tab Việc |
+
+### G. Phiếu công việc và bảo trì
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| G1 | Xem phiếu công việc | 👁 | 👁 | 👁 | Tech: Trang chủ đếm phiếu giao cho mình |
+| G2 | Tạo phiếu công việc | ✅ | — | — | |
+| G3 | Bắt đầu, báo xong phiếu (nguyên nhân, ghi chú, ≤ 5 ảnh), checklist | ✅ | — | ✅ | |
+| G4 | Duyệt, mở lại, huỷ, giao lại phiếu | ✅ | — | — | |
+| G5 | Xem kế hoạch bảo trì, đến hạn, lịch sử ghi | 👁 | 👁 | 👁 | |
+| G6 | Tạo, sửa, xoá kế hoạch bảo trì | ✅ | — | — | |
+| G7 | Góp ý kế hoạch bảo trì | — | ✅ | — | |
+
+### H. Khuyến nghị
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| H1 | Xem khuyến nghị | 👁 | 👁 | 👁 | Tech: nhà được giao; FO: chạm ở tab Việc & cảnh báo của nhà mở thẳng khuyến nghị |
+| H2 | Chấp nhận, từ chối khuyến nghị | ✅ | — | — | |
+
+### I. Sức khoẻ và báo cáo
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| I1 | Trạng thái ngày của nhà | 👁 | 👁 | 👁 | |
+| I2 | Chấm, bỏ qua, ghi chú một ngày | ✅ | — | ✅ | BR-31 |
+| I3 | Danh sách ngày chờ chấm ("Đánh giá ngày") | ✅ | — | ✅ | FO: ô "Ngày chờ đánh giá" ở Trang chủ |
+| I4 | Ngày đánh giá khác hệ thống | 👁 | 👁 | — | |
+| I5 | Độ khớp của hệ thống với người chấm | 👁 | 👁 | — | |
+| I6 | Xem báo cáo sức khoẻ ngày / tuần / tháng | 👁 | 👁 | 👁 | |
+| I7 | Tạo báo cáo, xuất PDF / CSV | ✅ | ✅ | ✅ | Tech: nhà được giao |
+| I8 | Viết kết luận báo cáo | — | ✅ | — | |
+
+### J. Thu hoạch
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| J1 | Xem các lần thu hoạch | 👁 | 👁 | 👁 | |
+| J2 | Ghi lần thu | ✅ | — | ✅ | FO: xác nhận ngay; Tech: bản nháp chờ FO xác nhận |
+| J3 | Sửa, xoá lần thu | ✅ | — | ✅ | Tech: chỉ bản nháp do chính mình ghi |
+| J4 | Xác nhận lần thu nháp của kỹ thuật viên | ✅ | — | — | Ô "Lần thu chờ xác nhận" ở Trang chủ, mở màn Thu hoạch của nhà |
+| J5 | Kết luận mùa vụ | 👁 | ✅ | — | |
+
+### K. Phân tích
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| K1 | Tab Phân tích: Môi trường, Vận hành thiết bị, So sánh nhà | 👁 | 👁 | — | Expert mở mặc định ở Kiểm chứng |
+| K2 | Đàn chim: xu hướng, phiên sáng / tối | 👁 | 👁 | 👁 | Tech: xu hướng 7 ngày trong tab Lịch sử của màn nhà |
+
+### L. Việc chờ và ca trực
+
+| # | Chức năng | FO | Expert | Tech | Ghi chú |
+|---|---|---|---|---|---|
+| L1 | Hàng việc chờ chuyên gia: giữ / hoàn thay đổi của FO, duyệt gợi ý | — | ✅ | — | |
+| L2 | Ca trực hôm nay | — | — | 👁 | |
+| L3 | Số việc đang chờ trên chip farm / nhà và chuông | 👁 | 👁 | 👁 | Mỗi role đếm việc của chính mình |

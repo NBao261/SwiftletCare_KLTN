@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
+import { usePinnedHouseIds } from '@/hooks/farm/usePinnedHouseIds'
 import { useHouseZones } from '@/hooks/farm/useHouseZones'
 import { useOrderedHouses } from '@/hooks/farm/useOrderedHouses'
 import { orderHousesByFarm } from '@/utils/houseOrder.utils'
@@ -35,6 +36,7 @@ export function useExpertAnalyticsScope() {
   const isExpert = canPerform(user, 'viewExpertQueue')
   const params = useLocalSearchParams<AnalyticsParams & Record<string, string>>()
   const { userId, prefs } = useFarmPrefs()
+  const pinnedHouseIds = usePinnedHouseIds()
   // So sánh các tầng chỉ giữ trong lúc mở màn (không lưu vào lựa chọn đã nhớ)
   const [isCompareOn, setIsCompareOn] = useState(false)
   const setAnalyticsPrefs = useFarmPrefsStore(state => state.setAnalyticsPrefs)
@@ -105,7 +107,7 @@ export function useExpertAnalyticsScope() {
     birdPeriod,
     reportId: params.reportId,
     // Bộ chọn nhà gắn với farm như tab Trang trại: nhà của mọi farm, farm tạo trước đứng đầu, nhà ghim lên đầu trong farm
-    houseChoices: orderHousesByFarm(farmQuery.farms, allHouses.houses, prefs.pinnedHouseIds),
+    houseChoices: orderHousesByFarm(farmQuery.farms, allHouses.houses, pinnedHouseIds),
     hasMultipleFarms: farmQuery.hasMultipleFarms,
     farms: farmQuery.farms,
     isLoading: farmQuery.isLoading || housesQuery.isLoading || zonesQuery.isLoading,

@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from 'react'
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSocket } from '@/hooks/common/useSocket'
+import { usePaginatedListQuery } from '@/hooks/common/usePaginatedListQuery'
 import { joinHouse, leaveHouse, onBirdCountUpdate } from '@/lib/socket'
 import { analyticsApi } from '@/apis/farm-owner/analytics.api'
 import { deviceApi } from '@/apis/shared/devices.api'
 import { mergeBirdCountRecords } from '@/components/features/farm-owner/dashboard/dashboardMetrics'
 import { mergeBirdCountBuckets, sumTodayBirdCounts } from '@/components/features/farm-owner/analytics/analyticsMetrics'
-import type { AnalyticsRange, EnvCompareZone } from '@/apis/farm-owner/analytics.api'
+import type { AnalyticsRange, EnvCompareZone, RelayLogQuery } from '@/apis/farm-owner/analytics.api'
 import type { RelayOverrideLog } from '@/types'
 
 // dự báo 60 phút tới; tự làm mới 5 phút/lần (bằng 1 bucket dữ liệu)
@@ -211,5 +212,22 @@ export function useHouseEnergy(houseId: string | undefined) {
     queryKey: ['analytics', 'energy', houseId],
     queryFn: () => analyticsApi.energy(houseId!).then(response => response.data.data),
     enabled: Boolean(houseId),
+  })
+}
+
+// Nhật ký relay của Zone theo trang; giữ trang cũ khi đổi lọc để bảng không nháy
+export function useRelayLog(query: RelayLogQuery) {
+  return usePaginatedListQuery(['analytics', 'relay-log', query], () => analyticsApi.relayLog(query), query.page, query.limit, {
+    enabled: !!query.zoneId,
+    placeholderData: keepPreviousData,
+  })
+}
+
+// Số lần đóng cắt mỗi giờ so với hạn mức
+export function useRelayLogHourly(zoneId: string | undefined, range: { from: string; to: string }) {
+  return useQuery({
+    queryKey: ['analytics', 'relay-log-hourly', zoneId, range.from, range.to],
+    queryFn: () => analyticsApi.relayLogHourly(zoneId!, range).then(response => response.data.data),
+    enabled: !!zoneId,
   })
 }

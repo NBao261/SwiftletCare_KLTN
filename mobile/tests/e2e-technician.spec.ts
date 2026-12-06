@@ -3,7 +3,7 @@ import { AndroidDevice, connectAndroidDevice } from './helpers/androidDevice'
 import { APP_URL, AVD_NAME, EXPO_GO_PACKAGE, TECHNICIAN } from './helpers/androidEnv'
 
 // Luồng của Farm Technician trên app native (Expo Go, máy ảo Pixel_9), dữ liệu của seed:demo:
-// đăng nhập → phiếu công việc (bắt đầu làm) → nhà A (việc, cảnh báo, thiết bị, lịch sử) → chuông thông báo → đăng xuất
+// đăng nhập → phiếu công việc (bắt đầu làm) → nhà A (việc, cảnh báo, thiết bị, lịch sử) → danh sách nhà → chuông thông báo → đăng xuất
 const REPAIR_WORK_ORDER = 'Sửa chữa: Cảm biến độ ẩm không trả số đo'
 const HOUSE = 'A · Nhà điều khiển'
 type Tab = 'Trang chủ' | 'Nhà yến' | 'Cảnh báo' | 'Công việc' | 'Tài khoản'
@@ -101,25 +101,26 @@ test.describe('Farm Technician trên Pixel_9', () => {
       const pendingBefore = Number(/^\d+/.exec(pending.description || pending.text)?.[0])
       await device.tap(/^\d+ cảnh báo chờ xác nhận$/)
       await device.waitFor('Trạng thái cảnh báo')
-      await device.waitFor(`Chờ xác nhận (${pendingBefore})`)
+      // Tab gạch chân: số chờ xác nhận nằm trong nhãn trình đọc màn hình "Chờ duyệt, n" (05/12/2026)
+      await device.waitFor(`Chờ duyệt, ${pendingBefore}`)
       await capture(testInfo, 'house-alerts')
 
       // Nút "Xác nhận cảnh báo" của dòng đầu mở trang chi tiết cảnh báo
       await device.tap('Xác nhận cảnh báo')
-      await device.waitFor('Xác nhận đã biết')
+      await device.waitFor('Xác nhận')
       await capture(testInfo, 'alert-detail')
 
-      await device.tap('Xác nhận đã biết')
+      await device.tap('Xác nhận')
       await device.tap('Đã biết, đang theo dõi')
       await capture(testInfo, 'alert-acknowledge-sheet')
       await device.tap('Lưu')
       await device.waitFor('Đã xác nhận')
       // Lịch sử ghi đúng người xác nhận là kỹ thuật viên (trước đây rơi về "Chủ trại" vì thiếu tên thành viên)
-      await device.scrollTo('Demo Farm Technician · Xác nhận đã biết')
+      await device.scrollTo('Demo Farm Technician · Xác nhận')
       await capture(testInfo, 'alert-acknowledged')
 
       await device.tap('Quay lại')
-      await device.waitFor(pendingBefore > 1 ? `Chờ xác nhận (${pendingBefore - 1})` : /^Chờ xác nhận/)
+      await device.waitFor(pendingBefore > 1 ? `Chờ duyệt, ${pendingBefore - 1}` : /^Chờ duyệt/)
     })
 
     await test.step('Thiết bị: số đo của zone, relay và thiết bị của nhà', async () => {
@@ -155,12 +156,16 @@ test.describe('Farm Technician trên Pixel_9', () => {
       await capture(testInfo, 'house-history-overrides')
     })
 
-    await test.step('Thông báo: việc cần theo dõi và cảnh báo trong chuông', async () => {
+    await test.step('Thông báo: phiếu được giao và cảnh báo trong chuông', async () => {
+      // Màn nhà không còn chuông (05/12/2026): quay lại danh sách nhà rồi mở chuông ở đó
+      await device.tap('Quay lại')
       await device.tap(BELL)
       await device.waitFor('Mục của chuông')
-      await device.waitFor(/^Phiếu công việc giao cho bạn: /)
+      // Chuông không còn khối "Việc cần theo dõi": phiếu giao cho kỹ thuật viên là thông báo "Phiếu công việc mới: …" của backend
+      await device.waitFor(/^Phiếu công việc mới: /)
       await capture(testInfo, 'notifications')
-      await device.tap(/^Cảnh báo \(\d+\)$/)
+      // Hai mục của chuông là tab gạch chân, số việc còn chờ nằm trong nhãn trình đọc màn hình ("Cảnh báo, 2")
+      await device.tap(/^Cảnh báo(, \d+)?$/)
       await new Promise(resolve => setTimeout(resolve, 1_500))
       await capture(testInfo, 'notifications-alerts')
     })

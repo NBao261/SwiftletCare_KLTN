@@ -1,11 +1,19 @@
 import { useRef, useState, type ComponentRef } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
+import {
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BlurTargetView } from 'expo-blur'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { HomeHeader } from '@/components/home/HomeHeader'
+import { HomeGlowTop } from '@/components/home/HomeGlowTop'
 import { HomeSection } from '@/components/home/HomeSection'
 import { RelayOverrideStrip } from '@/components/home/RelayOverrideStrip'
 import { TechnicianHousesToCheck } from '@/components/home/TechnicianHousesToCheck'
@@ -13,11 +21,15 @@ import { TechnicianShiftCard } from '@/components/home/TechnicianShiftCard'
 import { TechnicianTaskTiles } from '@/components/home/TechnicianTaskTiles'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { StatusBarGlass } from '@/components/layout/StatusBarGlass'
+import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { useTechnicianHouseRows } from '@/hooks/farm/useTechnicianHouseRows'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
+
+// Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
+const ANDROID_REFRESH_LABEL_OFFSET = 56
 
 /** Trang chủ của kỹ thuật viên — mở app là biết hôm nay làm gì, chỉ việc hôm nay: ca trực hôm nay, 4 ô việc cần làm (cảnh báo chờ
  * xác nhận, phiếu giao cho tôi, bảo trì đến hạn, ngày chờ đánh giá), relay đang điều khiển tay, nhà cần xử lý. Không có hàng lối
@@ -69,8 +81,8 @@ export function TechnicianHome() {
             />
           }
         >
-          <HomeHeader />
-          <View style={styles.content}>
+          {/* Dải loang Lime + đầu trang, kéo tới ngang nửa khối ca trực (như Trang chủ chủ trại, user 05/12/2026) */}
+          <HomeGlowTop>
             <HomeSection title={t('Ca trực hôm nay')}>
               <TechnicianShiftCard
                 houses={houseRows.houses}
@@ -79,6 +91,8 @@ export function TechnicianHome() {
                 onRetry={handleRefresh}
               />
             </HomeSection>
+          </HomeGlowTop>
+          <View style={styles.content}>
             <HomeSection title={t('Việc cần làm')}>
               <TechnicianTaskTiles />
             </HomeSection>
@@ -101,11 +115,21 @@ export function TechnicianHome() {
         </ScrollView>
       </BlurTargetView>
       <StatusBarGlass blurTarget={blurTargetRef} isScrolled={isScrolled} />
+      {/* Android không có chữ dưới vòng tải: tự hiện "Đang tải lại" ngay dưới vòng tải khi đang tải (như Trang chủ chủ trại) */}
+      {isRefreshing && Platform.OS === 'android' && (
+        <View style={[styles.refreshLabel, { top: insets.top + ANDROID_REFRESH_LABEL_OFFSET }]} pointerEvents="none">
+          <Text variant="small" color={palette.textSecondary}>
+            {t('Đang tải lại')}
+          </Text>
+        </View>
+      )}
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.lg, gap: Spacing.xl },
+  // Cách khối ca trực bằng khoảng giữa các khối
+  content: { padding: Spacing.lg, paddingTop: Spacing.xl, gap: Spacing.xl },
+  refreshLabel: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
 })
