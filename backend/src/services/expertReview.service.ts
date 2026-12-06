@@ -220,10 +220,10 @@ export async function applyProposal(reviewId: string, user: CurrentUser, values?
         break
       }
       case 'detection':
-        await updateZoneDetectionTuning(String(review.zone_id), user, chosen, 'áp đề xuất tham số phát hiện')
+        await updateZoneDetectionTuning(String(review.zone_id), user, chosen, 'áp đề xuất tham số phát hiện', { fromReview: true })
         break
       case 'return_rate_drop':
-        await updateHouseBirdCountTuning(String(review.house_id), user, chosen, 'áp đề xuất mức giảm tỷ lệ chim về')
+        await updateHouseBirdCountTuning(String(review.house_id), user, chosen, 'áp đề xuất mức giảm tỷ lệ chim về', { fromReview: true })
         break
       default:
         throw ConflictError('Nhóm tham số này không nhận đề xuất')
@@ -235,20 +235,27 @@ export async function applyProposal(reviewId: string, user: CurrentUser, values?
     ).catch((reopenErr: Error) => logger.warn('Mở lại đề xuất sau khi áp lỗi thất bại', { err: reopenErr, reviewId }))
     throw err
   }
-  await logAction(user._id, 'PROPOSAL_ACCEPTED', 'parameter_review', String(review._id), {
+  const place = await placeOf(review)
+  const auditId = await logAction(user._id, 'PROPOSAL_ACCEPTED', 'parameter_review', String(review._id), {
     group: review.group, ...targetIds(review), proposed: review.new_values, applied: chosen,
   }, { farmId: String(farm._id) })
+  await notifyExpertDecision(user, farm._id, auditId, {
+    what: `áp đề xuất sửa ${GROUP_LABEL[review.group]}`, place, detail: formatChanges(review.old_values, { ...review.old_values, ...chosen }),
+  })
   await notifyProposer(closed, `Đề xuất sửa ${GROUP_LABEL[review.group]} đã được áp dụng`,
-    `${await placeOf(review)}: ${formatChanges(review.old_values, { ...review.old_values, ...chosen })}`)
+    `${place}: ${formatChanges(review.old_values, { ...review.old_values, ...chosen })}`)
   return closed
 }
 
 export async function rejectProposal(reviewId: string, user: CurrentUser, note: string) {
   const { review, farm } = await loadProposal(reviewId, user)
   const closed = await closeProposal(review, user, { status: 'REJECTED', note })
-  await logAction(user._id, 'PROPOSAL_REJECTED', 'parameter_review', String(review._id), {
+  const place = await placeOf(review)
+  // Tên riêng: PROPOSAL_REJECTED là bác đề xuất hệ số
+  const auditId = await logAction(user._id, 'PARAMETER_PROPOSAL_REJECTED', 'parameter_review', String(review._id), {
     group: review.group, ...targetIds(review), proposed: review.new_values, note,
   }, { farmId: String(farm._id) })
-  await notifyProposer(closed, `Đề xuất sửa ${GROUP_LABEL[review.group]} không được áp dụng`, `${await placeOf(review)}: ${note}`)
+  await notifyExpertDecision(user, farm._id, auditId, { what: `bác đề xuất sửa ${GROUP_LABEL[review.group]}`, place, detail: note })
+  await notifyProposer(closed, `Đề xuất sửa ${GROUP_LABEL[review.group]} không được áp dụng`, `${place}: ${note}`)
   return closed
 }

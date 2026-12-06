@@ -182,6 +182,11 @@ const workOrderSchema = new Schema<IWorkOrder>(
 workOrderSchema.index({ house_id: 1, status: 1 })
 workOrderSchema.index({ assignee_id: 1, status: 1 })
 workOrderSchema.index({ status: 1, 'replacement.requested_at': 1 }, { partialFilterExpression: { status: 'WAITING_PARTS' } })
+// Một máy trong kho chỉ được cấp cho một phiếu đang mở
+workOrderSchema.index(
+  { 'replacement.provisioned_device_id': 1 },
+  { unique: true, partialFilterExpression: { is_open: true, 'replacement.provisioned_device_id': { $exists: true } } },
+)
 workOrderSchema.index({ plan_id: 1, status: 1 }, { partialFilterExpression: { plan_id: { $exists: true } } })
 // lần mở đồng thời thứ hai gặp lỗi trùng khoá
 workOrderSchema.index(
