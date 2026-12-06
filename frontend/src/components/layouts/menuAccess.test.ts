@@ -61,7 +61,7 @@ describe('menu theo vai trò từ danh mục chung', () => {
     expect(sections.flatMap(section => section.items).map(item => item.label))
       .toEqual(['Tổng quan hệ thống', 'Cảnh báo', 'Thiết bị', 'Người dùng', 'Cấu hình mặc định', 'Nhật ký hệ thống']);
     const devices = sections.flatMap(section => section.items).find(item => item.label === 'Thiết bị');
-    expect(devices?.tabs?.map(tab => tab.path)).toEqual(['/devices', '/system/device-stock', '/ota']);
+    expect(devices?.tabs?.map(tab => tab.path)).toEqual(['/devices', '/system/device-stock', '/system/installation-plans', '/ota']);
     for (const role of ['FARM_OWNER', 'FARM_TECHNICIAN'] as const) {
       const own = roleMenu(role).sections.flatMap(section => section.items).find(item => item.label === 'Thiết bị');
       expect(own).toMatchObject({ path: '/devices', tabs: undefined });
