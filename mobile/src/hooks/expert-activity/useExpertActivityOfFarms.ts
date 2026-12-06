@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { expertActivityApi } from '@/services/api/expertActivity.api'
 import type { ExpertActivityEntry } from '@/types'
+import { getFarmLoadErrors } from '@/utils/expertActivity.utils'
 import { fetchAllPages, MAX_PAGE_LIMIT } from '@/utils/pagination.utils'
 
 // Lịch sử quyết định của nhiều farm (màn Hoạt động chuyên gia của chủ trại, mặc định "Tất cả trang trại" — user 05/12/2026): mỗi farm
@@ -22,7 +23,8 @@ export function useExpertActivityOfFarms(farmIds: string[], enabled: boolean, ty
         .flatMap(result => result.data ?? [])
         .sort((first: ExpertActivityEntry, second: ExpertActivityEntry) => second.created_at.localeCompare(first.created_at)),
       isLoading: enabled && results.some(result => result.isLoading),
-      isError: results.some(result => result.isError),
+      // Một phần farm lỗi thì vẫn hiện phần đã tải (hasFailedFarm), chỉ báo lỗi cả màn khi mọi farm đều lỗi
+      ...getFarmLoadErrors(results.map(result => result.isError)),
       refetch: () => Promise.all(results.map(result => result.refetch())),
     }),
   })

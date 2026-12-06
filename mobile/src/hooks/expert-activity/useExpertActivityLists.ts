@@ -23,7 +23,10 @@ export function useExpertActivityLists(options: ExpertActivityListsOptions) {
   const reviewsQuery = useParameterReviewsOfFarms(farmIds, tab === 'reviews', reviewStatus === 'ALL' ? undefined : reviewStatus)
   const proposalsQuery = useProposalsOfFarms(farmIds, tab === 'proposals', proposalStatus === 'ALL' ? undefined : proposalStatus)
 
+  const activeQuery = tab === 'reviews' ? reviewsQuery : tab === 'proposals' ? proposalsQuery : decisionsQuery
   return {
+    // Một phần farm của tab đang mở tải lỗi: danh sách chưa đủ, màn ghi một dòng báo
+    hasFailedFarm: !isExpertView && activeQuery.hasFailedFarm,
     decisionTotal: decisionsQuery.isLoading || decisionsQuery.isError ? undefined : decisionsQuery.entries.length,
     reviews: {
       items: reviewsQuery.reviews.filter(review => isInHouse(review.zone_id, review.house_id)),

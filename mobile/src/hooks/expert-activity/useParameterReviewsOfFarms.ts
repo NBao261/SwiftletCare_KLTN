@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query'
 import { expertActivityApi } from '@/services/api/expertActivity.api'
 import type { ParameterReview } from '@/types'
+import { getFarmLoadErrors } from '@/utils/expertActivity.utils'
 import { fetchAllPages, MAX_PAGE_LIMIT } from '@/utils/pagination.utils'
 
 // Thay đổi tham số của chủ trại chờ / đã qua chuyên gia duyệt ở nhiều farm (EXPERT-FR-010), mỗi farm tải đủ mọi trang, gộp lại mới
@@ -22,7 +23,8 @@ export function useParameterReviewsOfFarms(farmIds: string[], enabled: boolean, 
         .flatMap(result => result.data ?? [])
         .sort((first: ParameterReview, second: ParameterReview) => second.updated_at.localeCompare(first.updated_at)),
       isLoading: enabled && results.some(result => result.isLoading),
-      isError: results.some(result => result.isError),
+      // Một phần farm lỗi thì vẫn hiện phần đã tải (hasFailedFarm), chỉ báo lỗi cả màn khi mọi farm đều lỗi
+      ...getFarmLoadErrors(results.map(result => result.isError)),
       refetch: () => Promise.all(results.map(result => result.refetch())),
     }),
   })

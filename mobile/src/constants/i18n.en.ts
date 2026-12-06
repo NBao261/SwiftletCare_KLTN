@@ -3138,4 +3138,5 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Tạo cảnh báo': 'Alert created',
   'Nhắc lại vì chưa ai xác nhận': 'Reminded because no one acknowledged it',
   'Đóng vì bị bác bỏ': 'Closed because it was rejected',
+  'Một số trang trại không tải được, danh sách và số chờ có thể thiếu': 'Some farms could not be loaded, so the list and pending counts may be incomplete',
 }

@@ -47,3 +47,13 @@ export function isInHouseScope(
   if (!targetHouseId) return true
   return (itemHouseId ?? zoneHouseId) === targetHouseId
 }
+
+// Lỗi khi tải nhiều farm cùng lúc: isError chỉ khi mọi farm đều lỗi (không có gì để hiện); hasFailedFarm khi một phần farm lỗi — màn
+// vẫn hiện dữ liệu đã tải được, kèm một dòng báo (review PR, 07/12/2026)
+export function getFarmLoadErrors(errorFlags: boolean[]): { isError: boolean; hasFailedFarm: boolean } {
+  const failedCount = errorFlags.filter(Boolean).length
+  return {
+    isError: failedCount > 0 && failedCount === errorFlags.length,
+    hasFailedFarm: failedCount > 0 && failedCount < errorFlags.length,
+  }
+}

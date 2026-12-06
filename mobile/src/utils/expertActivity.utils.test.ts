@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { countValues, isInHouseScope, resolveActivityTab } from '@/utils/expertActivity.utils'
+import { countValues, getFarmLoadErrors, isInHouseScope, resolveActivityTab } from '@/utils/expertActivity.utils'
 
 describe('resolveActivityTab', () => {
   it('mở tab theo tham số reviews hoặc proposals', () => {
@@ -43,5 +43,20 @@ describe('isInHouseScope', () => {
 
   it('không biết nhà của mục thì không thuộc nhà đang lọc', () => {
     expect(isInHouseScope('house-1', undefined, undefined)).toBe(false)
+  })
+})
+
+describe('getFarmLoadErrors', () => {
+  it('mọi farm đều lỗi thì báo lỗi cả màn', () => {
+    expect(getFarmLoadErrors([true, true])).toEqual({ isError: true, hasFailedFarm: false })
+  })
+
+  it('một phần farm lỗi thì vẫn hiện phần đã tải, kèm báo thiếu', () => {
+    expect(getFarmLoadErrors([true, false, false])).toEqual({ isError: false, hasFailedFarm: true })
+  })
+
+  it('không farm nào lỗi, hoặc chưa có farm nào, thì không báo', () => {
+    expect(getFarmLoadErrors([false, false])).toEqual({ isError: false, hasFailedFarm: false })
+    expect(getFarmLoadErrors([])).toEqual({ isError: false, hasFailedFarm: false })
   })
 })

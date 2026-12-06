@@ -10,6 +10,7 @@ import { ActivityFilterRow } from '@/components/profile/ActivityFilterRow'
 import { ActivityStatusPanel } from '@/components/profile/ActivityStatusPanel'
 import { ExpertDecisionList } from '@/components/profile/ExpertDecisionList'
 import { ScopeFilterBar } from '@/components/common/ScopeFilterBar'
+import { FormMessage } from '@/components/ui/form-message'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Text } from '@/components/ui/text'
 import { UnderlineTabs } from '@/components/ui/underline-tabs'
@@ -98,6 +99,8 @@ export default function ExpertActivityScreen() {
   const listOptions = { farmIds, houseId: house?._id, tab, isExpertView, isInHouse: scope.isInHouse }
   const lists = useExpertActivityLists({ ...listOptions, actionType, reviewStatus, proposalStatus })
   const { typeCounts, statusCounts } = useExpertActivityCounts(listOptions)
+  // Một số farm tải lỗi: vẫn hiện phần đã tải, báo một dòng cam vì danh sách và số chờ trên tab có thể thiếu (review PR, 07/12/2026)
+  const hasFailedFarm = !isExpertView && (lists.hasFailedFarm || pendingCount.hasFailedFarm || pendingCount.isError)
 
   if (!canPerform(user, 'viewExpertActivity')) return <Redirect href="/(tabs)/profile" />
 
@@ -241,6 +244,7 @@ export default function ExpertActivityScreen() {
             {t('Mọi quyết định bạn đã đưa ra trên {farm}.', { farm: farm?.name ?? '_' })}
           </Text>
         )}
+        <FormMessage message={hasFailedFarm ? t('Một số trang trại không tải được, danh sách và số chờ có thể thiếu') : null} />
         {renderBody()}
       </ScrollView>
       {openedDetail && <ActivityDetailSheet detail={openedDetail} onClose={() => setOpenedDetail(null)} />}
