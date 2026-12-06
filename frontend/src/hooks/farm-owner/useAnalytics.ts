@@ -223,7 +223,7 @@ export function useRelayLog(query: RelayLogQuery) {
   })
 }
 
-// Rà soát đóng cắt một ngày (ngày đã qua, nên không tự tải lại)
+// Rà soát đóng cắt một ngày; duyệt hay từ chối đề xuất làm mới khoá này (trạng thái đề xuất đổi)
 export function useSwitchingReview(zoneId: string | undefined, date: string) {
   return useQuery({
     queryKey: ['analytics', 'switching-review', zoneId, date],

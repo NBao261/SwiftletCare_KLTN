@@ -148,6 +148,8 @@ export function useRejectCoefficientProposal() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['expert', 'proposals'] });
       void queryClient.invalidateQueries({ queryKey: ['expert', 'activity'] });
+      // Thẻ rà soát đóng cắt ở trang Zone hiện trạng thái đề xuất
+      void queryClient.invalidateQueries({ queryKey: ['analytics', 'switching-review'] });
     },
   });
 }
