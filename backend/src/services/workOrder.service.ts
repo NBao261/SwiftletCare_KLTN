@@ -16,7 +16,7 @@ import { findAlertHouse, ESCALATION_MS } from '@/services/alertRouting.service'
 import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
 import { proposeParameterChange, type ParameterProposal } from '@/services/parameterReview.service'
-import { isInService } from '@/services/provisionedDevice.service'
+import { isInService, isReservedElsewhere } from '@/services/provisionedDevice.service'
 import { recordMaintenance } from '@/services/maintenanceRecord.service'
 import { presignedGetUrl, putObject, removeObject } from '@/config/minio.config'
 import { AppError, BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/utils/appError.util'
@@ -1091,8 +1091,8 @@ export async function allocateReplacement(user: CurrentUser, workOrderId: string
   if (device.kind !== wo.replacement.kind) throw ConflictError(`Cần một ${KIND_LABEL[wo.replacement.kind]}, thiết bị này khác loại`)
   if (device.revoked_at) throw ConflictError('Thiết bị này đã bị thu hồi')
   if (await isInService(device)) throw ConflictError('Thiết bị này đang được dùng ở một nhà yến')
-  if (await WorkOrder.exists({ _id: { $ne: wo._id }, is_open: true, 'replacement.provisioned_device_id': device._id })) {
-    throw ConflictError('Thiết bị này đã được cấp cho một phiếu công việc khác')
+  if (await isReservedElsewhere(device._id, { workOrderId: wo._id })) {
+    throw ConflictError('Thiết bị này đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt khác')
   }
   const now = new Date()
   const updated = await WorkOrder.findOneAndUpdate(

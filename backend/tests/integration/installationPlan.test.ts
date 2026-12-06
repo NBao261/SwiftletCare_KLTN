@@ -1,6 +1,7 @@
 import express from 'express'
 import jwt from 'jsonwebtoken'
 import request from 'supertest'
+import adminRoutes from '@/routes/admin.route'
 import deviceRoutes from '@/routes/devices.route'
 import installationPlanRoutes from '@/routes/installationPlans.route'
 import workOrderRoutes from '@/routes/workOrders.route'
@@ -37,6 +38,7 @@ app.use(express.json())
 app.use('/installation-plans', installationPlanRoutes)
 app.use('/work-orders', workOrderRoutes)
 app.use('/devices', deviceRoutes)
+app.use('/admin', adminRoutes)
 app.use(errorHandler)
 
 useTestDb()
@@ -247,6 +249,39 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.other$.post('/devices/sensor-nodes/register', {
       device_id: 'ctl_a', zone_id: String(ctx.zoneY._id), secret_key: ctx.keys.ctl_a,
     }).expect(201)
+  })
+
+  it('kho: available=true chỉ còn máy cấp được; máy bị báo thiếu hay đã cấp cho kế hoạch không cấp lại được', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    // ctl_a, ctl_b, cam_a đã cấp cho kế hoạch; ctl_c đang dùng ở nhà H2; ctl_d đã thu hồi; ctl_e còn trong kho
+    await ctx.other$.post('/devices/sensor-nodes/register', {
+      device_id: 'ctl_c', zone_id: String(ctx.zoneY._id), secret_key: ctx.keys.ctl_c,
+    }).expect(201)
+    const admin = (await User.findOne({ role: 'ADMIN' }).lean())!
+    for (const deviceId of ['ctl_d', 'ctl_e']) await createProvisionedDevice(String(admin._id), { device_id: deviceId, kind: 'SENSOR' })
+    await ProvisionedDevice.updateOne({ device_id: 'ctl_d' }, { $set: { revoked_at: new Date() } })
+    const available = async (kind: string) =>
+      (await ctx.admin$.get(`/admin/provisioned-devices?available=true&kind=${kind}`).expect(200)).body.data.map((d: { device_id: string }) => d.device_id)
+    expect(await available('SENSOR')).toEqual(['ctl_e'])
+    expect(await available('CAMERA')).toEqual(['cam_b'])
+
+    // Máy bị báo thiếu vẫn chưa rảnh: không cấp lại cho dòng đó, không hiện trong kho rảnh
+    await ctx.tech$.upload(`/installation-plans/${id}/report`).field('index', '0').field('problem', 'MISSING').expect(200)
+    await ctx.admin$.post(`/installation-plans/${id}/allocate`, { items: [{ index: 0, provisioned_device_id: await ctx.stock('ctl_a') }] }).expect(409)
+    expect(await available('SENSOR')).toEqual(['ctl_e'])
+
+    // Phiếu chờ máy thay không lấy được máy đang giữ cho kế hoạch
+    const wo = await WorkOrder.create({
+      farm_id: ctx.farm._id, house_id: ctx.house2._id, kind: 'REPAIR', origin: 'MANUAL', title: 'Thay Bộ điều khiển',
+      status: 'WAITING_PARTS', replacement: { kind: 'SENSOR', requested_at: new Date() },
+    })
+    const allocate = (deviceId: string) => ctx.admin$.post(`/admin/replacement-requests/${wo._id}/allocate`, { provisionedDeviceId: deviceId })
+    await allocate(await ctx.stock('ctl_b')).expect(409)
+    await allocate(await ctx.stock('ctl_a')).expect(409)
+    await allocate(await ctx.stock('ctl_e')).expect(200)
+    expect(await available('SENSOR')).toEqual([])
+    await WorkOrder.deleteMany({ _id: wo._id })
   })
 
   it('quyền: chuyên gia, thợ nhà khác và Quản trị viên lập kế hoạch bị chặn; Quản trị viên không thấy bản nháp', async () => {

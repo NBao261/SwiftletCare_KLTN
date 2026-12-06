@@ -721,6 +721,7 @@ paths:
         - { name: kind, in: query, schema: { type: string, enum: [SENSOR, CAMERA] } }
         - { name: claimed, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa kích hoạt" }
         - { name: revoked, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa bị thu hồi" }
+        - { name: available, in: query, schema: { type: string, enum: ["true"] }, description: "Chỉ máy cấp được (màn cấp máy cho kế hoạch lắp đặt và phiếu chờ máy thay): chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho dòng của kế hoạch mở hay phiếu chờ máy thay, không bị báo thiếu hay hỏng ở kế hoạch mở" }
         - { name: deviceId, in: query, schema: { type: string, pattern: "^[A-Za-z0-9_-]+$" }, description: "Đúng một mã: màn nạp tìm mục kho của bo mạch đang cắm" }
         - { name: chipMac, in: query, schema: { type: string, pattern: "^[0-9A-Fa-f]{12}$" }, description: "MAC của chip: bo đã nạp mà mất mã (nạp lại toàn bộ chip) vẫn tìm được mục kho" }
         - { $ref: "#/components/parameters/Page" }
@@ -777,7 +778,8 @@ paths:
       tags: [Admin]
       summary: "Cấp một máy trong kho cho yêu cầu thay (OPS-FR-011) — chỉ ADMIN"
       description: |
-        Máy phải cùng loại, chưa thu hồi, không đang dùng ở nhà yến nào và chưa cấp cho phiếu mở khác (→ 409); phiếu không chờ máy → 409.
+        Máy phải cùng loại, chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho phiếu mở khác hay cho kế hoạch lắp đặt
+        đang mở, và không bị báo thiếu hay hỏng ở kế hoạch đang mở (→ 409); phiếu không chờ máy → 409.
         Cấp lại trước khi nhận thì thay máy đã cấp. Audit `REPLACEMENT_ALLOCATED`; báo người giữ phiếu và Chủ nhà yến.
       parameters: [{ name: workOrderId, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5632,8 +5634,8 @@ paths:
       description: |
         Kế hoạch `SUBMITTED`, `ALLOCATED` hoặc `INSTALLING` (khác → 409). Mỗi mục gán một máy trong kho cho dòng `index`;
         cũng là cách cấp máy thay cho dòng `REPLACEMENT_REQUESTED`. 409 khi: dòng đã nhận máy, máy khác loại, đã thu hồi,
-        đang chạy ở một nhà, đã cấp cho dòng của kế hoạch mở khác hoặc cho phiếu chờ máy thay, hay một máy ghi hai lần
-        trong cùng yêu cầu. Đủ máy cho mọi dòng thì `SUBMITTED` → `ALLOCATED` và báo Farm Owner cùng thợ của nhà.
+        đang chạy ở một nhà, đã cấp cho dòng của kế hoạch mở khác hoặc cho phiếu chờ máy thay, bị báo thiếu hay hỏng ở một
+        kế hoạch mở (kể cả dòng đang cấp), hay một máy ghi hai lần trong cùng yêu cầu. Đủ máy cho mọi dòng thì `SUBMITTED` → `ALLOCATED` và báo Farm Owner cùng thợ của nhà.
         Audit `INSTALLATION_PLAN_ALLOCATED`.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:

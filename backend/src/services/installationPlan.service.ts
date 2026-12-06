@@ -9,7 +9,7 @@ import { ProvisionedDevice, type ProvisionedDeviceKind } from '@/models/provisio
 import { WorkOrder } from '@/models/workOrder.model'
 import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
-import { isInService } from '@/services/provisionedDevice.service'
+import { isInService, isReservedElsewhere } from '@/services/provisionedDevice.service'
 import {
   openInstallationWorkOrder, requestInstallationReplacement, resumeInstallationWorkOrder, storePhotos, withStoredPhotos,
   type UploadedPhoto,
@@ -168,14 +168,7 @@ async function assertAllocatable(entryId: string, kind: ProvisionedDeviceKind, l
   if (entry.kind !== kind) throw ConflictError(`${entry.device_id}: cần một ${KIND_LABEL[kind]}, thiết bị này khác loại`)
   if (entry.revoked_at) throw ConflictError(`${entry.device_id} đã bị thu hồi`)
   if (await isInService(entry)) throw ConflictError(`${entry.device_id} đang được dùng ở một nhà yến`)
-  const [inPlan, inWorkOrder] = await Promise.all([
-    InstallationPlan.exists({
-      status: { $in: OPEN_PLAN_STATUSES },
-      devices: { $elemMatch: { provisioned_device_id: entry._id, _id: { $ne: lineId } } },
-    }),
-    WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': entry._id }),
-  ])
-  if (inPlan || inWorkOrder) throw ConflictError(`${entry.device_id} đã được cấp cho nơi khác`)
+  if (await isReservedElsewhere(entry._id, { lineId })) throw ConflictError(`${entry.device_id} đã được cấp hay bị báo ở nơi khác`)
   return entry
 }
 
