@@ -47,8 +47,14 @@ export function useHouseWorkSummary(houseId: string, farmId: string) {
     pendingDays: canRate ? (pendingDaysQuery.isLoading || pendingDaysQuery.isError ? undefined : pendingDays.length) : 0,
     draftHarvests: canConfirmHarvest ? (harvestsQuery.data && zonesQuery.data ? draftHarvests.length : undefined) : 0,
   }
-  // Số trên tab: cộng các phần đã tải được
-  const workCount = Object.values(totals).reduce<number>((sum, total) => sum + (total ?? 0), 0)
+  // Cảnh báo suy luận chờ kết luận mà còn ACTIVE nằm trong cả hai khối cảnh báo: chỉ tính một lần trên tab (review PR, 07/12/2026)
+  const activePendingVerdicts =
+    canSetVerdict && houseAlerts ? (verdictsQuery.data?.alerts.filter(alert => alert.status === 'ACTIVE').length ?? 0) : 0
+  // Số trên tab: cộng các phần đã tải được, trừ phần trùng (không dưới 0 khi hai query lệch nhau lúc đang tải lại)
+  const workCount = Math.max(
+    0,
+    Object.values(totals).reduce<number>((sum, total) => sum + (total ?? 0), 0) - activePendingVerdicts,
+  )
 
   return {
     canSetVerdict,
