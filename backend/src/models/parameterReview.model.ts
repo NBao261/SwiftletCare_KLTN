@@ -10,6 +10,15 @@ export type ParameterReviewStatus = typeof PARAMETER_REVIEW_STATUSES[number]
 export type ParameterReviewKind = 'CHANGE' | 'PROPOSAL'
 export type ParameterReviewSource = 'OWNER' | 'TECHNICIAN' | 'FALSE_ALERT_REVIEW'
 
+// Đề xuất khi có cảnh báo giả: các cảnh báo đã đếm, false_by trống là cảnh báo không giả
+export interface FalseAlertEvidence {
+  alert_id: Types.ObjectId
+  at: Date
+  title: string
+  false_by?: 'REJECTED' | 'NOTHING_UNUSUAL' | 'FALSE_ALERT'
+  reading?: Record<string, unknown>
+}
+
 // old_values là giá trị trước lần sửa đầu tiên (đề xuất: giá trị lúc đề xuất)
 export interface IParameterReview extends Document {
   _id: Types.ObjectId
@@ -26,8 +35,10 @@ export interface IParameterReview extends Document {
   source?: ParameterReviewSource
   work_order_id?: Types.ObjectId
   alert_id?: Types.ObjectId
+  evidence?: FalseAlertEvidence[]
   note?: string
-  changed_by: Types.ObjectId
+  // Trống: hệ thống mở (đề xuất khi có cảnh báo giả)
+  changed_by?: Types.ObjectId
   reviewed_by?: Types.ObjectId
   reviewed_at?: Date
   created_at: Date
@@ -53,8 +64,19 @@ const parameterReviewSchema = new Schema<IParameterReview>(
     source:        { type: String, enum: ['OWNER', 'TECHNICIAN', 'FALSE_ALERT_REVIEW'] satisfies ParameterReviewSource[] },
     work_order_id: { type: Schema.Types.ObjectId, ref: 'WorkOrder' },
     alert_id:      { type: Schema.Types.ObjectId, ref: 'Alert' },
+    evidence: {
+      type: [{
+        alert_id: { type: Schema.Types.ObjectId, ref: 'Alert', required: true },
+        at:       { type: Date, required: true },
+        title:    { type: String, required: true },
+        false_by: { type: String, enum: ['REJECTED', 'NOTHING_UNUSUAL', 'FALSE_ALERT'] },
+        reading:  { type: Schema.Types.Mixed },
+        _id: false,
+      }],
+      default: undefined,
+    },
     note:          { type: String },
-    changed_by:  { type: Schema.Types.ObjectId, ref: 'User', required: true },
+    changed_by:  { type: Schema.Types.ObjectId, ref: 'User' },
     reviewed_by: { type: Schema.Types.ObjectId, ref: 'User' },
     reviewed_at: { type: Date },
   },

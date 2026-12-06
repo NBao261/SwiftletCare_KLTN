@@ -14,7 +14,7 @@ import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
 import { assertValidThresholds, pickThresholds } from '@/utils/thresholds.util'
 import { applyThresholdUpdate } from '@/utils/thresholdUpdate.util'
-import { ConflictError, ForbiddenError, NotFoundError } from '@/utils/appError.util'
+import { AppError, ConflictError, ForbiddenError, NotFoundError } from '@/utils/appError.util'
 import type { CountingRing, CurrentUser, Thresholds } from '@/types'
 
 
@@ -196,6 +196,7 @@ async function closeProposal(review: IParameterReview, user: CurrentUser, set: R
 }
 
 async function notifyProposer(review: IParameterReview, title: string, body: string): Promise<void> {
+  if (!review.changed_by) return
   await createInAppNotification(String(review.changed_by), { title, body, ref: { kind: 'parameter_review', id: String(review._id) } })
     .catch((err: Error) => logger.warn('Báo người đề xuất thất bại', { err, reviewId: String(review._id) }))
 }
@@ -204,6 +205,8 @@ async function notifyProposer(review: IParameterReview, title: string, body: str
 export async function applyProposal(reviewId: string, user: CurrentUser, values?: Record<string, unknown>) {
   const { review, farm } = await loadProposal(reviewId, user)
   const chosen = values && Object.keys(values).length > 0 ? values : review.new_values
+  // Đề xuất khi có cảnh báo giả không kèm giá trị: người quyết định tự đặt
+  if (Object.keys(chosen).length === 0) throw new AppError(422, 'VALIDATION_ERROR', 'Nhập giá trị mới cho tham số trước khi áp dụng')
   const closed = await closeProposal(review, user, { status: 'ACCEPTED', new_values: chosen })
   const logDetails = { decided_in: 'parameter_review' }
   try {

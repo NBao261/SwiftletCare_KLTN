@@ -204,6 +204,14 @@ Với mỗi zone có bộ điều khiển:
 
 Không thêm collection lưu kết quả rà soát: mọi số tính lại được từ `relayevents` trong 90 ngày.
 
+### 7.3b Đã làm khác plan (B-4)
+
+- Lưới 120 bộ: `humidityBand` 5 giá trị × `tempBand` 3 × `fanDryLevel` 2 × `fuzzy_window_sec` {60, 120, 300, 600}. Bước 10 phút không thấy cửa sổ đổi khí hậu, nên gợi ý thường (ANALYTICS-FR-010) giữ cửa sổ hiện tại; chỉ rà soát đóng cắt đổi cửa sổ.
+- `getTuningSuggestion` tách lõi `suggestTuning(zone, now, { minimiseSwitching })` để job gọi không cần người dùng.
+- Đề xuất của rà soát (`source: SWITCHING_REVIEW`) trên trang trại chưa có chuyên gia do Chủ nhà yến duyệt (BR-22, chú thích ¹ của Report 3 §2.4); route duyệt và từ chối đề xuất hệ số không còn chặn ở `requireRole`, service kiểm người quyết định.
+- Cảnh báo giả: không đếm `SENSOR_ANOMALY` (BR-14 cố định, như OPS-FR-010 bản 4.3.1); sau khi một đề xuất được quyết định chỉ đếm cảnh báo mới; đề xuất đang mở chỉ cập nhật bằng chứng, không báo lại. Report 3 lên 4.3.2.
+- Rà soát chỉ xét relay phun sương và quạt (loa chạy theo lịch, không có hạn mức).
+
 ### 7.4 Test
 
 Unit `fuzzyModel.util`: số đóng cắt của nhu cầu 0, 50 %, 100 % ở cửa sổ 120 s và 600 s; xung 3 % × 120 s là chu kỳ ngắn. Integration: ngày 400 lần tự động mở một đề xuất; ngày 200 lần không mở; đánh đổi 3 điểm không mở và có lý do; 6 `NOISE_ANOMALY` trong đó 4 bị bác mở một review; 4 cảnh báo không mở; lần tay không tính vào ngân sách.

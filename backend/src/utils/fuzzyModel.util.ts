@@ -1,6 +1,7 @@
 // Bản TS của firmware/src/pid/FuzzyControl.cpp, phải khớp (test dùng ca của firmware/test/test_fuzzy). Hồi quy Δh rồi mô phỏng 24 giờ trên lưới
-export interface Tuning { humidityBand: number; tempBand: number; fanDryLevel: number /* 0..1 */ }
-export const DEFAULT_TUNING: Tuning = { humidityBand: 8, tempBand: 4, fanDryLevel: 0.4 }
+// windowSec chỉ dùng khi mô phỏng đóng cắt; firmware đọc riêng Config::fuzzyWindowSec
+export interface Tuning { humidityBand: number; tempBand: number; fanDryLevel: number /* 0..1 */; windowSec?: number }
+export const DEFAULT_TUNING: Tuning = { humidityBand: 8, tempBand: 4, fanDryLevel: 0.4, windowSec: 120 }
 
 export const rampDown = (x: number, a: number, b: number) => (x <= a ? 1 : x >= b ? 0 : (b - x) / (b - a))
 export const rampUp = (x: number, a: number, b: number) => 1 - rampDown(x, a, b)
@@ -86,7 +87,21 @@ export function fitPlantModel(steps: Step[][]): PlantModel | null {
 }
 
 export interface Limits { hMin: number; hMax: number; tMax: number }
-export interface SimResult { inRangePct: number; mistingAvgPct: number; score: number }
+export interface RelayCounts { misting: number; ventilation: number }
+export interface SimResult { inRangePct: number; mistingAvgPct: number; score: number; switches: RelayCounts; shortCycles: RelayCounts }
+
+const STEP_SEC = 600
+// Một chu kỳ điều khiển của firmware: xung ngắn hơn chỉ làm mòn relay
+export const SHORT_CYCLE_SEC = 10
+
+// Chia thời gian theo cửa sổ (FuzzyControl::timeProportionalOn): mỗi cửa sổ bật một lần, tắt một lần khi 0 < nhu cầu < 1.
+// Bước 10 phút không thấy ẩm dao động trong cửa sổ, nên cửa sổ chỉ đổi số lần đóng cắt, không đổi thời gian trong ngưỡng
+export function relaySwitching(demand: number, windowSec: number): { switches: number; shortCycles: number } {
+  if (demand <= 0 || demand >= 1) return { switches: 0, shortCycles: 0 }
+  const windows = STEP_SEC / windowSec
+  const shortest = Math.min(demand, 1 - demand) * windowSec
+  return { switches: 2 * windows, shortCycles: shortest < SHORT_CYCLE_SEC ? windows : 0 }
+}
 
 // Càng thấp càng tốt: % ngoài ngưỡng + phạt nhẹ lượng nước
 export const WATER_PENALTY = 0.1
@@ -95,34 +110,66 @@ export function simulate(model: PlantModel, day: Step[], limits: Limits, tuning:
   let h = day[0].humidity
   let inRange = 0
   let mistSum = 0
+  const windowSec = tuning.windowSec ?? DEFAULT_TUNING.windowSec!
+  const switches = { misting: 0, ventilation: 0 }
+  const shortCycles = { misting: 0, ventilation: 0 }
   for (const s of day) {
     if (h >= limits.hMin && h <= limits.hMax) inRange++
     const mist = 100 * mistingDemand(h, s.temperature, limits.hMin, limits.hMax, limits.tMax, tuning)
     const vent = 100 * ventilationDemand(s.temperature, h, limits.tMax, limits.hMin, tuning)
     mistSum += mist
+    for (const [relay, demand] of [['misting', mist], ['ventilation', vent]] as const) {
+      const counted = relaySwitching(demand / 100, windowSec)
+      switches[relay] += counted.switches
+      shortCycles[relay] += counted.shortCycles
+    }
     h = Math.min(100, Math.max(0, h + model.a * mist + model.b * vent + model.c * (s.temperature - model.tMean) + model.d))
   }
   const inRangePct = (100 * inRange) / day.length
   const mistingAvgPct = mistSum / day.length
-  return { inRangePct, mistingAvgPct, score: (100 - inRangePct) + WATER_PENALTY * mistingAvgPct }
+  return { inRangePct, mistingAvgPct, score: (100 - inRangePct) + WATER_PENALTY * mistingAvgPct, switches, shortCycles }
 }
 
+// 5 × 3 × 2 × 4 = 120 bộ, chứa bộ mặc định
 export const GRID = {
-  humidityBand: [4, 6, 8, 10, 12, 16],
-  tempBand: [2, 3, 4, 6],
-  fanDryLevel: [0.2, 0.3, 0.4, 0.5, 0.6],
+  humidityBand: [4, 6, 8, 12, 16],
+  tempBand: [2, 4, 6],
+  fanDryLevel: [0.2, 0.4],
+  windowSec: [60, 120, 300, 600],
 }
 
-export function searchTuning(model: PlantModel, day: Step[], limits: Limits) {
-  let best: { tuning: Tuning; result: SimResult } | null = null
+export const totalSwitches = (r: SimResult) => r.switches.misting + r.switches.ventilation
+const totalShortCycles = (r: SimResult) => r.shortCycles.misting + r.shortCycles.ventilation
+
+export interface Candidate { tuning: Tuning; result: SimResult }
+
+export function simulateGrid(model: PlantModel, day: Step[], limits: Limits): Candidate[] {
+  const candidates: Candidate[] = []
   for (const humidityBand of GRID.humidityBand) {
     for (const tempBand of GRID.tempBand) {
       for (const fanDryLevel of GRID.fanDryLevel) {
-        const tuning = { humidityBand, tempBand, fanDryLevel }
-        const result = simulate(model, day, limits, tuning)
-        if (!best || result.score < best.result.score) best = { tuning, result }
+        for (const windowSec of GRID.windowSec) {
+          const tuning = { humidityBand, tempBand, fanDryLevel, windowSec }
+          candidates.push({ tuning, result: simulate(model, day, limits, tuning) })
+        }
       }
     }
   }
-  return best!
+  return candidates
+}
+
+// Cửa sổ không đổi điểm (bước 10 phút): người gọi giữ cửa sổ hiện tại
+export function searchTuning(model: PlantModel, day: Step[], limits: Limits): Candidate {
+  return simulateGrid(model, day, limits).reduce((best, c) => (c.result.score < best.result.score ? c : best))
+}
+
+// Rà soát đóng cắt: ít lần đóng cắt nhất mà thời gian trong ngưỡng không thấp hơn bộ hiện tại quá tradeoffPts.
+// null kèm bộ ít đóng cắt nhất bị loại khi không bộ nào vừa ít đóng cắt hơn vừa giữ được khí hậu
+export function searchFewerSwitches(model: PlantModel, day: Step[], limits: Limits, current: SimResult, tradeoffPts: number) {
+  const fewer = simulateGrid(model, day, limits).filter(c =>
+    totalSwitches(c.result) < totalSwitches(current) || totalShortCycles(c.result) < totalShortCycles(current))
+  const byWear = (a: Candidate, b: Candidate) =>
+    totalSwitches(a.result) - totalSwitches(b.result) || totalShortCycles(a.result) - totalShortCycles(b.result) || a.result.score - b.result.score
+  const kept = fewer.filter(c => c.result.inRangePct >= current.inRangePct - tradeoffPts).sort(byWear)
+  return { best: kept[0] ?? null, refused: kept.length === 0 ? fewer.sort(byWear)[0] ?? null : null }
 }
