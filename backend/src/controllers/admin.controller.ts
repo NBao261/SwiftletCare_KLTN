@@ -3,6 +3,7 @@ import * as adminService from '@/services/admin.service'
 import * as provisionedDeviceService from '@/services/provisionedDevice.service'
 import * as firmwareImageService from '@/services/firmwareImage.service'
 import * as firmwareRolloutService from '@/services/firmwareRollout.service'
+import * as workOrderService from '@/services/workOrder.service'
 import { asyncHandler } from '@/utils/asyncHandler.util'
 import type { Role } from '@/types'
 
@@ -142,4 +143,18 @@ export const changeFirmwareRollout = (action: 'pause' | 'resume' | 'cancel') =>
 
 export const retryFirmwareRolloutTarget = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: await firmwareRolloutService.retryTarget(req.user._id, req.params.id, req.params.nodeId) })
+})
+
+export const listReplacementRequests = asyncHandler(async (req: Request, res: Response) => {
+  const { records, total, page, limit } = await workOrderService.listReplacementRequests({
+    status: req.query.status as 'OPEN' | 'ALLOCATED' | undefined,
+    page:   req.query.page as string | undefined,
+    limit:  req.query.limit as string | undefined,
+  })
+  res.json({ success: true, data: records, meta: { total, page, limit } })
+})
+
+export const allocateReplacement = asyncHandler(async (req: Request, res: Response) => {
+  const data = await workOrderService.allocateReplacement(req.user, req.params.workOrderId, req.body.provisionedDeviceId as string)
+  res.json({ success: true, data })
 })

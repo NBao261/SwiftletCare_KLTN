@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { SensorNode, CameraNode, IN_SERVICE } from '@/models/device.model'
 import { ProvisionedDevice, type IProvisionedDevice, type ProvisionedDeviceKind } from '@/models/provisionedDevice.model'
+import { WorkOrder } from '@/models/workOrder.model'
 import { logAction } from '@/services/auditLog.service'
 import { paginate } from '@/utils/helpers.util'
 import { CHIP_MAC_PATTERN, DEVICE_ID_PATTERN } from '@/utils/deviceCommand.util'
@@ -104,7 +105,7 @@ export async function listProvisionedDevices(query: {
   return { records: records.map(r => ({ ...r, stock_status: stockStatus(r) })), total, page, limit }
 }
 
-async function isInService(device: { device_id: string; kind: ProvisionedDeviceKind }): Promise<boolean> {
+export async function isInService(device: { device_id: string; kind: ProvisionedDeviceKind }): Promise<boolean> {
   const Model = device.kind === 'SENSOR' ? SensorNode : CameraNode
   return !!(await Model.exists({ device_id: device.device_id, ...IN_SERVICE }))
 }
@@ -136,6 +137,9 @@ export async function revokeProvisionedDevice(adminId: string, id: string, reaso
   const device = await findProvisionedOrThrow(id)
   if (await isInService(device)) {
     throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi')
+  }
+  if (await WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': device._id })) {
+    throw ConflictError('Thiết bị đã được cấp làm máy thay cho một phiếu công việc đang mở')
   }
 
   device.revoked_at = new Date()

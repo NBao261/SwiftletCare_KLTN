@@ -75,6 +75,16 @@ router.post('/provisioned-devices/:id/rotate-broker-secret', param('id').isMongo
 // Mã dùng một lần để nút AI tự lấy danh tính (tools/setup_node.py), thay việc chép mật khẩu broker
 router.post('/provisioned-devices/:id/setup-code', param('id').isMongoId(), validate, adminController.issueSetupCode)
 
+// Máy thay cho thiết bị hỏng của phiếu công việc
+router.get('/replacement-requests',
+  query('status').optional().isString().isIn(['OPEN', 'ALLOCATED']), ...paginationQuery, validate,
+  adminController.listReplacementRequests,
+)
+router.post('/replacement-requests/:workOrderId/allocate',
+  param('workOrderId').isMongoId(), body('provisionedDeviceId').isString().isMongoId(), validate,
+  adminController.allocateReplacement,
+)
+
 // Kho firmware cho trạm nạp: ảnh cài đặt gộp, kiểm ở service (factoryImageProblem)
 const firmwareUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_FACTORY_IMAGE_BYTES, files: 1 } })
 router.post('/firmware-images', firmwareUpload.single('file'),

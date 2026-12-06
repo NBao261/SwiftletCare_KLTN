@@ -1,4 +1,4 @@
-import { ParameterReview, IParameterReview, type ParameterReviewStatus } from '@/models/parameterReview.model'
+import { ParameterReview, IParameterReview, type ParameterReviewKind, type ParameterReviewStatus } from '@/models/parameterReview.model'
 import { logAction } from '@/services/auditLog.service'
 import { formatChanges, notifyExpertDecision } from '@/services/expertActivity.service'
 import { applyFuzzyTuning, updateHouseBirdCountTuning, updateHouseHealthLevels, updateZoneDetectionTuning } from '@/services/farm.service'
@@ -7,7 +7,8 @@ import { updateCountingRing } from '@/services/device.service'
 import { GROUP_LABEL } from '@/services/parameterReview.service'
 import { CameraNode } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
-import { assertFarmAccess, assertZoneAccess } from '@/utils/farmAccess.util'
+import { assertFarmAccess, assertZoneAccess, farmHasActiveExpert } from '@/utils/farmAccess.util'
+import { createInAppNotification } from '@/services/notification.service'
 import { assertValidFuzzyTuning, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
 import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
@@ -21,6 +22,7 @@ export interface ListReviewsQuery {
   farmId: string
   zoneId?: string
   status?: ParameterReviewStatus
+  kind?: ParameterReviewKind
   page?: string | number
   limit?: string | number
 }
@@ -36,6 +38,9 @@ export async function listReviews(user: CurrentUser, query: ListReviewsQuery) {
     farm_id: farm._id,
     ...(query.zoneId && { zone_id: query.zoneId }),
     ...(query.status && { status: query.status }),
+    // Bản ghi cũ không có kind là thay đổi
+    ...(query.kind === 'PROPOSAL' && { kind: 'PROPOSAL' }),
+    ...(query.kind === 'CHANGE' && { kind: { $ne: 'PROPOSAL' } }),
     $nor: [{ zone_id: { $in: deletedZones } }, { house_id: { $in: deletedHouses } }],
   }
   const { page, skip, limit } = paginate(query.page, query.limit)
@@ -164,5 +169,90 @@ export async function revertReview(reviewId: string, user: CurrentUser) {
     place: await placeOf(review),
     detail: detailOf(review, current, review.old_values),
   })
+  return closed
+}
+
+// Có chuyên gia thì chuyên gia quyết, không có thì Chủ nhà yến
+async function loadProposal(reviewId: string, user: CurrentUser) {
+  const review = await ParameterReview.findById(reviewId)
+  if (!review || review.kind !== 'PROPOSAL') throw NotFoundError('Không tìm thấy đề xuất')
+  const farm = await assertFarmAccess(String(review.farm_id), user)
+  const decider = (await farmHasActiveExpert(farm)) ? 'DOMAIN_EXPERT' : 'FARM_OWNER'
+  if (user.role !== decider) {
+    throw ForbiddenError(decider === 'DOMAIN_EXPERT' ? 'Trang trại có chuyên gia: chỉ chuyên gia quyết định đề xuất' : 'Chỉ chủ nhà yến quyết định đề xuất')
+  }
+  if (review.status !== 'PROPOSED') throw ConflictError('Đề xuất này đã được quyết định')
+  return { review, farm }
+}
+
+async function closeProposal(review: IParameterReview, user: CurrentUser, set: Record<string, unknown>) {
+  const closed = await ParameterReview.findOneAndUpdate(
+    { _id: review._id, status: 'PROPOSED' },
+    { ...set, reviewed_by: user._id, reviewed_at: new Date() },
+    { new: true },
+  )
+  if (!closed) throw ConflictError('Đề xuất này đã được quyết định')
+  return closed
+}
+
+async function notifyProposer(review: IParameterReview, title: string, body: string): Promise<void> {
+  await createInAppNotification(String(review.changed_by), { title, body, ref: { kind: 'parameter_review', id: String(review._id) } })
+    .catch((err: Error) => logger.warn('Báo người đề xuất thất bại', { err, reviewId: String(review._id) }))
+}
+
+// Người quyết định đặt giá trị qua đúng hàm sửa của nhóm (mặc định là số đề xuất); áp lỗi thì mở lại đề xuất
+export async function applyProposal(reviewId: string, user: CurrentUser, values?: Record<string, unknown>) {
+  const { review, farm } = await loadProposal(reviewId, user)
+  const chosen = values && Object.keys(values).length > 0 ? values : review.new_values
+  const closed = await closeProposal(review, user, { status: 'ACCEPTED', new_values: chosen })
+  const logDetails = { decided_in: 'parameter_review' }
+  try {
+    switch (review.group) {
+      case 'thresholds': {
+        const chain = await assertZoneAccess(String(review.zone_id), user)
+        const picked = pickThresholds(chosen)
+        const merged = { ...chain.zone.toObject().thresholds, ...picked } as Thresholds
+        assertValidThresholds(merged)
+        await applyThresholdUpdate(chain, user, { thresholds: merged, historyValues: picked, source: 'PROPOSAL', logDetails })
+        break
+      }
+      case 'detection':
+        await updateZoneDetectionTuning(String(review.zone_id), user, chosen, 'áp đề xuất tham số phát hiện', { fromReview: true })
+        break
+      case 'return_rate_drop':
+        await updateHouseBirdCountTuning(String(review.house_id), user, chosen, 'áp đề xuất mức giảm tỷ lệ chim về', { fromReview: true })
+        break
+      default:
+        throw ConflictError('Nhóm tham số này không nhận đề xuất')
+    }
+  } catch (err) {
+    await ParameterReview.updateOne(
+      { _id: review._id, status: 'ACCEPTED' },
+      { status: 'PROPOSED', new_values: review.new_values, $unset: { reviewed_by: 1, reviewed_at: 1 } },
+    ).catch((reopenErr: Error) => logger.warn('Mở lại đề xuất sau khi áp lỗi thất bại', { err: reopenErr, reviewId }))
+    throw err
+  }
+  const place = await placeOf(review)
+  const auditId = await logAction(user._id, 'PROPOSAL_ACCEPTED', 'parameter_review', String(review._id), {
+    group: review.group, ...targetIds(review), proposed: review.new_values, applied: chosen,
+  }, { farmId: String(farm._id) })
+  await notifyExpertDecision(user, farm._id, auditId, {
+    what: `áp đề xuất sửa ${GROUP_LABEL[review.group]}`, place, detail: formatChanges(review.old_values, { ...review.old_values, ...chosen }),
+  })
+  await notifyProposer(closed, `Đề xuất sửa ${GROUP_LABEL[review.group]} đã được áp dụng`,
+    `${place}: ${formatChanges(review.old_values, { ...review.old_values, ...chosen })}`)
+  return closed
+}
+
+export async function rejectProposal(reviewId: string, user: CurrentUser, note: string) {
+  const { review, farm } = await loadProposal(reviewId, user)
+  const closed = await closeProposal(review, user, { status: 'REJECTED', note })
+  const place = await placeOf(review)
+  // Tên riêng: PROPOSAL_REJECTED là bác đề xuất hệ số
+  const auditId = await logAction(user._id, 'PARAMETER_PROPOSAL_REJECTED', 'parameter_review', String(review._id), {
+    group: review.group, ...targetIds(review), proposed: review.new_values, note,
+  }, { farmId: String(farm._id) })
+  await notifyExpertDecision(user, farm._id, auditId, { what: `bác đề xuất sửa ${GROUP_LABEL[review.group]}`, place, detail: note })
+  await notifyProposer(closed, `Đề xuất sửa ${GROUP_LABEL[review.group]} không được áp dụng`, `${place}: ${note}`)
   return closed
 }

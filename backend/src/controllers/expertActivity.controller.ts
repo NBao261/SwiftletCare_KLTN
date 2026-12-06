@@ -6,7 +6,7 @@ import * as expertReminderService from '@/services/expertReminder.service'
 import * as expertQueueService from '@/services/expertQueue.service'
 import type { ReminderKind } from '@/services/expertReminder.service'
 import type { ExpertDecisionAction } from '@/services/expertActivity.service'
-import type { ParameterReviewStatus } from '@/models/parameterReview.model'
+import type { ParameterReviewKind, ParameterReviewStatus } from '@/models/parameterReview.model'
 import type { CoefficientProposalStatus } from '@/models/coefficientProposal.model'
 import { asyncHandler } from '@/utils/asyncHandler.util'
 
@@ -34,6 +34,7 @@ export const listReviews = asyncHandler(async (req: Request, res: Response) => {
     farmId: req.query.farmId as string,
     zoneId: req.query.zoneId as string | undefined,
     status: req.query.status as ParameterReviewStatus | undefined,
+    kind:   req.query.kind as ParameterReviewKind | undefined,
     page:   req.query.page as string | undefined,
     limit:  req.query.limit as string | undefined,
   })
@@ -47,6 +48,16 @@ export const acceptReview = asyncHandler(async (req: Request, res: Response) => 
 
 export const revertReview = asyncHandler(async (req: Request, res: Response) => {
   const review = await expertReviewService.revertReview(req.params.id, req.user)
+  res.json({ success: true, data: review })
+})
+
+export const applyProposal = asyncHandler(async (req: Request, res: Response) => {
+  const review = await expertReviewService.applyProposal(req.params.id, req.user, req.body.values as Record<string, unknown> | undefined)
+  res.json({ success: true, data: review })
+})
+
+export const rejectReviewProposal = asyncHandler(async (req: Request, res: Response) => {
+  const review = await expertReviewService.rejectProposal(req.params.id, req.user, (req.body.note as string).trim())
   res.json({ success: true, data: review })
 })
 
