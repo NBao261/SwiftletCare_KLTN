@@ -28,8 +28,7 @@ interface InstallationPlanFormModalProps {
   onClose: () => void
 }
 
-// Nơi gọi chỉ dựng popup khi mở: form lấy giá trị đầu một lần, cây nhà tải lại không xoá chữ đang gõ
-// Lập hoặc sửa kế hoạch: số Bộ điều khiển mỗi Zone, số camera của nhà, ghi chú, mục checklist thêm
+// Lập hoặc sửa kế hoạch (chỉ dựng khi mở, nên cây nhà tải lại không xoá chữ đang gõ)
 export default function InstallationPlanFormModal({ houseId, zones, plan, onClose }: InstallationPlanFormModalProps): JSX.Element {
   const { t } = useTranslation(installationDict)
   const apiErrorMessage = useApiErrorMessage()
@@ -65,9 +64,10 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
     }
   }
 
+  // Nhấn Enter trong một ô chỉ lưu nháp: gửi Quản trị viên phải bấm nút, vì gửi rồi thì không sửa được
   function handleSubmit(event: FormEvent): void {
     event.preventDefault()
-    void save(true)
+    void save(false)
   }
 
   return (
@@ -129,7 +129,7 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
                   maxLength={EXTRA_CHECKLIST_MAX_LENGTH}
                   value={item}
                   error={shown.extraChecklist[index] ? t(ERROR_KEY[shown.extraChecklist[index]]) : undefined}
-                  onChange={event => setField({ extraChecklist: form.extraChecklist.map((value, i) => (i === index ? event.target.value : value)) })}
+                  onChange={event => setField({ extraChecklist: form.extraChecklist.map((value, position) => (position === index ? event.target.value : value)) })}
                 />
               </div>
               <Button
@@ -137,7 +137,7 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
                 variant="secondary"
                 size="sm"
                 aria-label={t('form.removeExtra')}
-                onClick={() => setField({ extraChecklist: form.extraChecklist.filter((_, i) => i !== index) })}
+                onClick={() => setField({ extraChecklist: form.extraChecklist.filter((_, position) => position !== index) })}
               >
                 <TrashIcon size={14} />
               </Button>
@@ -157,8 +157,8 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
 
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isPending}>{t('form.close')}</Button>
-          <Button type="button" variant="secondary" onClick={() => void save(false)} disabled={isPending}>{t('form.saveDraft')}</Button>
-          <Button type="submit" loading={isPending}>{t('form.submit')}</Button>
+          <Button type="submit" variant="secondary" disabled={isPending}>{t('form.saveDraft')}</Button>
+          <Button type="button" loading={isPending} onClick={() => void save(true)}>{t('form.submit')}</Button>
         </div>
       </form>
     </Modal>

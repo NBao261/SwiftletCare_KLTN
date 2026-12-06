@@ -42,8 +42,10 @@ const ERROR_KEY: Record<OutcomeErrorCode, WorkOrderKey> = {
 };
 
 // Câu báo thành công theo trạng thái phiếu sau khi gửi
-function successKey(status: WorkOrderStatus, isTechnician: boolean): WorkOrderKey {
+function successKey(status: WorkOrderStatus, isTechnician: boolean, isInstallation: boolean): WorkOrderKey {
   if (status === 'WAITING_PARTS') return 'done.doneWaitingParts';
+  // Phiếu lắp đặt kiểm máy gửi đủ dữ liệu, không kiểm phục hồi
+  if (status === 'VERIFYING' && isInstallation) return isTechnician ? 'done.doneCommissioningTechnician' : 'done.doneCommissioning';
   if (status === 'IN_PROGRESS') return 'done.doneNotResolved';
   if (status === 'VERIFYING') return isTechnician ? 'done.doneVerifyingTechnician' : 'done.doneVerifying';
   return isTechnician ? 'done.doneAwaitingTechnician' : 'done.doneAwaiting';
@@ -128,7 +130,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
       { workOrder, input },
       {
         onSuccess: response => {
-          push(t(successKey(response.data.data.status, isTechnician)));
+          push(t(successKey(response.data.data.status, isTechnician, isInstallation)));
           onClose();
         },
         onError: error => push(apiErrorMessage(error), 'error'),

@@ -20,7 +20,7 @@ export const WORK_ORDER_STATUS_TONE: Record<WorkOrderStatus, BadgeTone> = {
 
 export type OwnerAction = 'start' | 'done' | 'receive' | 'approve' | 'reopen' | 'reassign' | 'cancel';
 
-type ActionFields = Pick<WorkOrder, 'status' | 'kind' | 'replacement'>;
+type ActionFields = Pick<WorkOrder, 'status' | 'kind' | 'replacement'> & Partial<Pick<WorkOrder, 'node_id'>>;
 
 // Quản trị viên đã cấp máy thay mà chưa ai nhận
 export function canReceiveReplacement(workOrder: ActionFields): boolean {
@@ -38,6 +38,11 @@ export function needsDeviceRegistration(workOrder: Pick<WorkOrder, 'kind' | 'nod
   return workOrder.kind === 'INSTALLATION' && !workOrder.node_id;
 }
 
+// Phiếu lắp đặt chưa đăng ký máy: bỏ "Báo xong" ở mọi nơi (menu dòng, ngăn kéo)
+function withoutBlocked(workOrder: ActionFields, actions: OwnerAction[]): OwnerAction[] {
+  return needsDeviceRegistration({ kind: workOrder.kind, node_id: workOrder.node_id ?? null }) ? actions.filter(action => action !== 'done') : actions;
+}
+
 // Thao tác của Farm Owner theo trạng thái; phiếu phòng ngừa và lắp đặt không huỷ riêng được (backend 409)
 export function ownerActions(workOrder: ActionFields): OwnerAction[] {
   const { status } = workOrder;
@@ -47,7 +52,7 @@ export function ownerActions(workOrder: ActionFields): OwnerAction[] {
   if (status === 'IN_PROGRESS') actions = ['done', 'reassign', 'cancel'];
   if (status === 'WAITING_PARTS') actions = canReceiveReplacement(workOrder) ? ['receive', 'reassign', 'cancel'] : ['reassign', 'cancel'];
   if (status === 'VERIFYING') actions = ['cancel'];
-  return hasChecklist(workOrder) ? actions.filter(action => action !== 'cancel') : actions;
+  return withoutBlocked(workOrder, hasChecklist(workOrder) ? actions.filter(action => action !== 'cancel') : actions);
 }
 
 // Ai thao tác trên phiếu: chủ nhà yến (mọi việc), kỹ thuật viên (làm phiếu), người chỉ đọc (chuyên gia)
@@ -59,7 +64,7 @@ export function workOrderActions(workOrder: ActionFields, actor: WorkOrderActor)
   if (actor === 'reader') return [];
   if (workOrder.status === 'OPEN') return ['start'];
   if (canReceiveReplacement(workOrder)) return ['receive'];
-  return workOrder.status === 'IN_PROGRESS' ? ['done'] : [];
+  return withoutBlocked(workOrder, workOrder.status === 'IN_PROGRESS' ? ['done'] : []);
 }
 
 // Phòng ngừa kiểm bằng checklist, sửa chữa kiểm bằng dữ liệu

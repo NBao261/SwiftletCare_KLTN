@@ -37,9 +37,14 @@ export default function InstallationReportModal({ planId, line, onClose }: Insta
     setProblem('MISSING'); setNote(''); setPhoto(null); setIsSubmitted(false); setError(null)
   }, [line])
 
-  const photoError = photo && (photo.size > MAX_PHOTO_BYTES || !PHOTO_TYPES.includes(photo.type))
-    ? t('report.photoInvalid')
-    : problem === 'DEFECTIVE' && !photo ? t('report.photoRequired') : null
+  // Ảnh chỉ thuộc máy hỏng: báo thiếu không kiểm và không gửi ảnh
+  function photoErrorOf(): string | null {
+    if (problem !== 'DEFECTIVE') return null
+    if (!photo) return t('report.photoRequired')
+    if (photo.size > MAX_PHOTO_BYTES || !PHOTO_TYPES.includes(photo.type)) return t('report.photoInvalid')
+    return null
+  }
+  const photoError = photoErrorOf()
 
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault()

@@ -35,6 +35,7 @@ const vi = {
   'line.CAMERA': 'Camera đếm chim',
   'line.photos': '{n} ảnh',
   'line.missing': 'Còn thiếu: {items}',
+  'line.oldDevice': 'máy cũ {device}',
 
   'form.createTitle': 'Lập kế hoạch lắp đặt',
   'form.editTitle': 'Sửa kế hoạch lắp đặt',
@@ -120,6 +121,7 @@ const en: Record<InstallationKey, string> = {
   'line.CAMERA': 'Bird-counting camera',
   'line.photos': '{n} photos',
   'line.missing': 'Still missing: {items}',
+  'line.oldDevice': 'previous device {device}',
 
   'form.createTitle': 'Plan an installation',
   'form.editTitle': 'Edit the installation plan',

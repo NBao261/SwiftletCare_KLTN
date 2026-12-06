@@ -271,7 +271,8 @@ export default function WorkOrderDetailDrawer({
                       {entry.repair_work_order_id && <span className="text-xs font-semibold text-safetyOrange">{t('detail.checklistRepair')}</span>}
                       {canRecordChecklist && (
                         <div className="flex gap-2 pt-1">
-                          {(['OK', 'DEFECT'] as const).map(result => (
+                          {/* Phiếu lắp đặt đã đăng ký máy: máy hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
+                          {(workOrder.kind === 'INSTALLATION' && workOrder.node_id ? ['OK'] as const : ['OK', 'DEFECT'] as const).map(result => (
                             <Button
                               key={result}
                               size="sm"
@@ -301,7 +302,7 @@ export default function WorkOrderDetailDrawer({
                 <div className="flex flex-col gap-3 rounded-xl border border-warmGray/30 p-3">
                   <dl className="grid grid-cols-2 gap-3">
                     <Field label={t('detail.cause')}>{workOrder.cause ? t(`cause.${workOrder.cause}`) : NO_VALUE}</Field>
-                    <Field label={t('detail.result')}>{workOrder.result ? t(`result.${workOrder.result}`) : NO_VALUE}</Field>
+                    <Field label={t('detail.result')}>{workOrder.result ? t(workOrder.kind === 'INSTALLATION' ? 'result.installed' : `result.${workOrder.result}`) : NO_VALUE}</Field>
                   </dl>
                   {workOrder.work_note && (
                     <dl><Field label={t('detail.workNote')}><span className="whitespace-pre-line font-normal">{workOrder.work_note}</span></Field></dl>
@@ -357,7 +358,7 @@ export default function WorkOrderDetailDrawer({
 
       {/* Phiếu lắp đặt chưa đóng không huỷ riêng được */}
       {workOrder && actor === 'owner' && workOrder.kind === 'INSTALLATION' && ['OPEN', 'IN_PROGRESS', 'WAITING_PARTS'].includes(workOrder.status) && (
-        <p className="pt-3 text-xs text-warmGray">{t('detail.installationHint')}</p>
+        <p className="pt-3 text-xs text-warmGray">{t(workOrder.node_id ? 'detail.installationHintRegistered' : 'detail.installationHint')}</p>
       )}
 
       {/* Nút thao tác theo trạng thái và người xem (workOrderActions); lắp đặt chưa đăng ký thì khoá báo xong */}

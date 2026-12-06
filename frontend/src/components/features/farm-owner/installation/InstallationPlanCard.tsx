@@ -43,13 +43,16 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
   const [actionError, setActionError] = useState<string | null>(null)
   const shown = open ?? (showOld ? lastClosed : null)
 
-  async function run(action: () => Promise<unknown>, done: InstallationKey): Promise<void> {
+  // true khi thành công, để nơi gọi chỉ đóng popup lúc đó
+  async function run(action: () => Promise<unknown>, done: InstallationKey): Promise<boolean> {
     setActionError(null)
     try {
       await action()
       push(t(done))
+      return true
     } catch (runError) {
       setActionError(apiErrorMessage(runError))
+      return false
     }
   }
 
@@ -71,7 +74,11 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
       key: 'note', header: t('line.note'), className: 'w-[22%]',
       render: line => (
         <div className="flex flex-col items-start gap-1 text-sm">
-          {line.problem && <span className="text-orange-800">{t(`problem.${line.problem.kind}`)}{line.problem.note ? `: ${line.problem.note}` : ''}</span>}
+          {line.problem && (
+            <span className="text-orange-800">
+              {t(`problem.${line.problem.kind}`)}{line.problem.device_id && ` · ${t('line.oldDevice', { device: line.problem.device_id })}`}{line.problem.note && `: ${line.problem.note}`}
+            </span>
+          )}
           {line.work_order && line.work_order.missing.length > 0 && <span className="text-warmGray">{t('line.missing', { items: line.work_order.missing.join(', ') })}</span>}
           {shown && canReportLine(line, shown.status) && (
             <Button variant="secondary" size="sm" onClick={() => setReporting(line)}>{t('action.report')}</Button>
@@ -145,7 +152,7 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
         loading={cancel.isPending}
         onSubmit={reason => {
           if (!open) return
-          void run(() => cancel.mutateAsync({ id: open._id, reason }), 'cancel.done').then(() => setCancelling(false))
+          void run(() => cancel.mutateAsync({ id: open._id, reason }), 'cancel.done').then(isDone => { if (isDone) setCancelling(false) })
         }}
       />
     </FarmFrame>

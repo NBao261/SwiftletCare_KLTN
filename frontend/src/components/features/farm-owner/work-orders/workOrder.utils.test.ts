@@ -62,6 +62,9 @@ describe('phiếu lắp đặt (FARM-FR-020)', () => {
     expect(needsDeviceRegistration({ kind: 'INSTALLATION', node_id: 'n1' })).toBe(false);
     expect(needsDeviceRegistration({ kind: 'REPAIR', node_id: null })).toBe(false);
     expect(approvalDescriptionKey({ kind: 'INSTALLATION', alert_id: null, alert_type: null })).toBe('approve.descInstallation');
+    expect(ownerActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null })).toEqual(['reassign']);
+    expect(workOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null }, 'technician')).toEqual([]);
+    expect(workOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: 'n1' }, 'technician')).toEqual(['done']);
   });
 });
 
