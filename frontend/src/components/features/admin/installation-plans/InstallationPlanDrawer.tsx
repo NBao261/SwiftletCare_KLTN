@@ -38,7 +38,11 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
   }, [plan?._id])
 
   const canAllocate = Boolean(plan && ALLOCATING_STATUSES.includes(plan.status))
-  const available = useMemo(() => (stock ?? []).filter(device => ALLOCATABLE.includes(device.stock_status)), [stock])
+  // Kho vẫn báo IN_STOCK với máy đã cấp cho kế hoạch này: bỏ các máy đó (backend trả 409)
+  const available = useMemo(() => {
+    const allocated = new Set((plan?.devices ?? []).map(line => line.provisioned_device_id).filter(Boolean))
+    return (stock ?? []).filter(device => ALLOCATABLE.includes(device.stock_status) && !allocated.has(device._id))
+  }, [stock, plan])
   const items = Object.entries(chosen).map(([index, id]) => ({ index: Number(index), provisioned_device_id: id }))
 
   function save() {
