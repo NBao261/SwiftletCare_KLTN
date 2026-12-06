@@ -28,6 +28,7 @@ const MATRIX: Record<string, Role[]> = {
   '/system/health': [ADMIN],
   '/system/device-stock': [ADMIN],
   '/system/replacement-requests': [ADMIN],
+  '/system/installation-plans': [ADMIN],
   '/system/settings': [ADMIN],
   '/system/audit-log': [ADMIN],
   '/users': [ADMIN],

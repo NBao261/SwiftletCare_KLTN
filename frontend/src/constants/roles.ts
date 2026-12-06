@@ -92,6 +92,7 @@ export const MENU_ACCESS: { path: string; roles: Role[] }[] = [
   { path: '/system/audit-log', roles: ADMIN_ONLY },
   { path: '/system/device-stock', roles: ADMIN_ONLY },
   { path: '/system/replacement-requests', roles: ADMIN_ONLY },
+  { path: '/system/installation-plans', roles: ADMIN_ONLY },
   { path: '/analytics',        roles: FARM_WORK_ROLES },
   { path: '/vision',           roles: FARM_WORK_ROLES },
   { path: '/health',           roles: FARM_WORK_ROLES },
