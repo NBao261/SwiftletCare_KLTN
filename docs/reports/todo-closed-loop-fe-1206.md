@@ -51,6 +51,7 @@ damage: { part: string; replaced_on_site: boolean } | null;
 replacement: {
   kind: 'SENSOR' | 'CAMERA';
   provisioned_device_id: string | null;
+  device_id: string | null;      // mã trên nhãn của máy được cấp (#374)
   requested_at: string;
   allocated_at: string | null;
   allocated_by: string | null;
@@ -195,7 +196,7 @@ Hàm thuần đặt cạnh modal, `workOrderOutcome.ts` + `workOrderOutcome.test
 `WorkOrderDetailDrawer.tsx`:
 
 - Khối "Kết cục" khi `outcome` có giá trị: nhãn kết cục; Báo động giả thì giá trị đo và các giá trị đề xuất (tên tham số, cũ → đề xuất), cùng trạng thái mục đề xuất nếu `false_alert.review_id` có (nút "Xem đề xuất" mở `/domain-expert/reviews?tab=proposals` cho chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia); Thiết bị hỏng thì bộ phận và đã thay hay chưa; Chưa xử lý được thì `tried_note`.
-- Trạng thái "Chờ thiết bị thay": dòng thời gian ba mốc từ `replacement` (Đã yêu cầu `requested_at` · Quản trị viên đã cấp `allocated_at` · Đã nhận `received_at`). Khi `allocated_at` có và `received_at` trống, Kỹ thuật viên và Chủ nhà yến thấy nút "Nhận máy thay": modal gõ mã trên nhãn (web không quét QR), gọi `receiveReplacement`. Lỗi 409 hiện câu của nhóm xung đột, cộng một câu riêng "Mã này không phải máy Quản trị viên đã cấp cho phiếu" (backend không trả mã lỗi riêng; đừng hiện chữ backend). Nhận xong phiếu về "Đang làm": dòng gợi ý "Thay thiết bị ở mục Thêm thao tác của thiết bị, rồi báo xong" với liên kết mở ngăn thiết bị (`DeviceDetailDrawer`, luồng thay sẵn có).
+- Trạng thái "Chờ thiết bị thay": dòng thời gian ba mốc từ `replacement` (Đã yêu cầu `requested_at` · Quản trị viên đã cấp `allocated_at` · Đã nhận `received_at`). Mốc cấp ghi mã máy được cấp (`replacement.device_id`, ví dụ "Đã cấp SC-0012"). Khi `allocated_at` có và `received_at` trống, Kỹ thuật viên và Chủ nhà yến thấy nút "Nhận máy thay": modal gõ mã trên nhãn (web không quét QR), gọi `receiveReplacement`. Lỗi 409 hiện câu của nhóm xung đột, cộng một câu riêng "Mã này không phải máy Quản trị viên đã cấp cho phiếu" (backend không trả mã lỗi riêng; đừng hiện chữ backend). Nhận xong phiếu về "Đang làm": dòng gợi ý "Thay thiết bị ở mục Thêm thao tác của thiết bị, rồi báo xong" với liên kết mở ngăn thiết bị (`DeviceDetailDrawer`, luồng thay sẵn có).
 - Chuyên gia chỉ đọc (như hiện nay); Quản trị viên không thấy phiếu.
 
 Danh sách phiếu (`FarmOwnerWorkOrdersPage`, `WorkOrderTable`, `constants/workOrders.i18n.ts`): thêm tab "Chờ thiết bị thay" (`tab.WAITING_PARTS`) và màu badge (tông cảnh báo nhẹ, lấy token sẵn có ở FE_Design 2.10). `HouseOpsMetricsCard` không đổi.
@@ -205,7 +206,7 @@ Danh sách phiếu (`FarmOwnerWorkOrdersPage`, `WorkOrderTable`, `constants/work
 Thêm tab "Yêu cầu máy thay" vào nhóm tab Thiết bị của Quản trị viên (cạnh "Kho thiết bị" và "Cập nhật firmware", `menuCatalog.ts`), route `/system/replacement-requests` (`ADMIN_ONLY`, dòng `MENU_ACCESS`, nhãn `navigation.i18n.ts`), trang `pages/admin/AdminReplacementRequestsPage.tsx`, chữ qua `t()`.
 
 - Hai tab trạng thái: "Chờ cấp" (`OPEN`, mặc định) và "Đã cấp" (`ALLOCATED`). Bảng `DataTable`: Trang trại, Nhà, Loại (Bộ điều khiển / Camera đếm chim), Máy hỏng (`damaged_device_id`), Bộ phận hỏng, Yêu cầu lúc, Máy đã cấp, Cấp lúc. Sắp theo yêu cầu cũ nhất trước (backend đã sắp).
-- Nút "Cấp máy" ở dòng chờ: modal chọn một mục kho cùng loại (`deviceStockApi.list({ kind })`, ẩn mục đã thu hồi và đang dùng nếu danh sách có cờ đó; backend kiểm lại và trả 409 khi khác loại, đã thu hồi, đang dùng hoặc đã cấp cho nơi khác). Có ô tìm theo mã nhãn.
+- Nút "Cấp máy" ở dòng chờ: modal chọn một mục kho cùng loại từ `deviceStockApi.list({ kind, available: true })` (thêm `available?: true` vào `ListDeviceStockQuery`): chỉ máy cấp được, tức chưa thu hồi, không đang dùng, chưa cấp hay bị báo thiếu, hỏng ở nơi khác. Hai người cấp cùng lúc thì backend vẫn trả 409; khi đó tải lại danh sách. Có ô tìm theo mã nhãn.
 - Không có thao tác huỷ yêu cầu (backend không có). Không hiện số đo hay cảnh báo môi trường của nhà (FARM-FR-009).
 
 ### 2.5 Hàng đợi chuyên gia: đề xuất từ hiện trường (web; Tuấn)
@@ -331,7 +332,7 @@ Phiếu `kind = INSTALLATION` hiện trong danh sách phiếu như phiếu bảo
 Tab "Kế hoạch lắp đặt" trong nhóm Thiết bị (cạnh "Kho thiết bị", "Yêu cầu máy thay"), route `/system/installation-plans` (`ADMIN_ONLY`), trang `pages/admin/AdminInstallationPlansPage.tsx`, chữ qua `t()`.
 
 - Danh sách: tab "Chờ cấp" (`SUBMITTED`, mặc định), "Đang lắp" (`ALLOCATED` + `INSTALLING`; đánh dấu kế hoạch có dòng `REPLACEMENT_REQUESTED`), "Xong" (`COMMISSIONED`, `CANCELLED`). Cột: Trang trại · Nhà · Số Bộ điều khiển · Số Camera · Gửi lúc · Trạng thái.
-- Chi tiết (ngăn kéo): bảng dòng máy, ô chọn mục kho cùng loại ở mỗi dòng `PLANNED` hoặc `REPLACEMENT_REQUESTED` (`deviceStockApi.list({ kind })`, không chọn trùng một máy cho hai dòng: client chặn, backend 409). "Lưu cấp máy" gửi một lần mọi dòng đã chọn (`items` với `index` của dòng); cấp đủ thì kế hoạch sang "Đã cấp máy". Dòng thay máy hiện vấn đề và ảnh.
+- Chi tiết (ngăn kéo): bảng dòng máy, ô chọn mục kho cùng loại ở mỗi dòng `PLANNED` hoặc `REPLACEMENT_REQUESTED` (`deviceStockApi.list({ kind, available: true })`; máy bị báo thiếu hay hỏng không có trong danh sách, kể cả cho chính dòng đó; không chọn trùng một máy cho hai dòng: client chặn, backend 409). "Lưu cấp máy" gửi một lần mọi dòng đã chọn (`items` với `index` của dòng); cấp đủ thì kế hoạch sang "Đã cấp máy". Dòng thay máy hiện vấn đề và ảnh.
 - "Trả về" (lý do bắt buộc) khi `SUBMITTED`.
 - Không hiện số đo hay cảnh báo môi trường (FARM-FR-009); in nhãn vẫn ở trang Kho thiết bị.
 
@@ -393,8 +394,7 @@ Ngày trong hạn mức → dòng xanh; ngày vượt có đề xuất → dự 
 
 ## 6. Việc còn mở
 
-1. **Mã máy thay trong phiếu.** `replacement` của phiếu chỉ có `provisioned_device_id` (ObjectId, không được hiện). Muốn hiện "Máy được cấp: SC-0012" ở chi tiết phiếu và trước khi quét thì backend cần thêm `replacement.device_id` vào phản hồi `GET /work-orders/:id`. Bảo thêm ở một PR nhỏ nếu W-1 cần; tới lúc đó màn chỉ ghi "Quản trị viên đã cấp máy thay".
-2. **Danh sách kho chưa lọc máy rảnh.** `GET /admin/provisioned-devices` chỉ lọc theo loại; modal cấp máy (§2.4, §4.4) có thể hiện cả máy đang dùng, backend trả 409 khi chọn. Nếu khó dùng, Bảo thêm tham số `available=true`.
-3. **Đường hạn mức theo giờ** (§3.3) là hạn mức ngày chia 24, chỉ để nhìn. Nếu mentor muốn biểu đồ cộng dồn trong ngày so với hạn mức ngày, đổi ở W-2 trước khi làm mobile.
-4. **Ngân sách 274 lần/ngày** có thể khiến gần như ngày nào cũng vượt (todo-closed-loop-1205 §9, câu 1): thẻ rà soát vẫn hiện đúng số; đổi hằng số là việc của Report 3 §4.5.
-5. **Seed cho e2e** (§2.8, §4.7): phiếu `IN_PROGRESS` có cảnh báo thiết bị, mục kho rảnh mỗi loại. Hỏi Bảo trước khi viết spec.
+1. **Đã xong:** `replacement.device_id` trong phản hồi phiếu (#374) và `GET /admin/provisioned-devices?available=true` (#376). Các màn §2.3, §2.4, §4.4 đã viết theo hai điểm này.
+2. **Đường hạn mức theo giờ** (§3.3) là hạn mức ngày chia 24, chỉ để nhìn. Nếu mentor muốn biểu đồ cộng dồn trong ngày so với hạn mức ngày, đổi ở W-2 trước khi làm mobile.
+3. **Ngân sách 274 lần/ngày** có thể khiến gần như ngày nào cũng vượt (todo-closed-loop-1205 §9, câu 1): thẻ rà soát vẫn hiện đúng số; đổi hằng số là việc của Report 3 §4.5.
+4. **Seed cho e2e** (§2.8, §4.7): phiếu `IN_PROGRESS` có cảnh báo thiết bị, mục kho rảnh mỗi loại. Hỏi Bảo trước khi viết spec.
