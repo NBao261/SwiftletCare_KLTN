@@ -99,13 +99,15 @@ describe('rà soát đóng cắt mỗi ngày', () => {
 
     expect(await runSwitchingReview(NOW)).toEqual({ reviewed: 1, proposed: 1 })
     const proposal = (await CoefficientProposal.findOne({ zone_id: ctx.zone._id }).lean())!
-    expect(proposal).toMatchObject({ status: 'PROPOSED', source: 'SWITCHING_REVIEW' })
+    expect(proposal).toMatchObject({ status: 'PROPOSED', source: 'SWITCHING_REVIEW', review_date: DAY })
     expect(proposal.submitted_by).toBeUndefined()
     const p = proposal.predicted!
     expect(p.switchesMistingSuggested + p.switchesVentilationSuggested).toBeLessThan(p.switchesMistingNow + p.switchesVentilationNow)
     expect(p.inRangeSuggested).toBeGreaterThanOrEqual(p.inRangeNow - 2)
     expect((await Zone.findById(ctx.zone._id).lean())!.fuzzy_tuning).toEqual(before)
 
+    // Job chạy trễ (hay chạy tay) vài ngày sau vẫn gắn đúng ngày được rà
+    await CoefficientProposal.collection.updateOne({ _id: proposal._id }, { $set: { created_at: new Date(NOW.getTime() + 3 * 86_400_000) } })
     const data = await review(ctx)
     expect(data.relays[0]).toMatchObject({ relay: 'misting', auto_switches: 400, budget: 274, over_budget: true, short_cycles: 0 })
     expect(data.proposal._id).toBe(String(proposal._id))

@@ -102,10 +102,8 @@ export async function getSwitchingReview(user: CurrentUser, zoneId: string, date
   const day = date ?? vnDateOf(new Date(now.getTime() - DAY_MS))
   if (day > vnDateOf(now)) throw BadRequestError('Chưa tới ngày này')
   const review = await reviewZoneDay(zone._id, day, now)
-  // Rà soát của ngày D chạy lúc 00:20 ngày D+1
-  const proposal = await CoefficientProposal.findOne({
-    zone_id: zone._id, source: 'SWITCHING_REVIEW', created_at: { $gte: review.to, $lt: new Date(review.to.getTime() + DAY_MS) },
-  }).sort({ created_at: -1 }).lean()
+  const proposal = await CoefficientProposal.findOne({ zone_id: zone._id, source: 'SWITCHING_REVIEW', review_date: day })
+    .sort({ created_at: -1 }).lean()
   if (proposal) return { ...review, proposal, predicted: proposal.predicted ?? null, reason: null }
   if (!review.needs_review) return { ...review, proposal: null, predicted: null, reason: 'Trong hạn mức đóng cắt và không có chu kỳ ngắn' }
   const live = await suggestTuning(zone, review.to < now ? review.to : now, { minimiseSwitching: true })
@@ -130,7 +128,7 @@ export async function runSwitchingReview(now = new Date()): Promise<{ reviewed: 
       const house = await House.findById(zone.house_id).select('farm_id').lean()
       const farm = house ? await Farm.findById(house.farm_id).select('members') : null
       if (!farm) continue
-      await openSwitchingProposal(zone, farm, result.suggestion, result.predicted)
+      await openSwitchingProposal(zone, farm, result.suggestion, result.predicted, date)
       proposed++
     } catch (err) {
       logger.error('Rà soát đóng cắt của Zone thất bại', { err, zoneId: String(zone._id) })

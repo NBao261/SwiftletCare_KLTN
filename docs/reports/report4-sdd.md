@@ -960,6 +960,7 @@ erDiagram
     ObjectId zone_id FK
     ObjectId submitted_by FK "none when the daily review opened it"
     string source "OWNER | SWITCHING_REVIEW"
+    string review_date "day reviewed, SWITCHING_REVIEW only"
     object suggested_values
     object current_values
     object predicted "in-range time, switches per relay"

@@ -12,6 +12,8 @@ export interface ICoefficientProposal extends Document {
   farm_id: Types.ObjectId
   submitted_by?: Types.ObjectId
   source?: CoefficientProposalSource
+  // Rà soát đóng cắt: ngày được rà (YYYY-MM-DD giờ Việt Nam), job chạy trễ vẫn tìm đúng ngày
+  review_date?: string
   suggested_values: Partial<FuzzyTuning>
   current_values: FuzzyTuning
   predicted?: Record<string, number>
@@ -30,6 +32,7 @@ const coefficientProposalSchema = new Schema<ICoefficientProposal>(
     submitted_by:     { type: Schema.Types.ObjectId, ref: 'User' },
     // Bản ghi cũ không có source là OWNER
     source:           { type: String, enum: ['OWNER', 'SWITCHING_REVIEW'] satisfies CoefficientProposalSource[] },
+    review_date:      { type: String, match: /^\d{4}-\d{2}-\d{2}$/ },
     suggested_values: { type: Schema.Types.Mixed, required: true },
     current_values:   { type: Schema.Types.Mixed, required: true },
     predicted:        { type: Schema.Types.Mixed },

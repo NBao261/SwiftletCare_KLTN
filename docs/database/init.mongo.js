@@ -555,6 +555,9 @@ ensureCollection("coefficientproposals", {
       "bsonType": ["string", "null"],
       "enum": ["OWNER", "SWITCHING_REVIEW", null]
     },
+    "review_date": {
+      "bsonType": ["string", "null"]
+    },
     "suggested_values": {},
     "current_values": {},
     "predicted": {},

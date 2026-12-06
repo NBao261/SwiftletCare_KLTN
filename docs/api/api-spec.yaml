@@ -9562,6 +9562,7 @@ components:
         farm_id: { type: string }
         submitted_by: { type: string, nullable: true, description: "Trống khi rà soát đóng cắt mở" }
         source: { type: string, enum: [OWNER, SWITCHING_REVIEW], nullable: true, description: "Bản ghi cũ không có là OWNER" }
+        review_date: { type: string, format: date, nullable: true, description: "SWITCHING_REVIEW: ngày được rà soát (giờ Việt Nam)" }
         suggested_values: { type: object, description: "Hệ số gợi ý lúc gửi (fuzzy_humidity_band, fuzzy_temp_band, fuzzy_fan_dry_level; SWITCHING_REVIEW thêm fuzzy_window_sec)" }
         current_values: { type: object, description: "Hệ số đang dùng lúc gửi" }
         predicted: { type: object, nullable: true, description: "% thời gian trong ngưỡng, % phun, số lần đóng cắt mỗi relay và chu kỳ ngắn dự kiến (hiện tại / gợi ý)" }

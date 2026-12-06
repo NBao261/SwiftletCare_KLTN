@@ -67,14 +67,14 @@ async function notifyExpertsOfProposal(farmId: unknown, owner: CurrentUser, zone
 // Rà soát đóng cắt mở thay đề xuất đang chờ của Zone; không áp gì
 export async function openSwitchingProposal(
   zone: { _id: unknown; name: string; farm_id?: unknown; fuzzy_tuning: object }, farm: Pick<IFarm, '_id' | 'members'>,
-  suggestion: Record<string, unknown>, predicted: Record<string, number>,
+  suggestion: Record<string, unknown>, predicted: Record<string, number>, reviewDate: string,
 ): Promise<ICoefficientProposal> {
   let proposal: ICoefficientProposal | undefined
   for (let attempt = 1; !proposal; attempt++) {
     await CoefficientProposal.updateMany({ zone_id: zone._id, status: 'PROPOSED' }, { status: 'SUPERSEDED' })
     try {
       proposal = await CoefficientProposal.create({
-        zone_id: zone._id, farm_id: farm._id, source: 'SWITCHING_REVIEW',
+        zone_id: zone._id, farm_id: farm._id, source: 'SWITCHING_REVIEW', review_date: reviewDate,
         suggested_values: suggestion, current_values: zone.fuzzy_tuning, predicted,
       })
     } catch (err) {
