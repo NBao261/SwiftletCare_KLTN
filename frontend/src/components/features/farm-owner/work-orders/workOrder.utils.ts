@@ -28,7 +28,17 @@ export function canReceiveReplacement(workOrder: ActionFields): boolean {
   return workOrder.status === 'WAITING_PARTS' && Boolean(replacement?.allocated_at) && !replacement?.received_at;
 }
 
-// Thao tác của Farm Owner theo trạng thái; phiếu phòng ngừa không huỷ được (backend 409)
+// Phiếu kiểm bằng checklist: phòng ngừa và lắp đặt
+export function hasChecklist(workOrder: Pick<WorkOrder, 'kind'>): boolean {
+  return workOrder.kind !== 'REPAIR';
+}
+
+// Phiếu lắp đặt chưa đăng ký thiết bị: chưa báo xong được (backend 422)
+export function needsDeviceRegistration(workOrder: Pick<WorkOrder, 'kind' | 'node_id'>): boolean {
+  return workOrder.kind === 'INSTALLATION' && !workOrder.node_id;
+}
+
+// Thao tác của Farm Owner theo trạng thái; phiếu phòng ngừa và lắp đặt không huỷ riêng được (backend 409)
 export function ownerActions(workOrder: ActionFields): OwnerAction[] {
   const { status } = workOrder;
   let actions: OwnerAction[] = [];
@@ -37,7 +47,7 @@ export function ownerActions(workOrder: ActionFields): OwnerAction[] {
   if (status === 'IN_PROGRESS') actions = ['done', 'reassign', 'cancel'];
   if (status === 'WAITING_PARTS') actions = canReceiveReplacement(workOrder) ? ['receive', 'reassign', 'cancel'] : ['reassign', 'cancel'];
   if (status === 'VERIFYING') actions = ['cancel'];
-  return workOrder.kind === 'PREVENTIVE' ? actions.filter(action => action !== 'cancel') : actions;
+  return hasChecklist(workOrder) ? actions.filter(action => action !== 'cancel') : actions;
 }
 
 // Ai thao tác trên phiếu: chủ nhà yến (mọi việc), kỹ thuật viên (làm phiếu), người chỉ đọc (chuyên gia)
@@ -55,8 +65,9 @@ export function workOrderActions(workOrder: ActionFields, actor: WorkOrderActor)
 // Phòng ngừa kiểm bằng checklist, sửa chữa kiểm bằng dữ liệu
 export function approvalDescriptionKey(
   workOrder: Pick<WorkOrder, 'kind' | 'alert_id' | 'alert_type' | 'device_left'>,
-): 'approve.descPreventive' | 'approve.descUnverified' | 'approve.desc' {
+): 'approve.descPreventive' | 'approve.descInstallation' | 'approve.descUnverified' | 'approve.desc' {
   if (workOrder.kind === 'PREVENTIVE') return 'approve.descPreventive';
+  if (workOrder.kind === 'INSTALLATION') return 'approve.descInstallation';
   return isRecoveryUnverified(workOrder) ? 'approve.descUnverified' : 'approve.desc';
 }
 

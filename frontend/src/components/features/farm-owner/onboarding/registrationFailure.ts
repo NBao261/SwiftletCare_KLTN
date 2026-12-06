@@ -33,6 +33,11 @@ const BY_CODE: Record<string, RegistrationFailure> = {
     title: 'Thiết bị đang thuộc một trang trại khác',
     detail: 'Liên hệ Quản trị viên để gỡ thiết bị khỏi trang trại đó rồi đăng ký lại.',
   },
+  DEVICE_RESERVED: {
+    tone: 'warning',
+    title: 'Máy này đã được cấp cho kế hoạch lắp đặt của một nhà khác',
+    detail: 'Lắp máy ở đúng nhà của kế hoạch, hoặc nhờ Quản trị viên cấp lại máy.',
+  },
   SETUP_LOCATION_NOT_ALLOWED: {
     tone: 'error',
     title: 'Bạn không thiết lập được thiết bị ở vị trí này',

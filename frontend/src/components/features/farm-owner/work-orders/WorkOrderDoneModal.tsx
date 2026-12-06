@@ -93,8 +93,9 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
   // Bảo trì chưa có ảnh nào thì chưa báo xong được
   const needsMaintenancePhoto = missingMaintenancePhoto(detail ?? workOrder, form.photos.length);
   const badPhoto = form.photos.some(photo => photo.size > MAX_PHOTO_BYTES || !PHOTO_TYPES.includes(photo.type));
-  // Nguyên nhân hỏi khi đã sửa: xử lý xong, hoặc thiết bị hỏng đã thay tại chỗ
-  const showsCause = !isRepair || outcome === 'FIXED' || (outcome === 'DEVICE_DAMAGED' && form.replacedOnSite === true);
+  // Nguyên nhân hỏi khi đã sửa: xử lý xong, hoặc thiết bị hỏng đã thay tại chỗ; lắp đặt không có nguyên nhân hỏng
+  const isInstallation = workOrder?.kind === 'INSTALLATION';
+  const showsCause = !isInstallation && (!isRepair || outcome === 'FIXED' || (outcome === 'DEVICE_DAMAGED' && form.replacedOnSite === true));
   const showsPhotos = !isRepair || outcome !== 'NOT_RESOLVED';
 
   // Popup không unmount giữa các lần mở: xoá lựa chọn cũ mỗi lần mở
@@ -241,8 +242,10 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
                 className="text-sm"
                 onChange={event => update({ photos: Array.from(event.target.files ?? []).slice(0, photoSlots) })}
               />
-              {workOrder?.kind === 'PREVENTIVE' && (
-                <p className={needsMaintenancePhoto ? 'text-xs font-semibold text-alertRed' : 'text-xs text-warmGray'}>{t('done.photoRequired')}</p>
+              {workOrder && workOrder.kind !== 'REPAIR' && (
+                <p className={needsMaintenancePhoto ? 'text-xs font-semibold text-alertRed' : 'text-xs text-warmGray'}>
+                  {t(workOrder.kind === 'INSTALLATION' ? 'done.photoRequiredInstallation' : 'done.photoRequired')}
+                </p>
               )}
               {(outcome === 'FALSE_ALERT' || outcome === 'DEVICE_DAMAGED') && isRepair && !shownErrors.photos && (
                 <p className="text-xs text-warmGray">{t('done.photoNeeded')}</p>
