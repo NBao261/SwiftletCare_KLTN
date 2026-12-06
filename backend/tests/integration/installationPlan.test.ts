@@ -13,6 +13,7 @@ import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { Telemetry } from '@/models/telemetry.model'
 import { User } from '@/models/user.model'
 import { WorkOrder } from '@/models/workOrder.model'
+import { notifyUser } from '@/services/notification.service'
 import { createProvisionedDevice } from '@/services/provisionedDevice.service'
 import { verifyInstallationWorkOrders } from '@/services/workOrder.service'
 import type { Role } from '@/types'
@@ -253,6 +254,17 @@ describe('kế hoạch lắp đặt', () => {
     const scans = await Promise.all([1, 2].map(() => ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_b' })))
     expect(scans.map(r => r.status)).toEqual([200, 200])
     expect(await WorkOrder.countDocuments({ installation_line_id: (await InstallationPlan.findById(id).lean())!.devices[1]._id })).toBe(1)
+  })
+
+  it('báo phiếu lắp đặt lỗi thì phiếu vẫn giữ trên dòng kế hoạch, quét lại không mở phiếu thứ hai', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    ;(notifyUser as jest.Mock).mockRejectedValueOnce(new Error('notify down'))
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    const wo = await workOrderOf(id, 0)
+    expect(String((await InstallationPlan.findById(id).lean())!.devices[0].work_order_id)).toBe(String(wo._id))
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    expect(await WorkOrder.countDocuments({ installation_plan_id: id })).toBe(1)
   })
 
   it('mục checklist hỏng không xin được máy thay thì không được ghi', async () => {

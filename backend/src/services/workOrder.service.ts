@@ -1200,7 +1200,12 @@ export async function openInstallationWorkOrder(
     assignee_id: assignee ?? undefined, ...(assignee && { assigned_at: new Date() }), opened_by: user._id,
     history: [historyEntry(undefined, 'OPEN', user._id)],
   })
-  await notifyAll(await handlerIds(wo), wo, `Phiếu lắp đặt mới: ${wo.title}`, wo.description ?? '')
+  // Phiếu đã có: báo lỗi mà ném ra thì bên gọi trả chỗ giữ id, quét lại sẽ mở phiếu thứ hai
+  try {
+    await notifyAll(await handlerIds(wo), wo, `Phiếu lắp đặt mới: ${wo.title}`, wo.description ?? '')
+  } catch (err) {
+    logger.warn('Báo phiếu lắp đặt mới thất bại', { err, workOrderId: String(wo._id) })
+  }
   return wo
 }
 
