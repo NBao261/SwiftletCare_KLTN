@@ -1,9 +1,10 @@
-// CoefficientProposalCard.tsx: Thẻ đề xuất hệ số mờ Fuzzy của Farm Owner
+// CoefficientProposalCard.tsx: Thẻ đề xuất hệ số mờ của Chủ nhà yến hoặc của rà soát đóng cắt
 
 import { useState } from 'react';
 import { ArrowRightIcon } from '@phosphor-icons/react';
 import { Badge, Button, type BadgeTone } from '@/components/ui';
-import { formatDateTime } from '@/lib/i18n';
+import { formatDateTime, formatStandardDate } from '@/lib/i18n';
+import { switchingPredictions, type SwitchingMetric } from '@/lib/switchingPrediction';
 import { useAllZones } from '@/hooks/shared/useFarms';
 import ProposalRejectModal from './ProposalRejectModal';
 import type {
@@ -17,7 +18,7 @@ interface CoefficientProposalCardProps {
   onApprove: (proposalId: string) => Promise<void>;
   onReject: (proposalId: string, note: string) => Promise<boolean>;
   isProcessing?: boolean;
-  // Farm Owner xem mục duyệt, đề xuất nhưng không duyệt (chỉ của Domain Expert)
+  // Không có quyền quyết: chỉ xem (chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia, mới quyết)
   readOnly?: boolean;
 }
 
@@ -34,6 +35,13 @@ const FUZZY_LABELS: Record<string, string> = translated({
   fuzzy_fan_dry_level: 'Mức quạt khử ẩm (%)',
   fuzzy_window_sec: 'Chu kỳ điều khiển (giây)',
   fuzzy_input_filter: 'Lọc nhiễu số đo',
+});
+
+// Tên chỉ số đóng cắt trong khối dự đoán
+const SWITCHING_LABELS: Record<SwitchingMetric, string> = translated({
+  switchesMisting: 'Lần đóng cắt phun sương mỗi ngày',
+  switchesVentilation: 'Lần đóng cắt quạt mỗi ngày',
+  shortCycles: 'Chu kỳ ngắn',
 });
 
 // Định dạng giá trị hệ số mờ hiển thị
@@ -73,10 +81,12 @@ export default function CoefficientProposalCard({
   const { data: allZones } = useAllZones();
   const zoneInfo = allZones?.find(zone => zone._id === proposal.zone_id);
 
+  // Rà soát đóng cắt không có người gửi: ghi Hệ thống
+  const isSwitchingReview = proposal.source === 'SWITCHING_REVIEW';
   const authorName =
     typeof proposal.submitted_by === 'object' && proposal.submitted_by?.full_name
       ? proposal.submitted_by.full_name
-      : t('Chủ nhà yến');
+      : proposal.submitted_by ? t('Chủ nhà yến') : t('Hệ thống');
 
   const deciderName =
     typeof proposal.decided_by === 'object' && proposal.decided_by?.full_name
@@ -91,15 +101,22 @@ export default function CoefficientProposalCard({
   if (predicted?.inRangeSuggested !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${predicted.inRangeNow ?? '—'}% → ${predicted.inRangeSuggested}%`);
   if (predicted?.mistingSuggested !== undefined) predictedParts.push(`${t('Tần suất phun sương')} ${predicted.mistingNow ?? '—'}% → ${predicted.mistingSuggested}%`);
   if (predicted?.in_range_pct !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${predicted.in_range_pct}%`);
+  for (const row of switchingPredictions(predicted)) predictedParts.push(`${SWITCHING_LABELS[row.metric]} ${row.now} → ${row.suggested}`);
 
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-warmGray/15 bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h4 className="text-sm font-semibold text-charcoal">{t('Đề xuất hệ số mờ')}</h4>
+          <h4 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-charcoal">
+            {t('Đề xuất hệ số mờ')}
+            {isSwitchingReview && <Badge tone="info">{t('Rà soát đóng cắt')}</Badge>}
+          </h4>
           <p className="mt-0.5 text-small text-warmGray">
             <span className="font-semibold text-charcoal">{zoneInfo ? `${zoneInfo.farmName} · ${zoneInfo.name}` : t('Zone không xác định')}</span> · {authorName} · {formatDateTime(proposal.created_at)}
           </p>
+          {isSwitchingReview && proposal.review_date && (
+            <p className="mt-0.5 text-small text-warmGray">{t('Rà soát ngày {{date}}', { date: formatStandardDate(`${proposal.review_date}T12:00:00+07:00`) })}</p>
+          )}
         </div>
         <Badge tone={status.tone}>{t(status.label)}</Badge>
       </div>

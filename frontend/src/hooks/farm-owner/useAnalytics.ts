@@ -224,6 +224,15 @@ export function useRelayLog(query: RelayLogQuery) {
   })
 }
 
+// Rà soát đóng cắt một ngày (ngày đã qua, nên không tự tải lại)
+export function useSwitchingReview(zoneId: string | undefined, date: string) {
+  return useQuery({
+    queryKey: ['analytics', 'switching-review', zoneId, date],
+    queryFn: () => analyticsApi.switchingReview(zoneId!, date).then(response => response.data.data),
+    enabled: !!zoneId && !!date,
+  })
+}
+
 // Số lần đóng cắt mỗi giờ so với hạn mức
 export function useRelayLogHourly(zoneId: string | undefined, range: { from: string; to: string }) {
   return useQuery({

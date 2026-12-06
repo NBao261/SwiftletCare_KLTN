@@ -51,7 +51,17 @@ export interface ParameterReview {
 
 export type CoefficientProposalStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED';
 
-export interface FuzzyPredictedImpact {
+// Dự đoán đóng cắt trong 24 giờ: mỗi relay và chu kỳ ngắn, hiện tại / gợi ý (BR-48)
+export interface SwitchingPredicted {
+  switchesMistingNow?: number;
+  switchesMistingSuggested?: number;
+  switchesVentilationNow?: number;
+  switchesVentilationSuggested?: number;
+  shortCyclesNow?: number;
+  shortCyclesSuggested?: number;
+}
+
+export interface FuzzyPredictedImpact extends SwitchingPredicted {
   inRangeNow?: number;
   inRangeSuggested?: number;
   mistingNow?: number;
@@ -65,7 +75,12 @@ export interface CoefficientProposal {
   _id: string;
   zone_id: string;
   farm_id: string;
-  submitted_by: string | { _id: string; full_name?: string; email?: string };
+  // Trống khi rà soát đóng cắt mở
+  submitted_by: string | { _id: string; full_name?: string; email?: string } | null;
+  // Bản ghi cũ không có là OWNER
+  source?: 'OWNER' | 'SWITCHING_REVIEW' | null;
+  // SWITCHING_REVIEW: ngày được rà soát, yyyy-mm-dd giờ Việt Nam
+  review_date?: string | null;
   suggested_values: {
     fuzzy_humidity_band?: number;
     fuzzy_temp_band?: number;

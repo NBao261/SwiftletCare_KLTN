@@ -348,7 +348,7 @@ export default function DomainExpertReviewsPage() {
             onApprove={handleApproveProposal}
             onReject={handleRejectProposal}
             isProcessing={processingId === proposal._id}
-            readOnly={!isExpert}
+            readOnly={!canDecide}
           />
         ))}
       </div>
