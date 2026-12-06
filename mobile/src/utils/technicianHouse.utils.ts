@@ -114,12 +114,7 @@ export type TechnicianHouseTab = 'work' | 'devices' | 'history'
 
 const TECHNICIAN_HOUSE_TABS: readonly TechnicianHouseTab[] = ['work', 'devices', 'history']
 
-// Tham số ?tab của route (cảnh báo tỉ lệ về tổ mở 'history'); không có hoặc giá trị lạ thì null: màn tự chọn tab theo việc còn chờ
+// Tham số ?tab của route (cảnh báo tỉ lệ về tổ mở 'history'); không có hoặc giá trị lạ thì null: màn mở tab đầu "Việc"
 export function parseTechnicianHouseTab(value: string | undefined): TechnicianHouseTab | null {
   return TECHNICIAN_HOUSE_TABS.find(tab => tab === value) ?? null
-}
-
-// Tab mở mặc định: nhà còn cảnh báo chờ xác nhận hoặc phiếu đang mở thì "Việc", không còn gì thì thẳng "Thiết bị" (không mở tab trống)
-export function pickTechnicianHouseTab(pendingWorkCount: number): TechnicianHouseTab {
-  return pendingWorkCount > 0 ? 'work' : 'devices'
 }

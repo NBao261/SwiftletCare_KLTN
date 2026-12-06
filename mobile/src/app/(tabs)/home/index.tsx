@@ -12,16 +12,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { BlurTargetView } from 'expo-blur'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { HomeHeader } from '@/components/home/HomeHeader'
-import { AlertVerdictsCard } from '@/components/home/AlertVerdictsCard'
-import { HarvestCard } from '@/components/home/HarvestCard'
-import { HealthReportsCard } from '@/components/home/HealthReportsCard'
-import { OverviewStats } from '@/components/home/OverviewStats'
+import { HomeExpertActivityCard } from '@/components/home/HomeExpertActivityCard'
+import { HomeFollowUpCard } from '@/components/home/HomeFollowUpCard'
+import { HomeSection } from '@/components/home/HomeSection'
+import { HomeTaskGrid } from '@/components/home/HomeTaskGrid'
+import { HomeGlowTop } from '@/components/home/HomeGlowTop'
+import { HomeOverviewCard } from '@/components/home/HomeOverviewCard'
 import { TaskWorkbench } from '@/components/home/TaskWorkbench'
 import { TechnicianHome } from '@/components/home/TechnicianHome'
-import { MaintenanceDueCard } from '@/components/home/MaintenanceDueCard'
-import { WorkOrderTasksCard } from '@/components/home/WorkOrderTasksCard'
-import { RecommendationTasksCard } from '@/components/home/RecommendationTasksCard'
 import { RelayOverrideStrip } from '@/components/home/RelayOverrideStrip'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { StatusBarGlass } from '@/components/layout/StatusBarGlass'
@@ -38,8 +36,8 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 // Vòng tải của Android cao khoảng 40 và nằm dưới vùng giờ/pin (progressViewOffset): chữ đặt ngay bên dưới
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
-/** Trang chủ: chủ trại xem tổng quan, việc cần làm, rồi hai mục Sức khoẻ và báo cáo, Thu hoạch (chạm mở màn chi tiết, chọn trang
- * trại · nhà ở đó); chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench); kỹ thuật viên
+/** Trang chủ: chủ trại (thiết kế lại 05/12/2026) xem đầu trang chung (ảnh, tên, chuông — như hai vai trò kia), thẻ Tổng quan nền loang Lime, lưới Việc cần làm, relay đang chạy tay, rồi khung Theo
+ * dõi — Sức khoẻ và báo cáo, Thu hoạch (chạm mở màn chi tiết, chọn trang trại · nhà ở đó); chuyên gia — người chủ trại giao kiểm và chỉnh nhà yến — vào thẳng bàn làm việc (TaskWorkbench); kỹ thuật viên
  * có Trang chủ riêng (ca trực, việc cần làm, nhà cần xử lý — TechnicianHome). Camera, cảm biến, nhà yến ở tab Trang trại; cảnh báo ở
  * tab Cảnh báo */
 export default function HomeScreen() {
@@ -52,11 +50,9 @@ export default function HomeScreen() {
 // Bảng vận hành của chủ trại; khối riêng mỗi role quyết bằng canPerform, các khối xếp từ trên xuống
 function OperationsHome() {
   const palette = usePalette()
+  const user = useAuthStore(state => state.user)
   // Đổi ngôn ngữ thì dựng lại cả màn (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const language = useLanguage()
-  const user = useAuthStore(state => state.user)
-  const canViewWorkOrders = canPerform(user, 'viewWorkOrders')
-  const canDecideRecommendations = canPerform(user, 'decideRecommendation')
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
   const { zoneById } = useZoneDirectory()
@@ -107,28 +103,22 @@ function OperationsHome() {
             />
           }
         >
-          {/* Phần đầu trang (avatar, tên, icon) không ghim — cuộn đi cùng các khối bên dưới */}
-          <HomeHeader />
+          {/* Phần đầu trang (ảnh, tên, chuông) không ghim — cuộn đi cùng các khối bên dưới */}
+          {/* Dải loang Lime + đầu trang + thẻ Tổng quan đè nửa dưới dải */}
+          <HomeGlowTop>
+            <HomeOverviewCard />
+          </HomeGlowTop>
           <View style={styles.content}>
-            <OverviewStats />
-            {/* Nhóm việc cần làm, xếp sát nhau (khoảng cách nhỏ hơn giữa các khối khác): Work Order sửa chữa (G-21: kỹ thuật
-                viên — việc giao cho mình, chủ trại — việc còn mở của farm), bảo trì đến hạn (G-22), khuyến nghị chờ chủ trại quyết
-                định (MF-08). Ngày chờ đánh giá và báo cáo xem ở mục Sức khoẻ và báo cáo bên dưới */}
-            {(canViewWorkOrders || canDecideRecommendations) && (
-              <View style={styles.taskGroup}>
-                {canViewWorkOrders && <WorkOrderTasksCard />}
-                {canViewWorkOrders && canPerform(user, 'viewMaintenance') && <MaintenanceDueCard />}
-                {canDecideRecommendations && <RecommendationTasksCard />}
-              </View>
-            )}
+            {/* Việc chờ chủ trại: phiếu công việc (G-21), bảo trì đến hạn (G-22), khuyến nghị (MF-08), kiểm chứng cảnh báo (MF-04) */}
+            <HomeSection title={t('Việc cần làm')}>
+              <HomeTaskGrid />
+            </HomeSection>
+            {/* Hoạt động chuyên gia (EXPERT-FR-009): thay đổi chờ duyệt và vài quyết định mới nhất (dời từ trang Tài khoản, 05/12/2026) */}
+            {canPerform(user, 'viewExpertActivity') && <HomeExpertActivityCard />}
             <RelayOverrideStrip />
-            {/* Hai mục mở màn chi tiết như hai trang cùng tên của web, bố cục như khối Khuyến nghị; tóm tắt theo nhà đang xem */}
-            <View style={styles.taskGroup}>
-              <HealthReportsCard />
-              <HarvestCard />
-              {/* Kiểm chứng cảnh báo suy luận như trang cùng tên của web: chủ trại (kết luận khi farm chưa có chuyên gia) */}
-              {canPerform(user, 'viewAlertVerdicts') && <AlertVerdictsCard />}
-            </View>
+            <HomeSection title={t('Theo dõi')}>
+              <HomeFollowUpCard />
+            </HomeSection>
           </View>
         </ScrollView>
       </BlurTargetView>
@@ -147,8 +137,7 @@ function OperationsHome() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  content: { padding: Spacing.lg, gap: Spacing.xl },
-  // Ba khối việc cần làm liền nhau như một nhóm
-  taskGroup: { gap: Spacing.sm },
+  // Cách thẻ Tổng quan bằng khoảng giữa các khối
+  content: { padding: Spacing.lg, paddingTop: Spacing.xl, gap: Spacing.xl },
   refreshLabel: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
 })

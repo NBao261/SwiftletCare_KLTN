@@ -17,6 +17,7 @@ import type {
   FarmOverview,
   FuzzyTuning,
   House,
+  PinnedHouses,
   HouseStage,
   CountingSchedule,
   CountingScheduleView,
@@ -52,8 +53,7 @@ export const farmApi = {
     apiClient.post<ApiResponse<Invitation>>(ENDPOINTS.FARM_MEMBERS(farmId), payload),
 
   // Gỡ thành viên — chỉ Primary Owner, không gỡ được Primary Owner
-  removeMember: (farmId: string, userId: string) =>
-    apiClient.delete<ApiResponse<Farm>>(ENDPOINTS.FARM_MEMBER(farmId, userId)),
+  removeMember: (farmId: string, userId: string) => apiClient.delete<ApiResponse<Farm>>(ENDPOINTS.FARM_MEMBER(farmId, userId)),
 
   listHouses: (farmId: string) => apiClient.get<ApiResponse<House[]>>(ENDPOINTS.FARM_HOUSES(farmId)),
 
@@ -70,6 +70,11 @@ export const farmApi = {
   updateHouse: (houseId: string, payload: UpdateHousePayload) =>
     apiClient.put<ApiResponse<House>>(ENDPOINTS.HOUSE_DETAIL(houseId), payload),
   deleteHouse: (houseId: string) => apiClient.delete<ApiResponse<null>>(ENDPOINTS.HOUSE_DETAIL(houseId)),
+
+  // Ghim nhà (★): mỗi lệnh trả lại danh sách ghim mới; nhà đã xoá hoặc mất quyền tự rơi khỏi danh sách
+  listPinnedHouses: () => apiClient.get<ApiResponse<PinnedHouses>>(ENDPOINTS.PINNED_HOUSES),
+  pinHouse: (houseId: string) => apiClient.put<ApiResponse<PinnedHouses>>(ENDPOINTS.HOUSE_PIN(houseId)),
+  unpinHouse: (houseId: string) => apiClient.delete<ApiResponse<PinnedHouses>>(ENDPOINTS.HOUSE_PIN(houseId)),
   updateZone: (zoneId: string, payload: UpdateZonePayload) =>
     apiClient.put<ApiResponse<Zone>>(ENDPOINTS.ZONE_DETAIL(zoneId), payload),
   deleteZone: (zoneId: string) => apiClient.delete<ApiResponse<null>>(ENDPOINTS.ZONE_DETAIL(zoneId)),
@@ -146,8 +151,7 @@ export const farmApi = {
     apiClient.put<ApiResponse<CountingScheduleView>>(ENDPOINTS.HOUSE_COUNTING_SCHEDULE(houseId), schedule),
 
   // Mức chỉ số sức khỏe của nhà (BR-28, EXPERT-FR-022)
-  getHealthLevels: (houseId: string) =>
-    apiClient.get<ApiResponse<HouseHealthLevelsView>>(ENDPOINTS.HOUSE_HEALTH_LEVELS(houseId)),
+  getHealthLevels: (houseId: string) => apiClient.get<ApiResponse<HouseHealthLevelsView>>(ENDPOINTS.HOUSE_HEALTH_LEVELS(houseId)),
   updateHealthLevels: (houseId: string, levels: HealthLevels) =>
     apiClient.put<ApiResponse<HouseHealthLevelsView>>(ENDPOINTS.HOUSE_HEALTH_LEVELS(houseId), levels),
 }

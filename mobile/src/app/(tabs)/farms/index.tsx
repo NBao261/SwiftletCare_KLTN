@@ -24,7 +24,8 @@ import { t } from '@/utils/i18n.utils'
 
 const SKELETON_CARD_COUNT = 2
 
-/** Màn A – các trang trại (FARM-FR-001, 002): mỗi farm một thẻ; bấm thẻ mở nhà yến của farm, ⋮ mở cài đặt farm và nhà */
+/** Màn A – các trang trại (FARM-FR-001, 002): mỗi farm một thẻ; bấm thẻ mở danh sách nhà yến của farm (mỗi nhà một thẻ), bánh răng
+ * mở Cài đặt trang trại */
 export default function FarmsScreen() {
   const user = useAuthStore(state => state.user)
   // Chuyên gia kiểm và chỉnh nhà yến, không quản lý farm: tab này là danh sách nhà để làm nhanh (HouseCheckBoard)
@@ -44,15 +45,15 @@ function FarmListScreen() {
   const returnBack = useReturnBack()
   const user = useAuthStore(state => state.user)
   const canCreateFarm = canPerform(user, 'createFarm')
-  // ⋮ mở Cài đặt trang trại: chỉ người sửa được farm hoặc nhà (chủ trại); kỹ thuật viên không có
-  const canOpenSettings = canPerform(user, 'editFarm') || canPerform(user, 'editHouse')
+  // Bánh răng mở Cài đặt trang trại (việc của farm): người sửa được farm
+  const canOpenSettings = canPerform(user, 'editFarm')
   // Kỹ thuật viên chỉ thấy farm có nhà được giao (AUTH-FR-013): danh sách trống là chưa được giao, không phải chưa có farm
   const isAssignedHousesOnly = canPerform(user, 'limitedToAssignedHouses')
   const farmsQuery = useFarms()
   const farms = farmsQuery.data?.data ?? []
   const [isRefreshing, setRefreshing] = useState(false)
 
-  const openHouse = (houseId: string) => router.push({ pathname: '/(tabs)/farms/[houseId]', params: { houseId } })
+  const openFarmHouses = (farmId: string) => router.push({ pathname: '/(tabs)/farms/houses/[farmId]', params: { farmId } })
   const openFarmSettings = (farmId: string) => router.push({ pathname: '/(tabs)/farms/farm-settings', params: { farmId } })
   const openFarmCreate = () => router.push('/(tabs)/farms/farm-create')
 
@@ -78,7 +79,9 @@ function FarmListScreen() {
     if (farms.length === 0) {
       return (
         <EmptyState
-          message={isAssignedHousesOnly ? t('Bạn chưa thuộc trang trại nào. Hãy nhờ chủ trại mời bạn') : t('Bạn chưa có trang trại nào')}
+          message={
+            isAssignedHousesOnly ? t('Bạn chưa thuộc trang trại nào. Hãy nhờ chủ trại mời bạn') : t('Bạn chưa có trang trại nào')
+          }
           actionLabel={canCreateFarm ? t('Tạo trang trại') : undefined}
           onAction={canCreateFarm ? openFarmCreate : undefined}
         />
@@ -88,7 +91,7 @@ function FarmListScreen() {
       <FarmCard
         key={farm._id}
         farm={farm}
-        onOpenHouse={openHouse}
+        onOpen={() => openFarmHouses(farm._id)}
         onOpenSettings={canOpenSettings ? () => openFarmSettings(farm._id) : undefined}
       />
     ))
@@ -97,11 +100,14 @@ function FarmListScreen() {
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
+        isTinted
         onBack={returnBack}
         title={t('Trang trại')}
         right={
           <View style={styles.headerActions}>
-            {canCreateFarm && farms.length > 0 && <IconButton icon={PlusIcon} label={t('Tạo trang trại')} onPress={openFarmCreate} />}
+            {canCreateFarm && farms.length > 0 && (
+              <IconButton icon={PlusIcon} label={t('Tạo trang trại')} onPress={openFarmCreate} />
+            )}
             <BellButton />
           </View>
         }

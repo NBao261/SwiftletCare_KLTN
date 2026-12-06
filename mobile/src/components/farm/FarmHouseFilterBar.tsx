@@ -4,10 +4,13 @@ import { t } from '@/utils/i18n.utils'
 
 // Dòng "Tất cả nhà" trong bảng chọn nhà; id không trùng id Mongo của nhà nào
 const ALL_HOUSES_ID = 'all-houses'
+// Dòng "Tất cả trang trại" trong bảng chọn trang trại; id không trùng id Mongo của farm nào
+const ALL_FARMS_ID = 'all-farms'
 
 interface FarmHouseFilterBarProps {
   farms: Farm[]
-  farm: Farm
+  // null: đang xem tất cả trang trại (chỉ khi có allFarms)
+  farm: Farm | null
   onSelectFarm: (farmId: string) => void
   houses: House[]
   // null: farm chưa có nhà (ô Nhà ghi chưa có nhà, không bấm được), hoặc đang xem tất cả nhà khi có allHouses
@@ -15,13 +18,32 @@ interface FarmHouseFilterBarProps {
   onSelectHouse: (houseId: string) => void
   // Cho chọn "Tất cả nhà" (màn Phiếu công việc lọc theo trang trại, nhà là tuỳ chọn như web)
   allHouses?: { label: string; onSelect: () => void }
+  // Cho chọn "Tất cả trang trại" (màn Phiếu công việc, Bảo trì định kỳ mở từ ô Trang chủ); đang xem tất cả trang trại thì ô Nhà ghi
+  // "Tất cả nhà" và không bấm được, chọn một farm trước rồi mới chọn nhà
+  allFarms?: { label: string; onSelect: () => void }
 }
 
 // Hàng lọc Trang trại ▾ · Nhà ▾ dưới tiêu đề màn Sức khoẻ và báo cáo, màn Thu hoạch (phạm vi lấy từ useFarmHouseScope), màn Phiếu công
 // việc, Bảo trì định kỳ, Khuyến nghị (thêm "Tất cả nhà"), như bộ lọc phạm vi của web: hai ô bằng nhau của ScopeFilterBar
-export function FarmHouseFilterBar({ farms, farm, onSelectFarm, houses, house, onSelectHouse, allHouses }: FarmHouseFilterBarProps) {
-  const canPickHouse = houses.length > 0 && (house !== null || allHouses !== undefined)
-  const houseText = house ? house.name : allHouses && houses.length > 0 ? allHouses.label : t('Chưa có nhà')
+export function FarmHouseFilterBar({
+  farms,
+  farm,
+  onSelectFarm,
+  houses,
+  house,
+  onSelectHouse,
+  allHouses,
+  allFarms,
+}: FarmHouseFilterBarProps) {
+  const isAllFarms = farm === null
+  const canPickHouse = !isAllFarms && houses.length > 0 && (house !== null || allHouses !== undefined)
+  const houseText = isAllFarms
+    ? t('Tất cả nhà')
+    : house
+      ? house.name
+      : allHouses && houses.length > 0
+        ? allHouses.label
+        : t('Chưa có nhà')
 
   return (
     <ScopeFilterBar
@@ -29,11 +51,17 @@ export function FarmHouseFilterBar({ farms, farm, onSelectFarm, houses, house, o
         {
           key: 'farm',
           label: t('Trang trại đang xem'),
-          value: farm.name,
+          value: farm?.name ?? allFarms?.label ?? t('Tất cả trang trại'),
           sheetTitle: t('Chọn trang trại'),
-          options: farms.map(item => ({ id: item._id, label: item.name })),
-          selectedId: farm._id,
-          onSelect: onSelectFarm,
+          options: [
+            ...(allFarms ? [{ id: ALL_FARMS_ID, label: allFarms.label }] : []),
+            ...farms.map(item => ({ id: item._id, label: item.name })),
+          ],
+          selectedId: farm?._id ?? ALL_FARMS_ID,
+          onSelect: farmId => {
+            if (farmId === ALL_FARMS_ID) allFarms?.onSelect()
+            else onSelectFarm(farmId)
+          },
         },
         {
           key: 'house',

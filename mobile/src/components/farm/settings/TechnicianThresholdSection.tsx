@@ -59,7 +59,6 @@ export function TechnicianThresholdSection({ zone, editor }: TechnicianThreshold
     <SettingsSection
       icon={ThermometerIcon}
       title={t('Ngưỡng môi trường')}
-      subtitle={t('Vượt mức thì cảnh báo và tự bật phun sương, quạt')}
       scopeLabel={zone.name}
       isExpanded={editor.isExpanded(id)}
       onToggle={() => editor.toggle(id)}
