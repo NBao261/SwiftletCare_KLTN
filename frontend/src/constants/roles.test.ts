@@ -27,6 +27,7 @@ const MATRIX: Record<string, Role[]> = {
   '/alerts': [ADMIN, FO, FT],           // ADMIN xem cảnh báo thiết bị mọi farm
   '/system/health': [ADMIN],
   '/system/device-stock': [ADMIN],
+  '/system/replacement-requests': [ADMIN],
   '/system/settings': [ADMIN],
   '/system/audit-log': [ADMIN],
   '/users': [ADMIN],
