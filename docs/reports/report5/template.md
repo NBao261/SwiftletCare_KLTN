@@ -7,9 +7,9 @@
 | Project code | FA26SE158 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 1.5.1 (Review 2, final scope) |
-| Date | 19/11/2026 |
-| Requirements baseline | Report 3 – SRS 4.2.13; Design Brief (BM01) 2.1 sections 6–7 and Appendix A |
+| Document version | 1.6.0 (Review 2, final scope) |
+| Date | 07/12/2026 |
+| Requirements baseline | Report 3 – SRS 4.4.0; Design Brief (BM01) 2.2 sections 6–7 and Appendix A |
 
 This file is generated from the test-case list `docs/reports/report5/tc.py` by `docs/reports/report5/gen_report5.py`. Edit the list and regenerate; do not edit the tables by hand. The generator checks that every automated case names a test that exists; the "Actual result" column is filled only from a CI run on the tag named in Section 6.
 
@@ -162,6 +162,7 @@ Committed test cases that are not automated yet are written in Iteration 2 toget
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.6.0 | 07/12/2026 | Session replay (SRS 4.4.0, VISION-FR-021, BM03 row 27): F-11 covers the recording clean-up, the playback check and the replay page with TC-F11-04…06 (two automated cases to write with gap G-40, one manual); 175 committed cases |
 | 1.5.1 | 19/11/2026 | The restore of a removed device (SRS Section 6.6, FARM-FR-008, added in SRS 4.2.1) becomes the sixth device connection transition: 75 transitions, 171 committed cases; TC-F14-01 adds the unknown-key and reset checks of EXPERT-FR-008, TC-F16-02 the web inbox of EXPERT-FR-007 |
 | 1.5.0 | 09/11/2026 | Eight main workflows: WF-09 removed, F-30 (harvest cycles) becomes a supporting feature of SF-06, the transitions of HarvestBatch and HarvestCycle leave the committed list; F-13 covers the on-site check (EXPERT-FR-021) |
 | 1.4.0 | 09/11/2026 | Final scope of Review 2 (SRS 4.0.0): features F-23…F-30 (alert routing and escalation, Work Orders closed by the data, preventive maintenance, weather compensation, recommendation rules, profiles and house stage, farm overview and house comparison, harvest cycles), workflows WF-07…09 with demo scenarios DS-13…18, transitions of HarvestBatch, WorkOrder, MaintenancePlan, Recommendation and HarvestCycle, NFR-15. The results of Section 6 are still those of the run on the tag `review-2`; the new cases are written in Iterations 2 and 3 |

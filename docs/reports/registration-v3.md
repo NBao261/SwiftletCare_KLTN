@@ -70,7 +70,7 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 **Relay Log & Switching Review:** Log every relay change with the condition that caused it; each day review the switching of every relay against a budget derived from its rated life and, when it is exceeded, propose coefficients that switch less without losing time in range; raise a suggestion when alerts of one type keep turning out false. Nothing is applied without the Domain Expert.
 
-**Bird Counting:** Detect, track and count swiftlets entering and exiting; aggregate the counts per morning and evening session; compute the daily return rate and the flock trend, and alert when the return rate drops abnormally, with the rainfall of the session; stream the annotated video.
+**Bird Counting:** Detect, track and count swiftlets entering and exiting; aggregate the counts per morning and evening session; compute the daily return rate and the flock trend, and alert when the return rate drops abnormally, with the rainfall of the session; stream the annotated video and record each counting session for replay.
 
 **Alert Routing & Work Orders:** Classify alerts by severity, merge repeated occurrences of the same incident and close them automatically when conditions recover; send each alert first to the Farm Technician of the house and escalate it to the Farm Owner when it is not acknowledged within 15 minutes (critical alerts reach both at once); open a Work Order for a fault that needs a visit and close it only after the data have stayed recovered for 10 minutes; measure the time to acknowledge and to resolve (MTTA, MTTR).
 
@@ -88,7 +88,7 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 **Real-Time Monitoring & Farm Overview:** View live sensor values, actuator state and control mode, historical charts and a comparison across zones; see every house on one overview and compare houses on their indicators.
 
-**Flock Monitoring & Live View:** View entry/exit counts, return-rate and flock trends and the live annotated camera stream.
+**Flock Monitoring & Live View:** View entry/exit counts, return-rate and flock trends and the live annotated camera stream, and replay the recorded counting sessions of the last 7 days.
 
 **Alerts & Work Orders:** Receive escalated and critical alerts in the web and mobile applications, and on the phone through both mobile push notifications and a Telegram bot; create and assign Work Orders, and approve the ones the system has verified as recovered.
 
@@ -118,7 +118,7 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 #### 4. Domain Expert (swiftlet-farming specialist)
 
-**Review:** Access the environmental data, control performance, flock trends, daily health statuses, health reports and harvest cycles of the farms the expert is invited to.
+**Review:** Access the environmental data, control performance, flock trends and the recorded counting sessions, daily health statuses, health reports and harvest cycles of the farms the expert is invited to.
 
 **Validation:** Confirm or reject alerts inferred by the system (abnormal noise, sensor anomaly, forecast breach, return-rate drop), using the Farm Technician's on-site observation, so that detection thresholds can be calibrated.
 
@@ -138,7 +138,7 @@ The system combines three sources of evidence (environmental sensors, noise leve
 
 **Flow 2: Incident Handling:** An incident raises one alert with its severity and details: a reading outside its threshold for its dwell time; NH3 or CO2 above the alert limit set by the Domain Expert (no established limits exist for swiftlet houses, so these readings never drive the fan); misting that does not raise the humidity within an accumulated 5 minutes (automatic misting then stops for that session); a sensor that stops responding or returns implausible values (excluded from control, the loop holds a safe state); a speaker whose sound stays far below its baseline; a pump or fan that does not draw current as commanded; an unexpected restart; a device offline; or a forecast that a value still in range will cross its threshold within 60 minutes. The alert reaches the Farm Technician of the house in the applications and on the phone through both mobile push and a Telegram bot, and the Farm Owner when it is critical or not acknowledged within 15 minutes. A fault that needs a visit opens a Work Order; the technician repairs it, records the cause and a photo, and the system waits until the data have stayed recovered for 10 minutes before the Farm Owner approves it, or reopens it. The time to acknowledge and to resolve is recorded. The Administrator sees the device alerts of every farm.
 
-**Flow 3: Bird Counting Session:** The Farm Technician on site or the Domain Expert draws the counting ring around the entrance hole on the live video. During the morning exit and evening return sessions, the AI pipeline detects and tracks birds at the entrance, counts their crossings of the ring around the entrance hole in each direction and publishes the counts of the house, while the live stream shows a box on each tracked bird. At the end of the day the return rate is computed; a drop of more than the house's threshold (default 20%) against the average of the previous 7 days raises an alert that shows the rainfall of the session. Morning exits are aggregated per week and month into a flock trend.
+**Flow 3: Bird Counting Session:** The Farm Technician on site or the Domain Expert draws the counting ring around the entrance hole on the live video. During the morning exit and evening return sessions, the AI pipeline detects and tracks birds at the entrance, counts their crossings of the ring around the entrance hole in each direction and publishes the counts of the house, while the live stream shows a box on each tracked bird. At the end of the day the return rate is computed; a drop of more than the house's threshold (default 20%) against the average of the previous 7 days raises an alert that shows the rainfall of the session. Morning exits are aggregated per week and month into a flock trend. The annotated video of each session is recorded on the server and can be replayed for 7 days, so the Domain Expert sees the session behind a count or an alert.
 
 **Flow 4: Expert Validation of Inferred Alerts:** Some alerts are inferred rather than measured: abnormal noise (noise sustained well above the baseline the controller learned for that hour while the speaker is off), implausible sensor behaviour, early warnings and return-rate drops. They are never treated as conclusions on their own: each is presented with the readings and the bird counts of the same period as evidence, the Farm Technician of the house first checks it on site and records what is observed (a sensor found faulty opens a Work Order at once), and the Domain Expert then confirms or rejects it with a note; a rejected alert is dismissed, and a confirmed one that needs a visit opens a Work Order as in Flow 2. The Farm Owner is informed of every verdict; on a farm without a Domain Expert, the Farm Owner records it.
 
@@ -259,3 +259,5 @@ Default temperature, humidity and light thresholds are taken from the swiftlet-f
 (25) Every on-site visit ends with one outcome (fixed, false alert with a threshold proposal, device damaged waiting for a replacement, not resolved), and a threshold breach not cleared within an hour calls the Farm Technician (supervisor review, 05/12/2026).
 
 (26) Every relay change is logged with its cause; a daily switching review proposes coefficients that switch less, and repeated false alerts raise a suggestion, both applied only by the Domain Expert (supervisor review, 05/12/2026).
+
+(27) The annotated video of the morning and evening counting sessions is recorded on the server and replayed in the applications for 7 days; an inferred alert links to the recording of its time.
