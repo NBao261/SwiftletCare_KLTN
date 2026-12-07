@@ -102,7 +102,7 @@ const SECTIONS_VI: PolicySection[] = [
   {
     title: '9. Theo dõi công việc của Kỹ thuật viên',
     items: [
-      'Mọi thao tác của Kỹ thuật viên trên thiết bị (bật tắt tay, khởi động lại, thiết lập, dời, gỡ), xác nhận cảnh báo, ghi nguyên nhân, đánh giá ngày và nhập thu hoạch đều ghi lại tên người làm và thời điểm. Chủ nhà yến xem được ở lịch sử điều khiển tay, phiếu công việc, cảnh báo và thông báo trong ứng dụng; nhật ký hệ thống đầy đủ do Quản trị viên xem.',
+      'Mọi thao tác của Kỹ thuật viên trên thiết bị (điều khiển tay, khởi động lại, thiết lập, dời, gỡ), xác nhận cảnh báo, ghi nguyên nhân, đánh giá ngày và nhập thu hoạch đều ghi lại tên người làm và thời điểm. Chủ nhà yến xem được ở lịch sử điều khiển tay, phiếu công việc, cảnh báo và thông báo trong ứng dụng; nhật ký hệ thống đầy đủ do Quản trị viên xem.',
       'Hệ thống tính thời gian từ lúc có cảnh báo đến lúc xác nhận và xử lý xong, và tỷ lệ bảo trì đúng hạn, theo từng nhà và từng Kỹ thuật viên. Đây là mục tiêu nội bộ của trang trại để chủ nhà yến theo dõi công việc.',
       'Lịch trực do chủ nhà yến đặt được lưu và dùng để chọn người nhận cảnh báo đầu tiên.',
       'Hệ thống không theo dõi vị trí hay thời gian làm việc ngoài các thao tác kể trên.',

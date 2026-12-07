@@ -26,7 +26,7 @@ export const PARAMETER_LABELS: Record<string, string> = translated({
   air_clear_h: 'Không khí lệch rõ',
   noise_slight: 'Tiếng ồn lệch nhẹ',
   noise_clear: 'Tiếng ồn lệch rõ',
-  profiles: 'Hồ sơ theo mùa',
+  profiles: 'Lịch theo mùa',
   temporary: 'Khung tạm',
   default_windows: 'Khung mặc định của nhà',
   ring: 'Vòng đếm',

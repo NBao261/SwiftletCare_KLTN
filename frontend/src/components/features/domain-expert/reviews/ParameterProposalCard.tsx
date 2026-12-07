@@ -42,7 +42,7 @@ const SOURCE_LABEL: Record<ParameterReviewSource, string> = translated({
 });
 
 const FALSE_BY_LABEL: Record<NonNullable<FalseAlertEvidence['false_by']>, string> = translated({
-  REJECTED: 'Chuyên gia bác',
+  REJECTED: 'Chuyên gia từ chối',
   NOTHING_UNUSUAL: 'Kiểm tại chỗ không thấy bất thường',
   FALSE_ALERT: 'Kỹ thuật viên báo động giả',
 });
@@ -149,7 +149,7 @@ export default function ParameterProposalCard({
       {review.work_order_id && (
         <p className="text-small text-graphite">
           {measuredValue !== undefined && (
-            <><span className="font-semibold text-charcoal">{t('Giá trị đo tại chỗ')}:</span> {String(measuredValue)} · </>
+            <><span className="font-semibold text-charcoal">{t('Số đo tại chỗ')}:</span> {String(measuredValue)} · </>
           )}
           <Link to="/work-orders" state={{ workOrderId: review.work_order_id }} className="font-semibold text-accent-700 hover:underline">
             {t('Xem phiếu công việc')}
@@ -191,14 +191,14 @@ export default function ParameterProposalCard({
 
       {review.status === 'REJECTED' && review.note && (
         <p className="rounded-xl bg-alertRed/10 px-3 py-2 text-small text-alertRed">
-          <span className="font-semibold">{deciderName ? t('Lý do bác ({{name}}):', { name: deciderName }) : t('Lý do bác:')}</span> {review.note}
+          <span className="font-semibold">{deciderName ? t('Lý do từ chối ({{name}}):', { name: deciderName }) : t('Lý do từ chối:')}</span> {review.note}
         </p>
       )}
 
       {isPending && canDecide && (
         <div className="flex items-center justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={() => setIsRejectOpen(true)} disabled={isProcessing}>
-            {t('Bác đề xuất')}
+            {t('Từ chối đề xuất')}
           </Button>
           <Button type="button" size="sm" loading={isProcessing} disabled={!canApply} onClick={() => void onApply(review._id, changed)}>
             {t('Áp dụng')}
@@ -208,7 +208,7 @@ export default function ParameterProposalCard({
 
       <ProposalRejectModal
         isOpen={isRejectOpen}
-        title={t('Bác đề xuất sửa tham số')}
+        title={t('Từ chối đề xuất sửa tham số')}
         onClose={() => setIsRejectOpen(false)}
         onConfirm={async note => {
           if (await onReject(review._id, note)) setIsRejectOpen(false);

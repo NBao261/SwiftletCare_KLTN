@@ -62,7 +62,7 @@ const FIELD_LABELS: Record<string, string> = translated({
   noise_clear: 'Tiếng ồn lệch rõ',
   ring: 'Vòng đếm',
   rings: 'Vòng đếm',
-  profiles: 'Hồ sơ theo mùa',
+  profiles: 'Lịch theo mùa',
   temporary: 'Khung tạm',
   default_windows: 'Khung mặc định của nhà',
 })
@@ -107,7 +107,7 @@ function renderCountingSchedule(metadata: Record<string, unknown>) {
         <li key={`temporary-${window.from}`} title={hours(window)}>{t('Khung tạm {{span}}', { span: span(window.from, window.to) })}</li>
       ))}
       {profiles.map(profile => (
-        <li key={`profile-${profile.name}-${profile.from}`} title={hours(profile)}>{t('Hồ sơ {{name}} {{span}}', { name: profile.name, span: span(profile.from, profile.to) })}</li>
+        <li key={`profile-${profile.name}-${profile.from}`} title={hours(profile)}>{t('Lịch {{name}} {{span}}', { name: profile.name, span: span(profile.from, profile.to) })}</li>
       ))}
       {profiles.length === 0 && temporary.length === 0 && <li className="text-warmGray">{t('Khung mặc định')}</li>}
     </ul>
@@ -188,7 +188,7 @@ function renderActivityDetails(item: ExpertActivityEntry) {
 
   return (
     <span className="text-xs text-warmGray">
-      {t('Đã cập nhật thông số vận hành của trang trại')}
+      {t('Đã cập nhật tham số vận hành của trang trại')}
     </span>
   )
 }

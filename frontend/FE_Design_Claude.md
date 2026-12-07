@@ -817,7 +817,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 |---|---|---|---|
 | Chủ nhà yến | Farm Owner | Farm Owner, chủ trang trại, chủ trại, chủ farm | Giữa câu viết thường: "báo cho chủ nhà yến" |
 | Chủ chính · Đồng sở hữu | Primary owner · Co-owner | Primary Owner | |
-| Kỹ thuật viên · Kỹ thuật viên chính | Technician · Primary technician | thợ, thợ chính, Kỹ thuật viên nhà yến | Người được giao nhà (AUTH-FR-013) |
+| Kỹ thuật viên · Kỹ thuật viên chính | Technician · Primary technician | thợ, thợ chính, Kỹ thuật viên nhà yến, người phụ trách | Người được giao nhà (AUTH-FR-013) |
 | Chuyên gia | Domain Expert | Domain Expert | |
 | Quản trị viên | Administrator | Administrator | |
 
@@ -833,7 +833,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Bộ điều khiển | Controller | node, Node cảm biến môi trường, bộ kit, ESP32, PLC | Bộ đo và điều khiển ở mỗi Zone |
 | Cảm biến | Sensor | | Chỉ đầu đo (nhiệt độ, độ ẩm…), không gọi bộ điều khiển là cảm biến |
 | Camera đếm chim · Camera | Bird-count camera | Nút AI, camera AI, máy AI, AI | Report 4 gọi là AI node; trên màn chỉ cần biết nó đếm chim |
-| Online · Mất kết nối · Chờ kết nối | Online · Offline · Awaiting connection | Offline, offline | 3 trạng thái thiết bị (`deviceStatusDict`) |
+| Online · Mất kết nối · Chờ kết nối | Online · Offline · Awaiting connection | Offline, offline, trực tuyến | 3 trạng thái thiết bị (`deviceStatusDict`) |
 | Lần kết nối cuối · Kết nối cuối | Last seen | Heartbeat, heartbeat | |
 | Mật khẩu kết nối · Mã kích hoạt | Connection password · Activation key | mật khẩu broker | Admin in trên nhãn thiết bị (FARM-FR-010) |
 | Cập nhật firmware | Firmware update | OTA, OTA Firmware, đẩy OTA | |
@@ -847,18 +847,20 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 
 | Dùng (VI) | EN | Không dùng | Ghi chú |
 |---|---|---|---|
-| Tự động · Điều khiển tay | Automatic · Manual override | SCADA, "Logic mờ" làm nhãn chế độ | |
+| Tự động · Điều khiển tay | Automatic · Manual override | SCADA, "Logic mờ" làm nhãn chế độ, chỉnh tay, bật tắt tay | |
 | Trực tiếp | Live | realtime, thời gian thực | |
 | Ngưỡng | Threshold | | |
+| Tham số · Số đo | Parameter · Reading | thông số, mẫu đo, giá trị đo | Tham số là giá trị người dùng cài (ngưỡng, hệ số); số đo là giá trị cảm biến đọc được |
+| Phun sương theo thời tiết | Weather misting rules | bù thời tiết | Luật chuyên gia đặt để đổi mức phun theo dự báo |
 | Hệ số mờ | Fuzzy coefficient | Fuzzy, hệ số Fuzzy, hệ số logic mờ, hệ số điều khiển (mờ) | Bốn hệ số: Dải biên độ ẩm · Dải biên nhiệt độ · Mức quạt khử ẩm · Chu kỳ điều khiển; một tên ở mọi màn |
 | Lọc nhiễu số đo | Reading noise filter | median + Kalman | |
 | Tham số phát hiện · Mức ồn vượt nền | Detection parameter · Noise above baseline | P90, tham số phát hiện lỗi | EXPERT-FR-008; năm tham số: Mức ồn vượt nền · Thời gian ồn kéo dài tối thiểu · Thời gian bơm chạy không tăng ẩm · Độ ẩm cần tăng tối thiểu · Độ sụt âm lượng báo hỏng loa |
 | Cảnh báo | Alert | | |
-| Xác nhận (cảnh báo) | Acknowledge | | Trạng thái: Mới · Tiếp nhận · Bác bỏ · Đã xử lý |
+| Xác nhận (cảnh báo) | Acknowledge | | Trạng thái: Chờ xác nhận · Đã xác nhận · Đã bác bỏ · Đã xử lý |
 | Cảnh báo suy luận | Inferred alert | AI | `NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`, `LOW_RETURN_RATE` |
 | Kiểm chứng cảnh báo · Kết luận · Xác nhận đúng · Bác bỏ | Verdict · Conclusion · Confirm · Reject | thẩm định, phán quyết, đối soát | Việc của chuyên gia (EXPERT-FR-003), khác "Xác nhận (cảnh báo)" |
 | Duyệt thay đổi · Giữ · Hoàn tác | Review · Accept · Revert | thẩm định, hoàn nguyên, chấp thuận | Chuyên gia duyệt thay đổi ngưỡng, hệ số của chủ nhà yến (EXPERT-FR-010); trạng thái: Chờ duyệt · Đã giữ · Đã hoàn tác |
-| Đề xuất hệ số · Duyệt · Từ chối | Proposal · Approve · Reject | | EXPERT-FR-011 |
+| Đề xuất hệ số · Đề xuất sửa tham số · Duyệt · Áp dụng · Từ chối | Proposal · Approve · Apply · Reject | bác, bác đề xuất | EXPERT-FR-011. Đề xuất là thứ gửi cho người khác duyệt; "Gợi ý hệ số" (Suggestion) chỉ là bộ hệ số hệ thống tính từ dữ liệu, chưa gửi ai. "Bác bỏ" chỉ dùng cho kiểm chứng cảnh báo |
 | Bật tắt · Giới hạn bật tắt mỗi ngày · Chu kỳ ngắn · Tự tắt an toàn | Switch · Daily switching limit · Short cycle · Safety off | đóng cắt, hạn mức, bị ép, budget | BR-48: số lần rơ-le tự bật tắt mỗi ngày để dùng được khoảng một năm; chỉ lần tự động tính vào giới hạn. Chu kỳ ngắn: bật hay tắt chưa tới một chu kỳ điều khiển (10 giây). Tự tắt an toàn: chế độ an toàn hoặc khoá phun sương |
 | Bằng chứng | Evidence | | ALERT-FR-014 |
 | Mức độ: Khẩn cấp · Cao · Thường | Level: Urgent · High · Normal | CRITICAL (chữ enum) | 2.4 |
@@ -866,7 +868,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Trạng thái sức khoẻ: Tốt · Cần theo dõi · Cần xử lý · Không đủ dữ liệu | Good · Watch · Action needed · Insufficient data | | MF-06; là chỉ báo, không phải chẩn đoán |
 | Chỉ số sức khoẻ: Bình thường · Lệch nhẹ · Lệch rõ | Normal · Slight · Clear | | BR-28 |
 | Đánh giá ngày | Daily rating | chấm thực địa | EXPERT-FR-012 |
-| Đếm chim · Tỷ lệ chim về · Vòng đếm · Lịch đếm | Bird count · Return rate · Counting ring · Counting schedule | tỉ lệ, vạch đếm | Menu Chuyên gia: "Cài đặt đếm chim" (Lịch đếm, Vòng đếm), để khỏi nhầm với trang "Chim ra vào" của chủ nhà yến |
+| Đếm chim · Tỷ lệ chim về · Vòng đếm · Lịch đếm · Lịch theo mùa · Khung tạm | Bird count · Return rate · Counting ring · Counting schedule · Seasonal schedule · Temporary window | tỉ lệ, vạch đếm, hồ sơ theo mùa | "Hồ sơ" chỉ dành cho Hồ sơ cấu hình của chuyên gia | Menu Chuyên gia: "Cài đặt đếm chim" (Lịch đếm, Vòng đếm), để khỏi nhầm với trang "Chim ra vào" của chủ nhà yến |
 | Thu hoạch | Harvest | | |
 | Phiếu công việc · Tạo · Chưa đóng · Duyệt · Mở lại · Huỷ · Giao lại | Work order · Create · Open · Approve · Reopen · Cancel · Reassign | Work Order, mở phiếu | MF-02 |
 | Thời gian xác nhận trung bình · Thời gian xử lý trung bình | Mean time to acknowledge · Mean time to resolve | MTTA, MTTR, TB | OPS-FR-009; không viết tắt "TB" trên màn |

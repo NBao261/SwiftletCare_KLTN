@@ -154,7 +154,7 @@ const en: Record<string, string> = {
   'Chuyển quyền sở hữu trang trại': 'Farm ownership transferred',
   'Xoá mềm trang trại': 'Farm soft-deleted',
   'Đăng ký thiết bị': 'Device registered',
-  'Chuyển thiết bị sang Zone khác': 'Device moved to another Zone',
+  'Dời thiết bị sang Zone khác': 'Device moved to another Zone',
   'Đổi Wi-Fi bộ điều khiển từ xa': 'Controller Wi-Fi changed remotely',
   'Gửi lại bản cập nhật firmware': 'Firmware update sent again',
   'Cập nhật ngưỡng Zone': 'Zone thresholds updated',

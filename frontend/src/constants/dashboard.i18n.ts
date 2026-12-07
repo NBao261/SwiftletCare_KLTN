@@ -105,7 +105,7 @@ const vi = {
   'camera.loading': 'Đang tải camera…',
   'camera.loadError': 'Không tải được danh sách camera',
   'camera.noCamera': 'Nhà này chưa lắp camera',
-  'camera.noCameraDesc': 'Đăng ký camera đếm chim ở trang Thiết bị thì hình trực tiếp sẽ hiện ở đây.',
+  'camera.noCameraDesc': 'Thêm camera đếm chim ở trang Thiết bị thì hình trực tiếp sẽ hiện ở đây.',
   'camera.offline': 'Camera đang mất kết nối',
   'camera.pending': 'Camera chưa kết nối lần đầu',
   'camera.pendingDesc': 'Camera đã được đăng ký nhưng chưa gửi tín hiệu nào về hệ thống.',

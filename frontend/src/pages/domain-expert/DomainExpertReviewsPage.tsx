@@ -50,7 +50,7 @@ type ProposalFilter = 'PENDING' | 'APPLIED' | 'REJECTED' | 'ALL';
 const PROPOSAL_STATUS_OPTIONS: SelectMenuOption<ProposalFilter>[] = [
   { value: 'PENDING', label: 'Chờ quyết định' },
   { value: 'APPLIED', label: 'Đã áp dụng' },
-  { value: 'REJECTED', label: 'Đã bác' },
+  { value: 'REJECTED', label: 'Đã từ chối' },
   { value: 'ALL', label: 'Tất cả trạng thái' },
 ];
 
@@ -220,11 +220,11 @@ export default function DomainExpertReviewsPage() {
     try {
       setProcessingId(reviewId);
       await rejectParameterProposalMutation.mutateAsync({ reviewId, note });
-      pushToast('Đã bác đề xuất sửa tham số.', 'success');
+      pushToast('Đã từ chối đề xuất sửa tham số.', 'success');
       void refetchParameterProposals();
       return true;
     } catch (error: unknown) {
-      pushToast(apiErrorMessage(error, 'Không bác được đề xuất. Thử lại.'), 'error');
+      pushToast(apiErrorMessage(error, 'Không từ chối được đề xuất. Thử lại.'), 'error');
       return false;
     } finally {
       setProcessingId(null);
@@ -320,7 +320,7 @@ export default function DomainExpertReviewsPage() {
 
     if (proposals.length === 0 && parameterProposals.length === 0) {
       if (proposalStatusFilter === 'PENDING') {
-        return <FilteredEmptyState title={t('Không có đề xuất nào chờ quyết định')} description={t('Các đề xuất đã áp dụng hoặc đã bác vẫn được lưu lại.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
+        return <FilteredEmptyState title={t('Không có đề xuất nào chờ quyết định')} description={t('Các đề xuất đã áp dụng hoặc đã từ chối vẫn được lưu lại.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
       }
       if (isProposalFiltered) {
         return <FilteredEmptyState title={t('Không có mục nào ở trạng thái này')} description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
@@ -360,7 +360,7 @@ export default function DomainExpertReviewsPage() {
     <SectionCard
       description={activeTab === 'reviews'
         ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
-        : t('Áp dụng hoặc bác đề xuất sửa tham số và gợi ý hệ số mờ.')}
+        : t('Áp dụng hoặc từ chối đề xuất sửa tham số và đề xuất hệ số mờ.')}
       // Hai tab nằm góc trên phải của khung, ngang dòng mô tả
       action={(
         <StatusTabs

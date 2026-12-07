@@ -15,7 +15,7 @@ const vi = {
   'tab.RETIRED': 'Đã xoá',
 
   // Khung đến hạn
-  'due.subtitle': 'Kế hoạch đã đến hạn hoặc quá hạn. Hệ thống đã tạo phiếu công việc phòng ngừa cho kỹ thuật viên của nhà.',
+  'due.subtitle': 'Kế hoạch đã đến hạn hoặc quá hạn. Hệ thống đã tạo phiếu bảo trì cho kỹ thuật viên của nhà.',
   'due.errorTitle': 'Không tải được kế hoạch đến hạn',
   'due.emptyTitle': 'Không có kế hoạch nào đến hạn',
   'due.emptyHint': 'Kế hoạch hiện ở đây khi đến số giờ chạy, số lần bật tắt hoặc ngày đã đặt.',
@@ -67,7 +67,7 @@ const vi = {
   'action.retire': 'Xoá kế hoạch',
   'action.comment': 'Góp ý',
   'retire.title': 'Xoá kế hoạch bảo trì',
-  'retire.desc': 'Kế hoạch sẽ không đến hạn nữa. Lịch sử bảo trì được giữ lại. Phiếu công việc phòng ngừa chưa báo xong bị huỷ; phiếu đã báo xong vẫn chờ bạn duyệt.',
+  'retire.desc': 'Kế hoạch sẽ không đến hạn nữa. Lịch sử bảo trì được giữ lại. Phiếu bảo trì chưa báo xong bị huỷ; phiếu đã báo xong vẫn chờ bạn duyệt.',
   'retire.done': 'Đã xoá kế hoạch bảo trì',
   'comment.title': 'Góp ý kế hoạch bảo trì',
   'comment.label': 'Nội dung góp ý',

@@ -47,7 +47,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
 
 // Trạng thái xử lý cảnh báo
 export const alertStatusDict: Dictionary<AlertStatus> = {
-  vi: { ACTIVE: 'Chờ xác nhận', ACKNOWLEDGED: 'Đã xác nhận', DISMISSED: 'Bác bỏ', RESOLVED: 'Đã xử lý' },
+  vi: { ACTIVE: 'Chờ xác nhận', ACKNOWLEDGED: 'Đã xác nhận', DISMISSED: 'Đã bác bỏ', RESOLVED: 'Đã xử lý' },
   en: { ACTIVE: 'Awaiting acknowledgement', ACKNOWLEDGED: 'Acknowledged', DISMISSED: 'Dismissed', RESOLVED: 'Resolved' },
 };
 
@@ -226,7 +226,7 @@ export const installationProblemDict: Dictionary<InstallationProblem> = {
 
 // Nguyên nhân một lần đổi relay
 export const relayChangeCauseDict: Dictionary<RelayChangeCause> = {
-  vi: { AUTO: 'Tự động', MANUAL: 'Chỉnh tay', OVERRIDE_END: 'Hết chỉnh tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
+  vi: { AUTO: 'Tự động', MANUAL: 'Điều khiển tay', OVERRIDE_END: 'Hết điều khiển tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
   en: { AUTO: 'Automatic', MANUAL: 'Manual', OVERRIDE_END: 'Manual control ended', SAFE_STATE: 'Safe mode', MISTING_LATCH: 'Misting lock' },
 };
 

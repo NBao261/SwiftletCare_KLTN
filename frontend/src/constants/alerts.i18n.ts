@@ -18,7 +18,7 @@ const vi = {
   'tab.ACTIVE': 'Chờ xác nhận',
   'tab.ACKNOWLEDGED': 'Đã xác nhận',
   'tab.RESOLVED': 'Đã xử lý',
-  'tab.DISMISSED': 'Bác bỏ',
+  'tab.DISMISSED': 'Đã bác bỏ',
   'tab.all': 'Tất cả',
   'list.filterLevel': 'Lọc mức độ',
   'filter.allLevels': 'Mọi mức độ',

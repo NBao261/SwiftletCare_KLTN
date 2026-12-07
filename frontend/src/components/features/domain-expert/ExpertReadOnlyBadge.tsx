@@ -28,7 +28,7 @@ export default function ExpertReadOnlyBadge() {
     if (pathname.startsWith('/domain-expert/counting-ring')) return null;
     return (
       <HeaderTitleBadge>
-        <RightsBadge label={t('Chỉ xem')} explanation={t('Chuyên gia và chủ nhà yến đặt các thông số này. Bạn xem để đối chiếu khi làm việc tại nhà yến.')} />
+        <RightsBadge label={t('Chỉ xem')} explanation={t('Chuyên gia và chủ nhà yến đặt các tham số này. Bạn xem để đối chiếu khi làm việc tại nhà yến.')} />
       </HeaderTitleBadge>
     );
   }
