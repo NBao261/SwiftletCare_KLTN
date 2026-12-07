@@ -8788,8 +8788,8 @@ components:
         ANALYTICS-FR-012 — 1 lý do của trạng thái ngày, dạng mã + số liệu để web, mobile tự dịch (VI/EN).
         Ảnh chụp lúc chấm lưu cùng dạng. `values` theo mã:
         - `ALL_NORMAL`: {} — mọi chỉ số đã đánh giá đều bình thường (ngày GOOD)
-        - `MISSING_DATA` (environment): `{ no_zones: true }` hoặc `{ min_pct, zones: [{ zone_name, valid_pct }] }`
-        - `MISSING_DATA` (flock): `{ missing: MORNING | EVENING | NO_DEPARTURES | INCOMPLETE | NO_CAMERA }` (INCOMPLETE: nút AI mất kết nối trong khung phiên, VISION-FR-020; NO_CAMERA: ngày không có số đếm và nhà không có camera nào trong ngày đó)
+        - `MISSING_DATA` (environment): `{ no_zones: true }` hoặc `{ max_hours, zones: [{ zone_name, missing_hours }] }` (Zone mất số đo quá max_hours giờ trong ngày, BR-28); ngày tính trước 4.3.4 còn `{ min_pct, zones: [{ zone_name, valid_pct }] }`
+        - `MISSING_DATA` (flock): `{ missing: MORNING | EVENING | NO_DEPARTURES | INCOMPLETE | NO_CAMERA }` (INCOMPLETE: nút AI mất kết nối trong khung phiên, VISION-FR-020; NO_CAMERA: ngày không có số đếm và nhà không có camera nào trong ngày đó). INCOMPLETE khi camera mất kết nối tổng không quá 2 giờ trong ngày thì ngày vẫn đánh giá, lý do này nằm cùng các lý do khác (BR-29)
         - `NOT_ASSESSED` (air, noise): {} — thiếu mẫu, nguồn không đánh giá
         - `ENV_IN_RANGE`: `{ zone_name, in_range_pct }`
         - `AIR_OVER_LIMIT`: `{ zone_name, hours }`
@@ -8813,7 +8813,7 @@ components:
       properties:
         value: { type: number, nullable: true, description: "environment: % thời gian trong ngưỡng của Zone thấp nhất; air: giờ vượt ngưỡng của Zone cao nhất; flock: % tỷ lệ chim về giảm so với trung bình ≥ 3 ngày đủ phiên trước đó (null khi chưa đủ ngày nền); noise: số đợt" }
         level: { type: string, enum: [NORMAL, SLIGHT, CLEAR], nullable: true, description: "null khi nguồn không đủ dữ liệu (không đánh giá)" }
-        details: { type: object, additionalProperties: true, description: "environment: từng Zone (in_range_pct, valid_pct); flock: return_rate, baseline_days" }
+        details: { type: object, additionalProperties: true, description: "environment: từng Zone (in_range_pct, valid_pct, missing_hours); flock: return_rate, baseline_days" }
 
     HouseHealthDay:
       type: object

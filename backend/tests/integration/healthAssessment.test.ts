@@ -6,6 +6,8 @@ import { House } from '@/models/houseZone.model'
 import { User } from '@/models/user.model'
 import { Alert } from '@/models/alert.model'
 import { CameraNode } from '@/models/device.model'
+import { BirdCountRecord } from '@/models/birdCountRecord.model'
+import { Telemetry } from '@/models/telemetry.model'
 import { vnDate } from '@/services/birdCount.service'
 import { addDays, assessAllHouses, assessHouseDay, computeHouseDay, recomputeForAlert, vnDayStart } from '@/services/healthAssessment.service'
 import { notifyUser } from '@/services/notification.service'
@@ -159,13 +161,68 @@ describe('TC-F20-03 — thiếu dữ liệu (DS-22)', () => {
     expect(a?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', { source: 'flock', values: { missing: 'MORNING' } }))
   })
 
-  it('mẫu nhiệt độ, độ ẩm hợp lệ dưới 80 % → INSUFFICIENT_DATA', async () => {
+  it('Bộ điều khiển mất số đo nhiệt độ, độ ẩm quá 2 giờ → INSUFFICIENT_DATA, lý do nêu số giờ của Zone', async () => {
     const seeded = await seedHouse()
     await seedTelemetry(seeded.zone, DATE, { slots: Math.round(SLOTS_PER_DAY * 0.7) })
     await seedCounts(seeded.house, DATE, [100, 100, 100, 100])
     const a = await compute(seeded.house._id)
     expect(a?.current_status).toBe('INSUFFICIENT_DATA')
-    expect(a?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', { source: 'environment', values: expect.objectContaining({ min_pct: 80 }) }))
+    expect(a?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', {
+      source: 'environment', values: { max_hours: 2, zones: [{ zone_name: 'Tầng 1', missing_hours: 7.2 }] },
+    }))
+  })
+
+  it('mất kết nối 1,5 giờ giữa ngày rồi có lại → vẫn đánh giá; 3 giờ → INSUFFICIENT_DATA', async () => {
+    const short = await seedHouse()
+    await seedTelemetry(short.zone, DATE, { gapHours: 1.5 })
+    await seedCounts(short.house, DATE, [100, 100, 100, 100])
+    const a = await compute(short.house._id)
+    expect(a?.completeness.environment).toBe(true)
+    expect(a?.current_status).toBe('GOOD')
+
+    const long = await seedHouse()
+    await seedTelemetry(long.zone, DATE, { gapHours: 3 })
+    await seedCounts(long.house, DATE, [100, 100, 100, 100])
+    const b = await compute(long.house._id)
+    expect(b?.current_status).toBe('INSUFFICIENT_DATA')
+    expect(b?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', {
+      source: 'environment', values: { max_hours: 2, zones: [{ zone_name: 'Tầng 1', missing_hours: 3 }] },
+    }))
+  })
+
+  it('mẫu vượt ngưỡng (is_anomaly) vẫn là dữ liệu: ngày ẩm thấp nhiều giờ không thành thiếu dữ liệu', async () => {
+    const { house } = await scenario({ humidityOutSlots: Math.round(SLOTS_PER_DAY * 0.3) })
+    await Telemetry.updateMany({ humidity: 60 }, { is_anomaly: true })
+    const a = await compute(house._id)
+    expect(a?.completeness.environment).toBe(true)
+    expect(a?.indicators.environment).toMatchObject({ value: 70, level: 'CLEAR' })
+    expect(a?.current_status).toBe('WATCH')
+  })
+
+  const cameraOffline = (house: { _id: unknown; farm_id: unknown }, from: string, to: string) => Alert.create({
+    farm_id: house.farm_id, house_id: house._id, type: 'EDGE_AI_DEGRADED', severity: 'MEDIUM', title: 'x', message: 'x',
+    status: 'RESOLVED', created_at: new Date(`${DATE}T${from}:00+07:00`), resolved_at: new Date(`${DATE}T${to}:00+07:00`),
+  })
+
+  it('camera rớt 30 phút trong phiên chiều → đàn chim không so tỷ lệ nhưng ngày vẫn đánh giá, lý do nêu phiên không đầy đủ', async () => {
+    const { house } = await scenario({ rates: [100, 100, 100, 30] })
+    await BirdCountRecord.updateMany({ house_id: house._id, session_date: DATE }, { complete: false })
+    await cameraOffline(house, '18:10', '18:40')
+    const a = await compute(house._id)
+    expect(a?.current_status).toBe('GOOD')
+    expect(a?.indicators.flock.level).toBeNull()
+    expect(a?.completeness.flock).toBe(false)
+    expect(a?.current_reasons).toContainEqual(reasonOf('MISSING_DATA', { source: 'flock', values: { missing: 'INCOMPLETE' } }))
+  })
+
+  it('camera mất kết nối tổng quá 2 giờ trong ngày → INSUFFICIENT_DATA', async () => {
+    const { house } = await scenario()
+    await BirdCountRecord.updateMany({ house_id: house._id, session_date: DATE }, { complete: false })
+    await cameraOffline(house, '05:00', '06:30')
+    await cameraOffline(house, '18:00', '18:45')
+    const a = await compute(house._id)
+    expect(a?.current_status).toBe('INSUFFICIENT_DATA')
+    expect(a?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', { source: 'flock', values: { missing: 'INCOMPLETE' } }))
   })
 
   it('không có mẫu độ ồn → vẫn đánh giá, tiếng ồn không đánh giá và lý do ghi rõ', async () => {

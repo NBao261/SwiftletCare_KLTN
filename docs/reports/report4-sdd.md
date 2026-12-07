@@ -404,7 +404,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Temporary password | backend `TEMPORARY_PASSWORD_LENGTH` (`utils/password.util.ts`), used by `admin.service#createFarmOwner` (AUTH-FR-005c) |
 | SMTP time-outs of account mails | backend `SMTP_TIMEOUT_MS` (`mail.service.ts`) |
 | Live-data label, zone balance bands | web `LIVE_MAX_AGE_MS`, `STALE_TIMEOUT_MS`, `ZoneBalanceCard` |
-| Health-indicator level defaults | backend `DEFAULT_HEALTH_LEVELS` (`detectionTuning.util.ts`), `COMPLETENESS_MIN_PCT` (`healthAssessment.service.ts`) |
+| Health-indicator level defaults | backend `DEFAULT_HEALTH_LEVELS` (`detectionTuning.util.ts`), `MAX_MISSING_DATA_MS` (`utils/dataGap.util.ts`) |
 | Rain confounder, rating window | backend `RAIN_MM_PER_HOUR`, `RATING_WINDOW_DAYS` (`healthAssessment.service.ts`) |
 | Actuator current check | firmware `ActuatorCurrentMonitor::LEARN_MS`, `HOLD_MS`, `ON_MIN_RATIO`, `OFF_MAX_RATIO` (`pid/ActuatorCurrentMonitor.h`) |
 | Weather fetch | backend `jobs/weather.job.ts`, `WEATHER_FETCH_TIMEOUT_MS` (`weather.service.ts`) |
