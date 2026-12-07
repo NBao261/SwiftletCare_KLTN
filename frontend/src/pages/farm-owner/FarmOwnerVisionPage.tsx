@@ -10,16 +10,20 @@ import FlockTrendCard from '@/components/features/farm-owner/analytics/FlockTren
 import BirdDailyCharts from '@/components/features/farm-owner/vision/BirdDailyCharts';
 import BirdTodayCard from '@/components/features/farm-owner/vision/BirdTodayCard';
 import LiveCameraCard from '@/components/features/farm-owner/vision/LiveCameraCard';
+import SessionReplayCard, { type ReplayTarget } from '@/components/features/farm-owner/vision/SessionReplayCard';
 import { Button, EmptyState, LoadingSkeleton } from '@/components/ui';
 import { dashboardDict } from '@/constants/dashboard.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useScopeFilter } from '@/hooks/shared/useScopeFilter';
 import { cn } from '@/lib/cn';
 
-const TABS = ['today', 'trend'] as const;
+const TABS = ['today', 'trend', 'replay'] as const;
 type VisionTab = typeof TABS[number];
+const TAB_LABELS = { today: 'vision.tabToday', trend: 'vision.tabTrend', replay: 'vision.tabReplay' } as const;
+const REPLAY_PARAMS = ['camera', 'date', 'session', 'at'];
 
-// Chim ra vào: tab Hôm nay (camera cửa, số chim ra buổi sáng và về buổi chiều, theo giờ) và tab Xu hướng (theo ngày, theo tuần, quy mô đàn); tính theo nhà yến
+// Chim ra vào: tab Hôm nay (camera cửa, số chim ra buổi sáng và về buổi chiều, theo giờ), tab Xu hướng (theo ngày, theo tuần, quy mô đàn)
+// và tab Xem lại (phiên đếm đã ghi của camera); tính theo nhà yến
 export default function FarmOwnerVisionPage(): JSX.Element {
   const { t } = useTranslation(dashboardDict);
   // Khung lọc lưu ở store chung, giữ nguyên khi chuyển trang; trang này chỉ lọc theo nhà nên ô Zone khoá
@@ -34,8 +38,17 @@ export default function FarmOwnerVisionPage(): JSX.Element {
     const next = new URLSearchParams(previous);
     if (value === 'today') next.delete('tab');
     else next.set('tab', value);
+    for (const key of REPLAY_PARAMS) next.delete(key);
     return next;
   }, { replace: true });
+  // Link từ bằng chứng cảnh báo: ?tab=replay&camera=&date=&session=&at= mở sẵn đúng phiên và lúc
+  const sessionParam = searchParams.get('session');
+  const replayTarget: ReplayTarget = {
+    cameraId: searchParams.get('camera') ?? undefined,
+    date: searchParams.get('date') ?? undefined,
+    session: sessionParam === 'MORNING_EXIT' || sessionParam === 'EVENING_ENTRY' ? sessionParam : undefined,
+    at: searchParams.get('at') ?? undefined,
+  };
   // Đếm chim theo nhà: 1 nhà đang lọc, hoặc cộng mọi nhà của farm
   const houseIds = useMemo(() => (houseId ? [houseId] : houses.map(house => house._id)), [houseId, houses]);
 
@@ -97,9 +110,14 @@ export default function FarmOwnerVisionPage(): JSX.Element {
           ariaLabel={t('vision.tabs')}
           value={tab}
           onChange={setTab}
-          tabs={TABS.map(id => ({ id, label: t(id === 'today' ? 'vision.tabToday' : 'vision.tabTrend') }))}
+          tabs={TABS.map(id => ({ id, label: t(TAB_LABELS[id]) }))}
         />
-        {tab === 'today' ? today : trend}
+        {tab === 'today' && today}
+        {tab === 'trend' && trend}
+        {tab === 'replay' && (houseId
+          // key: link mới tới cùng trang thì mở lại đúng phiên
+          ? <SessionReplayCard key={`${houseId}-${searchParams.toString()}`} houseId={houseId} houseName={houseName} target={replayTarget} />
+          : <EmptyState title={t('vision.pickHouseForReplay')} description={t('vision.pickHouseForReplayDesc')} />)}
       </>
     );
   }

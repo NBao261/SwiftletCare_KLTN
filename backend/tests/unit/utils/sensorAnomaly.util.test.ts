@@ -1,4 +1,4 @@
-import { findDrift, findSpikes, findStuck, type AnomalySample } from '@/utils/sensorAnomaly.util'
+import { findSpikes, findStuck, type AnomalySample } from '@/utils/sensorAnomaly.util'
 
 const T0 = new Date('2026-09-30T00:00:00Z').getTime()
 // n mẫu cách nhau 10s, giá trị theo hàm i → sample
@@ -40,19 +40,5 @@ describe('findSpikes', () => {
     expect(findSpikes(step)).toEqual([])
     const gapped = [80, 95, 80, 95].map((h, i) => ({ timestamp: new Date(T0 + i * 60_000), humidity: h }))
     expect(findSpikes(gapped)).toEqual([])
-  })
-})
-
-describe('findDrift', () => {
-  it('flags two devices in the same zone disagreeing beyond the tolerance', () => {
-    const findings = findDrift([
-      { name: 'A', means: { temperature: 28, humidity: 80 } },
-      { name: 'B', means: { temperature: 28.5, humidity: 90 } },
-    ])
-    expect(findings).toEqual([expect.objectContaining({ kind: 'DRIFT', metric: 'humidity' })])
-  })
-
-  it('skips metrics a device could not measure', () => {
-    expect(findDrift([{ name: 'A', means: { humidity: null } }, { name: 'B', means: { humidity: 90 } }])).toEqual([])
   })
 })

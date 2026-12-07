@@ -24,7 +24,7 @@ cd simulator
 npm install
 export SIM_ADMIN_EMAIL=... SIM_ADMIN_PASSWORD=...
 export SIM_OWNER_EMAIL=owner@swiftletcare.dev SIM_OWNER_PASSWORD=...
-npm start -- --houses 2 --zones 2 --controllers 1 --cameras 1
+npm start -- --houses 2 --zones 2 --cameras 1
 ```
 
 Mật khẩu chỉ đọc từ biến môi trường, không truyền qua tham số dòng lệnh để không lưu lại trong lịch sử shell.
@@ -33,7 +33,7 @@ Mật khẩu chỉ đọc từ biến môi trường, không truyền qua tham s
 | --- | --- | --- |
 | `--api`, `--broker` | `http://localhost:3000`, `mqtt://localhost:1883` | Hoặc `SIM_API_URL`, `SIM_BROKER_URL`. Trên staging: `https://<DOMAIN>/api` và `mqtts://<DOMAIN>:8883` |
 | `--farm` | farm đầu tiên của Farm Owner | Farm để tạo nhà |
-| `--houses`, `--zones`, `--controllers`, `--cameras` | 2, 2, 1, 1 | Số nhà; số tầng mỗi nhà; số controller mỗi tầng; số camera mỗi nhà |
+| `--houses`, `--zones`, `--cameras` | 2, 2, 1 | Số nhà; số tầng mỗi nhà, mỗi tầng một controller (backend không nhận hai controller một tầng); số camera mỗi nhà |
 | `--telemetry-sec` | 10 | Chu kỳ telemetry; heartbeat luôn 30 giây như firmware |
 | `--breach` | 0 | Tỉ lệ controller (0–1) có độ ẩm trôi xuống dưới 75 %, sinh `THRESHOLD_BREACH` sau thời gian chờ của BR-34 |
 | `--offline`, `--offline-after-min` | 0, 5 | Tỉ lệ controller bị ngắt sau số phút đã cho, sinh `NODE_OFFLINE` |
@@ -41,10 +41,10 @@ Mật khẩu chỉ đọc từ biến môi trường, không truyền qua tham s
 | `--work-orders` | 0 | Số Work Order thợ làm để đo NFR-15 (b); cần `SIM_TECHNICIAN_EMAIL`, `SIM_TECHNICIAN_PASSWORD` |
 | `--prefix` | `SIM` | Tiền tố tên nhà và device ID. Mỗi lần chạy thêm một mã riêng, nên chạy lại không trùng kho |
 
-Chạy cỡ NFR-03 (A-7: 20 nhà, 60 tầng, 120 controller, 20 camera):
+Chạy cỡ NFR-03 (A-7: 20 nhà, 120 tầng, 120 controller, 20 camera):
 
 ```bash
-npm start -- --houses 20 --zones 3 --controllers 2 --cameras 1
+npm start -- --houses 20 --zones 6 --cameras 1
 ```
 
 ## Đo NFR-03 và NFR-15
@@ -58,7 +58,7 @@ Cùng một lượt chạy ở cỡ A-7. Trước khi đo:
 ```bash
 # 1. Thiết bị cỡ A-7, 30 cảnh báo, 10 Work Order; thợ của seed được gán làm thợ chính của mọi nhà giả lập
 export SIM_TECHNICIAN_EMAIL=tech@swiftletcare.dev SIM_TECHNICIAN_PASSWORD=...
-npm start -- --houses 20 --zones 3 --controllers 2 --cameras 1 --alerts 30 --work-orders 10
+npm start -- --houses 20 --zones 6 --cameras 1 --alerts 30 --work-orders 10
 
 # 2. Trong lúc đó, NFR-03: 100 client Socket.io + 20 người dùng mở dashboard, cảnh báo, phân tích trong 5 phút
 docker run --rm -i -e BASE_URL=https://<DOMAIN> -e K6_EMAIL=owner@swiftletcare.dev -e K6_PASSWORD=...   grafana/k6:1.3.0 run - < load/nfr03.k6.js

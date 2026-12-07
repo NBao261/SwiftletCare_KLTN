@@ -69,3 +69,6 @@ coverage/
 
 # Staging: biến môi trường thật chỉ nằm trên VPS (deploy/.env.staging.example là mẫu)
 deploy/.env.staging
+
+# Ghi hình phiên đếm của MediaMTX khi chạy docker compose ở máy dev
+.recordings/

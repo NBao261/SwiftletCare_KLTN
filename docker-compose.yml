@@ -101,6 +101,7 @@ services:
     environment:
       MTX_AUTHHTTPADDRESS: http://host.docker.internal:3000/internal/stream-auth?key=dev-auth-key
       MTX_WEBRTCADDITIONALHOSTS: 127.0.0.1     # đổi thành IP LAN của máy để xem từ điện thoại cùng Wi-Fi
+      TZ: UTC                                  # tên file ghi hình theo giờ UTC, backend đọc như vậy
     extra_hosts:
       - "host.docker.internal:host-gateway"    # Linux không tự có tên này
     ports:
@@ -108,8 +109,11 @@ services:
       - "8889:8889"        # WebRTC/WHEP cho trình duyệt
       - "8888:8888"        # HLS cho app mobile (expo-video)
       - "8189:8189/udp"    # WebRTC media
+      - "9996:9996"        # Xem lại phiên đếm (playback)
     volumes:
       - ./deploy/mediamtx.yml:/mediamtx.yml:ro
+      # Backend chạy trên máy đọc cùng thư mục: RECORDINGS_DIR=../.recordings
+      - ./.recordings:/recordings
 
   # ── Redis (session/cache) ─────────────────────────────────────────────────────
   redis:

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DropIcon, HandIcon, SpeakerHighIcon, WindIcon, type Icon } from '@phosphor-icons/react';
 
 import { pumpConfirmAlerts, relayMinutes, type PumpConfirmAlert } from '@/components/features/farm-owner/dashboard/scadaRelay';
-import { Button, Modal } from '@/components/ui';
+import { Button, Modal, ModalFooter } from '@/components/ui';
 import SimulatedBadge from '@/components/common/SimulatedBadge';
 import { dashboardDict } from '@/constants/dashboard.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
@@ -200,7 +200,7 @@ export default function ScadaNodeCard({ node, zoneLabel, controlOutput, duration
                 </li>
               ))}
             </ul>
-            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <ModalFooter>
               <Button variant="secondary" onClick={() => setConfirm(null)} disabled={controlRelay.isPending}>{t('scada.confirmCancel')}</Button>
               <Button
                 variant="danger"
@@ -209,7 +209,7 @@ export default function ScadaNodeCard({ node, zoneLabel, controlOutput, duration
               >
                 {t('scada.confirmOn')} · {confirm.label}
               </Button>
-            </div>
+            </ModalFooter>
           </div>
         )}
       </Modal>

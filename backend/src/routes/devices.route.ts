@@ -126,6 +126,9 @@ router.put ('/camera-nodes/:id/source', requireRole('FARM_OWNER','FARM_TECHNICIA
   body('path').isString().trim().matches(CAMERA_PATH_PATTERN),
   validate, deviceController.updateCameraSource)
 router.get ('/camera-nodes/:id/stream-token', requireRole('FARM_OWNER','DOMAIN_EXPERT','FARM_TECHNICIAN'), param('id').isMongoId(), validate, streamController.getStreamToken)
+router.get ('/camera-nodes/:id/recordings', requireRole('FARM_OWNER','DOMAIN_EXPERT','FARM_TECHNICIAN'), param('id').isMongoId(),
+  query('date').optional().isString().bail().isDate({ format: 'YYYY-MM-DD', strictMode: true }),
+  validate, streamController.listRecordings)
 
 router.get ('/system-status',                requireRole('ADMIN'), deviceController.getSystemStatus)
 

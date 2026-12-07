@@ -141,6 +141,8 @@ const enExpert: Record<string, string> = {
   'Lọc hồ sơ theo trạng thái': 'Filter profiles by status',
   'Mặc định: {{value}}': 'Default: {{value}}',
   'Số liệu quanh lúc cảnh báo': 'Data around the alert',
+  'Xem lại video phiên chiều': 'Replay the evening session',
+  'Xem lại video lúc cảnh báo': 'Replay the video at the alert',
   'Kết luận của chuyên gia': 'Expert verdict',
   'Xem thêm {{n}} kết luận': 'Show {{n}} more',
   'Đã bác bỏ bởi {{name}} ({{role}}) lúc {{time}}': 'Rejected by {{name}} ({{role}}) at {{time}}',

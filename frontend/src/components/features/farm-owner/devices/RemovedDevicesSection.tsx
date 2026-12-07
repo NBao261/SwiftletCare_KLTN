@@ -11,6 +11,7 @@ import { usePermission } from '@/hooks/common/usePermission';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useRemovedDevices, useRestoreDevice, type RemovedDeviceRow } from '@/hooks/farm-owner/useRemovedDevices';
+import { getApiErrorCode } from '@/lib/apiError';
 import { useToastStore } from '@/stores/toastStore';
 
 // thiết bị gỡ trong 24 giờ (Farm Owner, hoặc Farm Technician ở nhà được giao), khôi phục kèm lý do; không có thiết bị nào thì không hiện khung
@@ -73,8 +74,14 @@ export default function RemovedDevicesSection(): JSX.Element | null {
           if (!target) return;
           restore.mutate({ kind: target.kind, id: target.device._id, reason }, {
             onSuccess: () => { push(t('removed.restored', { id: target.device.device_id })); setTarget(null); },
-            // 409: quá 24 giờ, device_id đã đăng ký lại, hoặc đã có thiết bị khác thế chỗ
-            onError: restoreError => { push(apiErrorMessage(restoreError, t('removed.failed')), 'error'); setTarget(null); },
+            // 409: quá 24 giờ, device_id đã đăng ký lại, đã có thiết bị khác thế chỗ hoặc Zone đã có Bộ điều khiển khác
+            onError: restoreError => {
+              const message = getApiErrorCode(restoreError) === 'ZONE_HAS_CONTROLLER'
+                ? t('removed.zoneTaken', { id: target.device.device_id })
+                : apiErrorMessage(restoreError, t('removed.failed'));
+              push(message, 'error');
+              setTarget(null);
+            },
           });
         }}
       />

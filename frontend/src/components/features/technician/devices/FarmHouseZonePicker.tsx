@@ -6,10 +6,13 @@ export interface FarmHouseZonePickerValue { farmId: string; houseId: string; zon
 interface FarmHouseZonePickerProps {
   value: Partial<FarmHouseZonePickerValue>
   onChange: (value: Partial<FarmHouseZonePickerValue>) => void
+  // Zone → mã Bộ điều khiển đang lắp ở đó: dòng có chấm cam kèm mã, đọc bằng `takenLabel`
+  takenZones?: Map<string, string>
+  takenLabel?: string
 }
 
 // Chọn Zone đích khi dời thiết bị: 3 cấp riêng để dễ định vị trong farm nhiều nhà
-export default function FarmHouseZonePicker({ value, onChange }: FarmHouseZonePickerProps) {
+export default function FarmHouseZonePicker({ value, onChange, takenZones, takenLabel }: FarmHouseZonePickerProps) {
   const { data: farms, isLoading: loadingFarms } = useFarms()
   const { data: houses, isLoading: loadingHouses } = useHouses(value.farmId)
   const { data: zones, isLoading: loadingZones } = useZones(value.houseId)
@@ -61,8 +64,12 @@ export default function FarmHouseZonePicker({ value, onChange }: FarmHouseZonePi
           ariaLabel="Chọn Zone"
           options={[
             { value: '', label: value.houseId ? '-- Chọn Zone --' : 'Chọn nhà trước' },
-            ...(zones?.map(z => ({ value: z._id, label: z.name })) ?? [])
+            ...(zones?.map(z => {
+              const owner = takenZones?.get(z._id)
+              return { value: z._id, label: owner ? `${z.name} · ${owner}` : z.name, warning: Boolean(owner) }
+            }) ?? [])
           ]}
+          warningLabel={takenLabel}
           onChange={val => onChange({ ...value, zoneId: val || undefined })}
         />
       </div>

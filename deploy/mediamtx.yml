@@ -19,11 +19,26 @@ rtspTransports: [tcp]                 # UDP không qua được NAT của Docker
 # truyền qua MTX_WEBRTCADDITIONALHOSTS (dev: 127.0.0.1 hoặc IP LAN; cloud: IP công khai của VPS).
 webrtcLocalUDPAddress: :8189
 
+# Xem lại phiên đếm: /list và /get ở :9996 (Nginx /playback/), cùng token 60 giây, backend kiểm action playback
+playback: yes
+playbackAddress: :9996
+
 paths:
   # Đường hình gốc từ camera (chỉ khi pipeline chạy trên VPS, plan §19.4): thêm vào bản cấu hình
   # trên VPS, KHÔNG commit vì chứa mật khẩu camera:
   #   cam-<device_id>-raw:
   #     source: rtsp://admin:<mật khẩu>@<IP hoặc tên DDNS nhà yến>:18554/stream1
   #     sourceOnDemand: yes
-  # Mọi đường khác (cam-<device_id> do pipeline đẩy lên) — quyền do backend quyết
+  # Hình gốc pipeline đẩy lên (cam-<device_id>-raw) không ghi: chỉ ghi luồng đã vẽ khung (VISION-FR-021).
+  # MediaMTX xét all_others sau mọi path regex
+  "~-raw$":
+    record: no
+  # Mọi đường khác (cam-<device_id> do pipeline đẩy lên) — quyền do backend quyết.
+  # Ghi cả ngày theo đoạn 10 phút đúng luồng đang xem (không nén lại); job sessionRecording của backend
+  # xoá đoạn ngoài khung giờ đếm và xoá bản cũ nhất khi ổ còn dưới 10 GB. Tên file theo giờ máy (compose đặt TZ=UTC)
   all_others:
+    record: yes
+    recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f
+    recordFormat: fmp4
+    recordSegmentDuration: 10m
+    recordDeleteAfter: 7d

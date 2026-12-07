@@ -1,10 +1,14 @@
 // Bằng chứng của cảnh báo; nguồn 'missing' không phải 0
 import { useMemo, useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell, ResponsiveContainer } from 'recharts'
-import { WarningCircleIcon } from '@phosphor-icons/react'
+import { PlayCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { useNavigate } from 'react-router-dom'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
-import { Badge } from '@/components/ui'
+import { Badge, Button } from '@/components/ui'
 import type { InferredAlertItem } from '@/types/expert.types'
+import type { SessionRecordingLink } from '@/types/expert/alerts.types'
+import { useFarms } from '@/hooks/shared/useFarms'
+import { useZoneStore } from '@/stores/zoneStore'
 import { useAlertEvidence } from '@/hooks/domain-expert/useExpertAlerts'
 import { buildAlertEvidence, type EvidenceSource } from './alertEvidence'
 import { formatDate, localizeAlertTitle } from '@/lib/helpers'
@@ -94,6 +98,27 @@ function AlertLines({ title, items, empty }: { title: string; items?: Array<{ _i
   )
 }
 
+// Mở tab Xem lại của trang Chim ra vào đúng nhà, camera, phiên và lúc cảnh báo
+function RecordingLink({ recording, isLowReturn }: { recording: SessionRecordingLink; isLowReturn: boolean }) {
+  const navigate = useNavigate()
+  const { data: farms } = useFarms()
+  const setScopePath = useZoneStore(state => state.setScopePath)
+  const open = () => {
+    const farmName = farms?.find(farm => farm._id === recording.farm_id)?.name ?? ''
+    setScopePath(recording.farm_id, farmName, recording.house_id, '')
+    const query = new URLSearchParams({
+      tab: 'replay', camera: recording.camera_node_id, date: recording.date, session: recording.session, at: recording.at,
+    })
+    navigate(`/vision?${query}`)
+  }
+  return (
+    <Button variant="secondary" size="sm" className="self-start" onClick={open}>
+      <PlayCircleIcon size={14} />
+      {isLowReturn ? t('Xem lại video phiên chiều') : t('Xem lại video lúc cảnh báo')}
+    </Button>
+  )
+}
+
 export default function MultimodalEvidenceCharts({ alert }: Props) {
   const lang = useLanguageStore(state => state.lang)
   const { data: evidence, isLoading } = useAlertEvidence(alert._id)
@@ -125,6 +150,7 @@ export default function MultimodalEvidenceCharts({ alert }: Props) {
           <h3 className="text-sm font-semibold text-charcoal">{t('Số liệu quanh lúc cảnh báo')}</h3>
           {!isLowReturn && <span className="text-xs text-warmGray">{cfg.windowLabel}</span>}
         </div>
+        {evidence?.recording && <RecordingLink recording={evidence.recording} isLowReturn={isLowReturn} />}
 
         {isLowReturn ? (
           <>

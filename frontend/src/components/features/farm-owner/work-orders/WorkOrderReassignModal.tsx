@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Button, Modal, SelectMenu } from '@/components/ui';
+import { Button, Modal, ModalFooter, SelectMenu } from '@/components/ui';
 import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -64,12 +64,12 @@ export default function WorkOrderReassignModal({ workOrder, houseName, candidate
             </div>
           </>
         )}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button variant="secondary" onClick={onClose} disabled={reassign.isPending}>{t('form.cancel')}</Button>
           {candidates.length > 0 && (
             <Button onClick={handleSave} disabled={!assigneeId} loading={reassign.isPending}>{t('form.save')}</Button>
           )}
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   );

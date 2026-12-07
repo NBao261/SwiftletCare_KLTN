@@ -129,6 +129,31 @@ describe('GET /alerts/:id/evidence — LOW_RETURN_RATE (ngày của phiên)', ()
   })
 })
 
+describe('GET /alerts/:id/evidence — bản ghi phiên đếm', () => {
+  it('cảnh báo theo zone trong khung giờ đếm trỏ tới phiên đó, ngoài khung hay nhà không có camera thì null', async () => {
+    const { farm, house, camera, mkAlert, get } = await seed()
+    const morning = await mkAlert('NOISE_ANOMALY', { created_at: new Date('2026-10-19T23:00:00Z') }) // 06:00 giờ VN ngày 20
+    expect((await get(morning._id).expect(200)).body.data.recording).toEqual({
+      farm_id: String(farm._id), house_id: String(house._id), camera_node_id: String(camera._id), date: '2026-10-20', session: 'MORNING_EXIT', at: '2026-10-19T23:00:00.000Z',
+    })
+    const midday = await mkAlert('SENSOR_ANOMALY') // 10:00 giờ VN, ngoài khung
+    expect((await get(midday._id).expect(200)).body.data.recording).toBeNull()
+    await CameraNode.updateOne({ _id: camera._id }, { decommissioned_at: new Date() })
+    expect((await get(morning._id).expect(200)).body.data.recording).toBeNull()
+  })
+
+  it('LOW_RETURN_RATE mở phiên chiều của ngày xét từ đầu khung', async () => {
+    const { farm, house, camera, get } = await seed()
+    const alert = await Alert.create({
+      farm_id: farm._id, house_id: house._id, type: 'LOW_RETURN_RATE', severity: 'LOW', title: 't', message: 'm',
+      metadata: { sessionDate: '2026-10-20' }, created_at: new Date('2026-10-20T12:30:00Z'),
+    })
+    expect((await get(alert._id).expect(200)).body.data.recording).toEqual({
+      farm_id: String(farm._id), house_id: String(house._id), camera_node_id: String(camera._id), date: '2026-10-20', session: 'EVENING_ENTRY', at: '2026-10-20T10:30:00.000Z',
+    })
+  })
+})
+
 describe('GET /alerts/:id/evidence — quyền và loại cảnh báo', () => {
   it('cảnh báo đo trực tiếp → 400; farm khác, Technician → 403; Farm Owner của farm đọc được', async () => {
     const { owner, technician, mkAlert, get } = await seed()

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
-import { Button, Input, Modal, SelectMenu, Textarea } from '@/components/ui';
+import { Button, Input, Modal, ModalFooter, SelectMenu, Textarea } from '@/components/ui';
 import { maintenanceDict } from '@/constants/maintenance.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -220,10 +220,10 @@ export default function MaintenancePlanFormModal({ open, house, plan, onClose }:
             onChange={event => setNote(event.target.value)}
           />
         </div>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={isPending}>{t('form.cancel')}</Button>
           <Button type="submit" loading={isPending}>{t(plan ? 'form.save' : 'form.create')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

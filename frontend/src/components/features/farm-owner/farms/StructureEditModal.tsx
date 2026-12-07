@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import ErrorNotice from '@/components/ui/ErrorNotice'
 import { WarningCircleIcon } from '@phosphor-icons/react'
-import { Button, Input, Modal } from '@/components/ui'
+import { Button, Input, Modal, ModalFooter } from '@/components/ui'
 import { farmDict } from '@/constants/farmStructure.i18n'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -74,18 +74,18 @@ export default function StructureEditModal({ kind, mode, id, name, deviceCount, 
           </p>
         )}
         {mutation.isError && <ErrorNotice>{errorText}</ErrorNotice>}
-        <div className="flex justify-end gap-2 border-t border-warmGray/10 pt-4">
-          <Button type="button" variant="secondary" className="min-w-[8rem]" onClick={onClose}>{t('structure.cancel')}</Button>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>{t('structure.cancel')}</Button>
           <Button
             type="button"
-            className="min-w-[8rem]"
+           
             variant={mode === 'delete' ? 'danger' : undefined}
             disabled={!canSubmit || mutation.isPending}
             onClick={() => void handleSubmit()}
           >
             {mode === 'rename' ? t('structure.save') : t('structure.delete', { target })}
           </Button>
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   )

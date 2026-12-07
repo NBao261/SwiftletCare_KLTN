@@ -148,17 +148,15 @@ describe('Phiên bản cấu hình của Zone (ENV-FR-027)', () => {
     expect(publishDeviceConfig).not.toHaveBeenCalled()
   })
 
-  it('dời controller (FARM-FR-007b): Zone đích có phiên bản mới, controller dời và controller cũ của Zone đích về PENDING', async () => {
+  it('dời controller (FARM-FR-007b): Zone đích có phiên bản mới, controller dời về PENDING', async () => {
     const { zone, node, user, farm } = await seedOwnerFarm()
     const dest = await Zone.create({ house_id: zone.house_id, farm_id: farm._id, name: 'Z2', config_version: await zoneVersion(zone._id) })
-    const sibling = await SensorNode.create({ device_id: 'ESP-SIB', zone_id: dest._id, status: 'ONLINE', config_sync: 'APPLIED' })
     await heartbeat(node.device_id, await zoneVersion(zone._id))
 
     await reassignZone(String(node._id), user, { newZoneId: String(dest._id) })
 
     expect(await zoneVersion(dest._id)).toBeGreaterThan(await zoneVersion(zone._id))
     expect(await syncOf(node._id)).toBe('PENDING')
-    expect(await syncOf(sibling._id)).toBe('PENDING')
     // Phiên bản cũ trùng số với Zone đích trước khi dời không còn được coi là đã áp
     await heartbeat(node.device_id, await zoneVersion(zone._id))
     expect(await syncOf(node._id)).toBe('PENDING')

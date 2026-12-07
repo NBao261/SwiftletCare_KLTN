@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Button, Modal } from '@/components/ui';
+import { Button, Modal, ModalFooter } from '@/components/ui';
 import SnapshotSection from '@/components/features/farm-owner/harvest/SnapshotSection';
 import { GRAM_DIGITS, KILOGRAM_DIGITS, NEST_TYPE_BADGE_CLASS, NEST_TYPES } from '@/components/features/farm-owner/harvest/harvest.constants';
 import type { HarvestGroup } from '@/components/features/farm-owner/harvest/harvestMetrics';
@@ -86,10 +86,10 @@ export default function HarvestDetailModal({ group, houseName, creatorName, onCl
         <SnapshotSection batch={group.batches[0]} />
 
         {onEdit && onDelete && (
-          <div className="flex flex-wrap justify-end gap-2 border-t border-warmGray/10 pt-4">
+          <ModalFooter>
             <Button variant="danger" size="sm" onClick={() => onDelete(group)}>{t('action.delete')}</Button>
             <Button variant="secondary" size="sm" onClick={() => onEdit(group)}>{t('action.edit')}</Button>
-          </div>
+          </ModalFooter>
         )}
       </div>
     </Modal>

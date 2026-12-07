@@ -10,7 +10,7 @@ import farmRoutes from '@/routes/farms.route'
 import { errorHandler } from '@/middlewares/errorHandler.middleware'
 import { Alert } from '@/models/alert.model'
 import { CameraNode } from '@/models/device.model'
-import { House } from '@/models/houseZone.model'
+import { House, Zone } from '@/models/houseZone.model'
 import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { User } from '@/models/user.model'
 import { createProvisionedDevice } from '@/services/provisionedDevice.service'
@@ -167,7 +167,7 @@ describe('Report 3 §2.4 — role được giữ quyền', () => {
     await call('post', '/devices/sensor-nodes/register', mine.token,
       { device_id: 'ESP-NEW', zone_id: String(other.zone._id), secret_key }).expect(403)
     const res = await call('post', '/devices/sensor-nodes/register', mine.token,
-      { device_id: 'ESP-NEW', zone_id: String(mine.zone._id), secret_key }).expect(201)
+      { device_id: 'ESP-NEW', zone_id: String((await Zone.create({ house_id: mine.zone.house_id, name: 'Z2' }))._id), secret_key }).expect(201)
     expect(String(res.body.data.registered_by)).toBe(String(mine.owner._id))
   })
 
