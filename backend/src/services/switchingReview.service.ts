@@ -208,7 +208,7 @@ export async function runFalseAlertReview(now = new Date()): Promise<number> {
         current, proposed: {}, source: 'FALSE_ALERT_REVIEW', evidence,
         notice: {
           title: `Cần xem lại ${GROUP_LABEL[group]}: ${place} có nhiều cảnh báo giả`,
-          body: `${falseCount}/${counted.length} cảnh báo ${TYPE_LABEL[type]} trong ${FALSE_ALERT_WINDOW_DAYS} ngày bị bác, kiểm tra tại chỗ thấy bình thường hoặc là báo động giả. Đặt giá trị mới hoặc bác đề xuất.`,
+          body: `${falseCount}/${counted.length} cảnh báo ${TYPE_LABEL[type]} trong ${FALSE_ALERT_WINDOW_DAYS} ngày bị bác bỏ, kiểm tra tại chỗ thấy bình thường hoặc là báo động giả. Đặt giá trị mới hoặc bác đề xuất.`,
         },
       })
       opened++

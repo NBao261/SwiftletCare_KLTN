@@ -255,7 +255,7 @@ export async function rejectProposal(reviewId: string, user: CurrentUser, note: 
   const auditId = await logAction(user._id, 'PARAMETER_PROPOSAL_REJECTED', 'parameter_review', String(review._id), {
     group: review.group, ...targetIds(review), proposed: review.new_values, note,
   }, { farmId: String(farm._id) })
-  await notifyExpertDecision(user, farm._id, auditId, { what: `bác đề xuất sửa ${GROUP_LABEL[review.group]}`, place, detail: note })
+  await notifyExpertDecision(user, farm._id, auditId, { what: `từ chối đề xuất sửa ${GROUP_LABEL[review.group]}`, place, detail: note })
   await notifyProposer(closed, `Đề xuất sửa ${GROUP_LABEL[review.group]} không được áp dụng`, `${place}: ${note}`)
   return closed
 }
