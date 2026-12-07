@@ -156,9 +156,10 @@ export async function registerSensorNode(
   await assertNotReservedElsewhere(input.device_id, zone.house_id)
 
   const existing = await SensorNode.findOne({ device_id: input.device_id }).select('zone_id decommissioned_at').lean()
-  if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
-  else if (existing) await assertNotRegistered({ zoneId: existing.zone_id }, String(farm._id))
+  // Mọi lần từ chối đứng trước khi đổi tên bản ghi cũ, kẻo thiết bị gỡ nhầm mất đường khôi phục
+  if (existing && !existing.decommissioned_at) await assertNotRegistered({ zoneId: existing.zone_id }, String(farm._id))
   await assertZoneHasNoController(zone, options.replacingNodeId)
+  if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
 
   const node = await SensorNode.create({
     device_id: input.device_id, zone_id: input.zone_id, status: 'PENDING', registered_by: user._id, simulated,

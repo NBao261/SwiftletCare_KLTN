@@ -360,7 +360,13 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.owner$.post(`/installation-plans/${id}/cancel`, { reason: 'Lập lại' }).expect(200)
 
     await SensorNode.updateOne({ _id: node._id }, { decommissioned_at: new Date() })
-    await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 0, zones: zones(1) }).expect(201)
+    const fresh = await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 0, zones: zones(1) }).expect(201)
+
+    // Bản nháp lập khi một Zone còn nhận nhiều Bộ điều khiển: gửi bị chặn, không mở phiếu lắp cho máy thừa
+    await InstallationPlan.updateOne({ _id: fresh.body.data._id }, { $push: { devices: { kind: 'SENSOR', zone_id: ctx.zone2._id } } })
+    const old = await ctx.owner$.post(`/installation-plans/${fresh.body.data._id}/submit`).expect(422)
+    expect(old.body.error.message).toContain('sửa lại kế hoạch')
+    expect((await InstallationPlan.findById(fresh.body.data._id).lean())!.status).toBe('DRAFT')
   })
 
   it('máy đã cấp cho kế hoạch của nhà khác không đăng ký được; cấp sai loại bị từ chối', async () => {

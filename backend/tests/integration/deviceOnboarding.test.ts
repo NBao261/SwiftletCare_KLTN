@@ -296,6 +296,18 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'lần 2' }).expect(409)
   })
 
+  it('đăng ký lại vào Zone đã có máy bị 409 mà thiết bị gỡ nhầm vẫn khôi phục được', async () => {
+    const { ownerToken, nodeId, secretKey, b } = await installed()
+    await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Bấm nhầm' }).expect(200)
+    await SensorNode.create({ device_id: 'node_600', zone_id: b.zone._id, status: 'ONLINE' })
+
+    const res = await register(ownerToken, { device_id: 'node_100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(409)
+    expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
+    expect((await SensorNode.findById(nodeId))!.device_id).toBe('node_100')
+
+    await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Gỡ nhầm' }).expect(200)
+  })
+
   it('không khôi phục được khi Zone đã có Bộ điều khiển khác lắp vào', async () => {
     const { ownerToken, nodeId, owner, a } = await installed()
     await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Bấm nhầm' }).expect(200)

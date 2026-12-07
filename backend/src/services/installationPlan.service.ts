@@ -147,7 +147,11 @@ async function move(plan: IInstallationPlan, from: InstallationPlanStatus[], set
 export async function submitPlan(id: string, user: CurrentUser) {
   const { plan, house } = await loadPlan(id, user)
   assertStatus(plan, ['DRAFT'], 'gửi')
-  // Bản nháp có thể cũ hơn lần đăng ký thiết bị bằng hai lần quét
+  // Bản nháp có thể cũ hơn lần đăng ký thiết bị bằng hai lần quét, hoặc lập khi một Zone còn nhận nhiều Bộ điều khiển
+  const sensorZones = plan.devices.filter(d => d.kind === 'SENSOR').map(d => String(d.zone_id))
+  if (new Set(sensorZones).size < sensorZones.length) {
+    throw unprocessable(`Mỗi Zone có 0 đến ${MAX_CONTROLLERS_PER_ZONE} Bộ điều khiển: sửa lại kế hoạch rồi gửi`)
+  }
   await assertZonesFree(plan.devices.filter(d => d.kind === 'SENSOR').map(d => d.zone_id))
   const updated = await move(plan, ['DRAFT'], { status: 'SUBMITTED', submitted_at: new Date() }, ['return_reason'])
   await audit(user, 'INSTALLATION_PLAN_SUBMITTED', updated)
