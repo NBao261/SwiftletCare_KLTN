@@ -79,4 +79,16 @@ describe('scanSensorAnomalies', () => {
 
     expect(await scanSensorAnomalies(new Date(now))).toEqual({ raised: 0, resolved: 0 })
   })
+
+  it('closes a zone-level drift alert left open from before one controller per zone', async () => {
+    const { zone, node } = await seed()
+    const now = Date.now()
+    await writeSamples(node._id, zone._id, now, i => 80 + (i % 4) / 10)
+    const old = await Alert.create({
+      farm_id: (await Farm.findOne().lean())!._id, zone_id: zone._id, type: 'SENSOR_ANOMALY', severity: 'MEDIUM',
+      title: 'Cảm biến giữa các thiết bị lệch nhau tại Zone A', message: 'x', status: 'ACTIVE',
+    })
+    expect(await scanSensorAnomalies(new Date(now))).toEqual({ raised: 0, resolved: 1 })
+    expect((await Alert.findById(old._id).lean())!.status).toBe('RESOLVED')
+  })
 })

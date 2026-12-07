@@ -10,7 +10,7 @@ export interface AnomalySample {
 }
 
 export interface AnomalyFinding {
-  kind: 'STUCK' | 'SPIKE' | 'DRIFT'
+  kind: 'STUCK' | 'SPIKE'
   metric: AnomalyMetric
   detail: string
 }
@@ -28,9 +28,6 @@ const STUCK_METRICS: AnomalyMetric[] = ['temperature', 'humidity']
 export const SPIKE_LIMITS: Record<AnomalyMetric, number> = { temperature: 2, humidity: 10, nh3_ppm: 20, co2_ppm: 500 }
 export const SPIKE_MAX_GAP_MS = 30_000
 export const SPIKE_MIN_JUMPS = 3 // 1 spike = 2 lần nhảy; 3 lần là lặp lại
-
-// Chỉ xét được khi Zone có >= 2 thiết bị
-export const DRIFT_LIMITS: Partial<Record<AnomalyMetric, number>> = { temperature: 2, humidity: 8 }
 
 const finite = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 
@@ -79,30 +76,6 @@ export function findSpikes(samples: AnomalySample[]): AnomalyFinding[] {
         metric,
         detail: `${METRIC_LABEL[metric]} nhảy bất thường ${jumps} lần (lớn nhất ${Math.round(maxJump * 10) / 10}) giữa 2 lần đo liền nhau. Nghi nhiễu đường truyền cảm biến hoặc cảm biến hỏng.`,
       })
-    }
-  }
-  return findings
-}
-
-export function mean(samples: AnomalySample[], metric: AnomalyMetric): number | null {
-  const values = samples.map(s => s[metric]).filter(finite)
-  return values.length ? values.reduce((a, b) => a + b, 0) / values.length : null
-}
-
-export function findDrift(nodes: Array<{ name: string; means: Partial<Record<AnomalyMetric, number | null>> }>): AnomalyFinding[] {
-  const findings: AnomalyFinding[] = []
-  for (const [metric, limit] of Object.entries(DRIFT_LIMITS) as Array<[AnomalyMetric, number]>) {
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const a = nodes[i].means[metric]
-        const b = nodes[j].means[metric]
-        if (!finite(a) || !finite(b) || Math.abs(a - b) <= limit) continue
-        findings.push({
-          kind: 'DRIFT',
-          metric,
-          detail: `${METRIC_LABEL[metric]} của ${nodes[i].name} và ${nodes[j].name} lệch nhau ${Math.round(Math.abs(a - b) * 10) / 10} (trung bình 1 giờ), một trong hai cảm biến có thể bị trôi`,
-        })
-      }
     }
   }
   return findings
