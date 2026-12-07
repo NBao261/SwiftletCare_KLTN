@@ -297,7 +297,7 @@ describe('điều khiển tay của Farm Technician được báo cho Farm Owner
     expect(notices[0].body).toBe(`Phun sương của ${node.device_id} ở Zone "Z" được bật trong 10 phút.`)
     expect(notices[1].body).toContain('Phun sương')
     expect(notices[2].body).toContain('Quạt thông gió')
-    expect(notices[3].body).toContain('Mọi relay')
+    expect(notices[3].body).toContain('Mọi rơ-le')
   })
 
   it('trả về tự động khi không có relay nào đang tay thì không báo', async () => {

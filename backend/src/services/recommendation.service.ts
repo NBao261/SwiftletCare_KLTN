@@ -174,7 +174,7 @@ export async function acceptRecommendation(id: string, user: CurrentUser) {
   // Kiểm mọi zone trước khi đổi: một zone sai thì không sửa dở nửa nhà. Không lean để có default của schema
   const zones = action.type === 'PARAMETER_CHANGE' ? await Zone.find({ house_id: house._id }) : []
   if (action.type === 'PARAMETER_CHANGE') {
-    if (zones.length === 0) throw BadRequestError('Nhà chưa có zone nào để đổi tham số')
+    if (zones.length === 0) throw BadRequestError('Nhà chưa có Zone nào để đổi tham số')
     const updates = { [action.key]: action.value }
     for (const zone of zones) {
       if (action.group === 'thresholds') assertValidThresholds({ ...zone.thresholds, ...pickThresholds(updates) })

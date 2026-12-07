@@ -158,7 +158,7 @@ async function transition(
     },
     { new: true },
   )
-  if (!updated) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
+  if (!updated) throw ConflictError('Phiếu công việc vừa được người khác cập nhật. Tải lại để xem bản mới')
   return updated
 }
 
@@ -338,7 +338,7 @@ export async function createManualWorkOrder(
     if (!alert) throw NotFoundError('Không tìm thấy cảnh báo')
     const alertHouse = await findAlertHouse(alert)
     if (!alertHouse || String(alertHouse._id) !== String(house._id)) throw BadRequestError('Cảnh báo không thuộc nhà này')
-    if (await WorkOrder.exists({ alert_id: alert._id, is_open: true })) throw ConflictError('Cảnh báo đã có Work Order đang mở')
+    if (await WorkOrder.exists({ alert_id: alert._id, is_open: true })) throw ConflictError('Cảnh báo này đã có phiếu công việc chưa đóng')
   }
   const assignee = await activeTechnicianOnDuty(house, farm)
   let wo: IWorkOrder
@@ -352,7 +352,7 @@ export async function createManualWorkOrder(
       history: [historyEntry(undefined, 'OPEN', user._id)],
     })
   } catch (err) {
-    if ((err as { code?: number }).code === 11000) throw ConflictError('Cảnh báo đã có Work Order đang mở')
+    if ((err as { code?: number }).code === 11000) throw ConflictError('Cảnh báo này đã có phiếu công việc chưa đóng')
     throw err
   }
   await logAction(user._id, 'WORK_ORDER_OPENED', 'work_order', String(wo._id), {
@@ -364,7 +364,7 @@ export async function createManualWorkOrder(
 
 async function findWorkOrderWithAccess(id: string, user: CurrentUser): Promise<IWorkOrder> {
   const wo = await WorkOrder.findById(id)
-  if (!wo) throw NotFoundError('Không tìm thấy Work Order')
+  if (!wo) throw NotFoundError('Không tìm thấy phiếu công việc')
   if (user.role === 'FARM_TECHNICIAN') await assertHouseAccess(String(wo.house_id), user)
   else await assertFarmAccess(String(wo.farm_id), user)
   return wo
@@ -556,7 +556,7 @@ export async function updateChecklistItem(
       },
       { new: true },
     )
-    if (!result) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
+    if (!result) throw ConflictError('Phiếu công việc vừa được người khác cập nhật. Tải lại để xem bản mới')
     return result
   })
   if (installation && input.result === 'DEFECT' && updated.installation_plan_id && updated.installation_line_id) {
@@ -665,7 +665,7 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
   }
   // tối đa 5 ảnh cả Work Order, gồm ảnh các lần trước
   if (wo.photos.length + files.length > MAX_WORK_ORDER_PHOTOS) {
-    throw BadRequestError(`Mỗi Work Order tối đa ${MAX_WORK_ORDER_PHOTOS} ảnh (đã có ${wo.photos.length})`)
+    throw BadRequestError(`Mỗi phiếu công việc tối đa ${MAX_WORK_ORDER_PHOTOS} ảnh (đã có ${wo.photos.length})`)
   }
   const proposal = outcome === 'FALSE_ALERT' ? await falseAlertProposal(wo, input, user) : undefined
   const waitsForPart = outcome === 'DEVICE_DAMAGED' && !fixes
@@ -691,7 +691,7 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
         { $set: { ...record, tried_note: triedNote }, $push: { history: historyEntry('IN_PROGRESS', 'IN_PROGRESS', user._id, `Chưa xử lý được: ${triedNote}`) } },
         { new: true },
       )
-      if (!result) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
+      if (!result) throw ConflictError('Phiếu công việc vừa được người khác cập nhật. Tải lại để xem bản mới')
       return result
     })
     await afterTakeOver(updated, user, claim)
@@ -813,7 +813,7 @@ export async function cancelWorkOrder(id: string, user: CurrentUser, reason: str
   const wo = await findWorkOrderWithAccess(id, user)
   // huỷ phiếu phòng ngừa thì lượt kiểm sau lại mở phiếu mới; không cần thì xoá kế hoạch
   if (wo.kind === 'PREVENTIVE') {
-    throw ConflictError('Work Order phòng ngừa không huỷ được; nếu không cần bảo trì nữa, hãy xoá kế hoạch bảo trì')
+    throw ConflictError('Phiếu bảo trì không huỷ riêng được. Không cần bảo trì nữa thì xoá kế hoạch bảo trì')
   }
   if (wo.kind === 'INSTALLATION') throw ConflictError('Phiếu lắp đặt không huỷ riêng được; báo thiết bị hỏng hoặc huỷ kế hoạch lắp đặt')
   // VERIFYING huỷ được: lối ra khi không bao giờ phục hồi theo cách đo được
@@ -924,7 +924,7 @@ export async function reassignWorkOrder(id: string, user: CurrentUser, assigneeI
     },
     { new: true },
   )
-  if (!updated) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
+  if (!updated) throw ConflictError('Phiếu công việc vừa được người khác cập nhật. Tải lại để xem bản mới')
   await audit(user, 'WORK_ORDER_REASSIGNED', updated, { from: wo.assignee_id ? String(wo.assignee_id) : null, to: assigneeId })
   await notifyAll([assigneeId], updated, `Phiếu công việc được giao cho bạn: ${updated.title}`, updated.description ?? '')
   return presentWorkOrder(updated, true)
@@ -1148,7 +1148,7 @@ export async function allocateReplacement(user: CurrentUser, workOrderId: string
     if (err.code === 11000) throw ConflictError('Thiết bị này đã được cấp cho một phiếu công việc khác')
     throw err
   })
-  if (!updated) throw ConflictError('Work Order vừa được người khác cập nhật, hãy tải lại')
+  if (!updated) throw ConflictError('Phiếu công việc vừa được người khác cập nhật. Tải lại để xem bản mới')
   await audit(user, 'REPLACEMENT_ALLOCATED', updated, { provisioned_device_id: String(device._id), device_id: device.device_id })
   const recipients = new Set([...await handlerIds(updated), ...await ownerIdsOf(updated.farm_id)])
   await notifyAll([...recipients], updated, `Đã cấp thiết bị thay: ${updated.title}`,

@@ -493,7 +493,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     ;(publishDeviceCommand as jest.Mock).mockReturnValue(false)
 
     const res = await send(adminToken, node._id, { command: 'OTA', ota: OTA }).expect(503)
-    expect(res.body.error.message).toContain('MQTT')
+    expect(res.body.error.message).toContain('tạm mất kết nối với thiết bị')
     expect((await SensorNode.findById(node._id))!.ota_pending).toBeUndefined()
     await send(adminToken, node._id, { command: 'RESTART' }).expect(503)
   })
@@ -515,7 +515,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     for (const version of ['1.3.0', '1.4.0-beta']) {
       await SensorNode.updateOne({ _id: node._id }, { firmware_version: version })
       const restart = await send(adminToken, node._id, { command: 'RESTART' }).expect(501)
-      expect(restart.body.error.message).toContain('chưa xử lý lệnh RESTART')
+      expect(restart.body.error.message).toContain('chưa nhận lệnh khởi động lại từ xa')
       await send(adminToken, node._id, { command: 'OTA', ota: OTA }).expect(501)
     }
     expect(publishDeviceCommand).not.toHaveBeenCalled()

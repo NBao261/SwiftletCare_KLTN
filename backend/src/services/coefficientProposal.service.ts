@@ -16,7 +16,7 @@ import type { CurrentUser } from '@/types'
 // Không có gợi ý thì 409 kèm lý do
 async function currentSuggestion(user: CurrentUser, zoneId: string) {
   const result = await getTuningSuggestion(user, zoneId)
-  if (!result.suggestion) throw ConflictError(result.reason ?? 'Hiện chưa có gợi ý hệ số cho khu vực này')
+  if (!result.suggestion) throw ConflictError(result.reason ?? 'Hiện chưa có gợi ý hệ số cho Zone này')
   return result as typeof result & { suggestion: NonNullable<typeof result.suggestion> }
 }
 
@@ -86,7 +86,7 @@ export async function openSwitchingProposal(
       ? await findFarmExperts(farm._id)
       : (await findRecipients(String(farm._id))).map(u => String(u._id))
     await Promise.all(deciders.map(id => createInAppNotification(id, {
-      title: `Cần duyệt: relay ở Zone "${zone.name}" đóng cắt quá nhiều`,
+      title: `Cần duyệt: rơ-le ở Zone "${zone.name}" đóng cắt quá nhiều`,
       body: `Rà soát hôm qua thấy vượt hạn mức đóng cắt hoặc có chu kỳ ngắn. Hệ thống gợi ý bộ hệ số ít đóng cắt hơn, chưa áp dụng gì.`,
       ref: { kind: 'coefficient_proposal', id: String(proposal._id) },
     })))

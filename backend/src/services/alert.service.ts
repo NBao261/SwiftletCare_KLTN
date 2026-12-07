@@ -575,7 +575,7 @@ export async function setAlertVerdict(
     throw new AppError(422, 'VALIDATION_ERROR', 'Bác bỏ cảnh báo phải ghi lý do')
   }
   if (result === 'REJECTED' && needsVisit) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Cảnh báo bị bác bỏ thì không mở Work Order')
+    throw new AppError(422, 'VALIDATION_ERROR', 'Cảnh báo bị bác bỏ thì không tạo phiếu công việc')
   }
 
   const statusBefore = alert.status
