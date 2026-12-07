@@ -6,6 +6,7 @@
 #pragma once
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include "sensors/FailedSensors.h"
 
 struct SensorData {
   // Mặc định NAN/false: bản chưa đọc lần nào (hoặc không lấy được mutex) phải
@@ -29,6 +30,9 @@ struct SensorData {
   bool lightOk = false;
   bool tempHumidOk = false;
   int failedCount = 0; // number of Slave IDs that timed out this cycle
+  // Cảm biến lỡ liền SENSOR_FAULT_CONFIRM_CYCLES chu kỳ (false = lỗi đã xác nhận) — SENSOR_FAULT dựa vào đây
+  SensorReadStatus confirmed = {true, true, true, true, true};
+  int confirmedFailedCount = 0;
 
   // THREAT-FR-014 — dòng bơm và quạt từ ADS1115 (CurrentSensor); currentOk = false: board không đo dòng
   bool currentOk = false;

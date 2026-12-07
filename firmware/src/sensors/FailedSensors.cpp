@@ -38,3 +38,15 @@ void describeFailedSensors(const SensorReadStatus &status, char *keys, size_t ke
     append(names, namesSize, ", ", sensor.name);
   }
 }
+
+int SensorFaultConfirm::update(const SensorReadStatus &cycle, int confirmCycles, SensorReadStatus &confirmed) {
+  int failed = 0;
+  for (size_t i = 0; i < sizeof SENSORS / sizeof SENSORS[0]; i++) {
+    bool ok = cycle.*(SENSORS[i].ok);
+    streaks[i] = ok ? 0 : (streaks[i] < confirmCycles ? streaks[i] + 1 : confirmCycles);
+    bool down = streaks[i] >= confirmCycles;
+    confirmed.*(SENSORS[i].ok) = !down;
+    if (down) failed++;
+  }
+  return failed;
+}

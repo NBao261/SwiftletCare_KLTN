@@ -35,6 +35,10 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.12 (`SENSOR_FAULT` chỉ khi cảm biến lỡ liền 10 chu kỳ, THREAT-FR-013) — chưa thử trên board.** Đã làm 08/12/2026: `pio run -e esp32dev` build được, `pio test -e native` 133/133 (thêm 2 test trong `test_failed_sensors`). Trên staging, ánh sáng và nhiệt ẩm (cuối bus) mỗi lúc lỡ một lần đọc Modbus là gửi `SENSOR_FAULT` (839 lần) dù vẫn báo số bình thường. Nay một cảm biến phải lỡ liền `SENSOR_FAULT_CONFIRM_CYCLES` (10, ≈10 s) mới tính là lỗi; một lần lỡ chỉ làm số đo chu kỳ đó rỗng. Còn phải thử trên board:
+> - chạy bình thường vài giờ: không có `SENSOR_FAULT` mới khi cảm biến vẫn báo số;
+> - rút dây A/B của một cảm biến: khoảng 10 s sau có `SENSOR_FAULT` nêu đúng cảm biến đó; cắm lại thì backend tự đóng cảnh báo sau 10 phút đọc đủ.
+>
 > **2.4.11 (báo tiến độ OTA, FARM-FR-013) — chưa thử trên board.** Đã làm 05/12/2026. Trước đây trong lúc tải bản mới web chỉ hiện "Đang cập nhật", không biết board đã nhận lệnh chưa, đang tải tới đâu hay đứng ở đâu. Nay board gửi tin QoS 0 lên `swiftletcare/dev/{deviceId}/ota/progress` (`version`, `issuedAt` của lệnh, `stage`, `percent`): `RECEIVED` khi nhận lệnh, `DOWNLOADING` lúc máy chủ bắt đầu gửi file (0 %) và mỗi khi qua một bậc 10 % (`otaProgressStep`, có test native), `REBOOTING` khi đã ghi xong và sắp khởi động lại. Backend ghi vào `ota_pending.progress`, trang Cập nhật firmware và thẻ thiết bị hiện %. Còn phải thử trên board:
 > - tạo đợt cập nhật cho board: dòng của máy chuyển "Đã nhận lệnh", rồi "Đang tải 0 %… 100 %" (trang tự tải lại mỗi 10 giây), rồi "Đang khởi động lại", rồi "Đã xong";
 > - rút Wi-Fi giữa lúc tải: % đứng lại, sau đó máy chuyển Lỗi với lý do `INCOMPLETE` (2.4.10);

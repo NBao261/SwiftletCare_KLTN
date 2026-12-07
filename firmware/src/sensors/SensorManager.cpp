@@ -23,6 +23,7 @@ static ModbusMaster modbus;
 // RS485_BUS_FAILURE tracking: ≥3/5 IDs timeout for 3 consecutive cycles
 // (THREAT-FR-013)
 static int consecutiveBusFailureCycles = 0;
+static SensorFaultConfirm faultConfirm;
 
 // Audio baseline tracking for SPEAKER_FAILURE (THREAT-FR-006), consumed by
 // PIDController
@@ -124,6 +125,10 @@ SensorData readAll() {
   d.humidity = d.tempHumidOk ? r1 / 10.0f : NAN;
   if (!d.tempHumidOk)
     d.failedCount++;
+
+  // ── THREAT-FR-013: SENSOR_FAULT chỉ khi lỡ liền nhiều chu kỳ, một lần lỡ chỉ làm số đo cũ ─
+  d.confirmedFailedCount = faultConfirm.update({d.noiseOk, d.co2Ok, d.nh3Ok, d.lightOk, d.tempHumidOk},
+                                              SENSOR_FAULT_CONFIRM_CYCLES, d.confirmed);
 
   // ── THREAT-FR-013: RS485_BUS_FAILURE (≥3/5 timeout, 3 chu kỳ liên tiếp) ─
   if (d.failedCount >= 3) {
