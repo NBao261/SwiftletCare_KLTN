@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.5.0 (Review 2, final scope) |
+| Document version | 4.5.1 (Review 2, final scope) |
 | Date | 08/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -770,6 +770,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Temporary password of an account created by the Administrator | 12 random characters, changed at the first sign-in | AUTH-FR-005c |
 | SMTP time-outs of account mails | 10 s each for the connection, the greeting and the socket | An SMTP server that hangs never holds the request that creates an account or an invitation for minutes (SF-03, AUTH-FR-005c, 010) |
 | Live-data label on the dashboard | latest reading older than 20 s shows the controller as disconnected | Display only; the device status itself follows BR-10 |
+| Grouping of the data-change notice of open screens | 300 ms on the server, 400 ms on the web before it reloads | One write that changes several records, or one job that closes several alerts, makes one reload instead of many; short enough that a change looks immediate. Chosen by the team (Report 4 §7.3) |
 | Zone balance score bands | ≥ 90 / ≥ 80 / ≥ 65 of 100 | Colour and label of the zone comparison card only; no alert depends on them |
 | Health-indicator level defaults | in range 90 % / 75 %; air quality 1 h / 4 h; noise 1 / 3 episodes; completeness: at most 2 h a day without readings per source, and at most 2 h a day of bird-counting camera disconnection or low frame rate (`EDGE_AI_DEGRADED`) for an incomplete session (BR-28, BR-29; the 2 h chosen by the team on 07/12/2026 so that a short disconnection does not void the day) | Daily health status until the Domain Expert sets confirmed levels (BR-28) |
 | Rain confounder | ≥ 1 mm in an hour overlapping a session and a noise episode | Avoids `ACTION` on rainy days (BR-30) |
@@ -1271,6 +1272,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.5.1 | 08/12/2026 | Section 4.5 records the grouping delays of the notice that makes open screens reload after a data change (300 ms on the server, 400 ms on the web; Report 4 §7.3) |
 | 4.5.0 | 08/12/2026 | Forecast warnings settled by the readings (BM03 row 28): `FORECAST_BREACH` leaves the inferred alerts and MF-04 and stays in MF-02; it asks for no on-site check or expert verdict and resolves itself as `REACHED` or `NOT_REACHED` (ALERT-FR-011), and BR-49 no longer counts it. The bird counts and the session recording of the evidence are kept for `NOISE_ANOMALY` only, where the flock's reaction is the cross-check (ALERT-FR-014); a visit no longer ends a forecast warning as `FALSE_ALERT` (OPS-FR-010) |
 | 4.4.0 | 07/12/2026 | Session recordings (BM03 row 27): the annotated stream of each camera is recorded during the session windows of its house and replayed in the applications with the viewing token of the live stream (VISION-FR-021, MF-03); kept 7 days, less while the video server is short of disk (BR-36, Section 4.5); an inferred alert links to the recording that covers it (ALERT-FR-014); Section 8 keeps out only the video outside the counting sessions |
 | 4.3.5 | 07/12/2026 | The installation plan follows the edge controller per zone of Section 2.1: at most one controller per zone, and none in a zone that already has a controller in service (FARM-FR-016, Section 4.5); the same rule for registration, moves and restores (FARM-FR-007, 007b, 008), so the drift between devices of a zone leaves the sensor anomalies (ALERT-FR-010, BR-14) and A-7 counts 120 zones |

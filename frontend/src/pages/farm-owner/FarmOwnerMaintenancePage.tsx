@@ -183,7 +183,7 @@ export default function FarmOwnerMaintenancePage(): JSX.Element {
       </SectionCard>
 
       <MaintenancePlanDetailDrawer
-        plan={pending?.action === 'view' ? pending.plan : null}
+        plan={pending?.action === 'view' ? plans.find(plan => plan._id === pending.plan._id) ?? pending.plan : null}
         houseName={pendingHouseName}
         onClose={closePending}
       />

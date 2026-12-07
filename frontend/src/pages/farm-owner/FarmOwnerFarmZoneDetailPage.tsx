@@ -209,7 +209,7 @@ export default function FarmOwnerFarmZoneDetailPage() {
         </FarmFrame>
       </>)}
 
-      <DeviceDetailDrawer device={selected} zoneNode={{ ...node, metrics, breaches }} onClose={() => setSelected(null)} />
+      <DeviceDetailDrawer device={selected && (node.devices.find(device => device.id === selected.id) ?? selected)} zoneNode={{ ...node, metrics, breaches }} onClose={() => setSelected(null)} />
       {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}
       {editMode && <StructureEditModal kind="zone" mode={editMode} id={node.zone._id} onDeleted={() => navigate(`/farms/${farmId}/houses/${houseId}`)} name={node.zone.name} deviceCount={node.counts.total} existingNames={structure.houseById.get(node.house._id)?.zones.map(item => item.zone.name) ?? []} onClose={() => setEditMode(null)} />}
     </div>

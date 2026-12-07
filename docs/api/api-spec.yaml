@@ -50,6 +50,10 @@ info:
       không còn trả `rtsp_url`.
     - Hộp thông báo trong ứng dụng: `/notifications` (+ sự kiện Socket.io
       `NOTIFICATION_NEW` tới chính người nhận).
+    - Socket.io `DATA_CHANGED` `{ resources: string[] }` (đoạn đầu của route, như `alerts`, `work-orders`):
+      sau mỗi yêu cầu ghi thành công của người đã đăng nhập (`/notifications` chỉ tới chính người đó), sau job nền
+      có thay đổi, cùng `ALERT_NEW`, `DEVICE_STATUS_CHANGE`, `RECOMMENDATION_NEW`; không kèm id hay dữ liệu,
+      client tải lại qua API (Report 4 §7.3).
     - Live stream: `GET /devices/camera-nodes/{id}/stream-token`, `POST /internal/stream-auth` (MediaMTX).
     - Xem lại phiên đếm (VISION-FR-021): `GET /devices/camera-nodes/{id}/recordings`, video qua playback server của MediaMTX
       (`/playback/get`) với cùng token, MediaMTX hỏi `POST /internal/stream-auth` action `playback`.

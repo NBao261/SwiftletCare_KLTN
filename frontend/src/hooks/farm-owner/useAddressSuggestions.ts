@@ -34,6 +34,8 @@ export function useAddressSuggestions(text: string, lang: Lang, isEnabled: boole
     // Không hỏi lại, không thử lại: Photon dùng miễn phí theo kiểu fair use
     staleTime: Infinity,
     retry: false,
+    // Gợi ý địa chỉ không đổi theo dữ liệu của hệ thống
+    meta: { liveSync: false },
   });
 
   return {
