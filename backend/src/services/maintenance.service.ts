@@ -31,7 +31,7 @@ function endOfVnDay(now: Date): Date {
 const EQUIPMENT_LABEL: Record<MaintenanceEquipment, string> = {
   PUMP: 'bơm phun sương', FAN: 'quạt thông gió', SENSOR: 'vệ sinh cảm biến', NOZZLE: 'vệ sinh béc phun', CALIBRATION: 'hiệu chuẩn cảm biến',
 }
-const UNIT: Record<MaintenanceBasis, string> = { RUN_HOURS: 'giờ chạy', SWITCHES: 'lần đóng cắt', CALENDAR: 'ngày' }
+const UNIT: Record<MaintenanceBasis, string> = { RUN_HOURS: 'giờ chạy', SWITCHES: 'lần bật tắt', CALENDAR: 'ngày' }
 
 export interface MaintenancePlanInput {
   house_id: string
@@ -47,7 +47,7 @@ const invalid = (message: string) => new AppError(422, 'VALIDATION_ERROR', messa
 
 function assertPlanShape(equipment: MaintenanceEquipment, basis: MaintenanceBasis, interval: number): void {
   const counted = equipment in LOAD_OF_EQUIPMENT
-  if (counted && basis === 'CALENDAR') throw invalid('Bơm và quạt bảo trì theo giờ chạy hoặc số lần đóng cắt')
+  if (counted && basis === 'CALENDAR') throw invalid('Bơm và quạt bảo trì theo giờ chạy hoặc số lần bật tắt')
   if (!counted && basis !== 'CALENDAR') throw invalid('Vệ sinh và hiệu chuẩn bảo trì theo lịch (CALENDAR)')
   if (!(interval > 0)) throw invalid('Khoảng bảo trì phải lớn hơn 0')
 }

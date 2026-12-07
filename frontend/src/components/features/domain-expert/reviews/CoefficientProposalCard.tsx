@@ -40,8 +40,8 @@ const FUZZY_LABELS: Record<string, string> = translated({
 
 // Tên chỉ số đóng cắt trong khối dự đoán
 const SWITCHING_LABELS: Record<SwitchingMetric, string> = translated({
-  switchesMisting: 'Lần đóng cắt phun sương mỗi ngày',
-  switchesVentilation: 'Lần đóng cắt quạt mỗi ngày',
+  switchesMisting: 'Lần bật tắt phun sương mỗi ngày',
+  switchesVentilation: 'Lần bật tắt quạt mỗi ngày',
   shortCycles: 'Chu kỳ ngắn',
 });
 
@@ -114,7 +114,7 @@ export default function CoefficientProposalCard({
         <div className="min-w-0">
           <h4 className="flex flex-wrap items-center gap-2 text-sm font-semibold text-charcoal">
             {t('Đề xuất hệ số mờ')}
-            {isSwitchingReview && <Badge tone="info">{t('Rà soát đóng cắt')}</Badge>}
+            {isSwitchingReview && <Badge tone="info">{t('Rà soát bật tắt')}</Badge>}
           </h4>
           <p className="mt-0.5 text-small text-warmGray">
             <span className="font-semibold text-charcoal">{zoneInfo ? `${zoneInfo.farmName} · ${zoneInfo.name}` : t('Zone không xác định')}</span> · {authorName} · {formatDateTime(proposal.created_at)}

@@ -105,7 +105,7 @@ export async function getSwitchingReview(user: CurrentUser, zoneId: string, date
   const proposal = await CoefficientProposal.findOne({ zone_id: zone._id, source: 'SWITCHING_REVIEW', review_date: day })
     .sort({ created_at: -1 }).lean()
   if (proposal) return { ...review, proposal, predicted: proposal.predicted ?? null, reason: null }
-  if (!review.needs_review) return { ...review, proposal: null, predicted: null, reason: 'Trong hạn mức đóng cắt và không có chu kỳ ngắn' }
+  if (!review.needs_review) return { ...review, proposal: null, predicted: null, reason: 'Trong giới hạn bật tắt mỗi ngày và không có chu kỳ ngắn' }
   const live = await suggestTuning(zone, review.to < now ? review.to : now, { minimiseSwitching: true })
   return {
     ...review, proposal: null, predicted: 'predicted' in live ? live.predicted : null,

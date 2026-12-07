@@ -31,6 +31,7 @@ const BANNED: Array<[RegExp, string]> = [
   [/[Bb]ộ kit/, 'bộ điều khiển'],
   [word('[Rr]elay'), 'rơ-le'],
   [/RS485|ESP32|MQTT|broker|\btoken\b|\bAPI\b|[Bb]ackend/, 'chữ thường của người dùng, không tên kỹ thuật'],
+  [/[Hh]ạn mức|[Đđ]óng cắt|[Bb]ị ép/, 'giới hạn bật tắt mỗi ngày, bật tắt, tự tắt an toàn'],
   [/ — /, 'dấu chấm, phẩy, hai chấm hoặc " · " thay cho gạch dài'],
 ]
 

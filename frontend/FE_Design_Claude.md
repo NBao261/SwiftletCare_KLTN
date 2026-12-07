@@ -859,6 +859,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Kiểm chứng cảnh báo · Kết luận · Xác nhận đúng · Bác bỏ | Verdict · Conclusion · Confirm · Reject | thẩm định, phán quyết, đối soát | Việc của chuyên gia (EXPERT-FR-003), khác "Xác nhận (cảnh báo)" |
 | Duyệt thay đổi · Giữ · Hoàn tác | Review · Accept · Revert | thẩm định, hoàn nguyên, chấp thuận | Chuyên gia duyệt thay đổi ngưỡng, hệ số của chủ nhà yến (EXPERT-FR-010); trạng thái: Chờ duyệt · Đã giữ · Đã hoàn tác |
 | Đề xuất hệ số · Duyệt · Từ chối | Proposal · Approve · Reject | | EXPERT-FR-011 |
+| Bật tắt · Giới hạn bật tắt mỗi ngày · Chu kỳ ngắn · Tự tắt an toàn | Switch · Daily switching limit · Short cycle · Safety off | đóng cắt, hạn mức, bị ép, budget | BR-48: số lần rơ-le tự bật tắt mỗi ngày để dùng được khoảng một năm; chỉ lần tự động tính vào giới hạn. Chu kỳ ngắn: bật hay tắt chưa tới một chu kỳ điều khiển (10 giây). Tự tắt an toàn: chế độ an toàn hoặc khoá phun sương |
 | Bằng chứng | Evidence | | ALERT-FR-014 |
 | Mức độ: Khẩn cấp · Cao · Thường | Level: Urgent · High · Normal | CRITICAL (chữ enum) | 2.4 |
 | Đồng bộ cấu hình · Đã áp dụng · Đang chờ · Lệch cấu hình | Configuration sync · Applied · Pending · Mismatch | | ENV-FR-027 |

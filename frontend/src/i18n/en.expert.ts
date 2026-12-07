@@ -681,10 +681,10 @@ const enExpert: Record<string, string> = {
   'Áp dụng hoặc bác đề xuất sửa tham số và gợi ý hệ số mờ.': 'Apply or reject parameter proposals and fuzzy coefficient suggestions.',
   'Đề xuất sửa tham số từ phiếu công việc và đề xuất hệ số mờ sẽ hiện ở đây.': 'Parameter proposals from work orders and fuzzy coefficient proposals appear here.',
   // Rà soát đóng cắt (ANALYTICS-FR-019, BR-48)
-  'Rà soát đóng cắt': 'Switching review',
+  'Rà soát bật tắt': 'Switching review',
   'Rà soát ngày {{date}}': 'Review of {{date}}',
-  'Lần đóng cắt phun sương mỗi ngày': 'Misting switches per day',
-  'Lần đóng cắt quạt mỗi ngày': 'Fan switches per day',
+  'Lần bật tắt phun sương mỗi ngày': 'Misting switches per day',
+  'Lần bật tắt quạt mỗi ngày': 'Fan switches per day',
   'Chu kỳ ngắn': 'Short cycles',
 }
 

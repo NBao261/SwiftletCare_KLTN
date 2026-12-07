@@ -126,7 +126,7 @@ describe('rà soát đóng cắt mỗi ngày', () => {
     const data = await review(ctx)
     expect(data.relays[0]).toMatchObject({ switches: 300, auto_switches: 200, over_budget: false })
     expect(data.relays[0].by_cause).toMatchObject({ AUTO: 200, MANUAL: 100 })
-    expect(data.reason).toMatch(/hạn mức/)
+    expect(data.reason).toMatch(/giới hạn bật tắt/)
   })
 
   it('đếm chu kỳ ngắn và thời gian bật', async () => {

@@ -86,8 +86,8 @@ export async function openSwitchingProposal(
       ? await findFarmExperts(farm._id)
       : (await findRecipients(String(farm._id))).map(u => String(u._id))
     await Promise.all(deciders.map(id => createInAppNotification(id, {
-      title: `Cần duyệt: rơ-le ở Zone "${zone.name}" đóng cắt quá nhiều`,
-      body: `Rà soát hôm qua thấy vượt hạn mức đóng cắt hoặc có chu kỳ ngắn. Hệ thống gợi ý bộ hệ số ít đóng cắt hơn, chưa áp dụng gì.`,
+      title: `Cần duyệt: rơ-le ở Zone "${zone.name}" bật tắt quá nhiều`,
+      body: `Rà soát hôm qua thấy rơ-le vượt giới hạn bật tắt mỗi ngày hoặc có chu kỳ ngắn. Hệ thống gợi ý bộ hệ số ít bật tắt hơn, chưa áp dụng gì.`,
       ref: { kind: 'coefficient_proposal', id: String(proposal._id) },
     })))
   } catch (err) {
