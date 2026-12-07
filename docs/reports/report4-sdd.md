@@ -748,6 +748,7 @@ erDiagram
     string status "ACTIVE | ACKNOWLEDGED | DISMISSED | RESOLVED"
     string previous_status "status before DISMISSED"
     object details "metric, observed, threshold, direction, started_at, reset_reason"
+    object metadata "FORECAST_BREACH: predicted breach, outcome REACHED | NOT_REACHED when it resolves (ALERT-FR-011)"
     object expert_verdict "result, note, by, role, at"
     array onsite_checks "technician, requested_at, observation, note, photo, answered_by, answered_at"
     object routing "technician on duty, owners notified (ALERT-FR-017)"
@@ -2099,7 +2100,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 2.5.0 | 08/12/2026 | Forecast warnings settled by the readings (Report 3 4.5.0, BM03 row 28): `FORECAST_BREACH` resolves itself as `REACHED` or `NOT_REACHED` and leaves AD-04 (Section 9.2 and 9.4, the `forecast` job); the evidence keeps the bird counts and the recording for `NOISE_ANOMALY` only |
+| 2.5.0 | 08/12/2026 | Forecast warnings settled by the readings (Report 3 4.5.0, BM03 row 28): `FORECAST_BREACH` resolves itself as `REACHED` or `NOT_REACHED` and leaves AD-04 (Section 9.2 and 9.4, the `forecast` job); the evidence keeps the bird counts and the recording for `NOISE_ANOMALY` only; `ALERT.metadata` holds the predicted breach and the outcome (Section 6) |
 | 2.4.0 | 07/12/2026 | Session recordings (Report 3 4.4.0, BM03 row 27): decision D26 (MediaMTX records the annotated stream it already receives, a backend job keeps the session windows); data flow DF-20; module `sessionRecording` and its job (Section 5.3); replay in the vision screens and from the alert evidence (5.4); constants (5.5); retention (6.3); `/devices` recorded sessions and the `playback` action of `/internal/stream-auth` (7.1); recordings volume and `/playback` in the deployment (Section 11) |
 | 2.3.0 | 05/12/2026 | Supervisor review of 05/12/2026 (Report 3 4.3.0, BM03 rows 23–25): decisions D23 (installation plan), D24 (outcome of a visit), D25 (daily switching review with the fuzzy model, no trained model); data flows DF-18, DF-19; installation and relay-log modules (Section 5.3) and screens (5.4); conceptual entities `InstallationPlan`, `PlannedDevice`, `RelayChange`; logical entities `INSTALLATION_PLAN`, `RELAY_EVENT`, and `WORK_ORDER` kind `INSTALLATION`, status `WAITING_PARTS`, outcome and replacement, `PARAMETER_REVIEW` proposals, `COEFFICIENT_PROPOSAL` from the daily review; collections `installationplans`, `relayevents` (TTL 90 days); router `/installation-plans`; SM-10, 11, 19 updated, SM-25, SM-26; AD-02 updated, AD-13 for MF-09 |
 | 2.2.52 | 05/12/2026 | Section 7.2 topic `ota/progress` and SENSOR_NODE `ota_pending.progress`: the controller reports the stage and percent of a download (firmware 2.4.11, Report 3 4.2.55, FARM-FR-013) |
