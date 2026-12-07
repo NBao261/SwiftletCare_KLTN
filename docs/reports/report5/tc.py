@@ -94,7 +94,7 @@ TC=[
 ('TC-F08-03','F-08','Mobile app signed in with a registered FCM token','Create a CRITICAL alert; sign out; create another','Firebase Admin SDK mocked','Push received for the first only; an invalid token reported by FCM is removed',
  [(J,I+'pushNotification.test.ts','pushes a CRITICAL alert with high priority'),(J,I+'pushNotification.test.ts','deletes a token FCM reports invalid')]),
 # F-09
-('TC-F09-01','F-09','6 h of humidity falling toward `humidity_min`','Run the forecast scan','Seeded 5-minute means','LOW `FORECAST_BREACH` with expected time; resolved when the trend is gone',
+('TC-F09-01','F-09','6 h of humidity falling toward `humidity_min`','Run the forecast scan','Seeded 5-minute means','LOW `FORECAST_BREACH` with expected time, no on-site check request and outside the verdict queue; resolved as `NOT_REACHED` when the trend is gone',
  (J,I+'forecastAndRelayUsage.test.ts','raises a LOW FORECAST_BREACH early warning')),
 ('TC-F09-02','F-09','Same data','GET the 60-minute forecast','—','Forecast with back-tested MAE predicts the breach',
  (J,I+'forecastAndRelayUsage.test.ts','forecasts 60 minutes ahead with a backtested error')),

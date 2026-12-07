@@ -10,6 +10,7 @@ import SectionTabs from '@/components/common/SectionTabs'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import { useAlertNotifications } from '@/hooks/shared/useAlertNotifications'
 import { useInAppNotificationListener } from '@/hooks/shared/useNotifications'
+import { useLiveDataSync } from '@/hooks/common/useLiveDataSync'
 import { useTranslation as useI18next } from 'react-i18next'
 import { t } from '@/i18n'
 
@@ -24,6 +25,8 @@ export default function AppShell({
   useAlertNotifications()
   // thông báo trong ứng dụng mới: làm mới hộp thư và hiện toast ở mọi trang
   useInAppNotificationListener()
+  // Ai đó đổi dữ liệu: trang đang mở của mọi vai trò tự cập nhật, không cần F5
+  useLiveDataSync()
   const back = useBreadcrumbStore(s => s.back)
   // Chuyển trang thì ErrorBoundary tự hồi phục
   const { pathname } = useLocation()

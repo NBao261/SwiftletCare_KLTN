@@ -35,7 +35,7 @@ const STATUS_TABS = ['open', 'ACTIVE', 'ACKNOWLEDGED', 'RESOLVED', 'DISMISSED', 
 type LevelFilter = 'all' | SeverityLevel;
 type VerdictFilter = 'all' | 'pending' | 'confirmed' | 'rejected';
 const ALERT_TYPES = Object.keys(alertTypeDict.vi) as AlertType[];
-const INFERRED_TYPES: InferredAlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY', 'FORECAST_BREACH', 'LOW_RETURN_RATE'];
+const INFERRED_TYPES: InferredAlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY', 'LOW_RETURN_RATE'];
 const isInferred = (type: AlertType) => (INFERRED_TYPES as AlertType[]).includes(type);
 
 // Mặc định chỉ cảnh báo còn hiệu lực; Admin chỉ xem cảnh báo thiết bị

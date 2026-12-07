@@ -19,7 +19,6 @@ export const TYPE_OPTS: Array<{ value: InferredAlertType | 'ALL'; label: string 
   { value: 'ALL', label: 'Loại cảnh báo' },
   { value: 'NOISE_ANOMALY', label: 'Tiếng ồn bất thường' },
   { value: 'SENSOR_ANOMALY', label: 'Cảm biến bất thường' },
-  { value: 'FORECAST_BREACH', label: 'Sắp vượt ngưỡng' },
   { value: 'LOW_RETURN_RATE', label: 'Tỷ lệ chim về thấp' },
 ];
 

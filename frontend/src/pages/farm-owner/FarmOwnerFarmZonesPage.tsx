@@ -185,7 +185,7 @@ export default function FarmOwnerFarmZonesPage() {
 
       <AddZoneModal open={showAddZone} onClose={() => setShowAddZone(false)} houseId={house._id} existingNames={node?.zones.map(zoneNode => zoneNode.zone.name)} />
       {editMode && <StructureEditModal kind="house" mode={editMode} id={house._id} onDeleted={() => navigate('/farms')} name={house.name} deviceCount={node.counts.total} existingNames={structure.houses.map(item => item.house.name)} onClose={() => setEditMode(null)} />}
-      <DeviceDetailDrawer device={selected} zoneNode={selected ? zoneById.get(selected.zoneId) : undefined} onClose={() => setSelected(null)} />
+      <DeviceDetailDrawer device={selected && (devices.find(device => device.id === selected.id) ?? selected)} zoneNode={selected ? zoneById.get(selected.zoneId) : undefined} onClose={() => setSelected(null)} />
       {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}
       {/* Yêu cầu lắp đặt / báo lỗi mở ngay tại trang, gửi xong popup báo kết quả */}
     </div>

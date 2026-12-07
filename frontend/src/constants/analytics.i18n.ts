@@ -81,6 +81,7 @@ const vi = {
   'automation.filterOff': 'tắt',
   'automation.samples': '{n} mẫu',
   'automation.tune': 'Chỉnh hệ số mờ',
+  'automation.relayLog': 'Xem từng lần đổi rơ-le',
 
   // Lịch sử can thiệp tay
   'override.title': 'Lịch sử điều khiển tay',
@@ -331,6 +332,7 @@ const en: Record<AnalyticsKey, string> = {
   'automation.filterOff': 'off',
   'automation.samples': '{n} samples',
   'automation.tune': 'Tune coefficients',
+  'automation.relayLog': 'View each relay change',
 
   'override.title': 'Manual control history',
   'override.subtitle': 'The latest times a device was switched by hand in the Zone, each with a time limit',

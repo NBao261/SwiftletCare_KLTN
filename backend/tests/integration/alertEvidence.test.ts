@@ -96,10 +96,20 @@ describe('GET /alerts/:id/evidence — cảnh báo theo zone (±30 phút)', () =
 
   it('nguồn không có dữ liệu trong cửa sổ báo missing, không phải 0', async () => {
     const { mkAlert, get } = await seed()
-    const alert = await mkAlert('SENSOR_ANOMALY')
+    const alert = await mkAlert('NOISE_ANOMALY')
     const { data } = (await get(alert._id).expect(200)).body
     expect(data.telemetry).toEqual({ status: 'missing', samples: [] })
     expect(data.bird_counts).toEqual({ status: 'missing', buckets: [] })
+  })
+
+  it('cảnh báo cảm biến không kèm số chim và video; cảnh báo dự báo không có bằng chứng (ALERT-FR-011, 014)', async () => {
+    const { house, camera, mkAlert, get } = await seed()
+    await BirdCountBucket.create({ camera_node_id: camera._id, house_id: house._id, bucket_start: new Date(AT.getTime() - 5 * MIN), entry_count: 3, exit_count: 12 })
+    const sensor = await mkAlert('SENSOR_ANOMALY')
+    const { data } = (await get(sensor._id).expect(200)).body
+    expect(data).not.toHaveProperty('bird_counts')
+    expect(data.recording).toBeNull()
+    await get((await mkAlert('FORECAST_BREACH'))._id).expect(400)
   })
 })
 

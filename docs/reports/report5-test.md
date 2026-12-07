@@ -7,9 +7,9 @@
 | Project code | FA26SE158 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 1.6.0 (Review 2, final scope) |
-| Date | 07/12/2026 |
-| Requirements baseline | Report 3 – SRS 4.4.0; Design Brief (BM01) 2.2 sections 6–7 and Appendix A |
+| Document version | 1.7.0 (Review 2, final scope) |
+| Date | 08/12/2026 |
+| Requirements baseline | Report 3 – SRS 4.5.0; Design Brief (BM01) 2.3 sections 6–7 and Appendix A |
 
 This file is generated from the test-case list `docs/reports/report5/tc.py` by `docs/reports/report5/gen_report5.py`. Edit the list and regenerate; do not edit the tables by hand. The generator checks that every automated case names a test that exists; the "Actual result" column is filled only from a CI run on the tag named in Section 6.
 
@@ -154,7 +154,7 @@ Requirements covered by each mandatory feature:
 | TC-F08-01 | F-08 | ALERT-FR-013 | Owner linked to the bot; another owner not linked; an expert | Create a CRITICAL alert | — | Telegram message to the linked owner only | Auto (CI) – backend Jest `tests/integration/telegram.test.ts` › “gửi tới chủ farm đã liên kết” | Not run on the tag |
 | TC-F08-02 | F-08 | ALERT-FR-006, 013 | Owner with quiet hours | Create a MEDIUM and a CRITICAL alert in quiet hours | — | MEDIUM not sent; CRITICAL sent | Auto (CI) – backend Jest `tests/integration/telegram.test.ts` › “tôn trọng giờ im lặng, trừ cảnh báo CRITICAL” | Not run on the tag |
 | TC-F08-03 | F-08 | ALERT-FR-002 | Mobile app signed in with a registered FCM token | Create a CRITICAL alert; sign out; create another | Firebase Admin SDK mocked | Push received for the first only; an invalid token reported by FCM is removed | Auto (CI) – backend Jest `tests/integration/pushNotification.test.ts` › “pushes a CRITICAL alert with high priority” + Auto (CI) – backend Jest `tests/integration/pushNotification.test.ts` › “deletes a token FCM reports invalid” | Not run on the tag |
-| TC-F09-01 | F-09 | ALERT-FR-011 | 6 h of humidity falling toward `humidity_min` | Run the forecast scan | Seeded 5-minute means | LOW `FORECAST_BREACH` with expected time; resolved when the trend is gone | Auto (CI) – backend Jest `tests/integration/forecastAndRelayUsage.test.ts` › “raises a LOW FORECAST_BREACH early warning” | Not run on the tag |
+| TC-F09-01 | F-09 | ALERT-FR-011 | 6 h of humidity falling toward `humidity_min` | Run the forecast scan | Seeded 5-minute means | LOW `FORECAST_BREACH` with expected time, no on-site check request and outside the verdict queue; resolved as `NOT_REACHED` when the trend is gone | Auto (CI) – backend Jest `tests/integration/forecastAndRelayUsage.test.ts` › “raises a LOW FORECAST_BREACH early warning” | Not run on the tag |
 | TC-F09-02 | F-09 | ANALYTICS-FR-009 | Same data | GET the 60-minute forecast | — | Forecast with back-tested MAE predicts the breach | Auto (CI) – backend Jest `tests/integration/forecastAndRelayUsage.test.ts` › “forecasts 60 minutes ahead with a backtested error” | Not run on the tag |
 | TC-F09-03 | F-09 | ANALYTICS-FR-009 | Only stale data (older than 15 min) | GET the forecast | — | No forecast ("insufficient data") | Auto (CI) – backend Jest `tests/integration/forecastAndRelayUsage.test.ts` › “does not forecast from stale data” | Not run on the tag |
 | TC-F10-01 | F-10 | VISION-FR-005 | Counting ring around the hole; one tracked bird | Feed the track of a bird moving into the hole across the ring | Synthetic track positions | One EXIT counted, no ENTRY | Auto (CI) – AI pipeline `pytest` `tests/test_counting.py` › `test_bird_going_into_the_hole_is_exit` | Not run on the tag |
@@ -548,6 +548,7 @@ Committed test cases that are not automated yet are written in Iteration 2 toget
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.7.0 | 08/12/2026 | Forecast warnings settled by the readings (SRS 4.5.0, ALERT-FR-011, BM03 row 28): TC-F09-01 expects no on-site check request, no place in the verdict queue and the outcome `NOT_REACHED` |
 | 1.6.0 | 07/12/2026 | Session replay (SRS 4.4.0, VISION-FR-021, BM03 row 27): F-11 covers the recording clean-up, the playback check and the replay page with TC-F11-04…06 (two automated cases to write with gap G-40, one manual); 175 committed cases |
 | 1.5.1 | 19/11/2026 | The restore of a removed device (SRS Section 6.6, FARM-FR-008, added in SRS 4.2.1) becomes the sixth device connection transition: 75 transitions, 171 committed cases; TC-F14-01 adds the unknown-key and reset checks of EXPERT-FR-008, TC-F16-02 the web inbox of EXPERT-FR-007 |
 | 1.5.0 | 09/11/2026 | Eight main workflows: WF-09 removed, F-30 (harvest cycles) becomes a supporting feature of SF-06, the transitions of HarvestBatch and HarvestCycle leave the committed list; F-13 covers the on-site check (EXPERT-FR-021) |

@@ -191,6 +191,9 @@ describe('kiểm chứng của Domain Expert (EXPERT-FR-003)', () => {
     const { mkAlert, t } = await seed()
     const direct = await mkAlert('THRESHOLD_BREACH')
     await call('put', `/alerts/${direct._id}/verdict`, t.expert, { result: 'CONFIRMED' }).expect(400)
+    // Dự báo do số đo quyết, chuyên gia không kết luận (ALERT-FR-011)
+    const forecast = await mkAlert('FORECAST_BREACH')
+    await call('put', `/alerts/${forecast._id}/verdict`, t.expert, { result: 'REJECTED', note: 'x' }).expect(400)
 
     const other = await seed()
     const foreign = await other.mkAlert('NOISE_ANOMALY')
@@ -200,15 +203,16 @@ describe('kiểm chứng của Domain Expert (EXPERT-FR-003)', () => {
   it('lọc danh sách theo loại và trạng thái kiểm chứng; thống kê tỷ lệ xác nhận theo loại', async () => {
     const { expert, zone, mkAlert, t } = await seed()
     const [n1, n2, n3] = await Promise.all([mkAlert('NOISE_ANOMALY'), mkAlert('NOISE_ANOMALY'), mkAlert('NOISE_ANOMALY')])
-    await mkAlert('FORECAST_BREACH')
+    await mkAlert('SENSOR_ANOMALY')
     await mkAlert('THRESHOLD_BREACH') // đo trực tiếp: không nằm trong hàng chờ kiểm chứng
+    await mkAlert('FORECAST_BREACH') // số đo quyết: cũng không nằm trong hàng chờ
     const verdict = (result: string) => ({ expert_verdict: { result, by: expert._id, at: new Date() } })
     await Alert.updateOne({ _id: n1._id }, verdict('CONFIRMED'))
     await Alert.updateOne({ _id: n2._id }, verdict('REJECTED'))
     await Alert.updateOne({ _id: n3._id }, verdict('REJECTED'))
 
     const pending = await call('get', '/alerts?verdict=pending', t.expert).expect(200)
-    expect(pending.body.data.map((a: { type: string }) => a.type)).toEqual(['FORECAST_BREACH'])
+    expect(pending.body.data.map((a: { type: string }) => a.type)).toEqual(['SENSOR_ANOMALY'])
     expect((await call('get', '/alerts?verdict=rejected', t.expert).expect(200)).body.meta.total).toBe(2)
     // any: mọi cảnh báo suy luận đã hay chưa kết luận; cảnh báo đo trực tiếp (kể cả MISTING_INEFFECTIVE) không có
     await mkAlert('MISTING_INEFFECTIVE')
@@ -216,15 +220,17 @@ describe('kiểm chứng của Domain Expert (EXPERT-FR-003)', () => {
     expect(any.body.meta.total).toBe(4)
     expect(any.body.data).toHaveLength(2)
     const anyTypes = (await call('get', '/alerts?verdict=any', t.expert).expect(200)).body.data.map((a: { type: string }) => a.type)
-    expect(anyTypes.sort()).toEqual(['FORECAST_BREACH', 'NOISE_ANOMALY', 'NOISE_ANOMALY', 'NOISE_ANOMALY'])
+    expect(anyTypes.sort()).toEqual(['NOISE_ANOMALY', 'NOISE_ANOMALY', 'NOISE_ANOMALY', 'SENSOR_ANOMALY'])
     await call('get', '/alerts?verdict=any&type=MISTING_INEFFECTIVE', t.expert).expect(400)
+    await call('get', '/alerts?verdict=any&type=FORECAST_BREACH', t.expert).expect(400)
     expect((await call('get', '/alerts?type=NOISE_ANOMALY', t.expert).expect(200)).body.meta.total).toBe(3)
 
     const stats = await call('get', `/alerts/verdict-stats?zoneId=${zone._id}`, t.owner).expect(200)
     expect(stats.body.data).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: 'NOISE_ANOMALY', confirmed: 1, rejected: 2, pending: 0, confirmedPct: 33 }),
-      expect.objectContaining({ type: 'FORECAST_BREACH', confirmed: 0, rejected: 0, pending: 1, confirmedPct: null }),
+      expect.objectContaining({ type: 'SENSOR_ANOMALY', confirmed: 0, rejected: 0, pending: 1, confirmedPct: null }),
     ]))
+    expect(stats.body.data.map((row: { type: string }) => row.type)).not.toContain('FORECAST_BREACH')
   })
 
   it('thống kê tách theo vai trò người kết luận; kết luận cũ không có vai trò tính cho Domain Expert', async () => {
@@ -270,9 +276,9 @@ describe('cảnh báo bị bác bỏ — DISMISSED (SM-01, EXPERT-FR-003, ALERT-
 
   it('kết luận trên cảnh báo đã đóng không đổi trạng thái', async () => {
     const { mkAlert, t } = await seed()
-    const alert = await mkAlert('FORECAST_BREACH')
+    const alert = await mkAlert('SENSOR_ANOMALY')
     await Alert.updateOne({ _id: alert._id }, { status: 'RESOLVED', resolved_at: new Date() })
-    await call('put', `/alerts/${alert._id}/verdict`, t.expert, { result: 'REJECTED', note: 'Dự báo sai' }).expect(200)
+    await call('put', `/alerts/${alert._id}/verdict`, t.expert, { result: 'REJECTED', note: 'Cảm biến bình thường' }).expect(200)
     expect((await Alert.findById(alert._id).lean())!.status).toBe('RESOLVED')
   })
 

@@ -46,11 +46,48 @@ void test_nothing_failed_gives_empty_text_and_small_buffers_never_overflow() {
   TEST_ASSERT_EQUAL_STRING("sound", small);
 }
 
+void test_a_single_missed_read_is_not_a_fault() {
+  SensorFaultConfirm confirm;
+  SensorReadStatus confirmed;
+  SensorReadStatus missLight = ALL_OK;
+  missLight.lightOk = false;
+  // Lỡ xen kẽ (như ánh sáng, nhiệt ẩm cuối bus trên nhà thật) không bao giờ thành lỗi
+  for (int i = 0; i < 50; i++) {
+    TEST_ASSERT_EQUAL(0, confirm.update(i % 3 ? ALL_OK : missLight, 10, confirmed));
+    TEST_ASSERT_TRUE(confirmed.lightOk);
+  }
+  // 9 lần liền vẫn chưa, lần thứ 10 thì là lỗi
+  for (int i = 0; i < 9; i++) TEST_ASSERT_EQUAL(0, confirm.update(missLight, 10, confirmed));
+  TEST_ASSERT_EQUAL(1, confirm.update(missLight, 10, confirmed));
+  TEST_ASSERT_FALSE(confirmed.lightOk);
+  TEST_ASSERT_TRUE(confirmed.tempHumidOk);
+  // Còn lỗi thì vẫn báo; đọc được một lần là hết
+  TEST_ASSERT_EQUAL(1, confirm.update(missLight, 10, confirmed));
+  TEST_ASSERT_EQUAL(0, confirm.update(ALL_OK, 10, confirmed));
+  TEST_ASSERT_TRUE(confirmed.lightOk);
+}
+
+void test_each_sensor_keeps_its_own_streak() {
+  SensorFaultConfirm confirm;
+  SensorReadStatus confirmed;
+  SensorReadStatus nh3Down = ALL_OK;
+  nh3Down.nh3Ok = false;
+  SensorReadStatus bothDown = nh3Down;
+  bothDown.co2Ok = false;
+  for (int i = 0; i < 5; i++) confirm.update(nh3Down, 10, confirmed);
+  for (int i = 0; i < 4; i++) confirm.update(bothDown, 10, confirmed);
+  TEST_ASSERT_EQUAL(1, confirm.update(bothDown, 10, confirmed)); // NH3 đủ 10, CO2 mới 5
+  TEST_ASSERT_FALSE(confirmed.nh3Ok);
+  TEST_ASSERT_TRUE(confirmed.co2Ok);
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_names_only_the_sensors_that_did_not_answer);
   RUN_TEST(test_the_temperature_humidity_module_gives_both_keys);
   RUN_TEST(test_all_down_fits_the_alert_slots);
   RUN_TEST(test_nothing_failed_gives_empty_text_and_small_buffers_never_overflow);
+  RUN_TEST(test_a_single_missed_read_is_not_a_fault);
+  RUN_TEST(test_each_sensor_keeps_its_own_streak);
   return UNITY_END();
 }

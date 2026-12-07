@@ -103,6 +103,24 @@ describe('forecast (ANALYTICS-FR-009)', () => {
     await Telemetry.deleteMany({})
     await writeHumidity(node._id, zone._id, () => 85)
     expect(await scanForecastBreaches()).toEqual({ raised: 0, resolved: 1 })
+    // Số đo quyết, không cần người kiểm chứng (ALERT-FR-011)
+    expect((await Alert.findById(alert._id).lean())).toMatchObject({
+      status: 'RESOLVED', acknowledgement_note: 'Dự báo không còn vượt ngưỡng', metadata: { outcome: 'NOT_REACHED' },
+    })
+  })
+
+  it('a forecast whose reading then crosses the threshold resolves as REACHED', async () => {
+    const { zone, node } = await seed()
+    await writeHumidity(node._id, zone._id, falling)
+    await scanForecastBreaches()
+    const alert = (await Alert.findOne({ type: 'FORECAST_BREACH' }).lean())!
+
+    await Telemetry.deleteMany({})
+    await writeHumidity(node._id, zone._id, min => (min < 170 ? 85 : 60))
+    expect(await scanForecastBreaches()).toEqual({ raised: 0, resolved: 1 })
+    expect((await Alert.findById(alert._id).lean())).toMatchObject({
+      status: 'RESOLVED', acknowledgement_note: 'Số đo đã vượt ngưỡng: cảnh báo vượt ngưỡng tiếp nhận', metadata: { outcome: 'REACHED' },
+    })
   })
 })
 

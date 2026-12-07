@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { Chart as ChartInstance, Plugin } from 'chart.js';
 
 import { Button, ChartEmptyFrame, EmptyState, LoadingSkeleton } from '@/components/ui';
@@ -58,10 +59,13 @@ function tuningMarkerIndices(data: ControlPerformanceResponse | undefined): numb
 
 interface AutomationCardProps {
   zoneId: string;
+  // Tab Nhật ký rơ-le của trang Zone; không truyền khi vai trò không mở được trang đó
+  relayLogPath?: string;
 }
 
 // Hiệu quả vận hành tự động: tỷ lệ tự động, % trong ngưỡng, độ ẩm và mức chạy của phun sương, quạt
-export default function AutomationCard({ zoneId }: AutomationCardProps): JSX.Element {
+export default function AutomationCard({ zoneId, relayLogPath }: AutomationCardProps): JSX.Element {
+  const navigate = useNavigate();
   const { t, num, exact } = useTranslation(analyticsDict);
   const canTune = usePermission('FARM_OWNER');
   const [range, setRange] = useState<AnalyticsRange>('24h');
@@ -220,24 +224,31 @@ export default function AutomationCard({ zoneId }: AutomationCardProps): JSX.Ele
         </div>
       )}
 
-      {/* Hệ số điều khiển đang áp dụng và nút chỉnh */}
-      {tuning && (
+      {/* Hệ số đang áp dụng; bên phải là chỗ xem từng lần đổi rơ-le và nút chỉnh hệ số */}
+      {(tuning || relayLogPath) && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-warmGray/15 pt-4">
           <p className="text-small text-warmGray">
-            {t('automation.coefficients', {
+            {tuning && t('automation.coefficients', {
               humidityBand: exact(tuning.fuzzy_humidity_band, 1),
               temperatureBand: exact(tuning.fuzzy_temp_band, 1),
               fanDryLevel: num(tuning.fuzzy_fan_dry_level),
               window: num(tuning.fuzzy_window_sec),
               filter: tuning.fuzzy_input_filter === false ? t('automation.filterOff') : t('automation.filterOn'),
             })}
-            {stats && ` · ${t('automation.samples', { n: num(stats.sampleCount) })}`}
+            {tuning && stats && ` · ${t('automation.samples', { n: num(stats.sampleCount) })}`}
           </p>
-          {canTune && (
-            <Button size="sm" variant="secondary" disabled={!openZoneTuning} onClick={() => openZoneTuning?.(zoneId)}>
-              {t('automation.tune')}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {relayLogPath && (
+              <Button size="sm" variant="secondary" onClick={() => navigate(relayLogPath)}>
+                {t('automation.relayLog')}
+              </Button>
+            )}
+            {canTune && tuning && (
+              <Button size="sm" variant="secondary" disabled={!openZoneTuning} onClick={() => openZoneTuning?.(zoneId)}>
+                {t('automation.tune')}
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </FarmFrame>

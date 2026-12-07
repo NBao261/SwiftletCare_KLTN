@@ -11,8 +11,8 @@ Source of form BM01. The Word file `design-brief/SEP490_R2_BM01_Design_Brief_Swi
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
 | Repository link (tag review-2) | https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2 |
-| Version | 2.2 (registration v3 final, BM03 1.7, SRS 4.4.0, SDD 2.4.0, BM02 1.0) |
-| Date | 19/11/2026 |
+| Version | 2.3 (registration v3 final, BM03 1.8, SRS 4.5.0, SDD 2.5.0, BM02 1.0) |
+| Date | 08/12/2026 |
 
 ## 1. Scope
 
@@ -85,7 +85,7 @@ Code against SRS and SDD; each gap in Project Tracking §6. In brackets: High fi
 | F-06 | Actuator current | auto | ON, current < 50 % for 30 s → ACTUATOR_FAULT | TC-F06 | Planned |
 | F-07 | Alert lifecycle | FT, FO | Repeats merge; 10 min out → breach; ack resolved 409 | TC-F07 | In progress |
 | F-08 | Push and Telegram | FT, FO | CRITICAL on both ≤ 5 s; none after sign-out | TC-F08 | In progress |
-| F-09 | Forecast warning | auto | Crossing within 60 min → FORECAST_BREACH | TC-F09 | Done |
+| F-09 | Forecast warning | auto | Crossing within 60 min → FORECAST_BREACH, settled by the readings (reached / not reached) | TC-F09 | Done |
 | F-10 | Counting, return rate | auto | Counts per house; drop > limit → one alert | TC-F10 | In progress |
 | F-11 | Live stream and session replay | FO, DE | Box on each bird; 60-s token; others 403; sessions kept 7 days | TC-F11 | In progress |
 | F-12 | Abnormal noise | auto | +20 dB 12 s of 15 → NOISE_ANOMALY | TC-F12 | Done |
@@ -142,7 +142,7 @@ Actors are people only; external services (Telegram, FCM, Open-Meteo) and the co
 | WF-01 | Automatic micro-climate control (MF-01, AD-01) | Farm Owner, Farm Technician | 10-s control cycle; forecast; Internet or power loss; a relay switched by hand | Misting and fan follow humidity and temperature, with the bounded weather offset, also offline; an override lasts a limited time, then automatic | F-01, F-02, F-04, F-17, F-26 | Controller relay: `AUTO` → `MANUAL` → `AUTO`; Controller: `ONLINE` → `OFFLINE` → `ONLINE` | Nguyễn Chí Bảo |
 | WF-02 | Incident handling (MF-02, AD-02) | Farm Technician, Farm Owner | Breach after the dwell time, NH3/CO2 above limit, equipment fault, restart, offline, forecast | Alert to the technician, escalated to the owner; fault repaired as a Work Order closed by the data; loop held safe | F-05…F-09, F-23, F-24 | Alert: `ACTIVE` → `ACKNOWLEDGED` → `RESOLVED`; WorkOrder: `OPEN` → `IN_PROGRESS` → `VERIFYING` → `AWAITING_APPROVAL` → `CLOSED` | Nguyễn Vũ Len |
 | WF-03 | Bird counting session (MF-03, AD-03) | Farm Technician, Domain Expert | Morning and evening sessions; ring drawn on site | Counts and return rate of the house; alert on drop; annotated stream | F-10, F-11, F-14 | CameraNode: `PENDING` → `ONLINE`; Alert `LOW_RETURN_RATE`: `ACTIVE` → `RESOLVED` | Nguyễn Chí Bảo |
-| WF-04 | Expert validation of inferred alerts (MF-04, AD-04) | Farm Technician (on-site check), Domain Expert, Farm Owner (BR-22) | Abnormal noise, implausible readings, early warning | Verdict with evidence; rejected alert dismissed; owner notified | F-12, F-13, F-16 | Alert: `ACTIVE` → `DISMISSED`; ExpertVerdict: pending → `REJECTED` | Thái Minh Tuấn |
+| WF-04 | Expert validation of inferred alerts (MF-04, AD-04) | Farm Technician (on-site check), Domain Expert, Farm Owner (BR-22) | Abnormal noise, implausible readings, return-rate drop | Verdict with evidence; rejected alert dismissed; owner notified | F-12, F-13, F-16 | Alert: `ACTIVE` → `DISMISSED`; ExpertVerdict: pending → `REJECTED` | Thái Minh Tuấn |
 | WF-05 | Control-parameter tuning (MF-05, AD-05) | Domain Expert, Farm Owner, Farm Technician | Owner change, coefficient suggestion, profile, detection or ring change | Changes reviewed, suggestion approved, profiles applied, new configuration applied on the controllers, owner notified | F-03, F-14, F-15, F-28 | ReviewItem: `PENDING_REVIEW` → `ADJUSTED`; CoefficientProposal: `PROPOSED` → `APPROVED`; Controller config: `PENDING` → `APPLIED` | Trần Minh Kiệt |
 | WF-06 | Daily health assessment and reports (MF-06, AD-06) | Farm Technician, Farm Owner, Domain Expert | End of day; week; month | Daily status with reasons; day rated on site after seeing the status; reports downloaded and concluded; houses compared | F-20, F-21, F-22, F-29 | DailyHealthStatus: (new) → `COMPUTED`; DailyRating: `PENDING` → `RATED`; HealthReport: `GENERATED` → `CONCLUDED` | Nguyễn Thị Yến Nhi |
 | WF-07 | Preventive maintenance (MF-07, AD-07) | Farm Owner, Farm Technician | Plan due by run hours, switches or date | Preventive Work Order done with its checklist; counter reset; overdue escalated | F-25 | MaintenancePlan: `SCHEDULED` → `DUE` → `SCHEDULED`; WorkOrder: `OPEN` → `CLOSED` | Nguyễn Vũ Len |

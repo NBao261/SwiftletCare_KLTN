@@ -99,7 +99,7 @@ export function buildTelemetryEvidenceSource(
     }
   }
 
-  // 2. SENSOR_ANOMALY hoặc FORECAST_BREACH
+  // 2. SENSOR_ANOMALY
   const m = alert.metadata ?? {}
   const metricKey = String(m.metric || m.sensor_type || '').toLowerCase()
   const isTemp = metricKey.includes('temp') || metricKey.includes('nhiệt')
@@ -263,12 +263,6 @@ export function buildAlertEvidence(
       correlation = `${t('Có {{samples}} quanh mốc cảnh báo ({{range}}).', { samples: src1.badge1, range: src1.badge2 })} ${src1.anomalyTag}.`
     } else {
       correlation = `${t('Không có số đo trong khung giờ ±30 phút để đối chiếu cảm biến.')} ${alert.message}`
-    }
-  } else if (alert.type === 'FORECAST_BREACH') {
-    if (src1) {
-      correlation = t('Có {{samples}} trong ±30 phút quanh lúc phát cảnh báo dự báo vượt ngưỡng.', { samples: src1.badge1 })
-    } else {
-      correlation = t('Không có số đo trong khung giờ ±30 phút quanh cảnh báo dự báo.')
     }
   } else {
     correlation = alert.message || t('Số liệu quanh thời điểm có cảnh báo để chuyên gia kiểm chứng.')

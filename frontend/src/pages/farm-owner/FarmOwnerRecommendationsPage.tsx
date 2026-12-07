@@ -63,7 +63,9 @@ export default function FarmOwnerRecommendationsPage(): JSX.Element {
     if (!list.isLoading && !list.isError && page > lastPage) setPageState({ key: filterKey, page: lastPage });
   }, [list.isLoading, list.isError, page, lastPage, filterKey]);
 
-  const [selected, setSelected] = useState<Recommendation | null>(null);
+  const [opened, setSelected] = useState<Recommendation | null>(null);
+  // Ngăn chi tiết đọc bản mới nhất trong danh sách: người khác quyết định thì ngăn đổi theo
+  const selected = opened && (list.records.find(recommendation => recommendation._id === opened._id) ?? opened);
   const [pending, setPending] = useState<{ action: 'accept' | 'reject'; recommendation: Recommendation } | null>(null);
   const openDetail = useCallback((recommendation: Recommendation) => setSelected(recommendation), []);
   const callbacks = (doneKey: 'accept.done' | 'reject.done') => ({
