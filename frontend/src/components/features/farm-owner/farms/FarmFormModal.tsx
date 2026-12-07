@@ -1,7 +1,7 @@
 import { Suspense, lazy, useMemo, useState, type FormEvent } from 'react'
 import { MapPinIcon } from '@phosphor-icons/react'
 import AddressAutocomplete from '@/components/features/farm-owner/farms/AddressAutocomplete'
-import { Button, Input, Modal } from '@/components/ui'
+import { Button, Input, Modal, ModalFooter } from '@/components/ui'
 import { farmDict, type FarmKey } from '@/constants/farmStructure.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
@@ -162,10 +162,10 @@ export default function FarmFormModal({ farm, onClose }: FarmFormModalProps) {
           <p className="text-xs text-warmGray">{t('farmForm.locationHint')}</p>
         </div>
         {error && <FieldError>{t(error)}</FieldError>}
-        <div className="flex justify-end gap-2 border-t border-warmGray/10 pt-4">
-          <Button type="button" variant="secondary" className="min-w-[8rem]" onClick={onClose}>{t('farmForm.cancel')}</Button>
-          <Button type="submit" className="min-w-[8rem]" loading={isSaving}>{isEdit ? t('farmForm.save') : t('createFarm.submit')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>{t('farmForm.cancel')}</Button>
+          <Button type="submit" loading={isSaving}>{isEdit ? t('farmForm.save') : t('createFarm.submit')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   )

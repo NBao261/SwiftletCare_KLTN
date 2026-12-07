@@ -1,5 +1,6 @@
 import { useState, useEffect, useId, FormEvent } from 'react'
 import { Modal } from '@/components/ui/Modal'
+import { ModalFooter } from '@/components/ui/ModalParts'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Textarea'
 import { t, tr } from '@/i18n'
@@ -73,9 +74,12 @@ export default function NoteActionModal({
           onBlur={() => setError(validate(note))}
         />
         {hint && <p className="text-xs text-warmGray">{tr(hint)}</p>}
-        <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={loading} className="w-full">
-          {tr(submitLabel)}
-        </Button>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={loading}>{t('Huỷ')}</Button>
+          <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={loading}>
+            {tr(submitLabel)}
+          </Button>
+        </ModalFooter>
       </form>
     </Modal>
   )

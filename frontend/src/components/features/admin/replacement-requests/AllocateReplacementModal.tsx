@@ -1,6 +1,6 @@
 // Cấp thiết bị thay: chọn một mục kho cùng loại, còn trong kho hoặc đã gỡ về
 import { useEffect, useMemo, useState } from 'react'
-import { Button, ErrorNotice, Modal, SearchInput } from '@/components/ui'
+import { Button, ErrorNotice, Modal, ModalFooter, SearchInput } from '@/components/ui'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import LoadError from '@/components/ui/LoadError'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -83,10 +83,10 @@ export default function AllocateReplacementModal({ request, onClose }: { request
           </ul>
         ))}
         {submitError && <ErrorNotice>{submitError}</ErrorNotice>}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={allocate.isPending}>{t('Huỷ')}</Button>
           <Button type="button" onClick={submit} disabled={!selectedId} loading={allocate.isPending}>{t('Cấp thiết bị')}</Button>
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   )

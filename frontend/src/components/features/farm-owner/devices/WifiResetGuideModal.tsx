@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, ErrorNotice, Input, Modal, ModalHeader } from '@/components/ui';
+import { Button, ErrorNotice, Input, Modal, ModalFooter, ModalHeader } from '@/components/ui';
 import { compareVersions } from '@/lib/firmwareFlasher';
 import { formatDateTime } from '@/lib/i18n';
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
@@ -52,9 +52,9 @@ export default function WifiResetGuideModal({ device, node, onClose }: WifiReset
         </ol>
         <p className="rounded-xl bg-climateOrange/10 p-3 text-sm text-charcoal">{t('wifiReset.band')}</p>
         <p className="text-xs text-warmGray">{t(retriesByItself ? 'wifiReset.sameWifi' : 'wifiReset.sameWifiOld')}</p>
-        <div className="flex justify-end">
+        <ModalFooter>
           <Button variant={remote ? 'secondary' : 'primary'} onClick={onClose}>{t('wifiReset.close')}</Button>
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   );

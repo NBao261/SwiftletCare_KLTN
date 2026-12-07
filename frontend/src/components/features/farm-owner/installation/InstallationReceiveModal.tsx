@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, FieldError, Input, Modal } from '@/components/ui'
+import { Button, FieldError, Input, Modal, ModalFooter } from '@/components/ui'
 import { installationDict } from '@/constants/installation.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
@@ -52,10 +52,10 @@ export default function InstallationReceiveModal({ planId, onClose }: Installati
         />
         <p className="text-xs text-warmGray">{t('receive.hint')}</p>
         {error && <FieldError>{error}</FieldError>}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={receive.isPending}>{t('form.close')}</Button>
           <Button type="submit" loading={receive.isPending}>{t('action.receive')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )
