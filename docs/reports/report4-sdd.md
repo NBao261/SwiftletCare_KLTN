@@ -8,9 +8,9 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.4.0 (Review 2, final scope) |
-| Date | 07/12/2026 |
-| Requirements baseline | Report 3 – SRS 4.4.0 (`docs/reports/report3-srs.md`) |
+| Document version | 2.5.0 (Review 2, final scope) |
+| Date | 08/12/2026 |
+| Requirements baseline | Report 3 – SRS 4.5.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
 All diagrams in this document are written in Mermaid and kept in the repository with the text. The API contract is `docs/api/api-spec.yaml` (OpenAPI 3.0, served at `/api-docs`); the database script is `docs/database/init.mongo.js`.
@@ -309,7 +309,7 @@ Background jobs:
 | `alertEscalation` | every 1 min | Escalation to the Farm Owners after `escalation_min` (ALERT-FR-017, BR-40); unacknowledged CRITICAL/HIGH after 15 min, `NODE_OFFLINE` after 1 h → sent once more (ALERT-FR-015); automatic resolution of breaches, episodic alerts and sensor or bus faults whose readings came back (BR-16) |
 | `configSync` | every 1 min | Controllers still reporting an old configuration version: republish; 3 heartbeats behind while online → `CONFIG_MISMATCH` (BR-24) |
 | `sensorAnomaly` | every 10 min | Stuck and jumping sensors → `SENSOR_ANOMALY` |
-| `forecast` | every 10 min | 60-minute forecast → `FORECAST_BREACH` |
+| `forecast` | every 10 min | 60-minute forecast → `FORECAST_BREACH`; an open one resolves itself as `REACHED` (reading beyond the threshold) or `NOT_REACHED` (forecast no longer crosses), with no on-site check or verdict (ALERT-FR-011) |
 | `returnRate` | every 5 min; each house once a day, 15 min after its evening window (BR-21), claimed through `last_session_check` | For each house claimed, in order: sessions from the 5-minute buckets of that day's windows, completeness (VISION-FR-020), return rate vs previous days → `LOW_RETURN_RATE` |
 | (in `returnRate`) | right after the return-rate check of each house; again when late data or a verdict touches a day of the last 7 | Daily assessment: current daily status of the house (ANALYTICS-FR-012, BR-28…30), then its daily report (BR-33) and its recommendation rules (EXPERT-FR-017) |
 | `houseHealthReport` | Monday 06:00 and the 1st of the month 06:00 (BR-33) | Weekly and monthly reports per house with a section per zone; notifications |
@@ -748,6 +748,7 @@ erDiagram
     string status "ACTIVE | ACKNOWLEDGED | DISMISSED | RESOLVED"
     string previous_status "status before DISMISSED"
     object details "metric, observed, threshold, direction, started_at, reset_reason"
+    object metadata "FORECAST_BREACH: predicted breach, outcome REACHED | NOT_REACHED when it resolves (ALERT-FR-011)"
     object expert_verdict "result, note, by, role, at"
     array onsite_checks "technician, requested_at, observation, note, photo, answered_by, answered_at"
     object routing "technician on duty, owners notified (ALERT-FR-017)"
@@ -1592,6 +1593,7 @@ flowchart TB
     B1{Reading outside its threshold, or NH3 / CO2<br/>above its limit, for the dwell time of BR-34?} -- yes --> B2[THRESHOLD_BREACH<br/>no fan action on NH3 / CO2]
     B3[No heartbeat for 30 s] --> B4[OFFLINE + NODE_OFFLINE]
     B5{In range now, forecast<br/>crosses within 60 min?} -- yes --> B6[FORECAST_BREACH]
+    B7[Settled by the readings: REACHED when the reading<br/>crosses, NOT_REACHED when the forecast no longer crosses]
     B9[One open alert per incident,<br/>severity by type, details]
     R1[Route to the house's technician on duty;<br/>CRITICAL also to the Farm Owners]
     R2{Acknowledged within<br/>escalation_min? BR-40} -- no --> R3[Escalate to the Farm Owners]
@@ -1640,7 +1642,7 @@ flowchart TB
   W5 --> O2
   O2 --> B12
   B9 -.-> D1
-  B6 -.-> E1
+  B6 --> B7
 ```
 
 Without a technician assigned to the house, every alert and Work Order goes to the Farm Owners as before. An alert that recovers before anyone starts the work closes its Work Order as self-recovered. A false alert never changes a threshold by itself: the proposal waits for the Domain Expert (the Farm Owner on a farm without one, BR-22).
@@ -1693,8 +1695,7 @@ flowchart TB
   end
   subgraph B[Backend]
     B0[Every 10 min: stuck, jump] --> B01[SENSOR_ANOMALY]
-    B02[Forecast crossing - MF-02] --> B03[FORECAST_BREACH]
-    B1[Attach evidence: environment, noise,<br/>5-minute bird counts ±30 min, earlier verdicts] --> B2[Queue for the expert,<br/>notify in app]
+    B1[Attach evidence: environment and noise ±30 min,<br/>bird counts and recording for noise, earlier verdicts] --> B2[Queue for the expert,<br/>notify in app]
     B3[Store verdict, audit,<br/>notify the Farm Owners]
   end
   subgraph E[Domain Expert - the Farm Owner on a farm without one, BR-22]
@@ -1710,7 +1711,6 @@ flowchart TB
   end
   A5 --> B1
   B01 --> B1
-  B03 --> B1
   B2 --> T0{House has a<br/>technician?}
   T0 -- yes --> T1 --> E1
   T0 -- no --> E1
@@ -2100,6 +2100,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.5.0 | 08/12/2026 | Forecast warnings settled by the readings (Report 3 4.5.0, BM03 row 28): `FORECAST_BREACH` resolves itself as `REACHED` or `NOT_REACHED` and leaves AD-04 (Section 9.2 and 9.4, the `forecast` job); the evidence keeps the bird counts and the recording for `NOISE_ANOMALY` only; `ALERT.metadata` holds the predicted breach and the outcome (Section 6) |
 | 2.4.0 | 07/12/2026 | Session recordings (Report 3 4.4.0, BM03 row 27): decision D26 (MediaMTX records the annotated stream it already receives, a backend job keeps the session windows); data flow DF-20; module `sessionRecording` and its job (Section 5.3); replay in the vision screens and from the alert evidence (5.4); constants (5.5); retention (6.3); `/devices` recorded sessions and the `playback` action of `/internal/stream-auth` (7.1); recordings volume and `/playback` in the deployment (Section 11) |
 | 2.3.0 | 05/12/2026 | Supervisor review of 05/12/2026 (Report 3 4.3.0, BM03 rows 23–25): decisions D23 (installation plan), D24 (outcome of a visit), D25 (daily switching review with the fuzzy model, no trained model); data flows DF-18, DF-19; installation and relay-log modules (Section 5.3) and screens (5.4); conceptual entities `InstallationPlan`, `PlannedDevice`, `RelayChange`; logical entities `INSTALLATION_PLAN`, `RELAY_EVENT`, and `WORK_ORDER` kind `INSTALLATION`, status `WAITING_PARTS`, outcome and replacement, `PARAMETER_REVIEW` proposals, `COEFFICIENT_PROPOSAL` from the daily review; collections `installationplans`, `relayevents` (TTL 90 days); router `/installation-plans`; SM-10, 11, 19 updated, SM-25, SM-26; AD-02 updated, AD-13 for MF-09 |
 | 2.2.52 | 05/12/2026 | Section 7.2 topic `ota/progress` and SENSOR_NODE `ota_pending.progress`: the controller reports the stage and percent of a download (firmware 2.4.11, Report 3 4.2.55, FARM-FR-013) |
