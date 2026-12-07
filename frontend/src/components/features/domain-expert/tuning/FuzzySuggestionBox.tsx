@@ -31,8 +31,8 @@ const CHIPS: Array<{ key: NumericKey; label: string; unit: string }> = [
 
 // Dự đoán đóng cắt mỗi ngày (BR-48): hiện tại → gợi ý
 const SWITCHING_LABELS: Record<SwitchingMetric, string> = translated({
-  switchesMisting: 'Lần đóng cắt phun sương mỗi ngày',
-  switchesVentilation: 'Lần đóng cắt quạt mỗi ngày',
+  switchesMisting: 'Lần bật tắt phun sương mỗi ngày',
+  switchesVentilation: 'Lần bật tắt quạt mỗi ngày',
   shortCycles: 'Chu kỳ ngắn',
 })
 

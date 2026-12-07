@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { UsbIcon } from '@phosphor-icons/react'
-import { Button, Modal, ModalHeader } from '@/components/ui'
+import { Button, Modal, ModalFooter, ModalHeader } from '@/components/ui'
 import { deviceLabelCode, printQrLabels, qrDataUrl } from '@/lib/qrCode'
 import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
@@ -39,7 +39,7 @@ export default function IssuedSecretsModal({ issued, onClose, onReflash }: {
 
   function copy(value: string) {
     navigator.clipboard.writeText(value).then(
-      () => push(t('Đã chép mật khẩu kết nối')),
+      () => push(t('Đã sao chép mật khẩu kết nối')),
       () => push(t('Không chép được. Chọn và chép tay.'), 'error'),
     )
   }
@@ -91,7 +91,7 @@ export default function IssuedSecretsModal({ issued, onClose, onReflash }: {
           </section>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2 border-t border-gray-200 pt-4">
+        <ModalFooter>
           {onReflash ? (
             <>
               <Button variant="secondary" onClick={onClose}>{t('Để sau')}</Button>
@@ -100,7 +100,7 @@ export default function IssuedSecretsModal({ issued, onClose, onReflash }: {
           ) : (
             <Button onClick={onClose}>Đã lưu, đóng</Button>
           )}
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   )

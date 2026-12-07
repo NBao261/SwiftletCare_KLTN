@@ -11,7 +11,7 @@ Source of form BM01. The Word file `design-brief/SEP490_R2_BM01_Design_Brief_Swi
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
 | Repository link (tag review-2) | https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2 |
-| Version | 2.1 (registration v3 final, BM03 1.3, SRS 4.2.12, SDD 2.2.16, BM02 1.0) |
+| Version | 2.2 (registration v3 final, BM03 1.7, SRS 4.4.0, SDD 2.4.0, BM02 1.0) |
 | Date | 19/11/2026 |
 
 ## 1. Scope
@@ -87,7 +87,7 @@ Code against SRS and SDD; each gap in Project Tracking §6. In brackets: High fi
 | F-08 | Push and Telegram | FT, FO | CRITICAL on both ≤ 5 s; none after sign-out | TC-F08 | In progress |
 | F-09 | Forecast warning | auto | Crossing within 60 min → FORECAST_BREACH | TC-F09 | Done |
 | F-10 | Counting, return rate | auto | Counts per house; drop > limit → one alert | TC-F10 | In progress |
-| F-11 | Live stream | FO, DE | Box on each bird; 60-s token; others 403 | TC-F11 | In progress |
+| F-11 | Live stream and session replay | FO, DE | Box on each bird; 60-s token; others 403; sessions kept 7 days | TC-F11 | In progress |
 | F-12 | Abnormal noise | auto | +20 dB 12 s of 15 → NOISE_ANOMALY | TC-F12 | Done |
 | F-13 | On-site check, verdict | FT, DE | Technician observation in the evidence; reject without note 422, with note DISMISSED | TC-F13 | In progress |
 | F-14 | Tuning, ring, schedule | DE, FT | History kept; out of range 400; 13 vertices 422 | TC-F14 | In progress |
@@ -165,7 +165,7 @@ Run on staging (SDD Section 3.4) with data loaded by the demo seed script (`docs
 | DS-09 | WF-05 | Main | Farm with an expert; pending suggestion | Owner changes a threshold and submits the suggestion; expert adjusts the change and approves the suggestion | Review item `ADJUSTED`, proposal `APPROVED`, configuration applied on the controllers, owner notified of each decision | Trần Minh Kiệt |
 | DS-10 | WF-05 | Exception | Same farm | Owner applies the suggestion directly | 403; coefficients unchanged | Trần Minh Kiệt |
 | DS-11 | WF-06 | Main | Seeded day: return rate `CLEAR`, humidity `SLIGHT` | Run the daily job; technician rates the day on site; download PDF and CSV | Status `ACTION` with both reasons, shown before the rating; files show the same figures | Nguyễn Thị Yến Nhi |
-| DS-12 | WF-06 | Exception | Seeded day with an incomplete evening session | Run the daily job | `INSUFFICIENT_DATA`, never `GOOD`; reason names the missing session | Nguyễn Thị Yến Nhi |
+| DS-12 | WF-06 | Exception | Seeded day with an incomplete evening session, the bird-counting camera disconnected 16:30–19:00 (more than 2 h) | Run the daily job | `INSUFFICIENT_DATA`, never `GOOD`; reason names the missing session | Nguyễn Thị Yến Nhi |
 | DS-13 | WF-07 | Main | Pump plan 500 h; counter seeded at 499 h | Run the pump 1 h; technician follows the checklist and records it | `MAINTENANCE_DUE` and a preventive Work Order; counter reset, next due point shown | Nguyễn Vũ Len |
 | DS-14 | WF-07 | Exception | Plan due for 7 days | Run the due job; answer a checklist item "defect" | Plan `OVERDUE`, owner notified; repair Work Order opened | Nguyễn Vũ Len |
 | DS-15 | WF-08 | Main | Rule "NH3 above limit 4 h/day for 3 days"; seeded days | Run the daily job; owner accepts; run the effect job on seeded later days | Recommendation with evidence; Work Order created; effect shown on the rule page | Thái Minh Tuấn |

@@ -209,7 +209,7 @@ export async function updateNotificationPreferences(userId: string, input: Notif
     by_severity: bySeverity,
   }
   if (!criticalHasOutsideChannel(next, !!user.telegram_chat_id)) {
-    throw BadRequestError('Cảnh báo CRITICAL phải còn ít nhất một kênh ngoài ứng dụng (push, hoặc Telegram đã liên kết)')
+    throw BadRequestError('Cảnh báo khẩn cấp cần ít nhất một kênh ngoài ứng dụng: thông báo đẩy, hoặc Telegram đã liên kết')
   }
   user.notification_preferences = next
   await user.save()

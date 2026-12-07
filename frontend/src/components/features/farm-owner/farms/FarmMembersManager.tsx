@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
-import { Badge, Button, Input, Modal, SearchInput, SelectMenu, Toggle } from '@/components/ui'
+import { Badge, Button, Input, Modal, ModalFooter, SearchInput, SelectMenu, Toggle } from '@/components/ui'
 import ChoiceChips from '@/components/ui/ChoiceChips'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import type { DataTableColumn } from '@/components/ui/DataTable'
@@ -299,10 +299,10 @@ function InviteModal({ farmId, houseId, defaultRole, onClose }: {
           )}
         </div>
         <p className="text-xs text-warmGray">{t('members.inviteHint')}</p>
-        <div className="flex justify-end gap-2 border-t border-warmGray/10 pt-4">
-          <Button type="button" variant="secondary" className="min-w-[8rem]" onClick={onClose}>{t('members.cancel')}</Button>
-          <Button type="submit" className="min-w-[8rem]" loading={inviteMember.isPending} disabled={!email.trim()}>{t('members.send')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>{t('members.cancel')}</Button>
+          <Button type="submit" loading={inviteMember.isPending} disabled={!email.trim()}>{t('members.send')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   )

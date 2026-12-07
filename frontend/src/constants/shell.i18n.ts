@@ -82,7 +82,7 @@ const en: Record<ShellKey, string> = {
   'notif.inboxEmpty': 'No in-app notifications yet',
   'notif.markAllRead': 'Mark all as read',
   'notif.loadFailed': 'Could not load the notifications',
-  'notif.retry': 'Try again',
+  'notif.retry': 'Retry',
   'notif.markFailed': 'Could not mark as read',
   'notif.loadMore': 'Load more',
   ...prefixLabels('status.', alertStatusDict.en),

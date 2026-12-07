@@ -1,6 +1,6 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 
-import { Button, DatePicker, Input, Modal, SelectMenu } from '@/components/ui';
+import { Button, DatePicker, Input, Modal, ModalFooter, SelectMenu } from '@/components/ui';
 import HarvestPhotoField from '@/components/features/farm-owner/harvest/HarvestPhotoField';
 import ImageLinksField from '@/components/features/farm-owner/harvest/ImageLinksField';
 import { GRAM_DIGITS, KILOGRAM_DIGITS, NEST_TYPE_BADGE_CLASS, NEST_TYPES } from '@/components/features/farm-owner/harvest/harvest.constants';
@@ -353,10 +353,10 @@ export default function HarvestFormModal({ scope, onClose, group, houseName, cre
         <ImageLinksField links={imageLinks} onChange={setImageLinks} disabled={isSaving} />
 
         {/* Chân popup: Huỷ / Tạo hoặc Lưu */}
-        <div className="flex justify-end gap-2 border-t border-warmGray/10 pt-4">
-          <Button type="button" variant="secondary" className="min-w-[8rem]" onClick={onClose}>{t('form.cancel')}</Button>
-          <Button type="submit" className="min-w-[8rem]" loading={isSaving} disabled={!canSubmit}>{isEdit ? t('form.save') : t('form.create')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>{t('form.cancel')}</Button>
+          <Button type="submit" loading={isSaving} disabled={!canSubmit}>{isEdit ? t('form.save') : t('form.create')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

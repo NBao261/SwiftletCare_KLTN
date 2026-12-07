@@ -166,6 +166,20 @@ describe('POST /devices/sensor-nodes/register', () => {
     const same = await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(409)
     expect(same.body.error.message).toBe('device_id đã được đăng ký')
   })
+
+  it('mỗi Zone một Bộ điều khiển: Zone đã có thiết bị đang chạy → 409 ZONE_HAS_CONTROLLER, thiết bị đã gỡ không tính', async () => {
+    const { ownerToken, owner, a, secretKey } = await seed()
+    await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_101', kind: 'SENSOR' })
+
+    const res = await register(ownerToken, { device_id: 'node_101', zone_id: String(a.zone._id), secret_key }).expect(409)
+    expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
+    expect(res.body.error.message).toContain('node_100')
+    expect(await SensorNode.countDocuments({ device_id: 'node_101' })).toBe(0)
+
+    await SensorNode.updateOne({ device_id: 'node_100' }, { decommissioned_at: new Date() })
+    await register(ownerToken, { device_id: 'node_101', zone_id: String(a.zone._id), secret_key }).expect(201)
+  })
 })
 
 describe('markOverdueActivations (Flow 1 case 8a)', () => {
@@ -280,6 +294,29 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     expect((await SensorNode.findById(nodeId))!.status).toBe('ONLINE')
 
     await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'lần 2' }).expect(409)
+  })
+
+  it('đăng ký lại vào Zone đã có máy bị 409 mà thiết bị gỡ nhầm vẫn khôi phục được', async () => {
+    const { ownerToken, nodeId, secretKey, b } = await installed()
+    await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Bấm nhầm' }).expect(200)
+    await SensorNode.create({ device_id: 'node_600', zone_id: b.zone._id, status: 'ONLINE' })
+
+    const res = await register(ownerToken, { device_id: 'node_100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(409)
+    expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
+    expect((await SensorNode.findById(nodeId))!.device_id).toBe('node_100')
+
+    await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Gỡ nhầm' }).expect(200)
+  })
+
+  it('không khôi phục được khi Zone đã có Bộ điều khiển khác lắp vào', async () => {
+    const { ownerToken, nodeId, owner, a } = await installed()
+    await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Bấm nhầm' }).expect(200)
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_500', kind: 'SENSOR' })
+    await register(ownerToken, { device_id: 'node_500', zone_id: String(a.zone._id), secret_key }).expect(201)
+
+    const res = await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Gỡ nhầm' }).expect(409)
+    expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
+    expect((await SensorNode.findById(nodeId))!.decommissioned_at).toBeInstanceOf(Date)
   })
 
   it('thiết bị đã từng kết nối khôi phục về OFFLINE, ONLINE lại ở heartbeat kế tiếp (SRS §6.6)', async () => {
@@ -493,7 +530,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     ;(publishDeviceCommand as jest.Mock).mockReturnValue(false)
 
     const res = await send(adminToken, node._id, { command: 'OTA', ota: OTA }).expect(503)
-    expect(res.body.error.message).toContain('MQTT')
+    expect(res.body.error.message).toContain('tạm mất kết nối với thiết bị')
     expect((await SensorNode.findById(node._id))!.ota_pending).toBeUndefined()
     await send(adminToken, node._id, { command: 'RESTART' }).expect(503)
   })
@@ -515,7 +552,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     for (const version of ['1.3.0', '1.4.0-beta']) {
       await SensorNode.updateOne({ _id: node._id }, { firmware_version: version })
       const restart = await send(adminToken, node._id, { command: 'RESTART' }).expect(501)
-      expect(restart.body.error.message).toContain('chưa xử lý lệnh RESTART')
+      expect(restart.body.error.message).toContain('chưa nhận lệnh khởi động lại từ xa')
       await send(adminToken, node._id, { command: 'OTA', ota: OTA }).expect(501)
     }
     expect(publishDeviceCommand).not.toHaveBeenCalled()
@@ -620,8 +657,20 @@ describe('dời zone (FARM-FR-007b)', () => {
     await reassign(ownerToken, online._id, b.zone._id).expect(200)
 
     const offline = await SensorNode.create({ device_id: 'node_403', zone_id: a.zone._id, status: 'OFFLINE' })
-    await reassign(ownerToken, offline._id, b.zone._id).expect(200)
-    expect(String((await SensorNode.findById(offline._id))!.zone_id)).toBe(String(b.zone._id))
+    const free = await Zone.create({ house_id: b.zone.house_id, name: 'Z2' })
+    await reassign(ownerToken, offline._id, free._id).expect(200)
+    expect(String((await SensorNode.findById(offline._id))!.zone_id)).toBe(String(free._id))
+  })
+
+  it('không dời vào Zone đã có Bộ điều khiển đang chạy', async () => {
+    const { ownerToken, a, b } = await seed()
+    const node = await SensorNode.create({ device_id: 'node_404', zone_id: a.zone._id, status: 'ONLINE' })
+    await SensorNode.create({ device_id: 'node_405', zone_id: b.zone._id, status: 'ONLINE' })
+
+    const res = await reassign(ownerToken, node._id, b.zone._id).expect(409)
+    expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
+    expect(String((await SensorNode.findById(node._id))!.zone_id)).toBe(String(a.zone._id))
+    expect(publishDeviceConfig).not.toHaveBeenCalled()
   })
 })
 

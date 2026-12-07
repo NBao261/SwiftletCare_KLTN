@@ -36,7 +36,7 @@ export default function AiNodeSetupModal({ device, onClose }: { device: Provisio
   async function copy(text: string) {
     try {
       await navigator.clipboard.writeText(text)
-      push(t('Đã chép'))
+      push(t('Đã sao chép'))
     } catch {
       push(t('Không chép được, hãy bôi đen rồi chép tay'), 'error')
     }
@@ -51,7 +51,7 @@ export default function AiNodeSetupModal({ device, onClose }: { device: Provisio
         {device?.stock_status === 'IN_SERVICE' && (
           <p className="flex items-start gap-2 rounded-2xl bg-orange-50 p-4 text-sm text-orange-700">
             <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
-            {t('Camera này đang dùng. Máy nào nhập mã sẽ thay máy đếm chim đang chạy, máy cũ bị ngắt kết nối.')}
+            {t('Camera này đang chạy. Máy tính nào nhập mã sẽ thay máy tính đang đếm chim, máy tính cũ bị ngắt kết nối.')}
           </p>
         )}
 
@@ -65,7 +65,7 @@ export default function AiNodeSetupModal({ device, onClose }: { device: Provisio
             <div className="flex flex-wrap items-center gap-3">
               <span className={`font-mono text-3xl font-bold tracking-widest ${expired ? 'text-warmGray line-through' : 'text-charcoal'}`}>{code.setup_code}</span>
               <Button variant="secondary" size="sm" onClick={() => void copy(code.setup_code)} disabled={expired}>
-                <CopyIcon size={14} aria-hidden />{t('Chép mã')}
+                <CopyIcon size={14} aria-hidden />{t('Sao chép mã')}
               </Button>
               <span className="text-sm text-warmGray" aria-live="polite">
                 {expired ? t('Mã đã hết hạn') : t('Còn {{time}}, dùng một lần', { time: remaining(code.expires_at, now) })}
@@ -80,7 +80,7 @@ export default function AiNodeSetupModal({ device, onClose }: { device: Provisio
               <li>{t('Trên máy chạy phần mềm đếm chim, mở thư mục ai-pipeline và chạy lệnh:')}
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <code className="rounded-lg bg-white px-2 py-1 font-mono text-xs">{command}</code>
-                  <Button variant="secondary" size="sm" onClick={() => void copy(command)}><CopyIcon size={14} aria-hidden />{t('Chép lệnh')}</Button>
+                  <Button variant="secondary" size="sm" onClick={() => void copy(command)}><CopyIcon size={14} aria-hidden />{t('Sao chép lệnh')}</Button>
                 </div>
               </li>
               <li>{t('Nhập mã ở trên khi được hỏi. Công cụ tự ghi danh tính và thử kết nối.')}</li>

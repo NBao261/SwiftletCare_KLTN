@@ -20,6 +20,7 @@ import { startForecastJob } from './jobs/forecast.job'
 import { startHouseHealthReportJob } from './jobs/houseHealthReport.job'
 import { startReturnRateJob } from './jobs/returnRate.job'
 import { startCameraConfigJob } from './jobs/cameraConfig.job'
+import { startSessionRecordingJob } from './jobs/sessionRecording.job'
 import { startDeletionRequestReminderJob } from './jobs/deletionRequestReminder.job'
 import { startWeatherJob } from './jobs/weather.job'
 import { startConfigSyncJob } from './jobs/configSync.job'
@@ -53,6 +54,7 @@ async function bootstrap(): Promise<void> {
   startHouseHealthReportJob()
   startReturnRateJob()
   startCameraConfigJob()
+  startSessionRecordingJob()
   startDeletionRequestReminderJob()
   startWeatherJob()
   startConfigSyncJob()

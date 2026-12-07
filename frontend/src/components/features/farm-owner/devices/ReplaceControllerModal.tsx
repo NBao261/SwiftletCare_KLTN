@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Input, Modal, Textarea } from '@/components/ui';
+import { Button, Input, Modal, ModalFooter, Textarea } from '@/components/ui';
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { devicesDict } from '@/constants/devices.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
@@ -87,10 +87,10 @@ export default function ReplaceControllerModal({ device, onClose }: ReplaceContr
           onChange={event => setReason(event.target.value)}
           error={reasonError}
         />
-        <div className="flex gap-3">
-          <Button type="button" variant="secondary" className="flex-1" onClick={onClose} disabled={replace.isPending}>{t('form.cancel')}</Button>
-          <Button type="submit" className="flex-1" loading={replace.isPending}>{t('replace.submit')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={replace.isPending}>{t('form.cancel')}</Button>
+          <Button type="submit" loading={replace.isPending}>{t('replace.submit')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

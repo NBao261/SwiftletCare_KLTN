@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import FieldError from '@/components/ui/FieldError'
 import { PlusIcon } from '@phosphor-icons/react'
-import { Badge, Button, FilterChip, Input, Modal, SelectMenu } from '@/components/ui'
+import { Badge, Button, FilterChip, Input, Modal, ModalFooter, SelectMenu } from '@/components/ui'
 import ActionsMenu from '@/components/ui/ActionsMenu'
 import type { DataTableColumn } from '@/components/ui/DataTable'
 import FixedRowsTable from '@/components/ui/FixedRowsTable'
@@ -243,9 +243,9 @@ function ShiftModal({ title, initial, options, others, saving, onClose, onSave }
             {error === 'roster.errOverlap' ? t(error, { role: t(ROLE_LABEL[role]).toLowerCase() }) : t(error)}
           </FieldError>
         )}
-        <div className="flex justify-end border-t border-gray-200 pt-4">
-          <Button type="submit" className="min-w-[8rem]" loading={saving}>{t('roster.save')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="submit" loading={saving}>{t('roster.save')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   )

@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, Input, Modal } from '@/components/ui';
+import { Button, Input, Modal, ModalFooter } from '@/components/ui';
 import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useWorkOrderActions } from '@/hooks/farm-owner/useWorkOrders';
-import { getApiErrorGroup } from '@/lib/apiError';
+import { getApiErrorCode } from '@/lib/apiError';
 import { useToastStore } from '@/stores/toastStore';
 import type { WorkOrder } from '@/types';
 
@@ -42,11 +42,10 @@ export default function WorkOrderReceiveModal({ workOrder, onClose }: { workOrde
           push(t('receive.done'));
           onClose();
         },
-        // Backend không trả mã lỗi riêng cho nhãn sai: xung đột thì nói thêm câu này
-        onError: receiveError => {
-          const message = apiErrorMessage(receiveError);
-          setError(getApiErrorGroup(receiveError) === 'conflict' ? `${message} ${t('receive.wrongDevice')}` : message);
-        },
+        // Nhãn sai có mã riêng: nói rõ là sai máy, không dùng câu xung đột chung
+        onError: receiveError => setError(
+          getApiErrorCode(receiveError) === 'WRONG_REPLACEMENT_DEVICE' ? t('receive.wrongDevice') : apiErrorMessage(receiveError),
+        ),
       },
     );
   }
@@ -68,10 +67,10 @@ export default function WorkOrderReceiveModal({ workOrder, onClose }: { workOrde
           }}
         />
         <p className="-mt-3 text-xs text-warmGray">{t('receive.hint')}</p>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={receiveReplacement.isPending}>{t('form.cancel')}</Button>
           <Button type="submit" loading={receiveReplacement.isPending}>{t('action.receive')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

@@ -34,15 +34,15 @@ export default function ForgotPasswordPage(): JSX.Element {
     resetPassword.mutate({ email, token: token.trim(), newPassword }, { onSuccess: () => navigate('/login') });
   }
 
-  const sendError = forgotPassword.isError ? apiErrorMessage(forgotPassword.error, 'Gửi mã thất bại') : undefined;
+  const sendError = forgotPassword.isError ? apiErrorMessage(forgotPassword.error, t('Gửi mã thất bại')) : undefined;
   const resetError = resetPassword.isError
-    ? apiErrorMessage(resetPassword.error, 'Đặt lại mật khẩu thất bại')
+    ? apiErrorMessage(resetPassword.error, t('Đặt lại mật khẩu thất bại'))
     : undefined;
 
   return (
     <>
-      <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">Quên mật khẩu</h1>
-      <p className="mt-1.5 text-center text-sm text-warmGray">Nhập email để nhận mã đặt lại mật khẩu</p>
+      <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">{t('Quên mật khẩu')}</h1>
+      <p className="mt-1.5 text-center text-sm text-warmGray">{t('Nhập email để nhận mã đặt lại mật khẩu')}</p>
 
       {!isCodeSent ? (
         <form onSubmit={handleSend} className="mt-8 flex flex-col gap-4">
@@ -62,7 +62,7 @@ export default function ForgotPasswordPage(): JSX.Element {
       ) : (
         <form onSubmit={handleReset} noValidate className="mt-8 flex flex-col gap-4">
           <p className="rounded-xl bg-limeMist p-3 text-xs font-medium text-charcoal">
-            Nếu email tồn tại, mã đặt lại đã được gửi (môi trường dev: xem console log backend, chưa nối SMTP thật).
+            {t('Nếu email có tài khoản, hệ thống đã gửi mã đặt lại. Chưa nhận được thư thì nhờ Quản trị viên lấy mã giúp.')}
           </p>
           <Input
             label="Mã đặt lại (6 số)"

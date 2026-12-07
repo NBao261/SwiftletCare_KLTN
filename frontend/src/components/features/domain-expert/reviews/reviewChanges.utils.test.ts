@@ -13,15 +13,15 @@ describe('mô tả thay đổi lịch đếm và vòng đếm cho chuyên gia', 
 
   it('hồ sơ theo mùa: thêm, bỏ, sửa giờ', () => {
     expect(describeStructuredChange('profiles', [], [rain])).toEqual([
-      { kind: 'added', text: 'Thêm hồ sơ Mùa mưa (01/05–30/09): Sáng 05:00–07:00, chiều 17:00–19:00' },
+      { kind: 'added', text: 'Thêm lịch Mùa mưa (01/05–30/09): Sáng 05:00–07:00, chiều 17:00–19:00' },
     ])
     expect(describeStructuredChange('profiles', [rain], [])).toEqual([
-      { kind: 'removed', text: 'Bỏ hồ sơ Mùa mưa (01/05–30/09): Sáng 05:00–07:00, chiều 17:00–19:00' },
+      { kind: 'removed', text: 'Bỏ lịch Mùa mưa (01/05–30/09): Sáng 05:00–07:00, chiều 17:00–19:00' },
     ])
     const moved = { ...rain, morning: { start: '05:30', end: '07:30' } }
     expect(describeStructuredChange('profiles', [rain], [moved])).toEqual([{
       kind: 'changed',
-      text: 'Sửa hồ sơ Mùa mưa: Sáng 05:00–07:00 → 05:30–07:30',
+      text: 'Sửa lịch Mùa mưa: Sáng 05:00–07:00 → 05:30–07:30',
     }])
   })
 

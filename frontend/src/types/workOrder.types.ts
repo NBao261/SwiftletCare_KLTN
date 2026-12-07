@@ -30,6 +30,8 @@ export interface WorkOrderChecklistItem {
   // URL tạm 1 giờ, chỉ có ở GET /work-orders/{id}
   photo_url: string | null;
   by: string | null;
+  // Tên người ghi đi kèm phiếu: Kỹ thuật viên không đọc được danh sách thành viên
+  by_name?: string | null;
   at: string | null;
   // Work Order sửa chữa mở từ mục ghi DEFECT
   repair_work_order_id: string | null;
@@ -45,6 +47,7 @@ export interface WorkOrderHistoryEntry {
   from: WorkOrderStatus | null;
   to: WorkOrderStatus;
   by: string | null;
+  by_name?: string | null;
   note: string | null;
   at: string;
 }

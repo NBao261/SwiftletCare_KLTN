@@ -1,4 +1,4 @@
-// ADMIN: Kế hoạch lắp đặt các nhà đã gửi (FARM-FR-017), cấp máy từ kho; API /installation-plans
+// ADMIN: Kế hoạch lắp đặt các nhà đã gửi (FARM-FR-017), cấp thiết bị từ kho; API /installation-plans
 import { useMemo, useState } from 'react'
 import { Badge, SectionCard } from '@/components/ui'
 import DataTable, { type DataTableColumn } from '@/components/ui/DataTable'
@@ -31,7 +31,7 @@ export default function AdminInstallationPlansPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const { plans, isLoading, isError, error, refetch } = useInstallationPlansByStatus(TAB_STATUSES[tab])
   const waiting = useInstallationPlansByStatus(TAB_STATUSES.waiting)
-  // Ngăn kéo đọc kế hoạch từ danh sách để thấy ngay số máy vừa cấp
+  // Ngăn kéo đọc kế hoạch từ danh sách để thấy ngay số thiết bị vừa cấp
   const openPlan = useMemo(() => plans.find(plan => plan._id === openId) ?? null, [plans, openId])
 
   const columns: DataTableColumn<InstallationPlan>[] = [
@@ -45,8 +45,8 @@ export default function AdminInstallationPlansPage() {
       render: plan => (
         <div className="flex flex-wrap gap-1.5">
           <Badge tone="neutral">{installationPlanStatusDict[lang][plan.status]}</Badge>
-          {/* Kế hoạch đang lắp có máy bị báo thiếu hay hỏng: cần cấp máy thay */}
-          {plan.devices.some(line => line.state === 'REPLACEMENT_REQUESTED') && <Badge tone="warning">{t('Cần máy thay')}</Badge>}
+          {/* Kế hoạch đang lắp có thiết bị bị báo thiếu hay hỏng: cần cấp thiết bị thay */}
+          {plan.devices.some(line => line.state === 'REPLACEMENT_REQUESTED') && <Badge tone="warning">{t('Cần thiết bị thay')}</Badge>}
         </div>
       ),
     },
@@ -54,7 +54,7 @@ export default function AdminInstallationPlansPage() {
 
   return (
     <SectionCard
-      description={t('Kế hoạch lắp đặt Chủ nhà yến đã gửi. Mở một kế hoạch để cấp máy từ kho hoặc trả về để sửa.')}
+      description={t('Kế hoạch lắp đặt Chủ nhà yến đã gửi. Mở một kế hoạch để cấp thiết bị từ kho hoặc trả về để sửa.')}
       action={(
         <StatusTabs
           ariaLabel={t('Trạng thái kế hoạch lắp đặt')}
@@ -76,7 +76,7 @@ export default function AdminInstallationPlansPage() {
           rows={plans}
           getRowKey={plan => plan._id}
           onRowClick={plan => setOpenId(plan._id)}
-          emptyMessage={tab === 'waiting' ? 'Không có kế hoạch nào chờ cấp máy.' : 'Chưa có kế hoạch nào ở nhóm này.'}
+          emptyMessage={tab === 'waiting' ? 'Không có kế hoạch nào chờ cấp thiết bị.' : 'Chưa có kế hoạch nào ở nhóm này.'}
         />
       )}
       <InstallationPlanDrawer plan={openPlan} onClose={() => setOpenId(null)} />

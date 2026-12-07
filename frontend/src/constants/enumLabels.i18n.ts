@@ -29,7 +29,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
   en: {
     THRESHOLD_BREACH:    'Environment threshold breach',
     NODE_OFFLINE:        'Device offline',
-    SPEAKER_FAILURE:     'Lullaby speaker fault',
+    SPEAKER_FAILURE:     'Attractant speaker fault',
     MISTING_INEFFECTIVE: 'Misting ineffective',
     NOISE_ANOMALY:       'Abnormal noise',
     LOW_RETURN_RATE:     'Low bird return rate',
@@ -47,7 +47,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
 
 // Trạng thái xử lý cảnh báo
 export const alertStatusDict: Dictionary<AlertStatus> = {
-  vi: { ACTIVE: 'Chờ xác nhận', ACKNOWLEDGED: 'Đã xác nhận', DISMISSED: 'Bác bỏ', RESOLVED: 'Đã xử lý' },
+  vi: { ACTIVE: 'Chờ xác nhận', ACKNOWLEDGED: 'Đã xác nhận', DISMISSED: 'Đã bác bỏ', RESOLVED: 'Đã xử lý' },
   en: { ACTIVE: 'Awaiting acknowledgement', ACKNOWLEDGED: 'Acknowledged', DISMISSED: 'Dismissed', RESOLVED: 'Resolved' },
 };
 
@@ -208,17 +208,17 @@ export const checklistResultDict: Dictionary<ChecklistResult> = {
 
 // Trạng thái kế hoạch lắp đặt
 export const installationPlanStatusDict: Dictionary<InstallationPlanStatus> = {
-  vi: { DRAFT: 'Nháp', SUBMITTED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp máy', INSTALLING: 'Đang lắp đặt', COMMISSIONED: 'Đã đưa vào vận hành', CANCELLED: 'Đã huỷ' },
+  vi: { DRAFT: 'Nháp', SUBMITTED: 'Chờ cấp thiết bị', ALLOCATED: 'Đã cấp thiết bị', INSTALLING: 'Đang lắp đặt', COMMISSIONED: 'Đã đưa vào vận hành', CANCELLED: 'Đã huỷ' },
   en: { DRAFT: 'Draft', SUBMITTED: 'Waiting for devices', ALLOCATED: 'Devices allocated', INSTALLING: 'Installing', COMMISSIONED: 'In operation', CANCELLED: 'Cancelled' },
 };
 
-// Trạng thái một dòng máy của kế hoạch lắp đặt
+// Trạng thái một dòng thiết bị của kế hoạch lắp đặt
 export const installationLineStateDict: Dictionary<InstallationLineState> = {
-  vi: { PLANNED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp, chờ nhận', RECEIVED: 'Đã nhận, chờ lắp', REPLACEMENT_REQUESTED: 'Chờ máy thay', INSTALLED: 'Đã lắp, đang kiểm tra', COMMISSIONED: 'Đang vận hành' },
+  vi: { PLANNED: 'Chờ cấp thiết bị', ALLOCATED: 'Đã cấp, chờ nhận', RECEIVED: 'Đã nhận, chờ lắp', REPLACEMENT_REQUESTED: 'Chờ thiết bị thay', INSTALLED: 'Đã lắp, đang kiểm tra', COMMISSIONED: 'Đang vận hành' },
   en: { PLANNED: 'Waiting for a device', ALLOCATED: 'Allocated, waiting to be received', RECEIVED: 'Received, waiting to be installed', REPLACEMENT_REQUESTED: 'Waiting for a replacement', INSTALLED: 'Installed, being checked', COMMISSIONED: 'In operation' },
 };
 
-// Vấn đề khi nhận máy của kế hoạch
+// Vấn đề khi nhận thiết bị của kế hoạch
 export const installationProblemDict: Dictionary<InstallationProblem> = {
   vi: { MISSING: 'Không có trong hàng nhận', DEFECTIVE: 'Hỏng khi nhận' },
   en: { MISSING: 'Not in the delivery', DEFECTIVE: 'Defective on arrival' },
@@ -226,7 +226,7 @@ export const installationProblemDict: Dictionary<InstallationProblem> = {
 
 // Nguyên nhân một lần đổi relay
 export const relayChangeCauseDict: Dictionary<RelayChangeCause> = {
-  vi: { AUTO: 'Tự động', MANUAL: 'Chỉnh tay', OVERRIDE_END: 'Hết chỉnh tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
+  vi: { AUTO: 'Tự động', MANUAL: 'Điều khiển tay', OVERRIDE_END: 'Hết điều khiển tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
   en: { AUTO: 'Automatic', MANUAL: 'Manual', OVERRIDE_END: 'Manual control ended', SAFE_STATE: 'Safe mode', MISTING_LATCH: 'Misting lock' },
 };
 

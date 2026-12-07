@@ -24,8 +24,8 @@ export function errorHandler(err: MongoError | AppError | MulterError, req: Requ
     const message = err.code === 'LIMIT_FILE_SIZE'
       ? 'File vượt quá dung lượng cho phép (nhạc 50MB, ảnh 5MB)'
       : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE'
-        ? 'Quá số file cho phép hoặc sai tên trường file'
-        : `File upload không hợp lệ: ${err.message}`
+        ? 'Quá số tệp cho phép hoặc sai tên trường tệp'
+        : `Tệp tải lên không hợp lệ: ${err.message}`
     res.status(400).json({ success: false, error: { code: 'INVALID_UPLOAD', message } })
     return
   }
@@ -45,5 +45,5 @@ export function errorHandler(err: MongoError | AppError | MulterError, req: Requ
     return
   }
 
-  res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Lỗi server' } })
+  res.status(500).json({ success: false, error: { code: 'SERVER_ERROR', message: 'Máy chủ đang gặp sự cố. Thử lại sau ít phút.' } })
 }

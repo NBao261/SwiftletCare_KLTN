@@ -6,6 +6,11 @@ export const getStreamToken = asyncHandler(async (req: Request, res: Response) =
   res.json({ success: true, data: await streamService.issueStreamToken(req.params.id, req.user) })
 })
 
+export const listRecordings = asyncHandler(async (req: Request, res: Response) => {
+  const date = typeof req.query.date === 'string' ? req.query.date : undefined
+  res.json({ success: true, data: await streamService.listRecordings(req.params.id, date, req.user) })
+})
+
 export const streamAuth = asyncHandler(async (req: Request, res: Response) => {
   await streamService.authorizeStream(req.query.key, req.body)
   res.json({ success: true })

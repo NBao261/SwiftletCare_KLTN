@@ -109,8 +109,8 @@ export async function suggestTuning(
     const { best, refused } = searchFewerSwitches(model, day, limits, currentSim, SWITCHING_TRADEOFF_PTS)
     if (!best) {
       const reason = refused
-        ? `Bộ ít đóng cắt nhất làm thời gian trong ngưỡng giảm ${round1(currentSim.inRangePct - refused.result.inRangePct)} điểm, quá mức đánh đổi ${SWITCHING_TRADEOFF_PTS} điểm`
-        : 'Không có bộ hệ số nào ít đóng cắt hơn bộ hiện tại'
+        ? `Bộ hệ số ít bật tắt nhất làm thời gian trong ngưỡng giảm ${round1(currentSim.inRangePct - refused.result.inRangePct)} điểm, quá mức đánh đổi ${SWITCHING_TRADEOFF_PTS} điểm`
+        : 'Không có bộ hệ số nào ít bật tắt hơn bộ hiện tại'
       return { ...base, predicted: refused ? predictedOf(refused.result) : predictedOf(currentSim), suggestion: null, reason }
     }
     return { ...base, predicted: predictedOf(best.result), suggestion: suggestionOf(best.tuning, true), reason: null }

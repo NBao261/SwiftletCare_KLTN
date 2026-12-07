@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Button, FilterChip, Input, Modal, Textarea } from '@/components/ui';
+import { Button, FilterChip, Input, Modal, ModalFooter, Textarea } from '@/components/ui';
 import FieldError from '@/components/ui/FieldError';
 import { missingMaintenancePhoto } from '@/components/features/farm-owner/work-orders/maintenancePhoto';
 import {
@@ -44,7 +44,7 @@ const ERROR_KEY: Record<OutcomeErrorCode, WorkOrderKey> = {
 // Câu báo thành công theo trạng thái phiếu sau khi gửi
 function successKey(status: WorkOrderStatus, isTechnician: boolean, isInstallation: boolean): WorkOrderKey {
   if (status === 'WAITING_PARTS') return 'done.doneWaitingParts';
-  // Phiếu lắp đặt kiểm máy gửi đủ dữ liệu, không kiểm phục hồi
+  // Phiếu lắp đặt kiểm thiết bị gửi đủ dữ liệu, không kiểm phục hồi
   if (status === 'VERIFYING' && isInstallation) return isTechnician ? 'done.doneCommissioningTechnician' : 'done.doneCommissioning';
   if (status === 'IN_PROGRESS') return 'done.doneNotResolved';
   if (status === 'VERIFYING') return isTechnician ? 'done.doneVerifyingTechnician' : 'done.doneVerifying';
@@ -94,6 +94,8 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
   const photoSlots = Math.max(MAX_PHOTOS - (detail?.photo_urls?.length ?? 0), 0);
   // Bảo trì chưa có ảnh nào thì chưa báo xong được
   const needsMaintenancePhoto = missingMaintenancePhoto(detail ?? workOrder, form.photos.length);
+  // Bảo trì và lắp đặt báo xong khi mọi mục checklist đã có kết quả (backend trả 422 nếu thiếu)
+  const pendingChecklist = isRepair ? 0 : ((detail ?? workOrder)?.checklist ?? []).filter(item => !item.result).length;
   const badPhoto = form.photos.some(photo => photo.size > MAX_PHOTO_BYTES || !PHOTO_TYPES.includes(photo.type));
   // Nguyên nhân hỏi khi đã sửa: xử lý xong, hoặc thiết bị hỏng đã thay tại chỗ; lắp đặt không có nguyên nhân hỏng
   const isInstallation = workOrder?.kind === 'INSTALLATION';
@@ -122,7 +124,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
     event.preventDefault();
     if (!workOrder) return;
     setIsSubmitted(true);
-    if (hasOutcomeErrors(errors) || badPhoto || needsMaintenancePhoto) return;
+    if (hasOutcomeErrors(errors) || badPhoto || needsMaintenancePhoto || pendingChecklist > 0) return;
     const input = isRepair
       ? toCompleteInput(outcome, form)
       : { cause: form.cause ?? undefined, work_note: form.note.trim() || undefined, photos: form.photos };
@@ -183,7 +185,7 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
               <legend className="label-caption mb-1">{t('done.replacedOnSite')}</legend>
               <div className="flex flex-wrap gap-2">
                 <FilterChip active={form.replacedOnSite === true} label={t('done.replacedYes')} onClick={() => update({ replacedOnSite: true })} />
-                {/* Phiếu không gắn thiết bị thì không xin được máy từ kho (backend 422) */}
+                {/* Phiếu không gắn thiết bị thì không xin được thiết bị từ kho (backend 422) */}
                 {workOrder?.node_id && (
                   <FilterChip active={form.replacedOnSite === false} label={t('done.replacedNo')} onClick={() => update({ replacedOnSite: false })} />
                 )}
@@ -265,10 +267,12 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
           </>
         )}
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        {pendingChecklist > 0 && <FieldError>{t('done.checklistPending', { n: pendingChecklist })}</FieldError>}
+
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={complete.isPending}>{t('form.cancel')}</Button>
-          <Button type="submit" disabled={badPhoto || needsMaintenancePhoto} loading={complete.isPending}>{t('action.done')}</Button>
-        </div>
+          <Button type="submit" disabled={badPhoto || needsMaintenancePhoto || pendingChecklist > 0} loading={complete.isPending}>{t('action.done')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { LockSimpleIcon } from '@phosphor-icons/react';
 
-import { Badge, Button, Input, LoadingSkeleton, Modal, ModalHeader, SelectMenu, type BadgeTone } from '@/components/ui';
+import { Badge, Button, Input, LoadingSkeleton, Modal, ModalFooter, ModalHeader, SelectMenu, type BadgeTone } from '@/components/ui';
 import CameraSourceHelp from '@/components/features/farm-owner/devices/CameraSourceHelp';
 import {
   CAMERA_PATH_PRESETS, DEFAULT_RTSP_PORT, parseRtspInput, validateCameraSource, type CameraSourceForm,
@@ -140,10 +140,10 @@ export default function CameraSourceModal({ camera, onClose }: Props): JSX.Eleme
           </>
         )}
 
-        <div className="flex justify-end gap-2">
+        <ModalFooter>
           <Button variant="secondary" onClick={onClose} disabled={update.isPending}>{t('source.cancel')}</Button>
           <Button onClick={save} disabled={!source.data || (submitted && hasErrors)} loading={update.isPending}>{t('source.save')}</Button>
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   );

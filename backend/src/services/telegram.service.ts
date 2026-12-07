@@ -78,7 +78,7 @@ export async function unlinkTelegram(userId: string): Promise<void> {
   const user = await User.findById(userId).select('notification_preferences telegram_chat_id').lean()
   if (!user) throw NotFoundError('Không tìm thấy người dùng')
   if (user.telegram_chat_id && !criticalHasOutsideChannel(user.notification_preferences, false)) {
-    throw BadRequestError('Bật push cho cảnh báo CRITICAL trước khi huỷ liên kết Telegram: CRITICAL phải còn ít nhất một kênh ngoài ứng dụng')
+    throw BadRequestError('Bật thông báo đẩy cho cảnh báo khẩn cấp trước khi huỷ liên kết Telegram: cảnh báo khẩn cấp cần ít nhất một kênh ngoài ứng dụng')
   }
   await User.updateOne(
     { _id: userId },

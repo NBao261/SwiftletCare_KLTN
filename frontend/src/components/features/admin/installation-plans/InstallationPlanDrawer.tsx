@@ -1,4 +1,4 @@
-// Chi tiết kế hoạch lắp đặt cho Quản trị viên: cấp máy từ kho cho từng dòng, trả kế hoạch về Chủ nhà yến
+// Chi tiết kế hoạch lắp đặt cho Quản trị viên: cấp thiết bị từ kho cho từng dòng, trả kế hoạch về Chủ nhà yến
 import { useEffect, useMemo, useState } from 'react'
 import { Badge, Button, ErrorNotice, NoteActionModal, Select } from '@/components/ui'
 import { Drawer } from '@/components/ui/Drawer'
@@ -13,11 +13,11 @@ import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
 import type { InstallationLineState, InstallationPlan, StockStatus } from '@/types'
 
-// Dòng còn cần máy: chưa cấp, hoặc máy bị báo thiếu hay hỏng
+// Dòng còn cần thiết bị: chưa cấp, hoặc thiết bị bị báo thiếu hay hỏng
 const NEEDS_DEVICE: InstallationLineState[] = ['PLANNED', 'REPLACEMENT_REQUESTED']
 // Mục đang dùng hay đã thu hồi không cấp được; backend kiểm phần còn lại (409)
 const ALLOCATABLE: StockStatus[] = ['IN_STOCK', 'RELEASED']
-// Kế hoạch còn nhận cấp máy
+// Kế hoạch còn nhận cấp thiết bị
 const ALLOCATING_STATUSES: InstallationPlan['status'][] = ['SUBMITTED', 'ALLOCATED', 'INSTALLING']
 
 export default function InstallationPlanDrawer({ plan, onClose }: { plan: InstallationPlan | null; onClose: () => void }) {
@@ -38,7 +38,7 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
   }, [plan?._id])
 
   const canAllocate = Boolean(plan && ALLOCATING_STATUSES.includes(plan.status))
-  // Kho vẫn báo IN_STOCK với máy đã cấp cho kế hoạch này: bỏ các máy đó (backend trả 409)
+  // Kho vẫn báo IN_STOCK với thiết bị đã cấp cho kế hoạch này: bỏ các thiết bị đó (backend trả 409)
   const available = useMemo(() => {
     const allocated = new Set((plan?.devices ?? []).map(line => line.provisioned_device_id).filter(Boolean))
     return (stock ?? []).filter(device => ALLOCATABLE.includes(device.stock_status) && !allocated.has(device._id))
@@ -48,8 +48,8 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
   function save() {
     if (!plan || items.length === 0) return
     allocate.mutate({ id: plan._id, items }, {
-      onSuccess: () => { push(t('Đã cấp máy cho kế hoạch')); setChosen({}); setError(null) },
-      onError: err => setError(apiErrorMessage(err, t('Không cấp được máy. Kiểm tra lại các máy đã chọn.'))),
+      onSuccess: () => { push(t('Đã cấp thiết bị cho kế hoạch')); setChosen({}); setError(null) },
+      onError: err => setError(apiErrorMessage(err, t('Không cấp được thiết bị. Kiểm tra lại các thiết bị đã chọn.'))),
     })
   }
 
@@ -65,7 +65,7 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
             <Button variant="secondary" onClick={() => setReturning(true)} disabled={allocate.isPending}>{t('Trả về')}</Button>
           )}
           {canAllocate && (
-            <Button onClick={save} disabled={items.length === 0} loading={allocate.isPending}>{t('Lưu cấp máy')}</Button>
+            <Button onClick={save} disabled={items.length === 0} loading={allocate.isPending}>{t('Lưu cấp thiết bị')}</Button>
           )}
         </div>
       )}
@@ -81,7 +81,7 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
           <ul className="flex flex-col divide-y divide-warmGray/10 rounded-xl border border-warmGray/15">
             {plan.devices.map(line => {
               const needsDevice = canAllocate && NEEDS_DEVICE.includes(line.state)
-              // Máy đã chọn ở dòng khác không hiện lại ở dòng này
+              // Thiết bị đã chọn ở dòng khác không hiện lại ở dòng này
               const takenElsewhere = new Set(Object.entries(chosen).filter(([index]) => Number(index) !== line.index).map(([, id]) => id))
               const options = available.filter(device => device.kind === line.kind && !takenElsewhere.has(device._id))
               return (
@@ -93,7 +93,7 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
                     </span>
                     <Badge tone={line.state === 'REPLACEMENT_REQUESTED' ? 'warning' : 'neutral'}>{installationLineStateDict[lang][line.state]}</Badge>
                   </div>
-                  {line.device_id && <span className="text-small text-graphite">{t('Máy đã cấp: {{id}}', { id: line.device_id })}</span>}
+                  {line.device_id && <span className="text-small text-graphite">{t('Thiết bị đã cấp: {{id}}', { id: line.device_id })}</span>}
                   {line.problem && (
                     <p className="rounded-lg bg-safetyOrange/10 px-3 py-2 text-small text-graphite">
                       {installationProblemDict[lang][line.problem.kind]}
@@ -103,7 +103,7 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
                   )}
                   {needsDevice && (
                     <Select
-                      aria-label={t('Chọn máy trong kho')}
+                      aria-label={t('Chọn thiết bị trong kho')}
                       value={chosen[line.index] ?? ''}
                       onChange={event => {
                         const value = event.target.value
@@ -116,7 +116,7 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
                         setError(null)
                       }}
                     >
-                      <option value="">{options.length > 0 ? t('Chọn máy trong kho') : t('Kho không còn máy cùng loại để cấp')}</option>
+                      <option value="">{options.length > 0 ? t('Chọn thiết bị trong kho') : t('Kho không còn thiết bị cùng loại để cấp')}</option>
                       {options.map(device => <option key={device._id} value={device._id}>{device.device_id}</option>)}
                     </Select>
                   )}

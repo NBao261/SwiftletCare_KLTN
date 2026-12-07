@@ -300,7 +300,7 @@ Web `apis/shared/installationPlans.api.ts` (mới; Chủ nhà yến và Quản t
 
 Chuyên gia → 403 ở mọi route: không hiện gì về kế hoạch cho chuyên gia.
 
-Giới hạn form (khớp validator): mỗi Zone 0–4 Bộ điều khiển, mỗi nhà 0–2 Camera đếm chim, ghi chú ≤ 1000 ký tự, tối đa 10 mục checklist thêm, mỗi mục ≤ 200 ký tự và không rỗng. Kế hoạch phải có ít nhất một máy (backend kiểm; client khoá nút gửi khi tổng bằng 0).
+Giới hạn form (khớp validator): mỗi Zone 0–1 Bộ điều khiển (Zone đã có Bộ điều khiển thì khoá), mỗi nhà 0–2 Camera đếm chim, ghi chú ≤ 1000 ký tự, tối đa 10 mục checklist thêm, mỗi mục ≤ 200 ký tự và không rỗng. Kế hoạch phải có ít nhất một máy (backend kiểm; client khoá nút gửi khi tổng bằng 0).
 
 ### 4.2 Chủ nhà yến: lập kế hoạch và theo dõi (web; Nhi)
 

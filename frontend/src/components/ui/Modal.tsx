@@ -25,6 +25,9 @@ interface ModalProps {
 
 const SIZE_CLASS = { md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-3xl' } as const
 
+// Ô gõ chữ đầu tiên của popup (bỏ ô chỉ đọc, ô tắt, ô chọn file, hộp kiểm)
+const FIRST_FIELD = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=file]):not([disabled]):not([readonly]), textarea:not([disabled]):not([readonly])'
+
 export function Modal({ open, onClose, title, ariaLabel, children, size = 'md', className, closeOnBackdrop = false, titleClassName }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   // Giữ onClose mới nhất trong ref: để trong deps thì mỗi phím gõ làm focus() giật khỏi input
@@ -36,7 +39,10 @@ export function Modal({ open, onClose, title, ariaLabel, children, size = 'md', 
   // Esc đóng và giữ Tab trong panel
   useEffect(() => {
     if (!open) return
-    panelRef.current?.focus()
+    // Máy có chuột: con trỏ đứng sẵn ở ô nhập đầu tiên; điện thoại giữ ở khung để bàn phím không che popup
+    const hasMouse = window.matchMedia?.('(pointer: fine)').matches
+    const target = (hasMouse && panelRef.current?.querySelector<HTMLElement>(FIRST_FIELD)) || panelRef.current
+    target?.focus({ preventScroll: true })
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') { onCloseRef.current(); return }

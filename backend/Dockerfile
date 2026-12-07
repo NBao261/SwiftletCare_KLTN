@@ -10,7 +10,8 @@ COPY backend/ ./
 COPY docs/api/api-spec.yaml /app/docs/api/api-spec.yaml
 ENV NODE_ENV=production PORT=3000
 # Không chạy bằng root. Volume backend_storage lần đầu lấy quyền của thư mục này trong ảnh, nên tạo sẵn cho user node
-RUN mkdir -p /app/storage && chown node:node /app/storage
+# /recordings: volume ghi hình dùng chung với MediaMTX, lần gắn đầu lấy chủ là node từ đây
+RUN mkdir -p /app/storage /recordings && chown node:node /app/storage /recordings
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=5 CMD wget -qO- http://127.0.0.1:3000/health > /dev/null || exit 1

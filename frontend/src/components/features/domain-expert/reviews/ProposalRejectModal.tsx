@@ -1,4 +1,4 @@
-// ProposalRejectModal.tsx: Modal từ chối đề xuất (hệ số mờ, sửa tham số) kèm lý do
+// ProposalRejectModal.tsx: Modal từ chối đề xuất (hệ số mờ, sửa tham số) kèm lý do; chuyên gia hoặc chủ nhà yến (trại không có chuyên gia) dùng chung
 
 import NoteActionModal from '@/components/ui/NoteActionModal';
 import { t } from '@/i18n';
@@ -24,13 +24,13 @@ export default function ProposalRejectModal({
       open={isOpen}
       onClose={onClose}
       title={title ?? t('Từ chối đề xuất hệ số mờ')}
-      label={t('Lý do từ chối chuyên môn')}
+      label={t('Lý do từ chối')}
       placeholder={t('VD: Biên độ ẩm quá hẹp có thể gây bật tắt bơm liên tục trong mùa khô...')}
-      hint={t('Ghi lý do từ chối để chủ nhà yến biết cần chỉnh gì.')}
+      hint={t('Lý do được lưu cùng đề xuất để mọi người hiểu vì sao không áp dụng.')}
       submitLabel="Xác nhận từ chối"
       required
       minLength={1}
-      emptyMessage={t('Bắt buộc phải ghi rõ lý do chuyên môn khi từ chối đề xuất.')}
+      emptyMessage={t('Ghi lý do trước khi từ chối.')}
       danger
       loading={isSubmitting}
       onSubmit={(note) => void onConfirm(note)}

@@ -1,6 +1,6 @@
-// Cấp máy thay: chọn một mục kho cùng loại, còn trong kho hoặc đã gỡ về
+// Cấp thiết bị thay: chọn một mục kho cùng loại, còn trong kho hoặc đã gỡ về
 import { useEffect, useMemo, useState } from 'react'
-import { Button, ErrorNotice, Modal, SearchInput } from '@/components/ui'
+import { Button, ErrorNotice, Modal, ModalFooter, SearchInput } from '@/components/ui'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import LoadError from '@/components/ui/LoadError'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -11,7 +11,7 @@ import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
 import type { ReplacementRequest, StockStatus } from '@/types'
 
-// Mục đang dùng hay đã thu hồi không cấp được; backend còn kiểm máy đã cấp cho phiếu hoặc kế hoạch khác (409)
+// Mục đang dùng hay đã thu hồi không cấp được; backend còn kiểm thiết bị đã cấp cho phiếu hoặc kế hoạch khác (409)
 const ALLOCATABLE: StockStatus[] = ['IN_STOCK', 'RELEASED']
 
 export default function AllocateReplacementModal({ request, onClose }: { request: ReplacementRequest | null; onClose: () => void }) {
@@ -42,15 +42,15 @@ export default function AllocateReplacementModal({ request, onClose }: { request
   function submit() {
     if (!request || !selectedId) return
     allocate.mutate({ workOrderId: request.work_order_id, provisionedDeviceId: selectedId }, {
-      onSuccess: () => { push(t('Đã cấp máy thay')); onClose() },
-      onError: err => setSubmitError(apiErrorMessage(err, t('Không cấp được máy này. Chọn máy khác.'))),
+      onSuccess: () => { push(t('Đã cấp thiết bị thay')); onClose() },
+      onError: err => setSubmitError(apiErrorMessage(err, t('Không cấp được thiết bị này. Chọn thiết bị khác.'))),
     })
   }
 
   const kindLabel = request?.kind === 'CAMERA' ? t('Camera đếm chim') : t('Bộ điều khiển')
 
   return (
-    <Modal open={Boolean(request)} onClose={onClose} title={t('Cấp máy thay')}>
+    <Modal open={Boolean(request)} onClose={onClose} title={t('Cấp thiết bị thay')}>
       <div className="flex flex-col gap-4">
         <p className="text-small text-graphite">
           {[request?.farm_name, request?.house_name].filter(Boolean).join(' · ')} · {kindLabel}
@@ -60,9 +60,9 @@ export default function AllocateReplacementModal({ request, onClose }: { request
         {isLoading && <LoadingSkeleton count={3} className="h-11 w-full" />}
         {isError && <LoadError title={t('Không tải được kho thiết bị')} error={error} onRetry={() => void refetch()} />}
         {!isLoading && !isError && (candidates.length === 0 ? (
-          <p className="rounded-xl bg-warmGray/5 px-3 py-4 text-center text-small text-warmGray">{t('Kho không còn máy cùng loại để cấp')}</p>
+          <p className="rounded-xl bg-warmGray/5 px-3 py-4 text-center text-small text-warmGray">{t('Kho không còn thiết bị cùng loại để cấp')}</p>
         ) : (
-          <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto" role="radiogroup" aria-label={t('Máy trong kho')}>
+          <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto" role="radiogroup" aria-label={t('Thiết bị trong kho')}>
             {candidates.map(device => (
               <li key={device._id}>
                 <button
@@ -83,10 +83,10 @@ export default function AllocateReplacementModal({ request, onClose }: { request
           </ul>
         ))}
         {submitError && <ErrorNotice>{submitError}</ErrorNotice>}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={allocate.isPending}>{t('Huỷ')}</Button>
-          <Button type="button" onClick={submit} disabled={!selectedId} loading={allocate.isPending}>{t('Cấp máy')}</Button>
-        </div>
+          <Button type="button" onClick={submit} disabled={!selectedId} loading={allocate.isPending}>{t('Cấp thiết bị')}</Button>
+        </ModalFooter>
       </div>
     </Modal>
   )

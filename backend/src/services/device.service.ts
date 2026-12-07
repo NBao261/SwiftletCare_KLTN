@@ -23,6 +23,7 @@ import {
 } from '@/services/firmwareRollout.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { syncAfterHeartbeat } from '@/utils/configSync.util'
+import { OFFLINE_THRESHOLD_MS } from '@/utils/dataGap.util'
 import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
 import { sessionWindowsAhead, vnDateOf } from '@/utils/countingSchedule.util'
 import { DEVICE_STATUS_LABEL, RELAY_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
@@ -80,7 +81,8 @@ export const MAX_PUMP_ON_OVERRIDE_MS = 30 * 60 * 1000
 // có cảnh báo loại này thì bật bơm phải được xác nhận
 export const PUMP_CONFIRM_ALERT_TYPES: AlertType[] = ['SENSOR_FAULT', 'RS485_BUS_FAILURE', 'MISTING_INEFFECTIVE']
 
-export const OFFLINE_THRESHOLD_MS = 30_000
+// Ở util để đánh giá sức khoẻ dùng chung mà không import cả service này
+export { OFFLINE_THRESHOLD_MS }
 // Heartbeat mỗi 30 s. 90 s = 3 nhịp liền mất, chọn tay
 export const CAMERA_OFFLINE_THRESHOLD_MS = 90_000
 export const MIN_AI_FPS = 10
@@ -132,14 +134,32 @@ async function inSetupLocation<T>(find: () => Promise<T>): Promise<T> {
 }
 
 // Tạo ở PENDING, chỉ ONLINE khi có heartbeat đầu tiên
-export async function registerSensorNode(user: CurrentUser, input: RegisterDeviceInput): Promise<ISensorNode> {
+// Mỗi Zone một Bộ điều khiển. exceptNodeId: thiết bị đang được thay ra, gỡ ngay sau khi thiết bị mới vào
+// ponytail: kiểm ở ứng dụng, hai lần đăng ký cùng lúc vào một Zone vẫn có thể lọt; cần chặt thì thêm index duy nhất có điều kiện
+export async function assertZoneHasNoController(zone: { _id: unknown; name: string }, exceptNodeId?: unknown): Promise<void> {
+  const other = await SensorNode.findOne({
+    zone_id: zone._id, ...IN_SERVICE, ...(exceptNodeId ? { _id: { $ne: exceptNodeId } } : {}),
+  }).select('device_id').lean()
+  if (other) {
+    throw ConflictError(
+      `Zone "${zone.name}" đã có Bộ điều khiển ${other.device_id}. Mỗi Zone chỉ lắp một Bộ điều khiển: gỡ hoặc dời thiết bị đó trước, hoặc thay thiết bị.`,
+      'ZONE_HAS_CONTROLLER',
+    )
+  }
+}
+
+export async function registerSensorNode(
+  user: CurrentUser, input: RegisterDeviceInput, options: { replacingNodeId?: unknown } = {},
+): Promise<ISensorNode> {
   const { zone, farm } = await inSetupLocation(() => assertZoneAccess(input.zone_id, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'SENSOR', input.secret_key)
   await assertNotReservedElsewhere(input.device_id, zone.house_id)
 
   const existing = await SensorNode.findOne({ device_id: input.device_id }).select('zone_id decommissioned_at').lean()
+  // Mọi lần từ chối đứng trước khi đổi tên bản ghi cũ, kẻo thiết bị gỡ nhầm mất đường khôi phục
+  if (existing && !existing.decommissioned_at) await assertNotRegistered({ zoneId: existing.zone_id }, String(farm._id))
+  await assertZoneHasNoController(zone, options.replacingNodeId)
   if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
-  else if (existing) await assertNotRegistered({ zoneId: existing.zone_id }, String(farm._id))
 
   const node = await SensorNode.create({
     device_id: input.device_id, zone_id: input.zone_id, status: 'PENDING', registered_by: user._id, simulated,
@@ -275,7 +295,7 @@ export async function clearRelayOverride(nodeId: string, user: CurrentUser, rela
   await logAction(user._id, 'RELAY_OVERRIDE_CLEARED', 'sensor_node', String(node._id), {})
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
     title: 'Kỹ thuật viên đã trả về tự động',
-    body: `Mọi relay của ${node.device_id} ở Zone "${chain.zone.name}" đã trở lại điều khiển tự động.`,
+    body: `Mọi rơ-le của ${node.device_id} ở Zone "${chain.zone.name}" đã trở lại điều khiển tự động.`,
   })
   return node
 }
@@ -317,6 +337,7 @@ export async function reassignZone(
     throw BadRequestError('Thiết bị đã ở Zone này, hãy chọn Zone khác để dời')
   }
   const destChain = await assertZoneAccess(input.newZoneId, user, 'device')
+  await assertZoneHasNoController(destChain.zone)
 
   // Trước khi lưu việc dời: lỗi ở đây thì thiết bị chưa đổi gì, phiếu không tự đóng như đã phục hồi
   const moveNote = `Thiết bị ${node.device_id} đã được dời từ Zone "${sourceChain.zone.name}" sang Zone "${destChain.zone.name}"`
@@ -749,6 +770,12 @@ export async function restoreDevice(kind: DeviceKind, nodeId: string, user: Curr
     }
   }
 
+  // Zone đã có Bộ điều khiển khác (lắp sau khi gỡ thiết bị này) thì không khôi phục vào đó được
+  if (kind === 'sensor') {
+    const zone = await Zone.findById(node.zone_id).select('name').lean()
+    if (zone) await assertZoneHasNoController(zone, node._id)
+  }
+
   node.decommissioned_at = undefined
   node.decommission_reason = undefined
   node.replaced_by = undefined
@@ -781,7 +808,7 @@ export async function replaceSensorNode(
 
   const newNode = await registerSensorNode(user, {
     device_id: input.new_device_id, zone_id: String(old.zone_id), secret_key: input.secret_key,
-  })
+  }, { replacingNodeId: old._id })
   newNode.speaker_schedule = old.speaker_schedule
   newNode.audio = { ...old.audio, playing: false }
   await newNode.save()
@@ -795,6 +822,8 @@ export async function replaceSensorNode(
 }
 
 export type RemoteCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA'
+// Tên lệnh trong câu người dùng đọc, không đưa mã lệnh ra màn hình
+const COMMAND_LABEL: Record<RemoteCommand, string> = { RESTART: 'khởi động lại', PUSH_CONFIG: 'gửi lại cấu hình', OTA: 'cập nhật firmware' }
 
 // Firmware < 1.4.0 bỏ qua command: API báo 202 mà thiết bị không làm gì. Xét theo từng thiết bị
 const COMMANDS_NEED_FIRMWARE: RemoteCommand[] = ['RESTART', 'OTA']
@@ -932,7 +961,7 @@ export async function changeDeviceWifi(nodeId: string, user: CurrentUser, input:
     )
   }
   if (!publishDeviceCommand(node.device_id, 'SET_WIFI', { ssid: input.ssid, password: input.password })) {
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
   node.wifi_change = { ssid: input.ssid, status: 'PENDING', requested_at: new Date(), requested_by: user._id as never }
   await node.save()
@@ -952,7 +981,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   assertInService(node)
   const chain = await assertZoneAccess(String(node.zone_id), user, 'device')
   if (user.role !== 'ADMIN' && input.command !== 'RESTART') {
-    throw ForbiddenError('Chỉ quản trị viên gửi được lệnh đẩy cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại thiết bị')
+    throw ForbiddenError('Chỉ Quản trị viên gửi được lệnh gửi lại cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại được thiết bị')
   }
   // Kiểm lệnh trước trạng thái: URL sai thì báo đúng lý do đó
   if (input.command === 'OTA') {
@@ -966,8 +995,8 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
 
   if (COMMANDS_NEED_FIRMWARE.includes(input.command) && !versionAtLeast(node.firmware_version, COMMAND_SUPPORT_SINCE)) {
     throw NotImplementedError(
-      `Firmware ${node.firmware_version} trên thiết bị chưa xử lý lệnh ${input.command}. Cần firmware ${COMMAND_SUPPORT_SINCE} trở lên ` +
-      '(nạp lần đầu bằng ElegantOTA trong LAN hoặc USB). PUSH_CONFIG vẫn dùng được.',
+      `Firmware ${node.firmware_version} trên thiết bị chưa nhận lệnh ${COMMAND_LABEL[input.command]} từ xa. ` +
+      `Nạp firmware ${COMMAND_SUPPORT_SINCE} trở lên qua USB. Lệnh gửi lại cấu hình vẫn dùng được.`,
     )
   }
 
@@ -995,7 +1024,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
 
   if (!delivered) {
     // Không ghi ota_pending khi lệnh chưa rời backend
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
 
   if (input.command === 'OTA' && input.ota) {
@@ -1018,7 +1047,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   const actor = user.role === 'ADMIN' ? 'Quản trị viên' : 'Kỹ thuật viên'
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
     title: `${actor} đã gửi lệnh tới thiết bị`,
-    body: `Lệnh ${input.command} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
+    body: `Lệnh ${COMMAND_LABEL[input.command]} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
   })
   return node
 }
@@ -1045,7 +1074,7 @@ export async function retryFailedOta(nodeId: string, user: CurrentUser) {
   assertAllowedFirmwareUrl(failed.url)
   await assertNotInRollout(node._id)
   if (!publishDeviceCommand(node.device_id, 'OTA', { version: failed.version, url: failed.url, sha256: failed.sha256 })) {
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
   node.ota_pending = { version: failed.version, url: failed.url, sha256: failed.sha256, requested_at: new Date(), requested_by: user._id as never }
   node.ota_failed = undefined

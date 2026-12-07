@@ -15,7 +15,7 @@ const vi = {
   'tab.RETIRED': 'Đã xoá',
 
   // Khung đến hạn
-  'due.subtitle': 'Kế hoạch đã đến hạn hoặc quá hạn. Hệ thống đã tạo phiếu công việc phòng ngừa cho kỹ thuật viên của nhà.',
+  'due.subtitle': 'Kế hoạch đã đến hạn hoặc quá hạn. Hệ thống đã tạo phiếu bảo trì cho kỹ thuật viên của nhà.',
   'due.errorTitle': 'Không tải được kế hoạch đến hạn',
   'due.emptyTitle': 'Không có kế hoạch nào đến hạn',
   'due.emptyHint': 'Kế hoạch hiện ở đây khi đến số giờ chạy, số lần bật tắt hoặc ngày đã đặt.',
@@ -23,7 +23,7 @@ const vi = {
   // Khung kế hoạch
   'list.subtitle': 'Chu kỳ bảo trì của bơm, quạt, cảm biến và béc phun theo từng nhà. Bạn nhập chu kỳ theo khuyến cáo của nhà sản xuất hoặc kinh nghiệm nuôi.',
   'list.subtitleExpert': 'Chu kỳ bảo trì do chủ nhà yến đặt. Bạn góp ý chu kỳ hoặc danh sách kiểm; chủ nhà yến quyết định sửa.',
-  'list.subtitleTechnician': 'Chu kỳ bảo trì do chủ nhà yến đặt cho các nhà bạn được giao. Đến hạn, hệ thống mở phiếu công việc phòng ngừa ở trang Phiếu công việc.',
+  'list.subtitleTechnician': 'Chu kỳ bảo trì do chủ nhà yến đặt cho các nhà bạn được giao. Đến hạn, hệ thống tạo phiếu bảo trì ở trang Phiếu công việc.',
   'list.create': 'Tạo kế hoạch',
   'list.needHouse': 'Chọn một nhà yến ở bộ lọc phía trên để tạo kế hoạch',
   'due.short': 'Kế hoạch đến hạn hoặc quá hạn',
@@ -67,7 +67,7 @@ const vi = {
   'action.retire': 'Xoá kế hoạch',
   'action.comment': 'Góp ý',
   'retire.title': 'Xoá kế hoạch bảo trì',
-  'retire.desc': 'Kế hoạch sẽ không đến hạn nữa. Lịch sử bảo trì được giữ lại. Phiếu công việc phòng ngừa chưa báo xong bị huỷ; phiếu đã báo xong vẫn chờ bạn duyệt.',
+  'retire.desc': 'Kế hoạch sẽ không đến hạn nữa. Lịch sử bảo trì được giữ lại. Phiếu bảo trì chưa báo xong bị huỷ; phiếu đã báo xong vẫn chờ bạn duyệt.',
   'retire.done': 'Đã xoá kế hoạch bảo trì',
   'comment.title': 'Góp ý kế hoạch bảo trì',
   'comment.label': 'Nội dung góp ý',

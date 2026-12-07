@@ -32,11 +32,16 @@ export async function seedHouse(opts: { withExpert?: boolean } = {}) {
   return { owner, expert, farm, house, zone }
 }
 
-// 8640 mẫu/ngày; humidityOutSlots mẫu đầu ẩm 60 %; sound: false bỏ độ ồn; slots < 8640 để thiếu dữ liệu
-export async function seedTelemetry(zone: { _id: unknown }, date: string, opts: { humidityOutSlots?: number; sound?: boolean; slots?: number } = {}) {
+// 8640 mẫu/ngày; humidityOutSlots mẫu đầu ẩm 60 %; sound: false bỏ độ ồn; slots < 8640 hoặc gapHours (mất kết nối từ 10:00) để thiếu dữ liệu
+export async function seedTelemetry(
+  zone: { _id: unknown }, date: string, opts: { humidityOutSlots?: number; sound?: boolean; slots?: number; gapHours?: number } = {},
+) {
   const start = vnDayStart(date).getTime()
+  const gapFrom = 10 * HOUR / SLOT_MS
+  const gapTo = gapFrom + ((opts.gapHours ?? 0) * HOUR) / SLOT_MS
   const docs = []
   for (let i = 0; i < (opts.slots ?? SLOTS_PER_DAY); i++) {
+    if (i >= gapFrom && i < gapTo) continue
     docs.push({
       node_id: new Types.ObjectId(), zone_id: zone._id, timestamp: new Date(start + i * SLOT_MS),
       temperature: 28, humidity: i < (opts.humidityOutSlots ?? 0) ? 60 : 85,

@@ -30,6 +30,15 @@ export function ModalSection({ title, children, padded = true, className }: {
   )
 }
 
+// Chân popup form: Huỷ + nút chính canh phải, dính đáy từ sm, phải là phần tử cuối
+export function ModalFooter({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <div className={cn('z-10 -mb-6 sm:sticky sm:bottom-0 flex flex-col-reverse gap-3 border-t border-gray-200 bg-white pb-6 pt-4 sm:flex-row sm:items-center sm:justify-end', className)}>
+      {children}
+    </div>
+  )
+}
+
 // 1 dòng tóm tắt (cột "Hiện tại" / "Mặc định gốc"): nhãn caption trên, giá trị dưới
 export function ModalSummaryRow({ label, children }: { label: string; children: ReactNode }) {
   return (

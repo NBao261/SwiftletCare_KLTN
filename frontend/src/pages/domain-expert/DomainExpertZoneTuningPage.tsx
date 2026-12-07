@@ -32,7 +32,7 @@ const FAILED_MESSAGE: Record<string, string> = {
   'Đã lưu tham số phát hiện': 'Lưu tham số phát hiện thất bại',
   'Đã khôi phục tham số phát hiện mặc định': 'Khôi phục tham số phát hiện thất bại',
   'Đã áp dụng gợi ý hệ số cho Zone': 'Áp dụng gợi ý hệ số thất bại',
-  'Đã gửi gợi ý hệ số cho chuyên gia duyệt': 'Gửi gợi ý hệ số thất bại',
+  'Đã gửi đề xuất hệ số cho chuyên gia duyệt': 'Gửi gợi ý hệ số thất bại',
   'Đã lưu mức giảm tỷ lệ chim về của nhà': 'Lưu mức giảm tỷ lệ chim về thất bại',
   'Đã khôi phục mức giảm tỷ lệ chim về mặc định': 'Khôi phục mức giảm tỷ lệ chim về thất bại',
 }
@@ -97,7 +97,7 @@ export default function DomainExpertZoneTuningPage() {
     suggestionAction = {
       label: t('Gửi chuyên gia duyệt'),
       loading: submitProposal.isPending,
-      onClick: () => notify(submitProposal.mutateAsync(zoneId), 'Đã gửi gợi ý hệ số cho chuyên gia duyệt', false),
+      onClick: () => notify(submitProposal.mutateAsync(zoneId), 'Đã gửi đề xuất hệ số cho chuyên gia duyệt', false),
     };
   }
 
@@ -106,7 +106,7 @@ export default function DomainExpertZoneTuningPage() {
   if (loadError) {
     return (
       <LoadError
-        title={t('Không tải được thông số của Zone')}
+        title={t('Không tải được tham số của Zone')}
         error={loadError.error}
         onRetry={() => void Promise.all([thresholds.refetch(), fuzzy.refetch(), detection.refetch()])}
       />

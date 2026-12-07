@@ -70,13 +70,13 @@ export default function ImageLinksField({ links, onChange, disabled = false }: I
           aria-label={t('form.imagesOptional')}
           onChange={event => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
-          className="input h-10 min-w-0 flex-1 py-0 text-sm"
+          className="input min-w-0 flex-1"
         />
         <button
           type="button"
           disabled={disabled || isFull || draft.trim() === ''}
           onClick={addDraft}
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-warmGray/25 px-4 text-xs font-semibold text-charcoal transition-colors hover:bg-warmGray/10 disabled:cursor-not-allowed disabled:text-warmGray/50 disabled:hover:bg-transparent"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border border-warmGray/25 px-4 text-xs font-semibold text-charcoal transition-colors hover:bg-warmGray/10 disabled:cursor-not-allowed disabled:text-warmGray/50 disabled:hover:bg-transparent"
         >
           <PlusIcon size={12} weight="bold" />
           {t('links.add')}

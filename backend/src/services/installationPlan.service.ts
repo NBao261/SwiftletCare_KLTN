@@ -1,5 +1,5 @@
 import { Types } from 'mongoose'
-import { CameraNode, SensorNode } from '@/models/device.model'
+import { CameraNode, IN_SERVICE, SensorNode } from '@/models/device.model'
 import { Farm } from '@/models/farm.model'
 import { House, Zone } from '@/models/houseZone.model'
 import {
@@ -11,7 +11,7 @@ import { logAction } from '@/services/auditLog.service'
 import { findRecipients, notifyAdmins, notifyUser } from '@/services/notification.service'
 import { isInService, isReservedElsewhere } from '@/services/provisionedDevice.service'
 import {
-  openInstallationWorkOrder, requestInstallationReplacement, resumeInstallationWorkOrder, storePhotos, withStoredPhotos,
+  openInstallationWorkOrder, photoUrls, requestInstallationReplacement, resumeInstallationWorkOrder, storePhotos, withStoredPhotos,
   type UploadedPhoto,
 } from '@/services/workOrder.service'
 import { AppError, BadRequestError, ConflictError, NotFoundError } from '@/utils/appError.util'
@@ -22,7 +22,8 @@ import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
 import type { CurrentUser } from '@/types'
 
-export const MAX_CONTROLLERS_PER_ZONE = 4
+// Mỗi Zone một Bộ điều khiển
+export const MAX_CONTROLLERS_PER_ZONE = 1
 // Một hoặc hai lối ra vào mỗi nhà
 export const MAX_AI_NODES_PER_HOUSE = 2
 export const MAX_EXTRA_CHECKLIST = 10
@@ -39,6 +40,15 @@ export interface PlanInput {
   extraChecklist?: string[]
 }
 
+// Zone đã có Bộ điều khiển đang chạy thì không lắp thêm
+async function assertZonesFree(zoneIds: unknown[]): Promise<void> {
+  if (zoneIds.length === 0) return
+  const taken = await SensorNode.distinct('zone_id', { zone_id: { $in: zoneIds }, ...IN_SERVICE })
+  if (taken.length === 0) return
+  const names = (await Zone.find({ _id: { $in: taken } }).select('name').lean()).map(z => z.name)
+  throw ConflictError(`Mỗi Zone chỉ lắp một Bộ điều khiển. Zone đã có Bộ điều khiển: ${names.join(', ')}`, 'ZONE_HAS_CONTROLLER')
+}
+
 async function planLines(houseId: Types.ObjectId, input: PlanInput) {
   const ids = input.zones.map(z => z.zoneId)
   if (new Set(ids).size !== ids.length) throw unprocessable('Mỗi Zone chỉ ghi một lần')
@@ -49,6 +59,7 @@ async function planLines(houseId: Types.ObjectId, input: PlanInput) {
       throw unprocessable(`Mỗi Zone có 0 đến ${MAX_CONTROLLERS_PER_ZONE} Bộ điều khiển`)
     }
   }
+  await assertZonesFree(input.zones.filter(z => z.controllers > 0).map(z => z.zoneId))
   if (!Number.isInteger(input.cameras) || input.cameras < 0 || input.cameras > MAX_AI_NODES_PER_HOUSE) {
     throw unprocessable(`Mỗi nhà có 0 đến ${MAX_AI_NODES_PER_HOUSE} Camera đếm chim`)
   }
@@ -77,7 +88,7 @@ function assertStatus(plan: IInstallationPlan, allowed: InstallationPlanStatus[]
 }
 
 const PLAN_STATUS_LABEL: Record<InstallationPlanStatus, string> = {
-  DRAFT: 'Bản nháp', SUBMITTED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp máy', INSTALLING: 'Đang lắp', COMMISSIONED: 'Đã vận hành', CANCELLED: 'Đã huỷ',
+  DRAFT: 'Bản nháp', SUBMITTED: 'Chờ cấp thiết bị', ALLOCATED: 'Đã cấp thiết bị', INSTALLING: 'Đang lắp', COMMISSIONED: 'Đã vận hành', CANCELLED: 'Đã huỷ',
 }
 
 async function notifyHouse(plan: IInstallationPlan, withTechnicians: boolean, title: string, body: string): Promise<void> {
@@ -136,6 +147,12 @@ async function move(plan: IInstallationPlan, from: InstallationPlanStatus[], set
 export async function submitPlan(id: string, user: CurrentUser) {
   const { plan, house } = await loadPlan(id, user)
   assertStatus(plan, ['DRAFT'], 'gửi')
+  // Bản nháp có thể cũ hơn lần đăng ký thiết bị bằng hai lần quét, hoặc lập khi một Zone còn nhận nhiều Bộ điều khiển
+  const sensorZones = plan.devices.filter(d => d.kind === 'SENSOR').map(d => String(d.zone_id))
+  if (new Set(sensorZones).size < sensorZones.length) {
+    throw unprocessable(`Mỗi Zone có 0 đến ${MAX_CONTROLLERS_PER_ZONE} Bộ điều khiển: sửa lại kế hoạch rồi gửi`)
+  }
+  await assertZonesFree(plan.devices.filter(d => d.kind === 'SENSOR').map(d => d.zone_id))
   const updated = await move(plan, ['DRAFT'], { status: 'SUBMITTED', submitted_at: new Date() }, ['return_reason'])
   await audit(user, 'INSTALLATION_PLAN_SUBMITTED', updated)
   await notifyAdmins({
@@ -146,7 +163,7 @@ export async function submitPlan(id: string, user: CurrentUser) {
   return presentPlan(updated)
 }
 
-// Máy đã cấp tự về kho: giữ chỗ chỉ tính trên kế hoạch còn mở
+// Thiết bị đã cấp tự về kho: giữ chỗ chỉ tính trên kế hoạch còn mở
 export async function cancelPlan(id: string, user: CurrentUser, reason: string) {
   const { plan } = await loadPlan(id, user)
   assertStatus(plan, ['DRAFT', 'SUBMITTED', 'ALLOCATED'], 'huỷ')
@@ -164,7 +181,7 @@ export async function returnPlan(id: string, user: CurrentUser, reason: string) 
   return presentPlan(updated)
 }
 
-// Máy đã cấp cho một kế hoạch đang mở hay một phiếu chờ máy thì không cấp nơi khác
+// Thiết bị đã cấp cho một kế hoạch đang mở hay một phiếu chờ thiết bị thì không cấp nơi khác
 async function assertAllocatable(entryId: string, kind: ProvisionedDeviceKind, lineId: Types.ObjectId) {
   const entry = await ProvisionedDevice.findById(entryId)
   if (!entry) throw NotFoundError('Không tìm thấy thiết bị trong kho')
@@ -177,14 +194,14 @@ async function assertAllocatable(entryId: string, kind: ProvisionedDeviceKind, l
 
 export async function allocatePlan(id: string, user: CurrentUser, items: Array<{ index: number; provisionedDeviceId: string }>) {
   const { plan, house } = await loadPlan(id, user)
-  assertStatus(plan, ['SUBMITTED', 'ALLOCATED', 'INSTALLING'], 'cấp máy')
+  assertStatus(plan, ['SUBMITTED', 'ALLOCATED', 'INSTALLING'], 'cấp thiết bị')
   const chosen = items.map(item => item.provisionedDeviceId)
-  if (new Set(chosen).size !== chosen.length) throw ConflictError('Một thiết bị chỉ cấp cho một máy của kế hoạch')
+  if (new Set(chosen).size !== chosen.length) throw ConflictError('Một thiết bị chỉ cấp cho một dòng của kế hoạch')
   const set: Record<string, unknown> = {}
   for (const item of items) {
     const line = plan.devices[item.index]
-    if (!line) throw unprocessable(`Máy số ${item.index + 1} không có trong kế hoạch`)
-    if (line.received_at || line.node_id) throw ConflictError(`Máy số ${item.index + 1} đã nhận, không cấp lại được`)
+    if (!line) throw unprocessable(`Thiết bị số ${item.index + 1} không có trong kế hoạch`)
+    if (line.received_at || line.node_id) throw ConflictError(`Thiết bị số ${item.index + 1} đã nhận, không cấp lại được`)
     const entry = await assertAllocatable(item.provisionedDeviceId, line.kind, line._id)
     set[`devices.${item.index}.provisioned_device_id`] = entry._id
   }
@@ -193,8 +210,8 @@ export async function allocatePlan(id: string, user: CurrentUser, items: Array<{
   if (complete && updated.status === 'SUBMITTED') updated = await move(updated, ['SUBMITTED'], { status: 'ALLOCATED', allocated_at: new Date() })
   await audit(user, 'INSTALLATION_PLAN_ALLOCATED', updated, { items: items.length })
   if (complete) {
-    await notifyHouse(updated, true, `Đã cấp đủ máy cho nhà "${house.name}"`,
-      'Quét nhãn từng máy khi nhận hàng; mỗi máy nhận được mở một phiếu lắp đặt.')
+    await notifyHouse(updated, true, `Đã cấp đủ thiết bị cho nhà "${house.name}"`,
+      'Quét nhãn từng thiết bị khi nhận hàng; mỗi thiết bị nhận được mở một phiếu lắp đặt.')
   }
   return presentPlan(updated)
 }
@@ -202,7 +219,7 @@ export async function allocatePlan(id: string, user: CurrentUser, items: Array<{
 // Quét lại nhãn đã nhận không đổi gì
 export async function receiveDevice(id: string, user: CurrentUser, deviceId: string) {
   const { plan } = await loadPlan(id, user)
-  assertStatus(plan, ['ALLOCATED', 'INSTALLING'], 'nhận máy')
+  assertStatus(plan, ['ALLOCATED', 'INSTALLING'], 'nhận thiết bị')
   const entry = await ProvisionedDevice.findOne({ device_id: deviceId.trim() }).select('_id device_id').lean()
   const index = entry ? plan.devices.findIndex(d => String(d.provisioned_device_id) === String(entry._id)) : -1
   if (index < 0) throw ConflictError(`Nhãn ${deviceId.trim()} không thuộc kế hoạch này`, 'DEVICE_NOT_IN_PLAN')
@@ -246,10 +263,10 @@ export async function reportProblem(
   id: string, user: CurrentUser, input: { index: number; problem: PlanProblem; note?: string }, photo?: UploadedPhoto,
 ) {
   const { plan } = await loadPlan(id, user)
-  assertStatus(plan, ['ALLOCATED', 'INSTALLING'], 'báo máy thiếu hay hỏng')
+  assertStatus(plan, ['ALLOCATED', 'INSTALLING'], 'báo thiết bị thiếu hay hỏng')
   const line = plan.devices[input.index]
-  if (!line) throw unprocessable(`Máy số ${input.index + 1} không có trong kế hoạch`)
-  if (input.problem === 'DEFECTIVE' && !photo) throw unprocessable('Báo máy hỏng cần một ảnh')
+  if (!line) throw unprocessable(`Thiết bị số ${input.index + 1} không có trong kế hoạch`)
+  if (input.problem === 'DEFECTIVE' && !photo) throw unprocessable('Báo thiết bị hỏng cần một ảnh')
   const [photoKey] = photo ? await storePhotos([photo], `installation-plans/${plan._id}`) : []
   await withStoredPhotos([photoKey], () => requestInstallationReplacement(plan._id, line._id, user, {
     kind: input.problem, note: input.note?.trim() || undefined, photo: photoKey,
@@ -258,7 +275,7 @@ export async function reportProblem(
   return presentPlan((await InstallationPlan.findById(plan._id))!)
 }
 
-// Máy đã cấp cho kế hoạch mở của nhà khác thì không đăng ký được
+// Thiết bị đã cấp cho kế hoạch mở của nhà khác thì không đăng ký được
 export async function assertNotReservedElsewhere(deviceId: string, houseId: unknown): Promise<void> {
   const entry = await ProvisionedDevice.findOne({ device_id: deviceId }).select('_id').lean()
   if (!entry) return
@@ -325,6 +342,9 @@ async function presentPlan(plan: IInstallationPlan) {
   const deviceId = new Map(entries.map(e => [String(e._id), e.device_id]))
   const order = new Map(orders.map(o => [String(o._id), o]))
   const node = new Map([...sensors, ...cameras].map(n => [String(n._id), n]))
+  // Ảnh thiết bị hỏng: Quản trị viên xem để quyết định cấp thiết bị thay
+  const photoKeys = lines.map(line => line.problem?.photo).filter((key): key is string => !!key)
+  const problemPhoto = new Map((await photoUrls(photoKeys)).map((url, i) => [photoKeys[i], url]))
   return {
     _id: plan._id, farm_id: plan.farm_id, farm_name: farm?.name ?? null, house_id: plan.house_id, house_name: house?.name ?? null,
     status: plan.status, note: plan.note ?? null, return_reason: plan.return_reason ?? null, cancel_reason: plan.cancel_reason ?? null,
@@ -347,6 +367,7 @@ async function presentPlan(plan: IInstallationPlan) {
         node: registered ? { _id: registered._id, device_id: registered.device_id, status: registered.status, first_seen: registered.last_heartbeat ?? null } : null,
         problem: line.problem ? {
           kind: line.problem.kind, note: line.problem.note ?? null, at: line.problem.at,
+          photo_url: line.problem.photo ? problemPhoto.get(line.problem.photo) ?? null : null,
           device_id: line.problem.provisioned_device_id ? deviceId.get(String(line.problem.provisioned_device_id)) ?? null : null,
         } : null,
         replacement_requested_at: line.replacement_requested_at ?? null,

@@ -56,7 +56,7 @@ export default function AdminOtaPage() {
         const counts = rolloutCounts(rollout)
         return (
           <span className="text-graphite">
-            {t('{{done}}/{{total}} máy', { done: counts.succeeded, total: counts.total })}
+            {t('{{done}}/{{total}} bộ điều khiển', { done: counts.succeeded, total: counts.total })}
             {counts.failed > 0 && <span className="text-alertRed"> · {t('{{n}} lỗi', { n: counts.failed })}</span>}
           </span>
         )
@@ -79,8 +79,8 @@ export default function AdminOtaPage() {
   return (
     <div className="flex flex-col gap-5">
       <SectionCard
-        description="Cập nhật firmware từ xa cho bộ điều khiển. Máy mất kết nối nhận bản cập nhật khi kết nối lại."
-        help="Mỗi đợt gửi thật tới mọi máy đã chọn, nên chỉ tải lên bản đã thử ở môi trường dev. Máy nào không lên được bản mới trong 30 phút thì tự quay về bản cũ, và đợt tự dừng để bạn kiểm tra."
+        description="Cập nhật firmware từ xa cho bộ điều khiển. Bộ điều khiển mất kết nối nhận bản cập nhật khi kết nối lại."
+        help="Mỗi đợt gửi thật tới mọi bộ điều khiển đã chọn, nên chỉ tải lên bản đã thử ở môi trường dev. Bộ điều khiển nào không lên được bản mới trong 30 phút thì tự quay về bản cũ, và đợt tự dừng để bạn kiểm tra."
         action={actions}
       >
         {!hasImages && images && (

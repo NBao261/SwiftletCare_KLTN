@@ -20,7 +20,7 @@ describe('đợt cập nhật firmware', () => {
 
   it('máy chờ nói rõ chờ gì: máy kết nối lại, đợt tiếp tục', () => {
     const active = rollout([target('a', 'SENT'), target('b', 'QUEUED')])
-    expect(targetStatus(active.targets[1], active, false).label).toBe('Chờ máy kết nối lại')
+    expect(targetStatus(active.targets[1], active, false).label).toBe('Chờ bộ điều khiển kết nối lại')
     expect(targetStatus(active.targets[1], active, true).label).toBe('Đang gửi')
     const paused = rollout([target('b', 'QUEUED')], { status: 'PAUSED' })
     expect(targetStatus(paused.targets[0], paused, true).label).toBe('Chờ đợt tiếp tục')

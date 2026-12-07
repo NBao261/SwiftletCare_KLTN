@@ -163,7 +163,7 @@ export async function verifyActivationKey(deviceId: string, kind: ProvisionedDev
   }
   // Chỉ báo rõ sau khi đúng key
   if (device.revoked_at) {
-    throw ConflictError('Thiết bị này đã bị quản trị viên thu hồi nên không kích hoạt được. Hãy liên hệ quản trị viên', 'DEVICE_REVOKED')
+    throw ConflictError('Thiết bị này đã bị Quản trị viên thu hồi nên không kích hoạt được. Liên hệ Quản trị viên để được cấp thiết bị khác', 'DEVICE_REVOKED')
   }
   return { simulated: device.simulated === true }
 }
@@ -245,7 +245,7 @@ const hashSetupCode = (code: string) =>
 
 export async function issueSetupCode(adminId: string, id: string) {
   const device = await findProvisionedOrThrow(id)
-  if (device.kind !== 'CAMERA') throw BadRequestError('Mã cài đặt chỉ dành cho camera đếm chim (nút AI)')
+  if (device.kind !== 'CAMERA') throw BadRequestError('Mã cài đặt chỉ dành cho camera đếm chim')
   const chars = Array.from({ length: 8 }, () => KEY_ALPHABET[crypto.randomInt(KEY_ALPHABET.length)])
   const setupCode = `${chars.slice(0, 4).join('')}-${chars.slice(4).join('')}`
   const expiresAt = new Date(Date.now() + SETUP_CODE_TTL_MS)

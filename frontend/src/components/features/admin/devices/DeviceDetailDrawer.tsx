@@ -149,7 +149,7 @@ export default function DeviceDetailDrawer({ node, onClose }: { node: SystemNode
             {isOnline && restartBlock && <p className="text-small text-warmGray">{restartBlock}</p>}
             <div className="grid grid-cols-2 gap-2">
               <Button variant="secondary" disabled={!isOnline} loading={sendCommand.isPending} onClick={() => send('PUSH_CONFIG', 'Đã gửi cấu hình tới {{device}}')}>
-                {t('Đẩy cấu hình')}
+                {t('Gửi lại cấu hình')}
               </Button>
               <Button variant="secondary" disabled={!!restartBlock || sendCommand.isPending} onClick={() => setConfirmRestart(true)}>{t('Khởi động lại')}</Button>
             </div>

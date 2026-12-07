@@ -28,6 +28,8 @@ interface SelectMenuProps<V extends string> {
   warningLabel?: string
   // false khi danh sách không có mục "Tất cả" ở đầu (VD chọn Zone): không tô viền xanh "đang lọc"
   highlightFiltered?: boolean
+  // Nhãn dài (câu checklist): danh sách rộng bằng ô chọn, nhãn xuống dòng thay vì bị cắt
+  wrapLabels?: boolean
 }
 
 const OPTION_HEIGHT = 36
@@ -44,12 +46,13 @@ function listHeight(count: number): number {
 const FIELD_VISIBLE_OPTIONS = 4
 
 // Thay <select> native để theo bảng màu; options[0] phải là giá trị mặc định
-export default function SelectMenu<V extends string>({ value, options, onChange, ariaLabel, className, field, disabled, invalid, warningLabel, highlightFiltered = true }: SelectMenuProps<V>) {
+export default function SelectMenu<V extends string>({ value, options, onChange, ariaLabel, className, field, disabled, invalid, warningLabel, highlightFiltered = true, wrapLabels }: SelectMenuProps<V>) {
   const maxVisible = field ? FIELD_VISIBLE_OPTIONS : MAX_VISIBLE_OPTIONS
   const { open, setOpen, toggle, triggerRef, menuRef, style } = useFloatingMenu({
     align: 'left',
     estimatedHeight: listHeight(Math.min(options.length, maxVisible)),
     matchTriggerWidth: true,
+    exactWidth: wrapLabels,
   })
   const selectedIndex = Math.max(0, options.findIndex(o => o.value === value))
   const [activeIndex, setActiveIndex] = useState(selectedIndex)
@@ -155,7 +158,7 @@ export default function SelectMenu<V extends string>({ value, options, onChange,
               >
                 <span className="flex min-w-0 items-center gap-2">
                   {opt.warning && <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-safetyOrange" />}
-                  <span className="truncate">{tr(opt.label)}</span>
+                  <span className={wrapLabels ? 'whitespace-normal' : 'truncate'}>{tr(opt.label)}</span>
                   {opt.warning && warningLabel && <span className="sr-only">{tr(warningLabel)}</span>}
                 </span>
                 {isSelected && <IconCheck width={14} height={14} className="shrink-0" />}

@@ -119,7 +119,7 @@ describe('mời Domain Expert (AUTH-FR-005/010, EXPERT-FR-001)', () => {
       token: 'tok-ex', expires_at: new Date(Date.now() + 86_400_000),
     })
     await expect(acceptInvitation(inv.token, asUser(fo))).rejects.toMatchObject({
-      statusCode: 409, message: 'Lời mời dành cho Chuyên gia nhưng tài khoản này là Chủ nhà yến. Hãy dùng email khác',
+      statusCode: 409, message: 'Lời mời dành cho Chuyên gia nhưng tài khoản này là Chủ nhà yến. Dùng email khác',
     })
   })
 

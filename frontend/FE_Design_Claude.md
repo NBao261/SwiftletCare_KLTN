@@ -281,7 +281,7 @@ SwiftletCare Ops Console là phần mềm vận hành kỹ thuật (giám sát c
 | Badge | Cỡ `px-2.5 py-0.5 text-small`; mức độ theo 2.4; trạng thái theo bảng 2.6.1 | `common/SeverityBadge` |
 | Khung cảnh báo | Nền cam rất nhạt `bg-orange-50` + viền dày `border-2 border-orange-300`, **không** vạch màu ở cạnh; dòng bên trong nền trắng `bg-white border-orange-100`. Không dùng nền `orange-100` trở lên cho khung — trùng màu badge mức độ Cao làm badge chìm | `features/farm-owner/dashboard/ScadaNodeCard.tsx`, `features/farm-owner/farms/StructureEditModal.tsx` |
 | Ô nhập | Class `.input`: `rounded-xl border-warmGray/25 px-4 py-2.5` | `src/index.css` |
-| Popup | `Modal`/`ConfirmModal`/`NoteActionModal`: `rounded-3xl p-6 shadow-popover`, nền mờ theo 5.2. **Popup form nhiều ô**: ngang `className="max-w-3xl"`, 2 cột `md:grid-cols-[15rem_1fr]` — trái: lựa chọn loại (thẻ chọn: đang chọn `border-accent-600 bg-accent-600`, icon ô `bg-charcoal text-accent-600`) + ghi chú `bg-warmGray/5`; phải: các ô nhập. Chân popup `border-t`, canh phải: Secondary "Huỷ" + Primary "Gửi…" (không nút full width). Popup xác nhận ngắn vẫn dọc `max-w-sm/md` | `ui/Modal.tsx` |
+| Popup | `Modal`/`ConfirmModal`/`NoteActionModal`: `rounded-3xl p-6 shadow-popover`, nền mờ theo 5.2. **Popup form nhiều ô**: ngang `className="max-w-3xl"`, 2 cột `md:grid-cols-[15rem_1fr]` — trái: lựa chọn loại (thẻ chọn: đang chọn `border-accent-600 bg-accent-600`, icon ô `bg-charcoal text-accent-600`) + ghi chú `bg-warmGray/5`; phải: các ô nhập. Chân popup là `<ModalFooter>` (`ui/ModalParts.tsx`, phần tử cuối của popup): vạch `border-t`, canh phải Secondary "Huỷ" + Primary "Gửi…" (không nút full width); từ `sm` dính đáy màn hình khi form dài, điện thoại xếp dọc nút chính trên cùng. Máy có chuột: mở popup thì con trỏ đứng ở ô nhập đầu tiên (`Modal`). Popup xác nhận ngắn vẫn dọc `max-w-sm/md` | `ui/Modal.tsx` |
 | Trạng thái rỗng/lỗi/tải | **Bảng rỗng:** `FixedRowsTable emptyContent={<TableEmptyState title description? />}` — hình minh hoạ chuẩn (vòng tròn mờ, chồng 3 thẻ giả với thẻ giữa viền `accent-600`, 6 icon lucide thiết bị/kỹ thuật/chim yến quanh) + tiêu đề `text-h3` + mô tả `text-small`, nằm giữa khung bảng. Khối không phải bảng: `EmptyState` (có nút Thử lại khi lỗi). Đang tải: `LoadingSkeleton` đúng chiều cao khối thật | `common/TableEmptyState.tsx`, `ui/FixedRowsTable.tsx`, `ui/` |
 
 Component Farm Owner nằm trong `features/farm-owner/` (VD `FarmFrame`) mà role thứ hai cần dùng → **dời lên `components/common/`** theo 12.3 trong PR đó, không chép thành bản thứ hai. Màu chỉ lấy từ token mục 2; màu riêng Dashboard Farm Owner ở 2.6.1 là màu chuẩn cho trạng thái tương ứng ở mọi role.
@@ -817,7 +817,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 |---|---|---|---|
 | Chủ nhà yến | Farm Owner | Farm Owner, chủ trang trại, chủ trại, chủ farm | Giữa câu viết thường: "báo cho chủ nhà yến" |
 | Chủ chính · Đồng sở hữu | Primary owner · Co-owner | Primary Owner | |
-| Kỹ thuật viên · Kỹ thuật viên chính | Technician · Primary technician | thợ, thợ chính, Kỹ thuật viên nhà yến | Người được giao nhà (AUTH-FR-013) |
+| Kỹ thuật viên · Kỹ thuật viên chính | Technician · Primary technician | thợ, thợ chính, Kỹ thuật viên nhà yến, người phụ trách | Người được giao nhà (AUTH-FR-013) |
 | Chuyên gia | Domain Expert | Domain Expert | |
 | Quản trị viên | Administrator | Administrator | |
 
@@ -833,7 +833,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Bộ điều khiển | Controller | node, Node cảm biến môi trường, bộ kit, ESP32, PLC | Bộ đo và điều khiển ở mỗi Zone |
 | Cảm biến | Sensor | | Chỉ đầu đo (nhiệt độ, độ ẩm…), không gọi bộ điều khiển là cảm biến |
 | Camera đếm chim · Camera | Bird-count camera | Nút AI, camera AI, máy AI, AI | Report 4 gọi là AI node; trên màn chỉ cần biết nó đếm chim |
-| Online · Mất kết nối · Chờ kết nối | Online · Offline · Awaiting connection | Offline, offline | 3 trạng thái thiết bị (`deviceStatusDict`) |
+| Online · Mất kết nối · Chờ kết nối | Online · Offline · Awaiting connection | Offline, offline, trực tuyến | 3 trạng thái thiết bị (`deviceStatusDict`) |
 | Lần kết nối cuối · Kết nối cuối | Last seen | Heartbeat, heartbeat | |
 | Mật khẩu kết nối · Mã kích hoạt | Connection password · Activation key | mật khẩu broker | Admin in trên nhãn thiết bị (FARM-FR-010) |
 | Cập nhật firmware | Firmware update | OTA, OTA Firmware, đẩy OTA | |
@@ -847,25 +847,30 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 
 | Dùng (VI) | EN | Không dùng | Ghi chú |
 |---|---|---|---|
-| Tự động · Điều khiển tay | Automatic · Manual override | SCADA, "Logic mờ" làm nhãn chế độ | |
+| Tự động · Điều khiển tay | Automatic · Manual override | SCADA, "Logic mờ" làm nhãn chế độ, chỉnh tay, bật tắt tay | |
 | Trực tiếp | Live | realtime, thời gian thực | |
 | Ngưỡng | Threshold | | |
+| Tham số · Số đo | Parameter · Reading | thông số, mẫu đo, giá trị đo | Tham số là giá trị người dùng cài (ngưỡng, hệ số); số đo là giá trị cảm biến đọc được |
+| Phun sương theo thời tiết | Weather misting rules | bù thời tiết | Luật chuyên gia đặt để đổi mức phun theo dự báo |
 | Hệ số mờ | Fuzzy coefficient | Fuzzy, hệ số Fuzzy, hệ số logic mờ, hệ số điều khiển (mờ) | Bốn hệ số: Dải biên độ ẩm · Dải biên nhiệt độ · Mức quạt khử ẩm · Chu kỳ điều khiển; một tên ở mọi màn |
 | Lọc nhiễu số đo | Reading noise filter | median + Kalman | |
 | Tham số phát hiện · Mức ồn vượt nền | Detection parameter · Noise above baseline | P90, tham số phát hiện lỗi | EXPERT-FR-008; năm tham số: Mức ồn vượt nền · Thời gian ồn kéo dài tối thiểu · Thời gian bơm chạy không tăng ẩm · Độ ẩm cần tăng tối thiểu · Độ sụt âm lượng báo hỏng loa |
 | Cảnh báo | Alert | | |
-| Xác nhận (cảnh báo) | Acknowledge | | Trạng thái: Mới · Tiếp nhận · Bác bỏ · Đã xử lý |
+| Xác nhận (cảnh báo) | Acknowledge | | Trạng thái: Chờ xác nhận · Đã xác nhận · Đã bác bỏ · Đã xử lý |
 | Cảnh báo suy luận | Inferred alert | AI | `NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`, `LOW_RETURN_RATE` |
 | Kiểm chứng cảnh báo · Kết luận · Xác nhận đúng · Bác bỏ | Verdict · Conclusion · Confirm · Reject | thẩm định, phán quyết, đối soát | Việc của chuyên gia (EXPERT-FR-003), khác "Xác nhận (cảnh báo)" |
 | Duyệt thay đổi · Giữ · Hoàn tác | Review · Accept · Revert | thẩm định, hoàn nguyên, chấp thuận | Chuyên gia duyệt thay đổi ngưỡng, hệ số của chủ nhà yến (EXPERT-FR-010); trạng thái: Chờ duyệt · Đã giữ · Đã hoàn tác |
-| Đề xuất hệ số · Duyệt · Từ chối | Proposal · Approve · Reject | | EXPERT-FR-011 |
+| Đề xuất hệ số · Đề xuất sửa tham số · Duyệt · Áp dụng · Từ chối | Proposal · Approve · Apply · Reject | bác, bác đề xuất | EXPERT-FR-011. Đề xuất là thứ gửi cho người khác duyệt; "Gợi ý hệ số" (Suggestion) chỉ là bộ hệ số hệ thống tính từ dữ liệu, chưa gửi ai. "Bác bỏ" chỉ dùng cho kiểm chứng cảnh báo |
+| Bật tắt · Giới hạn bật tắt mỗi ngày · Chu kỳ ngắn · Tự tắt an toàn | Switch · Daily switching limit · Short cycle · Safety off | đóng cắt, hạn mức, bị ép, budget | BR-48: số lần rơ-le tự bật tắt mỗi ngày để dùng được khoảng một năm; chỉ lần tự động tính vào giới hạn. Chu kỳ ngắn: bật hay tắt chưa tới một chu kỳ điều khiển (10 giây). Tự tắt an toàn: chế độ an toàn hoặc khoá phun sương |
 | Bằng chứng | Evidence | | ALERT-FR-014 |
 | Mức độ: Khẩn cấp · Cao · Thường | Level: Urgent · High · Normal | CRITICAL (chữ enum) | 2.4 |
 | Đồng bộ cấu hình · Đã áp dụng · Đang chờ · Lệch cấu hình | Configuration sync · Applied · Pending · Mismatch | | ENV-FR-027 |
+| Khởi động lại · Gửi lại cấu hình · Cập nhật firmware | Restart · Resend configuration · Firmware update | đẩy cấu hình, push config | Lệnh từ xa của Quản trị viên (FARM-FR-009, 013), cùng tên với thông báo backend gửi chủ nhà yến |
+| Sao chép · Đã sao chép | Copy · Copied | chép (khi chép vào bộ nhớ tạm) | "Chép file vào thẻ SD" vẫn dùng "chép" |
 | Trạng thái sức khoẻ: Tốt · Cần theo dõi · Cần xử lý · Không đủ dữ liệu | Good · Watch · Action needed · Insufficient data | | MF-06; là chỉ báo, không phải chẩn đoán |
 | Chỉ số sức khoẻ: Bình thường · Lệch nhẹ · Lệch rõ | Normal · Slight · Clear | | BR-28 |
 | Đánh giá ngày | Daily rating | chấm thực địa | EXPERT-FR-012 |
-| Đếm chim · Tỷ lệ chim về · Vòng đếm · Lịch đếm | Bird count · Return rate · Counting ring · Counting schedule | tỉ lệ, vạch đếm | Menu Chuyên gia: "Cài đặt đếm chim" (Lịch đếm, Vòng đếm), để khỏi nhầm với trang "Chim ra vào" của chủ nhà yến |
+| Đếm chim · Tỷ lệ chim về · Vòng đếm · Lịch đếm · Lịch theo mùa · Khung tạm | Bird count · Return rate · Counting ring · Counting schedule · Seasonal schedule · Temporary window | tỉ lệ, vạch đếm, hồ sơ theo mùa | "Hồ sơ" chỉ dành cho Hồ sơ cấu hình của chuyên gia | Menu Chuyên gia: "Cài đặt đếm chim" (Lịch đếm, Vòng đếm), để khỏi nhầm với trang "Chim ra vào" của chủ nhà yến |
 | Thu hoạch | Harvest | | |
 | Phiếu công việc · Tạo · Chưa đóng · Duyệt · Mở lại · Huỷ · Giao lại | Work order · Create · Open · Approve · Reopen · Cancel · Reassign | Work Order, mở phiếu | MF-02 |
 | Thời gian xác nhận trung bình · Thời gian xử lý trung bình | Mean time to acknowledge · Mean time to resolve | MTTA, MTTR, TB | OPS-FR-009; không viết tắt "TB" trên màn |
@@ -1679,7 +1684,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | Nền tảng | `Button` · `Card` · `Badge` · `Input` · `Select` · `Textarea` · `Toggle` · `Avatar` · `DatePicker` (ô ngày dd/mm/yyyy + lịch tháng, thay `<input type="date">`) · `icons.tsx` |
 | Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại) · `FixedRowsTable` (cố định số dòng) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") · `ChoiceChips` (hàng chip chọn một trạng thái; **ngoại lệ của mục 13 "một nút tô đậm"**: chip đang chọn nền charcoal, theo yêu cầu ngày 03/12/2026 cho trang Duyệt & đề xuất và Hồ sơ cấu hình) |
 | Khung, ô số liệu | `SectionCard` (prop `help` mở `InfoTip`) · `InfoTip` (nút (i) giải thích dài) · `RadialGauge` · `Stepper` (thanh tiến độ) · `StableHeight` (giữ chiều cao khung) |
-| Lớp nổi | `Modal` · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` |
+| Lớp nổi | `Modal` · `ModalFooter` (chân popup form, `ModalParts.tsx`) · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` |
 | Trạng thái màn | `EmptyState` (lỗi tải / chưa có farm-nhà-Zone) · `LoadingSkeleton` · `ChartEmptyFrame` (khung biểu đồ khi chưa có dữ liệu, mục 8) · `ComingSoon` (tính năng chưa có API) · `FieldError` (câu lỗi dưới ô) · `ErrorNotice` (lỗi cả khối) · `LoadError` (tải lỗi + Thử lại) · `ErrorBoundary` (lỗi khi render, 13.5) |
 
 **`components/common/`** — có biết domain, ≥ 2 nơi dùng:

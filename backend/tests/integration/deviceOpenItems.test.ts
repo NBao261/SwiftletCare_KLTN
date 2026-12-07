@@ -63,7 +63,9 @@ async function seed() {
   await house.save()
   house2.technicians = [{ user_id: other.user._id, primary: true }] as never
   await house2.save()
-  const second = await SensorNode.create({ device_id: `ESP-second-${seq}`, zone_id: ctx.zone._id, status: 'ONLINE' })
+  // Mỗi Zone một Bộ điều khiển: máy thứ hai cùng nhà nằm ở Zone khác
+  const zone1b = await Zone.create({ house_id: house._id, name: 'Z1b' })
+  const second = await SensorNode.create({ device_id: `ESP-second-${seq}`, zone_id: zone1b._id, status: 'ONLINE' })
   const farNode = await SensorNode.create({ device_id: `ESP-far-${seq}`, zone_id: zone2._id, status: 'ONLINE' })
   const camera = await CameraNode.create({ device_id: `cam-${seq}`, house_id: house._id, status: 'ONLINE' })
   const raise = (nodeId: unknown, type: 'SENSOR_FAULT' | 'NODE_OFFLINE', zoneId = ctx.zone._id) => createAlert({

@@ -20,6 +20,9 @@ describe('formatHealthReason', () => {
   it('thiếu dữ liệu: phân biệt môi trường (theo Zone) và đàn chim (theo phiên)', () => {
     const env = reason('MISSING_DATA', 'environment', { min_pct: 80, zones: [{ zone_name: 'Tầng 1', valid_pct: 42.5 }] });
     expect(formatHealthReason(env, vi, plain)).toBe('Thiếu dữ liệu môi trường: số đo nhiệt độ, độ ẩm hợp lệ dưới 80 % (Tầng 1 42.5 %)');
+    const hours = reason('MISSING_DATA', 'environment', { max_hours: 2, zones: [{ zone_name: 'Tầng 1', missing_hours: 3.5 }] });
+    expect(formatHealthReason(hours, vi, plain)).toBe('Thiếu dữ liệu môi trường: mất số đo nhiệt độ, độ ẩm quá 2 giờ trong ngày (Tầng 1 3.5 giờ)');
+    expect(formatHealthReason(hours, en, plain)).toBe('Missing environment data: no temperature and humidity readings for more than 2 h of the day (Tầng 1 3.5 h)');
     expect(formatHealthReason(reason('MISSING_DATA', 'environment', { no_zones: true }), en, plain)).toBe('Missing environment data: the house has no Zone');
     expect(formatHealthReason(reason('MISSING_DATA', 'flock', { missing: 'EVENING' }), vi, plain)).toBe('Thiếu dữ liệu đàn chim: thiếu phiên chiều');
     // nút AI mất kết nối trong khung phiên

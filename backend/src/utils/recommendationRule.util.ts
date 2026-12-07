@@ -70,8 +70,8 @@ function parseAction(raw: unknown): RuleAction {
   const action = (raw ?? {}) as Record<string, unknown>
   if (action.type === 'WORK_ORDER') {
     const title = typeof action.title === 'string' ? action.title.trim() : ''
-    if (!title) throw BadRequestError('Hành động Work Order cần tiêu đề')
-    if (title.length > RULE_WORK_ORDER_TITLE_MAX) throw BadRequestError(`Tiêu đề Work Order tối đa ${RULE_WORK_ORDER_TITLE_MAX} ký tự`)
+    if (!title) throw BadRequestError('Hành động tạo phiếu công việc cần tiêu đề')
+    if (title.length > RULE_WORK_ORDER_TITLE_MAX) throw BadRequestError(`Tiêu đề phiếu công việc tối đa ${RULE_WORK_ORDER_TITLE_MAX} ký tự`)
     return { type: 'WORK_ORDER', title }
   }
   if (action.type === 'PARAMETER_CHANGE') {

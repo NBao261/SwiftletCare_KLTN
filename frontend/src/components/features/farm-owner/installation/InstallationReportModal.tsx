@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, FieldError, Modal, Textarea } from '@/components/ui'
+import { Button, FieldError, Modal, ModalFooter, Textarea } from '@/components/ui'
 import ChoiceChips from '@/components/ui/ChoiceChips'
 import { installationDict } from '@/constants/installation.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -97,10 +97,10 @@ export default function InstallationReportModal({ planId, line, onClose }: Insta
           onChange={event => setNote(event.target.value)}
         />
         {error && <FieldError>{error}</FieldError>}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={report.isPending}>{t('form.close')}</Button>
           <Button type="submit" loading={report.isPending}>{t('report.send')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

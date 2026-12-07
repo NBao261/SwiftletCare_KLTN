@@ -155,7 +155,7 @@ export async function completeDeletionRequest(adminId: string, userId: string): 
     } else {
       // Không ai còn mở được trang trại: gỡ thiết bị để chúng không kẹt ở đó và lắp lại được ở trang trại khác
       const devices = await listFarmDevicesInService(farm._id)
-      const reason = 'Tài khoản chủ trang trại đã bị xoá'
+      const reason = 'Tài khoản chủ nhà yến đã bị xoá'
       for (const id of devices.controllerIds) await decommissionDevice('sensor', id, admin, reason, { force: true })
       for (const id of devices.cameraIds) await decommissionDevice('camera', id, admin, reason, { force: true })
       await softDeleteFarm(farm, admin)

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 
-import { Button, Input, Modal, SelectMenu, Toggle } from '@/components/ui';
+import { Button, Input, Modal, ModalFooter, SelectMenu, Toggle } from '@/components/ui';
 import { devicesDict } from '@/constants/devices.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -131,10 +131,10 @@ export default function SpeakerScheduleModal({ node, onClose, readOnly = false }
 
         {error && <FieldError>{error}</FieldError>}
         <p className="text-xs text-warmGray">{t('sch.hint')}</p>
-        <div className="flex justify-end gap-2 border-t border-warmGray/10 pt-4">
-          <Button type="button" variant="secondary" className="min-w-[8rem]" onClick={onClose}>{t('sch.cancel')}</Button>
-          <Button type="submit" className="min-w-[8rem]" loading={updateSchedule.isPending}>{t('sch.save')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>{t('sch.cancel')}</Button>
+          <Button type="submit" loading={updateSchedule.isPending}>{t('sch.save')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

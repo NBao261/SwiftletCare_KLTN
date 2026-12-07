@@ -47,7 +47,7 @@ export function targetStatus(
     case 'SKIPPED': return { label: 'Bỏ qua, thiết bị đã gỡ', tone: 'neutral' }
     default:
       if (rollout.status === 'CANCELLED') return { label: 'Đã huỷ', tone: 'neutral' }
-      if (!online) return { label: 'Chờ máy kết nối lại', tone: 'warning' }
+      if (!online) return { label: 'Chờ bộ điều khiển kết nối lại', tone: 'warning' }
       if (rollout.status === 'PAUSED') return { label: 'Chờ đợt tiếp tục', tone: 'warning' }
       return { label: 'Đang gửi', tone: 'info' }
   }
