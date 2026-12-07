@@ -1,6 +1,6 @@
 import { io, Socket } from 'socket.io-client'
 import { useAuthStore } from '@/stores/authStore'
-import type { TelemetryUpdateEvent, RelayUpdateEvent, AlertNewEvent, DeviceStatusChangeEvent, AppNotification, BirdCountUpdateEvent } from '@/types'
+import type { TelemetryUpdateEvent, RelayUpdateEvent, AlertNewEvent, DeviceStatusChangeEvent, AppNotification, BirdCountUpdateEvent, DataChangedEvent } from '@/types'
 
 // Dev: '' = same-origin qua proxy của Vite. Production: VITE_WS_URL trỏ thẳng backend
 const SOCKET_URL = import.meta.env.VITE_WS_URL || ''
@@ -85,6 +85,12 @@ export function onNotificationNew(cb: (data: AppNotification) => void) {
 export function onBirdCountUpdate(cb: (data: BirdCountUpdateEvent) => void) {
   getSocket().on('BIRD_COUNT_UPDATE', cb)
   return () => getSocket().off('BIRD_COUNT_UPDATE', cb)
+}
+
+// Dữ liệu chung vừa đổi ở đâu đó (thao tác của ai đó, job nền, thiết bị): màn đang mở tải lại
+export function onDataChanged(cb: (data: DataChangedEvent) => void) {
+  getSocket().on('DATA_CHANGED', cb)
+  return () => getSocket().off('DATA_CHANGED', cb)
 }
 
 export function onDeviceStatusChange(cb: (data: DeviceStatusChangeEvent) => void) {
