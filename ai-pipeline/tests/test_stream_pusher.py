@@ -23,6 +23,15 @@ def test_every_encoder_sends_webrtc_playable_video(encoder):
     assert cmd[cmd.index("-pix_fmt", cmd.index("-an")) + 1] == "yuv420p"
 
 
+def test_frame_times_follow_the_wall_clock():
+    # Vòng đẩy chậm hơn fps: giờ theo số khung sẽ chậm dần so với giờ thật, MediaMTX cắt bản ghi mỗi vài phút
+    cmd = StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 25, "100k")._cmd
+    source = cmd.index("-i")
+    assert cmd[cmd.index("-use_wallclock_as_timestamps") + 1] == "1" and cmd.index("-use_wallclock_as_timestamps") < source
+    assert "-r" not in cmd[:source]
+    assert cmd[cmd.index("-r") + 1] == "25" and cmd.index("-r") > source
+
+
 def test_unknown_encoder_is_refused_at_start():
     with pytest.raises(ValueError):
         StreamPusher("rtsp://pipeline:x@127.0.0.1:1/cam-x", 64, 36, 25, "100k", "nvenc")

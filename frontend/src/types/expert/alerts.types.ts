@@ -116,6 +116,17 @@ export interface AlertEvidence {
   device_alerts: InferredAlertItem[]
   earlier_verdicts: InferredAlertItem[]
   onsite_checks?: OnsiteCheck[] | null
+  // Phiên đếm đã ghi chứa lúc cảnh báo; null khi nhà không có camera hoặc ngoài khung giờ đếm
+  recording?: SessionRecordingLink | null
+}
+
+export interface SessionRecordingLink {
+  farm_id: string
+  house_id: string
+  camera_node_id: string
+  date: string
+  session: 'MORNING_EXIT' | 'EVENING_ENTRY'
+  at: string
 }
 
 // Lịch sử hoạt động chuyên gia trên farm

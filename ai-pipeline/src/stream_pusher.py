@@ -33,10 +33,13 @@ class StreamPusher(threading.Thread):
         self._frame: Optional[np.ndarray] = None
         self._lock = threading.Lock()
         self._writing: Optional[tuple] = None         # (tiến trình ffmpeg, lúc bắt đầu) của khung đang ghi dở
+        # Giờ của khung theo đồng hồ thật, ra đều fps khung (thêm/bớt khung): vòng đẩy chậm hơn fps một chút thì
+        # giờ trong luồng vẫn khớp giờ thật, MediaMTX không cắt bản ghi vì lệch giờ (VISION-FR-021)
         self._cmd = [
             "ffmpeg", "-hide_banner", "-loglevel", "error",
-            "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-r", str(fps), "-i", "-",
-            "-an", *ENCODERS[encoder],
+            "-use_wallclock_as_timestamps", "1",
+            "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}", "-i", "-",
+            "-an", "-r", str(fps), *ENCODERS[encoder],
             "-pix_fmt", "yuv420p", "-g", str(fps * 2),
             "-b:v", bitrate, "-maxrate", bitrate, "-bufsize", bitrate,
             "-f", "rtsp", "-rtsp_transport", "tcp", url,

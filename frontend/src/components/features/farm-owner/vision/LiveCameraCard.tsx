@@ -166,7 +166,7 @@ function useVideoRatio(videoRef: RefObject<HTMLVideoElement>): number {
 }
 
 // Thông báo trạng thái giữa khung video tối
-function StreamMessage({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode }) {
+export function StreamMessage({ icon, title, description, action }: { icon?: ReactNode; title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex max-w-sm flex-col items-center gap-2 text-center text-white/80">
       {icon}
@@ -177,7 +177,7 @@ function StreamMessage({ icon, title, description, action }: { icon?: ReactNode;
   )
 }
 
-function RetryButton({ label, onClick }: { label: string; onClick: () => void }) {
+export function RetryButton({ label, onClick }: { label: string; onClick: () => void }) {
   return (
     <Button size="sm" variant="secondary" className="mt-1" onClick={onClick}>
       {label}

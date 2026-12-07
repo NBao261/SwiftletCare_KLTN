@@ -51,6 +51,8 @@ info:
     - Hộp thông báo trong ứng dụng: `/notifications` (+ sự kiện Socket.io
       `NOTIFICATION_NEW` tới chính người nhận).
     - Live stream: `GET /devices/camera-nodes/{id}/stream-token`, `POST /internal/stream-auth` (MediaMTX).
+    - Xem lại phiên đếm (VISION-FR-021): `GET /devices/camera-nodes/{id}/recordings`, video qua playback server của MediaMTX
+      (`/playback/get`) với cùng token, MediaMTX hỏi `POST /internal/stream-auth` action `playback`.
     - SRS v2.1.8 — camera đếm chim gắn **nhà yến (House)**, không gắn Zone: đăng ký bằng `house_id`,
       `/analytics/bird-count/*?houseId=` (`zoneId` cũ vẫn nhận, quy ra House chứa Zone), mới
       `GET /analytics/bird-count/current`, `PUT /farms/houses/{houseId}/bird-count-tuning`,
@@ -3916,6 +3918,8 @@ paths:
         `POST /internal/stream-auth`, token chỉ hợp lệ cho đúng `path` đó và hết hạn sau `expires_in`
         giây (chỉ cần còn hạn lúc mở kết nối; kết nối lại thì xin token mới). Token này không dùng
         được làm access token. Administrator không xem live stream (Report 3 §2.4).
+        Cùng token xem lại bản ghi của camera đó (VISION-FR-021): `<playback>/get?path=<path>&start=<ISO>&duration=<giây>&format=fmp4&token=<token>`,
+        mỗi lần phát hoặc tua xin token mới.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "200":
@@ -3936,6 +3940,54 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { description: "Máy chủ video chưa được cấu hình (STREAM_TOKEN_SECRET trống); chỉ trả sau khi đã kiểm quyền, người không có quyền luôn nhận 403" }
+
+  /devices/camera-nodes/{id}/recordings:
+    get:
+      tags: [Devices]
+      summary: "Các phiên đếm đã ghi hình của 1 camera trong một ngày (VISION-FR-021) — FARM_OWNER/DOMAIN_EXPERT của farm, FARM_TECHNICIAN ở nhà được giao"
+      description: |
+        Hai phiên (sáng, chiều) theo lịch đếm của nhà trong ngày đó (giờ Việt Nam, có tính khung tạm), mỗi phiên kèm
+        `spans`: các đoạn có hình, cắt theo khung. Chỗ trống giữa các đoạn là lúc nút AI không đẩy hình (VISION-FR-020);
+        `spans` rỗng là không có bản ghi (chưa tới giờ, nút AI tắt, hoặc đã quá 7 ngày — BR-36). Backend hỏi `/list` của
+        playback server MediaMTX; video không đi qua backend: phát bằng token của `stream-token`.
+        Administrator không xem (Report 3 §2.4).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: date, in: query, required: false, schema: { type: string, format: date, example: "2026-12-07" }, description: "Ngày giờ Việt Nam; thiếu thì hôm nay" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          date: { type: string, format: date }
+                          path: { type: string, example: cam-cam-zone1-01 }
+                          sessions:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                session: { type: string, enum: [MORNING_EXIT, EVENING_ENTRY] }
+                                start: { type: string, format: date-time }
+                                end: { type: string, format: date-time }
+                                spans:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      start: { type: string, format: date-time }
+                                      end: { type: string, format: date-time }
+        "400": { description: "device_id của camera không dùng được làm tên stream" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "503": { description: "Máy chủ video chưa cấu hình (STREAM_TOKEN_SECRET hoặc MEDIAMTX_PLAYBACK_URL trống) hoặc không phản hồi; chỉ trả sau khi đã kiểm quyền" }
 
   /profiles:
     get:
@@ -4366,8 +4418,9 @@ paths:
         `publish` và đọc hình gốc `cam-<id>-raw`: với tài khoản riêng của nút AI (`user` = mã thiết bị, `password` = mật khẩu
         broker của chính nó, camera đang dùng, mục kho chưa thu hồi) chỉ cho `cam-<mã>` và `cam-<mã>-raw`; hoặc với
         `password` = STREAM_PUBLISH_SECRET (dùng chung, giữ tới khi mọi nút AI đã cài lại bằng mã cài đặt).
-        `read` đường `cam-<id>`: token của `GET /devices/camera-nodes/{id}/stream-token`, lấy từ
-        `token` (header Bearer), `query` (`token=`) hoặc `password`. Hành động khác bị từ chối.
+        `read` và `playback` (xem lại bản ghi, VISION-FR-021) đường `cam-<id>`: token của
+        `GET /devices/camera-nodes/{id}/stream-token`, lấy từ `token` (header Bearer), `query` (`token=`) hoặc `password`;
+        không có `playback` cho hình gốc `-raw` hay mật khẩu dịch vụ. Hành động khác bị từ chối.
         Trả 401 cả khi client RTSP hỏi lần đầu chưa kèm mật khẩu, để nó gửi lại kèm mật khẩu.
       security: []
       parameters:
@@ -9553,6 +9606,20 @@ components:
           type: array
           description: "EXPERT-FR-021 — yêu cầu kiểm tra tại chỗ và quan sát của thợ (rỗng khi nhà không có thợ)"
           items: { $ref: "#/components/schemas/OnsiteCheck" }
+        recording:
+          type: object
+          nullable: true
+          description: |
+            VISION-FR-021 — phiên đếm đã ghi chứa lúc cảnh báo (LOW_RETURN_RATE: phiên chiều của ngày xét, mở từ đầu khung);
+            null khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 7 ngày):
+            `GET /devices/camera-nodes/{id}/recordings` khi đó trả `spans` rỗng
+          properties:
+            farm_id: { type: string }
+            house_id: { type: string }
+            camera_node_id: { type: string }
+            date: { type: string, format: date }
+            session: { type: string, enum: [MORNING_EXIT, EVENING_ENTRY] }
+            at: { type: string, format: date-time }
 
     ChannelChoice:
       type: object

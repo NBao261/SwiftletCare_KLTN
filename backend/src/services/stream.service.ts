@@ -1,7 +1,9 @@
 import crypto from 'crypto'
 import jwt from 'jsonwebtoken'
 import { CameraNode, IN_SERVICE } from '@/models/device.model'
+import { House } from '@/models/houseZone.model'
 import { verifyBrokerCredential } from '@/services/provisionedDevice.service'
+import { scheduleOn, vnDateOf, windowInterval, windowsOn } from '@/utils/countingSchedule.util'
 import { assertHouseAccess } from '@/utils/farmAccess.util'
 import {
   BadRequestError, NotFoundError, ServiceUnavailableError, UnauthorizedError,
@@ -27,10 +29,10 @@ function safeEqual(a: unknown, b: string | undefined): boolean {
   return crypto.timingSafeEqual(h(a), h(b))
 }
 
-export async function issueStreamToken(cameraNodeId: string, user: CurrentUser) {
+// Quyền trước cấu hình: người không có quyền luôn nhận 403, không phải 503
+async function viewableCamera(cameraNodeId: string, user: CurrentUser) {
   const node = await CameraNode.findOne({ _id: cameraNodeId, ...IN_SERVICE }).select('device_id house_id').lean()
   if (!node) throw NotFoundError('Không tìm thấy camera')
-  // Quyền trước cấu hình: người không có quyền luôn nhận 403, không phải 503
   await assertHouseAccess(String(node.house_id), user)
   const secret = env('STREAM_TOKEN_SECRET')
   if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
@@ -40,8 +42,76 @@ export async function issueStreamToken(cameraNodeId: string, user: CurrentUser) 
   if (!STREAM_PATH.test(path) || path.endsWith(RAW_SUFFIX)) {
     throw BadRequestError('device_id của camera không dùng được làm tên stream (chỉ chữ, số, "-", "_", không kết thúc bằng "-raw")')
   }
-  const token = jwt.sign({ path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
-  return { path, token, expires_in: STREAM_TOKEN_TTL_SEC }
+  return { node, path, secret }
+}
+
+const signViewerToken = (path: string, secret: string) => jwt.sign({ path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
+
+// Cùng token cho live stream và xem lại bản ghi của camera đó
+export async function issueStreamToken(cameraNodeId: string, user: CurrentUser) {
+  const { path, secret } = await viewableCamera(cameraNodeId, user)
+  return { path, token: signViewerToken(path, secret), expires_in: STREAM_TOKEN_TTL_SEC }
+}
+
+export interface TimeSpanIso { start: string; end: string }
+
+// Đoạn có hình cắt theo khung; chỗ trống giữa các đoạn là lúc nút AI không đẩy hình
+export function clipSpans(spans: Array<{ start: number; end: number }>, start: number, end: number): TimeSpanIso[] {
+  return spans
+    .map(span => ({ start: Math.max(span.start, start), end: Math.min(span.end, end) }))
+    .filter(span => span.end > span.start)
+    .sort((a, b) => a.start - b.start)
+    .map(span => ({ start: new Date(span.start).toISOString(), end: new Date(span.end).toISOString() }))
+}
+
+const PLAYBACK_TIMEOUT_MS = 5000
+
+// /list của playback server MediaMTX: [{ start, duration (giây) }]. 404 = không có đoạn nào trong khoảng,
+// 400 = camera chưa ghi lần nào (chưa có thư mục); tham số do backend tự dựng nên 400 không do người dùng
+async function recordedSpans(path: string, secret: string, from: Date, to: Date) {
+  const baseUrl = process.env.MEDIAMTX_PLAYBACK_URL
+  if (!baseUrl) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  const query = new URLSearchParams({
+    path, start: from.toISOString(), end: to.toISOString(), token: signViewerToken(path, secret),
+  })
+  let response: Response
+  try {
+    response = await fetch(`${baseUrl.replace(/\/$/, '')}/list?${query}`, { signal: AbortSignal.timeout(PLAYBACK_TIMEOUT_MS) })
+  } catch {
+    throw ServiceUnavailableError('Máy chủ video không phản hồi')
+  }
+  if (response.status === 404 || response.status === 400) return []
+  if (!response.ok) throw ServiceUnavailableError('Máy chủ video không phản hồi')
+  const body: unknown = await response.json()
+  if (!Array.isArray(body)) return []
+  return body.flatMap((item: unknown) => {
+    const { start, duration } = (item ?? {}) as { start?: unknown; duration?: unknown }
+    const startMs = typeof start === 'string' ? Date.parse(start) : NaN
+    if (!Number.isFinite(startMs) || typeof duration !== 'number' || duration <= 0) return []
+    return [{ start: startMs, end: startMs + duration * 1000 }]
+  })
+}
+
+export const RECORDED_SESSIONS = ['MORNING_EXIT', 'EVENING_ENTRY'] as const
+
+// Các phiên của một ngày (giờ VN) theo lịch đếm của nhà, mỗi phiên kèm các đoạn đã ghi
+export async function listRecordings(cameraNodeId: string, date: string | undefined, user: CurrentUser) {
+  const { node, path, secret } = await viewableCamera(cameraNodeId, user)
+  const day = date ?? vnDateOf(new Date())
+  const house = await House.findById(node.house_id).select('counting_schedule_history').lean()
+  const windows = windowsOn(scheduleOn(house?.counting_schedule_history, day), day)
+  const intervals = [windowInterval(day, windows.morning), windowInterval(day, windows.evening)]
+  const spans = await recordedSpans(path, secret, intervals[0].start, intervals[1].end)
+  return {
+    date: day,
+    path,
+    sessions: RECORDED_SESSIONS.map((session, index) => ({
+      session,
+      start: intervals[index].start.toISOString(),
+      end: intervals[index].end.toISOString(),
+      spans: clipSpans(spans, intervals[index].start.getTime(), intervals[index].end.getTime()),
+    })),
+  }
 }
 
 export interface MediaMtxAuthRequest {
@@ -79,8 +149,8 @@ export async function authorizeStream(key: unknown, body: MediaMtxAuthRequest): 
   if (isOwnNode && (body.action === 'publish' || (body.action === 'read' && path.endsWith(RAW_SUFFIX)))) return
 
   if (body.action === 'publish' && isService) return
-  if (body.action === 'read') {
-    if (isService) return
+  if (body.action === 'read' || body.action === 'playback') {
+    if (isService && body.action === 'read') return
     const secret = env('STREAM_TOKEN_SECRET')
     if (secret && !path.endsWith(RAW_SUFFIX)) {
       for (const token of viewerTokens(body)) {

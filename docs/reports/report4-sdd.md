@@ -145,7 +145,7 @@ Redis is started by `docker-compose.yml` but no module uses it yet (reserved); i
 | DF-17 | Simulator | `simulator/` registers N devices in the stock and publishes like real devices on their own topics | Flag `simulated` on the device record, shown on every screen |
 | DF-18 | Installation (MF-09) | Farm Owner's plan → `installationplans` `SUBMITTED` → Administrator allocates stock entries, reserved for the house → receipt by label scan in the mobile app → one installation Work Order per device → registration from the Work Order (DF-9) → recovery check every minute: online, configuration applied, every reading for 10 min (BR-47) → `AWAITING_APPROVAL` → Farm Owner approves → device commissioned, plan `COMMISSIONED` with its last device | A missing, defective or damaged device goes back to the Administrator as a replacement request (OPS-FR-011) |
 | DF-19 | Relay log and switching review | `…/relay/status` → `relayStatus.handler` → `relayEvent.service`: one `relayevents` row per relay change, its cause from the latest telemetry sample, the open override and the open alerts (ENV-FR-031) → relay log of the zone; daily job → switches, short cycles and causes per relay (BR-48) → over the budget: `tuningSuggestion` with the switch count (BR-06) → `coefficientproposals`; verdicts, on-site checks and Work Order outcomes → false-alert count (BR-49) → `parameterreviews` proposal | Nothing is applied without the expert (EXPERT-FR-011, 023); a change made while the controller is offline is not logged |
-| DF-20 | Session recordings | MediaMTX records each `cam-{deviceId}` stream as it arrives, in 10-minute fMP4 segments on the recordings volume → `sessionRecording` job every 10 min removes the segments that overlap no session window of the house, those older than 7 days, and the oldest while the disk has less than 10 GB free → `GET /devices/camera-nodes/{id}/recordings` lists the sessions of a day with their gaps → viewer gets the 60-second token of DF-7 → MediaMTX playback server (`/playback`) asks `POST /internal/stream-auth` with action `playback` → fMP4 to the web and mobile players | No second encoding and nothing new on the AI node; video never passes through the backend (VISION-FR-021, BR-36) |
+| DF-20 | Session recordings | MediaMTX records each `cam-{deviceId}` stream as it arrives, in 10-minute fMP4 segments on the recordings volume and removes those older than 7 days → `sessionRecording` job every 10 min removes the segments that overlap no session window of the house, and the oldest while the disk has less than 10 GB free → `GET /devices/camera-nodes/{id}/recordings` lists the sessions of a day with their gaps → viewer gets the 60-second token of DF-7 → MediaMTX playback server (`/playback`) asks `POST /internal/stream-auth` with action `playback` → fMP4 to the web and mobile players | No second encoding and nothing new on the AI node; video never passes through the backend (VISION-FR-021, BR-36) |
 
 ---
 
@@ -317,7 +317,7 @@ Background jobs:
 | `activationOverdue` | every 1 min | Devices not activated in 15 min; OTA unconfirmed after 30 min |
 | `relayUsage` | hourly | Pump and fan run hours (relay ON time, confirmed by the measured current where known, BR-45) and switch count since the last service; past the service limits without a plan → `MAINTENANCE_DUE` (ALERT-FR-016) |
 | `cameraConfig` | daily 00:05 | Retained `config` of every AI node again, with the session windows of the next 7 days of its house's counting schedule (VISION-FR-019, BR-13) |
-| `sessionRecording` | every 10 min | Recordings volume: segments that overlap no session window of the house of their camera (temporary windows included) removed, then those older than 7 days (BR-36), then the oldest while less than 10 GB is free (VISION-FR-021) |
+| `sessionRecording` | every 10 min | Recordings volume: segments that overlap no session window of the house of their camera (temporary windows included) removed, then the oldest while less than 10 GB is free; the segment being written is never removed, and MediaMTX itself removes those older than 7 days (VISION-FR-021, BR-36) |
 | `invitationExpiry` | hourly | Invitations older than 7 days → `EXPIRED` |
 | `deletionRequestReminder` | daily 08:00 | Deletion requests still open 7 days before their 30-day deadline → one reminder to the Administrator (AUTH-FR-012) |
 
@@ -395,7 +395,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Earlier verdicts shown with an inferred alert | backend `EARLIER_VERDICTS_LIMIT` (`alertEvidence.service.ts`) |
 | Proposal retry on concurrent submission | backend `SUBMIT_ATTEMPTS` (`coefficientProposal.service.ts`) |
 | Live-stream viewing token | backend `STREAM_TOKEN_TTL_SEC` |
-| Session recordings | MediaMTX `recordSegmentDuration` (`deploy/mediamtx.yml`); backend `RECORDING_RETENTION_DAYS`, `RECORDING_MIN_FREE_GB` (`sessionRecording.job.ts`) |
+| Session recordings | MediaMTX `recordSegmentDuration`, `recordDeleteAfter` (`deploy/mediamtx.yml`); backend `RECORDING_MIN_FREE_BYTES` (`sessionRecording.service.ts`) |
 | Counting ring vertices | backend `devices.route.ts`, AI node `remote_config.MAX_POINTS` |
 | Ring margin, tile overlap, extrapolation | AI node `config.yaml` (`tracking.ring`, tile overlap, `extrapolate_min_speed_px`, `extrapolate_frames`) |
 | OTA timeouts | firmware `OTA_VERIFY_TIMEOUT_MS`, `OTA_READ_TIMEOUT_MS`; backend `OTA_CONFIRM_TIMEOUT_MS` |
@@ -1077,7 +1077,7 @@ Report 3, BR-36 sets the retention periods; this table is how they are enforced.
 | Hourly weather | 90 days | TTL index on `weatherobservations.hour` |
 | In-app notifications | 90 days | TTL index on `notifications.created_at` |
 | Resolved alerts | 180 days after resolution | TTL index on `alerts.resolved_at` |
-| Session recordings of the cameras | 7 days, less while the video server has less than 10 GB free | `sessionRecording` job deletes the segment files on the recordings volume (no database record) |
+| Session recordings of the cameras | 7 days, less while the video server has less than 10 GB free | MediaMTX `recordDeleteAfter` removes segments older than 7 days; the `sessionRecording` job removes the oldest while the disk is short (no database record) |
 | Session counts, daily statuses and ratings, reports, harvests and harvest cycles, override logs, histories, weather compensations sent, installation plans, Work Orders, maintenance plans and records, recommendations and rules, configuration profiles, audit log | Life of the installation | No TTL; soft delete where a requirement asks for it |
 
 ### 6.4 Schema Migrations

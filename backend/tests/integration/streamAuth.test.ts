@@ -157,9 +157,88 @@ describe('POST /internal/stream-auth', () => {
     await auth({ action: 'read', path: 'cam-a-raw', token: viewerToken('cam-a-raw') }).expect(401)
   })
 
-  it('các hành động khác (api, playback…) bị từ chối', async () => {
-    for (const action of ['api', 'metrics', 'playback']) {
+  it('xem lại bản ghi bằng token của đúng camera; hình gốc, mật khẩu dịch vụ hay token camera khác thì không', async () => {
+    await auth({ action: 'playback', path: 'cam-a', query: `path=cam-a&token=${viewerToken('cam-a')}` }).expect(200)
+    await auth({ action: 'playback', path: 'cam-a', token: viewerToken('cam-b') }).expect(401)
+    await auth({ action: 'playback', path: 'cam-a-raw', token: viewerToken('cam-a-raw') }).expect(401)
+    await auth({ action: 'playback', path: 'cam-a', password: STREAM_ENV.STREAM_PUBLISH_SECRET }).expect(401)
+  })
+
+  it('các hành động khác (api, metrics…) bị từ chối', async () => {
+    for (const action of ['api', 'metrics', 'pprof']) {
       await auth({ action, path: 'cam-a', password: STREAM_ENV.STREAM_PUBLISH_SECRET }).expect(401)
     }
+  })
+})
+
+describe('GET /devices/camera-nodes/:id/recordings', () => {
+  const PLAYBACK_URL = 'http://mediamtx.test:9996'
+  let fetchMock: jest.SpyInstance
+  beforeEach(() => {
+    process.env.MEDIAMTX_PLAYBACK_URL = PLAYBACK_URL
+    fetchMock = jest.spyOn(global, 'fetch')
+  })
+  afterEach(() => {
+    fetchMock.mockRestore()
+    delete process.env.MEDIAMTX_PLAYBACK_URL
+  })
+  const list = (cameraId: unknown, bearer: string, date = '2026-12-07') =>
+    request(app).get(`/devices/camera-nodes/${cameraId}/recordings?date=${date}`).set('Authorization', `Bearer ${bearer}`)
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status })
+
+  it('trả hai phiên theo khung mặc định, mỗi phiên kèm đoạn có hình cắt theo khung', async () => {
+    const { camera, t } = await seed()
+    // Phiên sáng 05:30–07:00 VN = 22:30–00:00 UTC; ghi 05:20–06:00 rồi 06:30–07:10; phiên chiều không có hình
+    fetchMock.mockResolvedValue(reply(200, [
+      { start: '2026-12-06T22:20:00Z', duration: 40 * 60 },
+      { start: '2026-12-06T23:30:00Z', duration: 40 * 60 },
+    ]))
+    const { data } = (await list(camera._id, t.expert).expect(200)).body
+    expect(data).toEqual({
+      date: '2026-12-07',
+      path: `cam-${camera.device_id}`,
+      sessions: [
+        {
+          session: 'MORNING_EXIT', start: '2026-12-06T22:30:00.000Z', end: '2026-12-07T00:00:00.000Z',
+          spans: [
+            { start: '2026-12-06T22:30:00.000Z', end: '2026-12-06T23:00:00.000Z' },
+            { start: '2026-12-06T23:30:00.000Z', end: '2026-12-07T00:00:00.000Z' },
+          ],
+        },
+        { session: 'EVENING_ENTRY', start: '2026-12-07T10:30:00.000Z', end: '2026-12-07T12:00:00.000Z', spans: [] },
+      ],
+    })
+    const url = new URL(String(fetchMock.mock.calls[0][0]))
+    expect(url.origin + url.pathname).toBe(`${PLAYBACK_URL}/list`)
+    expect(url.searchParams.get('path')).toBe(`cam-${camera.device_id}`)
+    // Token tự ký cho đúng camera, MediaMTX hỏi lại /internal/stream-auth
+    const payload = jwt.verify(url.searchParams.get('token')!, STREAM_ENV.STREAM_TOKEN_SECRET) as jwt.JwtPayload
+    expect(payload.path).toBe(`cam-${camera.device_id}`)
+  })
+
+  it('MediaMTX trả 404 (không có đoạn) hay 400 (camera chưa ghi lần nào) thì phiên rỗng; lỗi khác hay không phản hồi thì 503', async () => {
+    const { camera, t } = await seed()
+    for (const status of [404, 400]) {
+      fetchMock.mockResolvedValueOnce(reply(status, { status: 'error', error: 'no recording segments found' }))
+      const { data } = (await list(camera._id, t.owner).expect(200)).body
+      expect(data.sessions.map((s: { spans: unknown[] }) => s.spans)).toEqual([[], []])
+    }
+    fetchMock.mockResolvedValueOnce(reply(500, {}))
+    await list(camera._id, t.owner).expect(503)
+    fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'))
+    await list(camera._id, t.owner).expect(503)
+  })
+
+  it('người ngoài nhà và Administrator bị chặn; ngày sai định dạng 422; chưa cấu hình 503 sau khi kiểm quyền', async () => {
+    const { camera, t } = await seed()
+    await list(camera._id, t.technician).expect(403)
+    await list(camera._id, t.stranger).expect(403)
+    const admin = await User.create({ email: `admin${seq}@test.vn`, password_hash: 'password123', full_name: 'admin', role: 'ADMIN' })
+    await list(camera._id, tokenFor(admin._id, 'ADMIN')).expect(403)
+    await list(camera._id, t.owner, '2026-13-40').expect(422)
+    delete process.env.MEDIAMTX_PLAYBACK_URL
+    await list(camera._id, t.owner).expect(503)
+    await list(camera._id, t.stranger).expect(403)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

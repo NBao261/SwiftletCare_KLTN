@@ -74,6 +74,9 @@ services:
       # Nút AI đẩy hình bằng tài khoản riêng (mã cài đặt trả địa chỉ này); RTSPS của MediaMTX sau Nginx
       STREAM_PUBLISH_BASE: rtsps://${DOMAIN}:8322
       CAMERA_SOURCE_KEY: ${CAMERA_SOURCE_KEY}
+      # Playback server của MediaMTX trong mạng Docker (danh sách đoạn ghi) và thư mục ghi hình dùng chung
+      MEDIAMTX_PLAYBACK_URL: http://mediamtx:9996
+      RECORDINGS_DIR: /recordings
       # local: file ở volume backend_storage. s3 (hay giá trị nào khác local): kho S3 theo MINIO_* bên dưới
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       LOCAL_STORAGE_DIR: /app/storage
@@ -109,6 +112,8 @@ services:
       # File service account của Firebase chỉ nằm trên VPS (không commit); thiếu file thì backend không gửi push
       - ./secrets:/run/secrets:ro
       - backend_storage:/app/storage
+      # Ghi hình phiên đếm của MediaMTX: backend xoá đoạn ngoài khung giờ đếm và giữ ổ còn 10 GB trống
+      - recordings:/recordings
 
   mediamtx:
     image: bluenviron/mediamtx:1.21.1
@@ -119,11 +124,16 @@ services:
       MTX_WEBRTCADDITIONALHOSTS: ${PUBLIC_IP}
       # WebRTC qua TCP khi mạng người xem chặn UDP (Wi-Fi của trường, docs/deploy/staging.md §4)
       MTX_WEBRTCLOCALTCPADDRESS: ":8189"
+      # Tên file ghi hình theo giờ máy chạy MediaMTX: giữ UTC, backend đọc tên file là giờ UTC
+      TZ: UTC
+    # Cùng uid với user node của backend để job sessionRecording xoá được file ghi hình
+    user: "1000:1000"
     ports:
       - "8189:8189/udp"
       - "8189:8189/tcp"
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
+      - recordings:/recordings
 
   nginx:
     build:
@@ -153,6 +163,7 @@ services:
 
 volumes:
   mongo_data:
+  recordings:
   emqx_data:
   backend_storage:
   letsencrypt:
