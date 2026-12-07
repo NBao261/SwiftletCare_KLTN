@@ -2,8 +2,7 @@
 import type { InstallationPlanInput } from '@/apis/shared/installationPlans.api'
 import type { InstallationPlan, InstallationPlanLine, InstallationPlanStatus } from '@/types'
 
-// Giới hạn form, khớp validator của backend
-export const MAX_CONTROLLERS_PER_ZONE = 4
+// Giới hạn form, khớp validator của backend; mỗi Zone một Bộ điều khiển
 export const MAX_CAMERAS_PER_HOUSE = 2
 export const PLAN_NOTE_MAX_LENGTH = 1000
 export const MAX_EXTRA_CHECKLIST = 10
@@ -41,10 +40,13 @@ export function canReportLine(line: Pick<InstallationPlanLine, 'state'>, status:
   return (status === 'ALLOCATED' || status === 'INSTALLING') && (line.state === 'ALLOCATED' || line.state === 'RECEIVED')
 }
 
+// Zone trong form; controllerId là Bộ điều khiển đang chạy ở đó (đã có thì không lắp thêm)
+export interface PlanZone { _id: string; name: string; controllerId?: string }
+
 // Giá trị form đang gõ (chuỗi)
 export interface PlanForm {
-  // zone_id → số Bộ điều khiển
-  controllers: Record<string, string>
+  // zone_id → có lắp Bộ điều khiển không
+  controllers: Record<string, boolean>
   cameras: string
   note: string
   extraChecklist: string[]
@@ -53,7 +55,6 @@ export interface PlanForm {
 export type PlanFormErrorCode = 'range' | 'length' | 'empty' | 'tooMany'
 
 export interface PlanFormErrors {
-  controllers: Record<string, PlanFormErrorCode>
   cameras?: PlanFormErrorCode
   note?: PlanFormErrorCode
   extraChecklist: Record<number, PlanFormErrorCode>
@@ -62,17 +63,17 @@ export interface PlanFormErrors {
 }
 
 export function emptyPlanForm(zoneIds: string[]): PlanForm {
-  return { controllers: Object.fromEntries(zoneIds.map(id => [id, '0'])), cameras: '0', note: '', extraChecklist: [] }
+  return { controllers: Object.fromEntries(zoneIds.map(id => [id, false])), cameras: '0', note: '', extraChecklist: [] }
 }
 
-// Điền form từ kế hoạch nháp: đếm Bộ điều khiển theo Zone, camera của nhà
-export function formFromPlan(plan: InstallationPlan, zoneIds: string[]): PlanForm {
+// Điền form từ kế hoạch nháp. Zone đã có Bộ điều khiển (đăng ký sau khi lập nháp) bỏ chọn: không lắp thêm được
+export function formFromPlan(plan: InstallationPlan, zoneIds: string[], takenZoneIds: ReadonlySet<string> = new Set()): PlanForm {
   const form = emptyPlanForm(zoneIds)
-  const counts = new Map<string, number>()
   for (const line of plan.devices) {
-    if (line.kind === 'SENSOR' && line.zone_id) counts.set(line.zone_id, (counts.get(line.zone_id) ?? 0) + 1)
+    if (line.kind === 'SENSOR' && line.zone_id && line.zone_id in form.controllers && !takenZoneIds.has(line.zone_id)) {
+      form.controllers[line.zone_id] = true
+    }
   }
-  for (const [zoneId, count] of counts) form.controllers[zoneId] = String(count)
   form.cameras = String(plan.devices.filter(line => line.kind === 'CAMERA').length)
   form.note = plan.note ?? ''
   form.extraChecklist = [...plan.extra_checklist]
@@ -87,13 +88,8 @@ function countOf(raw: string): number {
 }
 
 export function validatePlanForm(form: PlanForm): PlanFormErrors {
-  const errors: PlanFormErrors = { controllers: {}, extraChecklist: {} }
-  let total = 0
-  for (const [zoneId, raw] of Object.entries(form.controllers)) {
-    const count = countOf(raw)
-    if (Number.isNaN(count) || count > MAX_CONTROLLERS_PER_ZONE) errors.controllers[zoneId] = 'range'
-    else total += count
-  }
+  const errors: PlanFormErrors = { extraChecklist: {} }
+  let total = Object.values(form.controllers).filter(Boolean).length
   const cameras = countOf(form.cameras)
   if (Number.isNaN(cameras) || cameras > MAX_CAMERAS_PER_HOUSE) errors.cameras = 'range'
   else total += cameras
@@ -103,20 +99,20 @@ export function validatePlanForm(form: PlanForm): PlanFormErrors {
   form.extraChecklist.forEach((item, index) => {
     if (item.trim().length > EXTRA_CHECKLIST_MAX_LENGTH) errors.extraChecklist[index] = 'length'
   })
-  if (total === 0 && Object.keys(errors.controllers).length === 0 && !errors.cameras) errors.total = 'empty'
+  if (total === 0 && !errors.cameras) errors.total = 'empty'
   return errors
 }
 
 export function hasPlanFormErrors(errors: PlanFormErrors): boolean {
-  return Object.keys(errors.controllers).length > 0 || Object.keys(errors.extraChecklist).length > 0
+  return Object.keys(errors.extraChecklist).length > 0
     || Boolean(errors.cameras || errors.note || errors.total)
 }
 
 // Dữ liệu gửi: chỉ Zone có Bộ điều khiển, bỏ dòng checklist trống
 export function toPlanBody(form: PlanForm): InstallationPlanInput {
   const zones = Object.entries(form.controllers)
-    .map(([zone_id, raw]) => ({ zone_id, controllers: countOf(raw) }))
-    .filter(zone => zone.controllers > 0)
+    .filter(([, install]) => install)
+    .map(([zone_id]) => ({ zone_id, controllers: 1 }))
   const note = form.note.trim()
   return {
     zones,

@@ -1,15 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import { Button, FieldError, Input, Modal, Textarea } from '@/components/ui'
+import { Button, FieldError, Input, Modal, Textarea, Toggle } from '@/components/ui'
 import {
   EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, emptyPlanForm, formFromPlan, hasPlanFormErrors, toPlanBody,
-  validatePlanForm, type PlanForm, type PlanFormErrorCode,
+  validatePlanForm, type PlanForm, type PlanFormErrorCode, type PlanZone,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { useInstallationPlanActions } from '@/hooks/shared/useInstallationPlans'
-import { getApiErrorGroup } from '@/lib/apiError'
+import { getApiErrorCode, getApiErrorGroup } from '@/lib/apiError'
 import { useToastStore } from '@/stores/toastStore'
 import type { InstallationPlan } from '@/types'
 
@@ -22,7 +22,7 @@ const ERROR_KEY: Record<PlanFormErrorCode, InstallationKey> = {
 
 interface InstallationPlanFormModalProps {
   houseId: string
-  zones: Array<{ _id: string; name: string }>
+  zones: PlanZone[]
   // Bản nháp đang sửa; trống là lập mới
   plan: InstallationPlan | null
   onClose: () => void
@@ -36,8 +36,10 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
   const { create, update, submit } = useInstallationPlanActions()
   const [form, setForm] = useState<PlanForm>(() => {
     const zoneIds = zones.map(zone => zone._id)
-    return plan ? formFromPlan(plan, zoneIds) : emptyPlanForm(zoneIds)
+    const taken = new Set(zones.filter(zone => zone.controllerId).map(zone => zone._id))
+    return plan ? formFromPlan(plan, zoneIds, taken) : emptyPlanForm(zoneIds)
   })
+  const allTaken = zones.length > 0 && zones.every(zone => zone.controllerId)
   const [isSubmitted, setIsSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // Đã lưu mà gửi lỗi: lần bấm sau sửa bản đã lưu, không lập bản thứ hai
@@ -45,7 +47,7 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
   const isPending = create.isPending || update.isPending || submit.isPending
 
   const errors = validatePlanForm(form)
-  const shown = isSubmitted ? errors : { controllers: {}, extraChecklist: {} }
+  const shown = isSubmitted ? errors : { extraChecklist: {} }
   const setField = (patch: Partial<PlanForm>) => setForm(previous => ({ ...previous, ...patch }))
 
   async function save(thenSubmit: boolean): Promise<void> {
@@ -60,7 +62,8 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
       push(t(thenSubmit ? 'form.submitted' : 'form.saved'))
       onClose()
     } catch (saveError) {
-      setError(!savedId && getApiErrorGroup(saveError) === 'conflict' ? t('form.conflict') : apiErrorMessage(saveError))
+      if (getApiErrorCode(saveError) === 'ZONE_HAS_CONTROLLER') setError(t('form.zoneTaken'))
+      else setError(!savedId && getApiErrorGroup(saveError) === 'conflict' ? t('form.conflict') : apiErrorMessage(saveError))
     }
   }
 
@@ -78,23 +81,30 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
         ) : (
           <div className="flex flex-col gap-2">
             <span className="label-caption">{t('form.controllers')}</span>
+            <p className="text-xs text-warmGray">{t('form.controllersHelp')}</p>
             <ul className="flex flex-col divide-y divide-warmGray/10 rounded-xl border border-warmGray/20 px-3">
               {zones.map(zone => (
-                <li key={zone._id} className="flex items-center justify-between gap-3 py-2">
-                  <label htmlFor={`plan-zone-${zone._id}`} className="min-w-0 truncate text-sm text-charcoal">{zone.name}</label>
-                  <div className="w-24">
-                    <Input
-                      id={`plan-zone-${zone._id}`}
-                      inputMode="numeric"
-                      className="text-right"
-                      value={form.controllers[zone._id] ?? ''}
-                      error={shown.controllers[zone._id] ? t(ERROR_KEY[shown.controllers[zone._id]]) : undefined}
-                      onChange={event => setField({ controllers: { ...form.controllers, [zone._id]: event.target.value } })}
-                    />
+                <li key={zone._id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-charcoal">{zone.name}</p>
+                    <p className="truncate text-xs text-warmGray">
+                      {zone.controllerId
+                        ? t('form.zoneHasController', { id: zone.controllerId })
+                        : t(form.controllers[zone._id] ? 'form.zoneWillInstall' : 'form.zoneNoController')}
+                    </p>
                   </div>
+                  {/* Zone đã có Bộ điều khiển: không có công tắc, tránh hiểu là sẽ lắp thêm */}
+                  {!zone.controllerId && (
+                    <Toggle
+                      checked={Boolean(form.controllers[zone._id])}
+                      aria-label={t('form.installIn', { zone: zone.name })}
+                      onChange={checked => setField({ controllers: { ...form.controllers, [zone._id]: checked } })}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
+            {allTaken && <p className="text-xs text-warmGray">{t('form.allZonesTaken')}</p>}
           </div>
         )}
 

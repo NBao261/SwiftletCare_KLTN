@@ -23,6 +23,7 @@ const TONE_BY_CODE = {
   DEVICE_ALREADY_REGISTERED: 'warning',
   DEVICE_IN_OTHER_FARM: 'warning',
   DEVICE_RESERVED: 'warning',
+  ZONE_HAS_CONTROLLER: 'warning',
   SETUP_LOCATION_NOT_ALLOWED: 'error',
 } as const satisfies Record<string, FailureTone>
 
