@@ -39,8 +39,9 @@ describe('G-03 — Chuyển đổi dữ liệu bằng chứng chuỗi thời gia
     expect(source.data.map(d => d.value)).toEqual([55.2, 58.1, 82.0, 57.4])
     expect(source.highlight).toContain('82')
     expect(source.badge1).toContain('Số mẫu: 4')
-    expect(source.badge2).toContain('Trung bình: 63.2 dB')
-    expect(source.refLabel).toBe('Trung bình: 63.2 dB')
+    // Số theo tiếng Việt: dấu phẩy thập phân
+    expect(source.badge2).toContain('Trung bình: 63,2 dB')
+    expect(source.refLabel).toBe('Trung bình: 63,2 dB')
 
     // Điểm đỉnh 82 dB phải được đánh dấu bất thường
     const peakPoint = source.data[2]
@@ -76,7 +77,7 @@ describe('G-03 — Chuyển đổi dữ liệu bằng chứng chuỗi thời gia
     expect(source.unit).toBe(' %')
     expect(source.title).toContain('độ ẩm')
     expect(source.data).toHaveLength(4)
-    expect(source.highlight).toContain('93.5')
+    expect(source.highlight).toContain('93,5')
 
     // Mẫu nhảy vọt phải được gắn nhãn bất thường
     const anomalyPoint = source.data[2]
@@ -128,6 +129,8 @@ describe('G-03 — Chuyển đổi dữ liệu bằng chứng chuỗi thời gia
     expect(source.badge1).toContain('35 con') // Tổng chim vào: 14 + 18 + 2 + 1 = 35
     expect(source.badge2).toContain('25 con') // Tổng chim ra: 2 + 3 + 12 + 8 = 25
     expect(source.data.map(d => d.value)).toEqual([14, 18, 2, 1])
+    // 35 / 4 = 8,75: giữ số lẻ, không làm tròn mất
+    expect(source.refLabel).toBe('Trung bình mỗi 5 phút: 8,8 con')
   })
 
   it('buildBirdCountEvidenceSource: trả về null khi mảng buckets rỗng', () => {

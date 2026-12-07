@@ -1,5 +1,5 @@
 // Bằng chứng của cảnh báo; nguồn 'missing' không phải 0
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell, ResponsiveContainer } from 'recharts'
 import { PlayCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
@@ -10,7 +10,7 @@ import type { SessionRecordingLink } from '@/types/expert/alerts.types'
 import { useFarms } from '@/hooks/shared/useFarms'
 import { useZoneStore } from '@/stores/zoneStore'
 import { useAlertEvidence } from '@/hooks/domain-expert/useExpertAlerts'
-import { buildAlertEvidence, type EvidenceSource } from './alertEvidence'
+import { buildAlertEvidence, evidenceNumber, type EvidenceSource } from './alertEvidence'
 import { formatDate, localizeAlertTitle } from '@/lib/helpers'
 import { useLanguageStore } from '@/stores/languageStore'
 import OnsiteCheckSection from '@/components/common/OnsiteCheckSection'
@@ -28,7 +28,7 @@ function ChartTooltip({ active, payload, label, unit }: {
   return (
     <div className="rounded-lg border border-warmGray/15 bg-white px-3 py-1.5 text-xs shadow-lg">
       <p className="font-semibold text-charcoal">{label}</p>
-      <p className="text-warmGray">{t('Giá trị:')} <b className="text-charcoal">{payload[0].value}{unit}</b></p>
+      <p className="text-warmGray">{t('Giá trị:')} <b className="text-charcoal">{evidenceNumber(payload[0].value)}{unit}</b></p>
     </div>
   )
 }
@@ -50,10 +50,8 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
           <XAxis dataKey="time" tick={{ fontSize: 10, fill: '#878380' }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={40} />
           <YAxis domain={src.domain} ticks={src.ticks} interval={0} tick={{ fontSize: 10, fill: '#878380' }} axisLine={false} tickLine={false} unit={src.unit} />
           <Tooltip content={<ChartTooltip unit={src.unit} />} />
-          {src.refY !== undefined && (
-            <ReferenceLine y={src.refY} stroke="#F59E0B" strokeDasharray="4 3" strokeWidth={1.5}
-              label={{ value: src.refLabel, position: 'insideTopRight', fontSize: 9, fill: '#B45309' }} />
-          )}
+          {/* Nhãn trung bình không vẽ trong biểu đồ: chữ nhỏ đè lên cột và lên mốc giờ của trục */}
+          {src.refY !== undefined && <ReferenceLine y={src.refY} stroke="#F59E0B" strokeDasharray="4 3" strokeWidth={1.5} />}
           <Bar dataKey="value" radius={[3, 3, 0, 0]}>
             {src.data.map((entry, index) => (
               <Cell key={index} fill={entry.isAnomaly ? '#D53F35' : (src.barColor ?? '#D4D0CB')} />
@@ -61,6 +59,12 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
           </Bar>
         </BarChart>
       </ResponsiveContainer>
+      {src.refLabel && (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-warmGray">
+          <span aria-hidden className="w-4 border-t-2 border-dashed border-[#F59E0B]" />
+          {src.refLabel}
+        </p>
+      )}
     </div>
   )
 }
@@ -125,7 +129,8 @@ export default function MultimodalEvidenceCharts({ alert }: Props) {
   const [showAllVerdicts, setShowAllVerdicts] = useState(false)
 
   // Chuyển dữ liệu thật từ GET /alerts/{id}/evidence thành cấu hình biểu đồ
-  const cfg = useMemo(() => buildAlertEvidence(alert, evidence), [alert, evidence])
+  // Không memo: nhãn và số theo ngôn ngữ, đổi ngôn ngữ thì component vẽ lại và tính lại
+  const cfg = buildAlertEvidence(alert, evidence)
 
   if (isLoading) {
     return (
