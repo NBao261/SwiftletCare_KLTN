@@ -114,12 +114,14 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
     to: new Date(alert.created_at.getTime() + EVIDENCE_WINDOW_MS),
   }
   const zone = alert.zone_id ? await Zone.findById(alert.zone_id).select('house_id').lean() : null
+  // Số chim và video chỉ đối chiếu được với tiếng ồn: đàn chim có phản ứng không (ALERT-FR-014)
+  const withFlock = alert.type === 'NOISE_ANOMALY'
   const [samples, buckets, deviceAlerts] = await Promise.all([
     zone
       ? Telemetry.find({ zone_id: zone._id, timestamp: { $gte: window.from, $lte: window.to } })
         .select('-_id timestamp temperature humidity nh3_ppm co2_ppm sound_db').sort({ timestamp: 1 }).lean()
       : [],
-    zone ? sumHouseBuckets(zone.house_id, window.from, window.to) : [],
+    zone && withFlock ? sumHouseBuckets(zone.house_id, window.from, window.to) : [],
     zone
       ? Alert.find({ zone_id: new Types.ObjectId(String(zone._id)), type: { $in: DEVICE_ALERT_TYPES }, status: { $in: OPEN_STATUSES } })
         .sort({ created_at: -1 }).populate(ALERT_PEOPLE_POPULATE).lean()
@@ -128,8 +130,8 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
   return {
     ...base, window,
     telemetry: source('samples', samples),
-    bird_counts: source('buckets', buckets),
+    ...(withFlock && { bird_counts: source('buckets', buckets) }),
     device_alerts: deviceAlerts,
-    recording: zone ? await sessionRecording(zone.house_id, alert.created_at) : null,
+    recording: zone && withFlock ? await sessionRecording(zone.house_id, alert.created_at) : null,
   }
 }

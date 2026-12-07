@@ -9,7 +9,6 @@ export type FalseAlertGroup = ProposalGroup;
 
 const FALSE_ALERT_GROUP: Partial<Record<AlertType, FalseAlertGroup>> = {
   THRESHOLD_BREACH: 'thresholds',
-  FORECAST_BREACH: 'thresholds',
   NOISE_ANOMALY: 'detection',
   LOW_RETURN_RATE: 'return_rate_drop',
 };

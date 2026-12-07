@@ -7,7 +7,7 @@ import TuningSaveBar from './TuningSaveBar'
 import TuningStepperInput from './TuningStepperInput'
 import { TuningRangeList } from './TuningRangeTip'
 import type { ExpertDetectionTuning, ExpertVerdictStats } from '@/types/expert.types'
-import { t, translated } from '@/i18n'
+import { t } from '@/i18n'
 import { DEFAULT_DETECTION_TUNING, DETECTION_TUNING_LIMITS } from '@/constants/tuningLimits'
 
 // 5 tham số phát hiện của Zone; khoảng và mặc định khớp backend detectionTuning.util.ts
@@ -36,45 +36,35 @@ interface Props {
 
 const DEFAULT_DETECTION: ExpertDetectionTuning = DEFAULT_DETECTION_TUNING
 
-const TYPE_LABELS: Record<string, string> = translated({
-  NOISE_ANOMALY: 'Tiếng ồn bất thường',
-  SENSOR_ANOMALY: 'Cảm biến bất thường',
-  LOW_RETURN_RATE: 'Tỷ lệ chim về thấp',
-})
-
-// Ghi chú một dòng về kết luận của chuyên gia trong kỳ: chưa có, toàn đúng, hay loại báo giả nhiều nhất
+// Trong các loại có kết luận, chỉ tiếng ồn có tham số ở thẻ này (cảm biến không có, tỷ lệ về tổ có thẻ riêng)
 function VerdictStatsHint({ stats }: { stats: ExpertVerdictStats[] }) {
-  const totalVerdicts = stats.reduce((acc, s) => acc + s.confirmed + s.rejected, 0)
-  const title = t('Tỷ lệ kết luận đúng của loại cảnh báo này trong kỳ')
+  const noise = stats.find(s => s.type === 'NOISE_ANOMALY')
+  const rejected = noise?.rejected ?? 0
+  const total = (noise?.confirmed ?? 0) + rejected
+  const title = t('Tỷ lệ kết luận đúng của cảnh báo tiếng ồn trong kỳ')
 
-  if (totalVerdicts === 0) {
-    return <p title={title} className="rounded-xl bg-warmGray/10 px-3 py-2 text-small text-graphite">{t('Chưa có cảnh báo nào được kết luận trong kỳ, chưa đủ để đánh giá các tham số này.')}</p>
+  if (total === 0) {
+    return <p title={title} className="rounded-xl bg-warmGray/10 px-3 py-2 text-small text-graphite">{t('Chưa có cảnh báo tiếng ồn nào được kết luận trong kỳ, chưa đủ để đánh giá các tham số này.')}</p>
   }
 
-  const worst = [...stats].filter(s => (s.confirmed + s.rejected) > 0 && s.rejected > 0)
-    .sort((a, b) => (b.rejected / (b.confirmed + b.rejected)) - (a.rejected / (a.confirmed + a.rejected)))[0]
-
-  if (!worst) {
+  if (rejected === 0) {
     return (
       <p title={title} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-accent-50 px-3 py-2 text-small text-graphite">
-        <span>{t('Mọi cảnh báo trong kỳ đều được xác nhận đúng.')}</span>
-        <Badge tone="positive">{t('100% chuẩn xác ({{n}}/{{n}})', { n: totalVerdicts })}</Badge>
+        <span>{t('Mọi cảnh báo tiếng ồn trong kỳ đều được xác nhận đúng.')}</span>
+        <Badge tone="positive">{t('100% chuẩn xác ({{n}}/{{n}})', { n: total })}</Badge>
       </p>
     )
   }
 
-  const total = worst.confirmed + worst.rejected
-  const rejPct = Math.round((worst.rejected / total) * 100)
-  const label = TYPE_LABELS[worst.type] ?? worst.type
-  const hint = worst.type === 'NOISE_ANOMALY' ? t('Tăng mức ồn vượt nền.') : t('Điều chỉnh tham số phát hiện tương ứng.')
+  const rejPct = Math.round((rejected / total) * 100)
 
   return (
     <div title={title} className="flex flex-col gap-1 rounded-xl bg-climateOrange/10 px-3 py-2 text-small text-graphite">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold text-charcoal">{t('Khuyến nghị độ nhạy')}</span>
-        <Badge tone="warning">{t('{{pct}} % báo động giả ({{n}}/{{total}})', { pct: rejPct, n: worst.rejected, total })}</Badge>
+        <Badge tone="warning">{t('{{pct}} % báo động giả ({{n}}/{{total}})', { pct: rejPct, n: rejected, total })}</Badge>
       </div>
-      <span>{t('Cảnh báo {{type}} có tỷ lệ báo động giả cao. Khuyến nghị: {{hint}}', { type: label, hint })}</span>
+      <span>{t('Chuyên gia bác bỏ nhiều cảnh báo tiếng ồn bất thường. Có thể tăng mức ồn vượt nền hoặc thời gian ồn kéo dài tối thiểu.')}</span>
     </div>
   )
 }

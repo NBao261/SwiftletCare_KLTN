@@ -29,3 +29,8 @@ export interface AlertNewEvent {
   alertId: string; severity: AlertSeverity; type: AlertType
   title: string; message: string; snapshotUrl?: string
 }
+
+// Nhóm dữ liệu vừa đổi (backend WsDataChanged), không kèm dữ liệu
+export interface DataChangedEvent {
+  resources: string[]
+}
