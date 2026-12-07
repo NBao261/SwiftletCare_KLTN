@@ -32,7 +32,7 @@ Hướng dẫn Review 2 bắt buộc demo chạy trên staging đã khai báo tr
 
 ### 2.1. VPS
 
-- **Cỡ máy:** 2 vCPU, 4 GB RAM, ≥ 60 GB SSD, Ubuntu 24.04 LTS. Model không chạy trên VPS nên không cần máy 4 vCPU / 8 GB như plan §15.2 bước 1.
+- **Cỡ máy:** 2 vCPU, 4 GB RAM, 50 GB SSD (máy đang thuê, đo ngày 07/12/2026), Ubuntu 24.04 LTS. Model không chạy trên VPS nên không cần máy 4 vCPU / 8 GB như plan §15.2 bước 1.
 - **Vị trí:** Singapore hoặc Việt Nam, để video ít trễ.
 - **Nhà cung cấp, theo thứ tự ưu tiên:**
   1. Tín dụng của GitHub Student Developer Pack (DigitalOcean).
