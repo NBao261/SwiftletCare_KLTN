@@ -29,7 +29,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
   en: {
     THRESHOLD_BREACH:    'Environment threshold breach',
     NODE_OFFLINE:        'Device offline',
-    SPEAKER_FAILURE:     'Lullaby speaker fault',
+    SPEAKER_FAILURE:     'Attractant speaker fault',
     MISTING_INEFFECTIVE: 'Misting ineffective',
     NOISE_ANOMALY:       'Abnormal noise',
     LOW_RETURN_RATE:     'Low bird return rate',

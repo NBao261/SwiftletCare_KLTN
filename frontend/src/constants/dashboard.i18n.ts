@@ -229,9 +229,9 @@ const en: Record<DashboardKey, string> = {
   'env.sourceDefault': 'System default thresholds. NH3 and CO2 are temporary, alert-only values awaiting the expert',
   'env.sourceManual': 'Thresholds set by the {setter} on {date}. NH3 and CO2 are alert-only.',
   'env.setter.FARM_OWNER': 'Farm Owner',
-  'env.setter.DOMAIN_EXPERT': 'domain expert',
-  'env.setter.FARM_TECHNICIAN': 'technician',
-  'env.setter.ADMIN': 'administrator',
+  'env.setter.DOMAIN_EXPERT': 'Domain Expert',
+  'env.setter.FARM_TECHNICIAN': 'Technician',
+  'env.setter.ADMIN': 'Administrator',
   'env.setter.other': 'user',
 
   'camera.title': 'Bird entrance camera',

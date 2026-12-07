@@ -23,7 +23,7 @@ const vi = {
   'action.cancel': 'Huỷ kế hoạch',
   'action.receive': 'Nhận thiết bị',
   'action.report': 'Báo thiếu hay hỏng',
-  'action.openWorkOrder': 'Mở phiếu',
+  'action.openWorkOrder': 'Xem phiếu',
 
   'line.kind': 'Loại',
   'line.zone': 'Zone',
@@ -68,7 +68,7 @@ const vi = {
   'receive.title': 'Nhận thiết bị',
   'receive.label': 'Mã thiết bị trên nhãn',
   'receive.placeholder': 'VD: node_101',
-  'receive.hint': 'Nhận xong, hệ thống mở phiếu lắp đặt cho thiết bị đó.',
+  'receive.hint': 'Nhận xong, hệ thống tạo phiếu lắp đặt cho thiết bị đó.',
   'receive.notInPlan': 'Thiết bị này không thuộc kế hoạch lắp đặt của nhà.',
   'receive.done': 'Đã nhận thiết bị {device}',
   'receive.required': 'Nhập mã trên nhãn.',
@@ -109,7 +109,7 @@ const en: Record<InstallationKey, string> = {
   'action.cancel': 'Cancel the plan',
   'action.receive': 'Receive a device',
   'action.report': 'Report missing or defective',
-  'action.openWorkOrder': 'Open',
+  'action.openWorkOrder': 'View work order',
 
   'line.kind': 'Type',
   'line.zone': 'Zone',

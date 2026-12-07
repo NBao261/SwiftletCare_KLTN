@@ -35,8 +35,8 @@ const BY_CODE: Record<string, RegistrationFailure> = {
   },
   DEVICE_RESERVED: {
     tone: 'warning',
-    title: 'Máy này đã được cấp cho kế hoạch lắp đặt của một nhà khác',
-    detail: 'Lắp máy ở đúng nhà của kế hoạch, hoặc nhờ Quản trị viên cấp lại máy.',
+    title: 'Thiết bị này đã được cấp cho kế hoạch lắp đặt của một nhà khác',
+    detail: 'Lắp thiết bị ở đúng nhà của kế hoạch, hoặc nhờ Quản trị viên cấp thiết bị khác.',
   },
   SETUP_LOCATION_NOT_ALLOWED: {
     tone: 'error',

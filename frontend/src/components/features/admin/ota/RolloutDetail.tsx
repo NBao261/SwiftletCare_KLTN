@@ -13,7 +13,7 @@ import type { FirmwareRollout, OtaProgress, RolloutAction, RolloutTarget } from 
 const CONFIRM_TEXT: Record<'cancel', { title: string; description: string; label: string }> = {
   cancel: {
     title: 'Huỷ đợt cập nhật?',
-    description: 'Máy còn đang chờ sẽ không nhận bản cập nhật. Máy đang tải vẫn cập nhật xong. Không hoàn tác được.',
+    description: 'Bộ điều khiển còn đang chờ sẽ không nhận bản cập nhật. Bộ điều khiển đang tải vẫn cập nhật xong. Không hoàn tác được.',
     label: 'Huỷ đợt',
   },
 }
@@ -148,7 +148,7 @@ export default function RolloutDetail({ rollout, onlineIds, locationById, progre
       {rollout.paused_reason === 'FAILURE' && rollout.status === 'PAUSED' && (
         <p className="flex items-start gap-2 rounded-2xl bg-orange-50 p-4 text-sm text-orange-700">
           <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
-          {t('Đợt tự dừng vì có máy cập nhật lỗi. Máy đó đã quay về bản cũ và vẫn chạy bình thường. Kiểm tra máy rồi bấm Thử lại, hoặc Tiếp tục để gửi các máy còn lại.')}
+          {t('Đợt tự dừng vì có bộ điều khiển cập nhật lỗi. Bộ điều khiển đó đã quay về bản cũ và vẫn chạy bình thường. Kiểm tra rồi bấm Thử lại, hoặc Tiếp tục để gửi các bộ điều khiển còn lại.')}
         </p>
       )}
 

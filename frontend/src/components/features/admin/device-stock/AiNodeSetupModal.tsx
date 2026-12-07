@@ -51,7 +51,7 @@ export default function AiNodeSetupModal({ device, onClose }: { device: Provisio
         {device?.stock_status === 'IN_SERVICE' && (
           <p className="flex items-start gap-2 rounded-2xl bg-orange-50 p-4 text-sm text-orange-700">
             <WarningCircleIcon size={18} className="mt-0.5 shrink-0" aria-hidden />
-            {t('Camera này đang dùng. Máy nào nhập mã sẽ thay máy đếm chim đang chạy, máy cũ bị ngắt kết nối.')}
+            {t('Camera này đang chạy. Máy tính nào nhập mã sẽ thay máy tính đang đếm chim, máy tính cũ bị ngắt kết nối.')}
           </p>
         )}
 

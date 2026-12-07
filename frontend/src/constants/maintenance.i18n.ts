@@ -23,7 +23,7 @@ const vi = {
   // Khung kế hoạch
   'list.subtitle': 'Chu kỳ bảo trì của bơm, quạt, cảm biến và béc phun theo từng nhà. Bạn nhập chu kỳ theo khuyến cáo của nhà sản xuất hoặc kinh nghiệm nuôi.',
   'list.subtitleExpert': 'Chu kỳ bảo trì do chủ nhà yến đặt. Bạn góp ý chu kỳ hoặc danh sách kiểm; chủ nhà yến quyết định sửa.',
-  'list.subtitleTechnician': 'Chu kỳ bảo trì do chủ nhà yến đặt cho các nhà bạn được giao. Đến hạn, hệ thống mở phiếu công việc phòng ngừa ở trang Phiếu công việc.',
+  'list.subtitleTechnician': 'Chu kỳ bảo trì do chủ nhà yến đặt cho các nhà bạn được giao. Đến hạn, hệ thống tạo phiếu bảo trì ở trang Phiếu công việc.',
   'list.create': 'Tạo kế hoạch',
   'list.needHouse': 'Chọn một nhà yến ở bộ lọc phía trên để tạo kế hoạch',
   'due.short': 'Kế hoạch đến hạn hoặc quá hạn',

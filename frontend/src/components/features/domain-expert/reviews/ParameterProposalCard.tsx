@@ -152,7 +152,7 @@ export default function ParameterProposalCard({
             <><span className="font-semibold text-charcoal">{t('Giá trị đo tại chỗ')}:</span> {String(measuredValue)} · </>
           )}
           <Link to="/work-orders" state={{ workOrderId: review.work_order_id }} className="font-semibold text-accent-700 hover:underline">
-            {t('Mở phiếu công việc')}
+            {t('Xem phiếu công việc')}
           </Link>
         </p>
       )}
