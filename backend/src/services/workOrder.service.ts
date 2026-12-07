@@ -1222,7 +1222,7 @@ function assertReplaceable(line: PlanLine | undefined): void {
   if (line.node_id) throw ConflictError('Thiết bị đã đăng ký: dùng luồng thay thiết bị')
 }
 
-// Thiết bị thiếu hay hỏng: bỏ thiết bị khỏi dòng (giữ lại để Quản trị viên thu hồi), xin thiết bị khác, phiếu lắp đặt chờ thiết bị
+// Thiết bị thiếu hay hỏng: bỏ thiết bị khỏi dòng (hỏng thì thu hồi khỏi kho), xin thiết bị khác, phiếu lắp đặt chờ thiết bị
 export async function requestInstallationReplacement(
   planId: unknown, lineId: unknown, user: CurrentUser, problem: { kind: PlanProblem; note?: string; photo?: string },
 ): Promise<IWorkOrder | null> {
@@ -1244,14 +1244,22 @@ export async function requestInstallationReplacement(
   )
   if (!updated) throw ConflictError('Kế hoạch lắp đặt vừa được người khác cập nhật, hãy tải lại')
   const house = await House.findById(plan.house_id).select('name').lean()
-  // Thiết bị hỏng không quay lại kho: thu hồi luôn, kẻo lại được cấp cho nhà khác hay chính dòng này
+  // Thiết bị hỏng không quay lại kho: thu hồi luôn, kẻo lại được cấp cho nhà khác hay chính dòng này.
+  // Thu hồi sau khi gỡ khỏi dòng (thiết bị còn trong kế hoạch mở thì không thu hồi được); lỗi thì vẫn báo Quản trị viên
+  let notRevoked = false
   if (problem.kind === 'DEFECTIVE' && line.provisioned_device_id) {
     const reason = `Hỏng khi nhận ở nhà "${house?.name ?? ''}"${problem.note ? `: ${problem.note}` : ''}`
-    await revokeProvisionedDevice(String(user._id), String(line.provisioned_device_id), reason)
+    try {
+      await revokeProvisionedDevice(String(user._id), String(line.provisioned_device_id), reason)
+    } catch (err) {
+      notRevoked = true
+      logger.warn('Thu hồi thiết bị hỏng khi nhận thất bại', { err, provisionedDeviceId: String(line.provisioned_device_id) })
+    }
   }
   await notifyAdmins({
     title: `Cần cấp thiết bị thay cho kế hoạch lắp đặt: ${DEVICE_KIND_LABEL[line.kind]}`,
-    body: `Nhà "${house?.name ?? ''}": thiết bị ${problem.kind === 'MISSING' ? 'không có trong hàng nhận' : 'hỏng khi nhận'}. Cấp một thiết bị cùng loại từ kho.`,
+    body: `Nhà "${house?.name ?? ''}": thiết bị ${problem.kind === 'MISSING' ? 'không có trong hàng nhận' : 'hỏng khi nhận'}. Cấp một thiết bị cùng loại từ kho.`
+      + (notRevoked ? ' Thiết bị hỏng chưa thu hồi được, thu hồi nó trong Kho thiết bị.' : ''),
     scope: { farm_id: plan.farm_id, house_id: plan.house_id },
   })
   const wo = line.work_order_id ? await WorkOrder.findById(line.work_order_id) : null

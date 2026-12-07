@@ -13,7 +13,8 @@ import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { Telemetry } from '@/models/telemetry.model'
 import { User } from '@/models/user.model'
 import { WorkOrder } from '@/models/workOrder.model'
-import { notifyUser } from '@/services/notification.service'
+import { notifyAdmins, notifyUser } from '@/services/notification.service'
+import * as provisionedDeviceService from '@/services/provisionedDevice.service'
 import { createProvisionedDevice } from '@/services/provisionedDevice.service'
 import { verifyInstallationWorkOrders } from '@/services/workOrder.service'
 import type { Role } from '@/types'
@@ -304,6 +305,17 @@ describe('kế hoạch lắp đặt', () => {
     await InstallationPlan.updateOne({ _id: id }, { $set: { status: 'COMMISSIONED' } })
     const stock = await ctx.admin$.get('/admin/provisioned-devices?available=true&kind=SENSOR').expect(200)
     expect(stock.body.data.map((d: { device_id: string }) => d.device_id)).not.toContain('ctl_a')
+  })
+
+  it('thu hồi máy hỏng thất bại thì vẫn ghi báo hỏng và báo Quản trị viên tự thu hồi', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    const revoke = jest.spyOn(provisionedDeviceService, 'revokeProvisionedDevice').mockRejectedValueOnce(new Error('đang dùng'))
+    await ctx.tech$.upload(`/installation-plans/${id}/report`)
+      .field('index', '0').field('problem', 'DEFECTIVE').field('note', 'Vỏ hộp nứt').attach('photo', photo, jpg).expect(200)
+    revoke.mockRestore()
+    expect((await InstallationPlan.findById(id).lean())!.devices[0].problem?.kind).toBe('DEFECTIVE')
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('chưa thu hồi được') }))
   })
 
   it('sửa bản nháp với ghi chú trống thì xoá ghi chú cũ', async () => {
