@@ -31,8 +31,8 @@ export default function LoginPage(): JSX.Element {
 
   return (
     <>
-      <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">Đăng nhập</h1>
-      <p className="mt-1.5 text-center text-sm text-warmGray">Giám sát và điều khiển nhà yến từ xa</p>
+      <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">{t('Đăng nhập')}</h1>
+      <p className="mt-1.5 text-center text-sm text-warmGray">{t('Giám sát và điều khiển nhà yến từ xa')}</p>
 
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
         <Input
@@ -57,7 +57,7 @@ export default function LoginPage(): JSX.Element {
           to="/forgot-password"
           className="-mt-2 self-end text-xs font-semibold text-charcoal underline underline-offset-2"
         >
-          Quên mật khẩu?
+          {t('Quên mật khẩu?')}
         </Link>
         {errorMessage && <ErrorNotice>{errorMessage}</ErrorNotice>}
         <Button type="submit" size="lg" loading={login.isPending} className="mt-2 w-full">
@@ -65,7 +65,7 @@ export default function LoginPage(): JSX.Element {
         </Button>
       </form>
       <Link to="/privacy" className="mt-6 self-center text-xs text-warmGray underline underline-offset-2 hover:text-charcoal">
-        Chính sách quyền riêng tư
+        {t('Chính sách quyền riêng tư')}
       </Link>
     </>
   );

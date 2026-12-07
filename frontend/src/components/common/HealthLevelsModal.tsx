@@ -155,7 +155,7 @@ export default function HealthLevelsModal({ open, onClose, house, readOnlyNote }
               </ul>
             </div>
 
-            {/* Sửa được: Về mặc định + Lưu sát nhau bên phải; chỉ xem: lý do (đóng bằng ✕ ở góc) */}
+            {/* Sửa được: Khôi phục mặc định + Lưu sát nhau bên phải; chỉ xem: lý do (đóng bằng ✕ ở góc) */}
             <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-5 sm:flex-row sm:items-center sm:justify-end">
               {canEdit ? (
                 <>

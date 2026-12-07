@@ -105,7 +105,7 @@ export async function getSwitchingReview(user: CurrentUser, zoneId: string, date
   const proposal = await CoefficientProposal.findOne({ zone_id: zone._id, source: 'SWITCHING_REVIEW', review_date: day })
     .sort({ created_at: -1 }).lean()
   if (proposal) return { ...review, proposal, predicted: proposal.predicted ?? null, reason: null }
-  if (!review.needs_review) return { ...review, proposal: null, predicted: null, reason: 'Trong hạn mức đóng cắt và không có chu kỳ ngắn' }
+  if (!review.needs_review) return { ...review, proposal: null, predicted: null, reason: 'Trong giới hạn bật tắt mỗi ngày và không có chu kỳ ngắn' }
   const live = await suggestTuning(zone, review.to < now ? review.to : now, { minimiseSwitching: true })
   return {
     ...review, proposal: null, predicted: 'predicted' in live ? live.predicted : null,
@@ -208,7 +208,7 @@ export async function runFalseAlertReview(now = new Date()): Promise<number> {
         current, proposed: {}, source: 'FALSE_ALERT_REVIEW', evidence,
         notice: {
           title: `Cần xem lại ${GROUP_LABEL[group]}: ${place} có nhiều cảnh báo giả`,
-          body: `${falseCount}/${counted.length} cảnh báo ${TYPE_LABEL[type]} trong ${FALSE_ALERT_WINDOW_DAYS} ngày bị bác, kiểm tra tại chỗ thấy bình thường hoặc là báo động giả. Đặt giá trị mới hoặc bác đề xuất.`,
+          body: `${falseCount}/${counted.length} cảnh báo ${TYPE_LABEL[type]} trong ${FALSE_ALERT_WINDOW_DAYS} ngày bị bác bỏ, kiểm tra tại chỗ thấy bình thường hoặc là báo động giả. Đặt giá trị mới hoặc bác đề xuất.`,
         },
       })
       opened++

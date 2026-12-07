@@ -132,7 +132,7 @@ export default function DomainExpertWeatherRulesPage() {
             <div className="flex gap-2">
               <Button variant="secondary" size="sm" onClick={() => setRejectingAt(proposal.proposed_at)} disabled={approve.isPending}>{t('Từ chối')}</Button>
               <Button size="sm" loading={approve.isPending} onClick={() => decide(approve.mutateAsync(proposal.proposed_at), 'Đã duyệt, luật mới có hiệu lực từ lần tính kế tiếp.')}>
-                {t('Duyệt đề xuất')}
+                {t('Duyệt')}
               </Button>
             </div>
           )}

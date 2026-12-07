@@ -116,7 +116,7 @@ export async function getExpertQueue(user: CurrentUser, farmId: string, now = ne
     },
     {
       kind: 'weather_proposal', total: weather.length,
-      items: weather.slice(0, limit).map(h => ({ id: String(h._id), title: 'Đề xuất luật bù thời tiết', house_name: h.name, at: h.weather_rules_proposal!.proposed_at, reminded: false })),
+      items: weather.slice(0, limit).map(h => ({ id: String(h._id), title: 'Đề xuất luật phun sương theo thời tiết', house_name: h.name, at: h.weather_rules_proposal!.proposed_at, reminded: false })),
     },
     {
       kind: 'profile_draft', total: profileTotal,

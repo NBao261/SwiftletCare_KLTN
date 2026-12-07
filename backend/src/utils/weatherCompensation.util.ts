@@ -35,7 +35,7 @@ export interface ForecastSummary {
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 export function assertValidWeatherRules(rules: WeatherRuleInput[]): void {
-  if (rules.length > MAX_WEATHER_RULES) throw BadRequestError(`Mỗi nhà tối đa ${MAX_WEATHER_RULES} luật bù thời tiết`)
+  if (rules.length > MAX_WEATHER_RULES) throw BadRequestError(`Mỗi nhà tối đa ${MAX_WEATHER_RULES} luật phun sương theo thời tiết`)
   rules.forEach((rule, i) => {
     const at = `Luật ${i + 1}`
     if (!WEATHER_METRICS.includes(rule.metric)) throw BadRequestError(`${at}: điều kiện không hỗ trợ`)

@@ -282,7 +282,7 @@ export async function acceptInvitation(token: string, user: CurrentUser): Promis
   }
   // 1 email = 1 role
   if (user.role !== invitation.invited_role) {
-    throw ConflictError(`Lời mời dành cho ${ROLE_LABEL[invitation.invited_role]} nhưng tài khoản này là ${ROLE_LABEL[user.role]}. Hãy dùng email khác`)
+    throw ConflictError(`Lời mời dành cho ${ROLE_LABEL[invitation.invited_role]} nhưng tài khoản này là ${ROLE_LABEL[user.role]}. Dùng email khác`)
   }
 
   // Farm không còn thì báo lỗi mà lời mời vẫn chờ, không bị tiêu mất
@@ -618,7 +618,7 @@ export async function updateHouse(
   if (input.floors !== undefined) {
     const highest = await Zone.findOne({ house_id: house._id }).sort({ floor: -1 }).select('floor').lean()
     if (highest && input.floors < (highest.floor ?? 1)) {
-      throw BadRequestError(`Nhà còn khu vực ở tầng ${highest.floor}, số tầng không thể ít hơn`)
+      throw BadRequestError(`Nhà còn Zone ở tầng ${highest.floor}, số tầng không thể ít hơn`)
     }
     house.floors = input.floors
   }
@@ -727,7 +727,7 @@ export async function deleteZone(zoneId: string, user: CurrentUser): Promise<voi
 export async function getZone(zoneId: string, user: CurrentUser): Promise<IZone> {
   const { zone, house, farm } = await findZoneChainOrThrow(zoneId)
   // Administrator xem ở mọi farm
-  if (!canAccessHouse(farm, house, user, 'device')) throw ForbiddenError('Không có quyền trên zone này')
+  if (!canAccessHouse(farm, house, user, 'device')) throw ForbiddenError('Bạn không có quyền với Zone này')
   return zone
 }
 

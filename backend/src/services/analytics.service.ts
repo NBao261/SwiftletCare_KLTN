@@ -194,7 +194,7 @@ export async function getControlPerformance(user: CurrentUser, query: { zoneId: 
 
 export async function compareZones(user: CurrentUser, zoneIds: string[], range: string) {
   if (zoneIds.length === 0) throw BadRequestError('Cần ít nhất 1 zoneId')
-  if (zoneIds.length > 6) throw BadRequestError('So sánh tối đa 6 zone cùng lúc')
+  if (zoneIds.length > 6) throw BadRequestError('So sánh tối đa 6 Zone cùng lúc')
 
   const { from, to } = resolveRange(range)
 

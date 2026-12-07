@@ -37,7 +37,7 @@ const ACTION_VARIANT: Record<OwnerAction, 'primary' | 'secondary' | 'danger'> = 
   start: 'primary', done: 'primary', receive: 'primary', approve: 'primary', reopen: 'secondary', reassign: 'secondary', cancel: 'danger',
 };
 
-// Ba mốc của máy thay theo thứ tự
+// Ba mốc của thiết bị thay theo thứ tự
 function replacementSteps(replacement: WorkOrderReplacement): { key: WorkOrderKey; at: string | null }[] {
   return [
     { key: 'detail.replacementRequested', at: replacement.requested_at },
@@ -85,7 +85,7 @@ export default function WorkOrderDetailDrawer({
   const push = useToastStore(state => state.push);
   const navigate = useNavigate();
   const { recordChecklist } = useWorkOrderActions();
-  // Mục checklist chờ xác nhận ghi Lỗi khi máy lắp đặt chưa đăng ký (là báo máy hỏng)
+  // Mục checklist chờ xác nhận ghi Lỗi khi thiết bị lắp đặt chưa đăng ký (là báo thiết bị hỏng)
   const [pendingDefect, setPendingDefect] = useState<{ itemIndex: number; note?: string | null } | null>(null);
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
@@ -193,7 +193,7 @@ export default function WorkOrderDetailDrawer({
               </section>
             )}
 
-            {/* Máy thay từ kho: đã yêu cầu, Quản trị viên đã cấp, đã nhận */}
+            {/* Thiết bị thay từ kho: đã yêu cầu, Quản trị viên đã cấp, đã nhận */}
             {workOrder.replacement && (
               <section className="flex flex-col gap-3">
                 <p className="text-sm font-semibold text-charcoal">{t('detail.replacement')}</p>
@@ -207,7 +207,7 @@ export default function WorkOrderDetailDrawer({
                     ))}
                   </ol>
                   <p className="text-sm text-graphite">{replacementLine(workOrder.replacement)}</p>
-                  {/* Đã nhận máy: thay thiết bị bằng luồng thay sẵn có ở trang Thiết bị rồi báo xong */}
+                  {/* Đã nhận thiết bị: thay thiết bị bằng luồng thay sẵn có ở trang Thiết bị rồi báo xong */}
                   {workOrder.replacement.received_at && workOrder.status === 'IN_PROGRESS' && actor !== 'reader' && (
                     <p className="text-sm text-graphite">
                       {t('detail.replaceHint')} <Link to="/devices" className="font-semibold text-charcoal underline">{t('detail.openDevices')}</Link>
@@ -217,7 +217,7 @@ export default function WorkOrderDetailDrawer({
               </section>
             )}
 
-            {/* Phiếu lắp đặt: máy đã đăng ký chưa; đang kiểm tra thì các điều còn thiếu */}
+            {/* Phiếu lắp đặt: thiết bị đã đăng ký chưa; đang kiểm tra thì các điều còn thiếu */}
             {workOrder.kind === 'INSTALLATION' && (
               <section className="flex flex-col gap-3">
                 <p className="text-sm font-semibold text-charcoal">{t('detail.device')}</p>
@@ -247,7 +247,7 @@ export default function WorkOrderDetailDrawer({
             {/* checklist của phiếu phòng ngừa và lắp đặt: kết quả, ghi chú, ảnh từng mục */}
             {hasChecklist(workOrder) && (workOrder.checklist ?? []).length > 0 && (
               <section className="flex flex-col gap-3">
-                <p className="text-sm font-semibold text-charcoal">{t('detail.checklist')}</p>
+                <p className="text-sm font-semibold text-charcoal">{t(workOrder.kind === 'INSTALLATION' ? 'detail.checklistInstallation' : 'detail.checklist')}</p>
                 <ol className="flex flex-col gap-2">
                   {(workOrder.checklist ?? []).map((entry, index) => (
                     <li key={`${index}-${entry.item}`} className="flex flex-col gap-1 rounded-xl border border-warmGray/30 p-3">
@@ -261,7 +261,7 @@ export default function WorkOrderDetailDrawer({
                       </div>
                       {entry.note && <p className="whitespace-pre-line break-words text-xs text-graphite">{entry.note}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warmGray">
-                        {entry.at && <span>{dateTime(entry.at)} · {entry.by ? personNames.get(entry.by) ?? NO_VALUE : NO_VALUE}</span>}
+                        {entry.at && <span>{dateTime(entry.at)} · {entry.by_name ?? (entry.by && personNames.get(entry.by)) ?? NO_VALUE}</span>}
                         {entry.photo_url && (
                           <a href={entry.photo_url} target="_blank" rel="noreferrer" className="font-semibold text-charcoal underline">
                             {t('detail.checklistPhoto')}
@@ -271,7 +271,7 @@ export default function WorkOrderDetailDrawer({
                       {entry.repair_work_order_id && <span className="text-xs font-semibold text-safetyOrange">{t('detail.checklistRepair')}</span>}
                       {canRecordChecklist && (
                         <div className="flex gap-2 pt-1">
-                          {/* Phiếu lắp đặt đã đăng ký máy: máy hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
+                          {/* Phiếu lắp đặt đã đăng ký thiết bị: thiết bị hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
                           {(workOrder.kind === 'INSTALLATION' && workOrder.node_id ? ['OK'] as const : ['OK', 'DEFECT'] as const).map(result => (
                             <Button
                               key={result}
@@ -300,10 +300,15 @@ export default function WorkOrderDetailDrawer({
                 </dl>
               ) : workOrder.done_at || workOrder.result ? (
                 <div className="flex flex-col gap-3 rounded-xl border border-warmGray/30 p-3">
-                  <dl className="grid grid-cols-2 gap-3">
-                    <Field label={t('detail.cause')}>{workOrder.cause ? t(`cause.${workOrder.cause}`) : NO_VALUE}</Field>
-                    <Field label={t('detail.result')}>{workOrder.result ? t(workOrder.kind === 'INSTALLATION' ? 'result.installed' : `result.${workOrder.result}`) : NO_VALUE}</Field>
-                  </dl>
+                  {/* Lắp đặt không có nguyên nhân hỏng; kết quả chỉ có khi đã duyệt */}
+                  {workOrder.kind === 'INSTALLATION' ? workOrder.result && (
+                    <dl><Field label={t('detail.result')}>{t('result.installed')}</Field></dl>
+                  ) : (
+                    <dl className="grid grid-cols-2 gap-3">
+                      <Field label={t('detail.cause')}>{workOrder.cause ? t(`cause.${workOrder.cause}`) : NO_VALUE}</Field>
+                      <Field label={t('detail.result')}>{workOrder.result ? t(`result.${workOrder.result}`) : NO_VALUE}</Field>
+                    </dl>
+                  )}
                   {workOrder.work_note && (
                     <dl><Field label={t('detail.workNote')}><span className="whitespace-pre-line font-normal">{workOrder.work_note}</span></Field></dl>
                   )}
@@ -337,7 +342,7 @@ export default function WorkOrderDetailDrawer({
                     <li key={`${entry.at}-${entry.to}`} className="flex flex-col gap-0.5 text-sm">
                       <span className="font-semibold text-charcoal">{isReassign ? t('action.reassign') : t(`status.${entry.to}`)}</span>
                       <span className="text-xs text-warmGray">
-                        {dateTime(entry.at)} · {entry.by ? personNames.get(entry.by) ?? NO_VALUE : t('detail.system')}
+                        {dateTime(entry.at)} · {entry.by ? entry.by_name ?? personNames.get(entry.by) ?? NO_VALUE : t('detail.system')}
                       </span>
                       {note && <span className="text-xs text-graphite">{t('detail.historyNote', { note })}</span>}
                     </li>

@@ -309,7 +309,8 @@ describe('kết cục của lần tới nhà', () => {
     expect((await admin$.get('/admin/replacement-requests?status=ALLOCATED').expect(200)).body.data[0].allocated_device_id).toBe('ESP-SPARE')
     expect((await tech$.get(`/work-orders/${wo._id}`).expect(200)).body.data.replacement.device_id).toBe('ESP-SPARE')
 
-    await tech$.post(`/work-orders/${wo._id}/replacement/receive`, { deviceId: 'CAM-1' }).expect(409)
+    const wrong = await tech$.post(`/work-orders/${wo._id}/replacement/receive`, { deviceId: 'CAM-1' }).expect(409)
+    expect(wrong.body.error.code).toBe('WRONG_REPLACEMENT_DEVICE')
     const received = await tech$.post(`/work-orders/${wo._id}/replacement/receive`, { deviceId: 'ESP-SPARE' }).expect(200)
     expect(received.body.data.status).toBe('IN_PROGRESS')
     expect(received.body.data.replacement.received_at).toBeTruthy()

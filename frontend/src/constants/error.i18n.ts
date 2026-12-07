@@ -20,7 +20,7 @@ const vi: Record<ApiErrorSentenceKey, string> = {
 
 const en: Record<ApiErrorSentenceKey, string> = {
   network: 'Could not reach the server. Check your connection and try again.',
-  server: 'The server is having a problem. Please try again in a few minutes.',
+  server: 'The server is having a problem. Try again in a few minutes.',
   rateLimited: 'You are going too fast. Try again in {n} seconds.',
   rateLimitedNoWait: 'You are going too fast. Wait a moment and try again.',
   session: 'Your session has expired. Sign in again to continue.',
@@ -55,7 +55,7 @@ const viCodes: Record<ApiErrorCode, string> = {
   INVALID_CURRENT_PASSWORD: 'Mật khẩu hiện tại chưa đúng.',
   PASSWORD_UNCHANGED: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
   INVALID_RESET_TOKEN: 'Mã đặt lại không đúng hoặc đã hết hạn. Gửi lại mã mới.',
-  ACCOUNT_DISABLED: 'Tài khoản này đã bị khoá. Liên hệ quản trị viên để mở lại.',
+  ACCOUNT_DISABLED: 'Tài khoản này đã bị khoá. Liên hệ Quản trị viên để mở lại.',
   HAS_ACTIVE_DEVICES: 'Còn thiết bị đang dùng ở đây. Gỡ thiết bị ở tab Thiết bị của từng nhà yến rồi thử lại.',
   DUPLICATE_NAME: 'Đã có mục trùng tên. Đặt tên khác.',
   RATING_CLOSED: 'Đã hết hạn chấm ngày này.',

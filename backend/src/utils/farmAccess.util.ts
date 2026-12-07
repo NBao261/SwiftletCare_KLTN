@@ -74,11 +74,11 @@ export async function findFarmOrThrow(farmId: string): Promise<IFarm> {
 
 export async function findZoneChainOrThrow(zoneId: string): Promise<{ zone: IZone; house: IHouse; farm: IFarm }> {
   const zone = await Zone.findById(zoneId)
-  if (!zone) throw NotFoundError('Không tìm thấy zone')
+  if (!zone) throw NotFoundError('Không tìm thấy Zone')
   // farm_id lưu sẵn: lấy House và Farm song song
   const [house, farm] = await Promise.all([House.findById(zone.house_id), Farm.findById(zone.farm_id)])
-  if (!house) throw NotFoundError('Không tìm thấy house của zone')
-  if (!farm) throw NotFoundError('Không tìm thấy farm của zone')
+  if (!house) throw NotFoundError('Không tìm thấy nhà yến của Zone')
+  if (!farm) throw NotFoundError('Không tìm thấy trang trại của Zone')
   return { zone, house, farm }
 }
 
@@ -136,7 +136,7 @@ export async function assertZoneAccess(
   scope: AccessScope = 'farm',
 ): Promise<{ zone: IZone; house: IHouse; farm: IFarm }> {
   const chain = await findZoneChainOrThrow(zoneId)
-  if (!canAccessHouse(chain.farm, chain.house, user, scope)) throw ForbiddenError('Không có quyền trên zone này')
+  if (!canAccessHouse(chain.farm, chain.house, user, scope)) throw ForbiddenError('Bạn không có quyền với Zone này')
   return chain
 }
 

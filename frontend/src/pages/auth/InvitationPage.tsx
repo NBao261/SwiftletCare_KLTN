@@ -41,9 +41,9 @@ export default function InvitationPage() {
     return (
       <div className="flex min-h-screen items-center justify-center px-4">
         <Card size="lg" className="w-full max-w-md text-center">
-          <h1 className="text-xl font-bold text-charcoal">Lời mời không tồn tại</h1>
-          <p className="mt-2 text-sm text-warmGray">Đường dẫn có thể sai hoặc lời mời đã bị xoá.</p>
-          <Link to="/login" className="mt-6 inline-block font-semibold text-charcoal underline">Về trang đăng nhập</Link>
+          <h1 className="text-xl font-bold text-charcoal">{t('Lời mời không tồn tại')}</h1>
+          <p className="mt-2 text-sm text-warmGray">{t('Đường dẫn có thể sai hoặc lời mời đã bị xoá.')}</p>
+          <Link to="/login" className="mt-6 inline-block font-semibold text-charcoal underline">{t('Về trang đăng nhập')}</Link>
         </Card>
       </div>
     )
@@ -93,22 +93,24 @@ export default function InvitationPage() {
   return (
     <div className="flex min-h-screen items-center justify-center px-4 py-10">
       <Card size="lg" className="w-full max-w-md">
-        <p className="label-caption">Lời mời tham gia trang trại</p>
-        <h1 className="mt-1 text-2xl font-bold text-charcoal">{farm?.name ?? 'Farm'}</h1>
+        <p className="label-caption">{t('Lời mời tham gia trang trại')}</p>
+        <h1 className="mt-1 text-2xl font-bold text-charcoal">{farm?.name ?? t('Trang trại')}</h1>
         <p className="mt-1 text-sm text-warmGray">{farm?.address}</p>
 
         <div className="mt-5 rounded-xl bg-warmGray/5 px-4 py-3 text-sm">
-          <p><span className="text-warmGray">Email được mời:</span> <span className="font-semibold text-charcoal">{invitation.invited_email}</span></p>
-          <p className="mt-1"><span className="text-warmGray">Vai trò:</span> <span className="font-semibold text-charcoal">{INVITE_ROLE_LABEL[invitation.invited_role]}</span></p>
+          <p><span className="text-warmGray">{t('Email được mời:')}</span> <span className="font-semibold text-charcoal">{invitation.invited_email}</span></p>
+          <p className="mt-1"><span className="text-warmGray">{t('Vai trò:')}</span> <span className="font-semibold text-charcoal">{INVITE_ROLE_LABEL[invitation.invited_role]}</span></p>
         </div>
 
         {isExpired ? (
           <p className="mt-5 rounded-xl bg-alertRed/10 px-4 py-3 text-sm font-medium text-alertRed">
-            Lời mời này đã {invitation.status === 'ACCEPTED' ? 'được chấp nhận' : invitation.status === 'DECLINED' ? 'bị từ chối' : 'hết hạn'} trước đó.
+            {invitation.status === 'ACCEPTED'
+              ? t('Lời mời này đã được chấp nhận trước đó.')
+              : invitation.status === 'DECLINED' ? t('Lời mời này đã bị từ chối trước đó.') : t('Lời mời này đã hết hạn trước đó.')}
           </p>
         ) : !userExists ? (
           <form onSubmit={handleCreateAccount} noValidate className="mt-5 flex flex-col gap-3">
-            <p className="text-sm text-warmGray">Email này chưa có tài khoản. Đặt họ tên và mật khẩu để tham gia trang trại.</p>
+            <p className="text-sm text-warmGray">{t('Email này chưa có tài khoản. Đặt họ tên và mật khẩu để tham gia trang trại.')}</p>
             <Input
               label="Họ và tên"
               required
@@ -123,7 +125,7 @@ export default function InvitationPage() {
               type="password"
               required
               autoComplete="new-password"
-              placeholder={`Ít nhất ${PASSWORD_MIN_LENGTH} ký tự`}
+              placeholder={t('Ít nhất {{n}} ký tự', { n: PASSWORD_MIN_LENGTH })}
               maxLength={PASSWORD_MAX_LENGTH}
               value={password}
               onChange={e => setPassword(e.target.value)}

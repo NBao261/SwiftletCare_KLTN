@@ -275,7 +275,7 @@ export async function clearRelayOverride(nodeId: string, user: CurrentUser, rela
   await logAction(user._id, 'RELAY_OVERRIDE_CLEARED', 'sensor_node', String(node._id), {})
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
     title: 'Kỹ thuật viên đã trả về tự động',
-    body: `Mọi relay của ${node.device_id} ở Zone "${chain.zone.name}" đã trở lại điều khiển tự động.`,
+    body: `Mọi rơ-le của ${node.device_id} ở Zone "${chain.zone.name}" đã trở lại điều khiển tự động.`,
   })
   return node
 }
@@ -795,6 +795,8 @@ export async function replaceSensorNode(
 }
 
 export type RemoteCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA'
+// Tên lệnh trong câu người dùng đọc, không đưa mã lệnh ra màn hình
+const COMMAND_LABEL: Record<RemoteCommand, string> = { RESTART: 'khởi động lại', PUSH_CONFIG: 'gửi lại cấu hình', OTA: 'cập nhật firmware' }
 
 // Firmware < 1.4.0 bỏ qua command: API báo 202 mà thiết bị không làm gì. Xét theo từng thiết bị
 const COMMANDS_NEED_FIRMWARE: RemoteCommand[] = ['RESTART', 'OTA']
@@ -932,7 +934,7 @@ export async function changeDeviceWifi(nodeId: string, user: CurrentUser, input:
     )
   }
   if (!publishDeviceCommand(node.device_id, 'SET_WIFI', { ssid: input.ssid, password: input.password })) {
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
   node.wifi_change = { ssid: input.ssid, status: 'PENDING', requested_at: new Date(), requested_by: user._id as never }
   await node.save()
@@ -952,7 +954,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   assertInService(node)
   const chain = await assertZoneAccess(String(node.zone_id), user, 'device')
   if (user.role !== 'ADMIN' && input.command !== 'RESTART') {
-    throw ForbiddenError('Chỉ quản trị viên gửi được lệnh đẩy cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại thiết bị')
+    throw ForbiddenError('Chỉ Quản trị viên gửi được lệnh gửi lại cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại được thiết bị')
   }
   // Kiểm lệnh trước trạng thái: URL sai thì báo đúng lý do đó
   if (input.command === 'OTA') {
@@ -966,8 +968,8 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
 
   if (COMMANDS_NEED_FIRMWARE.includes(input.command) && !versionAtLeast(node.firmware_version, COMMAND_SUPPORT_SINCE)) {
     throw NotImplementedError(
-      `Firmware ${node.firmware_version} trên thiết bị chưa xử lý lệnh ${input.command}. Cần firmware ${COMMAND_SUPPORT_SINCE} trở lên ` +
-      '(nạp lần đầu bằng ElegantOTA trong LAN hoặc USB). PUSH_CONFIG vẫn dùng được.',
+      `Firmware ${node.firmware_version} trên thiết bị chưa nhận lệnh ${COMMAND_LABEL[input.command]} từ xa. ` +
+      `Nạp firmware ${COMMAND_SUPPORT_SINCE} trở lên qua USB. Lệnh gửi lại cấu hình vẫn dùng được.`,
     )
   }
 
@@ -995,7 +997,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
 
   if (!delivered) {
     // Không ghi ota_pending khi lệnh chưa rời backend
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
 
   if (input.command === 'OTA' && input.ota) {
@@ -1018,7 +1020,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   const actor = user.role === 'ADMIN' ? 'Quản trị viên' : 'Kỹ thuật viên'
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
     title: `${actor} đã gửi lệnh tới thiết bị`,
-    body: `Lệnh ${input.command} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
+    body: `Lệnh ${COMMAND_LABEL[input.command]} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
   })
   return node
 }
@@ -1045,7 +1047,7 @@ export async function retryFailedOta(nodeId: string, user: CurrentUser) {
   assertAllowedFirmwareUrl(failed.url)
   await assertNotInRollout(node._id)
   if (!publishDeviceCommand(node.device_id, 'OTA', { version: failed.version, url: failed.url, sha256: failed.sha256 })) {
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
   node.ota_pending = { version: failed.version, url: failed.url, sha256: failed.sha256, requested_at: new Date(), requested_by: user._id as never }
   node.ota_failed = undefined

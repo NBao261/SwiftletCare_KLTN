@@ -1,4 +1,4 @@
-// ADMIN: Yêu cầu máy thay của phiếu công việc chờ thiết bị (OPS-FR-011), API /admin/replacement-requests
+// ADMIN: Yêu cầu thiết bị thay của phiếu công việc chờ thiết bị (OPS-FR-011), API /admin/replacement-requests
 import { useState } from 'react'
 import { Badge, Button, SectionCard } from '@/components/ui'
 import DataTable, { type DataTableColumn } from '@/components/ui/DataTable'
@@ -16,7 +16,7 @@ import type { ReplacementRequest, ReplacementRequestStatus } from '@/types'
 // DataTable cố định 10 dòng
 const PAGE_SIZE = 10
 
-// Không hiện số đo hay cảnh báo môi trường của nhà (FARM-FR-009): chỉ nơi, loại máy và máy hỏng
+// Không hiện số đo hay cảnh báo môi trường của nhà (FARM-FR-009): chỉ nơi, loại thiết bị và thiết bị hỏng
 export default function AdminReplacementRequestsPage() {
   const [status, setStatus] = useState<ReplacementRequestStatus>('OPEN')
   const [page, setPage] = useState(1)
@@ -36,7 +36,7 @@ export default function AdminReplacementRequestsPage() {
     },
     { key: 'kind', header: 'Loại', className: 'w-[14%]', render: r => <Badge tone="neutral">{t(r.kind === 'SENSOR' ? 'Bộ điều khiển' : 'Camera đếm chim')}</Badge> },
     {
-      key: 'damaged', header: 'Máy hỏng', className: 'w-[20%]',
+      key: 'damaged', header: 'Thiết bị hỏng', className: 'w-[20%]',
       render: r => (
         <div className="flex min-w-0 flex-col">
           <span className="truncate text-charcoal">{r.damaged_device_id ?? NO_VALUE}</span>
@@ -48,18 +48,18 @@ export default function AdminReplacementRequestsPage() {
     status === 'OPEN'
       ? {
         key: 'actions', header: '', align: 'right', className: 'w-[30%]',
-        render: r => <Button size="sm" onClick={() => setTarget(r)}>{t('Cấp máy')}</Button>,
+        render: r => <Button size="sm" onClick={() => setTarget(r)}>{t('Cấp thiết bị')}</Button>,
       }
       : {
-        key: 'allocated', header: 'Máy đã cấp', className: 'w-[30%]',
-        // Cấp nhầm máy: cấp lại trước khi nhận thì thay máy đã cấp (api-spec allocate)
+        key: 'allocated', header: 'Thiết bị đã cấp', className: 'w-[30%]',
+        // Cấp nhầm thiết bị: cấp lại trước khi nhận thì thay thiết bị đã cấp (api-spec allocate)
         render: r => (
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col">
               <span className="truncate font-semibold text-charcoal">{r.allocated_device_id ?? NO_VALUE}</span>
               {r.allocated_at && <span className="text-small text-warmGray">{formatDateTime(r.allocated_at)}</span>}
             </div>
-            <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setTarget(r)}>{t('Đổi máy')}</Button>
+            <Button variant="secondary" size="sm" className="shrink-0" onClick={() => setTarget(r)}>{t('Đổi thiết bị')}</Button>
           </div>
         ),
       },
@@ -72,10 +72,10 @@ export default function AdminReplacementRequestsPage() {
 
   return (
     <SectionCard
-      description={t('Phiếu công việc chờ máy thay, yêu cầu cũ nhất trước. Máy đã cấp chờ Kỹ thuật viên nhận bằng mã trên nhãn.')}
+      description={t('Phiếu công việc chờ thiết bị thay, yêu cầu cũ nhất trước. Thiết bị đã cấp chờ Kỹ thuật viên nhận bằng mã trên nhãn.')}
       action={(
         <StatusTabs
-          ariaLabel={t('Trạng thái yêu cầu máy thay')}
+          ariaLabel={t('Trạng thái yêu cầu thiết bị thay')}
           value={status}
           onChange={changeStatus}
           tabs={[
@@ -86,7 +86,7 @@ export default function AdminReplacementRequestsPage() {
       )}
     >
       {isLoading && <LoadingSkeleton count={5} className="h-14 w-full" />}
-      {isError && <LoadError title={t('Không tải được yêu cầu máy thay')} error={error} onRetry={() => void refetch()} />}
+      {isError && <LoadError title={t('Không tải được yêu cầu thiết bị thay')} error={error} onRetry={() => void refetch()} />}
       {!isLoading && !isError && (
         <div className="flex flex-col gap-3">
           <DataTable
@@ -94,7 +94,7 @@ export default function AdminReplacementRequestsPage() {
             rows={records}
             getRowKey={r => r.work_order_id}
             minRows={total > limit ? PAGE_SIZE : 0}
-            emptyMessage={status === 'OPEN' ? 'Không có yêu cầu máy thay nào chờ cấp.' : 'Chưa có máy nào đã cấp mà chờ nhận.'}
+            emptyMessage={status === 'OPEN' ? 'Không có yêu cầu thiết bị thay nào chờ cấp.' : 'Chưa có thiết bị nào đã cấp mà chờ nhận.'}
           />
           <Pagination page={page} limit={limit} total={total} onChange={setPage} variant="full" />
         </div>

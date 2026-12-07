@@ -84,7 +84,7 @@ export async function readSourceForDevice(authorization: unknown) {
     throw UnauthorizedError('Sai tài khoản thiết bị')
   }
   const camera = await CameraNode.findOne({ device_id: credentials.deviceId, ...IN_SERVICE }).select('+camera_source +camera_source.password_encrypted').lean()
-  if (!camera) throw NotFoundError('Nút AI chưa được gắn vào nhà yến nào')
+  if (!camera) throw NotFoundError('Camera đếm chim chưa được gắn vào nhà yến nào')
   const source = camera.camera_source
   if (!source) return { version: 0, rtsp_url: null }
   const password = source.password_encrypted ? decryptSecret(source.password_encrypted, sourceKey()) : null

@@ -13,7 +13,8 @@ import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { Telemetry } from '@/models/telemetry.model'
 import { User } from '@/models/user.model'
 import { WorkOrder } from '@/models/workOrder.model'
-import { notifyUser } from '@/services/notification.service'
+import { notifyAdmins, notifyUser } from '@/services/notification.service'
+import * as provisionedDeviceService from '@/services/provisionedDevice.service'
 import { createProvisionedDevice } from '@/services/provisionedDevice.service'
 import { verifyInstallationWorkOrders } from '@/services/workOrder.service'
 import type { Role } from '@/types'
@@ -290,6 +291,31 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.tech$.upload(`/installation-plans/${id}/report`).field('index', '0').field('problem', 'DEFECTIVE').expect(422)
     await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_a' }).expect(200)
     await ctx.owner$.post(`/installation-plans/${id}/cancel`, { reason: 'Đổi thiết kế' }).expect(409)
+  })
+
+  it('máy báo hỏng bị thu hồi khỏi kho kèm lý do, không cấp lại được kể cả sau khi kế hoạch xong', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    await ctx.tech$.upload(`/installation-plans/${id}/report`)
+      .field('index', '0').field('problem', 'DEFECTIVE').field('note', 'Vỏ hộp nứt').attach('photo', photo, jpg).expect(200)
+    const entry = (await ProvisionedDevice.findOne({ device_id: 'ctl_a' }).lean())!
+    expect(entry.revoked_at).toBeInstanceOf(Date)
+    expect(entry.revoke_reason).toBe('Hỏng khi nhận ở nhà "H": Vỏ hộp nứt')
+    await ctx.admin$.post(`/installation-plans/${id}/allocate`, { items: [{ index: 0, provisioned_device_id: await ctx.stock('ctl_a') }] }).expect(409)
+    await InstallationPlan.updateOne({ _id: id }, { $set: { status: 'COMMISSIONED' } })
+    const stock = await ctx.admin$.get('/admin/provisioned-devices?available=true&kind=SENSOR').expect(200)
+    expect(stock.body.data.map((d: { device_id: string }) => d.device_id)).not.toContain('ctl_a')
+  })
+
+  it('thu hồi máy hỏng thất bại thì vẫn ghi báo hỏng và báo Quản trị viên tự thu hồi', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    const revoke = jest.spyOn(provisionedDeviceService, 'revokeProvisionedDevice').mockRejectedValueOnce(new Error('đang dùng'))
+    await ctx.tech$.upload(`/installation-plans/${id}/report`)
+      .field('index', '0').field('problem', 'DEFECTIVE').field('note', 'Vỏ hộp nứt').attach('photo', photo, jpg).expect(200)
+    revoke.mockRestore()
+    expect((await InstallationPlan.findById(id).lean())!.devices[0].problem?.kind).toBe('DEFECTIVE')
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('chưa thu hồi được') }))
   })
 
   it('sửa bản nháp với ghi chú trống thì xoá ghi chú cũ', async () => {

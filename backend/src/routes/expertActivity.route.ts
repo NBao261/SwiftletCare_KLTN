@@ -36,7 +36,7 @@ router.put('/reviews/:id/revert', requireRole('DOMAIN_EXPERT'), param('id').isMo
 // Đề xuất: chuyên gia quyết, Chủ nhà yến khi trang trại không có chuyên gia (service kiểm)
 router.put('/reviews/:id/apply', param('id').isMongoId(), body('values').optional().isObject(), validate, expertActivityController.applyProposal)
 router.put('/reviews/:id/reject', param('id').isMongoId(),
-  body('note').isString().trim().notEmpty().withMessage('Bác đề xuất phải ghi lý do').isLength({ max: 1000 }),
+  body('note').isString().trim().notEmpty().withMessage('Từ chối đề xuất phải ghi lý do').isLength({ max: 1000 }),
   validate, expertActivityController.rejectReviewProposal)
 
 router.get('/proposals',

@@ -76,9 +76,9 @@ function ringChange(old: CountingRing, next: CountingRing): string {
 export function describeStructuredChange(key: string, before: unknown, after: unknown): ChangeLine[] | null {
   if (key === 'profiles') {
     return diffByKey<Profile>(list(before), list(after), profile => profile.name ?? '', {
-      added: profile => t('Thêm hồ sơ {{name}} ({{span}}): {{windows}}', { name: profile.name ?? '', span: spanText(profile.from, profile.to), windows: windowsText(profile) }),
-      removed: profile => t('Bỏ hồ sơ {{name}} ({{span}}): {{windows}}', { name: profile.name ?? '', span: spanText(profile.from, profile.to), windows: windowsText(profile) }),
-      changed: (old, next) => t('Sửa hồ sơ {{name}}: {{change}}', { name: next.name ?? '', change: differences(old, next) }),
+      added: profile => t('Thêm lịch {{name}} ({{span}}): {{windows}}', { name: profile.name ?? '', span: spanText(profile.from, profile.to), windows: windowsText(profile) }),
+      removed: profile => t('Bỏ lịch {{name}} ({{span}}): {{windows}}', { name: profile.name ?? '', span: spanText(profile.from, profile.to), windows: windowsText(profile) }),
+      changed: (old, next) => t('Sửa lịch {{name}}: {{change}}', { name: next.name ?? '', change: differences(old, next) }),
     })
   }
   if (key === 'temporary') {

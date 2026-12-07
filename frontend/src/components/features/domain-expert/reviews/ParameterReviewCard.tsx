@@ -44,7 +44,7 @@ export const REVIEW_STATUS_TONE: Record<ParameterReviewStatus, { label: string; 
   REVERTED: { label: 'Đã hoàn tác', tone: 'critical' },
   ADJUSTED: { label: 'Chuyên gia đã chỉnh', tone: 'neutral' },
   PROPOSED: { label: 'Chờ quyết định', tone: 'warning' },
-  REJECTED: { label: 'Đã bác', tone: 'critical' },
+  REJECTED: { label: 'Đã từ chối', tone: 'critical' },
 };
 
 // Tên mục theo nhóm tham số (Zone, nhà hoặc camera)
