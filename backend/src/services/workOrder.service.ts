@@ -581,7 +581,7 @@ export interface CompleteWorkOrderInput {
 
 // Loại cảnh báo có tham số chỉnh được; loại khác không kết luận báo động giả được
 const FALSE_ALERT_GROUP: Partial<Record<AlertType, ParameterProposal['group']>> = {
-  THRESHOLD_BREACH: 'thresholds', FORECAST_BREACH: 'thresholds', NOISE_ANOMALY: 'detection', LOW_RETURN_RATE: 'return_rate_drop',
+  THRESHOLD_BREACH: 'thresholds', NOISE_ANOMALY: 'detection', LOW_RETURN_RATE: 'return_rate_drop',
 }
 
 const unprocessable = (message: string) => new AppError(422, 'VALIDATION_ERROR', message)

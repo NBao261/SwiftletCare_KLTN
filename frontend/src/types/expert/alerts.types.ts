@@ -1,7 +1,7 @@
 import type { AlertSeverity, AlertStatus } from '@/types'
 
-// "Inferred alert": khớp INFERRED_ALERT_TYPES của backend; MISTING_INEFFECTIVE là cảnh báo đo trực tiếp
-export type InferredAlertType = 'NOISE_ANOMALY' | 'SENSOR_ANOMALY' | 'FORECAST_BREACH' | 'LOW_RETURN_RATE'
+// "Inferred alert": khớp INFERRED_ALERT_TYPES của backend; MISTING_INEFFECTIVE đo trực tiếp, FORECAST_BREACH do số đo quyết
+export type InferredAlertType = 'NOISE_ANOMALY' | 'SENSOR_ANOMALY' | 'LOW_RETURN_RATE'
 export type AlertVerdictResult = 'CONFIRMED' | 'REJECTED'
 
 export interface ExpertVerdict {

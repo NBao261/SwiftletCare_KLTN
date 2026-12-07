@@ -137,31 +137,25 @@ export async function runSwitchingReview(now = new Date()): Promise<{ reviewed: 
   return { reviewed: zones.length, proposed }
 }
 
-const FALSE_ALERT_GROUP: Partial<Record<AlertType, 'thresholds' | 'detection' | 'return_rate_drop'>> = {
-  NOISE_ANOMALY: 'detection', FORECAST_BREACH: 'thresholds', LOW_RETURN_RATE: 'return_rate_drop',
+// FORECAST_BREACH không đếm: số đo quyết (ALERT-FR-011, BR-49)
+const FALSE_ALERT_GROUP: Partial<Record<AlertType, 'detection' | 'return_rate_drop'>> = {
+  NOISE_ANOMALY: 'detection', LOW_RETURN_RATE: 'return_rate_drop',
 }
 const TYPE_LABEL: Partial<Record<AlertType, string>> = {
-  NOISE_ANOMALY: 'tiếng ồn bất thường', FORECAST_BREACH: 'dự báo vượt ngưỡng', LOW_RETURN_RATE: 'tỷ lệ chim về thấp',
+  NOISE_ANOMALY: 'tiếng ồn bất thường', LOW_RETURN_RATE: 'tỷ lệ chim về thấp',
 }
-const METRIC_THRESHOLDS: Record<string, Array<keyof IZone['thresholds']>> = {
-  temperature: ['temp_min', 'temp_max'], humidity: ['humidity_min', 'humidity_max'],
-}
-
 // Giá trị hiện tại của tham số ứng với loại cảnh báo; đề xuất không kèm giá trị mới
-function currentValues(type: AlertType, zone: IZone | null, house: { bird_count_tuning?: { return_rate_drop_pct?: number } } | null, metrics: Set<string>) {
+function currentValues(type: AlertType, zone: IZone | null, house: { bird_count_tuning?: { return_rate_drop_pct?: number } } | null) {
   if (type === 'LOW_RETURN_RATE') return { return_rate_drop_pct: house?.bird_count_tuning?.return_rate_drop_pct }
   if (!zone) return null
-  if (type === 'NOISE_ANOMALY') return { noise_margin_db: zone.detection_tuning.noise_margin_db, noise_min_sec: zone.detection_tuning.noise_min_sec }
-  const keys = [...metrics].flatMap(m => METRIC_THRESHOLDS[m] ?? [])
-  const chosen = keys.length > 0 ? keys : [...METRIC_THRESHOLDS.temperature, ...METRIC_THRESHOLDS.humidity]
-  return Object.fromEntries(chosen.map(k => [k, zone.thresholds[k]]))
+  return { noise_margin_db: zone.detection_tuning.noise_margin_db, noise_min_sec: zone.detection_tuning.noise_min_sec }
 }
 
 // Đếm từ sau lần quyết định gần nhất của cùng đề xuất, để đề xuất vừa bị bác không mở lại từ đúng các cảnh báo ấy
 export async function runFalseAlertReview(now = new Date()): Promise<number> {
   const since = new Date(now.getTime() - FALSE_ALERT_WINDOW_DAYS * DAY_MS)
   const alerts = await Alert.find({ type: { $in: Object.keys(FALSE_ALERT_GROUP) }, created_at: { $gte: since, $lte: now } })
-    .select('farm_id zone_id house_id type title created_at expert_verdict onsite_checks metadata details').sort({ created_at: 1 }).lean()
+    .select('farm_id zone_id house_id type title created_at expert_verdict onsite_checks details').sort({ created_at: 1 }).lean()
   const falseVisits = new Set((await WorkOrder.find({ alert_id: { $in: alerts.map(a => a._id) }, outcome: 'FALSE_ALERT' }).distinct('alert_id')).map(String))
   const groups = new Map<string, typeof alerts>()
   for (const a of alerts) {
@@ -184,7 +178,7 @@ export async function runFalseAlertReview(now = new Date()): Promise<number> {
         false_by: a.expert_verdict?.result === 'REJECTED' ? 'REJECTED'
           : a.onsite_checks?.some(c => c.observation === 'NOTHING_UNUSUAL') ? 'NOTHING_UNUSUAL'
             : falseVisits.has(String(a._id)) ? 'FALSE_ALERT' : undefined,
-        reading: (a.metadata as Record<string, unknown> | undefined)?.predicted as Record<string, unknown> ?? a.details ?? undefined,
+        reading: a.details ?? undefined,
       }))
       const falseCount = evidence.filter(e => e.false_by).length
       if (counted.length < FALSE_ALERT_MIN_COUNT || falseCount / counted.length < FALSE_ALERT_MIN_SHARE) continue
@@ -193,8 +187,7 @@ export async function runFalseAlertReview(now = new Date()): Promise<number> {
       const house = await House.findById(zone ? zone.house_id : targetId).select('name farm_id bird_count_tuning').lean()
       const farm = house ? await Farm.findById(house.farm_id).select('members') : null
       if (!house || !farm) continue
-      const metrics = new Set(counted.map(a => (a.metadata as { predicted?: { metric?: string } } | undefined)?.predicted?.metric).filter((m): m is string => !!m))
-      const current = currentValues(type, zone, house, metrics)
+      const current = currentValues(type, zone, house)
       if (!current) continue
       const open = await ParameterReview.findOne({ target_id: targetId, group, source: 'FALSE_ALERT_REVIEW', status: 'PROPOSED' }).select('_id').lean()
       if (open) {

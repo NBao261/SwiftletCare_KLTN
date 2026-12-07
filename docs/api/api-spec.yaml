@@ -4911,7 +4911,7 @@ paths:
         - name: verdict
           in: query
           description: >-
-            EXPERT-FR-003 — chỉ cảnh báo suy luận (NOISE_ANOMALY, SENSOR_ANOMALY, FORECAST_BREACH, LOW_RETURN_RATE):
+            EXPERT-FR-003 — chỉ cảnh báo suy luận (NOISE_ANOMALY, SENSOR_ANOMALY, LOW_RETURN_RATE; FORECAST_BREACH do số đo quyết, ALERT-FR-011):
             `any` = tất cả, `pending` = chưa kiểm chứng, `confirmed` / `rejected` = theo kết luận. Kèm `type` không
             phải loại suy luận → 400.
           schema: { type: string, enum: [any, pending, confirmed, rejected] }
@@ -5040,9 +5040,10 @@ paths:
       summary: "Bằng chứng của một cảnh báo suy luận (ALERT-FR-014, EXPERT-FR-003) — FARM_OWNER, DOMAIN_EXPERT"
       description: |
         Hệ thống trình bày dữ liệu, không tự kết luận.
-        - `NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`: cửa sổ `created_at ± 30 phút`; mẫu
-          telemetry của zone (nhiệt độ, độ ẩm, NH3, CO2, tiếng ồn), số đếm 5 phút của nhà chứa zone,
-          cảnh báo thiết bị đang mở của zone.
+        - `NOISE_ANOMALY`, `SENSOR_ANOMALY`: cửa sổ `created_at ± 30 phút`; mẫu telemetry của zone
+          (nhiệt độ, độ ẩm, NH3, CO2, tiếng ồn), cảnh báo thiết bị đang mở của zone. Riêng `NOISE_ANOMALY`
+          có thêm số đếm 5 phút của nhà chứa zone (`bird_counts`) và link bản ghi (`recording`).
+        - `FORECAST_BREACH` không có bằng chứng (400): số đo quyết (ALERT-FR-011).
         - `LOW_RETURN_RATE`: ngày của phiên (`metadata.sessionDate`); % thời gian trong ngưỡng của từng
           zone trong nhà, `NOISE_ANOMALY` và cảnh báo thiết bị của nhà trong ngày đó.
 
@@ -5136,8 +5137,8 @@ paths:
       tags: [Alerts]
       summary: "Xác nhận/bác bỏ một cảnh báo suy luận (EXPERT-FR-003) — DOMAIN_EXPERT; FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
-        Chỉ áp cho `NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`, `LOW_RETURN_RATE`
-        (loại khác → 400). Ghi lại được; lưu người, vai trò, thời điểm, ghi chú. Farm Owner
+        Chỉ áp cho `NOISE_ANOMALY`, `SENSOR_ANOMALY`, `LOW_RETURN_RATE`
+        (loại khác → 400; `FORECAST_BREACH` do số đo quyết, ALERT-FR-011). Ghi lại được; lưu người, vai trò, thời điểm, ghi chú. Farm Owner
         trên farm đã có Domain Expert → 403. `REJECTED` bắt buộc có `note` (422).
 
         Tác động lên `status` (Report 3 §6.1, SM-01):
@@ -5192,7 +5193,7 @@ paths:
       tags: [Alerts]
       summary: "Trả lời yêu cầu kiểm tra tại chỗ của một cảnh báo suy luận (EXPERT-FR-021) — FARM_TECHNICIAN ở nhà được giao"
       description: |
-        Khi một cảnh báo suy luận (`NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`, `LOW_RETURN_RATE`)
+        Khi một cảnh báo suy luận (`NOISE_ANOMALY`, `SENSOR_ANOMALY`, `LOW_RETURN_RATE`)
         được tạo ở nhà có Farm Technician, backend tạo đúng một yêu cầu kiểm tra cho thợ đang trực
         (`onsite_checks[0]`, thông báo trong ứng dụng); nhà không có thợ thì không có yêu cầu và chuyên gia
         kết luận trên dữ liệu.
@@ -5387,8 +5388,8 @@ paths:
       description: |
         Work Order sửa chữa kết thúc lần tới nhà bằng một `outcome` (OPS-FR-010; không gửi = `FIXED`, như trước):
         - `FIXED`: như dưới đây (`VERIFYING`, hoặc `AWAITING_APPROVAL` khi không gắn cảnh báo).
-        - `FALSE_ALERT`: chỉ cho `THRESHOLD_BREACH`, `FORECAST_BREACH` (nhóm `thresholds`), `NOISE_ANOMALY` (`detection`),
-          `LOW_RETURN_RATE` (`return_rate_drop`); loại khác → 422. Cần `measured_value`, ít nhất 1 ảnh gửi kèm và
+        - `FALSE_ALERT`: chỉ cho `THRESHOLD_BREACH` (nhóm `thresholds`), `NOISE_ANOMALY` (`detection`),
+          `LOW_RETURN_RATE` (`return_rate_drop`); loại khác → 422 (`FORECAST_BREACH` do số đo quyết). Cần `measured_value`, ít nhất 1 ảnh gửi kèm và
           `proposed` (khoá của nhóm, ví dụ `proposed[temp_max]=33.5`); thiếu → 422, khoá lạ hoặc số ngoài khoảng → 400.
           Sang `AWAITING_APPROVAL` không có `verified_at` và mở một mục `ParameterReview` `kind=PROPOSAL`, `status=PROPOSED`
           (đề xuất mới cùng nguồn của cùng Zone hay nhà thay đề xuất đang chờ); không đổi tham số nào. Ghi đề xuất lỗi thì
@@ -7790,7 +7791,7 @@ paths:
       description: |
         Mới nhất trước, giữ 90 ngày. Nguồn: mọi thông báo nghiệp vụ (`notifyUser` — báo cáo sức
         khỏe mới, kết luận của chuyên gia, thiết bị bị gỡ…) và, cho Domain Expert, cảnh báo suy luận mới
-        chờ kiểm chứng (`NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`, `LOW_RETURN_RATE` —
+        chờ kiểm chứng (`NOISE_ANOMALY`, `SENSOR_ANOMALY`, `LOW_RETURN_RATE` —
         chỉ trong ứng dụng, không Telegram/push; ALERT-FR-005). Bản realtime: sự kiện Socket.io
         `NOTIFICATION_NEW` (payload là một `Notification`) tới room của chính người nhận.
       parameters:
@@ -9100,7 +9101,7 @@ components:
                   alerts_by_type: { type: object, additionalProperties: { type: integer }, description: "{ <AlertType>: số cảnh báo phát sinh trong kỳ }" }
                   inferred_alerts:
                     type: object
-                    description: "Cảnh báo suy luận (SENSOR_ANOMALY, FORECAST_BREACH, NOISE_ANOMALY) theo kết luận của chuyên gia (EXPERT-FR-003)"
+                    description: "Cảnh báo suy luận của zone (SENSOR_ANOMALY, NOISE_ANOMALY) theo kết luận của chuyên gia (EXPERT-FR-003)"
                     properties:
                       confirmed: { type: integer }
                       dismissed: { type: integer }
@@ -9466,7 +9467,7 @@ components:
         title: { type: string }
         message: { type: string }
         snapshot_url: { type: string, nullable: true }
-        metadata: { type: object, description: "`EDGE_AI_DEGRADED` do nút AI xử lý chậm: `{ cause: LOW_FPS, fps, min_fps }`" }
+        metadata: { type: object, description: "`EDGE_AI_DEGRADED` do nút AI xử lý chậm: `{ cause: LOW_FPS, fps, min_fps }`. `FORECAST_BREACH`: `predicted` (chỉ số, hướng, ngưỡng, giá trị, số phút) và khi tự đóng `outcome`: `REACHED` (số đo đã vượt ngưỡng) hoặc `NOT_REACHED` (dự báo không còn vượt), ALERT-FR-011" }
         details:
           type: object
           nullable: true
@@ -9570,7 +9571,7 @@ components:
         bird_counts:
           type: object
           nullable: true
-          description: "Loại theo zone — số đếm 5 phút của nhà chứa zone"
+          description: "Chỉ `NOISE_ANOMALY` — số đếm 5 phút của nhà chứa zone (không có trường này với `SENSOR_ANOMALY`)"
           properties:
             status: { type: string, enum: [ok, missing] }
             buckets:
@@ -9614,8 +9615,8 @@ components:
           type: object
           nullable: true
           description: |
-            VISION-FR-021 — phiên đếm đã ghi chứa lúc cảnh báo (LOW_RETURN_RATE: phiên chiều của ngày xét, mở từ đầu khung);
-            null khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 7 ngày):
+            VISION-FR-021 — phiên đếm đã ghi chứa lúc cảnh báo `NOISE_ANOMALY` (LOW_RETURN_RATE: phiên chiều của ngày xét, mở từ đầu khung);
+            null với `SENSOR_ANOMALY`, khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 7 ngày):
             `GET /devices/camera-nodes/{id}/recordings` khi đó trả `spans` rỗng
           properties:
             farm_id: { type: string }
