@@ -1,6 +1,7 @@
 import { Types } from 'mongoose'
 import { Alert, IAlert } from '@/models/alert.model'
-import { Zone } from '@/models/houseZone.model'
+import { CameraNode, IN_SERVICE } from '@/models/device.model'
+import { House, Zone } from '@/models/houseZone.model'
 import { Telemetry } from '@/models/telemetry.model'
 import {
   ALERT_PEOPLE_POPULATE, DEVICE_ALERT_TYPES, INFERRED_ALERT_TYPES, OPEN_STATUSES, getAlert, presentOnsiteChecks,
@@ -8,6 +9,7 @@ import {
 import { inRangeSum, pct } from '@/services/analytics.service'
 import { sumHouseBuckets } from '@/services/birdCount.service'
 import { BadRequestError } from '@/utils/appError.util'
+import { scheduleOn, vnDateOf, windowInterval, windowsOn } from '@/utils/countingSchedule.util'
 import type { CurrentUser } from '@/types'
 
 export const EVIDENCE_WINDOW_MS = 30 * 60 * 1000
@@ -33,6 +35,26 @@ async function earlierVerdicts(alert: IAlert) {
     'expert_verdict.result': { $exists: true },
     created_at: { $lt: alert.created_at },
   }).sort({ created_at: -1 }).limit(EARLIER_VERDICTS_LIMIT).populate(ALERT_PEOPLE_POPULATE).lean()
+}
+
+// Phiên đếm đã ghi của nhà chứa lúc cảnh báo (phiên chiều khi xét tỷ lệ chim về); có thể đã bị xoá, trang xem lại báo thiếu
+async function sessionRecording(houseId: unknown, at: Date, eveningOf?: string) {
+  if (!houseId) return null
+  const [camera, house] = await Promise.all([
+    CameraNode.findOne({ house_id: houseId, ...IN_SERVICE }).sort({ _id: 1 }).select('_id').lean(),
+    House.findById(houseId).select('farm_id counting_schedule_history').lean(),
+  ])
+  if (!camera || !house) return null
+  const date = eveningOf ?? vnDateOf(at)
+  const windows = windowsOn(scheduleOn(house.counting_schedule_history, date), date)
+  const sessions = [['MORNING_EXIT', windows.morning], ['EVENING_ENTRY', windows.evening]] as const
+  const place = { farm_id: String(house.farm_id), house_id: String(house._id), camera_node_id: String(camera._id), date }
+  for (const [session, window] of sessions) {
+    const { start, end } = windowInterval(date, window)
+    if (eveningOf && session === 'EVENING_ENTRY') return { ...place, session, at: start.toISOString() }
+    if (!eveningOf && at >= start && at < end) return { ...place, session, at: at.toISOString() }
+  }
+  return null
 }
 
 // chỉ trình bày, không kết luận. Quyền như getAlert
@@ -81,7 +103,10 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
         type: { $in: DEVICE_ALERT_TYPES }, $or: [{ zone_id: { $in: zoneIds } }, { house_id: alert.house_id }], ...inDay,
       }).sort({ created_at: 1 }).populate(ALERT_PEOPLE_POPULATE).lean(),
     ])
-    return { ...base, window, zones_in_range: zonesInRange, noise_alerts: noiseAlerts, device_alerts: deviceAlerts }
+    return {
+      ...base, window, zones_in_range: zonesInRange, noise_alerts: noiseAlerts, device_alerts: deviceAlerts,
+      recording: await sessionRecording(alert.house_id, alert.created_at, sessionDate),
+    }
   }
 
   const window = {
@@ -105,5 +130,6 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
     telemetry: source('samples', samples),
     bird_counts: source('buckets', buckets),
     device_alerts: deviceAlerts,
+    recording: zone ? await sessionRecording(zone.house_id, alert.created_at) : null,
   }
 }

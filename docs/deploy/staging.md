@@ -53,7 +53,7 @@ Hướng dẫn Review 2 bắt buộc demo chạy trên staging đã khai báo tr
 | EMQX, biến môi trường | `EMQX_AUTHENTICATION__1__URL=http://backend:3000/internal/mqtt-auth?key=<MQTT_AUTH_KEY>`; `MQTT_USERNAME` của backend phải là `backend-service` như `deploy/emqx/acl.conf` | không |
 | MongoDB | Dữ liệu: cụm MongoDB Atlas khi đặt `MONGODB_URI` (mục 3, "Cơ sở dữ liệu"), không thì container `mongodb` | không |
 | File (âm thanh, ảnh Work Order, ảnh mùa vụ, firmware) | `STORAGE_DRIVER=s3`: bucket riêng của Cloudflare R2 (tương thích S3, 10 GB đầu miễn phí, không tính phí tải ra), backend dùng cùng lớp S3 như với MinIO, link tải là URL ký hết hạn sau 1 giờ (mục 3, "Kho file"). Không dùng MinIO vì ảnh `minio/minio` và `minio/mc` không còn phát công khai (Docker Hub, Quay). Để trống `STORAGE_DRIVER` thì lưu ở volume `backend_storage`, tải qua `/api/files/<key>`, key có UUID ngẫu nhiên nhưng **không hết hạn** | không |
-| MediaMTX | Nhận video có khung từ PC cũ (AI node); phát WebRTC cho web (trang WHEP qua `/stream`) và HLS cho app mobile (qua `/hls`); hỏi backend `/internal/stream-auth` ở mỗi lần đẩy hoặc xem | 8189 TCP + UDP (WebRTC tự mã hoá) |
+| MediaMTX | Nhận video có khung từ PC cũ (AI node); phát WebRTC cho web (trang WHEP qua `/stream`) và HLS cho app mobile (qua `/hls`); ghi luồng đó theo đoạn 10 phút vào volume `recordings` (giữ 7 ngày), cho xem lại qua `/playback` (VISION-FR-021); hỏi backend `/internal/stream-auth` ở mỗi lần đẩy, xem hoặc xem lại | 8189 TCP + UDP (WebRTC tự mã hoá) |
 
 Không cổng nào truyền dữ liệu dạng rõ ra Internet. **Cổng 1883 không mở ra ngoài**, trừ phương án lùi ở mục 4.
 
@@ -221,6 +221,7 @@ $C exec backend npm run migrate:camera-source   # một lần, sau khi đặt CA
 | Bí mật | `deploy/.env.staging` chỉ nằm trên VPS, không commit; đổi mật khẩu các tài khoản seed trước khi đưa link cho người ngoài |
 | Push FCM (ALERT-FR-002) | Đặt file service account Firebase lên VPS (không commit), mount vào container backend và trỏ `FIREBASE_SERVICE_ACCOUNT_PATH` tới nó; thiếu thì backend không gửi push, các kênh khác vẫn chạy |
 | App mobile trỏ tới staging | Đặt biến của môi trường `preview` trên EAS một lần, rồi `eas build --profile preview --platform android` (bản APK cài trực tiếp): `eas env:create --environment preview --name EXPO_PUBLIC_API_URL --value https://<DOMAIN>/api`, tương tự `EXPO_PUBLIC_WS_URL=wss://<DOMAIN>` và `EXPO_PUBLIC_STREAM_URL=https://<DOMAIN>/hls` |
+| Ghi hình phiên đếm (VISION-FR-021) | MediaMTX (uid 1000, `TZ=UTC`) ghi vào volume `recordings`, backend gắn cùng volume ở `/recordings` (`RECORDINGS_DIR`) và đọc danh sách đoạn qua `MEDIAMTX_PLAYBACK_URL=http://mediamtx:9996`. Job `sessionRecording` mỗi 10 phút xoá đoạn ngoài khung giờ đếm, xoá bản cũ nhất khi ổ còn dưới 10 GB; MediaMTX tự xoá bản quá 7 ngày. Lần đầu bật: `$C exec mediamtx ls -ld /recordings` phải thuộc uid 1000, nếu volume có từ trước và thuộc root thì `$C run --rm --user root backend chown -R node:node /recordings`. Theo dõi: `$C exec backend du -sh /recordings`, `df -h /`. Volume này không sao lưu (dữ liệu 7 ngày) |
 | Sau bảo vệ | Hạ cỡ hoặc tắt VPS để không phát sinh phí |
 
 ## 4. Phương án lùi
