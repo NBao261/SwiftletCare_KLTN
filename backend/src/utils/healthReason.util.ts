@@ -12,8 +12,10 @@ const LEVEL: Record<ReasonLang, Record<'SLIGHT' | 'CLEAR', string>> = {
   en: { SLIGHT: 'slight', CLEAR: 'clear' },
 }
 
-const zoneList = (v: Values) =>
-  ((v.zones as { zone_name: string; valid_pct: number }[] | undefined) ?? []).map(z => `${z.zone_name} ${z.valid_pct} %`).join(', ')
+// Ngày tính trước khi đổi sang số giờ mất dữ liệu còn giữ valid_pct
+const zoneList = (v: Values, unit: string) =>
+  ((v.zones as { zone_name: string; valid_pct?: number; missing_hours?: number }[] | undefined) ?? [])
+    .map(z => (z.missing_hours === undefined ? `${z.zone_name} ${z.valid_pct} %` : `${z.zone_name} ${z.missing_hours} ${unit}`)).join(', ')
 
 const VI: Record<HealthReasonCode, Phrase> = {
   ALL_NORMAL: () => 'Các chỉ số đã đánh giá đều bình thường',
@@ -28,7 +30,9 @@ const VI: Record<HealthReasonCode, Phrase> = {
     }
     return v.no_zones
       ? 'Thiếu dữ liệu môi trường: nhà chưa có Zone'
-      : `Thiếu dữ liệu môi trường: mẫu nhiệt độ, độ ẩm hợp lệ dưới ${v.min_pct} % (${zoneList(v)})`
+      : v.max_hours === undefined
+        ? `Thiếu dữ liệu môi trường: mẫu nhiệt độ, độ ẩm hợp lệ dưới ${v.min_pct} % (${zoneList(v, 'giờ')})`
+        : `Thiếu dữ liệu môi trường: mất số đo nhiệt độ, độ ẩm quá ${v.max_hours} giờ trong ngày (${zoneList(v, 'giờ')})`
   },
   NOT_ASSESSED: (_v, _l, source) =>
     source === 'air' ? 'Chưa đánh giá không khí (thiếu mẫu NH3, CO2)' : 'Chưa đánh giá tiếng ồn (thiếu mẫu độ ồn)',
@@ -56,7 +60,9 @@ const EN: Record<HealthReasonCode, Phrase> = {
     }
     return v.no_zones
       ? 'Missing environment data: the house has no zone'
-      : `Missing environment data: valid temperature and humidity samples below ${v.min_pct} % (${zoneList(v)})`
+      : v.max_hours === undefined
+        ? `Missing environment data: valid temperature and humidity samples below ${v.min_pct} % (${zoneList(v, 'h')})`
+        : `Missing environment data: no temperature and humidity readings for more than ${v.max_hours} h of the day (${zoneList(v, 'h')})`
   },
   NOT_ASSESSED: (_v, _l, source) =>
     source === 'air' ? 'Air quality not assessed (missing NH3, CO2 samples)' : 'Noise not assessed (missing sound level samples)',
