@@ -32,13 +32,13 @@ export default function ChangePasswordPage(): JSX.Element {
     changePassword.mutate({ current_password: currentPassword, new_password: newPassword });
   }
 
-  const submitError = changePassword.isError ? apiErrorMessage(changePassword.error, 'Đổi mật khẩu thất bại') : undefined;
+  const submitError = changePassword.isError ? apiErrorMessage(changePassword.error, t('Đổi mật khẩu thất bại')) : undefined;
 
   return (
     <>
-      <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">Đổi mật khẩu</h1>
+      <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">{t('Đổi mật khẩu')}</h1>
       <p className="mt-1.5 text-center text-sm text-warmGray">
-        Tài khoản đang dùng mật khẩu tạm. Đặt mật khẩu của riêng bạn để tiếp tục.
+        {t('Tài khoản đang dùng mật khẩu tạm. Đặt mật khẩu của riêng bạn để tiếp tục.')}
       </p>
 
       <form onSubmit={handleSubmit} noValidate className="mt-8 flex flex-col gap-4">

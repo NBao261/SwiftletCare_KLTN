@@ -3,6 +3,8 @@ import { Button, SelectMenu } from '@/components/ui'
 import { useFarms, useHouses, useZones } from '@/hooks/shared/useFarms'
 import { CheckCircle2, Thermometer, Camera, ChevronRight, ArrowRight } from 'lucide-react'
 import type { OnboardingState, DeviceType } from './onboardingTypes'
+import { deviceSetupDict } from '@/constants/deviceSetup.i18n'
+import { useTranslation } from '@/hooks/common/useTranslation'
 
 interface Props {
   data: OnboardingState
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function Step1Location({ data, patch, onNext }: Props) {
+  const { t: text } = useTranslation(deviceSetupDict)
   const { data: farms, isLoading: loadingFarms }   = useFarms()
   const { data: houses, isLoading: loadingHouses }  = useHouses(data.location.farmId)
   const { data: zones, isLoading: loadingZones }    = useZones(data.location.houseId)
@@ -41,17 +44,15 @@ export function Step1Location({ data, patch, onNext }: Props) {
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="text-lg font-bold text-charcoal">Bước 1: Chọn loại thiết bị & vị trí</h2>
+        <h2 className="text-lg font-bold text-charcoal">{text('location.title')}</h2>
         <p className="mt-1 text-sm text-warmGray">
-          {isCamera
-            ? 'Chọn trang trại và nhà mà camera sẽ được gán vào.'
-            : 'Chọn trang trại, nhà và Zone mà thiết bị sẽ được gán vào.'}
+          {text(isCamera ? 'location.hintCamera' : 'location.hintController')}
         </p>
       </div>
 
       {/* I-01: Device type selector */}
       <div className="flex flex-col gap-1.5">
-        <label className="label-caption">Loại thiết bị</label>
+        <label className="label-caption">{text('location.type')}</label>
         <div className="flex gap-2">
           {(['SENSOR_NODE', 'CAMERA_NODE'] as DeviceType[]).map(t => (
             <button
@@ -67,7 +68,7 @@ export function Step1Location({ data, patch, onNext }: Props) {
             >
               <span className="flex items-center justify-center gap-1.5">
                 {t === 'SENSOR_NODE' ? <Thermometer className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
-                {t === 'SENSOR_NODE' ? 'Bộ điều khiển' : 'Camera'}
+                {text(t === 'SENSOR_NODE' ? 'common.controller' : 'common.camera')}
               </span>
             </button>
           ))}
@@ -79,15 +80,15 @@ export function Step1Location({ data, patch, onNext }: Props) {
         {/* Trang trại */}
         <div className="flex flex-col gap-1.5">
           <label className="label-caption">
-            Trang trại <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>
+            {text('location.farm')} <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>
           </label>
           <SelectMenu
             field
             disabled={isRegistered || loadingFarms}
             value={data.location.farmId ?? ''}
-            ariaLabel="Chọn trang trại"
+            ariaLabel={text('location.pickFarm')}
             options={[
-              { value: '', label: '-- Chọn trang trại --' },
+              { value: '', label: `-- ${text('location.pickFarm')} --` },
               ...(farms?.map(f => ({ value: f._id, label: f.name })) ?? []),
             ]}
             onChange={val => patch({ location: { farmId: val || undefined, houseId: undefined, zoneId: undefined } })}
@@ -97,15 +98,15 @@ export function Step1Location({ data, patch, onNext }: Props) {
         {/* Nhà */}
         <div className="flex flex-col gap-1.5">
           <label className="label-caption">
-            Nhà <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>
+            {text('location.house')} <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>
           </label>
           <SelectMenu
             field
             disabled={isRegistered || !data.location.farmId || loadingHouses}
             value={data.location.houseId ?? ''}
-            ariaLabel="Chọn nhà"
+            ariaLabel={text('location.pickHouse')}
             options={[
-              { value: '', label: data.location.farmId ? '-- Chọn nhà --' : 'Chọn trang trại trước' },
+              { value: '', label: data.location.farmId ? `-- ${text('location.pickHouse')} --` : text('location.farmFirst') },
               ...(houses?.map(h => ({ value: h._id, label: h.name })) ?? []),
             ]}
             onChange={val => patch({ location: { ...data.location, houseId: val || undefined, zoneId: undefined } })}
@@ -116,15 +117,15 @@ export function Step1Location({ data, patch, onNext }: Props) {
         {!isCamera && (
           <div className="flex flex-col gap-1.5">
             <label className="label-caption">
-              Zone <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>
+              {text('location.zone')} <span className="ml-0.5 text-alertRed" aria-hidden="true">*</span>
             </label>
             <SelectMenu
               field
               disabled={isRegistered || !data.location.houseId || loadingZones}
               value={data.location.zoneId ?? ''}
-              ariaLabel="Chọn Zone"
+              ariaLabel={text('location.pickZone')}
               options={[
-                { value: '', label: data.location.houseId ? '-- Chọn Zone --' : 'Chọn nhà trước' },
+                { value: '', label: data.location.houseId ? `-- ${text('location.pickZone')} --` : text('location.houseFirst') },
                 ...(zones?.map(z => ({ value: z._id, label: z.name })) ?? []),
               ]}
               onChange={val => patch({ location: { ...data.location, zoneId: val || undefined } })}
@@ -134,14 +135,14 @@ export function Step1Location({ data, patch, onNext }: Props) {
       </div>
 
       {isRegistered && (
-        <p className="text-sm text-warmGray">Thiết bị đã đăng ký vào vị trí này. Muốn đổi vị trí, hoàn tất cài đặt rồi dời thiết bị ở trang Thiết bị.</p>
+        <p className="text-sm text-warmGray">{text('location.locked')}</p>
       )}
 
       {isComplete && (
         <div className="flex items-center gap-3 rounded-xl border border-limeMist/30 bg-limeMist/15 px-4 py-3">
           <CheckCircle2 className="h-6 w-6 text-success shrink-0" />
           <div>
-            <p className="font-semibold text-charcoal">Vị trí đã chọn</p>
+            <p className="font-semibold text-charcoal">{text('location.chosen')}</p>
             <p className="flex flex-wrap items-center gap-1 text-sm text-charcoal/70">
               <span>{farmName}</span>
               <ChevronRight className="h-3.5 w-3.5 shrink-0 text-warmGray" />
@@ -159,7 +160,7 @@ export function Step1Location({ data, patch, onNext }: Props) {
 
       <div className="flex justify-end pt-2">
         <Button onClick={onNext} disabled={!isComplete}>
-          Tiếp theo
+          {text('common.next')}
           <ArrowRight className="h-4 w-4" />
         </Button>
       </div>

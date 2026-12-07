@@ -13,10 +13,12 @@ import { DEVICE_LIST_PATH } from '@/components/features/farm-owner/devices/devic
 import { usePageBack } from '@/hooks/common/useBreadcrumb'
 import { useAllZones } from '@/hooks/shared/useFarms'
 import { useAuthStore } from '@/stores/authStore'
+import { deviceSetupDict, type DeviceSetupKey } from '@/constants/deviceSetup.i18n'
+import { useTranslation } from '@/hooks/common/useTranslation'
 
 // SENSOR_NODE: 4 bước; CAMERA_NODE: 3 bước (bỏ AP WiFi)
-const SENSOR_STEPS  = ['Vị trí', 'Xác thực', 'Kết nối Wi-Fi', 'Đợi kết nối']
-const CAMERA_STEPS  = ['Vị trí', 'Xác thực', 'Đợi kết nối']
+const SENSOR_STEPS: DeviceSetupKey[] = ['stepper.location', 'stepper.validate', 'stepper.wifi', 'stepper.wait']
+const CAMERA_STEPS: DeviceSetupKey[] = ['stepper.location', 'stepper.validate', 'stepper.wait']
 
 const INITIAL_STATE: OnboardingState = {
   location:   {},
@@ -28,6 +30,7 @@ const INITIAL_STATE: OnboardingState = {
 
 export default function FarmOwnerDeviceSetupPage() {
   const navigate = useNavigate()
+  const { t } = useTranslation(deviceSetupDict)
   const { state } = useLocation()
   const userId = useAuthStore(authState => authState.user?._id)
   // Mở từ trang Zone: vị trí đã chọn sẵn nên vào thẳng bước xác thực, và làm xong thì quay lại trang đó
@@ -38,10 +41,10 @@ export default function FarmOwnerDeviceSetupPage() {
   // Thiết bị của chính người này đã đăng ký mà chưa xong (tải lại trang, hay rời đi giữa chừng): hỏi nối lại hay làm mới, không tự nối
   const [unfinished, setUnfinished] = useState(() => loadSetupProgress(userId))
   // Mở từ phiếu lắp đặt thì quay về Phiếu công việc, từ trang Zone thì về Zone
-  const returnName = returnTo?.startsWith('/work-orders') ? 'Phiếu công việc' : 'Zone'
-  const leaveLabel = returnTo ? `Quay lại ${returnName}` : 'Về danh sách thiết bị'
+  const returnName = t(returnTo?.startsWith('/work-orders') ? 'page.backWorkOrders' : 'page.backZone')
+  const leaveLabel = returnTo ? t('page.leaveTo', { place: returnName }) : t('page.leaveDevices')
   // Nút quay lại ở đầu trang ở mọi bước; đang thiết lập dở thì tiến trình vẫn giữ để nối lại lần sau
-  usePageBack(returnTo ?? DEVICE_LIST_PATH, returnTo ? returnName : 'Thiết bị')
+  usePageBack(returnTo ?? DEVICE_LIST_PATH, returnTo ? returnName : t('page.backDevices'))
 
   const patch = (partial: Partial<OnboardingState>) =>
     setData(prev => ({ ...prev, ...partial }))
@@ -50,7 +53,7 @@ export default function FarmOwnerDeviceSetupPage() {
   const back = () => setStep(s => s - 1)
 
   const isCamera    = data.deviceType === 'CAMERA_NODE'
-  const stepLabels  = isCamera ? CAMERA_STEPS : SENSOR_STEPS
+  const stepLabels  = (isCamera ? CAMERA_STEPS : SENSOR_STEPS).map(key => t(key))
 
   // Giữ tiến trình từ lúc thiết bị đã đăng ký (bước 3 và 4 chờ lâu, dễ bấm tải lại)
   useEffect(() => {
@@ -101,14 +104,14 @@ export default function FarmOwnerDeviceSetupPage() {
     <div className="flex flex-col gap-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold text-charcoal">Thiết lập thiết bị mới</h2>
-        <p className="mt-0.5 text-sm text-warmGray">Hướng dẫn từng bước kết nối thiết bị vào hệ thống SwiftletCare</p>
+        <h2 className="text-2xl font-bold text-charcoal">{t('page.title')}</h2>
+        <p className="mt-0.5 text-sm text-warmGray">{t('page.subtitle')}</p>
         {step > 0 && locationLabel && (
           <p className="mt-2 text-sm font-semibold text-charcoal">
-            Lắp tại: {locationLabel}
+            {t('page.location', { location: locationLabel })}
             {data.deviceDbId && (
               <button type="button" onClick={startOver} className="ml-3 font-normal text-warmGray underline hover:text-charcoal">
-                Thiết lập thiết bị khác
+                {t('page.startOver')}
               </button>
             )}
           </p>
@@ -119,11 +122,11 @@ export default function FarmOwnerDeviceSetupPage() {
         <Card className="!p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-charcoal">
-              Bạn đang thiết lập dở thiết bị <span className="font-semibold">{unfinished.deviceId}</span>: đã đăng ký nhưng chưa xong.
+              {t('page.unfinished', { device: unfinished.deviceId })}
             </p>
             <div className="flex gap-2">
-              <Button size="sm" onClick={resume}>Tiếp tục</Button>
-              <Button size="sm" variant="secondary" onClick={discardUnfinished}>Bắt đầu mới</Button>
+              <Button size="sm" onClick={resume}>{t('page.resume')}</Button>
+              <Button size="sm" variant="secondary" onClick={discardUnfinished}>{t('page.discard')}</Button>
             </div>
           </div>
         </Card>
