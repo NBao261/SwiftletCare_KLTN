@@ -3,7 +3,7 @@ import cron from 'node-cron'
 import { markOverdueActivations, markOtaTimeouts } from '@/services/device.service'
 import { sweepRollouts } from '@/services/firmwareRollout.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const CRON_EXPRESSION = '0 * * * * *'
 

@@ -6,7 +6,7 @@ import {
 } from '@/services/alert.service'
 import { escalateUnacknowledgedAlerts } from '@/services/alertRouting.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // Farm Owner được báo không quá 60 s sau hạn leo thang
 const CRON_EXPRESSION = '0 * * * * *'

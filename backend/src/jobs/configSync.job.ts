@@ -1,7 +1,7 @@
 import cron from 'node-cron'
 import { syncControllerConfigs } from '@/services/configSync.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // Heartbeat 30 s, nên 3 lần lệch thấy trong ~1,5 phút
 const CRON_EXPRESSION = '30 * * * * *'

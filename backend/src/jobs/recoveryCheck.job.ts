@@ -1,7 +1,7 @@
 import cron from 'node-cron'
 import { openWorkOrdersForLongBreaches, openWorkOrdersForOutages, verifyInstallationWorkOrders, verifyWorkOrders } from '@/services/workOrder.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // Giây 15 để lệch các job khác
 const CRON_EXPRESSION = '15 * * * * *'

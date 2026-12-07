@@ -5,7 +5,7 @@ import { User, canSignIn } from '@/models/user.model'
 import type { NotificationDto } from '@/services/notification.service'
 import { assertHouseAccess, assertZoneAccess } from '@/utils/farmAccess.util'
 import logger from '@/utils/logger.util'
-import { attachDataChanged, emitDataChanged, userRoom, type WsDataChanged } from '@/socket/dataChanged'
+import { attachDataChanged, emitDataChanged, userRoom, type WsDataChanged } from '@/socket/dataChanged.util'
 import type { CurrentUser, JwtAccessPayload, WsTelemetryUpdate, WsRelayUpdate, WsBirdCountUpdate, WsAlertNew, WsDeviceStatusChange } from '@/types'
 
 let io: Server | null = null

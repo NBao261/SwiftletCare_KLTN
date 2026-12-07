@@ -1,7 +1,7 @@
 import cron from 'node-cron'
 import { scanForecastBreaches } from '@/services/forecast.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const CRON_EXPRESSION = '0 5-59/10 * * * *' // Lệch 5 phút với sensorAnomaly.job
 

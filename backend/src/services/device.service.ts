@@ -10,7 +10,7 @@ import {
 import { publishDeviceCommand, publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { publishNodeConfig, publishZoneConfig } from '@/services/deviceConfig.service'
 import { emitRelayUpdate, emitDeviceStatusChange, emitHouseDeviceStatusChange } from '@/socket'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 import { raiseCameraLowFpsAlert, raiseCameraOfflineAlert, raiseNodeOfflineAlert, resolveAlertsForNode } from '@/services/alert.service'
 import { logAction } from '@/services/auditLog.service'
 import { markDeviceLeft, notifyDeviceLeft } from '@/services/workOrder.service'

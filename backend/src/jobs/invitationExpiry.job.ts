@@ -1,7 +1,7 @@
 import cron from 'node-cron'
 import { expireStaleInvitations } from '@/services/farm.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const CRON_EXPRESSION = '0 0 * * * *'
 

@@ -1,7 +1,7 @@
 import cron from 'node-cron'
 import { scanSensorAnomalies } from '@/services/sensorAnomaly.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // "Kẹt" cần 2 giờ dữ liệu, quét dày hơn không sớm hơn
 const CRON_EXPRESSION = '0 */10 * * * *'

@@ -2,7 +2,7 @@
 import cron from 'node-cron'
 import { generateMonthlyHouseReports, generateWeeklyHouseReports } from '@/services/houseHealthReport.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const WEEKLY_CRON = '0 0 6 * * 1'
 const MONTHLY_CRON = '0 0 6 1 * *'

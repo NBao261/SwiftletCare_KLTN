@@ -2,7 +2,7 @@
 import cron from 'node-cron'
 import { expireRecommendations, measureRecommendationEffects } from '@/services/recommendation.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const CRON_EXPRESSION = '0 30 6 * * *'
 

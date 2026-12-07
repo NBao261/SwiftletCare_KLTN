@@ -1,7 +1,7 @@
 import cron from 'node-cron'
 import { runFalseAlertReview, runSwitchingReview } from '@/services/switchingReview.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // Sau nửa đêm để có đủ một ngày relayevents; lệch các job đầu ngày khác
 const CRON_EXPRESSION = '0 20 0 * * *'

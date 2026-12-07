@@ -2,7 +2,7 @@
 import cron from 'node-cron'
 import { expireManualOverrides } from '@/services/device.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const CRON_EXPRESSION = '0 * * * * *'
 

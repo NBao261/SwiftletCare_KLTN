@@ -1,5 +1,5 @@
 import type { Server } from 'socket.io'
-import { attachDataChanged, emitDataChanged } from '@/socket/dataChanged'
+import { attachDataChanged, emitDataChanged } from '@/socket/dataChanged.util'
 
 describe('emitDataChanged', () => {
   const emitAll = jest.fn()

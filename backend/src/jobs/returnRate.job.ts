@@ -5,7 +5,7 @@ import { assessAllHouses } from '@/services/healthAssessment.service'
 import { generateDailyReports } from '@/services/houseHealthReport.service'
 import { evaluateRecommendationRules } from '@/services/recommendation.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // Quét 5 phút nên trễ tối đa 5 phút
 const CRON_EXPRESSION = '0 */5 * * * *'

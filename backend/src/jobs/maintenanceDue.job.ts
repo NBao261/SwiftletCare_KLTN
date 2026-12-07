@@ -2,7 +2,7 @@
 import cron from 'node-cron'
 import { checkDuePlans } from '@/services/maintenance.service'
 import logger from '@/utils/logger.util'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const HOURLY = '0 10 * * * *'
 const CALENDAR_DAILY = '0 0 7 * * *'

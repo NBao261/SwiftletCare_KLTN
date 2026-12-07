@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 const WRITE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 // Gọi từ thiết bị, MediaMTX hay EMQX: không phải thao tác của người dùng
