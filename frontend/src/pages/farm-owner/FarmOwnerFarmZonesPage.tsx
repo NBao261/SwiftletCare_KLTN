@@ -55,7 +55,10 @@ export default function FarmOwnerFarmZonesPage() {
   const canSetStage = canViewOpsMetrics
   // Kế hoạch lắp đặt: Chủ nhà yến lập và nhận máy, Kỹ thuật viên của nhà nhận máy; chuyên gia không thấy (403)
   const isTechnician = usePermission('FARM_TECHNICIAN')
-  const planZones = useMemo(() => (node?.zones ?? []).map(zoneNode => ({ _id: zoneNode.zone._id, name: zoneNode.zone.name })), [node])
+  // Mỗi Zone một Bộ điều khiển: Zone đã có thì form kế hoạch khoá lại
+  const planZones = useMemo(() => (node?.zones ?? []).map(zoneNode => ({
+    _id: zoneNode.zone._id, name: zoneNode.zone.name, controllerId: zoneNode.devices.find(device => device.type === 'sensor')?.deviceId,
+  })), [node])
 
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'devices' ? 'devices' : 'overview')

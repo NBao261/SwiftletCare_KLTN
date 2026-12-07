@@ -65,6 +65,8 @@ const MIN = 60_000
 // Nhà H (Zone Z, Z2) có thợ T; nhà H2 (Zone Y) có thợ X
 async function seed() {
   const ctx = await seedOwnerFarm()
+  // Nhà H chưa lắp gì: mỗi Zone chỉ một Bộ điều khiển
+  await SensorNode.deleteOne({ _id: ctx.node._id })
   const house = (await House.findOne({ farm_id: ctx.farm._id }))!
   const zone2 = await Zone.create({ house_id: house._id, name: 'Z2' })
   const house2 = await House.create({ farm_id: ctx.farm._id, name: 'H2' })
@@ -191,13 +193,13 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.admin$.post(`/installation-plans/${id}/allocate`, { items: [{ index: 1, provisioned_device_id: await ctx.stock('ctl_c') }] }).expect(200)
     await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ctl_c' }).expect(200)
     const regC = await ctx.tech$.post('/devices/sensor-nodes/register', {
-      device_id: 'ctl_c', zone_id: String(ctx.zone2._id), secret_key: ctx.keys.ctl_c,
+      device_id: 'ctl_c', zone_id: String(ctx.zone._id), secret_key: ctx.keys.ctl_c,
     }).expect(201)
     const woC = await workOrderOf(id, 1)
     await ctx.tech$.post(`/work-orders/${woC._id}/start`).expect(200)
     const doneC = new Date()
     await finishChecklist(ctx, String(woC._id))
-    await sensorRunsFor(regC.body.data._id, ctx.zone2._id, doneC, 11)
+    await sensorRunsFor(regC.body.data._id, ctx.zone._id, doneC, 11)
     await verifyInstallationWorkOrders(new Date(doneC.getTime() + 12 * MIN))
     await ctx.owner$.post(`/work-orders/${woC._id}/approve`).expect(200)
     line1 = (await ctx.owner$.get(`/installation-plans/${id}`)).body.data.devices[1]
@@ -339,6 +341,32 @@ describe('kế hoạch lắp đặt', () => {
     await ctx.owner$.post('/installation-plans', { ...body, house_id: String(ctx.house2._id), zones: [] }).expect(422)
     await ctx.owner$.post('/installation-plans', { ...body, house_id: String(ctx.house2._id), zones: [{ zone_id: String(ctx.zone._id), controllers: 1 }] }).expect(422)
     await ctx.owner$.post('/installation-plans', { ...body, house_id: String(ctx.house2._id), cameras: 3 }).expect(422)
+  })
+
+  it('mỗi Zone một Bộ điều khiển: Zone đã có thiết bị không lập, sửa hay gửi kế hoạch được; thiết bị đã gỡ không tính', async () => {
+    const ctx = await seed()
+    const zones = (controllers: number) => [{ zone_id: String(ctx.zone2._id), controllers }]
+    await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 0, zones: zones(2) }).expect(422)
+
+    // Bản nháp lập trước, Zone được đăng ký thiết bị bằng hai lần quét sau đó
+    const draft = await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 0, zones: zones(1) }).expect(201)
+    const id = draft.body.data._id as string
+    const node = await SensorNode.create({ device_id: 'ESP-Z2', zone_id: ctx.zone2._id, status: 'ONLINE' })
+    const submit = await ctx.owner$.post(`/installation-plans/${id}/submit`).expect(409)
+    expect(submit.body.error).toMatchObject({ code: 'ZONE_HAS_CONTROLLER', message: expect.stringContaining('Z2') })
+    const edit = await ctx.owner$.putForm(`/installation-plans/${id}`).send({ cameras: 1, zones: zones(1) }).expect(409)
+    expect(edit.body.error.code).toBe('ZONE_HAS_CONTROLLER')
+    await ctx.owner$.putForm(`/installation-plans/${id}`).send({ cameras: 1, zones: [] }).expect(200)
+    await ctx.owner$.post(`/installation-plans/${id}/cancel`, { reason: 'Lập lại' }).expect(200)
+
+    await SensorNode.updateOne({ _id: node._id }, { decommissioned_at: new Date() })
+    const fresh = await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 0, zones: zones(1) }).expect(201)
+
+    // Bản nháp lập khi một Zone còn nhận nhiều Bộ điều khiển: gửi bị chặn, không mở phiếu lắp cho máy thừa
+    await InstallationPlan.updateOne({ _id: fresh.body.data._id }, { $push: { devices: { kind: 'SENSOR', zone_id: ctx.zone2._id } } })
+    const old = await ctx.owner$.post(`/installation-plans/${fresh.body.data._id}/submit`).expect(422)
+    expect(old.body.error.message).toContain('sửa lại kế hoạch')
+    expect((await InstallationPlan.findById(fresh.body.data._id).lean())!.status).toBe('DRAFT')
   })
 
   it('máy đã cấp cho kế hoạch của nhà khác không đăng ký được; cấp sai loại bị từ chối', async () => {
