@@ -1,5 +1,5 @@
 import { Types } from 'mongoose'
-import { CameraNode, SensorNode } from '@/models/device.model'
+import { CameraNode, IN_SERVICE, SensorNode } from '@/models/device.model'
 import { Farm } from '@/models/farm.model'
 import { House, Zone } from '@/models/houseZone.model'
 import {
@@ -22,7 +22,8 @@ import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
 import type { CurrentUser } from '@/types'
 
-export const MAX_CONTROLLERS_PER_ZONE = 4
+// Mỗi Zone một Bộ điều khiển
+export const MAX_CONTROLLERS_PER_ZONE = 1
 // Một hoặc hai lối ra vào mỗi nhà
 export const MAX_AI_NODES_PER_HOUSE = 2
 export const MAX_EXTRA_CHECKLIST = 10
@@ -39,6 +40,15 @@ export interface PlanInput {
   extraChecklist?: string[]
 }
 
+// Zone đã có Bộ điều khiển đang chạy thì không lắp thêm
+async function assertZonesFree(zoneIds: unknown[]): Promise<void> {
+  if (zoneIds.length === 0) return
+  const taken = await SensorNode.distinct('zone_id', { zone_id: { $in: zoneIds }, ...IN_SERVICE })
+  if (taken.length === 0) return
+  const names = (await Zone.find({ _id: { $in: taken } }).select('name').lean()).map(z => z.name)
+  throw ConflictError(`Mỗi Zone chỉ lắp một Bộ điều khiển. Zone đã có Bộ điều khiển: ${names.join(', ')}`, 'ZONE_HAS_CONTROLLER')
+}
+
 async function planLines(houseId: Types.ObjectId, input: PlanInput) {
   const ids = input.zones.map(z => z.zoneId)
   if (new Set(ids).size !== ids.length) throw unprocessable('Mỗi Zone chỉ ghi một lần')
@@ -49,6 +59,7 @@ async function planLines(houseId: Types.ObjectId, input: PlanInput) {
       throw unprocessable(`Mỗi Zone có 0 đến ${MAX_CONTROLLERS_PER_ZONE} Bộ điều khiển`)
     }
   }
+  await assertZonesFree(input.zones.filter(z => z.controllers > 0).map(z => z.zoneId))
   if (!Number.isInteger(input.cameras) || input.cameras < 0 || input.cameras > MAX_AI_NODES_PER_HOUSE) {
     throw unprocessable(`Mỗi nhà có 0 đến ${MAX_AI_NODES_PER_HOUSE} Camera đếm chim`)
   }
@@ -136,6 +147,8 @@ async function move(plan: IInstallationPlan, from: InstallationPlanStatus[], set
 export async function submitPlan(id: string, user: CurrentUser) {
   const { plan, house } = await loadPlan(id, user)
   assertStatus(plan, ['DRAFT'], 'gửi')
+  // Bản nháp có thể cũ hơn lần đăng ký thiết bị bằng hai lần quét
+  await assertZonesFree(plan.devices.filter(d => d.kind === 'SENSOR').map(d => d.zone_id))
   const updated = await move(plan, ['DRAFT'], { status: 'SUBMITTED', submitted_at: new Date() }, ['return_reason'])
   await audit(user, 'INSTALLATION_PLAN_SUBMITTED', updated)
   await notifyAdmins({

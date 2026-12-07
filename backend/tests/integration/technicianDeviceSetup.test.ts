@@ -62,7 +62,7 @@ async function stockKey(deviceId: string, kind: 'SENSOR' | 'CAMERA') {
 
 describe('Kỹ thuật viên đăng ký thiết bị ở nhà được giao (FARM-FR-003, 004)', () => {
   it('đăng ký controller vào Zone của nhà được giao: PENDING, ghi audit và báo Farm Owner; Zone nhà khác → 403', async () => {
-    const { techToken, tech, zone, otherZone } = await seed()
+    const { techToken, tech, secondZone, otherZone } = await seed()
     const key = await stockKey('tech_node_1', 'SENSOR')
 
     const denied = await request(app).post('/devices/sensor-nodes/register').set(auth(techToken))
@@ -72,7 +72,7 @@ describe('Kỹ thuật viên đăng ký thiết bị ở nhà được giao (FAR
     expect(await SensorNode.findOne({ device_id: 'tech_node_1' })).toBeNull()
 
     const res = await request(app).post('/devices/sensor-nodes/register').set(auth(techToken))
-      .send({ device_id: 'tech_node_1', zone_id: String(zone._id), secret_key: key }).expect(201)
+      .send({ device_id: 'tech_node_1', zone_id: String(secondZone._id), secret_key: key }).expect(201)
     expect(res.body.data.status).toBe('PENDING')
     expect(String(res.body.data.registered_by)).toBe(String(tech._id))
     expect(await AuditLog.countDocuments({ action: 'DEVICE_REGISTERED' })).toBe(1)
@@ -187,9 +187,9 @@ describe('mỗi lý do đăng ký thất bại có mã lỗi riêng để màn t
   it('đã đăng ký ở chính trang trại này, hoặc đang dùng ở trang trại khác', async () => {
     const { techToken, zone, secondZone } = await seed()
     const key = await stockKey('code_node_2', 'SENSOR')
-    await registerAs(techToken, 'code_node_2', zone._id, key).expect(201)
+    await registerAs(techToken, 'code_node_2', secondZone._id, key).expect(201)
 
-    const sameFarm = await registerAs(techToken, 'code_node_2', secondZone._id, key).expect(409)
+    const sameFarm = await registerAs(techToken, 'code_node_2', zone._id, key).expect(409)
     expect(sameFarm.body.error.code).toBe('DEVICE_ALREADY_REGISTERED')
 
     const other = await seedOwnerFarm()
