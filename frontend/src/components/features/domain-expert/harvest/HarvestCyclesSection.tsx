@@ -191,7 +191,7 @@ export default function HarvestCyclesSection({ scope }: HarvestCyclesSectionProp
       </SectionCard>
 
       <CycleConclusionDrawer
-        cycle={selectedCycle}
+        cycle={selectedCycle && (cycles.find(cycle => cycle._id === selectedCycle._id) ?? selectedCycle)}
         onClose={() => setSelectedCycle(null)}
       />
     </>

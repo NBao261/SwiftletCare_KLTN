@@ -141,7 +141,7 @@ export default function AdminDevicesPage() {
         <Pagination page={page} limit={PAGE_SIZE} total={filtered.length} onChange={setPage} variant="full" />
       </SectionCard>
 
-      <DeviceDetailDrawer node={viewTarget} onClose={() => setViewTarget(null)} />
+      <DeviceDetailDrawer node={viewTarget && (nodes.find(node => node._id === viewTarget._id) ?? viewTarget)} onClose={() => setViewTarget(null)} />
     </div>
   )
 }
