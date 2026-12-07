@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.4.0 (Review 2, final scope) |
+| Document version | 2.5.1 (Review 2, final scope) |
 | Date | 07/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.4.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -1161,7 +1161,7 @@ Retained messages are never ingested by the backend. A move to another zone only
 
 ### 7.3 WebSocket (Socket.io)
 
-Clients authenticate with the access token. Rooms: `zone:<id>` (`JOIN_ZONE`), `house:<id>` (`JOIN_HOUSE`) and the personal room `user:<id>`. Server events: `TELEMETRY_UPDATE`, `RELAY_UPDATE`, `DEVICE_STATUS_CHANGE`, `ALERT_NEW`, `RECOMMENDATION_NEW`, `BIRD_COUNT_UPDATE`, `NOTIFICATION_NEW`. Escalations and Work Orders have no event of their own: an escalation (ALERT-FR-017) goes to the Farm Owners by push and Telegram (ALERT-FR-002, 013), and a Work Order that is opened, reopened, reassigned, not started in time or awaiting approval is notified in the app, so `NOTIFICATION_NEW` carries it; starting, approving and cancelling one notify nobody. `RECOMMENDATION_NEW` goes to `house:<id>` with the recommendation id, house id, rule name and the day the rule held.
+Clients authenticate with the access token. Rooms: `zone:<id>` (`JOIN_ZONE`), `house:<id>` (`JOIN_HOUSE`) and the personal room `user:<id>`. Server events: `TELEMETRY_UPDATE`, `RELAY_UPDATE`, `DEVICE_STATUS_CHANGE`, `ALERT_NEW`, `RECOMMENDATION_NEW`, `BIRD_COUNT_UPDATE`, `NOTIFICATION_NEW`, `DATA_CHANGED`. `DATA_CHANGED` tells every open screen that data changed, so the pages of every role update without a reload: it carries only the names of the changed groups (the first segment of the route, such as `alerts` or `work-orders`), never ids or data, and the client reloads what it shows through the API, where permissions are checked. It is sent after every successful write request of a signed-in user (to that user's room only for `/notifications`), after a background job that changed something, with every `ALERT_NEW`, `DEVICE_STATUS_CHANGE` and `RECOMMENDATION_NEW`, and for the progress of an update; events within 300 ms go out as one. Escalations and Work Orders have no event of their own: an escalation (ALERT-FR-017) goes to the Farm Owners by push and Telegram (ALERT-FR-002, 013), and a Work Order that is opened, reopened, reassigned, not started in time or awaiting approval is notified in the app, so `NOTIFICATION_NEW` carries it; starting, approving and cancelling one notify nobody. `RECOMMENDATION_NEW` goes to `house:<id>` with the recommendation id, house id, rule name and the day the rule held.
 
 ---
 
@@ -2100,6 +2100,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.5.1 | 08/12/2026 | Section 7.3 event `DATA_CHANGED`: every open screen reloads what it shows when data change, so the pages of every role update without a reload |
 | 2.4.0 | 07/12/2026 | Session recordings (Report 3 4.4.0, BM03 row 27): decision D26 (MediaMTX records the annotated stream it already receives, a backend job keeps the session windows); data flow DF-20; module `sessionRecording` and its job (Section 5.3); replay in the vision screens and from the alert evidence (5.4); constants (5.5); retention (6.3); `/devices` recorded sessions and the `playback` action of `/internal/stream-auth` (7.1); recordings volume and `/playback` in the deployment (Section 11) |
 | 2.3.0 | 05/12/2026 | Supervisor review of 05/12/2026 (Report 3 4.3.0, BM03 rows 23–25): decisions D23 (installation plan), D24 (outcome of a visit), D25 (daily switching review with the fuzzy model, no trained model); data flows DF-18, DF-19; installation and relay-log modules (Section 5.3) and screens (5.4); conceptual entities `InstallationPlan`, `PlannedDevice`, `RelayChange`; logical entities `INSTALLATION_PLAN`, `RELAY_EVENT`, and `WORK_ORDER` kind `INSTALLATION`, status `WAITING_PARTS`, outcome and replacement, `PARAMETER_REVIEW` proposals, `COEFFICIENT_PROPOSAL` from the daily review; collections `installationplans`, `relayevents` (TTL 90 days); router `/installation-plans`; SM-10, 11, 19 updated, SM-25, SM-26; AD-02 updated, AD-13 for MF-09 |
 | 2.2.52 | 05/12/2026 | Section 7.2 topic `ota/progress` and SENSOR_NODE `ota_pending.progress`: the controller reports the stage and percent of a download (firmware 2.4.11, Report 3 4.2.55, FARM-FR-013) |
