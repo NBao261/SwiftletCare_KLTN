@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 import HealthStatusBadge from '@/components/common/HealthStatusBadge';
 import { formatHealthReason, withBold } from '@/components/common/healthDay.utils';
-import { Button, ConfirmModal, Modal, Textarea } from '@/components/ui';
+import { Button, ConfirmModal, Modal, ModalFooter, Textarea } from '@/components/ui';
 import { healthDict } from '@/constants/health.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -178,13 +178,13 @@ export default function HealthRatingModal({ day, onClose, onDone }: HealthRating
             />
           </div>
           {/* Câu nhắc bỏ qua bên trái, 2 nút bên phải trên cùng hàng */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <ModalFooter className="flex-col sm:justify-between">
             <p className="text-xs text-warmGray">{t('rate.skipHint')}</p>
             <div className="flex flex-col-reverse gap-3 sm:flex-row">
               <Button variant="secondary" onClick={() => setIsSkipOpen(true)} disabled={rate.isPending}>{t('rate.skip')}</Button>
               <Button onClick={handleSave} loading={rate.isPending}>{t('rate.save')}</Button>
             </div>
-          </div>
+          </ModalFooter>
         </div>
       </Modal>
       <ConfirmModal

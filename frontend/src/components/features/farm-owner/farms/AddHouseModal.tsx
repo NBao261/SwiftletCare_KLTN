@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Input, Modal } from '@/components/ui'
+import { Button, Input, Modal, ModalFooter } from '@/components/ui'
 import SelectMenu from '@/components/ui/SelectMenu'
 import { useCreateHouse } from '@/hooks/shared/useFarms'
 import { useToastStore } from '@/stores/toastStore'
@@ -91,7 +91,10 @@ export default function AddHouseModal({ open, onClose, farms, existingHouses = [
           error={floorsError ? t('addHouse.errorFloors') : undefined}
         />
         <Input label={t('addHouse.description')} maxLength={HOUSE_DESCRIPTION_MAX_LENGTH} value={description} onChange={event => setDescription(event.target.value)} placeholder={t('addHouse.descriptionPlaceholder')} />
-        <Button type="submit" loading={createHouse.isPending} disabled={isDuplicate || !name.trim()} className="w-full">{t('addHouse.submit')}</Button>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose}>{t('farmForm.cancel')}</Button>
+          <Button type="submit" loading={createHouse.isPending} disabled={isDuplicate || !name.trim()}>{t('addHouse.submit')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   )

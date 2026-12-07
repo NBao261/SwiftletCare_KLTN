@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, FilterChip, Modal, Textarea } from '@/components/ui';
+import { Button, FilterChip, Modal, ModalFooter, Textarea } from '@/components/ui';
 import { alertsDict } from '@/constants/alerts.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -85,10 +85,10 @@ export default function OnsiteCheckModal({ alert, onClose }: { alert: Alert | nu
           />
           {badPhoto && <FieldError>{t('onsite.photoInvalid')}</FieldError>}
         </div>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={answer.isPending}>{t('onsite.cancel')}</Button>
           <Button type="submit" disabled={!observation || badPhoto} loading={answer.isPending}>{t('onsite.submit')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

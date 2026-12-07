@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, Input, Modal, SelectMenu, Textarea } from '@/components/ui';
+import { Button, Input, Modal, ModalFooter, SelectMenu, Textarea } from '@/components/ui';
 import { REPAIR_JOB_CAUSES, repairJobTitle, type RepairJobChoice } from '@/components/features/farm-owner/work-orders/repairJobs';
 import { workOrderDict } from '@/constants/workOrders.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
@@ -101,10 +101,10 @@ export default function WorkOrderCreateModal({ open, house, onClose }: WorkOrder
           value={description}
           onChange={event => setDescription(event.target.value)}
         />
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={create.isPending}>{t('form.cancel')}</Button>
           <Button type="submit" loading={create.isPending}>{t('create.submit')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

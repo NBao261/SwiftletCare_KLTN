@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Button, Modal } from '@/components/ui';
+import { Button, Modal, ModalFooter } from '@/components/ui';
 import FarmHouseZonePicker, { type FarmHouseZonePickerValue } from '@/components/features/technician/devices/FarmHouseZonePicker';
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { devicesDict } from '@/constants/devices.i18n';
@@ -46,10 +46,10 @@ export default function MoveControllerModal({ device, onClose }: MoveControllerM
         <p className="text-sm text-warmGray">{t('move.desc')}</p>
         <FarmHouseZonePicker value={target} onChange={setTarget} />
         {zoneError && <FieldError>{zoneError}</FieldError>}
-        <div className="flex gap-3">
-          <Button type="button" variant="secondary" className="flex-1" onClick={onClose} disabled={reassign.isPending}>{t('form.cancel')}</Button>
-          <Button type="submit" className="flex-1" loading={reassign.isPending}>{t('move.submit')}</Button>
-        </div>
+        <ModalFooter>
+          <Button type="button" variant="secondary" onClick={onClose} disabled={reassign.isPending}>{t('form.cancel')}</Button>
+          <Button type="submit" loading={reassign.isPending}>{t('move.submit')}</Button>
+        </ModalFooter>
       </form>
     </Modal>
   );

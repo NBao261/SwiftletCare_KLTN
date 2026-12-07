@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Button, FilterChip, Input, Modal, Textarea } from '@/components/ui';
+import { Button, FilterChip, Input, Modal, ModalFooter, Textarea } from '@/components/ui';
 import FieldError from '@/components/ui/FieldError';
 import { missingMaintenancePhoto } from '@/components/features/farm-owner/work-orders/maintenancePhoto';
 import {
@@ -269,10 +269,10 @@ export default function WorkOrderDoneModal({ workOrder, onClose }: { workOrder: 
 
         {pendingChecklist > 0 && <FieldError>{t('done.checklistPending', { n: pendingChecklist })}</FieldError>}
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={complete.isPending}>{t('form.cancel')}</Button>
           <Button type="submit" disabled={badPhoto || needsMaintenancePhoto || pendingChecklist > 0} loading={complete.isPending}>{t('action.done')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

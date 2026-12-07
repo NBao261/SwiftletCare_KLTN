@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Button, DataTable, Input, Modal, ModalHeader, SearchInput, SelectMenu, type DataTableColumn } from '@/components/ui'
+import { Button, DataTable, Input, Modal, ModalFooter, ModalHeader, SearchInput, SelectMenu, type DataTableColumn } from '@/components/ui'
 import StatusDot from '@/components/common/StatusDot'
 import { busyNodeIds, ineligibleReason } from '@/components/features/admin/ota/rollout.utils'
 import { useCreateFirmwareRollout } from '@/hooks/admin/useFirmwareRollouts'
@@ -163,10 +163,10 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
 
         {error && <p role="alert" className="rounded-2xl bg-orange-50 p-4 text-sm text-orange-700">{error}</p>}
 
-        <div className="flex justify-end gap-2">
+        <ModalFooter>
           <Button variant="secondary" onClick={onClose} disabled={create.isPending}>{t('Huỷ')}</Button>
           <Button onClick={submit} disabled={chosen.length === 0 || !image} loading={create.isPending}>{t('Bắt đầu cập nhật')}</Button>
-        </div>
+        </ModalFooter>
       </div>
     </Modal>
   )

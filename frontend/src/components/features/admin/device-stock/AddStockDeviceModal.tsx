@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { UsbIcon } from '@phosphor-icons/react'
-import { Button, Input, Modal, ModalHeader, SelectMenu } from '@/components/ui'
+import { Button, Input, Modal, ModalFooter, ModalHeader, SelectMenu } from '@/components/ui'
 import { useAddStockDevice } from '@/hooks/admin/useDeviceStock'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useToastStore } from '@/stores/toastStore'
@@ -96,9 +96,9 @@ export default function AddStockDeviceModal({ open, onClose, onAdded, onFlash }:
             <Button onClick={onFlash}><UsbIcon size={16} aria-hidden />{t('Kết nối qua USB')}</Button>
           </div>
         ) : (
-          <div className="flex justify-end">
+          <ModalFooter>
             <Button type="submit" loading={add.isPending}>Thêm và in nhãn</Button>
-          </div>
+          </ModalFooter>
         )}
       </form>
     </Modal>

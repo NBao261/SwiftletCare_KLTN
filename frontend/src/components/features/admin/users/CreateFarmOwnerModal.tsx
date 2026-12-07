@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, ErrorNotice, Input, Modal } from '@/components/ui'
+import { Button, ErrorNotice, Input, Modal, ModalFooter } from '@/components/ui'
 import { useCreateFarmOwner } from '@/hooks/admin/useUsers'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useToastStore } from '@/stores/toastStore'
@@ -79,10 +79,10 @@ export default function CreateFarmOwnerModal({ open, onClose }: { open: boolean;
           {submitError && (
             <ErrorNotice>{submitError}</ErrorNotice>
           )}
-          <div className="flex justify-end gap-3">
+          <ModalFooter>
             <Button type="button" variant="secondary" onClick={onClose}>Huỷ</Button>
             <Button type="submit" loading={createFarmOwner.isPending}>Tạo tài khoản</Button>
-          </div>
+          </ModalFooter>
         </form>
       ) : (
         <div className="flex flex-col gap-4">
@@ -91,9 +91,9 @@ export default function CreateFarmOwnerModal({ open, onClose }: { open: boolean;
               ? t('Đã gửi mật khẩu tạm tới {{email}}.', { email: form.email.trim() })
               : t('Chưa gửi được email (máy chủ chưa cấu hình gửi thư). Khi đã có, chủ nhà yến dùng "Quên mật khẩu" với {{email}} để đặt mật khẩu.', { email: form.email.trim() })}
           </p>
-          <div className="flex justify-end">
+          <ModalFooter>
             <Button type="button" onClick={onClose}>Đóng</Button>
-          </div>
+          </ModalFooter>
         </div>
       )}
     </Modal>

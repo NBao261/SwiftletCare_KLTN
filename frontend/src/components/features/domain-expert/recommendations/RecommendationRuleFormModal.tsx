@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Button, Input, Modal, SelectMenu, Textarea, Toggle } from '@/components/ui'
+import { Button, Input, Modal, ModalFooter, SelectMenu, Textarea, Toggle } from '@/components/ui'
 import { THRESHOLD_KEYS } from '@/constants/thresholds'
 import { recommendationsDict, type RecommendationsKey } from '@/constants/recommendations.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -230,10 +230,10 @@ export default function RecommendationRuleFormModal({ open, farmId, rule, onClos
             </label>
           )}
         </div>
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={save.isPending}>{t('form.cancel')}</Button>
           <Button type="submit" loading={save.isPending}>{t('form.save')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

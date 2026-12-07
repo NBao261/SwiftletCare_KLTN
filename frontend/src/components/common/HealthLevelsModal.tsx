@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import FieldError from '@/components/ui/FieldError'
 
-import { Button, Input, LoadingSkeleton, Modal } from '@/components/ui';
+import { Button, Input, LoadingSkeleton, Modal, ModalFooter } from '@/components/ui';
 import { healthDict } from '@/constants/health.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -156,7 +156,7 @@ export default function HealthLevelsModal({ open, onClose, house, readOnlyNote }
             </div>
 
             {/* Sửa được: Khôi phục mặc định + Lưu sát nhau bên phải; chỉ xem: lý do (đóng bằng ✕ ở góc) */}
-            <div className="flex flex-col-reverse gap-3 border-t border-gray-200 pt-5 sm:flex-row sm:items-center sm:justify-end">
+            <ModalFooter>
               {canEdit ? (
                 <>
                   <Button variant="secondary" onClick={() => {
@@ -170,7 +170,7 @@ export default function HealthLevelsModal({ open, onClose, house, readOnlyNote }
               ) : (
                 <p className="text-sm italic text-warmGray sm:mr-auto">{deniedReason ?? readOnlyNote}</p>
               )}
-            </div>
+            </ModalFooter>
           </>
         )}
       </div>

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import { Button, FieldError, Input, Modal, Textarea } from '@/components/ui'
+import { Button, FieldError, Input, Modal, ModalFooter, Textarea } from '@/components/ui'
 import {
   EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, emptyPlanForm, formFromPlan, hasPlanFormErrors, toPlanBody,
   validatePlanForm, type PlanForm, type PlanFormErrorCode,
@@ -155,11 +155,11 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
         {shown.total && <FieldError>{t(ERROR_KEY[shown.total])}</FieldError>}
         {error && <FieldError>{error}</FieldError>}
 
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={isPending}>{t('form.close')}</Button>
           <Button type="submit" variant="secondary" disabled={isPending}>{t('form.saveDraft')}</Button>
           <Button type="button" loading={isPending} onClick={() => void save(true)}>{t('form.submit')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   )

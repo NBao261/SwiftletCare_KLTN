@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Button, FilterChip, Modal, Textarea } from '@/components/ui';
+import { Button, FilterChip, Modal, ModalFooter, Textarea } from '@/components/ui';
 import { alertsDict } from '@/constants/alerts.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -83,10 +83,10 @@ export default function AcknowledgeAlertModal({ alert, onClose }: AcknowledgeAle
           value={note}
           onChange={event => setNote(event.target.value)}
         />
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <ModalFooter>
           <Button type="button" variant="secondary" onClick={onClose} disabled={acknowledge.isPending}>{t('ack.cancel')}</Button>
           <Button type="submit" loading={acknowledge.isPending}>{t('ack.submit')}</Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );
