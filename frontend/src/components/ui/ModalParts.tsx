@@ -30,9 +30,7 @@ export function ModalSection({ title, children, padded = true, className }: {
   )
 }
 
-// Chân popup form: vạch ngăn, nút canh phải (Huỷ trước, nút chính sau), điện thoại xếp dọc nút chính trên cùng.
-// Từ sm: dính đáy màn hình khi form dài hơn màn hình để nút lưu luôn trong tầm tay (điện thoại không dính: nút xếp dọc che mất form).
-// Phải là phần tử cuối của popup
+// Chân popup form: Huỷ + nút chính canh phải, dính đáy từ sm, phải là phần tử cuối
 export function ModalFooter({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <div className={cn('z-10 -mb-6 sm:sticky sm:bottom-0 flex flex-col-reverse gap-3 border-t border-gray-200 bg-white pb-6 pt-4 sm:flex-row sm:items-center sm:justify-end', className)}>
