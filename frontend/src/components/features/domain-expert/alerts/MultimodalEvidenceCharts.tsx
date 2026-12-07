@@ -187,9 +187,10 @@ export default function MultimodalEvidenceCharts({ alert }: Props) {
             {telemetryMissing || !cfg.src1
               ? <MissingNote label={t('Không có số đo cảm biến trong ±30 phút quanh cảnh báo')} />
               : <EvidenceBarCard src={cfg.src1} />}
-            {birdCountsMissing || !cfg.src2
+            {/* Số chim chỉ đối chiếu với tiếng ồn: đàn chim có phản ứng không (ALERT-FR-014) */}
+            {alert.type === 'NOISE_ANOMALY' && (birdCountsMissing || !cfg.src2
               ? <MissingNote label={t('Không có số đếm chim trong ±30 phút quanh cảnh báo')} />
-              : <EvidenceBarCard src={cfg.src2} />}
+              : <EvidenceBarCard src={cfg.src2} />)}
 
             {/* Thiết bị đang có cảnh báo mở tại Zone */}
             {evidence?.device_alerts && evidence.device_alerts.length > 0 && (

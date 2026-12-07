@@ -129,8 +129,6 @@ const enExpert: Record<string, string> = {
   'Không có số đo và số chim đếm trong khung giờ ±30 phút.': 'No readings and no bird counts within ±30 minutes.',
   'Có {{samples}} quanh mốc cảnh báo ({{range}}).': '{{samples}} around the alert ({{range}}).',
   'Không có số đo trong khung giờ ±30 phút để đối chiếu cảm biến.': 'No readings within ±30 minutes to check the sensor.',
-  'Có {{samples}} trong ±30 phút quanh lúc phát cảnh báo dự báo vượt ngưỡng.': '{{samples}} within ±30 minutes of the forecast breach alert.',
-  'Không có số đo trong khung giờ ±30 phút quanh cảnh báo dự báo.': 'No readings within ±30 minutes of the forecast alert.',
   'Số liệu quanh thời điểm có cảnh báo để chuyên gia kiểm chứng.': 'Data around the incident for the expert to review.',
   'Đã xác nhận sự cố thật': 'Confirmed as a real incident',
   'Đã bác bỏ báo động giả': 'Rejected as a false alarm',
