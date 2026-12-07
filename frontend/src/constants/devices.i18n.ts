@@ -381,7 +381,7 @@ const en: Record<DevicesKey, string> = {
   'list.cameraName': 'Camera {id}',
   'list.errorTitle': 'Could not load the devices',
   'list.errorDesc': 'Check the network connection and try again.',
-  'list.retry': 'Try again',
+  'list.retry': 'Retry',
   'list.short': 'Controllers and cameras you manage.',
   'list.help': 'Click a row to open the device, where you can move, replace or remove it.',
   'list.filterStatus': 'Filter by device status',

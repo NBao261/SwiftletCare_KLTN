@@ -33,6 +33,7 @@ const BANNED: Array<[RegExp, string]> = [
   [/RS485|ESP32|MQTT|broker|\btoken\b|\bAPI\b|[Bb]ackend/, 'chữ thường của người dùng, không tên kỹ thuật'],
   [/[Hh]ạn mức|[Đđ]óng cắt|[Bb]ị ép/, 'giới hạn bật tắt mỗi ngày, bật tắt, tự tắt an toàn'],
   [/[Cc]hỉnh tay|[Bb]ật tắt tay/, 'điều khiển tay'],
+  [/[Đđ]ẩy cấu hình/, 'gửi lại cấu hình'],
   [/[Tt]rực tuyến/, 'Online'],
   [/[Hh]ồ sơ (theo )?mùa/, 'lịch theo mùa (hồ sơ là hồ sơ cấu hình)'],
   [/[Nn]gười phụ trách/, 'kỹ thuật viên, kỹ thuật viên chính'],

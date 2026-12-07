@@ -865,6 +865,8 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Bằng chứng | Evidence | | ALERT-FR-014 |
 | Mức độ: Khẩn cấp · Cao · Thường | Level: Urgent · High · Normal | CRITICAL (chữ enum) | 2.4 |
 | Đồng bộ cấu hình · Đã áp dụng · Đang chờ · Lệch cấu hình | Configuration sync · Applied · Pending · Mismatch | | ENV-FR-027 |
+| Khởi động lại · Gửi lại cấu hình · Cập nhật firmware | Restart · Resend configuration · Firmware update | đẩy cấu hình, push config | Lệnh từ xa của Quản trị viên (FARM-FR-009, 013), cùng tên với thông báo backend gửi chủ nhà yến |
+| Sao chép · Đã sao chép | Copy · Copied | chép (khi chép vào bộ nhớ tạm) | "Chép file vào thẻ SD" vẫn dùng "chép" |
 | Trạng thái sức khoẻ: Tốt · Cần theo dõi · Cần xử lý · Không đủ dữ liệu | Good · Watch · Action needed · Insufficient data | | MF-06; là chỉ báo, không phải chẩn đoán |
 | Chỉ số sức khoẻ: Bình thường · Lệch nhẹ · Lệch rõ | Normal · Slight · Clear | | BR-28 |
 | Đánh giá ngày | Daily rating | chấm thực địa | EXPERT-FR-012 |

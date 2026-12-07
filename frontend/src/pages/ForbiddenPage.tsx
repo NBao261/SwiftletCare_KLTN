@@ -21,7 +21,7 @@ export default function ForbiddenPage() {
           description="Tài khoản của bạn không có vai trò phù hợp để xem nội dung này. Nếu đây là nhầm lẫn, liên hệ chủ nhà yến hoặc Quản trị viên."
           action={
             <Link to={homePath}>
-              <Button variant="secondary">Về trang chính</Button>
+              <Button variant="secondary">Về trang chủ</Button>
             </Link>
           }
         />

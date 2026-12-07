@@ -79,7 +79,7 @@ export default function ChangePasswordPage(): JSX.Element {
         onClick={() => logout.mutate()}
         className="mt-6 self-center text-xs text-warmGray underline underline-offset-2 hover:text-charcoal"
       >
-        Đăng xuất
+        {t('Đăng xuất')}
       </button>
     </>
   );

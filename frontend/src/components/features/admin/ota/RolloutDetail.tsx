@@ -123,7 +123,7 @@ export default function RolloutDetail({ rollout, onlineIds, locationById, progre
         {open && (
           <div className="flex flex-wrap gap-2">
             {rollout.status === 'ACTIVE' && (
-              <Button variant="secondary" size="sm" loading={action.isPending && action.variables?.action === 'pause'} onClick={() => run('pause')}>{t('Tạm dừng')}</Button>
+              <Button variant="secondary" size="sm" loading={action.isPending && action.variables?.action === 'pause'} onClick={() => run('pause')}>{t('Tạm dừng', { context: 'button' })}</Button>
             )}
             {rollout.status === 'PAUSED' && (
               <Button size="sm" loading={action.isPending && action.variables?.action === 'resume'} onClick={() => run('resume')}>{t('Tiếp tục')}</Button>
