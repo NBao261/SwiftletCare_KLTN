@@ -12,8 +12,7 @@ import { overlaps, sessionWindows, type Interval } from '@/services/sessionRain.
 import { listActiveHouseIds, listActiveHouseTechnicianIds } from '@/utils/farmAccess.util'
 import { resolveBirdCountTuning, resolveHealthLevels } from '@/utils/detectionTuning.util'
 import { DEFAULT_THRESHOLDS } from '@/utils/thresholds.util'
-import { MAX_MISSING_DATA_MS, coveredMs, missingMs } from '@/utils/dataGap.util'
-import { OFFLINE_THRESHOLD_MS } from '@/services/device.service'
+import { MAX_MISSING_DATA_MS, OFFLINE_THRESHOLD_MS, coveredMs, missingMs } from '@/utils/dataGap.util'
 import logger from '@/utils/logger.util'
 import type { HealthLevel, HealthLevels, HealthReason, HealthReasonCode, HealthSource, HealthStatus, Thresholds } from '@/types'
 

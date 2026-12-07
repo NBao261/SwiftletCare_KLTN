@@ -23,6 +23,7 @@ import {
 } from '@/services/firmwareRollout.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { syncAfterHeartbeat } from '@/utils/configSync.util'
+import { OFFLINE_THRESHOLD_MS } from '@/utils/dataGap.util'
 import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
 import { sessionWindowsAhead, vnDateOf } from '@/utils/countingSchedule.util'
 import { DEVICE_STATUS_LABEL, RELAY_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
@@ -80,7 +81,8 @@ export const MAX_PUMP_ON_OVERRIDE_MS = 30 * 60 * 1000
 // có cảnh báo loại này thì bật bơm phải được xác nhận
 export const PUMP_CONFIRM_ALERT_TYPES: AlertType[] = ['SENSOR_FAULT', 'RS485_BUS_FAILURE', 'MISTING_INEFFECTIVE']
 
-export const OFFLINE_THRESHOLD_MS = 30_000
+// Ở util để đánh giá sức khoẻ dùng chung mà không import cả service này
+export { OFFLINE_THRESHOLD_MS }
 // Heartbeat mỗi 30 s. 90 s = 3 nhịp liền mất, chọn tay
 export const CAMERA_OFFLINE_THRESHOLD_MS = 90_000
 export const MIN_AI_FPS = 10

@@ -8,6 +8,7 @@ import { House, Zone } from '@/models/houseZone.model'
 import { SensorNode } from '@/models/device.model'
 import { ProvisionedDevice } from '@/models/provisionedDevice.model'
 import { Telemetry } from '@/models/telemetry.model'
+import { Alert } from '@/models/alert.model'
 import { BirdCountRecord } from '@/models/birdCountRecord.model'
 import { MaintenancePlan } from '@/models/maintenancePlan.model'
 import { Recommendation } from '@/models/recommendation.model'
@@ -248,6 +249,12 @@ async function seedDemo(): Promise<void> {
   for (let n = 10; n >= 3; n--) await seedSessions(cameraC._id, houseC._id, day(n), { exit: 1000, entry: 960 })
   await seedSessions(cameraC._id, houseC._id, day(2), { exit: 1000, entry: 650 })
   await seedSessions(cameraC._id, houseC._id, day(1), { exit: 1000, entry: 940, eveningComplete: false })
+  // Camera rớt quá 2 giờ thì ngày mới là thiếu dữ liệu; rớt ngắn hơn thì ngày vẫn được đánh giá
+  await Alert.create({
+    farm_id: farmId, house_id: houseC._id, node_id: cameraC._id, type: 'EDGE_AI_DEGRADED', severity: 'MEDIUM', status: 'RESOLVED',
+    title: 'Camera đếm chim mất kết nối', message: 'Camera đếm chim của nhà C mất kết nối từ 16:30 đến 19:00.',
+    created_at: new Date(`${day(1)}T16:30:00+07:00`), resolved_at: new Date(`${day(1)}T19:00:00+07:00`),
+  })
   await seedHouseCTelemetry(nodeC._id, zoneC._id, [day(2), day(1)], day(2))
   for (const date of [day(2), day(1)]) await assessHouseDay(String(houseC._id), date, now)
 
