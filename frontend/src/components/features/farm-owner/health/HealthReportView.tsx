@@ -20,9 +20,10 @@ import type { HouseHealthReport } from '@/types';
 // Cùng thứ tự weatherFacts: nhiệt độ, độ ẩm TB, lượng mưa, số ngày mưa
 const WEATHER_ICONS: Icon[] = [ThermometerSimpleIcon, DropIcon, CloudRainIcon, CalendarDotsIcon];
 
-// Bảng các ngày: hàng tiêu đề và từng dòng dùng chung độ rộng 3 phần để thẳng cột
+// Bảng các ngày: hàng tiêu đề và từng dòng dùng chung độ rộng 4 phần để thẳng cột
 const DAY_ROW = 'flex flex-wrap gap-x-8 gap-y-2';
-const DAY_MAIN = 'flex-[0_0_22rem]';
+const DAY_DATE = 'flex-[0_0_10rem]';
+const DAY_MAIN = 'flex-[0_0_14rem]';
 const DAY_REASONS = 'min-w-0 flex-[1_1_18rem]';
 const DAY_RATINGS = 'min-w-0 flex-[1_1_16rem]';
 
@@ -74,7 +75,8 @@ interface HealthReportViewProps {
 
 // 1 báo cáo theo nhà: tóm tắt, kết luận, các ngày, theo Zone; cùng số liệu với PDF
 export default function HealthReportView({ report, onDownload, isDownloading }: HealthReportViewProps): JSX.Element {
-  const { t, date, dateTime, hourMinute, exact } = useTranslation(healthDict);
+  const { t, lang, date, dateTime, hourMinute, exact } = useTranslation(healthDict);
+  const weekday = useMemo(() => new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'long', timeZone: 'UTC' }), [lang]);
   const format = useMemo(() => ({ t, date, dateTime, number: (value: number) => exact(value, 1) }), [t, date, dateTime, exact]);
   const dayRows = useMemo(() => reportDayRows(report, format), [report, format]);
   const zones = useMemo(() => report.zone_sections.map(section => zoneFacts(section, format)), [report, format]);
@@ -143,13 +145,14 @@ export default function HealthReportView({ report, onDownload, isDownloading }: 
         <HealthReportConclusion report={report} />
       </Part>
 
-      {/* Mỗi ngày 1 dòng 3 phần (hệ thống lý do đánh giá của người); thẻ hẹp thì xuống dòng và ẩn hàng tiêu đề */}
+      {/* Mỗi ngày 1 dòng 4 phần (ngày, trạng thái hệ thống, lý do, đánh giá của người); thẻ hẹp thì xuống dòng và ẩn hàng tiêu đề */}
       <Part title={t('rd.days')}>
         {dayRows.length === 0 ? (
           <p className="text-sm italic text-warmGray">{t('rd.noDays')}</p>
         ) : (
           <>
             <div className={cn(DAY_ROW, 'hidden border-b border-warmGray/30 pb-2 text-xs font-semibold text-warmGray md:flex')}>
+              <span className={DAY_DATE}>{t('col.date')}</span>
               <span className={DAY_MAIN}>{t('rd.colDayStatus')}</span>
               <span className={DAY_REASONS}>{t('detail.reasons')}</span>
               <span className={DAY_RATINGS}>{t('rd.colRatings')}</span>
@@ -158,15 +161,22 @@ export default function HealthReportView({ report, onDownload, isDownloading }: 
               {dayRows.map(row => (
                 <li key={row.date} className="flex flex-col gap-2 border-b border-warmGray/15 py-3 text-sm last:border-b-0">
                   <div className={DAY_ROW}>
-                    {/* Cùng bố cục cột đánh giá: hàng 1 "Hệ thống" + trạng thái ngay cạnh; hàng 2 lúc tính; hàng 3 tỷ lệ chim về */}
-                    <div className={cn(DAY_MAIN, 'flex flex-col gap-0.5')}>
-                      <div className="flex items-center gap-3">
-                        <span className="font-semibold text-charcoal">{t('rd.system')}</span>
-                        {row.status
-                          ? <HealthStatusBadge status={row.status} className="shrink-0 whitespace-nowrap" />
-                          : <span className="shrink-0 text-xs italic text-warmGray">{row.statusText}</span>}
+                    {/* Khoá của dòng: thứ ở trên, dưới là ngày in đậm với lúc hệ thống tính bên cạnh */}
+                    <div className={cn(DAY_DATE, 'flex flex-col gap-0.5')}>
+                      <span className="text-xs capitalize text-warmGray">{weekday.format(new Date(`${row.isoDate}T00:00:00Z`))}</span>
+                      <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="font-semibold tabular-nums text-charcoal">{row.date}</span>
+                        {/* Tính trong chính ngày đó thì chỉ ghi giờ (cột Ngày đã có ngày); tính lại vào ngày khác thì ghi đủ ngày giờ */}
+                        <span className="text-xs text-warmGray">
+                          {t('rd.computedAt', { time: vietnamDate(new Date(row.computedAt)) === row.isoDate ? hourMinute(row.computedAt) : dateTime(row.computedAt) })}
+                        </span>
                       </div>
-                      <span className="text-xs text-warmGray">{t('rd.computedAt', { time: dateTime(row.computedAt) })}</span>
+                    </div>
+                    {/* Hàng 1 trạng thái; hàng 2 tỷ lệ chim về */}
+                    <div className={cn(DAY_MAIN, 'flex flex-col items-start gap-0.5')}>
+                      {row.status
+                        ? <HealthStatusBadge status={row.status} className="whitespace-nowrap" />
+                        : <span className="text-xs italic text-warmGray">{row.statusText}</span>}
                       <span className="text-xs font-semibold text-charcoal">
                         {t('rd.returnRate')} {row.returnRate}
                       </span>

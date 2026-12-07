@@ -6,14 +6,13 @@ import ScopeFilter from '@/components/common/ScopeFilter';
 import TableEmptyState from '@/components/common/TableEmptyState';
 import DisagreementsSection from '@/components/common/DisagreementsSection';
 import HealthDayDrawer from '@/components/features/farm-owner/health/HealthDayDrawer';
-import HealthDayOverview from '@/components/features/farm-owner/health/HealthDayOverview';
-import HealthDayTable from '@/components/features/farm-owner/health/HealthDayTable';
+import HealthHouseBoard from '@/components/features/farm-owner/health/HealthHouseBoard';
 import HealthLevelsModal from '@/components/common/HealthLevelsModal';
 import HealthRatingModal from '@/components/features/farm-owner/health/HealthRatingModal';
 import HealthReportSection from '@/components/common/HealthReportSection';
 import { HOVER_DARK_BUTTON, shiftDate, vietnamDate } from '@/components/common/healthDay.utils';
 import HeaderActions from '@/components/layouts/HeaderActions';
-import { Button, EmptyState, FilterChip, LoadingSkeleton, SectionCard } from '@/components/ui';
+import { Button, EmptyState, LoadingSkeleton, SectionCard, SelectMenu } from '@/components/ui';
 import NoHouseAssignedState from '@/components/common/NoHouseAssignedState';
 import { healthDict } from '@/constants/health.i18n';
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage';
@@ -25,7 +24,6 @@ import StatusTabs from '@/components/common/StatusTabs';
 import { useToastStore } from '@/stores/toastStore';
 import type { HouseHealthDay } from '@/types';
 import LoadError from '@/components/ui/LoadError'
-import { IconChevronDown } from '@/components/ui/icons'
 
 // Khoảng ngày xem được (thêm hôm nay, tối đa 31 ngày một lần đọc)
 const RANGE_DAYS = [7, 14, 30] as const;
@@ -57,7 +55,6 @@ export default function FarmOwnerHealthPage(): JSX.Element {
   const apiErrorMessage = useApiErrorMessage();
 
   const [rangeDays, setRangeDays] = useState<RangeDays>(7);
-  const [isToRateOnly, setIsToRateOnly] = useState(false);
   const [ratingDay, setRatingDay] = useState<HouseHealthDay | null>(null);
   const [viewDay, setViewDay] = useState<HouseHealthDay | null>(null);
   const [isLevelsOpen, setIsLevelsOpen] = useState(false);
@@ -82,8 +79,6 @@ export default function FarmOwnerHealthPage(): JSX.Element {
   const from = shiftDate(to, -rangeDays);
   const farmIds = useMemo(() => (scope.farmId ? [scope.farmId] : scope.farms.map(farm => farm._id)), [scope.farmId, scope.farms]);
   const { days, isLoading, isError, error, refetch } = useHealthDays({ farmIds, houseId: scope.houseId, from, to });
-  const pendingDays = useMemo(() => days.filter(day => day.my_rating_state === 'PENDING'), [days]);
-  const shownDays = canRate && isToRateOnly ? pendingDays : days;
 
   const house = scope.houses.find(item => item._id === scope.houseId);
   const downloadCsv = useDownloadHealthCsv();
@@ -152,9 +147,16 @@ export default function FarmOwnerHealthPage(): JSX.Element {
           action={
             <div className="flex flex-wrap items-center gap-2">
               {/* Mức chỉ số do chủ nhà yến và Chuyên gia đặt; Kỹ thuật viên không đọc (backend 403) */}
+              {/* Khoảng thời gian đứng đầu hàng nút: đổi khoảng thì cả trang đổi theo */}
+              <SelectMenu
+                ariaLabel={t('filter.range')}
+                value={String(rangeDays)}
+                highlightFiltered={false}
+                onChange={value => setRangeDays(Number(value) as RangeDays)}
+                options={RANGE_DAYS.map(value => ({ value: String(value), label: t(`filter.days${value}`) }))}
+              />
               {!isTechnician && (
                 <>
-                  {!house && <span className="text-small text-warmGray">{t('page.levelsNeedHouse')}</span>}
                   <Button
                     variant="secondary"
                     size="sm"
@@ -173,12 +175,6 @@ export default function FarmOwnerHealthPage(): JSX.Element {
             </div>
           }
         >
-          <div className="flex flex-wrap justify-end gap-2">
-            {RANGE_DAYS.map(value => (
-              <FilterChip key={value} active={rangeDays === value} label={t(`filter.days${value}`)} onClick={() => setRangeDays(value)} />
-            ))}
-          </div>
-
           {/* Đang tải: LoadingSkeleton (FE_Design 13.5); rỗng: khung viền đứt chứa hình minh hoạ bảng */}
           {isLoading || scope.isLoading ? (
             <LoadingSkeleton count={5} className="h-14 w-full" />
@@ -189,32 +185,7 @@ export default function FarmOwnerHealthPage(): JSX.Element {
               <TableEmptyState title={t('table.emptyTitle')} description={t('table.emptyHint')} />
             </div>
           ) : (
-            <>
-              <HealthDayOverview days={days} from={from} to={to} canRate={canRate} onRate={openRating} onView={openView} />
-
-              {/* Bảng đầy đủ các ngày: gập lại để trang không lặp dải ô ngày */}
-              <details className="group rounded-2xl border border-warmGray/15">
-                <summary className="flex list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none items-center justify-between gap-3 rounded-2xl px-5 py-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:bg-warmGray/10 group-open:rounded-b-none">
-                  {t('overview.tableToggle', { n: days.length })}
-                  <IconChevronDown className="h-4 w-4 shrink-0 text-warmGray transition-transform duration-150 group-open:rotate-180" />
-                </summary>
-                <div className="flex flex-col gap-4 px-5 pb-5">
-                  {canRate && (
-                    <div className="flex flex-wrap gap-2">
-                      <FilterChip active={!isToRateOnly} label={t('filter.all')} onClick={() => setIsToRateOnly(false)} />
-                      <FilterChip active={isToRateOnly} label={t('filter.toRate', { n: pendingDays.length })} onClick={() => setIsToRateOnly(true)} />
-                    </div>
-                  )}
-                  {shownDays.length === 0 ? (
-                    <div className="flex items-center justify-center rounded-2xl border border-dashed border-warmGray/30 px-6 py-10">
-                      <TableEmptyState title={t('table.emptyToRateTitle')} description={t('table.emptyToRateHint')} />
-                    </div>
-                  ) : (
-                    <HealthDayTable days={shownDays} canRate={canRate} onRate={openRating} onView={openView} />
-                  )}
-                </div>
-              </details>
-            </>
+            <HealthHouseBoard days={days} from={from} to={to} canRate={canRate} onRate={openRating} onView={openView} />
           )}
         </SectionCard>
       ) : tab === 'report' ? (
