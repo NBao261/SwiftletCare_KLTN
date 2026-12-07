@@ -110,6 +110,7 @@ const enExpert: Record<string, string> = {
   'Trung bình: {{value}} dB': 'Mean: {{value}} dB',
   'Đỉnh: {{value}} dB': 'Peak: {{value}} dB',
   'Trung bình: {{value}}': 'Mean: {{value}}',
+  'Trung bình mỗi 5 phút: {{value}} con': 'Mean per 5 minutes: {{value}} birds',
   'đỉnh đo được trong khung giờ': 'peak in the window',
   'Cảm biến {{metric}}': 'Source 1: {{metric}} sensor (measured)',
   'Khoảng: {{value}}': 'Range: {{value}}',
