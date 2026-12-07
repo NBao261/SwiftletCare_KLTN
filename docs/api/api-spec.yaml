@@ -5384,8 +5384,8 @@ paths:
       description: |
         Work Order sửa chữa kết thúc lần tới nhà bằng một `outcome` (OPS-FR-010; không gửi = `FIXED`, như trước):
         - `FIXED`: như dưới đây (`VERIFYING`, hoặc `AWAITING_APPROVAL` khi không gắn cảnh báo).
-        - `FALSE_ALERT`: chỉ cho `THRESHOLD_BREACH`, `FORECAST_BREACH` (nhóm `thresholds`), `NOISE_ANOMALY` (`detection`),
-          `LOW_RETURN_RATE` (`return_rate_drop`); loại khác → 422. Cần `measured_value`, ít nhất 1 ảnh gửi kèm và
+        - `FALSE_ALERT`: chỉ cho `THRESHOLD_BREACH` (nhóm `thresholds`), `NOISE_ANOMALY` (`detection`),
+          `LOW_RETURN_RATE` (`return_rate_drop`); loại khác → 422 (`FORECAST_BREACH` do số đo quyết). Cần `measured_value`, ít nhất 1 ảnh gửi kèm và
           `proposed` (khoá của nhóm, ví dụ `proposed[temp_max]=33.5`); thiếu → 422, khoá lạ hoặc số ngoài khoảng → 400.
           Sang `AWAITING_APPROVAL` không có `verified_at` và mở một mục `ParameterReview` `kind=PROPOSAL`, `status=PROPOSED`
           (đề xuất mới cùng nguồn của cùng Zone hay nhà thay đề xuất đang chờ); không đổi tham số nào. Ghi đề xuất lỗi thì

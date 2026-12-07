@@ -25,7 +25,9 @@ describe('outcomesFor: kết cục được chọn', () => {
   });
 
   it('nhóm tham số theo loại cảnh báo', () => {
-    expect(falseAlertGroupOf('FORECAST_BREACH')).toBe('thresholds');
+    expect(falseAlertGroupOf('THRESHOLD_BREACH')).toBe('thresholds');
+    // Dự báo do số đo quyết, không kết luận báo sai sau một lần ra nhà
+    expect(falseAlertGroupOf('FORECAST_BREACH')).toBeNull();
     expect(falseAlertGroupOf('NOISE_ANOMALY')).toBe('detection');
     expect(falseAlertGroupOf('LOW_RETURN_RATE')).toBe('return_rate_drop');
     expect(falseAlertGroupOf('SENSOR_FAULT')).toBeNull();

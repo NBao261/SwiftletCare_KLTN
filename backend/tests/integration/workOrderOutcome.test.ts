@@ -222,7 +222,7 @@ describe('kết cục của lần tới nhà', () => {
       .field('proposed[temp_max]', '32').attach('photos', photo, jpg).expect(422)
   })
 
-  it('báo động giả theo loại: dự báo vượt ngưỡng đề xuất ngưỡng, tỷ lệ chim về giảm đề xuất mức giảm, bất thường cảm biến → 422', async () => {
+  it('báo động giả theo loại: tỷ lệ chim về giảm đề xuất mức giảm; dự báo (số đo quyết) và bất thường cảm biến → 422', async () => {
     const { farm, zone, node, house, tech, tech$ } = await seed()
     const order = async (type: AlertType, withZone: boolean) => {
       const alert = await Alert.create({
@@ -238,8 +238,8 @@ describe('kết cục của lần tới nhà', () => {
       .field('measured_value', '30').field(`proposed[${key}]`, value).attach('photos', photo, jpg)
 
     const forecast = await order('FORECAST_BREACH', true)
-    await falseAlert(forecast._id, 'temp_max', '32').expect(200)
-    expect(await ParameterReview.findOne({ work_order_id: forecast._id }).lean()).toMatchObject({ group: 'thresholds', new_values: { temp_max: 32 } })
+    await falseAlert(forecast._id, 'temp_max', '32').expect(422)
+    expect(await ParameterReview.findOne({ work_order_id: forecast._id }).lean()).toBeNull()
 
     const returnRate = await order('LOW_RETURN_RATE', false)
     await falseAlert(returnRate._id, 'temp_max', '32').expect(400)
