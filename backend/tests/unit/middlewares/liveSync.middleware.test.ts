@@ -1,9 +1,9 @@
 import { EventEmitter } from 'events'
 import type { NextFunction, Request, Response } from 'express'
 import { changedResource, liveSync } from '@/middlewares/liveSync.middleware'
-import { emitDataChanged } from '@/socket/dataChanged'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
-jest.mock('@/socket/dataChanged', () => ({ emitDataChanged: jest.fn() }))
+jest.mock('@/socket/dataChanged.util', () => ({ emitDataChanged: jest.fn() }))
 
 function run(method: string, path: string, statusCode: number, userId?: string) {
   const res = Object.assign(new EventEmitter(), { statusCode }) as unknown as Response
