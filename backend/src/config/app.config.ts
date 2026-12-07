@@ -11,6 +11,7 @@ import path from 'path'
 import { apiLimiter } from '@/middlewares/rateLimiter.middleware'
 import { errorHandler } from '@/middlewares/errorHandler.middleware'
 import { requestContext } from '@/middlewares/requestContext.middleware'
+import { liveSync } from '@/middlewares/liveSync.middleware'
 import logger from '@/utils/logger.util'
 import { parseTrustProxy } from '@/utils/trustProxy.util'
 import { isLocalStorage, localStorageDir } from '@/config/minio.config'
@@ -55,6 +56,7 @@ app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true }))
 app.use(cookieParser())
 app.use(requestContext) // Phải đứng trước các router (audit log cần IP)
+app.use(liveSync)
 
 app.get('/health', (_req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() })

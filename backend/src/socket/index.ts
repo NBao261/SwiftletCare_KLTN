@@ -5,11 +5,11 @@ import { User, canSignIn } from '@/models/user.model'
 import type { NotificationDto } from '@/services/notification.service'
 import { assertHouseAccess, assertZoneAccess } from '@/utils/farmAccess.util'
 import logger from '@/utils/logger.util'
+import { attachDataChanged, emitDataChanged, userRoom, type WsDataChanged } from '@/socket/dataChanged'
 import type { CurrentUser, JwtAccessPayload, WsTelemetryUpdate, WsRelayUpdate, WsBirdCountUpdate, WsAlertNew, WsDeviceStatusChange } from '@/types'
 
 let io: Server | null = null
 
-const userRoom = (userId: string) => `user:${userId}`
 
 // Đọc lại status: token còn hạn nhưng tài khoản đã khoá thì từ chối
 export async function verifySocketToken(token: string | undefined): Promise<CurrentUser> {
@@ -39,7 +39,9 @@ export type ServerEvents = {
   DEVICE_STATUS_CHANGE: (data: WsDeviceStatusChange) => void
   NOTIFICATION_NEW:     (data: NotificationDto) => void
   RECOMMENDATION_NEW:   (data: WsRecommendationNew) => void
+  DATA_CHANGED:         (data: WsDataChanged) => void
 }
+
 
 export interface WsRecommendationNew { _id: string; house_id: string; rule_name: string; raised_for: string }
 
@@ -55,6 +57,7 @@ export function initSocket(httpServer: HttpServer): void {
     cors: { origin: process.env.CORS_ORIGIN ?? '*' },
     transports: ['websocket', 'polling'],
   })
+  attachDataChanged(io)
 
   io.use((socket: Socket, next: (err?: Error) => void) => {
     verifySocketToken(socket.handshake.auth?.token as string | undefined)
@@ -128,25 +131,29 @@ export function emitBirdCountUpdate(houseId: string, data: WsBirdCountUpdate): v
 
 export function emitAlertNew(zoneId: string, data: WsAlertNew): void {
   io?.to(`zone:${zoneId}`).emit('ALERT_NEW', data)
+  emitDataChanged('alerts')
 }
 
 export function emitDeviceStatusChange(zoneId: string, data: WsDeviceStatusChange): void {
   io?.to(`zone:${zoneId}`).emit('DEVICE_STATUS_CHANGE', data)
+  emitDataChanged('devices')
 }
 
 export function emitHouseDeviceStatusChange(houseId: string, data: WsDeviceStatusChange): void {
   io?.to(`house:${houseId}`).emit('DEVICE_STATUS_CHANGE', data)
+  emitDataChanged('devices')
 }
 
 export function emitHouseAlertNew(houseId: string, data: WsAlertNew): void {
   io?.to(`house:${houseId}`).emit('ALERT_NEW', data)
+  emitDataChanged('alerts')
 }
 
 export function emitRecommendationNew(houseId: string, data: WsRecommendationNew): void {
   io?.to(`house:${houseId}`).emit('RECOMMENDATION_NEW', data)
+  emitDataChanged('recommendations')
 }
 
 export function emitNotificationNew(userId: string, data: NotificationDto): void {
   io?.to(userRoom(userId)).emit('NOTIFICATION_NEW', data)
 }
-

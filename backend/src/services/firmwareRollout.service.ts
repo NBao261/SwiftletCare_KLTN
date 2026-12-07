@@ -16,6 +16,7 @@ import { paginate } from '@/utils/helpers.util'
 import { ROLE_LABEL } from '@/utils/displayLabel.util'
 import logger from '@/utils/logger.util'
 import type { Role } from '@/types'
+import { emitDataChanged } from '@/socket/dataChanged'
 
 // Đợt cập nhật firmware từ xa: máy offline chờ trong đợt, nhận lệnh ở heartbeat đầu tiên khi online lại;
 // gửi thật cho mọi máy đã chọn cùng lúc (bản build đã thử ở môi trường dev); một máy lỗi thì cả đợt tự dừng
@@ -70,6 +71,7 @@ async function moveTarget(
   const result = await FirmwareRollout.updateOne(
     { _id: rolloutId, ...rolloutFilter, targets: { $elemMatch: { node_id: nodeId, state: { $in: from } } } }, update,
   )
+  if (result.modifiedCount === 1) emitDataChanged('admin')
   return result.modifiedCount === 1
 }
 
