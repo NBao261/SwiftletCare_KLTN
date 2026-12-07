@@ -62,7 +62,7 @@ D-1, B-1…B-3, W-1 và W-2 gộp trong một PR (`feat/vision-session-recording
 ## 4. Bật trên staging (S-1)
 
 1. Pull nhánh, rồi chạy `$C up -d --build backend nginx mediamtx`.
-2. Kiểm tra quyền thư mục: `$C exec mediamtx ls -ld /recordings` phải ra uid 1000. Nếu volume đã có từ trước và thuộc root thì chạy `$C run --rm --user root backend chown -R node:node /recordings`.
+2. Kiểm tra quyền thư mục: `$C exec backend stat -c '%u %U' /recordings` phải ra `1000 node`. Ảnh MediaMTX không có shell nên phải kiểm qua backend. Nếu ra `0 root` thì chạy `$C run --rm --no-deps --user root backend chown -R node:node /recordings`, rồi `$C restart mediamtx`.
 3. Sau một phiên đếm, kiểm tra:
    - `$C exec backend ls /recordings/cam-<mã>` có các đoạn của phiên;
    - các đoạn ngoài khung đã bị xoá trong vòng 10 phút;
