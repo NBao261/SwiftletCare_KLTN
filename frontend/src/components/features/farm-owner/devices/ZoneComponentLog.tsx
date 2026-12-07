@@ -141,7 +141,7 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
 
   return (
     // Đang xổ: viền xanh chanh ôm cả hàng loại lẫn log từng thiết bị, hàng tiêu đề nền xanh đậm hơn log
-    <li className={cn(isOpen && 'outline outline-2 -outline-offset-2 outline-accent-600')}>
+    <li className={cn(isOpen && 'outline outline-1 -outline-offset-1 outline-accent-600/50')}>
       <button
         type="button"
         aria-expanded={isOpen}
@@ -160,20 +160,18 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
           {group.items.map(item => {
             const tone = COMPONENT_STATUS_CLASS[item.status];
             return (
-              // 1 thiết bị = 1 hàng: bộ kit chứa nó · thông số · trạng thái; màn hẹp thông số xuống dòng
-              <li
-                key={item.nodeId}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 py-2.5 pl-14 pr-4 lg:grid-cols-[11rem_minmax(0,1fr)_8.5rem]"
-              >
-                {/* Mã bộ kit in trên nhãn thiết bị: chưa có tên riêng cho từng thiết bị con */}
-                <span className="truncate text-sm font-semibold text-charcoal">{t('list.kitName', { id: item.deviceId })}</span>
-                <div className="order-last col-span-full min-w-0 lg:order-none lg:col-span-1">
-                  <ComponentParams kind={group.kind} item={item} thresholds={thresholds} />
+              // 1 thiết bị: dòng đầu bộ kit chứa nó và trạng thái, bên dưới lưới thông số.
+              // Không chia cột theo bề rộng màn hình: danh sách nằm trong ngăn chi tiết hẹp dù màn rộng
+              <li key={item.nodeId} className="flex flex-col gap-2.5 py-3 pl-14 pr-4">
+                <div className="flex items-center justify-between gap-3">
+                  {/* Mã bộ kit in trên nhãn thiết bị: chưa có tên riêng cho từng thiết bị con */}
+                  <span className="min-w-0 truncate text-sm font-semibold text-charcoal">{t('list.kitName', { id: item.deviceId })}</span>
+                  <span className={cn('inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold', tone.text)}>
+                    <span className={cn('h-2 w-2 shrink-0 rounded-full', tone.dot)} />
+                    {t(statusKey(group.kind, item.status))}
+                  </span>
                 </div>
-                <span className={cn('inline-flex items-center gap-1.5 text-xs font-semibold', tone.text)}>
-                  <span className={cn('h-2 w-2 shrink-0 rounded-full', tone.dot)} />
-                  {t(statusKey(group.kind, item.status))}
-                </span>
+                <ComponentParams kind={group.kind} item={item} thresholds={thresholds} />
               </li>
             );
           })}
@@ -247,11 +245,12 @@ function ComponentParams({ kind, item, thresholds }: { kind: ComponentKind; item
   }
 
   return (
-    <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+    // Mỗi ô: nhãn trên, giá trị dưới; số cột tự theo bề rộng chỗ chứa, giá trị dài thì xuống dòng trong ô
+    <dl className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-x-4 gap-y-2.5">
       {params.map(param => (
-        <div key={param.label} className="flex min-w-0 items-baseline gap-1.5">
-          <dt className="whitespace-nowrap text-xs text-warmGray">{param.label}</dt>
-          <dd className={cn('whitespace-nowrap text-sm font-semibold', param.value === NO_VALUE ? 'text-warmGray' : param.isAlert ? 'text-orange-700' : 'text-charcoal')}>
+        <div key={param.label} className="flex min-w-0 flex-col gap-0.5">
+          <dt className="text-xs text-warmGray">{param.label}</dt>
+          <dd className={cn('break-words text-sm font-semibold', param.value === NO_VALUE ? 'text-warmGray' : param.isAlert ? 'text-orange-700' : 'text-charcoal')}>
             {param.value}
           </dd>
         </div>
