@@ -3069,7 +3069,9 @@ paths:
         kích hoạt không đúng; cố ý không phân biệt hai trường hợp để không dò được kho), `DEVICE_REVOKED` (409, đã bị
         quản trị viên thu hồi), `DEVICE_ALREADY_REGISTERED` (409, đã đăng ký trong farm này), `DEVICE_IN_OTHER_FARM`
         (409, đang dùng ở farm khác), `SETUP_LOCATION_NOT_ALLOWED` (403, Zone không thuộc farm của người dùng hoặc
-        nhà không giao cho Farm Technician). Camera đếm chim dùng cùng các mã.
+        nhà không giao cho Farm Technician), `ZONE_HAS_CONTROLLER` (409, Zone đã có Bộ điều khiển đang chạy: mỗi Zone
+        một Bộ điều khiển, câu lỗi nêu mã thiết bị đó; thay thiết bị qua `/replace` thì không tính máy bị thay).
+        Camera đếm chim dùng cùng các mã.
       requestBody:
         required: true
         content:
@@ -3771,7 +3773,8 @@ paths:
         lúc gỡ **không** mở lại — nếu sự cố còn, `deviceOffline.job` sẽ sinh cảnh báo mới.
 
         Từ chối 409 khi: thiết bị chưa bị gỡ, đã quá 24 giờ, `device_id` đã được đăng
-        ký lại cho bản ghi khác, hoặc thiết bị thay thế vẫn đang hoạt động.
+        ký lại cho bản ghi khác, thiết bị thay thế vẫn đang hoạt động, hoặc Zone của nó đã có Bộ điều khiển khác
+        đang chạy (`ZONE_HAS_CONTROLLER`).
       parameters: [{ $ref: "#/components/parameters/NodeId" }]
       requestBody:
         required: true
@@ -4495,7 +4498,8 @@ paths:
         của thiết bị, thiết bị offline nhận khi kết nối lại; thiết bị không biết farm, house, zone (D3). Kiểm quyền trên cả Zone
         nguồn lẫn Zone đích; cảnh báo còn mở của thiết bị ở Zone cũ được đóng; Work Order sửa chữa còn mở của
         thiết bị có `device_left.kind: MOVED` (diễn biến ghi Zone cũ và mới, không đóng "self-recovered"); audit
-        `DEVICE_REASSIGNED`. Dời về chính Zone đang ở trả 400.
+        `DEVICE_REASSIGNED`. Dời về chính Zone đang ở trả 400; Zone đích đã có Bộ điều khiển đang chạy trả 409
+        `ZONE_HAS_CONTROLLER` (mỗi Zone một Bộ điều khiển).
         `meta.commandDelivered=false` khi backend chưa kết nối broker.
       parameters: [{ $ref: "#/components/parameters/NodeId" }]
       requestBody:
@@ -5527,8 +5531,9 @@ paths:
       tags: [InstallationPlans]
       summary: "Lập kế hoạch lắp đặt một nhà (FARM-FR-016) — chỉ FARM_OWNER"
       description: |
-        Tạo ở `DRAFT`. Mỗi Zone ghi một lần, thuộc nhà này, 0–4 Bộ điều khiển; 0–2 Camera đếm chim; ít nhất 1 thiết bị;
-        sai → 422. Nhà đã có kế hoạch chưa xong (`DRAFT`…`INSTALLING`) → 409. Mỗi thiết bị thành một dòng `devices[]`
+        Tạo ở `DRAFT`. Mỗi Zone ghi một lần, thuộc nhà này, 0–1 Bộ điều khiển; 0–2 Camera đếm chim; ít nhất 1 thiết bị;
+        sai → 422. Nhà đã có kế hoạch chưa xong (`DRAFT`…`INSTALLING`) → 409. Zone đã có Bộ điều khiển đang chạy
+        → 409 `ZONE_HAS_CONTROLLER` (cả khi sửa và gửi kế hoạch), câu lỗi nêu tên Zone. Mỗi thiết bị thành một dòng `devices[]`
         theo thứ tự Zone rồi camera. `extra_checklist` được thêm vào checklist mặc định của mọi phiếu lắp đặt.
         Ghi audit `INSTALLATION_PLAN_CREATED`.
       requestBody:
@@ -5580,7 +5585,7 @@ paths:
     post:
       tags: [InstallationPlans]
       summary: "Gửi kế hoạch cho Quản trị viên (FARM-FR-016) — chỉ FARM_OWNER"
-      description: "`DRAFT` → `SUBMITTED`, bỏ `return_reason`, báo mọi Administrator. Trạng thái khác → 409. Audit `INSTALLATION_PLAN_SUBMITTED`."
+      description: "`DRAFT` → `SUBMITTED`, bỏ `return_reason`, báo mọi Administrator. Trạng thái khác → 409. Zone trong kế hoạch đã có Bộ điều khiển đang chạy → 409 `ZONE_HAS_CONTROLLER`. Audit `INSTALLATION_PLAN_SUBMITTED`."
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "200": { $ref: "#/components/responses/InstallationPlanOk" }
@@ -9697,7 +9702,7 @@ components:
             required: [zone_id, controllers]
             properties:
               zone_id: { type: string }
-              controllers: { type: integer, minimum: 0, maximum: 4 }
+              controllers: { type: integer, minimum: 0, maximum: 1, description: "Mỗi Zone một Bộ điều khiển" }
         cameras: { type: integer, minimum: 0, maximum: 2, description: "Camera đếm chim của nhà" }
         note: { type: string, maxLength: 1000 }
         extra_checklist: { type: array, maxItems: 10, items: { type: string, maxLength: 200 } }

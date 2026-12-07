@@ -134,14 +134,32 @@ async function inSetupLocation<T>(find: () => Promise<T>): Promise<T> {
 }
 
 // Tạo ở PENDING, chỉ ONLINE khi có heartbeat đầu tiên
-export async function registerSensorNode(user: CurrentUser, input: RegisterDeviceInput): Promise<ISensorNode> {
+// Mỗi Zone một Bộ điều khiển. exceptNodeId: thiết bị đang được thay ra, gỡ ngay sau khi thiết bị mới vào
+// ponytail: kiểm ở ứng dụng, hai lần đăng ký cùng lúc vào một Zone vẫn có thể lọt; cần chặt thì thêm index duy nhất có điều kiện
+export async function assertZoneHasNoController(zone: { _id: unknown; name: string }, exceptNodeId?: unknown): Promise<void> {
+  const other = await SensorNode.findOne({
+    zone_id: zone._id, ...IN_SERVICE, ...(exceptNodeId ? { _id: { $ne: exceptNodeId } } : {}),
+  }).select('device_id').lean()
+  if (other) {
+    throw ConflictError(
+      `Zone "${zone.name}" đã có Bộ điều khiển ${other.device_id}. Mỗi Zone chỉ lắp một Bộ điều khiển: gỡ hoặc dời thiết bị đó trước, hoặc thay thiết bị.`,
+      'ZONE_HAS_CONTROLLER',
+    )
+  }
+}
+
+export async function registerSensorNode(
+  user: CurrentUser, input: RegisterDeviceInput, options: { replacingNodeId?: unknown } = {},
+): Promise<ISensorNode> {
   const { zone, farm } = await inSetupLocation(() => assertZoneAccess(input.zone_id, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'SENSOR', input.secret_key)
   await assertNotReservedElsewhere(input.device_id, zone.house_id)
 
   const existing = await SensorNode.findOne({ device_id: input.device_id }).select('zone_id decommissioned_at').lean()
+  // Mọi lần từ chối đứng trước khi đổi tên bản ghi cũ, kẻo thiết bị gỡ nhầm mất đường khôi phục
+  if (existing && !existing.decommissioned_at) await assertNotRegistered({ zoneId: existing.zone_id }, String(farm._id))
+  await assertZoneHasNoController(zone, options.replacingNodeId)
   if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
-  else if (existing) await assertNotRegistered({ zoneId: existing.zone_id }, String(farm._id))
 
   const node = await SensorNode.create({
     device_id: input.device_id, zone_id: input.zone_id, status: 'PENDING', registered_by: user._id, simulated,
@@ -319,6 +337,7 @@ export async function reassignZone(
     throw BadRequestError('Thiết bị đã ở Zone này, hãy chọn Zone khác để dời')
   }
   const destChain = await assertZoneAccess(input.newZoneId, user, 'device')
+  await assertZoneHasNoController(destChain.zone)
 
   // Trước khi lưu việc dời: lỗi ở đây thì thiết bị chưa đổi gì, phiếu không tự đóng như đã phục hồi
   const moveNote = `Thiết bị ${node.device_id} đã được dời từ Zone "${sourceChain.zone.name}" sang Zone "${destChain.zone.name}"`
@@ -751,6 +770,12 @@ export async function restoreDevice(kind: DeviceKind, nodeId: string, user: Curr
     }
   }
 
+  // Zone đã có Bộ điều khiển khác (lắp sau khi gỡ thiết bị này) thì không khôi phục vào đó được
+  if (kind === 'sensor') {
+    const zone = await Zone.findById(node.zone_id).select('name').lean()
+    if (zone) await assertZoneHasNoController(zone, node._id)
+  }
+
   node.decommissioned_at = undefined
   node.decommission_reason = undefined
   node.replaced_by = undefined
@@ -783,7 +808,7 @@ export async function replaceSensorNode(
 
   const newNode = await registerSensorNode(user, {
     device_id: input.new_device_id, zone_id: String(old.zone_id), secret_key: input.secret_key,
-  })
+  }, { replacingNodeId: old._id })
   newNode.speaker_schedule = old.speaker_schedule
   newNode.audio = { ...old.audio, playing: false }
   await newNode.save()

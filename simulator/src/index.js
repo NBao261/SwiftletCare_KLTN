@@ -22,7 +22,6 @@ const { values: opt } = parseArgs({
     farm: { type: 'string' },
     houses: { type: 'string', default: '2' },
     zones: { type: 'string', default: '2' },
-    controllers: { type: 'string', default: '1' },
     cameras: { type: 'string', default: '1' },
     'telemetry-sec': { type: 'string', default: '10' },
     breach: { type: 'string', default: '0' },
@@ -179,11 +178,10 @@ async function main() {
     }
     for (let z = 1; z <= num('zones'); z++) {
       const zone = await api(owner, 'POST', `/farms/houses/${house._id}/zones`, { name: `${tag} H${h} T${z}`, floor: z })
-      for (let n = 1; n <= num('controllers'); n++) {
-        const id = `${tag}-H${h}-Z${z}-C${n}`
-        const secret = await provision(admin, owner, 'SENSOR', id, { zone_id: zone._id })
-        controllers.push(startController(id, secret, { breach: Math.random() < breachShare }))
-      }
+      // Mỗi Zone một Bộ điều khiển: backend từ chối bộ thứ hai
+      const id = `${tag}-H${h}-Z${z}-C1`
+      const secret = await provision(admin, owner, 'SENSOR', id, { zone_id: zone._id })
+      controllers.push(startController(id, secret, { breach: Math.random() < breachShare }))
     }
   }
   console.log(`Đang chạy ${controllers.length} controller và ${cameras.length} camera giả lập. Ctrl+C để dừng.`)

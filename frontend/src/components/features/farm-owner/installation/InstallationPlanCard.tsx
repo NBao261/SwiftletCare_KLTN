@@ -6,12 +6,13 @@ import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
 import InstallationPlanFormModal from '@/components/features/farm-owner/installation/InstallationPlanFormModal'
 import InstallationReceiveModal from '@/components/features/farm-owner/installation/InstallationReceiveModal'
 import InstallationReportModal from '@/components/features/farm-owner/installation/InstallationReportModal'
-import { canReportLine, planActions, planProgress, splitPlans, type PlanActor } from '@/components/features/farm-owner/installation/installationPlan.utils'
+import { canReportLine, planActions, planProgress, splitPlans, type PlanActor, type PlanZone } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
 import { NO_VALUE } from '@/constants/display'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { useInstallationPlanActions, useInstallationPlans } from '@/hooks/shared/useInstallationPlans'
+import { getApiErrorCode } from '@/lib/apiError'
 import { formatStandardDate } from '@/lib/i18n'
 import { useToastStore } from '@/stores/toastStore'
 import type { InstallationLineState, InstallationPlan, InstallationPlanLine } from '@/types'
@@ -23,7 +24,7 @@ const CANCEL_REASON_MAX_LENGTH = 1000
 
 interface InstallationPlanCardProps {
   houseId: string
-  zones: Array<{ _id: string; name: string }>
+  zones: PlanZone[]
   actor: PlanActor
 }
 
@@ -51,7 +52,7 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
       push(t(done))
       return true
     } catch (runError) {
-      setActionError(apiErrorMessage(runError))
+      setActionError(getApiErrorCode(runError) === 'ZONE_HAS_CONTROLLER' ? t('form.zoneTaken') : apiErrorMessage(runError))
       return false
     }
   }

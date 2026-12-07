@@ -7,10 +7,12 @@ interface Options {
   estimatedHeight: number
   // Menu rộng tối thiểu bằng nút mở (dropdown chọn)
   matchTriggerWidth?: boolean
+  // Menu rộng đúng bằng nút mở, không nở theo nhãn dài (nhãn xuống dòng)
+  exactWidth?: boolean
 }
 
 // Portal ra body với position: fixed để khung cha không cắt; tự lật lên khi thiếu chỗ
-export function useFloatingMenu({ align, estimatedHeight, matchTriggerWidth }: Options) {
+export function useFloatingMenu({ align, estimatedHeight, matchTriggerWidth, exactWidth }: Options) {
   const [open, setOpen] = useState(false)
   const [style, setStyle] = useState<CSSProperties>({})
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -26,6 +28,7 @@ export function useFloatingMenu({ align, estimatedHeight, matchTriggerWidth }: O
       ...(align === 'left' ? { left: rect.left } : { right: window.innerWidth - rect.right }),
       ...(flipUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
       ...(matchTriggerWidth ? { minWidth: rect.width } : {}),
+      ...(exactWidth ? { width: rect.width } : {}),
     })
     setOpen(true)
   }

@@ -41,6 +41,8 @@ const vi = {
   'location.houseFirst': 'Chọn nhà trước',
   'location.locked': 'Thiết bị đã đăng ký vào vị trí này. Muốn đổi vị trí, thiết lập xong rồi dời thiết bị ở trang Thiết bị.',
   'location.chosen': 'Vị trí đã chọn',
+  'location.zoneHasController': 'Zone đã có Bộ điều khiển',
+  'location.zoneTaken': 'Zone này đã có Bộ điều khiển {id}. Mỗi Zone chỉ lắp một bộ: chọn Zone khác, hoặc thay thiết bị đó ở trang Thiết bị.',
 
   // Bước 2
   'validate.title': 'Bước 2: Xác thực thiết bị',
@@ -70,6 +72,8 @@ const vi = {
   'failure.DEVICE_IN_OTHER_FARM.detail': 'Liên hệ Quản trị viên để gỡ thiết bị khỏi trang trại đó rồi đăng ký lại.',
   'failure.DEVICE_RESERVED.title': 'Thiết bị này đã được cấp cho kế hoạch lắp đặt của một nhà khác',
   'failure.DEVICE_RESERVED.detail': 'Lắp thiết bị ở đúng nhà của kế hoạch, hoặc nhờ Quản trị viên cấp thiết bị khác.',
+  'failure.ZONE_HAS_CONTROLLER.title': 'Zone này đã có Bộ điều khiển',
+  'failure.ZONE_HAS_CONTROLLER.detail': 'Mỗi Zone chỉ lắp một Bộ điều khiển. Quay lại bước 1 chọn Zone khác; muốn đổi máy trong Zone này thì thay thiết bị ở trang Thiết bị.',
   'failure.SETUP_LOCATION_NOT_ALLOWED.title': 'Bạn không thiết lập được thiết bị ở vị trí này',
   'failure.SETUP_LOCATION_NOT_ALLOWED.detail': 'Tài khoản chỉ thiết lập thiết bị ở trang trại của mình, và kỹ thuật viên chỉ ở nhà được giao. Quay lại bước 1 chọn vị trí khác.',
   'failure.NETWORK.title': 'Không kết nối được máy chủ',
@@ -187,6 +191,8 @@ const en: Record<DeviceSetupKey, string> = {
   'location.houseFirst': 'Choose a house first',
   'location.locked': 'The device is registered at this location. To change it, finish the setup and then move the device on the Devices page.',
   'location.chosen': 'Selected location',
+  'location.zoneHasController': 'Zone already has a controller',
+  'location.zoneTaken': 'This Zone already has controller {id}. Each Zone takes one controller: choose another Zone, or replace that device on the Devices page.',
 
   'validate.title': 'Step 2: Verify the device',
   'validate.hint': 'Enter the device ID and activation key printed on the label at the back of the device.',
@@ -214,6 +220,8 @@ const en: Record<DeviceSetupKey, string> = {
   'failure.DEVICE_IN_OTHER_FARM.detail': 'Ask the Administrator to remove the device from that farm, then register it again.',
   'failure.DEVICE_RESERVED.title': 'This device is allocated to the installation plan of another house',
   'failure.DEVICE_RESERVED.detail': 'Install the device in the house of that plan, or ask the Administrator for another device.',
+  'failure.ZONE_HAS_CONTROLLER.title': 'This Zone already has a controller',
+  'failure.ZONE_HAS_CONTROLLER.detail': 'Each Zone takes one controller. Go back to step 1 and choose another Zone; to swap the device in this Zone, replace it on the Devices page.',
   'failure.SETUP_LOCATION_NOT_ALLOWED.title': 'You cannot set up a device at this location',
   'failure.SETUP_LOCATION_NOT_ALLOWED.detail': 'An account sets up devices only on its own farms, and a technician only in assigned houses. Go back to step 1 and choose another location.',
   'failure.NETWORK.title': 'Cannot reach the server',

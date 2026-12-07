@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canReportLine, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
+  EXTRA_CHECKLIST_MAX_LENGTH, PRESET_CHECKLIST_KEYS, canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
+import { installationDict } from '@/constants/installation.i18n'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
 
 const line = (overrides: Partial<InstallationPlanLine>): InstallationPlanLine => ({
@@ -48,8 +49,8 @@ describe('nút theo trạng thái và người xem', () => {
 describe('form lập kế hoạch', () => {
   it('khoá khi không có máy nào; báo ô ngoài khoảng', () => {
     expect(validatePlanForm(emptyPlanForm(['z1'])).total).toBe('empty')
-    const errors = validatePlanForm({ controllers: { z1: '5', z2: '1.5' }, cameras: '3', note: '', extraChecklist: [] })
-    expect(errors.controllers).toEqual({ z1: 'range', z2: 'range' })
+    expect(validatePlanForm({ ...emptyPlanForm(['z1']), controllers: { z1: true } }).total).toBeUndefined()
+    const errors = validatePlanForm({ controllers: { z1: false }, cameras: '3', note: '', extraChecklist: [] })
     expect(errors.cameras).toBe('range')
     expect(errors.total).toBeUndefined()
   })
@@ -62,9 +63,36 @@ describe('form lập kế hoạch', () => {
   })
 
   it('chỉ gửi Zone có Bộ điều khiển, bỏ dòng trống; điền lại form từ bản nháp', () => {
-    const body = toPlanBody({ controllers: { z1: '2', z2: '0', z3: '' }, cameras: '1', note: '  ', extraChecklist: [' Kiểm ống ', ''] })
-    expect(body).toEqual({ zones: [{ zone_id: 'z1', controllers: 2 }], cameras: 1, extra_checklist: ['Kiểm ống'] })
-    const draft = plan({ devices: [line({}), line({ index: 1 }), line({ index: 2, kind: 'CAMERA', zone_id: null })], extra_checklist: ['Kiểm ống'] })
-    expect(formFromPlan(draft, ['z1', 'z2'])).toEqual({ controllers: { z1: '2', z2: '0' }, cameras: '1', note: '', extraChecklist: ['Kiểm ống'] })
+    const body = toPlanBody({ controllers: { z1: true, z2: false }, cameras: '1', note: '  ', extraChecklist: [' Kiểm ống ', ''] })
+    expect(body).toEqual({ zones: [{ zone_id: 'z1', controllers: 1 }], cameras: 1, extra_checklist: ['Kiểm ống'] })
+    const draft = plan({ devices: [line({}), line({ index: 2, kind: 'CAMERA', zone_id: null })], extra_checklist: ['Kiểm ống'] })
+    expect(formFromPlan(draft, ['z1', 'z2'])).toEqual({ controllers: { z1: true, z2: false }, cameras: '1', note: '', extraChecklist: ['Kiểm ống'] })
+  })
+
+  it('gợi ý checklist lấy từ kế hoạch trước, dùng nhiều đứng trước, không lặp mục đã chọn', () => {
+    const plans = [
+      plan({ extra_checklist: ['Kiểm ống', 'Dán tem'] }),
+      plan({ extra_checklist: ['Dán tem', ' Ảnh tủ điện '] }),
+    ]
+    expect(checklistSuggestions(plans, [])).toEqual(['Dán tem', 'Ảnh tủ điện', 'Kiểm ống'])
+    expect(checklistSuggestions(plans, ['dán tem '])).toEqual(['Ảnh tủ điện', 'Kiểm ống'])
+    expect(checklistSuggestions([], [])).toEqual([])
+    // Mục soạn sẵn đứng sau mục đã dùng, không lặp lại mục đã dùng hay đã chọn
+    expect(checklistSuggestions(plans, ['Đo nguồn'], ['Đo nguồn', 'dán tem', 'Bật thử quạt'])).toEqual(['Dán tem', 'Ảnh tủ điện', 'Kiểm ống', 'Bật thử quạt'])
+  })
+
+  it('mỗi mục soạn sẵn có chữ ở cả hai ngôn ngữ và vừa giới hạn độ dài', () => {
+    for (const key of PRESET_CHECKLIST_KEYS) {
+      for (const lang of ['vi', 'en'] as const) {
+        const text = installationDict[lang][key]
+        expect(text).toBeTruthy()
+        expect(text.length).toBeLessThanOrEqual(EXTRA_CHECKLIST_MAX_LENGTH)
+      }
+    }
+  })
+
+  it('Zone đã có Bộ điều khiển (đăng ký sau khi lập nháp) bị bỏ chọn khi sửa bản nháp', () => {
+    const draft = plan({ devices: [line({})] })
+    expect(formFromPlan(draft, ['z1', 'z2'], new Set(['z1'])).controllers).toEqual({ z1: false, z2: false })
   })
 })

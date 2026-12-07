@@ -1,6 +1,8 @@
 // Step1Location: bước 1: chọn loại thiết bị và vị trí lắp đặt (camera gắn nhà, không có Zone)
 import { Button, SelectMenu } from '@/components/ui'
+import FieldError from '@/components/ui/FieldError'
 import { useFarms, useHouses, useZones } from '@/hooks/shared/useFarms'
+import { useSensorNodes } from '@/hooks/shared/useDevices'
 import { CheckCircle2, Thermometer, Camera, ChevronRight, ArrowRight } from 'lucide-react'
 import type { OnboardingState, DeviceType } from './onboardingTypes'
 import { deviceSetupDict } from '@/constants/deviceSetup.i18n'
@@ -24,11 +26,15 @@ export function Step1Location({ data, patch, onNext }: Props) {
   const farmName  = farms?.find(f => f._id === data.location.farmId)?.name
   const houseName = houses?.find(h => h._id === data.location.houseId)?.name
   const zoneName  = zones?.find(z => z._id === data.location.zoneId)?.name
+  // Mỗi Zone một Bộ điều khiển: Zone đã có bộ đang chạy được đánh dấu và không cho đi tiếp
+  const { data: controllers } = useSensorNodes(undefined, { enabled: !isCamera })
+  const controllerByZone = new Map((controllers ?? []).map(node => [node.zone_id, node.device_id]))
+  const takenBy = !isRegistered && data.location.zoneId ? controllerByZone.get(data.location.zoneId) : undefined
 
   // CAMERA_NODE gắn vào House (không cần Zone); SENSOR_NODE cần đủ Farm+House+Zone
   const isComplete = isCamera
     ? !!(data.location.farmId && data.location.houseId)
-    : !!(data.location.farmId && data.location.houseId && data.location.zoneId)
+    : !!(data.location.farmId && data.location.houseId && data.location.zoneId && !takenBy)
 
   function handleDeviceTypeChange(t: DeviceType) {
     // Reset deviceDbId khi đổi loại; xóa zoneId khi chuyển sang CAMERA
@@ -126,10 +132,16 @@ export function Step1Location({ data, patch, onNext }: Props) {
               ariaLabel={text('location.pickZone')}
               options={[
                 { value: '', label: data.location.houseId ? `-- ${text('location.pickZone')} --` : text('location.houseFirst') },
-                ...(zones?.map(z => ({ value: z._id, label: z.name })) ?? []),
+                ...(zones?.map(z => {
+                  const owner = isRegistered ? undefined : controllerByZone.get(z._id)
+                  return { value: z._id, label: owner ? `${z.name} · ${owner}` : z.name, warning: Boolean(owner) }
+                }) ?? []),
               ]}
+              warningLabel={text('location.zoneHasController')}
+              invalid={Boolean(takenBy)}
               onChange={val => patch({ location: { ...data.location, zoneId: val || undefined } })}
             />
+            {takenBy && <FieldError>{text('location.zoneTaken', { id: takenBy })}</FieldError>}
           </div>
         )}
       </div>
