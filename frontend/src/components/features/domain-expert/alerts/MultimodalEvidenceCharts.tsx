@@ -1,5 +1,5 @@
 // Bằng chứng của cảnh báo; nguồn 'missing' không phải 0
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ReferenceLine, Cell, ResponsiveContainer } from 'recharts'
 import { PlayCircleIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { useNavigate } from 'react-router-dom'
@@ -129,7 +129,8 @@ export default function MultimodalEvidenceCharts({ alert }: Props) {
   const [showAllVerdicts, setShowAllVerdicts] = useState(false)
 
   // Chuyển dữ liệu thật từ GET /alerts/{id}/evidence thành cấu hình biểu đồ
-  const cfg = useMemo(() => buildAlertEvidence(alert, evidence), [alert, evidence])
+  // Không memo: nhãn và số theo ngôn ngữ, đổi ngôn ngữ thì component vẽ lại và tính lại
+  const cfg = buildAlertEvidence(alert, evidence)
 
   if (isLoading) {
     return (
