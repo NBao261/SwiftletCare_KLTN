@@ -306,7 +306,7 @@ Background jobs:
 | `overrideExpiry` | every 1 min | Expired overrides back to `AUTO` |
 | `alertEscalation` | every 1 min | Escalation to the Farm Owners after `escalation_min` (ALERT-FR-017, BR-40); unacknowledged CRITICAL/HIGH after 15 min, `NODE_OFFLINE` after 1 h → sent once more (ALERT-FR-015); automatic resolution of breaches, episodic alerts and sensor or bus faults whose readings came back (BR-16) |
 | `configSync` | every 1 min | Controllers still reporting an old configuration version: republish; 3 heartbeats behind while online → `CONFIG_MISMATCH` (BR-24) |
-| `sensorAnomaly` | every 10 min | Stuck, jumping and drifting sensors → `SENSOR_ANOMALY` |
+| `sensorAnomaly` | every 10 min | Stuck and jumping sensors → `SENSOR_ANOMALY` |
 | `forecast` | every 10 min | 60-minute forecast → `FORECAST_BREACH` |
 | `returnRate` | every 5 min; each house once a day, 15 min after its evening window (BR-21), claimed through `last_session_check` | For each house claimed, in order: sessions from the 5-minute buckets of that day's windows, completeness (VISION-FR-020), return rate vs previous days → `LOW_RETURN_RATE` |
 | (in `returnRate`) | right after the return-rate check of each house; again when late data or a verdict touches a day of the last 7 | Daily assessment: current daily status of the house (ANALYTICS-FR-012, BR-28…30), then its daily report (BR-33) and its recommendation rules (EXPERT-FR-017) |
@@ -1687,7 +1687,7 @@ flowchart TB
     A4 -- yes --> A5[NOISE_ANOMALY]
   end
   subgraph B[Backend]
-    B0[Every 10 min: stuck, jump, drift] --> B01[SENSOR_ANOMALY]
+    B0[Every 10 min: stuck, jump] --> B01[SENSOR_ANOMALY]
     B02[Forecast crossing - MF-02] --> B03[FORECAST_BREACH]
     B1[Attach evidence: environment, noise,<br/>5-minute bird counts ±30 min, earlier verdicts] --> B2[Queue for the expert,<br/>notify in app]
     B3[Store verdict, audit,<br/>notify the Farm Owners]
