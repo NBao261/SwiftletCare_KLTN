@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useNavigation } from 'expo-router'
 import { Image } from 'expo-image'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { AlertEvidence } from '@/components/alert/AlertEvidence'
@@ -28,7 +28,7 @@ import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
-import { getBirdTrendTarget } from '@/utils/navigation.utils'
+import { findHouseScreenBelow, getBirdTrendTarget } from '@/utils/navigation.utils'
 import type { Alert, RelayName } from '@/types'
 import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, isEnvironmentAlert } from '@/utils/alertDetail.utils'
 import { isInferredAlert } from '@/utils/alertList.utils'
@@ -60,16 +60,10 @@ interface AlertDetailContentProps {
 
 // Nội dung chi tiết một cảnh báo (đặc tả §3), dùng chung cho sheet ở tab Cảnh báo và route alert/[alertId]:
 // phần chung, nội dung riêng theo loại, bằng chứng (loại suy luận), lịch sử xác nhận và phán quyết, nút đáy theo quyền
-export function AlertDetailContent({
-  alertId,
-  initialAlert,
-  isReady,
-  onLeave,
-  onMessage,
-  returnTo,
-}: AlertDetailContentProps) {
+export function AlertDetailContent({ alertId, initialAlert, isReady, onLeave, onMessage, returnTo }: AlertDetailContentProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
+  const navigation = useNavigation()
   const detailQuery = useAlertDetail(alertId)
   const alert = detailQuery.data ?? initialAlert ?? null
   const { locate } = useAlertLocations()
@@ -86,13 +80,7 @@ export function AlertDetailContent({
 
   if (!alert) {
     if (detailQuery.isLoading) return <Skeleton width="100%" height={DETAIL_SKELETON_HEIGHT} />
-    return (
-      <EmptyState
-        message={t('Không tải được cảnh báo')}
-        actionLabel={t('Thử lại')}
-        onAction={() => detailQuery.refetch()}
-      />
-    )
+    return <EmptyState message={t('Không tải được cảnh báo')} actionLabel={t('Thử lại')} onAction={() => detailQuery.refetch()} />
   }
 
   const isInferred = isInferredAlert(alert)
@@ -105,14 +93,10 @@ export function AlertDetailContent({
   // Chuyên gia phán quyết; farm chưa có chuyên gia thì chủ trại phán quyết thay (BR-22). Cảnh báo đã hết (RESOLVED) thì
   // không kết luận nữa; bị bác bỏ (DISMISSED) vẫn đổi lại "Đúng" được
   const canVerdict =
-    isInferred &&
-    alert.status !== 'RESOLVED' &&
-    canPerform(user, 'setAlertVerdict', { farmHasExpert: farmHasActiveExpert })
+    isInferred && alert.status !== 'RESOLVED' && canPerform(user, 'setAlertVerdict', { farmHasExpert: farmHasActiveExpert })
   // Farm có chuyên gia: chủ trại không kết luận mà nhắc chuyên gia, mỗi cảnh báo một lần (BR-22 nhóm C)
   const canRemindExpert =
-    isInferred &&
-    alert.status !== 'RESOLVED' &&
-    canPerform(user, 'remindExpert', { farmHasExpert: farmHasActiveExpert })
+    isInferred && alert.status !== 'RESOLVED' && canPerform(user, 'remindExpert', { farmHasExpert: farmHasActiveExpert })
   // Chỉ controller ONLINE mới nhận được lệnh điều khiển tay
   const controllers = (sensorNodesQuery.data?.data ?? []).filter(
     node => node.zone_id === alert.zone_id && node.status === 'ONLINE',
@@ -134,6 +118,13 @@ export function AlertDetailContent({
     onLeave?.()
     if (alert.type === 'LOW_RETURN_RATE') {
       router.navigate(getBirdTrendTarget(user, houseId, returnTo))
+      return
+    }
+    // Màn của chính nhà này đang nằm dưới (nhà → phiếu → cảnh báo): gỡ các màn phía trên và đổi tầng ở màn cũ, giữ tham số cũ
+    // của nó (returnTo), không chồng thêm một bản màn nhà để ‹ phải lùi qua cảnh báo, phiếu rồi lại gặp nhà đó
+    const houseBelow = findHouseScreenBelow(navigation.getState(), houseId)
+    if (houseBelow) {
+      router.dismissTo({ pathname: '/(tabs)/farms/[houseId]', params: { ...houseBelow, houseId, zoneId: alert.zone_id ?? '' } })
       return
     }
     router.navigate({ pathname: '/(tabs)/farms/[houseId]', params: { houseId, zoneId: alert.zone_id ?? '', returnTo } })
@@ -177,9 +168,7 @@ export function AlertDetailContent({
           {location?.deviceName && <StatRow label={t('Thiết bị')} value={location.deviceName} />}
           <StatRow label={t('Tự đóng')} value={getAutoCloseText(alert.type)} />
           {alert.resolved_at && <StatRow label={t('Đã đóng lúc')} value={formatDateTime(alert.resolved_at)} />}
-          {alert.escalated_at && (
-            <StatRow label={t('Đã báo chủ trại')} value={formatDateTime(alert.escalated_at)} isWarning />
-          )}
+          {alert.escalated_at && <StatRow label={t('Đã báo chủ trại')} value={formatDateTime(alert.escalated_at)} isWarning />}
         </Card>
 
         {/* Nội dung như mục "Nội dung" của web: tiêu đề cảnh báo, lời nhắn, số vượt ngưỡng / dòng điện / lý do khởi động lại */}
@@ -261,9 +250,7 @@ export function AlertDetailContent({
             isInferred && !verdict ? (
               <View style={styles.pendingVerdict}>
                 <StatRow label={t('Phán quyết')} value={t('Chờ phán quyết')} isWarning />
-                {canRemindExpert && (
-                  <RemindExpertButton kind="alert" id={alert._id} remindedAt={alert.expert_reminded_at} />
-                )}
+                {canRemindExpert && <RemindExpertButton kind="alert" id={alert._id} remindedAt={alert.expert_reminded_at} />}
               </View>
             ) : undefined
           }
@@ -298,12 +285,7 @@ export function AlertDetailContent({
           />
         )}
         {canAcknowledge && (
-          <Button
-            label={t('Xác nhận đã biết')}
-            size="md"
-            onPress={() => setAcknowledgeOpen(true)}
-            style={styles.action}
-          />
+          <Button label={t('Xác nhận')} size="md" onPress={() => setAcknowledgeOpen(true)} style={styles.action} />
         )}
         {canVerdict && (
           <>
@@ -314,12 +296,7 @@ export function AlertDetailContent({
               onPress={() => setVerdictResult('REJECTED')}
               style={styles.action}
             />
-            <Button
-              label={t('Xác nhận đúng')}
-              size="md"
-              onPress={() => setVerdictResult('CONFIRMED')}
-              style={styles.action}
-            />
+            <Button label={t('Xác nhận đúng')} size="md" onPress={() => setVerdictResult('CONFIRMED')} style={styles.action} />
           </>
         )}
       </View>

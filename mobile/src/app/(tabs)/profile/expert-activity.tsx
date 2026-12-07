@@ -1,26 +1,26 @@
 import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
-import { Redirect, router } from 'expo-router'
-import { ArrowsClockwiseIcon, CaretDownIcon, CheckCircleIcon, ClockIcon } from 'phosphor-react-native'
-import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { Redirect, router, useLocalSearchParams } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { ArrowsClockwiseIcon, CheckCircleIcon, ClockIcon } from 'phosphor-react-native'
 import { OptionSheet } from '@/components/farm/OptionSheet'
 import { AppHeader } from '@/components/layout/AppHeader'
-import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { ActivityDetailSheet } from '@/components/profile/ActivityDetailSheet'
+import { ActivityFilterRow } from '@/components/profile/ActivityFilterRow'
+import { ActivityStatusPanel } from '@/components/profile/ActivityStatusPanel'
 import { ExpertDecisionList } from '@/components/profile/ExpertDecisionList'
-import { ProfileRow } from '@/components/profile/ProfileRow'
-import { Button } from '@/components/ui/button'
-import { CappedList } from '@/components/common/CappedList'
-import { Card } from '@/components/ui/card'
+import { ScopeFilterBar } from '@/components/common/ScopeFilterBar'
+import { FormMessage } from '@/components/ui/form-message'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
-import { useParameterReviewList } from '@/hooks/expert-activity/useParameterReviewList'
-import { useProposalList } from '@/hooks/expert-activity/useProposalList'
-import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
-import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
-import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
+import { UnderlineTabs } from '@/components/ui/underline-tabs'
+import { Spacing } from '@/constants/theme'
+import { useExpertActivityCounts } from '@/hooks/expert-activity/useExpertActivityCounts'
+import { useExpertActivityLists } from '@/hooks/expert-activity/useExpertActivityLists'
+import { useExpertActivityScope } from '@/hooks/expert-activity/useExpertActivityScope'
+import { useExpertActivityTab } from '@/hooks/expert-activity/useExpertActivityTab'
+import { usePendingExpertReviewCountOfFarms } from '@/hooks/expert-activity/usePendingExpertReviewCountOfFarms'
+import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import type { ChangeReviewStatus, ProposalStatus } from '@/types'
@@ -37,16 +37,21 @@ import {
   isReviewPending,
 } from '@/utils/account.utils'
 import { formatDateTime } from '@/utils/date.utils'
+import {
+  type ActivityTab,
+  PROPOSAL_STATUS_OPTIONS,
+  type ProposalStatusFilter,
+  REVIEW_STATUS_OPTIONS,
+  type ReviewStatusFilter,
+} from '@/utils/expertActivity.utils'
 import { getParameterReviewGroupLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
-import { flattenUniquePages } from '@/utils/pagination.utils'
 
-type ActivityTab = 'decisions' | 'reviews'
-
-const LIST_SKELETON_HEIGHT = 160
-// Giá trị "Tất cả" của bảng chọn loại quyết định
+// Giá trị "Tất cả" của bảng chọn loại quyết định, trang trại, nhà
 const ALL_TYPES = '__all__'
+const ALL_FARMS = '__all-farms__'
+const ALL_HOUSES = '__all-houses__'
 
 // Biểu tượng theo trạng thái mục chờ duyệt / đề xuất
 function getStatusIcon(status: ChangeReviewStatus | ProposalStatus) {
@@ -54,171 +59,205 @@ function getStatusIcon(status: ChangeReviewStatus | ProposalStatus) {
   return status === 'REVERTED' || status === 'REJECTED' ? ArrowsClockwiseIcon : CheckCircleIcon
 }
 
+// Câu khi danh sách trống, như web: đang lọc "Chờ duyệt", một trạng thái khác, hoặc tất cả
+function getEmptyText(isPendingFilter: boolean, isAll: boolean, pendingText: string): string {
+  if (isPendingFilter) return pendingText
+  return isAll ? t('Chưa có mục nào') : t('Không có mục nào ở trạng thái này')
+}
+
 /**
- * Hoạt động chuyên gia trên farm: lịch sử quyết định (EXPERT-FR-009, GET /expert-activity — gồm cả quyết định chủ trại
- * làm thay khi farm chưa có chuyên gia, BR-22), thay đổi của chủ trại chờ chuyên gia duyệt (EXPERT-FR-010) và gợi ý hệ số
- * đã gửi (EXPERT-FR-011). Mỗi danh sách tải theo trang (meta)
+ * Hoạt động chuyên gia trên farm. Chủ trại (user, 05/12/2026, như hai trang Lịch sử quyết định và Duyệt & đề xuất của web; chỉ xem):
+ * hàng lọc Trang trại ▾ · Nhà ▾ (có Tất cả nhà) cho cả 3 tab gạch chân — Quyết định của chuyên gia (EXPERT-FR-009, GET /expert-activity,
+ * gồm cả quyết định chủ trại làm thay khi farm chưa có chuyên gia, BR-22; lọc loại, tổng số), Thay đổi tham số (EXPERT-FR-010) và Gợi ý
+ * hệ số (EXPERT-FR-011), mỗi tab lọc trạng thái, mặc định Chờ duyệt, số cam là mục còn chờ. Giữ / hoàn tác / duyệt là việc của chuyên
+ * gia (màn Việc chờ chuyên gia). Chuyên gia mở màn này chỉ thấy quyết định của mình, không có tab và hàng lọc. Danh sách tải hết các
+ * trang (meta); đếm và lọc nằm ở các hook useExpertActivity…
  */
 export default function ExpertActivityScreen() {
   const palette = usePalette()
+  const insets = useSafeAreaInsets()
   const user = useAuthStore(state => state.user)
-  const { farm } = useCurrentFarm()
-  const farmId = farm?._id ?? ''
-  const [tab, setTab] = useState<ActivityTab>('decisions')
+  // Chuyên gia chỉ xem quyết định của mình; thay đổi chờ duyệt là việc của nó, nằm ở màn Việc chờ chuyên gia
+  const isExpertView = canPerform(user, 'viewExpertQueue')
+  // ‹ về màn đã mở màn này từ tab khác (Trang chủ, chi tiết thông báo); mở từ trang Tài khoản thì về trang Tài khoản
+  const returnBack = useReturnBack()
+  // ?tab=reviews|proposals mở thẳng tab đó (từ khối Hoạt động chuyên gia ở Trang chủ chủ trại)
+  const params = useLocalSearchParams<{ tab?: string }>()
+  const [tab, setTab] = useExpertActivityTab(params.tab)
+  const scope = useExpertActivityScope(isExpertView)
+  const { farm, farms, house, farmIds, showsFarmName, getScopeText } = scope
   // Lọc một loại quyết định; null là mọi loại
   const [actionType, setActionType] = useState<string | null>(null)
   const [isTypeSheetOpen, setTypeSheetOpen] = useState(false)
-  // Chuyên gia chỉ xem quyết định của mình; thay đổi chờ duyệt là việc của nó, nằm ở màn Việc chờ chuyên gia
-  const isExpertView = canPerform(user, 'viewExpertQueue')
-  const directory = useZoneDirectory()
-  const reviewsQuery = useParameterReviewList(farmId, tab === 'reviews')
-  const proposalsQuery = useProposalList(farmId, tab === 'reviews')
-  useLoadAllPages(reviewsQuery, tab === 'reviews')
-  useLoadAllPages(proposalsQuery, tab === 'reviews')
+  // Bảng chọn trạng thái của tab Tham số / Hệ số (thay hàng chip phải vuốt ngang — user, 05/12/2026)
+  const [isStatusSheetOpen, setStatusSheetOpen] = useState(false)
+  const [reviewStatus, setReviewStatus] = useState<ReviewStatusFilter>('PENDING_REVIEW')
+  const [proposalStatus, setProposalStatus] = useState<ProposalStatusFilter>('PROPOSED')
   // Mục đang mở trong bảng chi tiết; null là bảng đóng
   const [openedDetail, setOpenedDetail] = useState<ActivityDetail | null>(null)
+  const pendingCount = usePendingExpertReviewCountOfFarms(farmIds, !isExpertView)
+  const listOptions = { farmIds, houseId: house?._id, tab, isExpertView, isInHouse: scope.isInHouse }
+  const lists = useExpertActivityLists({ ...listOptions, actionType, reviewStatus, proposalStatus })
+  const { typeCounts, statusCounts } = useExpertActivityCounts(listOptions)
+  // Một số farm tải lỗi: vẫn hiện phần đã tải, báo một dòng cam vì danh sách và số chờ trên tab có thể thiếu (review PR, 07/12/2026)
+  const hasFailedFarm = !isExpertView && (lists.hasFailedFarm || pendingCount.hasFailedFarm || pendingCount.isError)
 
   if (!canPerform(user, 'viewExpertActivity')) return <Redirect href="/(tabs)/profile" />
 
-  // Nơi áp dụng: nhà › khu vực, tra tên từ danh sách đã tải; không có thì bỏ
-  const getScopeText = (zoneId?: string | null, houseId?: string | null): string => {
-    const zone = zoneId ? directory.zoneById.get(zoneId) : undefined
-    const house = directory.houseById.get(houseId ?? zone?.house_id ?? '')
-    return [house?.name, zone?.name].filter(Boolean).join(' › ')
-  }
-
-  const renderReviews = () => {
-    if (reviewsQuery.isLoading || proposalsQuery.isLoading) {
-      return <Skeleton width="100%" height={LIST_SKELETON_HEIGHT} radius={Radius.lg} />
-    }
-    if (reviewsQuery.isError || proposalsQuery.isError) {
-      return (
-        <EmptyState
-          message={t('Không tải được hoạt động chuyên gia')}
-          actionLabel={t('Thử lại')}
-          onAction={() => {
-            void reviewsQuery.refetch()
-            void proposalsQuery.refetch()
-          }}
-        />
-      )
-    }
-    const reviews = flattenUniquePages(reviewsQuery.data?.pages)
-    const proposals = flattenUniquePages(proposalsQuery.data?.pages)
-    if (reviews.length === 0 && proposals.length === 0) {
-      return <EmptyState message={t('Không có thay đổi nào chờ chuyên gia')} />
-    }
+  const renderDecisions = () => {
+    const total = lists.decisionTotal
+    const isFiltered = Boolean(actionType || house)
+    const countText =
+      !isExpertView && total !== undefined
+        ? isFiltered
+          ? t('{count} quyết định khớp bộ lọc', { count: total })
+          : t('{count} quyết định', { count: total })
+        : ''
     return (
       <>
-        {reviews.length > 0 && (
-          <View style={styles.group}>
-            <Text variant="body" weight="semiBold">
-              {t('Thay đổi tham số của bạn')}
-            </Text>
-            {/* Hiện đủ; nhiều dòng thì khung cố định cuộn bên trong, không có nút "Xem thêm" (user, 02/12/2026) */}
-            <Card style={styles.listCard}>
-              <CappedList
-                cardPaddingVertical={Spacing.xs}
-                emptyText=""
-                rows={reviews.map((review, index) => (
-                  <ProfileRow
-                    key={review._id}
-                    icon={getStatusIcon(review.status)}
-                    label={getParameterReviewGroupLabel(review.group)}
-                    value={getReviewStatusLabel(review.status)}
-                    // Giờ đứng đầu để không bị tên nhà dài đẩy mất; chi tiết chỉ vài dòng đầu, bấm để xem đủ
-                    caption={[formatDateTime(review.updated_at), getScopeText(review.zone_id, review.house_id)]
-                      .filter(Boolean)
-                      .join('\n')}
-                    details={getDetailPreview(describeReviewChanges(review))}
-                    onPress={() => setOpenedDetail(buildReviewDetail(review, getScopeText(review.zone_id, review.house_id)))}
-                    hasDivider={index < reviews.length - 1}
-                  />
-                ))}
-              />
-            </Card>
-          </View>
-        )}
-        {proposals.length > 0 && (
-          <View style={styles.group}>
-            <Text variant="body" weight="semiBold">
-              {t('Gợi ý hệ số bạn đã gửi')}
-            </Text>
-            <Card style={styles.listCard}>
-              <CappedList
-                cardPaddingVertical={Spacing.xs}
-                emptyText=""
-                rows={proposals.map((proposal, index) => (
-                  <ProfileRow
-                    key={proposal._id}
-                    icon={getStatusIcon(proposal.status)}
-                    label={getScopeText(proposal.zone_id) || t('Gợi ý hệ số')}
-                    value={getReviewStatusLabel(proposal.status)}
-                    caption={formatDateTime(proposal.created_at)}
-                    details={getDetailPreview(getProposalLines(proposal))}
-                    onPress={() => setOpenedDetail(buildProposalDetail(proposal, getScopeText(proposal.zone_id)))}
-                    hasDivider={index < proposals.length - 1}
-                  />
-                ))}
-              />
-            </Card>
-          </View>
+        {/* Số đếm bên trái, nút lọc bên phải; nút chỉ ghi tên loại đang lọc, không kèm chữ "Loại:" (user, 05/12/2026) */}
+        <ActivityFilterRow
+          countText={countText}
+          filterLabel={actionType ? getExpertActionLabel(actionType) : t('Tất cả')}
+          onOpenFilter={() => setTypeSheetOpen(true)}
+        />
+        {isExpertView ? (
+          <ExpertDecisionList farmId={farm?._id ?? ''} enabled actionType={actionType ?? undefined} />
+        ) : (
+          <ExpertDecisionList
+            farmId=""
+            farmIds={farmIds}
+            enabled
+            actionType={actionType ?? undefined}
+            houseId={house?._id}
+            showsFarmName={showsFarmName}
+          />
         )}
       </>
     )
   }
 
+  const renderReviews = () => (
+    <ActivityStatusPanel
+      statusLabel={t(REVIEW_STATUS_OPTIONS.find(option => option.id === reviewStatus)?.label ?? '')}
+      onOpenStatus={() => setStatusSheetOpen(true)}
+      isLoading={lists.reviews.isLoading}
+      isError={lists.reviews.isError}
+      onRetry={() => void lists.reviews.refetch()}
+      emptyText={getEmptyText(reviewStatus === 'PENDING_REVIEW', reviewStatus === 'ALL', t('Không có thay đổi nào chờ duyệt'))}
+      rows={lists.reviews.items.map(review => ({
+        id: review._id,
+        icon: getStatusIcon(review.status),
+        label: getParameterReviewGroupLabel(review.group),
+        value: getReviewStatusLabel(review.status),
+        // Giờ đứng đầu để không bị tên nhà dài đẩy mất; chi tiết chỉ vài dòng đầu, bấm để xem đủ
+        caption: [formatDateTime(review.updated_at), getScopeText(review.zone_id, review.house_id)].filter(Boolean).join('\n'),
+        details: getDetailPreview(describeReviewChanges(review)),
+        onPress: () => setOpenedDetail(buildReviewDetail(review, getScopeText(review.zone_id, review.house_id))),
+      }))}
+    />
+  )
+
+  const renderProposals = () => (
+    <ActivityStatusPanel
+      statusLabel={t(PROPOSAL_STATUS_OPTIONS.find(option => option.id === proposalStatus)?.label ?? '')}
+      onOpenStatus={() => setStatusSheetOpen(true)}
+      isLoading={lists.proposals.isLoading}
+      isError={lists.proposals.isError}
+      onRetry={() => void lists.proposals.refetch()}
+      emptyText={getEmptyText(proposalStatus === 'PROPOSED', proposalStatus === 'ALL', t('Không có đề xuất nào chờ duyệt'))}
+      rows={lists.proposals.items.map(proposal => ({
+        id: proposal._id,
+        icon: getStatusIcon(proposal.status),
+        label: getScopeText(proposal.zone_id) || t('Gợi ý hệ số'),
+        value: getReviewStatusLabel(proposal.status),
+        caption: formatDateTime(proposal.created_at),
+        details: getDetailPreview(getProposalLines(proposal)),
+        onPress: () => setOpenedDetail(buildProposalDetail(proposal, getScopeText(proposal.zone_id))),
+      }))}
+    />
+  )
+
+  const renderBody = () => {
+    if (!farm) return <EmptyState message={t('Chưa có farm')} />
+    if (isExpertView || tab === 'decisions') return renderDecisions()
+    return tab === 'reviews' ? renderReviews() : renderProposals()
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader title={t('Hoạt động chuyên gia')} onBack={() => router.back()} />
-      <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={[styles.content, { paddingBottom: Spacing.lg + TAB_BAR_OVERLAP }]}
-      >
-        <Text variant="small" color={palette.textSecondary}>
-          {isExpertView
-            ? t('Mọi quyết định bạn đã đưa ra trên {farm}.', { farm: farm?.name ?? '_' })
-            : t('Mọi quyết định của chuyên gia trên {farm} và các thay đổi của bạn đang chờ chuyên gia duyệt.', {
-                farm: farm?.name ?? '_',
-              })}
-        </Text>
-        {!isExpertView && (
-          <ChoiceChips<ActivityTab>
-            isFullBleed
+      <AppHeader title={t('Hoạt động chuyên gia')} onBack={returnBack ?? (() => router.back())} />
+      {/* Ba tab gạch chân và hàng lọc phạm vi nằm ngoài vùng cuộn nên luôn thấy; số cam là mục còn chờ chuyên gia, như số trên tab của
+          trang Duyệt & đề xuất ở web */}
+      {!isExpertView && (
+        <View style={styles.fixedArea}>
+          <UnderlineTabs<ActivityTab>
             options={[
-              { id: 'decisions', label: t('Quyết định của chuyên gia') },
-              { id: 'reviews', label: t('Chờ duyệt') },
+              // Tên ngắn vừa một dòng trên màn hẹp (user, 05/12/2026); tiêu đề màn đã nói là hoạt động chuyên gia
+              { id: 'decisions', label: t('Quyết định') },
+              { id: 'reviews', label: t('Tham số'), count: pendingCount.reviews },
+              { id: 'proposals', label: t('Hệ số'), count: pendingCount.proposals },
             ]}
             selectedId={tab}
             onSelect={setTab}
             accessibilityLabel={t('Chọn danh sách')}
           />
+          {farms.length > 0 && (
+            <ScopeFilterBar
+              fields={[
+                {
+                  key: 'farm',
+                  label: t('Trang trại đang xem'),
+                  value: scope.pickedFarm?.name ?? t('Tất cả trang trại'),
+                  sheetTitle: t('Chọn trang trại'),
+                  options: [
+                    { id: ALL_FARMS, label: t('Tất cả trang trại') },
+                    ...farms.map(item => ({ id: item._id, label: item.name })),
+                  ],
+                  selectedId: scope.pickedFarm?._id ?? ALL_FARMS,
+                  onSelect: id => scope.selectFarm(id === ALL_FARMS ? null : id),
+                },
+                {
+                  key: 'house',
+                  label: t('Nhà đang xem'),
+                  value: house?.name ?? t('Tất cả nhà'),
+                  sheetTitle: t('Chọn nhà yến'),
+                  options: [
+                    { id: ALL_HOUSES, label: t('Tất cả nhà') },
+                    ...scope.houses.map(item => ({ id: item._id, label: item.name })),
+                  ],
+                  selectedId: house?._id ?? ALL_HOUSES,
+                  onSelect: id => scope.selectHouse(id === ALL_HOUSES ? null : id),
+                  disabled: scope.houses.length === 0,
+                },
+              ]}
+            />
+          )}
+        </View>
+      )}
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
+      >
+        {isExpertView && (
+          <Text variant="small" color={palette.textSecondary}>
+            {t('Mọi quyết định bạn đã đưa ra trên {farm}.', { farm: farm?.name ?? '_' })}
+          </Text>
         )}
-        {farm && tab === 'decisions' && (
-          <Button
-            label={t('Loại: {type}', { type: actionType ? getExpertActionLabel(actionType) : t('Tất cả') })}
-            variant="outline"
-            size="sm"
-            trailingIcon={CaretDownIcon}
-            onPress={() => setTypeSheetOpen(true)}
-            style={styles.typeButton}
-          />
-        )}
-        {!farm ? (
-          <EmptyState message={t('Chưa có farm')} />
-        ) : tab === 'decisions' ? (
-          <ExpertDecisionList farmId={farmId} enabled actionType={actionType ?? undefined} />
-        ) : (
-          renderReviews()
-        )}
+        <FormMessage message={hasFailedFarm ? t('Một số trang trại không tải được, danh sách và số chờ có thể thiếu') : null} />
+        {renderBody()}
       </ScrollView>
       {openedDetail && <ActivityDetailSheet detail={openedDetail} onClose={() => setOpenedDetail(null)} />}
       <OptionSheet
         visible={isTypeSheetOpen}
         title={t('Loại quyết định')}
         options={[
-          { id: ALL_TYPES, label: t('Tất cả') },
-          ...EXPERT_ACTION_TYPES.map(type => ({ id: type, label: getExpertActionLabel(type) })),
+          { id: ALL_TYPES, label: t('Tất cả'), value: typeCounts ? String(typeCounts.total) : undefined },
+          ...EXPERT_ACTION_TYPES.map(type => ({
+            id: type,
+            label: getExpertActionLabel(type),
+            value: typeCounts ? String(typeCounts.byValue.get(type) ?? 0) : undefined,
+          })),
         ]}
         selectedId={actionType ?? ALL_TYPES}
         onSelect={id => {
@@ -227,15 +266,33 @@ export default function ExpertActivityScreen() {
         }}
         onClose={() => setTypeSheetOpen(false)}
       />
+      <OptionSheet
+        visible={isStatusSheetOpen}
+        title={tab === 'proposals' ? t('Trạng thái gợi ý hệ số') : t('Trạng thái thay đổi tham số')}
+        options={(tab === 'proposals' ? PROPOSAL_STATUS_OPTIONS : REVIEW_STATUS_OPTIONS).map(option => ({
+          id: option.id,
+          label: t(option.label),
+          value: statusCounts
+            ? String(option.id === 'ALL' ? statusCounts.total : (statusCounts.byValue.get(option.id) ?? 0))
+            : undefined,
+        }))}
+        selectedId={tab === 'proposals' ? proposalStatus : reviewStatus}
+        onSelect={id => {
+          // Hai tab hai bộ trạng thái riêng: id luôn thuộc bộ của tab đang mở
+          const proposalOption = PROPOSAL_STATUS_OPTIONS.find(option => option.id === id)
+          const reviewOption = REVIEW_STATUS_OPTIONS.find(option => option.id === id)
+          if (tab === 'proposals' && proposalOption) setProposalStatus(proposalOption.id)
+          if (tab === 'reviews' && reviewOption) setReviewStatus(reviewOption.id)
+          setStatusSheetOpen(false)
+        }}
+        onClose={() => setStatusSheetOpen(false)}
+      />
     </View>
   )
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  fixedArea: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, gap: Spacing.sm },
   content: { padding: Spacing.lg, gap: Spacing.lg },
-  group: { gap: Spacing.sm },
-  // overflow hidden: dòng cuộn trong khung bị cắt theo góc bo của card
-  listCard: { paddingVertical: Spacing.xs, overflow: 'hidden' },
-  typeButton: { alignSelf: 'flex-start' },
 })

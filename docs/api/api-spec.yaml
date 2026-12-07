@@ -82,6 +82,8 @@ tags:
     description: "ALERT-FR-001/002/005/006/007/008/009/014/017/018, EXPERT-FR-003/021 (Alert Engine — dedup, định tuyến tới thợ đang trực và leo thang lên Farm Owner, quiet hours, danh sách, xác nhận kèm nguyên nhân tại chỗ, kiểm chứng, bằng chứng và kiểm tra tại chỗ của cảnh báo suy luận)"
   - name: WorkOrders
     description: "OPS-FR-001..004, 009, ALERT-FR-018, BR-39..41 (Work Order sửa chữa: mở tự động theo cảnh báo hoặc Farm Owner mở tay, thợ của nhà thực hiện, hệ thống kiểm dữ liệu phục hồi, Farm Owner duyệt; MTTA, MTTR). Farm Owner mở, duyệt, mở lại, huỷ, giao lại; Farm Technician thực hiện ở nhà được giao; Domain Expert chỉ đọc; Administrator → 403 (Report 3 §2.4)"
+  - name: InstallationPlans
+    description: "FARM-FR-016…021, OPS-FR-011, BR-47 (MF-09 lắp đặt và đưa vào vận hành một nhà: Farm Owner lập và gửi kế hoạch, Administrator cấp máy từ kho, thợ của nhà hoặc Farm Owner nhận máy bằng nhãn, lắp qua phiếu lắp đặt, đăng ký bằng hai lần quét như SF-01; mỗi máy vào vận hành khi gửi đủ dữ liệu và Farm Owner duyệt phiếu). Administrator chỉ thấy kế hoạch đã gửi, cấu trúc và thiết bị, không thấy số đo; Domain Expert → 403 (Report 3 §2.4)"
   - name: Maintenance
     description: "OPS-FR-005…008, ALERT-FR-016, BR-45 (bảo trì phòng ngừa: kế hoạch theo giờ chạy, số lần đóng cắt hoặc theo lịch, kèm checklist; đến hạn thì có `MAINTENANCE_DUE` và Work Order phòng ngừa; Farm Owner duyệt Work Order là một lần ghi bảo trì). Farm Owner tạo, sửa, xoá kế hoạch; Domain Expert đọc và góp ý; Farm Technician đọc kế hoạch của nhà được giao; Administrator → 403 (Report 3 §2.4)"
   - name: ExpertActivity
@@ -719,6 +721,7 @@ paths:
         - { name: kind, in: query, schema: { type: string, enum: [SENSOR, CAMERA] } }
         - { name: claimed, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa kích hoạt" }
         - { name: revoked, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa bị thu hồi" }
+        - { name: available, in: query, schema: { type: string, enum: ["true"] }, description: "Chỉ máy cấp được (màn cấp máy cho kế hoạch lắp đặt và phiếu chờ máy thay): chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho dòng của kế hoạch mở hay phiếu chờ máy thay, không bị báo thiếu hay hỏng ở kế hoạch mở; đi cùng `deviceId`, `revoked` thì vẫn giữ các điều kiện này" }
         - { name: deviceId, in: query, schema: { type: string, pattern: "^[A-Za-z0-9_-]+$" }, description: "Đúng một mã: màn nạp tìm mục kho của bo mạch đang cắm" }
         - { name: chipMac, in: query, schema: { type: string, pattern: "^[0-9A-Fa-f]{12}$" }, description: "MAC của chip: bo đã nạp mà mất mã (nạp lại toàn bộ chip) vẫn tìm được mục kho" }
         - { $ref: "#/components/parameters/Page" }
@@ -733,6 +736,80 @@ paths:
                   - $ref: "#/components/schemas/ApiSuccess"
                   - properties: { data: { type: array, items: { $ref: "#/components/schemas/ProvisionedDevice" } } }
         "403": { $ref: "#/components/responses/Forbidden" }
+
+  /admin/replacement-requests:
+    get:
+      tags: [Admin]
+      summary: "Yêu cầu máy thay của phiếu công việc chờ thiết bị (OPS-FR-011) — chỉ ADMIN"
+      description: "Phiếu `WAITING_PARTS`, cũ nhất trước. `status=OPEN`: chưa cấp; `ALLOCATED`: đã cấp, chờ nhận. Chỉ nơi và loại máy, không dữ liệu vận hành."
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [OPEN, ALLOCATED] } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            work_order_id: { type: string }
+                            farm_name: { type: string, nullable: true }
+                            house_name: { type: string, nullable: true }
+                            kind: { type: string, enum: [SENSOR, CAMERA] }
+                            damaged_device_id: { type: string, nullable: true }
+                            damaged_part: { type: string, nullable: true }
+                            requested_at: { type: string, format: date-time }
+                            allocated_device_id: { type: string, nullable: true }
+                            allocated_at: { type: string, format: date-time, nullable: true }
+                      meta: { type: object, properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /admin/replacement-requests/{workOrderId}/allocate:
+    post:
+      tags: [Admin]
+      summary: "Cấp một máy trong kho cho yêu cầu thay (OPS-FR-011) — chỉ ADMIN"
+      description: |
+        Máy phải cùng loại, chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho phiếu mở khác hay cho kế hoạch lắp đặt
+        đang mở, và không bị báo thiếu hay hỏng ở kế hoạch đang mở (→ 409); phiếu không chờ máy → 409.
+        Cấp lại trước khi nhận thì thay máy đã cấp. Audit `REPLACEMENT_ALLOCATED`; báo người giữ phiếu và Chủ nhà yến.
+      parameters: [{ name: workOrderId, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provisionedDeviceId]
+              properties:
+                provisionedDeviceId: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          work_order_id: { type: string }
+                          allocated_device_id: { type: string }
+                          allocated_at: { type: string, format: date-time }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Phiếu không chờ máy, hoặc máy khác loại, đã thu hồi, đang dùng hay đã cấp nơi khác", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /admin/firmware-images:
     post:
@@ -936,8 +1013,8 @@ paths:
         Mất/lộ nhãn, hàng lỗi. Từ đó kích hoạt bị từ chối: nhập đúng secretKey thì 409 "đã
         bị thu hồi", sai key vẫn chỉ là 400 "mã không đúng" (không lộ thiết bị nào bị thu
         hồi). Thiết bị đang chạy ở một farm phải gỡ trước (`.../decommission`) — thu hồi
-        không tắt được thiết bị đang hoạt động. Thu hồi là trạng thái cuối. Audit
-        `DEVICE_PROVISION_REVOKED`.
+        không tắt được thiết bị đang hoạt động. Máy đã cấp làm máy thay cho một phiếu công việc đang mở → 409.
+        Thu hồi là trạng thái cuối. Audit `DEVICE_PROVISION_REVOKED`.
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string }, description: "_id trong kho (không phải device_id)" }]
       requestBody:
@@ -5118,7 +5195,7 @@ paths:
         - { name: alertId, in: query, schema: { type: string }, description: "Work Order của một cảnh báo (mở từ màn chi tiết cảnh báo)" }
         - { name: assigneeId, in: query, schema: { type: string }, description: "id người được giao, hoặc `me`" }
         - { name: status, in: query, schema: { $ref: "#/components/schemas/WorkOrderStatus" } }
-        - { name: open, in: query, schema: { type: string, enum: ["true", "false"] }, description: "`true` = chưa đóng/huỷ (OPEN, IN_PROGRESS, VERIFYING, AWAITING_APPROVAL)" }
+        - { name: open, in: query, schema: { type: string, enum: ["true", "false"] }, description: "`true` = chưa đóng/huỷ (OPEN, IN_PROGRESS, WAITING_PARTS, VERIFYING, AWAITING_APPROVAL)" }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Limit" }
       responses:
@@ -5245,8 +5322,22 @@ paths:
   /work-orders/{id}/done:
     post:
       tags: [WorkOrders]
-      summary: "Báo đã làm xong, kèm việc đã làm, nguyên nhân và ảnh (OPS-FR-002, ALERT-FR-018) — FARM_TECHNICIAN ở nhà được giao, FARM_OWNER"
+      summary: "Báo đã làm xong với kết cục của lần tới nhà, việc đã làm, nguyên nhân và ảnh (OPS-FR-002, 010, ALERT-FR-018) — FARM_TECHNICIAN ở nhà được giao, FARM_OWNER"
       description: |
+        Work Order sửa chữa kết thúc lần tới nhà bằng một `outcome` (OPS-FR-010; không gửi = `FIXED`, như trước):
+        - `FIXED`: như dưới đây (`VERIFYING`, hoặc `AWAITING_APPROVAL` khi không gắn cảnh báo).
+        - `FALSE_ALERT`: chỉ cho `THRESHOLD_BREACH`, `FORECAST_BREACH` (nhóm `thresholds`), `NOISE_ANOMALY` (`detection`),
+          `LOW_RETURN_RATE` (`return_rate_drop`); loại khác → 422. Cần `measured_value`, ít nhất 1 ảnh gửi kèm và
+          `proposed` (khoá của nhóm, ví dụ `proposed[temp_max]=33.5`); thiếu → 422, khoá lạ hoặc số ngoài khoảng → 400.
+          Sang `AWAITING_APPROVAL` không có `verified_at` và mở một mục `ParameterReview` `kind=PROPOSAL`, `status=PROPOSED`
+          (đề xuất mới cùng nguồn của cùng Zone hay nhà thay đề xuất đang chờ); không đổi tham số nào. Ghi đề xuất lỗi thì
+          phiếu trở lại `IN_PROGRESS` để báo lại. Duyệt phiếu thì `result=FALSE_ALERT`; mở lại phiếu thì đề xuất bị rút.
+        - `DEVICE_DAMAGED`: cần `part`, `replaced_on_site` và ít nhất 1 ảnh gửi kèm. Đã thay tại chỗ → như `FIXED`; chưa thay →
+          `WAITING_PARTS` với `replacement` (loại máy theo thiết bị của phiếu; phiếu không gắn thiết bị → 422), báo Quản trị viên
+          (chỉ nơi, loại máy, mã máy hỏng và bộ phận). Thiết bị đã có một phiếu khác đang `WAITING_PARTS` → 409.
+        - `NOT_RESOLVED`: cần `tried_note`; giữ `IN_PROGRESS`, ghi diễn biến và báo Chủ nhà yến ngay.
+        Work Order `PREVENTIVE` không nhận `outcome` (→ 422).
+
         `IN_PROGRESS` → `VERIFYING`: hệ thống kiểm điều kiện của cảnh báo giữ phục hồi `recovery_verify_min`
         (10 phút, BR-41) sau lúc báo xong rồi chuyển `AWAITING_APPROVAL`:
         - `MISTING_INEFFECTIVE`: độ ẩm của controller trên `humidity_min` của zone (OPS-FR-003);
@@ -5281,22 +5372,60 @@ paths:
             schema:
               type: object
               properties:
+                outcome: { $ref: "#/components/schemas/VisitOutcome" }
                 cause: { $ref: "#/components/schemas/SiteCause" }
                 work_note: { type: string, maxLength: 2000 }
+                measured_value: { type: number, description: "FALSE_ALERT: số đo tại chỗ" }
+                proposed: { type: object, additionalProperties: { type: number }, description: "FALSE_ALERT: giá trị đề xuất theo khoá của nhóm, gửi dạng proposed[khoá] (không gửi một chuỗi JSON)" }
+                part: { type: string, maxLength: 200, description: "DEVICE_DAMAGED: bộ phận hỏng" }
+                replaced_on_site: { type: boolean, description: "DEVICE_DAMAGED: đã thay tại chỗ (FARM-FR-008)" }
+                tried_note: { type: string, maxLength: 2000, description: "NOT_RESOLVED: những gì đã thử" }
                 photos: { type: array, maxItems: 5, items: { type: string, format: binary } }
+            encoding:
+              proposed: { style: deepObject, explode: true }
           application/json:
             schema:
               type: object
               properties:
+                outcome: { $ref: "#/components/schemas/VisitOutcome" }
                 cause: { $ref: "#/components/schemas/SiteCause" }
                 work_note: { type: string, maxLength: 2000 }
+                part: { type: string, maxLength: 200 }
+                replaced_on_site: { type: boolean }
+                tried_note: { type: string, maxLength: 2000 }
       responses:
         "200": { $ref: "#/components/responses/WorkOrderOk" }
-        "400": { description: "Ảnh không phải JPEG/PNG/WebP hoặc quá 5 MB", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "400": { description: "Ảnh không phải JPEG/PNG/WebP hoặc quá 5 MB, quá 5 ảnh, hoặc `proposed` có khoá lạ hay số ngoài khoảng", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Trạng thái khác, hoặc thiết bị đã có phiếu khác chờ máy thay", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "422": { description: "Thiếu nguyên nhân của cảnh báo thiết bị (ALERT-FR-018), Work Order phòng ngừa còn mục checklist chưa ghi (OPS-FR-007), thiếu trường của kết cục, hoặc FALSE_ALERT cho loại cảnh báo không có tham số chỉnh được (OPS-FR-010)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+
+  /work-orders/{id}/replacement/receive:
+    post:
+      tags: [WorkOrders]
+      summary: "Nhận máy thay bằng nhãn quét được (OPS-FR-011) — FARM_TECHNICIAN ở nhà được giao, FARM_OWNER"
+      description: |
+        `WAITING_PARTS` → `IN_PROGRESS`, ghi `replacement.received_at`; sau đó thay thiết bị bằng luồng thay sẵn có
+        (FARM-FR-008) rồi báo xong `FIXED`. Phiếu không chờ máy, chưa được cấp, máy được cấp đã bị thu hồi, hoặc nhãn
+        không phải máy đã cấp → 409.
+      parameters:
+        [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId]
+              properties:
+                deviceId: { type: string, maxLength: 40, description: "Device ID trên nhãn" }
+      responses:
+        "200": { $ref: "#/components/responses/WorkOrderOk" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/WorkOrderWrongState" }
-        "422": { description: "Thiếu nguyên nhân của cảnh báo thiết bị (ALERT-FR-018), hoặc Work Order phòng ngừa còn mục checklist chưa ghi (OPS-FR-007)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
 
   /work-orders/{id}/approve:
     post:
@@ -5315,7 +5444,7 @@ paths:
     post:
       tags: [WorkOrders]
       summary: "Mở lại kèm ghi chú (OPS-FR-004) — chỉ FARM_OWNER"
-      description: "`AWAITING_APPROVAL` → `IN_PROGRESS`, báo người được giao. Thiếu `note` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_REOPENED`."
+      description: "`AWAITING_APPROVAL` → `IN_PROGRESS`, báo người được giao. Phiếu kết luận `FALSE_ALERT`: xoá `outcome`, `false_alert` và rút đề xuất đang `PROPOSED` của nó (`REJECTED`, ghi chú \"Phiếu công việc bị mở lại\"), trừ khi phiếu khác đã gộp vào đề xuất đó. Thiếu `note` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_REOPENED`."
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5334,7 +5463,7 @@ paths:
     post:
       tags: [WorkOrders]
       summary: "Huỷ kèm lý do (OPS-FR-004) — chỉ FARM_OWNER"
-      description: "`OPEN`, `IN_PROGRESS`, `VERIFYING` → `CANCELLED` (huỷ từ `VERIFYING` là lối ra khi điều kiện không phục hồi theo cách hệ thống đo được); cảnh báo của nó không đổi. Work Order `PREVENTIVE` không huỷ được (409): kế hoạch còn đến hạn chỉ rời `DUE` khi ghi bảo trì hoặc khi Farm Owner xoá kế hoạch (`DELETE /maintenance/plans/{id}` huỷ luôn Work Order phòng ngừa của nó), nếu huỷ thì lượt kiểm kế tiếp sẽ mở lại. Thiếu `reason` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_CANCELLED`."
+      description: "`OPEN`, `IN_PROGRESS`, `WAITING_PARTS`, `VERIFYING` → `CANCELLED` (huỷ từ `VERIFYING` là lối ra khi điều kiện không phục hồi theo cách hệ thống đo được); cảnh báo của nó không đổi. Work Order `PREVENTIVE` không huỷ được (409): kế hoạch còn đến hạn chỉ rời `DUE` khi ghi bảo trì hoặc khi Farm Owner xoá kế hoạch (`DELETE /maintenance/plans/{id}` huỷ luôn Work Order phòng ngừa của nó), nếu huỷ thì lượt kiểm kế tiếp sẽ mở lại. Thiếu `reason` → 422; trạng thái khác → 409. Ghi audit `WORK_ORDER_CANCELLED`."
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5353,7 +5482,7 @@ paths:
     post:
       tags: [WorkOrders]
       summary: "Giao lại cho một thợ của nhà (OPS-FR-004) — chỉ FARM_OWNER"
-      description: "`OPEN`, `IN_PROGRESS`; người nhận phải là Farm Technician đang được giao nhà và còn hoạt động (khác → 400); trạng thái khác → 409. Báo người mới. Ghi audit `WORK_ORDER_REASSIGNED`."
+      description: "`OPEN`, `IN_PROGRESS`, `WAITING_PARTS`; người nhận phải là Farm Technician đang được giao nhà và còn hoạt động (khác → 400); trạng thái khác → 409. Báo người mới. Ghi audit `WORK_ORDER_REASSIGNED`."
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -5370,6 +5499,231 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
 
   # ── MAINTENANCE ───────────────────────────────────────────────────────────
+  /installation-plans:
+    get:
+      tags: [InstallationPlans]
+      summary: "Danh sách kế hoạch lắp đặt (FARM-FR-016) — FARM_OWNER, FARM_TECHNICIAN (nhà được giao), ADMIN (đã gửi)"
+      description: "Mới cập nhật trước. Administrator không thấy `DRAFT` (lọc `status=DRAFT` → 400)."
+      parameters:
+        - { name: houseId, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/InstallationPlanStatus" } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { type: array, items: { $ref: "#/components/schemas/InstallationPlan" } }
+                      meta: { $ref: "#/components/schemas/PageMeta" }
+        "400": { description: "Yêu cầu không hợp lệ (bộ lọc hoặc ảnh sai)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    post:
+      tags: [InstallationPlans]
+      summary: "Lập kế hoạch lắp đặt một nhà (FARM-FR-016) — chỉ FARM_OWNER"
+      description: |
+        Tạo ở `DRAFT`. Mỗi Zone ghi một lần, thuộc nhà này, 0–4 Bộ điều khiển; 0–2 Camera đếm chim; ít nhất 1 thiết bị;
+        sai → 422. Nhà đã có kế hoạch chưa xong (`DRAFT`…`INSTALLING`) → 409. Mỗi thiết bị thành một dòng `devices[]`
+        theo thứ tự Zone rồi camera. `extra_checklist` được thêm vào checklist mặc định của mọi phiếu lắp đặt.
+        Ghi audit `INSTALLATION_PLAN_CREATED`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [house_id]
+                  properties:
+                    house_id: { type: string }
+                - $ref: "#/components/schemas/InstallationPlanInput"
+      responses:
+        "201": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /installation-plans/{id}:
+    get:
+      tags: [InstallationPlans]
+      summary: "Một kế hoạch với tiến độ từng máy (FARM-FR-021) — FARM_OWNER, FARM_TECHNICIAN của nhà, ADMIN"
+      description: "ADMIN chỉ thấy kế hoạch đã gửi: bản `DRAFT` trả 404, như danh sách."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [InstallationPlans]
+      summary: "Sửa kế hoạch nháp (FARM-FR-016) — chỉ FARM_OWNER"
+      description: "Chỉ `DRAFT` (khác → 409); dựng lại các dòng thiết bị theo cùng luật như khi lập."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InstallationPlanInput" }
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /installation-plans/{id}/submit:
+    post:
+      tags: [InstallationPlans]
+      summary: "Gửi kế hoạch cho Quản trị viên (FARM-FR-016) — chỉ FARM_OWNER"
+      description: "`DRAFT` → `SUBMITTED`, bỏ `return_reason`, báo mọi Administrator. Trạng thái khác → 409. Audit `INSTALLATION_PLAN_SUBMITTED`."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+  /installation-plans/{id}/cancel:
+    post:
+      tags: [InstallationPlans]
+      summary: "Huỷ kế hoạch chưa nhận máy (FARM-FR-016) — chỉ FARM_OWNER"
+      description: "`DRAFT`, `SUBMITTED`, `ALLOCATED` → `CANCELLED`; máy đã cấp hết giữ chỗ (BR-47). Đã nhận máy (`INSTALLING`) → 409. Xoá nhà cũng huỷ kế hoạch còn mở của nó. Audit `INSTALLATION_PLAN_CANCELLED`."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /installation-plans/{id}/return:
+    post:
+      tags: [InstallationPlans]
+      summary: "Trả kế hoạch về cho Chủ nhà yến sửa (FARM-FR-017) — chỉ ADMIN"
+      description: "`SUBMITTED` → `DRAFT` với `return_reason`, báo các Farm Owner. Trạng thái khác → 409. Audit `INSTALLATION_PLAN_RETURNED`."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, maxLength: 1000 }
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /installation-plans/{id}/allocate:
+    post:
+      tags: [InstallationPlans]
+      summary: "Cấp máy từ kho cho các dòng kế hoạch (FARM-FR-017, OPS-FR-011) — chỉ ADMIN"
+      description: |
+        Kế hoạch `SUBMITTED`, `ALLOCATED` hoặc `INSTALLING` (khác → 409). Mỗi mục gán một máy trong kho cho dòng `index`;
+        cũng là cách cấp máy thay cho dòng `REPLACEMENT_REQUESTED`. 409 khi: dòng đã nhận máy, máy khác loại, đã thu hồi,
+        đang chạy ở một nhà, đã cấp cho dòng của kế hoạch mở khác hoặc cho phiếu chờ máy thay, bị báo thiếu hay hỏng ở một
+        kế hoạch mở (kể cả dòng đang cấp), hay một máy ghi hai lần trong cùng yêu cầu. Đủ máy cho mọi dòng thì `SUBMITTED` → `ALLOCATED` và báo Farm Owner cùng thợ của nhà.
+        Audit `INSTALLATION_PLAN_ALLOCATED`.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items]
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: object
+                    required: [index, provisioned_device_id]
+                    properties:
+                      index: { type: integer, minimum: 0 }
+                      provisioned_device_id: { type: string }
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /installation-plans/{id}/receive:
+    post:
+      tags: [InstallationPlans]
+      summary: "Nhận một máy bằng nhãn quét được (FARM-FR-018) — FARM_OWNER, FARM_TECHNICIAN của nhà"
+      description: |
+        Kế hoạch `ALLOCATED` hoặc `INSTALLING` (khác → 409). Nhãn không phải máy đã cấp cho kế hoạch → 409
+        `DEVICE_NOT_IN_PLAN`; quét lại máy đã nhận không đổi gì. Ghi `received_at`, kế hoạch sang `INSTALLING`, mở một
+        phiếu lắp đặt (`kind: INSTALLATION`) với checklist mặc định của loại máy cộng `extra_checklist`, hoặc làm tiếp
+        phiếu đang chờ máy thay (`WAITING_PARTS` → `IN_PROGRESS`). Audit `INSTALLATION_DEVICE_RECEIVED`.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceId]
+              properties:
+                deviceId: { type: string, maxLength: 40, description: "Device ID trên nhãn" }
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /installation-plans/{id}/report:
+    post:
+      tags: [InstallationPlans]
+      summary: "Báo máy thiếu hay hỏng khi nhận (FARM-FR-018, OPS-FR-011) — FARM_OWNER, FARM_TECHNICIAN của nhà"
+      description: |
+        Kế hoạch `ALLOCATED` hoặc `INSTALLING`. Dòng chưa được cấp máy hoặc máy đã đăng ký → 409 (máy đã đăng ký thì
+        dùng luồng thay thiết bị). `DEFECTIVE` cần một ảnh (→ 422). Máy bị bỏ khỏi dòng (giữ trong `problem` để
+        Quản trị viên thu hồi), dòng thành `REPLACEMENT_REQUESTED`, báo mọi Administrator; phiếu lắp đặt của dòng nếu có
+        chuyển `WAITING_PARTS`. Ghi `DEFECT` một mục checklist của phiếu lắp đặt chưa đăng ký máy có cùng tác dụng.
+        Audit `INSTALLATION_DEVICE_REPORTED`.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [index, problem]
+              properties:
+                index: { type: integer, minimum: 0 }
+                problem: { type: string, enum: [MISSING, DEFECTIVE] }
+                note: { type: string, maxLength: 1000 }
+                photo: { type: string, format: binary, description: "JPEG/PNG/WebP ≤ 5 MB" }
+      responses:
+        "200": { $ref: "#/components/responses/InstallationPlanOk" }
+        "400": { description: "Yêu cầu không hợp lệ (bộ lọc hoặc ảnh sai)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /maintenance/plans:
     get:
       tags: [Maintenance]
@@ -5787,8 +6141,10 @@ paths:
       summary: "Gợi ý hệ số logic mờ từ mô hình học trên dữ liệu thật (ANALYTICS-FR-010)"
       description: |
         Hồi quy Δh(10') = a·%phun + b·%quạt + c·(T−T̄) + d trên ≤ 14 ngày, mô phỏng 24 giờ gần nhất với
-        120 bộ hệ số. CHỈ đề xuất, không ghi gì. `suggestion` null kèm `reason` khi < 3 ngày dữ liệu,
-        R² < 0.3, phun sương không làm tăng ẩm, hoặc hệ số hiện tại đã gần tốt nhất.
+        120 bộ hệ số (BR-06: `fuzzy_window_sec` nằm trong lưới; mỗi bộ có thời gian trong ngưỡng và số lần đóng cắt
+        mỗi relay). CHỈ đề xuất, không ghi gì. Cửa sổ không đổi thời gian trong ngưỡng của mô hình 10 phút nên gợi ý
+        này giữ `fuzzy_window_sec` hiện tại; rà soát đóng cắt mỗi ngày mới đổi nó. `suggestion` null kèm `reason` khi
+        < 3 ngày dữ liệu, R² < 0.3, phun sương không làm tăng ẩm, hoặc hệ số hiện tại đã gần tốt nhất.
       parameters:
         - { name: zoneId, in: query, required: true, schema: { type: string } }
       responses:
@@ -5813,6 +6169,12 @@ paths:
                               inRangeSuggested: { type: number }
                               mistingNow: { type: number }
                               mistingSuggested: { type: number }
+                              switchesMistingNow: { type: integer, description: "Số lần đóng cắt phun sương dự đoán trong 24 giờ" }
+                              switchesMistingSuggested: { type: integer }
+                              switchesVentilationNow: { type: integer }
+                              switchesVentilationSuggested: { type: integer }
+                              shortCyclesNow: { type: integer, description: "Xung ngắn hơn `short_cycle_sec` (BR-48)" }
+                              shortCyclesSuggested: { type: integer }
                           model:
                             type: object
                             nullable: true
@@ -6059,6 +6421,174 @@ paths:
                               ventilation_kwh: { type: number, nullable: true }
                               total_kwh: { type: number, nullable: true }
         "400": { description: "from không trước to, hoặc khoảng quá 366 ngày" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /analytics/relay-log:
+    get:
+      tags: [Analytics]
+      summary: "Nhật ký relay của Zone: mỗi lần đổi kèm nguyên nhân (ENV-FR-031, ANALYTICS-FR-018) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN ở nhà được giao"
+      description: |
+        Mới nhất trước. `cause`: `AUTO` (kèm nhiệt độ, độ ẩm, `demand_pct` của mẫu mới nhất, và `compensation_pct` với phun sương),
+        `MANUAL` (kèm `override`: người chỉnh và hạn), `OVERRIDE_END`, `SAFE_STATE` (mẫu cũ hơn 20 giây hoặc nhiệt độ, độ ẩm
+        đọc lỗi, BR-18), `MISTING_LATCH` (tắt phun khi `MISTING_INEFFECTIVE` còn mở). `OVERRIDE_END` cả khi backend đã trả relay
+        về tự động (người dùng bấm, hoặc hết hạn) và thiết bị báo đổi trong 30 giây sau khi log can thiệp đóng
+        (hết hạn: 90 giây, vì job hết hạn chạy mỗi phút và ghi giờ đóng là giờ hết hạn).
+        `from`/`to` như `/analytics/energy`: `YYYY-MM-DD` (đầu ngày giờ Việt Nam) hoặc ngày giờ ISO có múi giờ, khác → 422.
+        Không gửi thì 24 giờ qua; mỗi lần tối đa 7 ngày, `from` sau `to` → 400. Administrator, thợ nhà khác → 403.
+      parameters:
+        - { name: zoneId, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: relay, in: query, schema: { type: string, enum: [misting, ventilation, speaker] } }
+        - { name: cause, in: query, schema: { type: string, enum: [AUTO, MANUAL, OVERRIDE_END, SAFE_STATE, MISTING_LATCH] } }
+        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/Limit" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            _id: { type: string }
+                            node_id: { type: string }
+                            device_id: { type: string, nullable: true }
+                            at: { type: string, format: date-time }
+                            relay: { type: string, enum: [misting, ventilation, speaker] }
+                            state: { type: boolean }
+                            mode: { type: string, enum: [AUTO, MANUAL] }
+                            cause: { type: string, enum: [AUTO, MANUAL, OVERRIDE_END, SAFE_STATE, MISTING_LATCH] }
+                            temperature: { type: number, nullable: true }
+                            humidity: { type: number, nullable: true }
+                            demand_pct: { type: number, nullable: true }
+                            compensation_pct: { type: number, nullable: true }
+                            override:
+                              type: object
+                              nullable: true
+                              properties:
+                                by_name: { type: string, nullable: true }
+                                expires_at: { type: string, format: date-time }
+                      meta: { type: object, properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer } } }
+        "400": { description: "from sau to, hoặc quá 7 ngày", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /analytics/relay-log/hourly:
+    get:
+      tags: [Analytics]
+      summary: "Số lần đóng cắt mỗi giờ của từng relay so với hạn mức mỗi ngày (ANALYTICS-FR-018, BR-48) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN ở nhà được giao"
+      description: |
+        Mỗi giờ (giờ tròn UTC), mỗi relay: `auto` (tính vào hạn mức), `manual` (`MANUAL`, `OVERRIDE_END`), `forced` (`SAFE_STATE`,
+        `MISTING_LATCH`). `budget_per_day` = số lần đóng cắt định mức / tuổi thọ mục tiêu (Report 3 §4.5). `offline`: các khoảng
+        `NODE_OFFLINE` của bộ điều khiển trong Zone, lúc đó không có dòng nào. Khoảng thời gian như `/analytics/relay-log`.
+      parameters:
+        - { name: zoneId, in: query, required: true, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          from: { type: string, format: date-time }
+                          to: { type: string, format: date-time }
+                          budget_per_day:
+                            type: object
+                            properties:
+                              misting: { type: integer }
+                              ventilation: { type: integer }
+                          hours:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                hour: { type: string, format: date-time }
+                                relay: { type: string, enum: [misting, ventilation, speaker] }
+                                auto: { type: integer }
+                                manual: { type: integer }
+                                forced: { type: integer }
+                          offline:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                device_id: { type: string, nullable: true }
+                                from: { type: string, format: date-time }
+                                to: { type: string, format: date-time, nullable: true }
+        "400": { description: "from sau to, hoặc quá 7 ngày", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /analytics/switching-review:
+    get:
+      tags: [Analytics]
+      summary: "Rà soát đóng cắt một ngày của Zone (ANALYTICS-FR-019, BR-48) — FARM_OWNER, DOMAIN_EXPERT, FARM_TECHNICIAN (nhà được giao)"
+      description: |
+        Tính lại từ nhật ký relay (không lưu kết quả), ngày theo giờ Việt Nam, relay phun sương và quạt của từng Bộ điều khiển:
+        số lần đổi trạng thái, theo nguyên nhân, số lần `AUTO` so với hạn mức mỗi ngày, thời gian bật, chu kỳ ngắn (hai lần đổi
+        `AUTO` liền nhau cách nhau dưới `short_cycle_sec`). Lần tay và lần bị ép chỉ hiện, không tính hạn mức.
+        Job 00:20 rà ngày hôm trước: relay vượt hạn mức hoặc có chu kỳ ngắn thì mở một `CoefficientProposal`
+        `source=SWITCHING_REVIEW` với bộ hệ số ít đóng cắt nhất mà thời gian trong ngưỡng dự đoán không thấp hơn bộ hiện tại quá
+        `switching_tradeoff_pts`, thay đề xuất đang chờ của Zone (SUPERSEDED). `proposal` là đề xuất job mở cho ngày đó; không có
+        thì `reason` nói vì sao (trong hạn mức, ít dữ liệu, R² thấp, đánh đổi quá mức, hoặc job chưa chạy). Thiếu `date` là hôm qua;
+        ngày trong tương lai → 400. Administrator → 403.
+      parameters:
+        - { name: zoneId, in: query, required: true, schema: { type: string } }
+        - { name: date, in: query, schema: { type: string, format: date }, description: "YYYY-MM-DD giờ Việt Nam" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          date: { type: string, format: date }
+                          from: { type: string, format: date-time }
+                          to: { type: string, format: date-time }
+                          budget_per_day: { type: object, properties: { misting: { type: integer }, ventilation: { type: integer } } }
+                          needs_review: { type: boolean, description: "Có relay vượt hạn mức hoặc có chu kỳ ngắn" }
+                          relays:
+                            type: array
+                            items:
+                              type: object
+                              properties:
+                                node_id: { type: string }
+                                device_id: { type: string, nullable: true }
+                                relay: { type: string, enum: [misting, ventilation] }
+                                switches: { type: integer }
+                                by_cause: { type: object, additionalProperties: { type: integer }, description: "Theo AUTO, MANUAL, OVERRIDE_END, SAFE_STATE, MISTING_LATCH" }
+                                auto_switches: { type: integer }
+                                budget: { type: integer }
+                                over_budget: { type: boolean }
+                                on_sec: { type: integer }
+                                short_cycles: { type: integer }
+                          proposal: { allOf: [{ $ref: "#/components/schemas/CoefficientProposal" }], nullable: true }
+                          predicted: { type: object, nullable: true, description: "Như `predicted` của /analytics/control/suggestion" }
+                          reason: { type: string, nullable: true }
+        "400": { description: "Ngày trong tương lai", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
@@ -6817,7 +7347,8 @@ paths:
         (`DETECTION_TUNING_UPDATED`), mức giảm tỷ lệ chim về (`BIRD_COUNT_TUNING_UPDATED`), vòng đếm
         (`COUNTING_RING_UPDATED`), kết luận cảnh báo (`ALERT_VERDICT_SET`), kết luận báo cáo
         (`HEALTH_REPORT_CONCLUDED`), chấp nhận / hoàn lại thay đổi của Farm Owner (`REVIEW_ACCEPTED`,
-        `REVIEW_REVERTED`), duyệt / từ chối đề xuất hệ số (`PROPOSAL_APPROVED`, `PROPOSAL_REJECTED`),
+        `REVIEW_REVERTED`), duyệt / từ chối đề xuất hệ số (`PROPOSAL_APPROVED`, `PROPOSAL_REJECTED`), áp / bác đề xuất
+        tham số từ hiện trường (`PROPOSAL_ACCEPTED`, `PARAMETER_PROPOSAL_REJECTED`; Chủ nhà yến cũng có khi trang trại chưa có chuyên gia),
         mức chỉ số sức khỏe của nhà (`HEALTH_LEVELS_UPDATED`), luật bù thời tiết (`WEATHER_RULES_UPDATED`), lịch đếm
         (`COUNTING_SCHEDULE_UPDATED`).
         Mỗi quyết định một dòng: hoàn lại hoặc duyệt đề xuất chỉ hiện `REVIEW_REVERTED` / `PROPOSAL_APPROVED`,
@@ -6833,7 +7364,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [THRESHOLD_UPDATED, FUZZY_TUNING_UPDATED, DETECTION_TUNING_UPDATED, BIRD_COUNT_TUNING_UPDATED, COUNTING_RING_UPDATED, ALERT_VERDICT_SET, HEALTH_REPORT_CONCLUDED, REVIEW_ACCEPTED, REVIEW_REVERTED, PROPOSAL_APPROVED, PROPOSAL_REJECTED, HEALTH_LEVELS_UPDATED, WEATHER_RULES_UPDATED, CONFIG_PROFILE_APPROVED, COUNTING_SCHEDULE_UPDATED, WEATHER_RULES_PROPOSAL_REJECTED]
+            enum: [THRESHOLD_UPDATED, FUZZY_TUNING_UPDATED, DETECTION_TUNING_UPDATED, BIRD_COUNT_TUNING_UPDATED, COUNTING_RING_UPDATED, ALERT_VERDICT_SET, HEALTH_REPORT_CONCLUDED, REVIEW_ACCEPTED, REVIEW_REVERTED, PROPOSAL_APPROVED, PROPOSAL_REJECTED, HEALTH_LEVELS_UPDATED, WEATHER_RULES_UPDATED, CONFIG_PROFILE_APPROVED, COUNTING_SCHEDULE_UPDATED, WEATHER_RULES_PROPOSAL_REJECTED, PROPOSAL_ACCEPTED, PARAMETER_PROPOSAL_REJECTED]
         - { name: zoneId, in: query, schema: { type: string } }
         - { name: houseId, in: query, schema: { type: string } }
         - { $ref: "#/components/parameters/Page" }
@@ -6948,14 +7479,15 @@ paths:
   /expert-activity/reviews:
     get:
       tags: [ExpertActivity]
-      summary: "Mục duyệt thay đổi của Farm Owner (EXPERT-FR-010) — FARM_OWNER, DOMAIN_EXPERT"
-      description: "Mới nhất trước. Technician, Administrator → 403."
+      summary: "Mục duyệt thay đổi của Farm Owner (EXPERT-FR-010) và đề xuất từ phiếu công việc (OPS-FR-010) — FARM_OWNER, DOMAIN_EXPERT"
+      description: "Mới nhất trước. `kind=PROPOSAL` chỉ lấy đề xuất (xem phiếu qua `work_order_id`), `kind=CHANGE` chỉ lấy thay đổi. Technician, Administrator → 403."
       parameters:
         - { name: farmId, in: query, required: true, schema: { type: string } }
         - { name: zoneId, in: query, schema: { type: string } }
         - { $ref: "#/components/parameters/Page" }
         - { $ref: "#/components/parameters/Limit" }
-        - { name: status, in: query, schema: { type: string, enum: [PENDING_REVIEW, ACCEPTED, REVERTED, ADJUSTED] } }
+        - { name: status, in: query, schema: { type: string, enum: [PENDING_REVIEW, ACCEPTED, REVERTED, ADJUSTED, PROPOSED, REJECTED] } }
+        - { name: kind, in: query, schema: { type: string, enum: [CHANGE, PROPOSAL] } }
       responses:
         "200":
           description: OK
@@ -7019,6 +7551,72 @@ paths:
         "409": { description: "Mục duyệt đã đóng", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /expert-activity/reviews/{id}/apply:
+    put:
+      tags: [ExpertActivity]
+      summary: "Áp một đề xuất tham số (OPS-FR-010, Report 3 §6.10) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
+      description: |
+        Đặt giá trị qua đúng hàm sửa của nhóm: `values` (khoá của nhóm), không gửi thì dùng số đề xuất. Đề xuất khi có cảnh báo
+        giả (`source=FALSE_ALERT_REVIEW`, EXPERT-FR-023) không kèm số: thiếu `values` → 422. `thresholds` ghi lịch sử
+        `source=PROPOSAL` và gửi lại cấu hình mọi controller của Zone; `detection`, `return_rate_drop` như lần sửa thường.
+        Một quyết định một dòng lịch sử: dòng sửa tham số của chính lần áp có `metadata.decided_in` và không hiện ở `/expert-activity`.
+        `PROPOSED` → `ACCEPTED` (`new_values` là giá trị đã áp), audit `PROPOSAL_ACCEPTED`, báo người đề xuất và (chuyên gia quyết)
+        Chủ nhà yến. Áp lỗi thì đề xuất
+        trở lại `PROPOSED`. Sai người quyết định (Chủ nhà yến khi có chuyên gia, chuyên gia khi không có) → 403; đã quyết → 409.
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                values: { type: object, additionalProperties: { type: number } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { $ref: "#/components/schemas/ParameterReview" }
+        "400": { description: "Giá trị ngoài khoảng hoặc khoá lạ", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Đề xuất đã được quyết định", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /expert-activity/reviews/{id}/reject:
+    put:
+      tags: [ExpertActivity]
+      summary: "Bác một đề xuất tham số (OPS-FR-010) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
+      description: "`PROPOSED` → `REJECTED` với `note`, audit `PARAMETER_PROPOSAL_REJECTED`, báo người đề xuất và (chuyên gia quyết) Chủ nhà yến. Sai người quyết định → 403; đã quyết → 409."
+      parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note: { type: string, maxLength: 1000 }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data: { $ref: "#/components/schemas/ParameterReview" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { description: "Đề xuất đã được quyết định", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   /expert-activity/proposals:
     get:
       tags: [ExpertActivity]
@@ -7074,10 +7672,10 @@ paths:
   /expert-activity/proposals/{id}/approve:
     put:
       tags: [ExpertActivity]
-      summary: "Chuyên gia duyệt đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT"
+      summary: "Duyệt đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
       description: |
         Áp `suggested_values` như ENV-FR-021 (lịch sử `source=SUGGESTION_APPROVED`, gửi xuống thiết bị);
-        `PROPOSED` → `APPROVED`; báo Farm Owner, audit `PROPOSAL_APPROVED`.
+        `PROPOSED` → `APPROVED`; báo Farm Owner, audit `PROPOSAL_APPROVED`. Sai người quyết định (BR-22) → 403.
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       responses:
         "200":
@@ -7098,7 +7696,7 @@ paths:
   /expert-activity/proposals/{id}/reject:
     put:
       tags: [ExpertActivity]
-      summary: "Chuyên gia từ chối đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT"
+      summary: "Từ chối đề xuất hệ số (EXPERT-FR-011, SM-11) — DOMAIN_EXPERT; FARM_OWNER khi trang trại không có chuyên gia"
       description: "PROPOSED → REJECTED; bắt buộc ghi chú (422); báo Farm Owner, audit PROPOSAL_REJECTED."
       parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
       requestBody:
@@ -7423,6 +8021,15 @@ components:
               - $ref: "#/components/schemas/ApiSuccess"
               - properties:
                   data: { $ref: "#/components/schemas/WorkOrder" }
+    InstallationPlanOk:
+      description: Kế hoạch lắp đặt với tiến độ từng máy
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: "#/components/schemas/ApiSuccess"
+              - properties:
+                  data: { $ref: "#/components/schemas/InstallationPlan" }
     WorkOrderWrongState:
       description: "Work Order không ở trạng thái cho phép thao tác này (Report 3 §6.19)"
       content:
@@ -8607,6 +9214,13 @@ components:
             requested_by: { type: string }
             sha256: { type: string, description: "Lệnh gửi tay: SHA-256 của bản, để gửi lại" }
             rollout_id: { type: string, description: "Bản đến từ đợt cập nhật này" }
+            progress:
+              type: object
+              description: "Firmware ≥ 2.4.11 báo qua MQTT `ota/progress` (chỉ nhận tin của đúng lệnh đang chờ): bước đang làm và % đã tải"
+              properties:
+                stage: { type: string, enum: [RECEIVED, DOWNLOADING, REBOOTING] }
+                percent: { type: integer, minimum: 0, maximum: 100, description: "Chỉ có ở DOWNLOADING, theo bậc 10" }
+                at: { type: string, format: date-time }
         ota_failed:
           type: object
           nullable: true
@@ -8966,7 +9580,12 @@ components:
     WorkOrderStatus:
       type: string
       description: "Report 3 §6.19 (SM-19)"
-      enum: [OPEN, IN_PROGRESS, VERIFYING, AWAITING_APPROVAL, CLOSED, CANCELLED]
+      enum: [OPEN, IN_PROGRESS, WAITING_PARTS, VERIFYING, AWAITING_APPROVAL, CLOSED, CANCELLED]
+
+    VisitOutcome:
+      type: string
+      description: "Kết cục của lần tới nhà (OPS-FR-010)"
+      enum: [FIXED, FALSE_ALERT, DEVICE_DAMAGED, NOT_RESOLVED]
 
     WorkOrder:
       type: object
@@ -8979,16 +9598,25 @@ components:
         node_id: { type: string, nullable: true }
         alert_id: { type: string, nullable: true }
         alert_type: { allOf: [{ $ref: "#/components/schemas/AlertType" }], nullable: true }
-        kind: { type: string, enum: [REPAIR, PREVENTIVE], description: "PREVENTIVE: bảo trì phòng ngừa theo kế hoạch (OPS-FR-006)" }
+        kind: { type: string, enum: [REPAIR, PREVENTIVE, INSTALLATION], description: "PREVENTIVE: bảo trì phòng ngừa theo kế hoạch (OPS-FR-006); INSTALLATION: lắp một máy của kế hoạch lắp đặt (FARM-FR-019)" }
         origin:
           type: string
-          enum: [ALERT, OUTAGE, EXPERT, ONSITE_CHECK, MANUAL, PLAN, CHECKLIST, RECOMMENDATION]
-          description: "ALERT: cảnh báo thiết bị của BR-39; OUTAGE: NODE_OFFLINE / EDGE_AI_DEGRADED còn mở sau 30 phút; EXPERT: chuyên gia xác nhận cần tới nhà; ONSITE_CHECK: thợ thấy cảm biến hỏng (EXPERT-FR-021); MANUAL: Farm Owner mở; PLAN: kế hoạch bảo trì đến hạn (OPS-FR-006); CHECKLIST: mục checklist ghi DEFECT (OPS-FR-007); RECOMMENDATION: Farm Owner chấp nhận khuyến nghị (EXPERT-FR-018)"
+          enum: [ALERT, OUTAGE, EXPERT, ONSITE_CHECK, MANUAL, PLAN, CHECKLIST, RECOMMENDATION, INSTALLATION]
+          description: "ALERT: cảnh báo thiết bị của BR-39, hoặc `THRESHOLD_BREACH` kéo dài quá `breach_visit_min`; OUTAGE: NODE_OFFLINE / EDGE_AI_DEGRADED còn mở sau 30 phút; EXPERT: chuyên gia xác nhận cần tới nhà; ONSITE_CHECK: thợ thấy cảm biến hỏng (EXPERT-FR-021); MANUAL: Farm Owner mở; PLAN: kế hoạch bảo trì đến hạn (OPS-FR-006); CHECKLIST: mục checklist ghi DEFECT (OPS-FR-007); RECOMMENDATION: Farm Owner chấp nhận khuyến nghị (EXPERT-FR-018); INSTALLATION: nhận máy của kế hoạch lắp đặt (FARM-FR-018)"
+        installation_plan_id: { type: string, nullable: true, description: "Kế hoạch lắp đặt của phiếu lắp đặt" }
+        installation_line_id: { type: string, nullable: true, description: "Dòng thiết bị trong kế hoạch" }
+        commission_check:
+          type: object
+          nullable: true
+          description: "Phiếu lắp đặt ở VERIFYING: lần kiểm vận hành gần nhất (FARM-FR-020)"
+          properties:
+            checked_at: { type: string, format: date-time }
+            missing: { type: array, items: { type: string } }
         plan_id: { type: string, nullable: true, description: "Kế hoạch bảo trì của Work Order phòng ngừa" }
         recommendation_id: { type: string, nullable: true, description: "Khuyến nghị đã chấp nhận thành Work Order này (EXPERT-FR-018)" }
         checklist:
           type: array
-          description: "Work Order phòng ngừa: checklist chép từ mẫu của kế hoạch (OPS-FR-007)"
+          description: "Work Order phòng ngừa: checklist chép từ mẫu của kế hoạch (OPS-FR-007); phiếu lắp đặt: checklist mặc định của loại máy cộng `extra_checklist` của kế hoạch"
           items: { $ref: "#/components/schemas/ChecklistItem" }
         title: { type: string }
         description: { type: string, nullable: true }
@@ -8998,7 +9626,34 @@ components:
         cause: { allOf: [{ $ref: "#/components/schemas/SiteCause" }], nullable: true }
         work_note: { type: string, nullable: true }
         photo_urls: { type: array, items: { type: string }, description: "URL tạm (1 giờ); danh sách không kèm" }
-        result: { type: string, enum: [REPAIRED, SELF_RECOVERED, DONE], nullable: true, description: "DONE: Work Order phòng ngừa đã duyệt (một lần ghi bảo trì, OPS-FR-008)" }
+        result: { type: string, enum: [REPAIRED, SELF_RECOVERED, DONE, FALSE_ALERT], nullable: true, description: "DONE: Work Order phòng ngừa đã duyệt (một lần ghi bảo trì, OPS-FR-008); FALSE_ALERT: duyệt kết cục báo động giả" }
+        outcome: { allOf: [{ $ref: "#/components/schemas/VisitOutcome" }], nullable: true, description: "Kết cục lần báo gần nhất của phiếu sửa chữa" }
+        false_alert:
+          type: object
+          nullable: true
+          properties:
+            measured_value: { type: number }
+            proposed: { type: object, additionalProperties: { type: number } }
+            review_id: { type: string, description: "Mục đề xuất (ParameterReview kind=PROPOSAL)" }
+        damage:
+          type: object
+          nullable: true
+          properties:
+            part: { type: string }
+            replaced_on_site: { type: boolean }
+        replacement:
+          type: object
+          nullable: true
+          description: "Yêu cầu máy thay từ kho (OPS-FR-011)"
+          properties:
+            kind: { type: string, enum: [SENSOR, CAMERA] }
+            provisioned_device_id: { type: string, nullable: true }
+            device_id: { type: string, nullable: true, description: "Mã trên nhãn của máy được cấp; trống khi chưa cấp" }
+            requested_at: { type: string, format: date-time }
+            allocated_at: { type: string, format: date-time, nullable: true }
+            allocated_by: { type: string, nullable: true }
+            received_at: { type: string, format: date-time, nullable: true }
+        tried_note: { type: string, nullable: true, description: "NOT_RESOLVED: những gì đã thử" }
         cancel_reason: { type: string, nullable: true }
         opened_at: { type: string, format: date-time }
         started_at: { type: string, format: date-time, nullable: true }
@@ -9026,6 +9681,87 @@ components:
               note: { type: string, nullable: true }
               at: { type: string, format: date-time }
 
+    InstallationPlanStatus:
+      type: string
+      enum: [DRAFT, SUBMITTED, ALLOCATED, INSTALLING, COMMISSIONED, CANCELLED]
+      description: "Report 3 §6.25. Mỗi nhà chỉ một kế hoạch ở DRAFT…INSTALLING"
+    InstallationPlanInput:
+      type: object
+      required: [zones, cameras]
+      properties:
+        zones:
+          type: array
+          items:
+            type: object
+            required: [zone_id, controllers]
+            properties:
+              zone_id: { type: string }
+              controllers: { type: integer, minimum: 0, maximum: 4 }
+        cameras: { type: integer, minimum: 0, maximum: 2, description: "Camera đếm chim của nhà" }
+        note: { type: string, maxLength: 1000 }
+        extra_checklist: { type: array, maxItems: 10, items: { type: string, maxLength: 200 } }
+    InstallationPlan:
+      type: object
+      description: "FARM-FR-016…021 — kế hoạch lắp đặt một nhà; chỉ cấu trúc, thiết bị và tiến độ, không số đo"
+      properties:
+        _id: { type: string }
+        farm_id: { type: string }
+        farm_name: { type: string, nullable: true }
+        house_id: { type: string }
+        house_name: { type: string, nullable: true }
+        status: { $ref: "#/components/schemas/InstallationPlanStatus" }
+        note: { type: string, nullable: true }
+        return_reason: { type: string, nullable: true, description: "Lý do Administrator trả lại lần gần nhất" }
+        cancel_reason: { type: string, nullable: true }
+        extra_checklist: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        submitted_at: { type: string, format: date-time, nullable: true }
+        allocated_at: { type: string, format: date-time, nullable: true }
+        commissioned_at: { type: string, format: date-time, nullable: true }
+        devices:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              _id: { type: string }
+              kind: { type: string, enum: [SENSOR, CAMERA] }
+              state:
+                type: string
+                enum: [PLANNED, ALLOCATED, RECEIVED, REPLACEMENT_REQUESTED, INSTALLED, COMMISSIONED]
+                description: "Suy ra, không lưu (Report 3 §6.26): đã duyệt phiếu → COMMISSIONED; đã đăng ký → INSTALLED; đã nhận → RECEIVED; có máy cấp → ALLOCATED; chờ máy thay → REPLACEMENT_REQUESTED; còn lại PLANNED"
+              zone_id: { type: string, nullable: true, description: "Bộ điều khiển: Zone dự kiến, đổi theo Zone đã đăng ký" }
+              zone_name: { type: string, nullable: true }
+              provisioned_device_id: { type: string, nullable: true }
+              device_id: { type: string, nullable: true, description: "Device ID của máy đang cấp" }
+              received_at: { type: string, format: date-time, nullable: true }
+              work_order:
+                type: object
+                nullable: true
+                properties:
+                  _id: { type: string }
+                  status: { $ref: "#/components/schemas/WorkOrderStatus" }
+                  photos: { type: integer, description: "Số ảnh của phiếu, gồm ảnh checklist" }
+                  missing: { type: array, items: { type: string }, description: "Điều kiện vận hành còn thiếu ở lần kiểm gần nhất" }
+              node:
+                type: object
+                nullable: true
+                properties:
+                  _id: { type: string }
+                  device_id: { type: string }
+                  status: { type: string, enum: [PENDING, ONLINE, OFFLINE] }
+                  first_seen: { type: string, format: date-time, nullable: true, description: "Heartbeat gần nhất" }
+              problem:
+                type: object
+                nullable: true
+                description: "Lần báo máy thiếu hay hỏng gần nhất"
+                properties:
+                  kind: { type: string, enum: [MISSING, DEFECTIVE] }
+                  note: { type: string, nullable: true }
+                  at: { type: string, format: date-time }
+                  device_id: { type: string, nullable: true, description: "Máy bị báo, để Administrator thu hồi" }
+              replacement_requested_at: { type: string, format: date-time, nullable: true }
+              commissioned_at: { type: string, format: date-time, nullable: true }
     ChecklistItem:
       type: object
       properties:
@@ -9132,8 +9868,25 @@ components:
         group: { type: string, enum: [thresholds, fuzzy, detection, return_rate_drop, health_levels, counting_schedule, counting_ring] }
         old_values: { type: object, description: "Giá trị trước lần sửa đầu tiên của Farm Owner — giữ nguyên khi Farm Owner sửa tiếp" }
         new_values: { type: object, description: "Giá trị sau lần sửa gần nhất" }
-        status: { type: string, enum: [PENDING_REVIEW, ACCEPTED, REVERTED, ADJUSTED] }
-        changed_by: { type: string }
+        status: { type: string, enum: [PENDING_REVIEW, ACCEPTED, REVERTED, ADJUSTED, PROPOSED, REJECTED], description: "PROPOSED, REJECTED: chỉ đề xuất" }
+        kind: { type: string, enum: [CHANGE, PROPOSAL], description: "CHANGE: thay đổi đã áp (mục cũ không có trường này); PROPOSAL: đề xuất chưa áp (OPS-FR-010)" }
+        source: { type: string, enum: [OWNER, TECHNICIAN, FALSE_ALERT_REVIEW], nullable: true }
+        work_order_id: { type: string, nullable: true }
+        alert_id: { type: string, nullable: true }
+        evidence:
+          type: array
+          nullable: true
+          description: "FALSE_ALERT_REVIEW (EXPERT-FR-023): các cảnh báo đã đếm; `false_by` trống là cảnh báo không giả"
+          items:
+            type: object
+            properties:
+              alert_id: { type: string }
+              at: { type: string, format: date-time }
+              title: { type: string }
+              false_by: { type: string, enum: [REJECTED, NOTHING_UNUSUAL, FALSE_ALERT], nullable: true }
+              reading: { type: object, nullable: true }
+        note: { type: string, nullable: true, description: "Lý do bác đề xuất" }
+        changed_by: { type: string, nullable: true, description: "Trống khi hệ thống mở (FALSE_ALERT_REVIEW)" }
         reviewed_by: { type: string, nullable: true }
         reviewed_at: { type: string, format: date-time, nullable: true }
         created_at: { type: string, format: date-time }
@@ -9141,15 +9894,17 @@ components:
 
     CoefficientProposal:
       type: object
-      description: "EXPERT-FR-011, Report 3 §6.11 — gợi ý hệ số Farm Owner gửi chuyên gia"
+      description: "EXPERT-FR-011, ANALYTICS-FR-019, Report 3 §6.11 — gợi ý hệ số Farm Owner gửi chuyên gia, hoặc rà soát đóng cắt mở"
       properties:
         _id: { type: string }
         zone_id: { type: string }
         farm_id: { type: string }
-        submitted_by: { type: string }
-        suggested_values: { type: object, description: "Hệ số gợi ý lúc gửi (fuzzy_humidity_band, fuzzy_temp_band, fuzzy_fan_dry_level)" }
+        submitted_by: { type: string, nullable: true, description: "Trống khi rà soát đóng cắt mở" }
+        source: { type: string, enum: [OWNER, SWITCHING_REVIEW], nullable: true, description: "Bản ghi cũ không có là OWNER" }
+        review_date: { type: string, format: date, nullable: true, description: "SWITCHING_REVIEW: ngày được rà soát (giờ Việt Nam)" }
+        suggested_values: { type: object, description: "Hệ số gợi ý lúc gửi (fuzzy_humidity_band, fuzzy_temp_band, fuzzy_fan_dry_level; SWITCHING_REVIEW thêm fuzzy_window_sec)" }
         current_values: { type: object, description: "Hệ số đang dùng lúc gửi" }
-        predicted: { type: object, nullable: true, description: "% thời gian trong ngưỡng và % phun dự kiến (hiện tại / gợi ý)" }
+        predicted: { type: object, nullable: true, description: "% thời gian trong ngưỡng, % phun, số lần đóng cắt mỗi relay và chu kỳ ngắn dự kiến (hiện tại / gợi ý)" }
         status: { type: string, enum: [PROPOSED, APPROVED, REJECTED, SUPERSEDED] }
         note: { type: string, nullable: true, description: "Lý do từ chối" }
         decided_by: { type: string, nullable: true }

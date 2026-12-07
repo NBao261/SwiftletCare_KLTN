@@ -3,7 +3,8 @@ import { User } from '@/models/user.model'
 import { logAction } from '@/services/auditLog.service'
 import { formatChanges, notifyExpertDecision } from '@/services/expertActivity.service'
 import { applyFuzzyTuning } from '@/services/farm.service'
-import { createInAppNotification, findFarmExperts } from '@/services/notification.service'
+import { createInAppNotification, findFarmExperts, findRecipients } from '@/services/notification.service'
+import type { IFarm } from '@/models/farm.model'
 import { getTuningSuggestion } from '@/services/tuningSuggestion.service'
 import { assertExpertDecision, assertFarmAccess, assertZoneAccess, farmHasActiveExpert } from '@/utils/farmAccess.util'
 import { assertValidFuzzyTuning, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
@@ -36,7 +37,7 @@ export async function submitProposal(user: CurrentUser, zoneId: string): Promise
     await CoefficientProposal.updateMany({ zone_id: zone._id, status: 'PROPOSED' }, { status: 'SUPERSEDED' })
     try {
       proposal = await CoefficientProposal.create({
-        zone_id: zone._id, farm_id: farm._id, submitted_by: user._id,
+        zone_id: zone._id, farm_id: farm._id, submitted_by: user._id, source: 'OWNER',
         suggested_values: suggestion, current_values: zone.toObject().fuzzy_tuning, predicted,
       })
     } catch (err) {
@@ -63,11 +64,47 @@ async function notifyExpertsOfProposal(farmId: unknown, owner: CurrentUser, zone
   }
 }
 
+// Rà soát đóng cắt mở thay đề xuất đang chờ của Zone; không áp gì
+export async function openSwitchingProposal(
+  zone: { _id: unknown; name: string; farm_id?: unknown; fuzzy_tuning: object }, farm: Pick<IFarm, '_id' | 'members'>,
+  suggestion: Record<string, unknown>, predicted: Record<string, number>, reviewDate: string,
+): Promise<ICoefficientProposal> {
+  let proposal: ICoefficientProposal | undefined
+  for (let attempt = 1; !proposal; attempt++) {
+    await CoefficientProposal.updateMany({ zone_id: zone._id, status: 'PROPOSED' }, { status: 'SUPERSEDED' })
+    try {
+      proposal = await CoefficientProposal.create({
+        zone_id: zone._id, farm_id: farm._id, source: 'SWITCHING_REVIEW', review_date: reviewDate,
+        suggested_values: suggestion, current_values: zone.fuzzy_tuning, predicted,
+      })
+    } catch (err) {
+      if ((err as { code?: number }).code !== 11000 || attempt >= SUBMIT_ATTEMPTS) throw err
+    }
+  }
+  try {
+    const deciders = (await farmHasActiveExpert(farm))
+      ? await findFarmExperts(farm._id)
+      : (await findRecipients(String(farm._id))).map(u => String(u._id))
+    await Promise.all(deciders.map(id => createInAppNotification(id, {
+      title: `Cần duyệt: relay ở Zone "${zone.name}" đóng cắt quá nhiều`,
+      body: `Rà soát hôm qua thấy vượt hạn mức đóng cắt hoặc có chu kỳ ngắn. Hệ thống gợi ý bộ hệ số ít đóng cắt hơn, chưa áp dụng gì.`,
+      ref: { kind: 'coefficient_proposal', id: String(proposal._id) },
+    })))
+  } catch (err) {
+    logger.warn('Báo người duyệt về đề xuất rà soát đóng cắt thất bại', { err, proposalId: String(proposal._id) })
+  }
+  return proposal
+}
+
+// Có chuyên gia thì chuyên gia duyệt; không có thì Chủ nhà yến duyệt đề xuất của rà soát đóng cắt
 async function loadPendingProposal(proposalId: string, user: CurrentUser) {
   const proposal = await CoefficientProposal.findById(proposalId)
   if (!proposal) throw NotFoundError('Không tìm thấy đề xuất')
   const chain = await assertZoneAccess(String(proposal.zone_id), user)
-  if (user.role !== 'DOMAIN_EXPERT') throw ForbiddenError('Chỉ chuyên gia duyệt đề xuất hệ số')
+  const decider = (await farmHasActiveExpert(chain.farm)) ? 'DOMAIN_EXPERT' : 'FARM_OWNER'
+  if (user.role !== decider) {
+    throw ForbiddenError(decider === 'DOMAIN_EXPERT' ? 'Chỉ chuyên gia duyệt đề xuất hệ số' : 'Trang trại chưa có chuyên gia: chủ nhà yến duyệt đề xuất')
+  }
   if (proposal.status !== 'PROPOSED') throw ConflictError('Đề xuất này đã đóng')
   return { proposal, chain }
 }

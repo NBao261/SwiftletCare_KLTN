@@ -1,7 +1,7 @@
 import type { BadgeTone } from '@/components/ui'
 import { compareVersions } from '@/lib/firmwareFlasher'
-import type { OtaFailureKind } from '@/constants/otaFailure'
-import type { FirmwareRollout, RolloutStatus, RolloutTarget, SensorNode } from '@/types'
+import type { OtaFailureKind } from '@/constants/ota'
+import type { FirmwareRollout, OtaStage, RolloutStatus, RolloutTarget, SensorNode } from '@/types'
 
 // Firmware trước bản này bỏ qua lệnh cập nhật từ xa: phải nạp qua USB
 export const OTA_SUPPORT_SINCE = '1.4.0'
@@ -24,6 +24,13 @@ export const OTA_FAILURE_LABEL: Record<OtaFailureKind, string> = {
   INCOMPLETE: 'Mất mạng giữa lúc tải',
   SHA_MISMATCH: 'File tải về bị hỏng',
   WRITE_FAILED: 'Không ghi được bản mới vào bộ nhớ',
+}
+
+// Bước của máy đang cập nhật, dịch bằng t() lúc hiển thị; {{percent}} chỉ có ở DOWNLOADING
+export const OTA_STAGE_LABEL: Record<OtaStage, string> = {
+  RECEIVED: 'Đã nhận lệnh',
+  DOWNLOADING: 'Đang tải {{percent}}%',
+  REBOOTING: 'Đang khởi động lại',
 }
 
 export const isOpenRollout = (rollout: FirmwareRollout) => rollout.status === 'ACTIVE' || rollout.status === 'PAUSED'

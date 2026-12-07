@@ -21,6 +21,14 @@ export const reviewsApi = {
   revertReview: (reviewId: string) =>
     api.put<ApiResponse<ParameterReview>>(`/expert-activity/reviews/${reviewId}/revert`),
 
+  // Áp một đề xuất tham số; values thay số đề xuất (đề xuất do cảnh báo giả lặp lại bắt buộc có)
+  applyProposal: (reviewId: string, values?: Record<string, number>) =>
+    api.put<ApiResponse<ParameterReview>>(`/expert-activity/reviews/${reviewId}/apply`, values ? { values } : {}),
+
+  // Bác một đề xuất tham số kèm lý do bắt buộc
+  rejectReviewProposal: (reviewId: string, note: string) =>
+    api.put<ApiResponse<ParameterReview>>(`/expert-activity/reviews/${reviewId}/reject`, { note }),
+
   // Danh sách đề xuất hệ số mờ
   listProposals: (parameters: CoefficientProposalsQueryParams) =>
     api.get<ApiResponse<CoefficientProposal[]>>('/expert-activity/proposals', { params: parameters }),
@@ -29,11 +37,11 @@ export const reviewsApi = {
   submitProposal: (zoneId: string) =>
     api.post<ApiResponse<CoefficientProposal>>('/expert-activity/proposals', { zoneId }),
 
-  // Chuyên gia duyệt và áp dụng đề xuất hệ số
+  // Duyệt và áp dụng đề xuất hệ số: chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia
   approveProposal: (proposalId: string) =>
     api.put<ApiResponse<CoefficientProposal>>(`/expert-activity/proposals/${proposalId}/approve`),
 
-  // Chuyên gia từ chối đề xuất hệ số kèm lý do bắt buộc
+  // Từ chối đề xuất hệ số kèm lý do bắt buộc, cùng quyền với duyệt
   rejectProposal: (proposalId: string, note: string) =>
     api.put<ApiResponse<CoefficientProposal>>(`/expert-activity/proposals/${proposalId}/reject`, { note }),
 

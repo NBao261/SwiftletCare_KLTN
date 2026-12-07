@@ -1,21 +1,28 @@
 // Module OPS: Work Order sửa chữa, phòng ngừa và MTTA/MTTR; api-spec WorkOrder, ChecklistItem, OpsMetrics
 import type { AlertType } from '@/types/alert.types';
 
-export type WorkOrderStatus = 'OPEN' | 'IN_PROGRESS' | 'VERIFYING' | 'AWAITING_APPROVAL' | 'CLOSED' | 'CANCELLED';
+export type WorkOrderStatus =
+  'OPEN' | 'IN_PROGRESS' | 'WAITING_PARTS' | 'VERIFYING' | 'AWAITING_APPROVAL' | 'CLOSED' | 'CANCELLED';
+
+// Loại phiếu: sửa chữa, bảo trì phòng ngừa, hoặc lắp một máy của kế hoạch lắp đặt
+export type WorkOrderKind = 'REPAIR' | 'PREVENTIVE' | 'INSTALLATION';
+
+// Kết cục một lần tới nhà của phiếu sửa chữa
+export type VisitOutcome = 'FIXED' | 'FALSE_ALERT' | 'DEVICE_DAMAGED' | 'NOT_RESOLVED';
 
 // Nguồn mở Work Order
-export type WorkOrderOrigin = 'ALERT' | 'OUTAGE' | 'EXPERT' | 'ONSITE_CHECK' | 'MANUAL' | 'PLAN' | 'CHECKLIST' | 'RECOMMENDATION';
+export type WorkOrderOrigin = 'ALERT' | 'OUTAGE' | 'EXPERT' | 'ONSITE_CHECK' | 'MANUAL' | 'PLAN' | 'CHECKLIST' | 'RECOMMENDATION' | 'INSTALLATION';
 
 // nguyên nhân thợ tìm thấy tại chỗ
 export type SiteCause = 'WATER' | 'NOZZLE' | 'PUMP' | 'FAN' | 'DOOR' | 'SENSOR' | 'SPEAKER' | 'OTHER';
 
-// Kết quả khi đóng: sửa chữa (REPAIRED, SELF_RECOVERED) hoặc phòng ngừa đã duyệt (DONE: một lần ghi bảo trì)
-export type WorkOrderResult = 'REPAIRED' | 'SELF_RECOVERED' | 'DONE';
+// Kết quả khi đóng: sửa chữa (REPAIRED, SELF_RECOVERED, FALSE_ALERT) hoặc phòng ngừa đã duyệt (DONE: một lần ghi bảo trì)
+export type WorkOrderResult = 'REPAIRED' | 'SELF_RECOVERED' | 'DONE' | 'FALSE_ALERT';
 
 // kết quả 1 mục checklist; null = chưa làm
 export type ChecklistResult = 'OK' | 'DEFECT';
 
-// Một mục checklist của Work Order phòng ngừa (api-spec ChecklistItem)
+// Một mục checklist của Work Order phòng ngừa hoặc lắp đặt (api-spec ChecklistItem)
 export interface WorkOrderChecklistItem {
   item: string;
   result: ChecklistResult | null;
@@ -45,6 +52,26 @@ export interface WorkOrderHistoryEntry {
 // Thiết bị của phiếu đã bị gỡ, thay hay dời Zone khi phiếu còn mở: hệ thống không kiểm phục hồi bằng dữ liệu nữa
 export type WorkOrderDeviceLeftKind = 'REMOVED' | 'REPLACED' | 'MOVED';
 
+// Báo động giả: số đo tại chỗ và giá trị đề xuất theo khoá của nhóm tham số
+export interface WorkOrderFalseAlert {
+  measured_value: number;
+  proposed: Record<string, number>;
+  // Mục đề xuất ở hàng đợi chuyên gia
+  review_id?: string;
+}
+
+// Yêu cầu máy thay từ kho của phiếu chờ thiết bị
+export interface WorkOrderReplacement {
+  kind: 'SENSOR' | 'CAMERA';
+  provisioned_device_id: string | null;
+  // Mã trên nhãn của máy được cấp; trống khi chưa cấp
+  device_id?: string | null;
+  requested_at: string;
+  allocated_at: string | null;
+  allocated_by: string | null;
+  received_at: string | null;
+}
+
 export interface WorkOrder {
   _id: string;
   farm_id: string;
@@ -53,14 +80,19 @@ export interface WorkOrder {
   node_id: string | null;
   alert_id: string | null;
   alert_type: AlertType | null;
-  kind: 'REPAIR' | 'PREVENTIVE';
+  kind: WorkOrderKind;
   origin: WorkOrderOrigin;
   // Kế hoạch bảo trì của Work Order phòng ngừa
   plan_id?: string | null;
   // Khuyến nghị đã mở Work Order này (nguồn RECOMMENDATION)
   recommendation_id?: string | null;
-  // Work Order phòng ngừa: checklist chép từ mẫu của kế hoạch; sửa chữa thì rỗng
+  // Phòng ngừa: checklist chép từ mẫu của kế hoạch; lắp đặt: checklist mặc định của loại máy cộng mục thêm; sửa chữa thì rỗng
   checklist?: WorkOrderChecklistItem[];
+  // Phiếu lắp đặt: kế hoạch và dòng máy của nó
+  installation_plan_id?: string | null;
+  installation_line_id?: string | null;
+  // Phiếu lắp đặt đang kiểm tra: lần kiểm vận hành gần nhất, missing là chữ backend viết sẵn cho người đọc
+  commission_check?: { checked_at: string; missing: string[] } | null;
   title: string;
   description: string | null;
   status: WorkOrderStatus;
@@ -73,6 +105,13 @@ export interface WorkOrder {
   // Chỉ có ở GET /work-orders/{id}, URL tạm 1 giờ
   photo_urls?: string[];
   result: WorkOrderResult | null;
+  // Kết cục lần báo gần nhất của phiếu sửa chữa; phiếu cũ không có
+  outcome?: VisitOutcome | null;
+  false_alert?: WorkOrderFalseAlert | null;
+  damage?: { part: string; replaced_on_site: boolean } | null;
+  replacement?: WorkOrderReplacement | null;
+  // Chưa xử lý được: những gì đã thử
+  tried_note?: string | null;
   cancel_reason: string | null;
   opened_at: string;
   started_at: string | null;

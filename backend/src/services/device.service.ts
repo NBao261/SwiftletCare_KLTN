@@ -1,4 +1,5 @@
-import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, type CameraStatus } from '@/models/device.model'
+import { assertNotReservedElsewhere, attachRegisteredDevice } from '@/services/installationPlan.service'
+import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, OTA_STAGES, type CameraStatus, type OtaStage } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { Farm } from '@/models/farm.model'
 import { Alert } from '@/models/alert.model'
@@ -29,6 +30,7 @@ import {
   closeOrphanedOverrideLogs, closeOverrideLogs, closeOverrideLogFromDevice, closeRelayOverrideLog,
   openOverrideLog, openOverrideStates, DEVICE_CONFIRM_GRACE_MS,
 } from '@/services/relayOverrideLog.service'
+import { logRelayChanges } from '@/services/relayEvent.service'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError, ServiceUnavailableError, NotImplementedError } from '@/utils/appError.util'
 import { clampRemainingMs, parseHeartbeatBasics } from '@/utils/deviceInput.util'
 import logger from '@/utils/logger.util'
@@ -133,6 +135,7 @@ async function inSetupLocation<T>(find: () => Promise<T>): Promise<T> {
 export async function registerSensorNode(user: CurrentUser, input: RegisterDeviceInput): Promise<ISensorNode> {
   const { zone, farm } = await inSetupLocation(() => assertZoneAccess(input.zone_id, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'SENSOR', input.secret_key)
+  await assertNotReservedElsewhere(input.device_id, zone.house_id)
 
   const existing = await SensorNode.findOne({ device_id: input.device_id }).select('zone_id decommissioned_at').lean()
   if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
@@ -142,6 +145,7 @@ export async function registerSensorNode(user: CurrentUser, input: RegisterDevic
     device_id: input.device_id, zone_id: input.zone_id, status: 'PENDING', registered_by: user._id, simulated,
   })
   await markClaimed(input.device_id)
+  await attachRegisteredDevice(input.device_id, node, { zoneId: input.zone_id })
   await logAction(user._id, 'DEVICE_REGISTERED', 'sensor_node', String(node._id), {
     deviceId: input.device_id, zoneId: input.zone_id,
   })
@@ -354,6 +358,7 @@ export interface RegisterCameraInput {
 export async function registerCameraNode(user: CurrentUser, input: RegisterCameraInput) {
   const { house, farm } = await inSetupLocation(() => assertHouseAccessByParams({ houseId: input.house_id, zoneId: input.zone_id }, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'CAMERA', input.secret_key)
+  await assertNotReservedElsewhere(input.device_id, house._id)
 
   const existing = await CameraNode.findOne({ device_id: input.device_id }).select('house_id decommissioned_at').lean()
   if (existing?.decommissioned_at) await retireDeviceId(CameraNode as never, existing._id, input.device_id)
@@ -365,6 +370,7 @@ export async function registerCameraNode(user: CurrentUser, input: RegisterCamer
     status: 'PENDING', registered_by: user._id, simulated,
   })
   await markClaimed(input.device_id)
+  await attachRegisteredDevice(input.device_id, node, {})
   await logAction(user._id, 'DEVICE_REGISTERED', 'camera_node', String(node._id), {
     deviceId: input.device_id, houseId: String(house._id),
   })
@@ -830,14 +836,32 @@ async function notifyOwnersOfOtaFailure(node: ISensorNode, version: string, reas
 // Lỗi của lần gửi trước còn trong heartbeat có issuedAt cũ hơn hẳn nên không làm hỏng lần gửi lại
 const OTA_ERROR_SKEW_MS = 1000
 
-// otaError của heartbeat (firmware ≥ 2.4.10) chỉ được nhận khi nói về đúng lần gửi đang chờ
+// Tin của thiết bị (lỗi, tiến độ) nói về đúng lần gửi đang chờ: cùng bản, lệnh không cũ hơn lần gửi này
+function isForPendingOta(pending: ISensorNode['ota_pending'], version: unknown, issuedAt: unknown): boolean {
+  return Boolean(pending) && version === pending!.version
+    && typeof issuedAt === 'number' && issuedAt >= pending!.requested_at.getTime() - OTA_ERROR_SKEW_MS
+}
+
+// otaError của heartbeat (firmware ≥ 2.4.10)
 function deviceOtaFailure(node: ISensorNode, value: unknown): string | null {
-  const pending = node.ota_pending
-  if (!pending || !value || typeof value !== 'object') return null
+  if (!value || typeof value !== 'object') return null
   const { version, reason, issuedAt } = value as Record<string, unknown>
-  if (version !== pending.version || typeof reason !== 'string' || !OTA_DEVICE_FAILURE.test(reason)) return null
-  if (typeof issuedAt !== 'number' || issuedAt < pending.requested_at.getTime() - OTA_ERROR_SKEW_MS) return null
+  if (!isForPendingOta(node.ota_pending, version, issuedAt) || typeof reason !== 'string' || !OTA_DEVICE_FAILURE.test(reason)) return null
   return reason
+}
+
+// Tin ota/progress (firmware ≥ 2.4.11): bước và % của lần OTA đang chờ, để web hiện tiến độ. Tin lạc lệnh thì bỏ
+export async function recordOtaProgress(message: Record<string, unknown>): Promise<void> {
+  const { deviceId, version, issuedAt, stage, percent } = message
+  if (typeof deviceId !== 'string' || !(OTA_STAGES as readonly unknown[]).includes(stage)) return
+  const node = await SensorNode.findOne({ device_id: deviceId, ...IN_SERVICE }).select('ota_pending')
+  if (!node || !isForPendingOta(node.ota_pending, version, issuedAt)) return
+  const validPercent = stage === 'DOWNLOADING' && Number.isInteger(percent) && (percent as number) >= 0 && (percent as number) <= 100
+  // Có điều kiện theo requested_at: heartbeat vừa xoá ota_pending (đã lên bản mới) thì không ghi lại
+  await SensorNode.updateOne(
+    { _id: node._id, 'ota_pending.requested_at': node.ota_pending!.requested_at },
+    { $set: { 'ota_pending.progress': { stage: stage as OtaStage, ...(validPercent ? { percent } : {}), at: new Date() } } },
+  )
 }
 
 // Lần cập nhật đang chờ không thành công (TIMEOUT hay lý do thiết bị báo): ghi lỗi, báo thành viên và người gửi
@@ -1239,6 +1263,7 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
     return
   }
 
+  const changes = RELAY_NAMES.filter(name => !!node.relay_states?.[name] !== states[name])
   node.relay_states = states
   leftManual.forEach(name => setRelayAuto(node, name))
   // Luôn đặt hạn để job có cái mà làm: thời gian còn lại thiết bị báo, rồi log mở, rồi mặc định
@@ -1255,6 +1280,8 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
   await node.save()
   await Promise.all(leftManual.map(name => closeOverrideLogFromDevice(node._id, name)))
 
+  // Màn Zone nhận trạng thái trước, nhật ký ghi sau với giờ nhận tin
+  const receivedAt = new Date()
   const zoneId = String(node.zone_id)
   for (const relayName of RELAY_NAMES) {
     emitRelayUpdate(zoneId, {
@@ -1265,6 +1292,9 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
       overrideExpiry: node.relays[relayName].override_expiry?.toISOString(),
     })
   }
+  await logRelayChanges(node, changes.map(name => ({
+    relay: name, state: states[name], mode: reported[name], leftManual: leftManual.includes(name),
+  })), receivedAt)
 }
 
 export interface DeviceStatusSummary {

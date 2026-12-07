@@ -9,6 +9,7 @@ import { Alert } from '@/models/alert.model'
 import { SensorNode, CameraNode, IN_SERVICE } from '@/models/device.model'
 import { MaintenancePlan } from '@/models/maintenancePlan.model'
 import { Recommendation } from '@/models/recommendation.model'
+import { InstallationPlan, OPEN_PLAN_STATUSES } from '@/models/installationPlan.model'
 import { OPEN_STATUSES, resolveHouseAlerts } from '@/services/alert.service'
 import {
   hasFarmAccess, hasDeviceAccess, isPrimaryOwner, isFarmTechnician, canAccessHouse, listAssignedHouseIds,
@@ -698,6 +699,11 @@ async function softDeleteHouseCascade(house: IHouse, user: CurrentUser, reason: 
   await MaintenancePlan.updateMany({ house_id: house._id, state: { $ne: 'RETIRED' } }, { $set: { state: 'RETIRED' } })
   // Mốc chờ của khuyến nghị kế tiếp
   await Recommendation.updateMany({ house_id: house._id, status: 'OPEN' }, { $set: { status: 'EXPIRED', expired_at: new Date() } })
+  // Máy đã cấp tự về kho khi kế hoạch không còn mở
+  await InstallationPlan.updateMany(
+    { house_id: house._id, status: { $in: OPEN_PLAN_STATUSES } },
+    { $set: { status: 'CANCELLED', cancel_reason: reason, cancelled_at: new Date() } },
+  )
   const closed = await closeOpenWorkOf(user, { houseId: house._id, zoneIds }, reason)
   // Sau khi huỷ phiếu (bước đó cũng gửi thông báo), trước khi đánh dấu xoá
   const notifications = await purgeNotificationsOfPlace({ houseIds: [house._id], zoneIds })

@@ -89,7 +89,7 @@ export function TechnicianHouseList() {
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader title={t('Nhà yến')} right={<BellButton />} />
+      <AppHeader isTinted title={t('Nhà yến')} right={<BellButton />} />
       {/* Tiêu đề, chip lọc và ô tìm đứng yên khi cuộn (user, 04/12/2026): chỉ danh sách thẻ nhà cuộn */}
       {(data.rows.length > 0 || hasSearch) && (
         <View style={styles.filters}>

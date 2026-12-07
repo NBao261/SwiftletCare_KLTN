@@ -549,7 +549,14 @@ ensureCollection("coefficientproposals", {
       "bsonType": "objectId"
     },
     "submitted_by": {
-      "bsonType": "objectId"
+      "bsonType": ["objectId", "null"]
+    },
+    "source": {
+      "bsonType": ["string", "null"],
+      "enum": ["OWNER", "SWITCHING_REVIEW", null]
+    },
+    "review_date": {
+      "bsonType": ["string", "null"]
     },
     "suggested_values": {},
     "current_values": {},
@@ -577,7 +584,7 @@ ensureCollection("coefficientproposals", {
       "bsonType": ["date", "null"]
     }
   },
-  "required": ["zone_id", "farm_id", "submitted_by", "suggested_values", "current_values"]
+  "required": ["zone_id", "farm_id", "suggested_values", "current_values"]
 })
 db.getCollection("coefficientproposals").createIndex({"zone_id":1,"status":1})
 db.getCollection("coefficientproposals").createIndex({"zone_id":1}, {"unique":true,"partialFilterExpression":{"status":"PROPOSED"}})
@@ -1638,6 +1645,125 @@ ensureCollection("houses", {
 db.getCollection("houses").createIndex({"technicians.user_id":1})
 db.getCollection("houses").createIndex({"farm_id":1})
 
+// ── installationplans (model InstallationPlan) ──
+ensureCollection("installationplans", {
+  "bsonType": "object",
+  "properties": {
+    "farm_id": {
+      "bsonType": "objectId"
+    },
+    "house_id": {
+      "bsonType": "objectId"
+    },
+    "created_by": {
+      "bsonType": "objectId"
+    },
+    "status": {
+      "bsonType": ["string", "null"],
+      "enum": ["DRAFT", "SUBMITTED", "ALLOCATED", "INSTALLING", "COMMISSIONED", "CANCELLED", null]
+    },
+    "note": {
+      "bsonType": ["string", "null"]
+    },
+    "return_reason": {
+      "bsonType": ["string", "null"]
+    },
+    "cancel_reason": {
+      "bsonType": ["string", "null"]
+    },
+    "extra_checklist": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "string"
+      }
+    },
+    "devices": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "object",
+        "properties": {
+          "kind": {
+            "bsonType": "string",
+            "enum": ["SENSOR", "CAMERA"]
+          },
+          "zone_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "provisioned_device_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "work_order_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "node_id": {
+            "bsonType": ["objectId", "null"]
+          },
+          "received_at": {
+            "bsonType": ["date", "null"]
+          },
+          "replacement_requested_at": {
+            "bsonType": ["date", "null"]
+          },
+          "problem": {
+            "bsonType": ["object", "null"],
+            "properties": {
+              "kind": {
+                "bsonType": "string",
+                "enum": ["MISSING", "DEFECTIVE"]
+              },
+              "note": {
+                "bsonType": ["string", "null"]
+              },
+              "photo": {
+                "bsonType": ["string", "null"]
+              },
+              "provisioned_device_id": {
+                "bsonType": ["objectId", "null"]
+              },
+              "at": {
+                "bsonType": "date"
+              }
+            },
+            "required": ["kind", "at"]
+          },
+          "commissioned_at": {
+            "bsonType": ["date", "null"]
+          },
+          "_id": {
+            "bsonType": ["objectId", "null"]
+          }
+        },
+        "required": ["kind"]
+      }
+    },
+    "submitted_at": {
+      "bsonType": ["date", "null"]
+    },
+    "allocated_at": {
+      "bsonType": ["date", "null"]
+    },
+    "commissioned_at": {
+      "bsonType": ["date", "null"]
+    },
+    "cancelled_at": {
+      "bsonType": ["date", "null"]
+    },
+    "_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "created_at": {
+      "bsonType": ["date", "null"]
+    },
+    "updated_at": {
+      "bsonType": ["date", "null"]
+    }
+  },
+  "required": ["farm_id", "house_id", "created_by"]
+})
+db.getCollection("installationplans").createIndex({"house_id":1}, {"unique":true,"partialFilterExpression":{"status":{"$in":["DRAFT","SUBMITTED","ALLOCATED","INSTALLING"]}}})
+db.getCollection("installationplans").createIndex({"devices.provisioned_device_id":1})
+db.getCollection("installationplans").createIndex({"status":1,"submitted_at":1})
+
 // ── invitations (model Invitation) ──
 ensureCollection("invitations", {
   "bsonType": "object",
@@ -1876,10 +2002,50 @@ ensureCollection("parameterreviews", {
     "new_values": {},
     "status": {
       "bsonType": ["string", "null"],
-      "enum": ["PENDING_REVIEW", "ACCEPTED", "REVERTED", "ADJUSTED", null]
+      "enum": ["PENDING_REVIEW", "ACCEPTED", "REVERTED", "ADJUSTED", "PROPOSED", "REJECTED", null]
+    },
+    "kind": {
+      "bsonType": ["string", "null"],
+      "enum": ["CHANGE", "PROPOSAL", null]
+    },
+    "source": {
+      "bsonType": ["string", "null"],
+      "enum": ["OWNER", "TECHNICIAN", "FALSE_ALERT_REVIEW", null]
+    },
+    "work_order_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "alert_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "evidence": {
+      "bsonType": ["array", "null"],
+      "items": {
+        "bsonType": "object",
+        "properties": {
+          "alert_id": {
+            "bsonType": "objectId"
+          },
+          "at": {
+            "bsonType": "date"
+          },
+          "title": {
+            "bsonType": "string"
+          },
+          "false_by": {
+            "bsonType": ["string", "null"],
+            "enum": ["REJECTED", "NOTHING_UNUSUAL", "FALSE_ALERT", null]
+          },
+          "reading": {}
+        },
+        "required": ["alert_id", "at", "title"]
+      }
+    },
+    "note": {
+      "bsonType": ["string", "null"]
     },
     "changed_by": {
-      "bsonType": "objectId"
+      "bsonType": ["objectId", "null"]
     },
     "reviewed_by": {
       "bsonType": ["objectId", "null"]
@@ -1897,10 +2063,11 @@ ensureCollection("parameterreviews", {
       "bsonType": ["date", "null"]
     }
   },
-  "required": ["target_id", "farm_id", "group", "old_values", "new_values", "changed_by"]
+  "required": ["target_id", "farm_id", "group", "old_values", "new_values"]
 })
 db.getCollection("parameterreviews").createIndex({"zone_id":1,"group":1,"status":1})
 db.getCollection("parameterreviews").createIndex({"target_id":1,"group":1}, {"unique":true,"partialFilterExpression":{"status":"PENDING_REVIEW"}})
+db.getCollection("parameterreviews").createIndex({"target_id":1,"group":1,"source":1}, {"unique":true,"partialFilterExpression":{"status":"PROPOSED"}})
 db.getCollection("parameterreviews").createIndex({"farm_id":1,"created_at":-1})
 
 // ── provisioneddevices (model ProvisionedDevice) ──
@@ -2093,6 +2260,59 @@ db.getCollection("recommendations").createIndex({"farm_id":1,"status":1,"raised_
 db.getCollection("recommendations").createIndex({"status":1,"raised_at":1})
 db.getCollection("recommendations").createIndex({"status":1,"decided_at":1})
 
+// ── relayevents (model RelayEvent) ──
+ensureCollection("relayevents", {
+  "bsonType": "object",
+  "properties": {
+    "node_id": {
+      "bsonType": "objectId"
+    },
+    "zone_id": {
+      "bsonType": "objectId"
+    },
+    "at": {
+      "bsonType": "date"
+    },
+    "relay": {
+      "bsonType": "string",
+      "enum": ["misting", "ventilation", "speaker"]
+    },
+    "state": {
+      "bsonType": "bool"
+    },
+    "mode": {
+      "bsonType": "string",
+      "enum": ["AUTO", "MANUAL"]
+    },
+    "cause": {
+      "bsonType": "string",
+      "enum": ["AUTO", "MANUAL", "OVERRIDE_END", "SAFE_STATE", "MISTING_LATCH"]
+    },
+    "temperature": {
+      "bsonType": ["number", "null"]
+    },
+    "humidity": {
+      "bsonType": ["number", "null"]
+    },
+    "demand_pct": {
+      "bsonType": ["number", "null"]
+    },
+    "compensation_pct": {
+      "bsonType": ["number", "null"]
+    },
+    "override_log_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "_id": {
+      "bsonType": ["objectId", "null"]
+    }
+  },
+  "required": ["node_id", "zone_id", "at", "relay", "state", "mode", "cause"]
+})
+db.getCollection("relayevents").createIndex({"node_id":1,"relay":1,"at":1}, {"unique":true})
+db.getCollection("relayevents").createIndex({"zone_id":1,"at":1})
+db.getCollection("relayevents").createIndex({"at":1}, {"expireAfterSeconds":7776000})
+
 // ── relayoverridelogs (model RelayOverrideLog) ──
 ensureCollection("relayoverridelogs", {
   "bsonType": "object",
@@ -2178,6 +2398,22 @@ ensureCollection("sensornodes", {
         },
         "rollout_id": {
           "bsonType": ["objectId", "null"]
+        },
+        "progress": {
+          "bsonType": ["object", "null"],
+          "properties": {
+            "stage": {
+              "bsonType": "string",
+              "enum": ["RECEIVED", "DOWNLOADING", "REBOOTING"]
+            },
+            "percent": {
+              "bsonType": ["number", "null"]
+            },
+            "at": {
+              "bsonType": "date"
+            }
+          },
+          "required": ["stage", "at"]
         }
       },
       "required": ["version", "url", "requested_at"]
@@ -2872,10 +3108,31 @@ ensureCollection("workorders", {
     },
     "kind": {
       "bsonType": ["string", "null"],
-      "enum": ["REPAIR", "PREVENTIVE", null]
+      "enum": ["REPAIR", "PREVENTIVE", "INSTALLATION", null]
     },
     "plan_id": {
       "bsonType": ["objectId", "null"]
+    },
+    "installation_plan_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "installation_line_id": {
+      "bsonType": ["objectId", "null"]
+    },
+    "commission_check": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "checked_at": {
+          "bsonType": "date"
+        },
+        "missing": {
+          "bsonType": ["array", "null"],
+          "items": {
+            "bsonType": "string"
+          }
+        }
+      },
+      "required": ["checked_at"]
     },
     "recommendation_id": {
       "bsonType": ["objectId", "null"]
@@ -2913,7 +3170,7 @@ ensureCollection("workorders", {
     },
     "origin": {
       "bsonType": "string",
-      "enum": ["ALERT", "OUTAGE", "EXPERT", "ONSITE_CHECK", "MANUAL", "PLAN", "CHECKLIST", "RECOMMENDATION"]
+      "enum": ["ALERT", "OUTAGE", "EXPERT", "ONSITE_CHECK", "MANUAL", "PLAN", "CHECKLIST", "RECOMMENDATION", "INSTALLATION"]
     },
     "title": {
       "bsonType": "string"
@@ -2923,7 +3180,7 @@ ensureCollection("workorders", {
     },
     "status": {
       "bsonType": ["string", "null"],
-      "enum": ["OPEN", "IN_PROGRESS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
+      "enum": ["OPEN", "IN_PROGRESS", "WAITING_PARTS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
     },
     "is_open": {
       "bsonType": ["bool", "null"]
@@ -2949,7 +3206,64 @@ ensureCollection("workorders", {
     },
     "result": {
       "bsonType": ["string", "null"],
-      "enum": ["REPAIRED", "SELF_RECOVERED", "DONE", null]
+      "enum": ["REPAIRED", "SELF_RECOVERED", "DONE", "FALSE_ALERT", null]
+    },
+    "outcome": {
+      "bsonType": ["string", "null"],
+      "enum": ["FIXED", "FALSE_ALERT", "DEVICE_DAMAGED", "NOT_RESOLVED", null]
+    },
+    "false_alert": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "measured_value": {
+          "bsonType": "number"
+        },
+        "proposed": {},
+        "review_id": {
+          "bsonType": ["objectId", "null"]
+        }
+      },
+      "required": ["measured_value", "proposed"]
+    },
+    "damage": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "part": {
+          "bsonType": "string"
+        },
+        "replaced_on_site": {
+          "bsonType": "bool"
+        }
+      },
+      "required": ["part", "replaced_on_site"]
+    },
+    "replacement": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "kind": {
+          "bsonType": "string",
+          "enum": ["SENSOR", "CAMERA"]
+        },
+        "provisioned_device_id": {
+          "bsonType": ["objectId", "null"]
+        },
+        "requested_at": {
+          "bsonType": "date"
+        },
+        "allocated_at": {
+          "bsonType": ["date", "null"]
+        },
+        "allocated_by": {
+          "bsonType": ["objectId", "null"]
+        },
+        "received_at": {
+          "bsonType": ["date", "null"]
+        }
+      },
+      "required": ["kind", "requested_at"]
+    },
+    "tried_note": {
+      "bsonType": ["string", "null"]
     },
     "cancel_reason": {
       "bsonType": ["string", "null"]
@@ -2995,11 +3309,11 @@ ensureCollection("workorders", {
         "properties": {
           "from": {
             "bsonType": ["string", "null"],
-            "enum": ["OPEN", "IN_PROGRESS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
+            "enum": ["OPEN", "IN_PROGRESS", "WAITING_PARTS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED", null]
           },
           "to": {
             "bsonType": "string",
-            "enum": ["OPEN", "IN_PROGRESS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED"]
+            "enum": ["OPEN", "IN_PROGRESS", "WAITING_PARTS", "VERIFYING", "AWAITING_APPROVAL", "CLOSED", "CANCELLED"]
           },
           "by": {
             "bsonType": ["objectId", "null"]
@@ -3022,6 +3336,8 @@ ensureCollection("workorders", {
 })
 db.getCollection("workorders").createIndex({"house_id":1,"status":1})
 db.getCollection("workorders").createIndex({"assignee_id":1,"status":1})
+db.getCollection("workorders").createIndex({"status":1,"replacement.requested_at":1}, {"partialFilterExpression":{"status":"WAITING_PARTS"}})
+db.getCollection("workorders").createIndex({"replacement.provisioned_device_id":1}, {"unique":true,"partialFilterExpression":{"is_open":true,"replacement.provisioned_device_id":{"$exists":true}}})
 db.getCollection("workorders").createIndex({"plan_id":1,"status":1}, {"partialFilterExpression":{"plan_id":{"$exists":true}}})
 db.getCollection("workorders").createIndex({"alert_id":1}, {"unique":true,"partialFilterExpression":{"is_open":true,"alert_id":{"$exists":true}}})
 
@@ -3091,7 +3407,7 @@ ensureCollection("zones", {
           "new_values": {},
           "source": {
             "bsonType": ["string", "null"],
-            "enum": ["MANUAL", "RESET_TO_DEFAULT", "EXPERT_REVERT", "PROFILE", null]
+            "enum": ["MANUAL", "RESET_TO_DEFAULT", "EXPERT_REVERT", "PROFILE", "PROPOSAL", null]
           },
           "changed_by_role": {
             "bsonType": ["string", "null"]

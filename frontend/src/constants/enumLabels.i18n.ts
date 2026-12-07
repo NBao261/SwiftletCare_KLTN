@@ -1,7 +1,7 @@
 import type { Dictionary } from '@/lib/i18n';
 import type {
-  AlertStatus, AlertType, ChecklistResult, DeviceStatus, OnsiteObservation, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
-  WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
+  AlertStatus, AlertType, ChecklistResult, DeviceStatus, InstallationLineState, InstallationPlanStatus, InstallationProblem, OnsiteObservation, RelayChangeCause, RecommendationIndicator, RecommendationStatus, Role, SiteCause,
+  VisitOutcome, WorkOrderOrigin, WorkOrderResult, WorkOrderStatus,
 } from '@/types';
 import type { HarvestCycleStatus } from '@/types/harvest.types';
 
@@ -78,6 +78,7 @@ export const workOrderStatusDict: Dictionary<WorkOrderStatus> = {
   vi: {
     OPEN: 'Chưa bắt đầu',
     IN_PROGRESS: 'Đang làm',
+    WAITING_PARTS: 'Chờ thiết bị thay',
     VERIFYING: 'Đang kiểm dữ liệu',
     AWAITING_APPROVAL: 'Chờ duyệt',
     CLOSED: 'Đã đóng',
@@ -86,6 +87,7 @@ export const workOrderStatusDict: Dictionary<WorkOrderStatus> = {
   en: {
     OPEN: 'Not started',
     IN_PROGRESS: 'In progress',
+    WAITING_PARTS: 'Waiting for a replacement',
     VERIFYING: 'Verifying data',
     AWAITING_APPROVAL: 'Awaiting approval',
     CLOSED: 'Closed',
@@ -104,6 +106,7 @@ export const workOrderOriginDict: Dictionary<WorkOrderOrigin> = {
     PLAN: 'Kế hoạch bảo trì đến hạn',
     CHECKLIST: 'Mục checklist bảo trì ghi hỏng',
     RECOMMENDATION: 'Chủ nhà yến chấp nhận khuyến nghị',
+    INSTALLATION: 'Kế hoạch lắp đặt',
   },
   en: {
     ALERT: 'Equipment alert',
@@ -114,6 +117,7 @@ export const workOrderOriginDict: Dictionary<WorkOrderOrigin> = {
     PLAN: 'Maintenance plan due',
     CHECKLIST: 'Maintenance checklist item marked defective',
     RECOMMENDATION: 'Recommendation accepted by the Farm Owner',
+    INSTALLATION: 'Installation plan',
   },
 };
 
@@ -181,14 +185,49 @@ export const onsiteObservationDict: Dictionary<OnsiteObservation> = {
 
 // Kết quả Work Order thợ báo khi xong
 export const workOrderResultDict: Dictionary<WorkOrderResult> = {
-  vi: { REPAIRED: 'Đã sửa', SELF_RECOVERED: 'Tự phục hồi trước khi sửa', DONE: 'Đã bảo trì' },
-  en: { REPAIRED: 'Repaired', SELF_RECOVERED: 'Recovered on its own before the repair', DONE: 'Maintenance done' },
+  vi: { REPAIRED: 'Đã sửa', SELF_RECOVERED: 'Tự phục hồi trước khi sửa', DONE: 'Đã bảo trì', FALSE_ALERT: 'Báo động giả' },
+  en: {
+    REPAIRED: 'Repaired',
+    SELF_RECOVERED: 'Recovered on its own before the repair',
+    DONE: 'Maintenance done',
+    FALSE_ALERT: 'False alarm',
+  },
+};
+
+// Kết cục một lần tới nhà của phiếu sửa chữa
+export const visitOutcomeDict: Dictionary<VisitOutcome> = {
+  vi: { FIXED: 'Đã xử lý xong', FALSE_ALERT: 'Báo động giả', DEVICE_DAMAGED: 'Thiết bị hỏng', NOT_RESOLVED: 'Chưa xử lý được' },
+  en: { FIXED: 'Fixed', FALSE_ALERT: 'False alarm', DEVICE_DAMAGED: 'Device damaged', NOT_RESOLVED: 'Not resolved' },
 };
 
 // Kết quả 1 mục checklist bảo trì, cùng chữ với mobile
 export const checklistResultDict: Dictionary<ChecklistResult> = {
   vi: { OK: 'Đạt', DEFECT: 'Hỏng' },
   en: { OK: 'OK', DEFECT: 'Defective' },
+};
+
+// Trạng thái kế hoạch lắp đặt
+export const installationPlanStatusDict: Dictionary<InstallationPlanStatus> = {
+  vi: { DRAFT: 'Nháp', SUBMITTED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp máy', INSTALLING: 'Đang lắp đặt', COMMISSIONED: 'Đã đưa vào vận hành', CANCELLED: 'Đã huỷ' },
+  en: { DRAFT: 'Draft', SUBMITTED: 'Waiting for devices', ALLOCATED: 'Devices allocated', INSTALLING: 'Installing', COMMISSIONED: 'In operation', CANCELLED: 'Cancelled' },
+};
+
+// Trạng thái một dòng máy của kế hoạch lắp đặt
+export const installationLineStateDict: Dictionary<InstallationLineState> = {
+  vi: { PLANNED: 'Chờ cấp máy', ALLOCATED: 'Đã cấp, chờ nhận', RECEIVED: 'Đã nhận, chờ lắp', REPLACEMENT_REQUESTED: 'Chờ máy thay', INSTALLED: 'Đã lắp, đang kiểm tra', COMMISSIONED: 'Đang vận hành' },
+  en: { PLANNED: 'Waiting for a device', ALLOCATED: 'Allocated, waiting to be received', RECEIVED: 'Received, waiting to be installed', REPLACEMENT_REQUESTED: 'Waiting for a replacement', INSTALLED: 'Installed, being checked', COMMISSIONED: 'In operation' },
+};
+
+// Vấn đề khi nhận máy của kế hoạch
+export const installationProblemDict: Dictionary<InstallationProblem> = {
+  vi: { MISSING: 'Không có trong hàng nhận', DEFECTIVE: 'Hỏng khi nhận' },
+  en: { MISSING: 'Not in the delivery', DEFECTIVE: 'Defective on arrival' },
+};
+
+// Nguyên nhân một lần đổi relay
+export const relayChangeCauseDict: Dictionary<RelayChangeCause> = {
+  vi: { AUTO: 'Tự động', MANUAL: 'Chỉnh tay', OVERRIDE_END: 'Hết chỉnh tay', SAFE_STATE: 'Chế độ an toàn', MISTING_LATCH: 'Khoá phun sương' },
+  en: { AUTO: 'Automatic', MANUAL: 'Manual', OVERRIDE_END: 'Manual control ended', SAFE_STATE: 'Safe mode', MISTING_LATCH: 'Misting lock' },
 };
 
 // Trạng thái chu kỳ thu hoạch

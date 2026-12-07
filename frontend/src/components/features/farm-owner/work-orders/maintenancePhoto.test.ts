@@ -15,6 +15,11 @@ describe('ảnh bằng chứng khi báo xong bảo trì', () => {
     expect(missingMaintenancePhoto({ ...preventive, checklist: [{ photo_url: 'b' }, { photo_url: null }] } as never, 0)).toBe(false)
   })
 
+  it('phiếu lắp đặt cũng cần ảnh như phiếu phòng ngừa', () => {
+    expect(missingMaintenancePhoto({ ...preventive, kind: 'INSTALLATION' } as never, 0)).toBe(true)
+    expect(missingMaintenancePhoto({ ...preventive, kind: 'INSTALLATION' } as never, 1)).toBe(false)
+  })
+
   it('phiếu sửa chữa không bắt buộc ảnh; chưa tải chi tiết thì không chặn', () => {
     expect(missingMaintenancePhoto({ kind: 'REPAIR', photo_urls: [], checklist: [] } as never, 0)).toBe(false)
     expect(missingMaintenancePhoto(undefined, 0)).toBe(false)

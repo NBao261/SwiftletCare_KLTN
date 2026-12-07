@@ -5,9 +5,16 @@ export type DeviceStatus = 'PENDING' | 'ONLINE' | 'OFFLINE'
 
 export type ControlMode = 'AUTO' | 'MANUAL'
 
+// Bước của lần cập nhật đang chạy mà bộ điều khiển báo (firmware từ 2.4.11, backend OTA_STAGES)
+export type OtaStage = 'RECEIVED' | 'DOWNLOADING' | 'REBOOTING'
+export interface OtaProgress { stage: OtaStage; percent?: number; at: string }
+
 // relay IN1=misting, IN2=speaker (loa ru), IN3=ventilation; IN4=heating đã bỏ
 export interface RelayStates { misting: boolean; speaker: boolean; ventilation: boolean }
 export type RelayName = keyof RelayStates
+
+// Nguyên nhân một lần đổi relay trong nhật ký (GET /analytics/relay-log)
+export type RelayChangeCause = 'AUTO' | 'MANUAL' | 'OVERRIDE_END' | 'SAFE_STATE' | 'MISTING_LATCH'
 
 // % công suất 0-100 do bộ mờ trên ESP32 tính; chỉ có qua socket
 export interface ControlOutput { misting: number; ventilation: number }
@@ -33,8 +40,8 @@ export interface SensorNode {
   // thiết bị của bộ giả lập, chép từ kho lúc đăng ký
   simulated?: boolean
   // lệnh OTA đã gửi, chờ heartbeat báo đúng firmware_version mới
-  ota_pending?: { version: string; url: string; requested_at: string; requested_by?: string; rollout_id?: string }
-  // OTA không thành công: thiết bị vẫn chạy `running_version`; reason TIMEOUT hoặc lý do bộ điều khiển báo (constants/otaFailure.ts)
+  ota_pending?: { version: string; url: string; requested_at: string; requested_by?: string; rollout_id?: string; progress?: OtaProgress }
+  // OTA không thành công: thiết bị vẫn chạy `running_version`; reason TIMEOUT hoặc lý do bộ điều khiển báo (constants/ota.ts)
   ota_failed?: { version: string; failed_at: string; running_version?: string; reason?: string; rollout_id?: string }
   config_pushed_at?: string
   // giờ chạy + số lần đóng cắt thật của bơm/quạt (tính từ telemetry)
@@ -163,6 +170,21 @@ export interface ProvisionedDevice {
   chip_mac?: string | null
 }
 
+// Yêu cầu máy thay của phiếu chờ thiết bị (GET /admin/replacement-requests): chỉ nơi và loại máy
+export type ReplacementRequestStatus = 'OPEN' | 'ALLOCATED'
+
+export interface ReplacementRequest {
+  work_order_id: string
+  farm_name: string | null
+  house_name: string | null
+  kind: ProvisionedDeviceKind
+  damaged_device_id: string | null
+  damaged_part: string | null
+  requested_at: string
+  allocated_device_id: string | null
+  allocated_at: string | null
+}
+
 // Mã chỉ trả đúng 1 lần: thêm vào kho trả cả hai, cấp lại mã kích hoạt / mật khẩu broker trả 1 trong 2
 export interface IssuedDeviceSecrets {
   device_id: string; kind: ProvisionedDeviceKind
@@ -185,7 +207,7 @@ export interface RolloutTarget {
   state: RolloutTargetState; attempts: number
   sent_at?: string | null; finished_at?: string | null
   // TIMEOUT: quá hạn xác nhận, máy đã quay về bản cũ; NOT_IN_SERVICE: máy bị gỡ trước khi tới lượt;
-  // còn lại: lý do bộ điều khiển báo khi không tải được (constants/otaFailure.ts)
+  // còn lại: lý do bộ điều khiển báo khi không tải được (constants/ota.ts)
   reason?: string | null
 }
 export interface FirmwareRollout {

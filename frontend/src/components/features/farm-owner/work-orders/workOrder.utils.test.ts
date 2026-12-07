@@ -1,7 +1,7 @@
 // Test logic thuần của trang Work Order
 import { describe, expect, it } from 'vitest';
 import {
-  WORK_ORDER_STATUSES, approvalDescriptionKey, workOrderActions, isRecoveryUnverified, memberNames, ownerActions, reassignCandidates, statusFilterQuery,
+  WORK_ORDER_STATUSES, approvalDescriptionKey, hasChecklist, needsDeviceRegistration, workOrderActions, isRecoveryUnverified, memberNames, ownerActions, reassignCandidates, statusFilterQuery,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
 import type { Farm, House, WorkOrderStatus } from '@/types';
 
@@ -54,6 +54,20 @@ describe('ownerActions — thao tác của Farm Owner theo trạng thái', () =>
   });
 });
 
+describe('phiếu lắp đặt (FARM-FR-020)', () => {
+  it('kiểm bằng checklist, không huỷ riêng; chưa đăng ký thiết bị thì chưa báo xong', () => {
+    expect(hasChecklist({ kind: 'INSTALLATION' })).toBe(true);
+    expect(WORK_ORDER_STATUSES.some(status => ownerActions({ status, kind: 'INSTALLATION' }).includes('cancel'))).toBe(false);
+    expect(needsDeviceRegistration({ kind: 'INSTALLATION', node_id: null })).toBe(true);
+    expect(needsDeviceRegistration({ kind: 'INSTALLATION', node_id: 'n1' })).toBe(false);
+    expect(needsDeviceRegistration({ kind: 'REPAIR', node_id: null })).toBe(false);
+    expect(approvalDescriptionKey({ kind: 'INSTALLATION', alert_id: null, alert_type: null })).toBe('approve.descInstallation');
+    expect(ownerActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null })).toEqual(['reassign']);
+    expect(workOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null }, 'technician')).toEqual([]);
+    expect(workOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: 'n1' }, 'technician')).toEqual(['done']);
+  });
+});
+
 describe('approvalDescriptionKey — câu trong hộp duyệt', () => {
   it('phòng ngừa: theo checklist, kể cả khi có cảnh báo đến hạn', () => {
     expect(approvalDescriptionKey({ kind: 'PREVENTIVE', alert_id: 'a1', alert_type: 'MAINTENANCE_DUE' })).toBe('approve.descPreventive');
@@ -62,6 +76,10 @@ describe('approvalDescriptionKey — câu trong hộp duyệt', () => {
   it('sửa chữa: dữ liệu đã kiểm, hoặc chưa kiểm được', () => {
     expect(approvalDescriptionKey({ kind: 'REPAIR', alert_id: 'a1', alert_type: 'THRESHOLD_BREACH' })).toBe('approve.desc');
     expect(approvalDescriptionKey({ kind: 'REPAIR', alert_id: null, alert_type: null })).toBe('approve.descUnverified');
+  });
+
+  it('báo động giả: chưa kiểm bằng dữ liệu, kể cả cảnh báo vượt ngưỡng', () => {
+    expect(approvalDescriptionKey({ kind: 'REPAIR', alert_id: 'a1', alert_type: 'THRESHOLD_BREACH', outcome: 'FALSE_ALERT' })).toBe('approve.descUnverified');
   });
 
   it('sửa chữa có thiết bị đã rời chỗ: không nói "dữ liệu đã phục hồi"', () => {
@@ -111,5 +129,16 @@ describe('workOrderActions — thao tác theo người xem', () => {
     expect(workOrderActions(repair('CLOSED'), 'technician')).toEqual([]);
     expect(workOrderActions(repair('OPEN'), 'reader')).toEqual([]);
     expect(workOrderActions(repair('AWAITING_APPROVAL'), 'owner')).toEqual(['approve', 'reopen']);
+  });
+
+  it('chờ thiết bị thay: nhận máy chỉ khi Quản trị viên đã cấp mà chưa nhận', () => {
+    const replacement = { kind: 'SENSOR' as const, provisioned_device_id: null, requested_at: '2026-12-06T00:00:00Z', allocated_by: null };
+    const waiting = { ...repair('WAITING_PARTS'), replacement: { ...replacement, allocated_at: null, received_at: null } };
+    const allocated = { ...repair('WAITING_PARTS'), replacement: { ...replacement, allocated_at: '2026-12-06T01:00:00Z', received_at: null } };
+    expect(workOrderActions(waiting, 'technician')).toEqual([]);
+    expect(workOrderActions(allocated, 'technician')).toEqual(['receive']);
+    expect(workOrderActions(waiting, 'owner')).toEqual(['reassign', 'cancel']);
+    expect(workOrderActions(allocated, 'owner')).toEqual(['receive', 'reassign', 'cancel']);
+    expect(workOrderActions(allocated, 'reader')).toEqual([]);
   });
 });

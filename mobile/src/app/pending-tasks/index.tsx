@@ -4,7 +4,6 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { ALERT_ROW_HEIGHT, AlertRow } from '@/components/alert/AlertRow'
 import { HealthDayRow } from '@/components/health/HealthDayRow'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { OptionSheet } from '@/components/farm/OptionSheet'
@@ -18,8 +17,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Radius, Spacing } from '@/constants/theme'
-import { useAlertLocations } from '@/hooks/alert/useAlertLocations'
-import { usePendingVerdictAlerts } from '@/hooks/alert/usePendingVerdictAlerts'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
@@ -29,14 +26,13 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
-import type { Alert } from '@/types'
 import { getPendingRatingRange, groupPendingDaysByHouse } from '@/utils/healthDay.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { RETURN_TO_PENDING_TASKS } from '@/utils/navigation.utils'
 import { QUEUE_GROUP_FILTERS, parseQueueGroupFilter } from '@/utils/pendingWork.utils'
 
-// Đồng hồ cho "3 phút trước" của hàng cảnh báo
+// Đồng hồ để khoảng ngày chờ chấm theo kịp khi màn mở lâu
 const CLOCK_INTERVAL_MS = 30 * 1000
 const SKELETON_ROW_HEIGHT = 72
 const SKELETON_ROW_COUNT = 3
@@ -51,9 +47,9 @@ interface PendingTasksParams {
   allFarms?: string
 }
 
-/** Đánh giá ngày (mở từ khối cùng tên ở Trang chủ): mọi việc hiện ngay, không phải chọn nhà trước. Ngày chờ chấm chia theo nhà,
- * nhà có ngày mới nhất đứng đầu, trong nhà ngày mới nhất trước — chạm một ngày để chấm (BR-31). Chủ trại thấy thêm cảnh báo
- * chờ quyết định ở farm chưa có chuyên gia (BR-22), xếp như tab Cảnh báo — chạm để mở chi tiết và phán quyết.
+/** Đánh giá ngày (chủ trại mở từ ô "Ngày chờ đánh giá" ở Trang chủ và khối cùng tên ở tab Việc & cảnh báo của nhà): ngày chờ chấm
+ * chia theo nhà, nhà có ngày mới nhất đứng đầu, trong nhà ngày mới nhất trước — chạm một ngày để chấm (BR-31). Cảnh báo chờ kiểm
+ * chứng của chủ trại chỉ ở màn Kiểm chứng cảnh báo (alert-verdicts), không lặp ở đây (user, 05/12/2026).
  * Chuyên gia (không chấm ngày) thấy việc chờ chuyên gia của một farm hoặc mọi farm, đổi ở tiêu đề khi thuộc từ 2 farm. Mở từ ô số
  * "Cần duyệt" / "Cần chốt số liệu" ở Trang chủ (user, 02/12/2026) thì chỉ nhóm của ô đó, mở với mọi farm như Trang chủ */
 // Đánh giá ngày: kỹ thuật viên có màn riêng (chỉ ngày chờ chấm, nút bắt đầu chấm); chủ trại và chuyên gia dùng màn bên dưới
@@ -70,7 +66,6 @@ function PendingTasksScreen() {
   const queryClient = useQueryClient()
   const now = useNow(CLOCK_INTERVAL_MS)
   const user = useAuthStore(state => state.user)
-  const canDecideVerdicts = canPerform(user, 'viewOwnerTasks')
   const canRateDays = canPerform(user, 'viewPendingRatings')
   const isExpertQueue = canPerform(user, 'viewExpertQueue')
   const params = useLocalSearchParams<PendingTasksParams & Record<string, string>>()
@@ -89,8 +84,6 @@ function PendingTasksScreen() {
   const scopeText = farmQuery.hasMultipleFarms ? (showsAllFarms ? t('Tất cả trang trại') : farmQuery.farm?.name) : undefined
   const toast = useToastMessage()
   const pendingDays = usePendingHealthDays(canRateDays)
-  const pendingVerdicts = usePendingVerdictAlerts(canDecideVerdicts)
-  const { locate } = useAlertLocations()
   const [isRefreshing, setRefreshing] = useState(false)
   const range = getPendingRatingRange(now)
   const dayGroups = groupPendingDaysByHouse(pendingDays.data, range.from, range.to)
@@ -103,12 +96,6 @@ function PendingTasksScreen() {
       setRefreshing(false)
     }
   }
-
-  const openAlert = (alert: Alert) =>
-    router.push({
-      pathname: '/alert/[alertId]',
-      params: { alertId: alert._id },
-    })
 
   const renderSkeleton = (height: number) =>
     Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
@@ -151,43 +138,6 @@ function PendingTasksScreen() {
         ))}
       </Card>
     ))
-  }
-
-  const renderVerdicts = () => {
-    if (pendingVerdicts.isLoading) return renderSkeleton(ALERT_ROW_HEIGHT)
-    if (pendingVerdicts.isError) {
-      return <EmptyState message={t('Không tải được cảnh báo')} actionLabel={t('Thử lại')} onAction={handleRefresh} />
-    }
-    if (pendingVerdicts.alerts.length === 0) {
-      return (
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Không có cảnh báo nào chờ quyết định')}
-        </Text>
-      )
-    }
-    const rows = pendingVerdicts.alerts.map(alert => {
-      const location = locate(alert)
-      return (
-        <AlertRow
-          key={alert._id}
-          alert={alert}
-          locationText={location.farmName ? `${location.farmName} › ${location.text}` : location.text}
-          now={now}
-          onPress={openAlert}
-        />
-      )
-    })
-    // Mỗi farm chỉ tải một trang (PENDING_VERDICT_PAGE_SIZE) nên tiêu đề (meta.total) có thể lớn hơn số dòng: nói rõ phần còn lại ở đâu
-    if (pendingVerdicts.total <= pendingVerdicts.alerts.length) return rows
-    return [
-      ...rows,
-      <Text key="more-in-alerts-tab" variant="small" color={palette.textSecondary}>
-        {t('Đang hiện {shown}/{total} cảnh báo, phần còn lại xem ở tab Cảnh báo', {
-          shown: pendingVerdicts.alerts.length,
-          total: pendingVerdicts.total,
-        })}
-      </Text>,
-    ]
   }
 
   return (
@@ -248,19 +198,6 @@ function PendingTasksScreen() {
             }
           >
             <View style={styles.list}>{renderDays()}</View>
-          </HomeSection>
-        )}
-        {canDecideVerdicts && (
-          <HomeSection
-            title={
-              pendingVerdicts.isLoading
-                ? t('Cảnh báo chờ quyết định')
-                : t('Cảnh báo chờ quyết định ({count})', {
-                    count: pendingVerdicts.total,
-                  })
-            }
-          >
-            <View style={styles.list}>{renderVerdicts()}</View>
           </HomeSection>
         )}
       </ScrollView>

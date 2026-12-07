@@ -60,13 +60,17 @@ export const Colors = {
     deviceError: "#D53F35",     // Lỗi (Alert Red)
     deviceDegraded: "#ED8F50",  // Suy giảm
     devicePending: "#F3B287",   // Chờ kết nối
-    houseHealthy: "#446401",    // Nhà yến ổn — chấm xanh trên thẻ nhà ở Trang chủ (thêm theo yêu cầu)
+    houseHealthy: "#446401",    // Nhà yến ổn — chấm xanh trên thẻ nhà ở Trang chủ (thêm theo yêu cầu); cũng là chữ nút Đăng xuất (2026-12-06)
 
     // Trang chủ — token riêng cho phần trang trí và lớp phủ, cùng mã màu đã duyệt (thêm theo yêu cầu 2026-10-31)
-    farmRingOuter: "#414C1073",       // Olive mờ 45% — vòng ngoài trên card Farm
-    farmRingInner: "#414C10CC",       // Olive mờ 80% — vòng trong trên card Farm
-    houseRingOuter: "#0B0B0C14",      // Ink mờ 8% — vòng ngoài trên thẻ nhà yến
-    houseRingInner: "#0B0B0C29",      // Ink mờ 16% — vòng trong trên thẻ nhà yến
+    // Hai vòng trang trí trên thẻ farm và thẻ nhà nền trắng ở tab Trang trại, không pha Ink cho khỏi đục (thay farmRing / houseRing
+    // cũ — user, 2026-12-05)
+    farmCardRingOuter: "#0B0B0C24",   // Ink mờ 14% — vòng ngoài thẻ farm (user: đổi xanh dương sang màu hệ thống, khác thẻ nhà)
+    farmCardRingInner: "#0B0B0C47",   // Ink mờ 28% — vòng trong thẻ farm
+    houseCardRingOuter: "#C3FD4780",  // Lime mờ 50% — vòng ngoài thẻ nhà (user: đậm, tươi hơn)
+    houseCardRingInner: "#C3FD47D9",  // Lime mờ 85% — vòng trong thẻ nhà
+    cardShade: "#0B0B0C2E",           // Ink mờ 18% — góc dưới phải của dải loang tối trên thẻ
+    cardShadeClear: "#0B0B0C00",      // Ink mờ 0% — đầu dải loang tối (phần còn lại của thẻ)
     reportLabel: "#414C10",           // Olive — icon và nhãn "BÁO CÁO MỚI"
     notificationBadge: "#D53F35",     // Đỏ — badge số trên chuông thông báo
     urgentAlertGradientEnd: "#D53F35",// Đỏ — cuối dải loang của khung cảnh báo khẩn (đầu dải là alert)
@@ -75,6 +79,19 @@ export const Colors = {
     videoInfoBackdrop: "#0B0B0CCC",   // Ink mờ 80% — nền bảng thông tin camera trên video
     videoDim: "#0B0B0C59",            // Ink mờ 35% — lớp tối phủ video khi hiện điều khiển
     ringEntry: "#1E90FF",             // Xanh dương tươi — nét vòng chim về trên video (thêm theo yêu cầu 2026-11-27)
+
+    // Nền trang trí tiêu đề các tab Trang trại, Cảnh báo, Nhà yến, Công việc — chỉ pha mờ Lime, Ink, trắng, Paper đã duyệt
+    // (thêm theo yêu cầu 2026-12-05)
+    headerGlow: "#C3FD478C",          // Lime mờ 55% — góc trên trái của dải loang
+    headerGlowSoft: "#C3FD4742",      // Lime mờ 26% — giữa dải loang
+    headerGlowClear: "#C3FD4700",     // Lime mờ 0% — cuối dải loang
+    headerSwirl: "#0B0B0C17",         // Ink mờ 9% — vệt cong tối
+    headerHighlight: "#FFFFFF66",     // Trắng mờ 40% — vệt cong sáng
+    // Avatar chữ cái đầu ở Trang chủ và trang Tài khoản: nền Ink loang sáng ở góc trên trái, bóng Ink cho nổi (thêm theo yêu cầu 2026-12-06)
+    avatarHighlight: "#FFFFFF4D",     // Trắng mờ 30% — góc trên trái của dải loang trên nền Ink
+    avatarHighlightClear: "#FFFFFF00",// Trắng mờ 0% — cuối dải loang, phần còn lại là Ink
+    avatarShadow: "#0B0B0C",          // Ink — màu bóng đổ dưới avatar
+    backgroundClear: "#F3F3EE00",     // Paper mờ 0% — mép dưới hoà vào nền màn
   },
   // Các mã màu thuần túy (Raw Hex) để lập trình viên sử dụng bất kỳ đâu
   raw: {

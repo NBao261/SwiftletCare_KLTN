@@ -1,16 +1,26 @@
 import { Schema, model, Document, Types } from 'mongoose'
 import type { AlertType } from '@/types'
+import type { ProvisionedDeviceKind } from '@/models/provisionedDevice.model'
 
-export const WORK_ORDER_STATUSES = ['OPEN', 'IN_PROGRESS', 'VERIFYING', 'AWAITING_APPROVAL', 'CLOSED', 'CANCELLED'] as const
+export const WORK_ORDER_STATUSES = ['OPEN', 'IN_PROGRESS', 'WAITING_PARTS', 'VERIFYING', 'AWAITING_APPROVAL', 'CLOSED', 'CANCELLED'] as const
 export type WorkOrderStatus = typeof WORK_ORDER_STATUSES[number]
 // mỗi cảnh báo chỉ 1 Work Order ở các trạng thái này
-export const OPEN_WORK_ORDER_STATUSES: WorkOrderStatus[] = ['OPEN', 'IN_PROGRESS', 'VERIFYING', 'AWAITING_APPROVAL']
+export const OPEN_WORK_ORDER_STATUSES: WorkOrderStatus[] = ['OPEN', 'IN_PROGRESS', 'WAITING_PARTS', 'VERIFYING', 'AWAITING_APPROVAL']
+
+// Kết cục một lần tới nhà của phiếu sửa chữa
+export const VISIT_OUTCOMES = ['FIXED', 'FALSE_ALERT', 'DEVICE_DAMAGED', 'NOT_RESOLVED'] as const
+export type VisitOutcome = typeof VISIT_OUTCOMES[number]
+export const WORK_ORDER_RESULTS = ['REPAIRED', 'SELF_RECOVERED', 'DONE', 'FALSE_ALERT'] as const
+export type WorkOrderResult = typeof WORK_ORDER_RESULTS[number]
 
 export const SITE_CAUSES = ['WATER', 'NOZZLE', 'PUMP', 'FAN', 'DOOR', 'SENSOR', 'SPEAKER', 'OTHER'] as const
 export type SiteCause = typeof SITE_CAUSES[number]
 
-export const WORK_ORDER_ORIGINS = ['ALERT', 'OUTAGE', 'EXPERT', 'ONSITE_CHECK', 'MANUAL', 'PLAN', 'CHECKLIST', 'RECOMMENDATION'] as const
+export const WORK_ORDER_ORIGINS = ['ALERT', 'OUTAGE', 'EXPERT', 'ONSITE_CHECK', 'MANUAL', 'PLAN', 'CHECKLIST', 'RECOMMENDATION', 'INSTALLATION'] as const
 export type WorkOrderOrigin = typeof WORK_ORDER_ORIGINS[number]
+
+export const WORK_ORDER_KINDS = ['REPAIR', 'PREVENTIVE', 'INSTALLATION'] as const
+export type WorkOrderKind = typeof WORK_ORDER_KINDS[number]
 
 export interface ChecklistItem {
   item: string
@@ -42,8 +52,12 @@ export interface IWorkOrder extends Document {
   node_id?: Types.ObjectId
   alert_id?: Types.ObjectId
   alert_type?: AlertType
-  kind: 'REPAIR' | 'PREVENTIVE'
+  kind: WorkOrderKind
   plan_id?: Types.ObjectId
+  installation_plan_id?: Types.ObjectId
+  installation_line_id?: Types.ObjectId
+  // Lần kiểm vận hành gần nhất của phiếu lắp đặt: các điều kiện còn thiếu, để màn hình ghi rõ
+  commission_check?: { checked_at: Date; missing: string[] }
   recommendation_id?: Types.ObjectId
   checklist: ChecklistItem[]
   origin: WorkOrderOrigin
@@ -58,7 +72,21 @@ export interface IWorkOrder extends Document {
   cause?: SiteCause
   work_note?: string
   photos: string[]
-  result?: 'REPAIRED' | 'SELF_RECOVERED' | 'DONE'
+  result?: WorkOrderResult
+  outcome?: VisitOutcome
+  // Số đo tại chỗ và giá trị đề xuất; chỉ áp khi người quyết định chấp nhận mục đề xuất
+  false_alert?: { measured_value: number; proposed: Record<string, number>; review_id?: Types.ObjectId }
+  damage?: { part: string; replaced_on_site: boolean }
+  // Có mặt khi chờ máy thay từ kho; cấp rồi mới nhận được
+  replacement?: {
+    kind: ProvisionedDeviceKind
+    provisioned_device_id?: Types.ObjectId
+    requested_at: Date
+    allocated_at?: Date
+    allocated_by?: Types.ObjectId
+    received_at?: Date
+  }
+  tried_note?: string
   cancel_reason?: string
   opened_at: Date
   started_at?: Date
@@ -79,8 +107,13 @@ const workOrderSchema = new Schema<IWorkOrder>(
     node_id:     { type: Schema.Types.ObjectId },
     alert_id:    { type: Schema.Types.ObjectId, ref: 'Alert' },
     alert_type:  { type: String },
-    kind:        { type: String, enum: ['REPAIR', 'PREVENTIVE'], default: 'REPAIR' },
+    kind:        { type: String, enum: WORK_ORDER_KINDS, default: 'REPAIR' },
     plan_id:     { type: Schema.Types.ObjectId, ref: 'MaintenancePlan' },
+    installation_plan_id: { type: Schema.Types.ObjectId, ref: 'InstallationPlan' },
+    installation_line_id: { type: Schema.Types.ObjectId },
+    commission_check: {
+      type: { checked_at: { type: Date, required: true }, missing: { type: [String], default: [] }, _id: false },
+    },
     recommendation_id: { type: Schema.Types.ObjectId, ref: 'Recommendation' },
     checklist: [{
       item:   { type: String, required: true },
@@ -102,7 +135,35 @@ const workOrderSchema = new Schema<IWorkOrder>(
     cause:       { type: String, enum: SITE_CAUSES },
     work_note:   { type: String },
     photos:      { type: [String], default: [] },
-    result:      { type: String, enum: ['REPAIRED', 'SELF_RECOVERED', 'DONE'] },
+    result:      { type: String, enum: WORK_ORDER_RESULTS },
+    outcome:     { type: String, enum: VISIT_OUTCOMES },
+    false_alert: {
+      type: {
+        measured_value: { type: Number, required: true },
+        proposed:       { type: Schema.Types.Mixed, required: true },
+        review_id:      { type: Schema.Types.ObjectId, ref: 'ParameterReview' },
+        _id: false,
+      },
+    },
+    damage: {
+      type: {
+        part:             { type: String, required: true },
+        replaced_on_site: { type: Boolean, required: true },
+        _id: false,
+      },
+    },
+    replacement: {
+      type: {
+        kind:                  { type: String, enum: ['SENSOR', 'CAMERA'] satisfies ProvisionedDeviceKind[], required: true },
+        provisioned_device_id: { type: Schema.Types.ObjectId, ref: 'ProvisionedDevice' },
+        requested_at:          { type: Date, required: true },
+        allocated_at:          { type: Date },
+        allocated_by:          { type: Schema.Types.ObjectId, ref: 'User' },
+        received_at:           { type: Date },
+        _id: false,
+      },
+    },
+    tried_note:  { type: String },
     cancel_reason: { type: String },
     opened_at:   { type: Date, default: Date.now },
     started_at:  { type: Date },
@@ -132,6 +193,12 @@ const workOrderSchema = new Schema<IWorkOrder>(
 
 workOrderSchema.index({ house_id: 1, status: 1 })
 workOrderSchema.index({ assignee_id: 1, status: 1 })
+workOrderSchema.index({ status: 1, 'replacement.requested_at': 1 }, { partialFilterExpression: { status: 'WAITING_PARTS' } })
+// Một máy trong kho chỉ được cấp cho một phiếu đang mở
+workOrderSchema.index(
+  { 'replacement.provisioned_device_id': 1 },
+  { unique: true, partialFilterExpression: { is_open: true, 'replacement.provisioned_device_id': { $exists: true } } },
+)
 workOrderSchema.index({ plan_id: 1, status: 1 }, { partialFilterExpression: { plan_id: { $exists: true } } })
 // lần mở đồng thời thứ hai gặp lỗi trùng khoá
 workOrderSchema.index(

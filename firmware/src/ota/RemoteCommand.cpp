@@ -112,3 +112,9 @@ bool sha256HexMatches(const char *hex, const uint8_t digest[32]) {
 bool otaShouldRollback(bool pendingVerify, bool everConnected, uint32_t uptimeMs, uint32_t timeoutMs) {
   return pendingVerify && !everConnected && uptimeMs >= timeoutMs;
 }
+
+int otaProgressStep(uint32_t written, uint32_t total, int lastReported) {
+  if (total == 0) return -1;
+  int step = static_cast<int>(static_cast<uint64_t>(written > total ? total : written) * 100 / total) / 10 * 10;
+  return step > lastReported ? step : -1;
+}

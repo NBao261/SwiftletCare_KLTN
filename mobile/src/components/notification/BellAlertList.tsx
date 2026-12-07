@@ -4,7 +4,6 @@ import { router, useIsFocused } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CaretRightIcon, CheckCircleIcon, WarningCircleIcon } from 'phosphor-react-native'
 import { SeverityLabel } from '@/components/alert/SeverityLabel'
-import { ActionPill } from '@/components/common/ActionPill'
 import { BellListRow } from '@/components/notification/BellListRow'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -52,9 +51,6 @@ export function BellAlertList() {
   const hasAlertsTab = user ? getRoleTabs(user.role).some(tab => tab.name === 'alerts') : false
   const isExpert = canPerform(user, 'viewExpertQueue')
   const canAcknowledge = canPerform(user, 'acknowledgeAlert')
-  // Kỹ thuật viên (user, 04/12/2026): nút Xác nhận dưới phần chữ của dòng, cảnh báo đã xác nhận thì dòng mờ đi (tiêu đề, icon xám),
-  // chưa xác nhận thì đậm; vai trò khác giữ nút bên phải và dòng như cũ
-  const isTechnician = canPerform(user, 'viewTechnicianWork')
   const farmsQuery = useFarms()
   const farmIds = farmsQuery.data?.data.map(farm => farm._id) ?? []
   const verdictsQuery = useAllFarmsPendingVerdicts(farmIds, isExpert)
@@ -166,12 +162,20 @@ export function BellAlertList() {
             isFirst={rows[index - 1]?.kind !== 'alert'}
             isLast={rows[index + 1]?.kind !== 'alert'}
             onPress={() => openAlert(alert)}
-            isTrailingBelow={isTechnician}
-            isUnread={isTechnician && alert.status === 'ACTIVE'}
-            readMarker={isTechnician ? 'faded' : 'dot'}
+            // Chưa xử lý thì đậm: chuyên gia — mọi cảnh báo đang chờ kết luận; người xác nhận — cảnh báo chưa xác nhận
+            isUnread={isExpert || alert.status === 'ACTIVE'}
             trailing={
               actionLabel ? (
-                <ActionPill label={actionLabel} onPress={() => openAlert(alert)} accessibilityLabel={`${actionLabel}: ${typeLabel}`} />
+                // Nút phụ rộng hết phần chữ, dưới giờ ngày (user, 05/12/2026)
+                <Button
+                  label={actionLabel}
+                  variant="outline"
+                  size="sm"
+                  trailingIcon={CaretRightIcon}
+                  onPress={() => openAlert(alert)}
+                  accessibilityLabel={`${actionLabel}: ${typeLabel}`}
+                  style={styles.actionButton}
+                />
               ) : undefined
             }
             accessibilityLabel={[getSeverityLabel(alert.severity), typeLabel, locationText].join(', ')}
@@ -201,7 +205,12 @@ export function BellAlertList() {
       onEndReachedThreshold={0.5}
       showsVerticalScrollIndicator={false}
       refreshControl={
-        <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={palette.textSecondary} colors={[palette.text]} />
+        <RefreshControl
+          refreshing={isRefreshing}
+          onRefresh={handleRefresh}
+          tintColor={palette.textSecondary}
+          colors={[palette.text]}
+        />
       }
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
     />
@@ -214,9 +223,16 @@ const styles = StyleSheet.create({
   allClear: { alignItems: 'center', gap: Spacing.sm, borderRadius: Radius.lg, padding: Spacing.xl },
   // Tiêu đề nhóm: cách nhóm trên rộng hơn khoảng giữa các dòng
   // Tiêu đề nhóm một hàng: chữ bên trái, nút "Xem tất cả" (nếu có) bên phải
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm, paddingBottom: Spacing.sm },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingBottom: Spacing.sm,
+  },
   // Tiêu đề nhóm dưới cách nhóm trên rộng hơn khoảng giữa các dòng
   laterHeader: { paddingTop: Spacing.lg },
   // Nút "Xem tất cả ›" giữ đủ rộng, không bị tiêu đề ép co
   viewAll: { flexShrink: 0 },
+  actionButton: { alignSelf: 'stretch' },
 })

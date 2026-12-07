@@ -4,6 +4,7 @@ import * as analyticsController from '@/controllers/analytics.controller'
 import { authenticate, requireRole } from '@/middlewares/auth.middleware'
 import { validate } from '@/middlewares/validate.middleware'
 import { isPeriodParam } from '@/utils/period.util'
+import { RELAY_EVENT_CAUSES, RELAY_EVENT_RELAYS } from '@/models/relayEvent.model'
 
 const router = Router()
 router.use(authenticate)
@@ -39,6 +40,18 @@ router.get('/bird-count/buckets',
 const energyPeriod = ['from', 'to'].map(name =>
   query(name).optional().isString().bail().custom(isPeriodParam).withMessage(`${name} phải là YYYY-MM-DD hoặc ngày giờ ISO có múi giờ`))
 router.get('/energy', query('houseId').isString().bail().isMongoId(), ...energyPeriod, validate, analyticsController.energy)
+// Cùng quy ước với /energy: ngày là đầu ngày giờ Việt Nam, giờ phải có múi giờ
+const isoInstant = ['from', 'to'].map(name =>
+  query(name).optional().isString().bail().custom(isPeriodParam).withMessage(`${name} phải là YYYY-MM-DD hoặc ngày giờ ISO có múi giờ`))
+router.get('/relay-log',
+  query('zoneId').isString().isMongoId(), ...isoInstant,
+  query('relay').optional().isString().isIn(RELAY_EVENT_RELAYS), query('cause').optional().isString().isIn(RELAY_EVENT_CAUSES),
+  query('page').optional().isString().isInt({ min: 1 }), query('limit').optional().isString().isInt({ min: 1 }),
+  validate, analyticsController.relayLog)
+router.get('/relay-log/hourly', query('zoneId').isString().isMongoId(), ...isoInstant, validate, analyticsController.relayLogHourly)
+router.get('/switching-review', query('zoneId').isString().isMongoId(),
+  query('date').optional().isString().isISO8601({ strict: true }).matches(/^\d{4}-\d{2}-\d{2}$/).withMessage('date là YYYY-MM-DD'),
+  validate, analyticsController.switchingReview)
 router.get('/correlation',       query('zoneId').isString().isMongoId(), validate, analyticsController.envBirdCorrelation)
 
 export default router

@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import { connectDB } from '@/config/db.config'
 import { Telemetry, TELEMETRY_TTL_SECONDS } from '@/models/telemetry.model'
 import { Alert } from '@/models/alert.model'
+import { RelayEvent } from '@/models/relayEvent.model'
 import logger from '@/utils/logger.util'
 
 async function migrate(): Promise<void> {
@@ -18,6 +19,7 @@ async function migrate(): Promise<void> {
 
   logger.info('[migrate] telemetries: index đã xoá', { dropped: await Telemetry.syncIndexes() })
   logger.info('[migrate] alerts: index đã xoá', { dropped: await Alert.syncIndexes() })
+  logger.info('[migrate] relayevents: index đã xoá', { dropped: await RelayEvent.syncIndexes() })
 
   const groups = await Alert.aggregate<{ ids: mongoose.Types.ObjectId[] }>([
     { $match: { status: { $in: ['ACTIVE', 'ACKNOWLEDGED'] } } },

@@ -132,23 +132,34 @@ export function ProfileDetailSheet({
       <FormMessage message={error} />
       {/* Hồ sơ của farm khác: chép sang farm đang xem rồi dùng ở đó (hồ sơ thuộc từng farm ở backend) */}
       {isOtherFarm && canEdit && currentFarmName && (
-        <Button label={t('Dùng cho {farm}', { farm: currentFarmName })} variant="secondary" onPress={onCopyToCurrentFarm} disabled={isDeciding} />
+        <Button
+          label={t('Dùng cho {farm}', { farm: currentFarmName })}
+          variant="secondary"
+          onPress={onCopyToCurrentFarm}
+          disabled={isDeciding}
+        />
       )}
-      {!isOtherFarm && profile.status === 'DRAFT' && (
+      {/* Duyệt, Lưu trữ theo từng hồ sơ nên chuyên gia quyết được cả hồ sơ của farm khác (EXPERT-FR-014: chuyên gia có nhiều farm mở
+          bản nháp từ thư viện, thông báo hay việc chờ); Sửa, Áp chỉ ở farm đang xem vì form và danh sách nhà theo farm đó */}
+      {profile.status === 'DRAFT' && ((canEdit && !isOtherFarm) || canDecide) && (
         <View style={styles.actions}>
-          {canEdit && <Button label={t('Sửa')} variant="outline" onPress={onEdit} disabled={isDeciding} style={styles.flex} />}
+          {canEdit && !isOtherFarm && (
+            <Button label={t('Sửa')} variant="outline" onPress={onEdit} disabled={isDeciding} style={styles.flex} />
+          )}
           {canDecide && <Button label={t('Duyệt')} onPress={onApprove} loading={isDeciding} style={styles.flex} />}
         </View>
       )}
       {!isOtherFarm && profile.status === 'APPROVED' && canEdit && (
         <Button label={t('Sửa thành bản mới')} variant="link" onPress={onReplace} disabled={isDeciding} />
       )}
-      {!isOtherFarm && profile.status === 'APPROVED' && (
+      {profile.status === 'APPROVED' && (canDecide || (canApply && !isOtherFarm)) && (
         <View style={styles.actions}>
           {canDecide && (
             <Button label={t('Lưu trữ')} variant="outline" onPress={onArchive} loading={isDeciding} style={styles.flex} />
           )}
-          {canApply && <Button label={t('Áp cho nhà…')} onPress={onApply} disabled={isDeciding} style={styles.flex} />}
+          {canApply && !isOtherFarm && (
+            <Button label={t('Áp cho nhà…')} onPress={onApply} disabled={isDeciding} style={styles.flex} />
+          )}
         </View>
       )}
       {!isOtherFarm && profile.status === 'DRAFT' && !canDecide && (

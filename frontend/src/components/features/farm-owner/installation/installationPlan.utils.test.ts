@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import {
+  canReportLine, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
+} from '@/components/features/farm-owner/installation/installationPlan.utils'
+import type { InstallationPlan, InstallationPlanLine } from '@/types'
+
+const line = (overrides: Partial<InstallationPlanLine>): InstallationPlanLine => ({
+  index: 0, _id: 'l0', kind: 'SENSOR', state: 'PLANNED', zone_id: 'z1', zone_name: 'Tầng 1', provisioned_device_id: null,
+  device_id: null, received_at: null, work_order: null, node: null, problem: null, replacement_requested_at: null, commissioned_at: null,
+  ...overrides,
+})
+
+const plan = (overrides: Partial<InstallationPlan>): InstallationPlan => ({
+  _id: 'p1', farm_id: 'f1', farm_name: null, house_id: 'h1', house_name: null, status: 'DRAFT', note: null, return_reason: null,
+  cancel_reason: null, extra_checklist: [], created_at: '2026-12-01T00:00:00.000Z', submitted_at: null, allocated_at: null,
+  commissioned_at: null, devices: [], ...overrides,
+})
+
+describe('kế hoạch đang mở và tiến độ', () => {
+  it('lấy kế hoạch chưa xong và kế hoạch đã xong gần nhất', () => {
+    const plans = [plan({ _id: 'a', status: 'INSTALLING' }), plan({ _id: 'b', status: 'CANCELLED' }), plan({ _id: 'c', status: 'COMMISSIONED' })]
+    expect(splitPlans(plans)).toMatchObject({ open: { _id: 'a' }, lastClosed: { _id: 'b' } })
+    expect(splitPlans([]).open).toBeNull()
+  })
+
+  it('đếm máy đang vận hành trên tổng số máy', () => {
+    expect(planProgress(plan({ devices: [line({ state: 'COMMISSIONED' }), line({ state: 'INSTALLED' })] }))).toEqual({ commissioned: 1, total: 2 })
+  })
+})
+
+describe('nút theo trạng thái và người xem', () => {
+  it('Chủ nhà yến sửa, gửi, huỷ khi nháp; nhận máy khi đã cấp; hết huỷ khi đang lắp', () => {
+    expect(planActions('DRAFT', 'owner')).toEqual(['edit', 'submit', 'cancel'])
+    expect(planActions('ALLOCATED', 'owner')).toEqual(['receive', 'cancel'])
+    expect(planActions('INSTALLING', 'owner')).toEqual(['receive'])
+    expect(planActions('COMMISSIONED', 'owner')).toEqual([])
+  })
+
+  it('Kỹ thuật viên chỉ nhận máy; báo thiếu hay hỏng chỉ ở dòng đã cấp hoặc đã nhận', () => {
+    expect(planActions('DRAFT', 'technician')).toEqual([])
+    expect(planActions('INSTALLING', 'technician')).toEqual(['receive'])
+    expect(canReportLine(line({ state: 'RECEIVED' }), 'INSTALLING')).toBe(true)
+    expect(canReportLine(line({ state: 'INSTALLED' }), 'INSTALLING')).toBe(false)
+    expect(canReportLine(line({ state: 'ALLOCATED' }), 'SUBMITTED')).toBe(false)
+  })
+})
+
+describe('form lập kế hoạch', () => {
+  it('khoá khi không có máy nào; báo ô ngoài khoảng', () => {
+    expect(validatePlanForm(emptyPlanForm(['z1'])).total).toBe('empty')
+    const errors = validatePlanForm({ controllers: { z1: '5', z2: '1.5' }, cameras: '3', note: '', extraChecklist: [] })
+    expect(errors.controllers).toEqual({ z1: 'range', z2: 'range' })
+    expect(errors.cameras).toBe('range')
+    expect(errors.total).toBeUndefined()
+  })
+
+  it('mục checklist quá dài bị báo; quá 10 mục bị chặn', () => {
+    const form = { ...emptyPlanForm(['z1']), cameras: '1', extraChecklist: ['x'.repeat(201)] }
+    expect(validatePlanForm(form).extraChecklist).toEqual({ 0: 'length' })
+    expect(validatePlanForm({ ...form, extraChecklist: Array.from({ length: 11 }, () => 'Kiểm ống') }).total).toBe('tooMany')
+    expect(hasPlanFormErrors(validatePlanForm({ ...form, extraChecklist: ['Kiểm ống'] }))).toBe(false)
+  })
+
+  it('chỉ gửi Zone có Bộ điều khiển, bỏ dòng trống; điền lại form từ bản nháp', () => {
+    const body = toPlanBody({ controllers: { z1: '2', z2: '0', z3: '' }, cameras: '1', note: '  ', extraChecklist: [' Kiểm ống ', ''] })
+    expect(body).toEqual({ zones: [{ zone_id: 'z1', controllers: 2 }], cameras: 1, extra_checklist: ['Kiểm ống'] })
+    const draft = plan({ devices: [line({}), line({ index: 1 }), line({ index: 2, kind: 'CAMERA', zone_id: null })], extra_checklist: ['Kiểm ống'] })
+    expect(formFromPlan(draft, ['z1', 'z2'])).toEqual({ controllers: { z1: '2', z2: '0' }, cameras: '1', note: '', extraChecklist: ['Kiểm ống'] })
+  })
+})

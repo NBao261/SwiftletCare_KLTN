@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { ArrowRightIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Badge, Button, ConfirmModal, DataTable, type DataTableColumn } from '@/components/ui'
-import { OTA_FAILURE_LABEL, ROLLOUT_STATUS, isOpenRollout, rolloutCounts, targetStatus } from '@/components/features/admin/ota/rollout.utils'
-import { otaFailureKind } from '@/constants/otaFailure'
+import { OTA_FAILURE_LABEL, OTA_STAGE_LABEL, ROLLOUT_STATUS, isOpenRollout, rolloutCounts, targetStatus } from '@/components/features/admin/ota/rollout.utils'
+import { otaFailureKind } from '@/constants/ota'
 import { useFirmwareRolloutAction, useRetryRolloutTarget } from '@/hooks/admin/useFirmwareRollouts'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { formatDateTime } from '@/lib/i18n'
 import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
-import type { FirmwareRollout, RolloutAction, RolloutTarget } from '@/types'
+import type { FirmwareRollout, OtaProgress, RolloutAction, RolloutTarget } from '@/types'
 
 const CONFIRM_TEXT: Record<'cancel', { title: string; description: string; label: string }> = {
   cancel: {
@@ -22,10 +22,12 @@ interface Props {
   rollout: FirmwareRollout
   onlineIds: Set<string>
   locationById: Map<string, string>
+  // Bước và % của máy đang cập nhật (firmware từ 2.4.11 báo), theo node_id
+  progressById: Map<string, OtaProgress>
 }
 
 // Một đợt: tiến độ, nút dừng/tiếp tục/huỷ và từng bộ điều khiển với trạng thái của nó
-export default function RolloutDetail({ rollout, onlineIds, locationById }: Props) {
+export default function RolloutDetail({ rollout, onlineIds, locationById, progressById }: Props) {
   const action = useFirmwareRolloutAction()
   const retry = useRetryRolloutTarget()
   const push = useToastStore(s => s.push)
@@ -36,6 +38,28 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
   const open = isOpenRollout(rollout)
   const percent = counts.total ? Math.round((counts.succeeded / counts.total) * 100) : 0
   const onError = (err: unknown) => push(apiErrorMessage(err, t('Thao tác thất bại')), 'error')
+
+  // Nhãn trạng thái, kèm bước đang làm của máy đang tải hoặc lý do của máy lỗi
+  function stateCell(target: RolloutTarget) {
+    const status = targetStatus(target, rollout, onlineIds.has(target.node_id))
+    const progress = target.state === 'SENT' ? progressById.get(target.node_id) : undefined
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <Badge tone={status.tone}>{t(status.label)}</Badge>
+        {progress && (
+          <span className="flex w-28 flex-col gap-1 text-xs text-warmGray">
+            {t(OTA_STAGE_LABEL[progress.stage], { percent: progress.percent ?? 0 })}
+            {progress.stage === 'DOWNLOADING' && (
+              <span className="h-1 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow={progress.percent ?? 0} aria-valuemin={0} aria-valuemax={100}>
+                <span className="block h-full rounded-full bg-accent-600 transition-[width] duration-300" style={{ width: `${progress.percent ?? 0}%` }} />
+              </span>
+            )}
+          </span>
+        )}
+        {target.state === 'FAILED' && <span className="text-xs text-warmGray">{t(OTA_FAILURE_LABEL[otaFailureKind(target.reason)])}</span>}
+      </span>
+    )
+  }
 
   function run(next: RolloutAction) {
     action.mutate({ id: rollout._id, action: next }, { onSuccess: () => setConfirming(null), onError })
@@ -59,15 +83,7 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
     },
     {
       key: 'state', header: 'Trạng thái',
-      render: target => {
-        const status = targetStatus(target, rollout, onlineIds.has(target.node_id))
-        return (
-          <span className="flex flex-col items-start gap-1">
-            <Badge tone={status.tone}>{t(status.label)}</Badge>
-            {target.state === 'FAILED' && <span className="text-xs text-warmGray">{t(OTA_FAILURE_LABEL[otaFailureKind(target.reason)])}</span>}
-          </span>
-        )
-      },
+      render: stateCell,
     },
     {
       key: 'time', header: 'Lúc',
@@ -142,19 +158,16 @@ export default function RolloutDetail({ rollout, onlineIds, locationById }: Prop
         getRowKey={target => target.node_id}
         visibleRows={8}
         minTableWidth={640}
-        mobileCard={target => {
-          const status = targetStatus(target, rollout, onlineIds.has(target.node_id))
-          return (
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className="font-semibold text-charcoal">{target.device_id}</p>
-                <p className="text-small text-warmGray">{locationById.get(target.node_id) ?? '_'} · {target.from_version} → {rollout.version}</p>
-                <div><Badge tone={status.tone}>{t(status.label)}</Badge></div>
-              </div>
-              {columns[columns.length - 1].render(target, 0)}
+        mobileCard={target => (
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="font-semibold text-charcoal">{target.device_id}</p>
+              <p className="text-small text-warmGray">{locationById.get(target.node_id) ?? '_'} · {target.from_version} → {rollout.version}</p>
+              {stateCell(target)}
             </div>
-          )
-        }}
+            {columns[columns.length - 1].render(target, 0)}
+          </div>
+        )}
       />
 
       <ConfirmModal
