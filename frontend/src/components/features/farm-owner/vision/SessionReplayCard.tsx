@@ -96,9 +96,9 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   // Lớp phủ giữa khung theo trạng thái; đang phát thì không phủ
   let overlay: ReactNode = null
   if (isCamerasLoading || isLoading) overlay = <StreamMessage title={t('replay.loading')} />
-  else if (!camera) overlay = <StreamMessage icon={<VideoCameraSlashIcon size={28} />} title={t('camera.noCamera')} description={t('camera.noCameraDesc')} />
+  else if (!camera) overlay = <StreamMessage icon={<VideoCameraSlashIcon size={24} />} title={t('camera.noCamera')} description={t('camera.noCameraDesc')} />
   else if (isError) overlay = <StreamMessage title={t('replay.loadError')} action={<RetryButton label={t('camera.retry')} onClick={() => void refetch()} />} />
-  else if (!hasRecording) overlay = <StreamMessage icon={<VideoCameraSlashIcon size={28} />} title={t('replay.empty')} description={t('replay.emptyDesc')} />
+  else if (!hasRecording) overlay = <StreamMessage icon={<VideoCameraSlashIcon size={24} />} title={t('replay.empty')} description={t('replay.emptyDesc')} />
   else if (status === 'failed') overlay = <StreamMessage title={t('replay.failed')} description={t('replay.failedDesc')} action={<RetryButton label={t('camera.retry')} onClick={() => session && void playFrom(session, positionMs ?? Date.parse(session.start))} />} />
   else if (status === 'opening') overlay = <StreamMessage title={t('replay.opening')} />
   else if (status === 'idle' || status === 'ended') {

@@ -113,7 +113,7 @@ function RecordingLink({ recording, isLowReturn }: { recording: SessionRecording
   }
   return (
     <Button variant="secondary" size="sm" className="self-start" onClick={open}>
-      <PlayCircleIcon size={16} />
+      <PlayCircleIcon size={14} />
       {isLowReturn ? t('Xem lại video phiên chiều') : t('Xem lại video lúc cảnh báo')}
     </Button>
   )
