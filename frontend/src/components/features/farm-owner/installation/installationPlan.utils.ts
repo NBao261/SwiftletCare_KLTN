@@ -122,13 +122,20 @@ export function toPlanBody(form: PlanForm): InstallationPlanInput {
   }
 }
 
-// Gợi ý cho ô chọn: mục checklist đã dùng ở các kế hoạch trước, dùng nhiều đứng trước, bỏ mục đã có trong form
-export function checklistSuggestions(plans: Pick<InstallationPlan, 'extra_checklist'>[], chosen: string[]): string[] {
-  const taken = new Set(chosen.map(item => item.trim().toLowerCase()))
+// Mục soạn sẵn theo docs/hardware/components-guide.md (mục 1–9, 14): chữ ở installationDict
+export const PRESET_CHECKLIST_KEYS = [
+  'preset.1', 'preset.2', 'preset.3', 'preset.4', 'preset.5', 'preset.6', 'preset.7', 'preset.8', 'preset.9', 'preset.10', 'preset.11',
+] as const
+
+// Gợi ý cho ô chọn: mục đã dùng ở các kế hoạch trước (dùng nhiều đứng trước), rồi mục soạn sẵn; bỏ mục đã có trong form
+export function checklistSuggestions(plans: Pick<InstallationPlan, 'extra_checklist'>[], chosen: string[], presets: string[] = []): string[] {
+  const seen = new Set(chosen.map(item => item.trim().toLowerCase()))
   const counts = new Map<string, number>()
   for (const item of plans.flatMap(plan => plan.extra_checklist)) {
     const text = item.trim()
-    if (text && !taken.has(text.toLowerCase())) counts.set(text, (counts.get(text) ?? 0) + 1)
+    if (text && !seen.has(text.toLowerCase())) counts.set(text, (counts.get(text) ?? 0) + 1)
   }
-  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'vi')).map(([text]) => text)
+  const used = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'vi')).map(([text]) => text)
+  used.forEach(text => seen.add(text.toLowerCase()))
+  return [...used, ...presets.filter(text => !seen.has(text.trim().toLowerCase()))]
 }

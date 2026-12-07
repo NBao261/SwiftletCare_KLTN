@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
+  EXTRA_CHECKLIST_MAX_LENGTH, PRESET_CHECKLIST_KEYS, canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
+import { installationDict } from '@/constants/installation.i18n'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
 
 const line = (overrides: Partial<InstallationPlanLine>): InstallationPlanLine => ({
@@ -76,6 +77,18 @@ describe('form lập kế hoạch', () => {
     expect(checklistSuggestions(plans, [])).toEqual(['Dán tem', 'Ảnh tủ điện', 'Kiểm ống'])
     expect(checklistSuggestions(plans, ['dán tem '])).toEqual(['Ảnh tủ điện', 'Kiểm ống'])
     expect(checklistSuggestions([], [])).toEqual([])
+    // Mục soạn sẵn đứng sau mục đã dùng, không lặp lại mục đã dùng hay đã chọn
+    expect(checklistSuggestions(plans, ['Đo nguồn'], ['Đo nguồn', 'dán tem', 'Bật thử quạt'])).toEqual(['Dán tem', 'Ảnh tủ điện', 'Kiểm ống', 'Bật thử quạt'])
+  })
+
+  it('mỗi mục soạn sẵn có chữ ở cả hai ngôn ngữ và vừa giới hạn độ dài', () => {
+    for (const key of PRESET_CHECKLIST_KEYS) {
+      for (const lang of ['vi', 'en'] as const) {
+        const text = installationDict[lang][key]
+        expect(text).toBeTruthy()
+        expect(text.length).toBeLessThanOrEqual(EXTRA_CHECKLIST_MAX_LENGTH)
+      }
+    }
   })
 
   it('Zone đã có Bộ điều khiển (đăng ký sau khi lập nháp) bị bỏ chọn khi sửa bản nháp', () => {

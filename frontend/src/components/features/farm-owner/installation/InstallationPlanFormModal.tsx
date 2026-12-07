@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button, FieldError, Input, Modal, SelectMenu, Textarea, Toggle } from '@/components/ui'
 import {
-  EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors,
+  EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, PRESET_CHECKLIST_KEYS, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors,
   toPlanBody, validatePlanForm, type PlanForm, type PlanFormErrorCode, type PlanZone,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
@@ -51,7 +51,7 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
 
   // Mọi kế hoạch Chủ nhà yến xem được (mọi nhà, mọi trạng thái): nguồn gợi ý checklist
   const { data: earlierPlans } = useInstallationPlans({})
-  const suggestions = checklistSuggestions(earlierPlans ?? [], form.extraChecklist)
+  const suggestions = checklistSuggestions(earlierPlans ?? [], form.extraChecklist, PRESET_CHECKLIST_KEYS.map(key => t(key)))
 
   const errors = validatePlanForm(form)
   const shown = isSubmitted ? errors : { extraChecklist: {} }
@@ -162,9 +162,10 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
           ))}
           {form.extraChecklist.length < MAX_EXTRA_CHECKLIST && (suggestions.length > 0 ? (
             // Chọn mục đã dùng ở kế hoạch trước, hoặc Khác để tự nhập; ô chọn luôn quay về dòng đầu
-            <div className="w-full sm:w-80">
+            <div className="w-full">
               <SelectMenu
                 field
+                wrapLabels
                 highlightFiltered={false}
                 value=""
                 ariaLabel={t('form.addExtra')}
