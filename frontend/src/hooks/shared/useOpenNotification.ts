@@ -8,8 +8,12 @@ import { useAuthStore } from '@/stores/authStore'
 import { useToastStore } from '@/stores/toastStore'
 import type { AppNotification } from '@/types'
 
+export type NotificationTab = 'all' | 'unread'
+// Gắn vào state của trang đích: AppShell hiện "← Quay lại Thông báo", về đúng tab đang xem
+export interface FromNotificationsState { fromNotifications?: NotificationTab }
+
 // Bấm một thông báo: đánh dấu đã đọc rồi mở trang liên quan; onNavigate chạy trước khi chuyển trang (VD đóng popup chuông)
-export function useOpenNotification(onNavigate?: () => void): (notification: AppNotification) => void {
+export function useOpenNotification(onNavigate?: () => void, fromTab: NotificationTab = 'all'): (notification: AppNotification) => void {
   const { t } = useTranslation(shellDict)
   const navigate = useNavigate()
   const role = useAuthStore(state => state.user?.role)
@@ -24,6 +28,6 @@ export function useOpenNotification(onNavigate?: () => void): (notification: App
     const target = notificationTarget(notification, role)
     if (!target) return
     onNavigate?.()
-    navigate(target.path, target.state ? { state: target.state } : undefined)
+    navigate(target.path, { state: { ...target.state, fromNotifications: fromTab } })
   }
 }

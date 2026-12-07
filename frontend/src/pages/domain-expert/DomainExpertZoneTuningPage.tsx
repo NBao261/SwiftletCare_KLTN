@@ -46,10 +46,12 @@ export default function DomainExpertZoneTuningPage() {
   const isTechnician = usePermission('FARM_TECHNICIAN');
 
   const thresholds = useExpertThresholds(zoneId);
-  const fuzzy = useExpertFuzzyTuning(zoneId);
-  const suggestion = useFuzzySuggestion(isTechnician ? undefined : zoneId);
-  const detection = useExpertDetectionTuning(zoneId);
-  const { data: verdictStats = [] } = useExpertVerdictStats(undefined, zoneId);
+  // Thợ chỉ thấy khối ngưỡng: không gọi API của hệ số mờ, tham số phát hiện, mức giảm tỷ lệ về tổ
+  const otherZoneId = isTechnician ? undefined : zoneId;
+  const fuzzy = useExpertFuzzyTuning(otherZoneId);
+  const suggestion = useFuzzySuggestion(otherZoneId);
+  const detection = useExpertDetectionTuning(otherZoneId);
+  const { data: verdictStats = [] } = useExpertVerdictStats(undefined, zoneId, !isTechnician);
 
   // Đề xuất hệ số mờ đang chờ chuyên gia duyệt của Zone
   const { total: pendingProposalsCount = 0 } = useCoefficientProposals({
@@ -69,8 +71,8 @@ export default function DomainExpertZoneTuningPage() {
   const { canDecide, canEditParameters, ownerNeedsExpert } = useExpertDecisionRights();
 
   // Mức giảm tỷ lệ chim về thuộc nhà chứa Zone đang chọn
-  const { data: houseId } = useZoneHouseId(zoneId);
-  const { data: houses } = useHouses(selectedFarmId ?? undefined);
+  const { data: houseId } = useZoneHouseId(otherZoneId);
+  const { data: houses } = useHouses(isTechnician ? undefined : selectedFarmId ?? undefined);
   const house = houses?.find(item => item._id === houseId);
   const returnRateDrop = useSaveReturnRateDrop(selectedFarmId);
 
@@ -139,8 +141,12 @@ export default function DomainExpertZoneTuningPage() {
               isResetting={resetThresholds.isPending}
               onSave={values => notify(updateThresholds.mutateAsync(values), 'Đã lưu ngưỡng môi trường')}
               onReset={() => notify(resetThresholds.mutateAsync(), 'Đã khôi phục ngưỡng mặc định')}
+              readOnly={isTechnician}
             />
           </fieldset>
+
+          {!isTechnician && (
+          <>
 
           <fieldset disabled={!canEditParameters} className="contents">
             <FuzzyTuningColumn
@@ -179,6 +185,8 @@ export default function DomainExpertZoneTuningPage() {
               onReset={() => notify(resetDetection.mutateAsync(), 'Đã khôi phục tham số phát hiện mặc định')}
             />
           </fieldset>
+          </>
+          )}
       </div>
 
     </div>

@@ -128,6 +128,7 @@ export default function DomainExpertQueuePage() {
           columns={columns}
           rows={rows}
           getRowKey={rowKey}
+          stickyHeader
           onRowClick={open}
           rowHeight={72}
           emptyNotice={t('Không có việc gì đang chờ')}

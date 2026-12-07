@@ -125,8 +125,8 @@ test('T3 — xác nhận cảnh báo kèm nguyên nhân tìm thấy tại chỗ 
 test('T4 — thiết bị của nhà được giao: danh sách của Farm Owner, mở khung chi tiết thiết bị, nút khởi động lại khoá kèm lý do khi thiết bị chưa online (FARM-FR-013, 015)', async ({ page }) => {
   const crashes = await openAsTechnician(page, '/devices', { farmId, houseId: houseA, zoneId: zoneA });
 
-  // Mở thẳng tab "Cần xử lý" khi có việc; xem "Tất cả" cho chắc thấy hết thiết bị
-  await page.getByRole('tab', { name: /Tất cả/ }).click();
+  // Mở thẳng chip "Cần xử lý" khi có việc; xem "Tất cả" cho chắc thấy hết thiết bị
+  await page.getByRole('group', { name: 'Lọc theo trạng thái thiết bị' }).getByRole('button', { name: /Tất cả/ }).click();
   // Danh sách ghi nhà và Zone của từng thiết bị; trang trại đã có ở thanh phạm vi
   await expect(page.getByText('A · Nhà điều khiển', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('A · Tầng 1', { exact: true }).first()).toBeVisible();

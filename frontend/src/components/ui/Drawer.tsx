@@ -1,6 +1,7 @@
-import { ReactNode, useEffect, useRef } from 'react'
+import { type CSSProperties, ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/Button'
+import { useVisibleViewport } from '@/components/ui/useVisibleViewport'
 
 interface DrawerProps {
   open: boolean
@@ -19,13 +20,18 @@ interface DrawerProps {
 
 const PANEL_CLASS = {
   right: 'fixed inset-y-0 right-0 z-50 w-full animate-slide-in-right',
-  bottom: 'fixed inset-x-0 bottom-0 z-50 max-h-[80vh] rounded-t-3xl pb-[env(safe-area-inset-bottom)] animate-fade-in',
+  bottom: 'fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)] animate-fade-in',
 } as const
 
 export function Drawer({ open, onClose, title, children, side = 'right', size = 'md', header, footer }: DrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Bàn phím điện thoại mở: khung co về phần nhìn thấy, thanh nút đáy nằm trên bàn phím
+  const viewport = useVisibleViewport(open)
+  let panelStyle: CSSProperties | undefined
+  if (viewport && side === 'right') panelStyle = { top: viewport.top, height: viewport.height, bottom: 'auto' }
+  if (viewport && side === 'bottom') panelStyle = { bottom: viewport.bottom, maxHeight: viewport.height * 0.8 }
 
   useEffect(() => {
     if (!open) return
@@ -74,6 +80,7 @@ export function Drawer({ open, onClose, title, children, side = 'right', size = 
         role="dialog"
         aria-modal="true"
         aria-label={title}
+        style={panelStyle}
         className={`${PANEL_CLASS[side]} ${side === 'right' ? (size === 'lg' ? 'max-w-[620px]' : 'max-w-md') : ''} flex flex-col bg-white shadow-2xl outline-none`}
       >
         <div className={header ? 'flex shrink-0 items-start justify-between gap-4 border-b border-warmGray/10 px-6 pb-4 pt-5' : 'flex h-16 shrink-0 items-center justify-between gap-3 border-b border-warmGray/10 px-6'}>

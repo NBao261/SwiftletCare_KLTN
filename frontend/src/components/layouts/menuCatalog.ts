@@ -141,6 +141,9 @@ function itemFor(role: Role, item: MenuItem, hide: string[] = []): MenuItem | nu
   return tabs.length === 1 ? { ...item, path: tabs[0].path, tabs: undefined } : { ...item, path: tabs[0].path, tabs }
 }
 
+// Mọi mục của danh mục, không lọc theo role: header tra tên trang khi role mở bằng đường dẫn một trang không có trong menu của mình
+export const ALL_MENU_ITEMS: MenuItem[] = Object.values(CATALOG).flat()
+
 export function roleMenu(role: Role): { sections: MenuSection[]; dock: MenuItem[] } {
   const plan = ROLE_PLAN[role]
   const sections = plan.sections

@@ -5,7 +5,7 @@ import { Badge, Button, FilterChip, Input, Modal, SelectMenu } from '@/component
 import ActionsMenu from '@/components/ui/ActionsMenu'
 import type { DataTableColumn } from '@/components/ui/DataTable'
 import FixedRowsTable from '@/components/ui/FixedRowsTable'
-import TableEmptyState from '@/components/common/TableEmptyState'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
@@ -25,8 +25,8 @@ const ROLES: RosterShift['role'][] = ['PRIMARY', 'BACKUP']
 interface ShiftRow { shift: RosterShift; index: number }
 
 interface HouseRosterSectionProps {
-  // Chip chọn nhóm, hiện trên tiêu đề trong cùng thẻ
-  top?: ReactNode
+  // Chip chọn nhóm, ngay dưới tiêu đề trong cùng thẻ
+  filters?: ReactNode
   // Ô tìm kiếm (cùng hàng nút Thêm ca) và từ khoá đã viết thường: chỉ hiện ca của thợ có tên khớp
   searchBox?: ReactNode
   query: string
@@ -40,7 +40,7 @@ interface HouseRosterSectionProps {
 type Editing = { index: number | null } | null
 
 // lịch trực theo tuần của 1 nhà, Farm Owner thêm / sửa / xoá ca
-export default function HouseRosterSection({ top, searchBox, query, farmId, houseId, technicians }: HouseRosterSectionProps) {
+export default function HouseRosterSection({ filters, searchBox, query, farmId, houseId, technicians }: HouseRosterSectionProps) {
   const { t } = useTranslation(farmDict)
   const { data: houses } = useHouses(farmId)
   const { data: roster = [], isLoading, isError, refetch } = useHouseRoster(houseId)
@@ -107,7 +107,8 @@ export default function HouseRosterSection({ top, searchBox, query, farmId, hous
     },
   ]
 
-  let body = (
+  // Không có ca (hoặc không ca nào khớp từ khoá): khung viền đứt giãn tới chân trang như các trang khác
+  let body = rows.length === 0 ? <FilteredEmptyState title={emptyText} /> : (
     <FixedRowsTable
       columns={columns}
       rows={rows}
@@ -115,7 +116,6 @@ export default function HouseRosterSection({ top, searchBox, query, farmId, hous
       rowHeight={MEMBER_ROW_HEIGHT}
       pageSize={MEMBER_PAGE_SIZE}
       emptyNotice={emptyText}
-      emptyContent={<TableEmptyState title={emptyText} />}
     />
   )
   if (isLoading) body = <LoadingSkeleton count={2} className="h-12 w-full" />
@@ -130,7 +130,8 @@ export default function HouseRosterSection({ top, searchBox, query, farmId, hous
 
   return (
     <FarmFrame
-      top={top}
+      className="flex-1"
+      filters={filters}
       title={t('roster.title', { n: roster.length })}
       description={t('roster.desc')}
       action={(

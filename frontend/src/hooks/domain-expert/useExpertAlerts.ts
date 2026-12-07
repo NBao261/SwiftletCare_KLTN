@@ -21,11 +21,12 @@ export interface AlertFilters {
 const PAGE_SIZE = 10
 
 // 2. Thống kê tỷ lệ xác nhận theo loại
-export function useExpertVerdictStats(farmId?: string, zoneId?: string) {
+export function useExpertVerdictStats(farmId?: string, zoneId?: string, enabled = true) {
   return useQuery<ExpertVerdictStats[]>({
     queryKey: ['expert', 'verdict-stats', farmId, zoneId],
     queryFn: () => expertService.getVerdictStats({ farmId, zoneId }),
     staleTime: 5 * 60_000,
+    enabled,
   })
 }
 

@@ -1,4 +1,8 @@
 // Đổi nội dung thì sửa cả bản VI/EN, tăng POLICY_VERSION và ngày hiệu lực
+import { useEffect, useState } from 'react';
+import { ShieldCheckIcon } from '@phosphor-icons/react';
+
+import { cn } from '@/lib/cn';
 import { useLanguageStore, type Lang } from '@/stores/languageStore';
 
 const POLICY_VERSION = '1.2';
@@ -227,54 +231,135 @@ const SECTIONS_EN: PolicySection[] = [
   },
 ];
 
-const POLICY_TEXT: Record<Lang, { heading: string; versionLabel: string; effectiveLabel: string; contents: string; sections: PolicySection[] }> = {
-  vi: { heading: 'Chính sách quyền riêng tư', versionLabel: 'Phiên bản', effectiveLabel: 'Hiệu lực từ', contents: 'Mục lục', sections: SECTIONS_VI },
-  en: { heading: 'Privacy policy', versionLabel: 'Version', effectiveLabel: 'Effective from', contents: 'Contents', sections: SECTIONS_EN },
+const POLICY_TEXT: Record<Lang, { heading: string; lead: string; versionLabel: string; effectiveLabel: string; contents: string; sections: PolicySection[] }> = {
+  vi: {
+    heading: 'Chính sách quyền riêng tư',
+    lead: 'SwiftletCare thu thập dữ liệu gì, dùng vào việc gì, ai được xem và bạn có những quyền nào.',
+    versionLabel: 'Phiên bản',
+    effectiveLabel: 'Hiệu lực từ',
+    contents: 'Mục lục',
+    sections: SECTIONS_VI,
+  },
+  en: {
+    heading: 'Privacy policy',
+    lead: 'What data SwiftletCare collects, what it is used for, who can see it and what your rights are.',
+    versionLabel: 'Version',
+    effectiveLabel: 'Effective from',
+    contents: 'Contents',
+    sections: SECTIONS_EN,
+  },
 };
+
+// Tiêu đề mục có sẵn số ("1. Phạm vi…"): tách số ra ô tròn riêng
+const stripNumber = (title: string): string => title.replace(/^\d+\.\s*/, '');
 
 // Mục lục cuộn mượt tới từng mục (khung cuộn của ứng dụng không phải cửa sổ nên không dùng link #)
 function scrollToSection(index: number): void {
   document.getElementById(`policy-section-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-// headingLevel: trang công khai không có header nên tiêu đề là h1; trong khung app tên trang đã là h1
+// Mục đang đọc: mục gần mép trên màn hình nhất, để mục lục tô đậm
+function useActiveSection(count: number): number {
+  const [activeIndex, setActiveIndex] = useState(0);
+  useEffect(() => {
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) setActiveIndex(Number((entry.target as HTMLElement).dataset.index));
+      }
+    }, { rootMargin: '0px 0px -70% 0px' });
+    for (let index = 0; index < count; index += 1) {
+      const section = document.getElementById(`policy-section-${index}`);
+      if (section) observer.observe(section);
+    }
+    return () => observer.disconnect();
+  }, [count]);
+  return activeIndex;
+}
+
 export default function PrivacyPolicy({ headingLevel: Heading = 'h1' }: { headingLevel?: 'h1' | 'h2' }): JSX.Element {
   const lang = useLanguageStore(state => state.lang);
   const text = POLICY_TEXT[lang];
+  const activeIndex = useActiveSection(text.sections.length);
+
   return (
-    <>
-      <Heading className="text-h1 text-charcoal">{text.heading}</Heading>
-      <p className="mt-1 text-small text-warmGray">
-        {text.versionLabel} {POLICY_VERSION} · {text.effectiveLabel} {EFFECTIVE_DATE}
-      </p>
+    <div className="flex flex-col gap-8">
+      {/* Đầu trang: tên chính sách, một câu tóm tắt, phiên bản và ngày hiệu lực */}
+      <header className="flex flex-col gap-4 border-b border-warmGray/15 pb-6 sm:flex-row sm:items-start">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-charcoal text-limeMist">
+          <ShieldCheckIcon size={24} />
+        </span>
+        <div className="flex min-w-0 flex-col gap-2">
+          <Heading className="text-h1 text-charcoal">{text.heading}</Heading>
+          <p className="text-body text-graphite">{text.lead}</p>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-limeMist/60 px-3 py-1 text-small font-medium text-charcoal">
+              {text.versionLabel} {POLICY_VERSION}
+            </span>
+            <span className="rounded-full bg-warmGray/10 px-3 py-1 text-small font-medium text-graphite">
+              {text.effectiveLabel} {EFFECTIVE_DATE}
+            </span>
+          </div>
+        </div>
+      </header>
 
-      {/* Mục lục: chính sách dài 9 mục nên cho nhảy thẳng tới mục cần đọc */}
-      <nav aria-label={text.contents} className="mt-4 flex flex-wrap gap-2">
-        {text.sections.map((section, index) => (
-          <button
-            key={section.title}
-            type="button"
-            onClick={() => scrollToSection(index)}
-            className="rounded-full border border-warmGray/20 px-3 py-1 text-small font-medium text-graphite transition-colors hover:border-warmGray/40 hover:text-charcoal"
-          >
-            {section.title}
-          </button>
-        ))}
-      </nav>
+      <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+        {/* Mục lục: hàng nút trên màn nhỏ, cột dính bên trái trên màn lớn */}
+        <nav aria-label={text.contents} className="lg:sticky lg:top-6">
+          <p className="label-caption mb-2 hidden lg:block">{text.contents}</p>
+          <ol className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-0.5 lg:border-l lg:border-warmGray/15">
+            {text.sections.map((section, index) => {
+              const isActive = index === activeIndex;
+              return (
+                <li key={section.title}>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection(index)}
+                    aria-current={isActive ? 'location' : undefined}
+                    className={cn(
+                      'flex w-full items-start gap-2 rounded-full border px-3 py-1 text-left text-small font-medium transition-colors duration-150',
+                      'lg:-ml-px lg:rounded-none lg:rounded-r-lg lg:border-0 lg:border-l-2 lg:py-1.5',
+                      isActive
+                        ? 'border-charcoal bg-charcoal text-white lg:bg-warmGray/10 lg:text-charcoal'
+                        : 'border-warmGray/20 text-graphite hover:text-charcoal lg:border-transparent lg:hover:bg-warmGray/10',
+                    )}
+                  >
+                    <span className="tabular-nums">{index + 1}.</span>
+                    <span>{stripNumber(section.title)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
 
-      {text.sections.map((section, index) => (
-        <section key={section.title} id={`policy-section-${index}`} className="mt-6 scroll-mt-24">
-          <h2 className="text-h3 text-charcoal">{section.title}</h2>
-          {section.items && (
-            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-body text-charcoal">
-              {section.items.map(item => <li key={item}>{item}</li>)}
-            </ul>
-          )}
-          {section.paragraphs?.map(paragraph => (
-            <p key={paragraph} className="mt-2 text-body text-charcoal">{paragraph}</p>
+        <div className="flex min-w-0 flex-col">
+          {text.sections.map((section, index) => (
+            <section
+              key={section.title}
+              id={`policy-section-${index}`}
+              data-index={index}
+              className={cn('scroll-mt-6 py-6 first:pt-0', index > 0 && 'border-t border-warmGray/15')}
+            >
+              <h2 className="flex items-center gap-3 text-h3 text-charcoal">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warmGray/10 text-small font-semibold tabular-nums">
+                  {index + 1}
+                </span>
+                {stripNumber(section.title)}
+              </h2>
+              <div className="mt-3 flex flex-col gap-3 sm:pl-11">
+                {section.items && (
+                  <ul className="flex list-disc flex-col gap-2 pl-5 text-body text-charcoal marker:text-warmGray">
+                    {section.items.map(item => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+                {section.paragraphs?.map(paragraph => (
+                  <p key={paragraph} className="text-body text-charcoal">{paragraph}</p>
+                ))}
+              </div>
+            </section>
           ))}
-        </section>
-      ))}
-    </>
+        </div>
+      </div>
+    </div>
   );
 }

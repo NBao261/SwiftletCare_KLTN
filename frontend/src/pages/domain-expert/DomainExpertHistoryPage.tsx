@@ -279,7 +279,7 @@ export default function DomainExpertHistoryPage() {
   if (selectedFarmId && !isLoading && !isError && records.length > 0) {
     body = (
       <>
-        <DataTable columns={columns} rows={records} getRowKey={item => item._id} minTableWidth={1000} />
+        <DataTable columns={columns} rows={records} getRowKey={item => item._id} minTableWidth={1000} stickyHeader />
         <Pagination page={page} limit={pageSize} total={total} onChange={setPage} variant="full" />
       </>
     )
@@ -297,7 +297,7 @@ export default function DomainExpertHistoryPage() {
       )}
     >
       {/* Ô lọc bên trái, danh sách mở sang phải không bị mép trang che */}
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2">
         <SelectMenu
           value={actionType}
           options={ACTION_OPTIONS}

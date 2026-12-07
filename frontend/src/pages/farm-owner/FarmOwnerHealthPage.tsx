@@ -21,10 +21,11 @@ import { usePermission } from '@/hooks/common/usePermission';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useScopeFilter } from '@/hooks/shared/useScopeFilter';
 import { useDownloadHealthCsv, useHealthDays } from '@/hooks/shared/useHealthDays';
-import { cn } from '@/lib/cn';
+import StatusTabs from '@/components/common/StatusTabs';
 import { useToastStore } from '@/stores/toastStore';
 import type { HouseHealthDay } from '@/types';
 import LoadError from '@/components/ui/LoadError'
+import { IconChevronDown } from '@/components/ui/icons'
 
 // Khoảng ngày xem được (thêm hôm nay, tối đa 31 ngày một lần đọc)
 const RANGE_DAYS = [7, 14, 30] as const;
@@ -112,25 +113,14 @@ export default function FarmOwnerHealthPage(): JSX.Element {
     </>
   );
 
-  // Tab pill như AdminUsersPage, trên thẻ: bảng ngày và bảng báo cáo, mỗi lúc 1 thẻ
+  // Hàng tab dùng chung StatusTabs, trên thẻ: bảng ngày và bảng báo cáo, mỗi lúc 1 thẻ
   const tabs = (
-    <div className="inline-flex gap-1 self-start rounded-full bg-warmGray/10 p-1" role="tablist" aria-label={t('page.tabs')}>
-      {visibleTabs.map(value => (
-        <button
-          key={value}
-          type="button"
-          role="tab"
-          aria-selected={tab === value}
-          onClick={() => setTab(value)}
-          className={cn(
-            'h-9 whitespace-nowrap rounded-full px-4 text-small font-semibold transition-colors duration-150',
-            tab === value ? 'bg-white text-charcoal shadow-card' : 'text-warmGray hover:text-charcoal',
-          )}
-        >
-          {t(`${value}.title`)}
-        </button>
-      ))}
-    </div>
+    <StatusTabs
+      ariaLabel={t('page.tabs')}
+      value={tab}
+      onChange={setTab}
+      tabs={visibleTabs.map(value => ({ id: value, label: t(`${value}.title`) }))}
+    />
   );
 
   if (scope.farms.length === 0 && !scope.isLoading) {
@@ -204,8 +194,9 @@ export default function FarmOwnerHealthPage(): JSX.Element {
 
               {/* Bảng đầy đủ các ngày: gập lại để trang không lặp dải ô ngày */}
               <details className="group rounded-2xl border border-warmGray/15">
-                <summary className="flex cursor-pointer select-none items-center justify-between gap-3 rounded-2xl px-5 py-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:bg-warmGray/10 group-open:rounded-b-none">
+                <summary className="flex list-none [&::-webkit-details-marker]:hidden cursor-pointer select-none items-center justify-between gap-3 rounded-2xl px-5 py-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:bg-warmGray/10 group-open:rounded-b-none">
                   {t('overview.tableToggle', { n: days.length })}
+                  <IconChevronDown className="h-4 w-4 shrink-0 text-warmGray transition-transform duration-150 group-open:rotate-180" />
                 </summary>
                 <div className="flex flex-col gap-4 px-5 pb-5">
                   {canRate && (

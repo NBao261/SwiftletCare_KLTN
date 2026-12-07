@@ -1,4 +1,4 @@
-import { Suspense, useLayoutEffect, useRef, useState } from 'react'
+import { type CSSProperties, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { Outlet, Link, useLocation } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { useBreadcrumbStore } from '@/stores/breadcrumbStore'
@@ -10,6 +10,7 @@ import SectionTabs from '@/components/common/SectionTabs'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import { useAlertNotifications } from '@/hooks/shared/useAlertNotifications'
 import { useInAppNotificationListener } from '@/hooks/shared/useNotifications'
+import type { FromNotificationsState, NotificationTab } from '@/hooks/shared/useOpenNotification'
 import { useTranslation as useI18next } from 'react-i18next'
 import { t } from '@/i18n'
 
@@ -24,9 +25,19 @@ export default function AppShell({
   useAlertNotifications()
   // thông báo trong ứng dụng mới: làm mới hộp thư và hiện toast ở mọi trang
   useInAppNotificationListener()
-  const back = useBreadcrumbStore(s => s.back)
+  const pageBack = useBreadcrumbStore(s => s.back)
   // Chuyển trang thì ErrorBoundary tự hồi phục
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
+  // Mở từ thông báo: nhớ theo đường dẫn, vì đổi tab hay bỏ ?highlight trong trang làm mất history state
+  const fromTab = (location.state as FromNotificationsState | null)?.fromNotifications
+  const [notifBack, setNotifBack] = useState<{ pathname: string; tab: NotificationTab } | null>(null)
+  if (fromTab && (notifBack?.pathname !== pathname || notifBack.tab !== fromTab)) setNotifBack({ pathname, tab: fromTab })
+  if (!fromTab && notifBack && notifBack.pathname !== pathname) setNotifBack(null)
+  // Nguồn thông báo thắng nút quay lại riêng của trang (VD báo cáo sức khoẻ mở từ thông báo về Thông báo)
+  const back = notifBack?.pathname === pathname
+    ? { to: '/notifications', label: 'Thông báo', state: { tab: notifBack.tab } }
+    : pageBack
   // Đổi ngôn ngữ thì remount nội dung để t() trong hàm thường ra đúng ngôn ngữ
   const { i18n } = useI18next()
   const [scrolled, setScrolled] = useState(false)
@@ -54,7 +65,8 @@ export default function AppShell({
         <main
           ref={mainRef}
           onScroll={e => setScrolled(e.currentTarget.scrollTop > 0)}
-          style={{ paddingTop: headerHeight }}
+          // --app-header-h: chỗ ghim tiêu đề bảng (DataTable stickyHeader), ngay dưới header
+          style={{ paddingTop: headerHeight, '--app-header-h': `${headerHeight}px` } as CSSProperties}
           className="relative z-10 flex flex-1 flex-col overflow-y-auto bg-stone pb-28 lg:pb-8"
         >
           {/* Container căn giữa ở màn hình rộng */}

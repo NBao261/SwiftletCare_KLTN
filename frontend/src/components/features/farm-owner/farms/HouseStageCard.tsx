@@ -12,7 +12,7 @@ import type { House, HouseStage } from '@/types'
 
 const STAGES: HouseStage[] = ['ATTRACTING', 'OCCUPIED']
 
-// giai đoạn nhà: Farm Owner hoặc Domain Expert bấm ô còn lại để chuyển (có xác nhận), người khác chỉ xem
+// giai đoạn nhà: Farm Owner hoặc Domain Expert bấm ô còn lại để chuyển (có xác nhận); Farm Technician chỉ thấy nhãn giai đoạn hiện tại
 export default function HouseStageCard({ house, canEdit }: { house: House; canEdit: boolean }) {
   const { t, date } = useTranslation(farmDict)
   const push = useToastStore(state => state.push)
@@ -39,6 +39,12 @@ export default function HouseStageCard({ house, canEdit }: { house: House; canEd
 
   return (
     <FarmFrame title={t('stage.title')} help={t('stage.desc')}>
+      {!canEdit ? (
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="rounded-full bg-accent-50 px-3 py-1 text-sm font-semibold text-charcoal ring-1 ring-accent-600">{t(`stage.${current}`)}</span>
+          <span className="text-xs text-warmGray">{t(`stage.${current}Hint`)}</span>
+        </p>
+      ) : (
       <div role="radiogroup" aria-label={t('stage.title')} className="grid grid-cols-2 gap-2">
         {STAGES.map(stage => {
           const isActive = stage === current
@@ -48,13 +54,12 @@ export default function HouseStageCard({ house, canEdit }: { house: House; canEd
               type="button"
               role="radio"
               aria-checked={isActive}
-              disabled={!canEdit || isActive}
+              disabled={isActive}
               onClick={() => setTarget(stage)}
               className={cn(
                 'flex flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-left transition-colors',
                 isActive ? 'border-accent-600 bg-accent-50' : 'border-warmGray/15 bg-white',
-                canEdit && !isActive && 'hover:border-charcoal/40',
-                !canEdit && !isActive && 'opacity-60',
+                !isActive && 'hover:border-charcoal/40',
               )}
             >
               <span className="text-sm font-semibold text-charcoal">{t(`stage.${stage}`)}</span>
@@ -63,9 +68,12 @@ export default function HouseStageCard({ house, canEdit }: { house: House; canEd
           )
         })}
       </div>
+      )}
       {/* mt-auto: dòng cuối nằm sát đáy khi thẻ cao bằng thẻ bên cạnh */}
       <p className="text-xs italic text-warmGray">{lastChange ? t('stage.lastChange', { date: date(lastChange) }) : t('stage.neverChanged')}</p>
 
+      {/* Mức giảm tỷ lệ chim về là tham số của chuyên gia: Farm Technician không xem */}
+      {canEdit && (
       <div className="mt-auto flex items-center justify-between gap-4 border-t border-warmGray/15 pt-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-charcoal">{t('tuning.birdDrop')}</p>
@@ -75,6 +83,7 @@ export default function HouseStageCard({ house, canEdit }: { house: House; canEd
           {returnRateDrop === undefined ? NO_VALUE : `${returnRateDrop}%`}
         </p>
       </div>
+      )}
 
       <ConfirmModal
         open={!!target}

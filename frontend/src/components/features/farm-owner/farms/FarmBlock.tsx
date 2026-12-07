@@ -21,11 +21,13 @@ interface FarmBlockProps {
   onApplyProfile?: () => void
   // Bảng nhà yến của farm
   children: ReactNode
+  // VD flex-1: thẻ cuối giãn tới chân trang
+  className?: string
 }
 
 // 1 trang trại là 1 thẻ: tên, địa chỉ, nút thêm nhà và menu sửa / xoá ở đầu thẻ, bảng nhà yến ngay dưới
 export default function FarmBlock({
-  farm, houseCount, deviceCount, isPrimary, canEdit, canAddHouse, onEdit, onDelete, onAddHouse, onApplyProfile, children,
+  farm, houseCount, deviceCount, isPrimary, canEdit, canAddHouse, onEdit, onDelete, onAddHouse, onApplyProfile, children, className,
 }: FarmBlockProps) {
   const { t, num } = useTranslation(farmDict)
   const hasDevices = deviceCount > 0
@@ -40,6 +42,7 @@ export default function FarmBlock({
 
   return (
     <SectionCard
+      className={className}
       title={<>{farm.name}{isPrimary && <Badge tone="neutral">{t('manage.primary')}</Badge>}</>}
       description={farm.coordinates ? (farm.address || NO_VALUE) : <>{farm.address || NO_VALUE}<span className="text-climateOrange"> · {t('farmForm.noLocation')}</span></>}
       action={(canAddHouse || menuItems.length > 0) && (

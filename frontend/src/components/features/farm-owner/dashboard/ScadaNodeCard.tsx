@@ -149,7 +149,7 @@ export default function ScadaNodeCard({ node, zoneLabel, controlOutput, duration
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-small font-semibold text-graphite">{t(relay.labelKey)}</p>
-                  <p className={cn('text-2xl font-extrabold leading-none', isOn ? 'text-charcoal' : 'text-warmGray')}>{isOn ? t('relay.on') : t('relay.off')}</p>
+                  <p className={cn('mt-0.5 text-2xl font-extrabold leading-tight', isOn ? 'text-charcoal' : 'text-warmGray')}>{isOn ? t('relay.on') : t('relay.off')}</p>
                 </div>
               </div>
 

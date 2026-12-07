@@ -84,7 +84,7 @@ export default function ProfilePopover() {
 
           <div className="space-y-0.5 p-1.5">
             <MenuItem icon={<UserCog width={16} height={16} />} label={t('profile.accountSettings')} onClick={() => goTo('/settings')} />
-            <MenuItem icon={<ShieldCheck width={16} height={16} />} label={t('profile.privacy')} onClick={() => goTo('/settings/privacy')} />
+            <MenuItem icon={<ShieldCheck width={16} height={16} />} label={t('profile.privacy')} onClick={() => goTo('/settings?tab=privacy')} />
           </div>
 
           <div className="border-t border-gray-200 p-1.5">

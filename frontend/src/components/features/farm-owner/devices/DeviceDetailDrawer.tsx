@@ -49,8 +49,9 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
   const push = useToastStore(state => state.push);
   const sendCommand = useSendNodeCommand();
   const openZoneTuning = useOpenZoneTuning();
-  // Lịch loa ru chỉ Farm Owner đặt; danh sách bài thì Farm Technician cũng xem được (chỉ đọc)
+  // Lịch loa ru chỉ Farm Owner đặt, Tech và Expert xem (BR-07); danh sách bài thì Farm Technician cũng xem được (chỉ đọc)
   const canOperateSpeaker = usePermission('FARM_OWNER');
+  const canSeeSchedule = usePermission('FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT');
   const canSeeTracks = usePermission('FARM_OWNER', 'FARM_TECHNICIAN');
   const [popup, setPopup] = useState<DevicePopup>();
 
@@ -124,7 +125,7 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
           {t('action.thresholds')}
         </button>
       )}
-      {isSensor && canOperateSpeaker && (
+      {isSensor && canSeeSchedule && (
         <button type="button" className={cn(DETAIL_BUTTON_CLASS, 'inline-flex items-center gap-1.5')} onClick={() => setPopup('schedule')}>
           <CalendarBlankIcon size={14} />
           {t('action.schedule')}
@@ -175,7 +176,7 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
         )}
       </Drawer>
 
-      {popup === 'schedule' && node && <SpeakerScheduleModal node={node} onClose={closePopup} />}
+      {popup === 'schedule' && node && <SpeakerScheduleModal node={node} onClose={closePopup} readOnly={!canOperateSpeaker} />}
       {popup === 'tracks' && node && <LullabyTracksModal node={node} onClose={closePopup} />}
       {popup === 'move' && device && <MoveControllerModal device={device} onClose={closePopup} />}
       {popup === 'replace' && device && <ReplaceControllerModal device={device} onClose={closePopup} />}

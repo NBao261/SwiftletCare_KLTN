@@ -18,11 +18,12 @@ export const HEALTH_STYLE: Record<HouseHealth, { badge: string; card: string; ic
     iconBox: 'bg-warmGray/10 text-charcoal',
     banner: 'border-accent-600 bg-accent-600 text-xs text-charcoal',
   },
+  // Cam safetyOrange như huy hiệu số trên tab và mức Cao (FE_Design 2.6.1)
   ALERT: {
-    badge: 'border-orange-600/40 bg-orange-100 text-orange-800',
-    card: 'border-orange-600/30 shadow-sm',
-    iconBox: 'bg-orange-100 text-orange-800',
-    banner: 'border-orange-600/50 bg-orange-100 text-orange-800',
+    badge: 'border-safetyOrange bg-safetyOrange text-white',
+    card: 'border-safetyOrange/40 shadow-sm',
+    iconBox: 'bg-safetyOrange/10 text-safetyOrange',
+    banner: 'border-safetyOrange/50 bg-safetyOrange/10 text-safetyOrange',
   },
 }
 

@@ -13,6 +13,7 @@ import { useToastStore } from '@/stores/toastStore'
 import { restartBlockReason, type RestartBlockCode } from '@/lib/deviceCommand'
 import { t, translated } from '@/i18n'
 import type { DeviceStatus, NodeCommandInput, SystemNodeStatusItem } from '@/types'
+import { versionLabel } from '@/lib/helpers'
 
 const STATUS_TONE: Record<DeviceStatus, BadgeTone> = {
   ONLINE: 'positive', OFFLINE: 'neutral', PENDING: 'warning', // ERROR/DEGRADED đã bỏ
@@ -125,7 +126,7 @@ export default function DeviceDetailDrawer({ node, onClose }: { node: SystemNode
           {/* 2 dòng giờ:phút:giây (đậm) / ngày (chữ thường, không xám) */}
           <Row label="Lần kết nối cuối"><HeartbeatTime at={node.last_heartbeat} plainDate /></Row>
           <Row label="Wi-Fi"><WifiSignal node={node} /></Row>
-          <Row label="Firmware">{node.firmware_version ? `v${node.firmware_version}` : <Muted>—</Muted>}</Row>
+          <Row label="Firmware">{node.firmware_version ? versionLabel(node.firmware_version) : <Muted>—</Muted>}</Row>
           <Row label="Ngày kích hoạt">{node.registered_at ? DAY.format(new Date(node.registered_at)) : <Muted>—</Muted>}</Row>
         </Section>
 

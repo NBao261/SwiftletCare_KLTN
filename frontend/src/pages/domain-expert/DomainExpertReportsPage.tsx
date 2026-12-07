@@ -1,5 +1,6 @@
 // DomainExpertReportsPage: Báo cáo & Kết luận, Ngày đánh giá lệch & Mức chỉ số, Kết luận mùa vụ
 import { useSearchParams } from 'react-router-dom';
+import StatusTabs from '@/components/common/StatusTabs';
 import { useZoneStore } from '@/stores/zoneStore';
 import { t as i18nT } from '@/i18n';
 import DisagreementsSection from '@/components/common/DisagreementsSection';
@@ -94,55 +95,18 @@ export default function DomainExpertReportsPage() {
   return (
     <div className="relative z-10 w-full flex-1 flex flex-col gap-5">
       <div className="w-full max-w-screen-xl mx-auto flex flex-col gap-5">
-        {/* Tabs kiểu SectionTabs, mô tả 1 dòng */}
+        {/* Hàng tab dùng chung StatusTabs, mô tả 1 dòng */}
         <div className="flex flex-wrap items-center gap-4">
-          <nav aria-label={i18nT('Báo cáo và ngày đánh giá khác hệ thống')} className="inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-warmGray/10 p-1 max-sm:flex-wrap max-sm:rounded-3xl">
-            <button
-              type="button"
-              onClick={() => setTab('reports')}
-              aria-current={activeTab === 'reports' ? 'page' : undefined}
-              className={`flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-4 text-small font-semibold transition-colors duration-150 ${
-                activeTab === 'reports'
-                  ? 'bg-white text-charcoal shadow-card'
-                  : 'text-warmGray hover:text-charcoal'
-              }`}
-            >
-              {i18nT('Báo cáo & kết luận')}
-            </button>
-
-            {canReviewDisagreements && (
-            <button
-              type="button"
-              onClick={() => setTab('disagreements')}
-              aria-current={activeTab === 'disagreements' ? 'page' : undefined}
-              className={`flex h-9 items-center gap-2 whitespace-nowrap rounded-full px-4 text-small font-semibold transition-colors duration-150 ${
-                activeTab === 'disagreements'
-                  ? 'bg-white text-charcoal shadow-card'
-                  : 'text-warmGray hover:text-charcoal'
-              }`}
-            >
-              {i18nT('Ngày đánh giá khác')}
-              {disagreeingDaysCount > 0 && (
-                <span className="rounded-full bg-orange-600 px-2 py-0.5 text-small font-bold tabular-nums text-white">
-                  {disagreeingDaysCount}
-                </span>
-              )}
-            </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setTab('harvest-cycles')}
-              aria-current={activeTab === 'harvest-cycles' ? 'page' : undefined}
-              className={`flex h-9 items-center whitespace-nowrap rounded-full px-4 text-small font-semibold transition-colors duration-150 ${
-                activeTab === 'harvest-cycles'
-                  ? 'bg-white text-charcoal shadow-card'
-                  : 'text-warmGray hover:text-charcoal'
-              }`}
-            >
-              {i18nT('Kết luận mùa vụ')}
-            </button>
-          </nav>
+          <StatusTabs
+            ariaLabel={i18nT('Báo cáo và ngày đánh giá khác hệ thống')}
+            value={activeTab}
+            onChange={setTab}
+            tabs={[
+              { id: 'reports', label: i18nT('Báo cáo & kết luận') },
+              ...(canReviewDisagreements ? [{ id: 'disagreements' as const, label: i18nT('Ngày đánh giá khác'), badge: disagreeingDaysCount }] : []),
+              { id: 'harvest-cycles', label: i18nT('Kết luận mùa vụ') },
+            ]}
+          />
           {/* Mô tả tab nằm dòng riêng dưới hàng tab, không đứng cạnh như một tab bị khoá */}
           <p className="w-full text-small text-warmGray">
             {getTabDescription(activeTab)}

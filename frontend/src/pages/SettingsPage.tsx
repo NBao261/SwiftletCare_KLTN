@@ -1,13 +1,14 @@
 import { useState, useEffect, FormEvent, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  BellIcon, EnvelopeIcon, MoonIcon, PhoneIcon, ShieldCheckIcon, ShieldIcon,
+  BellIcon, EnvelopeIcon, MoonIcon, PhoneIcon, ShieldCheckIcon,
   TelegramLogoIcon, TrashIcon, type Icon,
 } from '@phosphor-icons/react'
 import { useAuthStore } from '@/stores/authStore'
 import { useAuth } from '@/hooks/auth/useAuth'
 import { usePermission } from '@/hooks/common/usePermission'
 import { Avatar, Button, Input, TimePicker, Toggle } from '@/components/ui'
+import PrivacyPolicy from '@/components/common/PrivacyPolicy'
 import StatusTabs from '@/components/common/StatusTabs'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import { useToastStore } from '@/stores/toastStore'
@@ -28,13 +29,12 @@ import {
 import type { SeverityLevel } from '@/types'
 import { PASSWORD_MAX_LENGTH, validatePasswordReset } from '@/validations/common/passwordChange.validation'
 
-// Ba nhóm: Tài khoản (hồ sơ, mật khẩu), Thông báo (kênh nhận), Quyền riêng tư và dữ liệu (chính sách, xoá tài khoản)
-const TABS = ['account', 'notifications', 'privacy'] as const
+// Hai nhóm: Tài khoản và thông báo (hồ sơ, mật khẩu, rồi kênh nhận), Quyền riêng tư và dữ liệu (nội dung chính sách, cuối trang là yêu cầu xoá tài khoản)
+const TABS = ['account', 'privacy'] as const
 type SettingsTab = typeof TABS[number]
 
 const TAB_LABEL: Record<SettingsTab, string> = {
-  account: 'Tài khoản',
-  notifications: 'Thông báo',
+  account: 'Tài khoản và thông báo',
   privacy: 'Quyền riêng tư và dữ liệu',
 }
 
@@ -43,9 +43,13 @@ export default function SettingsPage() {
   const user = useAuthStore(s => s.user)
   const isAlertRecipient = usePermission('FARM_OWNER', 'FARM_TECHNICIAN')
   const isFarmOwner = usePermission('FARM_OWNER')
-  // Tab nằm trên URL (?tab=notifications) để chuông và menu mở thẳng đúng nhóm
+  // Tab nằm trên URL (?tab=privacy) để menu mở thẳng đúng nhóm; ?tab=notifications (chuông) mở tab đầu và cuộn tới phần thông báo
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: SettingsTab = TABS.find(value => value === searchParams.get('tab')) ?? 'account'
+  const isNotificationsLink = searchParams.get('tab') === 'notifications'
+  useEffect(() => {
+    if (isNotificationsLink) document.getElementById('settings-notifications')?.scrollIntoView({ block: 'start' })
+  }, [isNotificationsLink])
   const setTab = (value: SettingsTab) => setSearchParams(previous => {
     const next = new URLSearchParams(previous)
     if (value === 'account') next.delete('tab')
@@ -56,7 +60,7 @@ export default function SettingsPage() {
   if (!user) return null
 
   return (
-    <div className="flex w-full max-w-4xl flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
       <StatusTabs
         ariaLabel={t('Nhóm cài đặt')}
         value={tab}
@@ -67,26 +71,29 @@ export default function SettingsPage() {
       {tab === 'account' && (
         <>
           <ProfileCard />
-          <SecurityCard />
+          <SettingsGroup>
+            <SecurityCard />
+          </SettingsGroup>
+          <SettingsGroup id="settings-notifications" title="Thông báo">
+            {isAlertRecipient ? (
+              <>
+                <AlertChannelsCard />
+                {isFarmOwner && <QuietHoursCard />}
+                <TelegramCard />
+              </>
+            ) : <InAppOnlyCard />}
+          </SettingsGroup>
         </>
-      )}
-
-      {tab === 'notifications' && (
-        isAlertRecipient ? (
-          <>
-            <AlertChannelsCard />
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              {isFarmOwner && <QuietHoursCard />}
-              <TelegramCard />
-            </div>
-          </>
-        ) : <InAppOnlyCard />
       )}
 
       {tab === 'privacy' && (
         <>
-          <PolicyCard />
-          <DeletionCard />
+          <article className="rounded-2xl border border-warmGray/15 bg-white p-6 shadow-card sm:p-8">
+            <PrivacyPolicy headingLevel="h2" />
+          </article>
+          <SettingsGroup danger>
+            <DeletionCard />
+          </SettingsGroup>
         </>
       )}
     </div>
@@ -98,18 +105,18 @@ function ProfileCard() {
   const user = useAuthStore(s => s.user)
   if (!user) return null
   return (
-    <section className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl border border-warmGray/15 bg-white p-5 shadow-card">
-      <div className="flex min-w-0 flex-1 items-center gap-4">
+    <section className="flex flex-col gap-5 rounded-2xl border border-warmGray/15 bg-white p-6 shadow-card lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 items-center gap-4">
         <Avatar name={user.full_name} size="lg" />
         <div className="min-w-0">
-          <p className="truncate text-h2 text-charcoal">{user.full_name}</p>
-          <span className="mt-1 inline-block rounded-full bg-accent-300 px-2.5 py-0.5 text-small font-semibold text-charcoal">
+          <p className="truncate text-h1 text-charcoal">{user.full_name}</p>
+          <span className="mt-1.5 inline-block rounded-full bg-accent-300 px-2.5 py-0.5 text-small font-semibold text-charcoal">
             {ROLE_LABEL[user.role] ?? user.role}
           </span>
         </div>
       </div>
 
-      <dl className="flex flex-wrap gap-x-8 gap-y-3">
+      <dl className="grid gap-3 border-t border-warmGray/15 pt-5 sm:grid-cols-2 sm:gap-8 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
         <InfoItem icon={EnvelopeIcon} label="Email" value={user.email} />
         <InfoItem icon={PhoneIcon} label="Số điện thoại" value={user.phone || NO_VALUE} />
       </dl>
@@ -125,21 +132,9 @@ function InAppOnlyCard() {
       icon={BellIcon}
       title="Thông báo"
       subtitle="Thông báo của bạn hiện trong hộp thông báo của ứng dụng"
-      action={<Button variant="secondary" size="sm" onClick={() => navigate('/notifications')}>{t('Mở hộp thông báo')}</Button>}
-    />
-  )
-}
-
-// Chính sách quyền riêng tư: nút mở trang chính sách trong khung ứng dụng
-function PolicyCard() {
-  const navigate = useNavigate()
-  return (
-    <SettingsCard
-      icon={ShieldIcon}
-      title="Chính sách quyền riêng tư"
-      subtitle="Cách SwiftletCare thu thập và dùng dữ liệu của bạn"
-      action={<Button variant="secondary" size="sm" onClick={() => navigate('/settings/privacy')}>{t('Đọc chính sách')}</Button>}
-    />
+    >
+      <Button variant="secondary" size="sm" className="self-start" onClick={() => navigate('/notifications')}>{t('Mở hộp thông báo')}</Button>
+    </SettingsCard>
   )
 }
 
@@ -157,24 +152,35 @@ function InfoItem({ icon: ItemIcon, label, value }: { icon: Icon; label: string;
   )
 }
 
-// Khung card + đầu card (ô icon · tiêu đề text-h2 · dòng phụ 1 dòng · nút bên phải)
-function SettingsCard({ icon: HeaderIcon, title, subtitle, danger, action, children }: {
-  icon: Icon; title: string; subtitle: string; danger?: boolean; action?: ReactNode; children?: ReactNode
+// Nhóm cài đặt: tiêu đề nhóm (nếu có) + một khung trắng, các hàng ngăn bằng đường kẻ
+function SettingsGroup({ id, title, danger, children }: { id?: string; title?: string; danger?: boolean; children: ReactNode }) {
+  return (
+    <section id={id} className="flex scroll-mt-6 flex-col gap-3">
+      {title && <h2 className="px-1 text-h2 text-charcoal">{t(title)}</h2>}
+      <div className={cn('divide-y divide-warmGray/15 rounded-2xl border bg-white shadow-card', danger ? 'border-alertRed/30' : 'border-warmGray/15')}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
+// Một hàng cài đặt: trái là ô icon, tên, mô tả; phải là phần chỉnh (màn nhỏ thì xếp dọc)
+function SettingsCard({ icon: HeaderIcon, title, subtitle, danger, children }: {
+  icon: Icon; title: string; subtitle: string; danger?: boolean; children?: ReactNode
 }) {
   return (
-    <section className={cn('rounded-2xl border bg-white p-5 shadow-card', danger ? 'border-alertRed/30' : 'border-warmGray/15')}>
-      <div className="flex flex-wrap items-center gap-2.5">
+    <div className="grid gap-4 p-5 sm:p-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-10">
+      <div className="flex items-start gap-3">
         <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', danger ? 'bg-red-100 text-alertRed' : 'bg-warmGray/10 text-charcoal')}>
           <HeaderIcon size={20} weight="bold" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-h2 text-charcoal">{t(title)}</h2>
-          <p className="text-body text-graphite">{t(subtitle)}</p>
+        <div className="min-w-0">
+          <h3 className="text-h3 text-charcoal">{t(title)}</h3>
+          <p className="mt-0.5 text-body text-graphite">{t(subtitle)}</p>
         </div>
-        {action}
       </div>
-      {children && <div className="mt-4">{children}</div>}
-    </section>
+      {children && <div className="flex w-full max-w-xl flex-col">{children}</div>}
+    </div>
   )
 }
 
@@ -332,7 +338,7 @@ function SecurityCard() {
   return (
     <SettingsCard icon={ShieldCheckIcon} title="Bảo mật" subtitle="Đổi mật khẩu bằng mã gửi về email hiện tại">
       {!sent ? (
-        <Button variant="secondary" className="w-full" loading={forgotPassword.isPending} onClick={handleSend}>
+        <Button variant="secondary" className="self-start" loading={forgotPassword.isPending} onClick={handleSend}>
           Gửi mã đặt lại mật khẩu
         </Button>
       ) : (
@@ -343,7 +349,7 @@ function SecurityCard() {
           <Input label="Mã đặt lại (6 số)" required inputMode="numeric" autoComplete="one-time-code" value={token} onChange={e => setToken(e.target.value)} maxLength={6} error={submitted ? resetErrors.code : undefined} />
           <Input label="Mật khẩu mới" type="password" required maxLength={PASSWORD_MAX_LENGTH} autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} error={submitted ? resetErrors.newPassword : undefined} />
           <Input label="Nhập lại mật khẩu mới" type="password" required maxLength={PASSWORD_MAX_LENGTH} autoComplete="new-password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} error={submitted ? resetErrors.confirmPassword : undefined} />
-          <Button type="submit" loading={resetPassword.isPending} className="w-full">Đổi mật khẩu</Button>
+          <Button type="submit" loading={resetPassword.isPending} className="self-start">Đổi mật khẩu</Button>
         </form>
       )}
     </SettingsCard>
@@ -400,12 +406,12 @@ function TelegramCard() {
   return (
     <SettingsCard icon={TelegramLogoIcon} title="Telegram" subtitle="Nhận cảnh báo qua bot Telegram của hệ thống">
       {linked ? (
-        <div className="flex flex-col gap-3">
-          <p className="rounded-xl bg-accent-600/20 px-4 py-3 text-body text-charcoal">{t('Tài khoản đã liên kết Telegram.')}</p>
-          <Button variant="secondary" className="w-full" onClick={() => setShowUnlink(true)}>{t('Gỡ liên kết')}</Button>
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-accent-600/20 px-4 py-3">
+          <p className="text-body text-charcoal">{t('Tài khoản đã liên kết Telegram.')}</p>
+          <Button variant="secondary" size="sm" onClick={() => setShowUnlink(true)}>{t('Gỡ liên kết')}</Button>
         </div>
       ) : link ? (
-        <div className="flex flex-col items-center gap-3">
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-warmGray/15 p-4">
           {qrImage && <img src={qrImage} alt={t('Mã QR liên kết Telegram')} className="h-40 w-40 rounded-xl border border-warmGray/15" />}
           <p className="text-center text-small text-graphite">
             {t('Quét mã hoặc mở liên kết, bấm Start trong Telegram, rồi bấm "Tôi đã bấm Start". Liên kết hết hạn lúc {{time}}.', { time: formatHourMinute(link.expires_at) })}
@@ -413,10 +419,10 @@ function TelegramCard() {
           <a href={link.deep_link} target="_blank" rel="noopener noreferrer" className="text-body font-semibold text-infoBlue underline underline-offset-2 hover:text-infoBlue/80">
             {t('Mở Telegram')}
           </a>
-          <Button className="w-full" loading={checkTelegramLink.isPending} onClick={handleCheck}>{t('Tôi đã bấm Start')}</Button>
+          <Button loading={checkTelegramLink.isPending} onClick={handleCheck}>{t('Tôi đã bấm Start')}</Button>
         </div>
       ) : (
-        <Button variant="secondary" className="w-full" loading={createTelegramLink.isPending} onClick={handleCreate}>{t('Liên kết Telegram')}</Button>
+        <Button variant="secondary" className="self-start" loading={createTelegramLink.isPending} onClick={handleCreate}>{t('Liên kết Telegram')}</Button>
       )}
 
       <ConfirmModal
@@ -460,7 +466,7 @@ function DeletionCard() {
   }
 
   return (
-    // Vùng nguy hiểm: viền + ô icon đỏ nhạt để tách khỏi các card cài đặt thường
+    // Vùng nguy hiểm: ô icon đỏ nhạt (khung nhóm viền đỏ) để tách khỏi các hàng cài đặt thường
     <SettingsCard icon={TrashIcon} title="Dữ liệu tài khoản" subtitle="Yêu cầu xoá tài khoản theo Nghị định 13/2023/NĐ-CP" danger>
       {user?.deletion_requested_at ? (
         <div className="flex flex-col gap-3">
@@ -470,13 +476,13 @@ function DeletionCard() {
               deadline: formatDate(new Date(new Date(user.deletion_requested_at).getTime() + DELETION_DEADLINE_DAYS * DAY_MS).toISOString()),
             })}
           </p>
-          <Button variant="secondary" className="w-full" loading={cancelDeletion.isPending} onClick={handleCancel}>
+          <Button variant="secondary" className="self-start" loading={cancelDeletion.isPending} onClick={handleCancel}>
             {t('Huỷ yêu cầu xoá')}
           </Button>
         </div>
       ) : (
         // context 'button': EN dịch dạng động từ ("Request…"), khác nhãn tab "Yêu cầu xoá tài khoản" ở trang Admin
-        <Button variant="secondary" className="w-full border-alertRed/40 text-alertRed hover:bg-alertRed/5" onClick={() => setShowConfirm(true)}>{t('Yêu cầu xoá tài khoản', { context: 'button' })}</Button>
+        <Button variant="secondary" className="self-start border-alertRed/40 text-alertRed hover:bg-alertRed/5" onClick={() => setShowConfirm(true)}>{t('Yêu cầu xoá tài khoản', { context: 'button' })}</Button>
       )}
 
       <ConfirmModal

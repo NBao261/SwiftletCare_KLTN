@@ -162,7 +162,7 @@ export default function FarmOwnerAlertsPage(): JSX.Element {
 
       {/* Một card: tên trang đã ở header nên card không lặp tiêu đề */}
       <SectionCard className="flex-1" description={`${t(subtitleKey)}`}>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <SelectMenu
             ariaLabel={t('list.filterLevel')}
             value={levelFilter}

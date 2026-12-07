@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { Button } from '@/components/ui/Button'
+import { useVisibleViewport } from '@/components/ui/useVisibleViewport'
 import { t, tr } from '@/i18n'
 import { cn } from '@/lib/cn'
 
@@ -29,6 +30,8 @@ export function Modal({ open, onClose, title, ariaLabel, children, size = 'md', 
   // Giữ onClose mới nhất trong ref: để trong deps thì mỗi phím gõ làm focus() giật khỏi input
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  // Bàn phím điện thoại mở: lớp nền co về phần nhìn thấy để ô nhập và nút cuối popup cuộn tới được
+  const viewport = useVisibleViewport(open)
 
   // Esc đóng và giữ Tab trong panel
   useEffect(() => {
@@ -58,6 +61,7 @@ export function Modal({ open, onClose, title, ariaLabel, children, size = 'md', 
   return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-center overflow-y-auto bg-charcoal/30 p-4 backdrop-blur-sm animate-fade-in"
+      style={viewport ? { top: viewport.top, height: viewport.height, bottom: 'auto' } : undefined}
       // mousedown (không phải click): kéo bôi chữ từ trong khung rồi thả ra ngoài không đóng nhầm
       onMouseDown={closeOnBackdrop ? e => { if (e.target === e.currentTarget) onClose() } : undefined}
     >
