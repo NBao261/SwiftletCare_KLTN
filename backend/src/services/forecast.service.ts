@@ -30,6 +30,19 @@ export interface MetricForecast {
 
 export interface PredictedBreach { metric: Metric; direction: 'above' | 'below'; limit: number; value: number; minutesAhead: number }
 
+// Số đo quyết cảnh báo dự báo, không cần người kiểm chứng (ALERT-FR-011)
+export type ForecastOutcome = 'REACHED' | 'NOT_REACHED'
+const OUTCOME_NOTE: Record<ForecastOutcome, string> = {
+  REACHED: 'Số đo đã vượt ngưỡng: cảnh báo vượt ngưỡng tiếp nhận',
+  NOT_REACHED: 'Dự báo không còn vượt ngưỡng',
+}
+
+export function forecastOutcome(predicted: PredictedBreach | undefined, current: Partial<Record<Metric, number>>): ForecastOutcome {
+  const value = predicted ? current[predicted.metric] : undefined
+  if (!predicted || value === undefined) return 'NOT_REACHED'
+  return (predicted.direction === 'above' ? value > predicted.limit : value < predicted.limit) ? 'REACHED' : 'NOT_REACHED'
+}
+
 function forecastMetric(points: Array<{ timestamp: Date; value: number }>, metric: Metric): MetricForecast | null {
   if (points.length < MIN_POINTS) return null
   const values = points.map(p => p.value)
@@ -91,7 +104,7 @@ export async function getZoneForecast(user: CurrentUser, zoneId: string) {
   return computeZoneForecast(zone)
 }
 
-// Tự đóng khi hết vượt hoặc đã vượt thật
+// Tự đóng khi dự báo hết vượt (NOT_REACHED) hoặc số đo đã vượt thật (REACHED)
 export async function scanForecastBreaches(now = new Date()): Promise<{ raised: number; resolved: number }> {
   const zoneIds = await Telemetry.distinct('zone_id', { timestamp: { $gte: new Date(now.getTime() - MAX_STALENESS_MS) } })
   const zones = await Zone.find({ _id: { $in: zoneIds } }).select('_id farm_id name thresholds').lean()
@@ -114,11 +127,18 @@ export async function scanForecastBreaches(now = new Date()): Promise<{ raised: 
       })
       if (alert) raised++
     } else {
-      const { modifiedCount } = await Alert.updateMany(
-        { type: 'FORECAST_BREACH', zone_id: zone._id, status: { $in: OPEN_STATUSES } },
-        { status: 'RESOLVED', resolved_at: now, acknowledgement_note: 'Dự báo không còn vượt ngưỡng' },
-      )
-      resolved += modifiedCount
+      const open = await Alert.find({ type: 'FORECAST_BREACH', zone_id: zone._id, status: { $in: OPEN_STATUSES } }).select('metadata').lean()
+      const current: Partial<Record<Metric, number>> = {
+        humidity: humidity?.history.at(-1)?.value, temperature: temperature?.history.at(-1)?.value,
+      }
+      for (const alert of open) {
+        const outcome = forecastOutcome(alert.metadata?.predicted as PredictedBreach | undefined, current)
+        const { modifiedCount } = await Alert.updateOne(
+          { _id: alert._id, status: { $in: OPEN_STATUSES } },
+          { $set: { status: 'RESOLVED', resolved_at: now, acknowledgement_note: OUTCOME_NOTE[outcome], 'metadata.outcome': outcome } },
+        )
+        resolved += modifiedCount
+      }
     }
   }
   return { raised, resolved }

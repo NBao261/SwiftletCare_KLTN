@@ -269,10 +269,10 @@ describe('cảnh báo bị bác bỏ: phiếu của nó không chạy tiếp âm
 
   it('phiếu chủ nhà mở tay trên cảnh báo cũng chỉ ghi chú', async () => {
     const { house, owner$, expert$, raise } = await seed()
-    const alert = (await raise('FORECAST_BREACH'))!
+    const alert = (await raise('NOISE_ANOMALY'))!
     await owner$.post('/work-orders', { house_id: String(house._id), title: 'Kiểm tra quạt', alert_id: String(alert._id) }).expect(201)
 
-    await expert$.put(`/alerts/${alert._id}/verdict`, { result: 'REJECTED', note: 'Dự báo lệch' }).expect(200)
+    await expert$.put(`/alerts/${alert._id}/verdict`, { result: 'REJECTED', note: 'Tiếng mưa' }).expect(200)
 
     expect(await workOrder()).toMatchObject({ status: 'OPEN', origin: 'MANUAL' })
   })
@@ -287,7 +287,7 @@ describe('cảnh báo bị bác bỏ: phiếu của nó không chạy tiếp âm
 
   it('bác bỏ cảnh báo không có phiếu nào vẫn trả 200', async () => {
     const { expert$, raise } = await seed()
-    const alert = (await raise('FORECAST_BREACH'))!
+    const alert = (await raise('NOISE_ANOMALY'))!
     await expert$.put(`/alerts/${alert._id}/verdict`, { result: 'REJECTED', note: 'Nhầm' }).expect(200)
     expect(await WorkOrder.countDocuments()).toBe(0)
   })
