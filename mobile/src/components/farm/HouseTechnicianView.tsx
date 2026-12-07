@@ -5,7 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { CaretRightIcon, GearSixIcon } from 'phosphor-react-native'
-import { BellButton } from '@/components/common/BellButton'
 import { RetryLine } from '@/components/common/RetryLine'
 import { TechnicianActuatorSection } from '@/components/farm/TechnicianActuatorSection'
 import { TechnicianBirdCountStrip } from '@/components/farm/TechnicianBirdCountStrip'
@@ -47,12 +46,7 @@ import { sortAlerts } from '@/utils/alertList.utils'
 import { getVietnamDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
-import {
-  countDevicesByHouse,
-  parseTechnicianHouseTab,
-  pickTechnicianHouseTab,
-  type TechnicianHouseTab,
-} from '@/utils/technicianHouse.utils'
+import { countDevicesByHouse, parseTechnicianHouseTab, type TechnicianHouseTab } from '@/utils/technicianHouse.utils'
 
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
 const SENSOR_SKELETON_HEIGHT = 262
@@ -103,8 +97,8 @@ export function HouseTechnicianView() {
     tab: requestedTab,
   } = useLocalSearchParams<{ houseId: string; zoneId?: string; tab?: string }>()
   const today = getVietnamDate(useNow(CLOCK_INTERVAL_MS))
-  // null: chưa chọn, màn tự chọn khi biết nhà còn việc chờ hay không (pickTechnicianHouseTab)
-  const [chosenTab, setTab] = useState<TechnicianHouseTab | null>(parseTechnicianHouseTab(requestedTab))
+  // Mở nhà luôn ở tab đầu "Việc" như mọi hàng tab (user, 06/12/2026); link có ?tab thì mở tab đó
+  const [tab, setTab] = useState<TechnicianHouseTab>(parseTechnicianHouseTab(requestedTab) ?? 'work')
   // Mở lại cùng nhà với tab khác (cảnh báo tỉ lệ về tổ mở tab Lịch sử): đổi tab theo tham số mới ngay trong lúc dựng
   const [syncedTabParam, setSyncedTabParam] = useState(requestedTab)
   if (requestedTab !== syncedTabParam) {
@@ -144,12 +138,6 @@ export function HouseTechnicianView() {
   const offlineDeviceCount =
     countDevicesByHouse(detail.zones, sensorNodesQuery.data?.data ?? [], cameraNodesQuery.data?.data ?? []).get(houseId)
       ?.offline ?? 0
-  // Chưa chọn tab: biết đủ số việc thì chọn (còn việc → Việc, hết → Thiết bị); không tải được thì mở Việc để thấy lỗi
-  if (chosenTab === null) {
-    if (houseAlertsQuery.isError || workOrdersQuery.isError) setTab('work')
-    else if (houseAlerts && workOrderTotal !== undefined) setTab(pickTechnicianHouseTab(pendingWorkCount))
-  }
-  const tab: TechnicianHouseTab = chosenTab ?? 'work'
   const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: TechnicianSelectedDevice['kind']; id: string } | null>(null)
   const selectedDevice = findSelectedDevice(
     selectedDeviceKey,
@@ -360,8 +348,8 @@ export function HouseTechnicianView() {
         onBack={goBack}
         leading={<HeaderPicker title={house.name} caption={farmName} accessibilityLabel={house.name} />}
         right={
+          // Không có chuông ở màn nhà, như màn nhà của chủ trại (user, 05/12/2026): việc và cảnh báo của nhà xem ở các tab bên dưới
           <View style={styles.headerActions}>
-            <BellButton />
             <IconButton icon={GearSixIcon} label={t('Thiết bị và tham số')} onPress={openSettings} />
           </View>
         }

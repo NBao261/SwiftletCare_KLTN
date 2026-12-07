@@ -47,10 +47,13 @@ export function formatHealthReason(reason: HealthReason, t: HealthTranslate, for
         return t('reason.MISSING_DATA.flock');
       }
       if (values.no_zones) return t('reason.MISSING_DATA.noZones');
-      const zones = Array.isArray(values.zones)
-        ? (values.zones as Array<{ zone_name?: unknown; valid_pct?: unknown }>)
-          .map(zone => `${textOf(zone.zone_name)} ${numberOf(zone.valid_pct, format)} %`).join(', ')
-        : '';
+      const zoneList = Array.isArray(values.zones) ? (values.zones as Array<{ zone_name?: unknown; valid_pct?: unknown; missing_hours?: unknown }>) : [];
+      // Ngày tính theo số giờ mất dữ liệu; ngày cũ còn % mẫu hợp lệ
+      if (typeof values.max_hours === 'number') {
+        const zones = zoneList.map(zone => `${textOf(zone.zone_name)} ${t('unit.air', { value: numberOf(zone.missing_hours, format) })}`).join(', ');
+        return t('reason.MISSING_DATA.environmentHours', { hours: numberOf(values.max_hours, format), zones });
+      }
+      const zones = zoneList.map(zone => `${textOf(zone.zone_name)} ${numberOf(zone.valid_pct, format)} %`).join(', ');
       return t('reason.MISSING_DATA.environment', { pct: numberOf(values.min_pct, format), zones });
     }
     case 'NOT_ASSESSED':

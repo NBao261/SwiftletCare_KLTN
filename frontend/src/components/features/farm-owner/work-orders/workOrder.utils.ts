@@ -3,57 +3,85 @@ import type { WorkOrderListQuery } from '@/apis/farm-owner/workOrders.api';
 import type { BadgeTone } from '@/components/ui';
 import type { AlertType, Farm, House, WorkOrder, WorkOrderStatus } from '@/types';
 
-export const WORK_ORDER_STATUSES: WorkOrderStatus[] = ['OPEN', 'IN_PROGRESS', 'VERIFYING', 'AWAITING_APPROVAL', 'CLOSED', 'CANCELLED'];
+export const WORK_ORDER_STATUSES: WorkOrderStatus[] = [
+  'OPEN', 'IN_PROGRESS', 'WAITING_PARTS', 'VERIFYING', 'AWAITING_APPROVAL', 'CLOSED', 'CANCELLED',
+];
 
 // Màu nhãn trạng thái: chờ chủ nhà yến duyệt thì cam, chưa ai bắt đầu thì đỏ
 export const WORK_ORDER_STATUS_TONE: Record<WorkOrderStatus, BadgeTone> = {
   OPEN: 'critical',
   IN_PROGRESS: 'info',
+  WAITING_PARTS: 'warning',
   VERIFYING: 'info',
   AWAITING_APPROVAL: 'warning',
   CLOSED: 'positive',
   CANCELLED: 'neutral',
 };
 
-export type OwnerAction = 'start' | 'done' | 'approve' | 'reopen' | 'reassign' | 'cancel';
+export type OwnerAction = 'start' | 'done' | 'receive' | 'approve' | 'reopen' | 'reassign' | 'cancel';
 
-// Thao tác của Farm Owner theo trạng thái; phiếu phòng ngừa không huỷ được (backend 409)
-export function ownerActions(workOrder: Pick<WorkOrder, 'status' | 'kind'>): OwnerAction[] {
+type ActionFields = Pick<WorkOrder, 'status' | 'kind' | 'replacement'> & Partial<Pick<WorkOrder, 'node_id'>>;
+
+// Quản trị viên đã cấp máy thay mà chưa ai nhận
+export function canReceiveReplacement(workOrder: ActionFields): boolean {
+  const replacement = workOrder.replacement;
+  return workOrder.status === 'WAITING_PARTS' && Boolean(replacement?.allocated_at) && !replacement?.received_at;
+}
+
+// Phiếu kiểm bằng checklist: phòng ngừa và lắp đặt
+export function hasChecklist(workOrder: Pick<WorkOrder, 'kind'>): boolean {
+  return workOrder.kind !== 'REPAIR';
+}
+
+// Phiếu lắp đặt chưa đăng ký thiết bị: chưa báo xong được (backend 422)
+export function needsDeviceRegistration(workOrder: Pick<WorkOrder, 'kind' | 'node_id'>): boolean {
+  return workOrder.kind === 'INSTALLATION' && !workOrder.node_id;
+}
+
+// Phiếu lắp đặt chưa đăng ký máy: bỏ "Báo xong" ở mọi nơi (menu dòng, ngăn kéo)
+function withoutBlocked(workOrder: ActionFields, actions: OwnerAction[]): OwnerAction[] {
+  return needsDeviceRegistration({ kind: workOrder.kind, node_id: workOrder.node_id ?? null }) ? actions.filter(action => action !== 'done') : actions;
+}
+
+// Thao tác của Farm Owner theo trạng thái; phiếu phòng ngừa và lắp đặt không huỷ riêng được (backend 409)
+export function ownerActions(workOrder: ActionFields): OwnerAction[] {
   const { status } = workOrder;
   let actions: OwnerAction[] = [];
   if (status === 'AWAITING_APPROVAL') actions = ['approve', 'reopen'];
   if (status === 'OPEN') actions = ['start', 'reassign', 'cancel'];
   if (status === 'IN_PROGRESS') actions = ['done', 'reassign', 'cancel'];
+  if (status === 'WAITING_PARTS') actions = canReceiveReplacement(workOrder) ? ['receive', 'reassign', 'cancel'] : ['reassign', 'cancel'];
   if (status === 'VERIFYING') actions = ['cancel'];
-  return workOrder.kind === 'PREVENTIVE' ? actions.filter(action => action !== 'cancel') : actions;
+  return withoutBlocked(workOrder, hasChecklist(workOrder) ? actions.filter(action => action !== 'cancel') : actions);
 }
 
 // Ai thao tác trên phiếu: chủ nhà yến (mọi việc), kỹ thuật viên (làm phiếu), người chỉ đọc (chuyên gia)
 export type WorkOrderActor = 'owner' | 'technician' | 'reader';
 
-// Kỹ thuật viên chỉ bắt đầu và báo xong (backend 403 với duyệt, mở lại, huỷ, giao lại)
-export function workOrderActions(workOrder: Pick<WorkOrder, 'status' | 'kind'>, actor: WorkOrderActor): OwnerAction[] {
+// Kỹ thuật viên chỉ bắt đầu, báo xong và nhận máy thay (backend 403 với duyệt, mở lại, huỷ, giao lại)
+export function workOrderActions(workOrder: ActionFields, actor: WorkOrderActor): OwnerAction[] {
   if (actor === 'owner') return ownerActions(workOrder);
   if (actor === 'reader') return [];
   if (workOrder.status === 'OPEN') return ['start'];
-  return workOrder.status === 'IN_PROGRESS' ? ['done'] : [];
+  if (canReceiveReplacement(workOrder)) return ['receive'];
+  return withoutBlocked(workOrder, workOrder.status === 'IN_PROGRESS' ? ['done'] : []);
 }
 
 // Phòng ngừa kiểm bằng checklist, sửa chữa kiểm bằng dữ liệu
 export function approvalDescriptionKey(
-  workOrder: Pick<WorkOrder, 'kind' | 'alert_id' | 'alert_type' | 'device_left'>,
-): 'approve.descPreventive' | 'approve.descUnverified' | 'approve.desc' {
+  workOrder: Pick<WorkOrder, 'kind' | 'alert_id' | 'alert_type' | 'device_left' | 'outcome'>,
+): 'approve.descPreventive' | 'approve.descInstallation' | 'approve.descUnverified' | 'approve.desc' {
   if (workOrder.kind === 'PREVENTIVE') return 'approve.descPreventive';
+  if (workOrder.kind === 'INSTALLATION') return 'approve.descInstallation';
   return isRecoveryUnverified(workOrder) ? 'approve.descUnverified' : 'approve.desc';
 }
 
 // loại cảnh báo backend chưa có dữ liệu để kiểm phục hồi (UNVERIFIABLE_RECOVERY ở workOrder.service.ts)
 const UNVERIFIABLE_ALERT_TYPES: AlertType[] = ['ACTUATOR_FAULT', 'SPEAKER_FAILURE', 'UNEXPECTED_RESTART'];
 
-// Phiếu sang chờ duyệt mà chưa kiểm được dữ liệu: mở tay không gắn cảnh báo, cảnh báo thuộc loại trên,
-// hoặc thiết bị của phiếu đã bị gỡ, thay, dời (cảnh báo đóng theo việc đó chứ không theo dữ liệu)
-export function isRecoveryUnverified(workOrder: Pick<WorkOrder, 'alert_id' | 'alert_type' | 'device_left'>): boolean {
-  if (workOrder.device_left) return true;
+// Chờ duyệt mà chưa kiểm bằng dữ liệu: báo động giả, không gắn cảnh báo, loại cảnh báo trên, thiết bị đã gỡ, thay, dời
+export function isRecoveryUnverified(workOrder: Pick<WorkOrder, 'alert_id' | 'alert_type' | 'device_left' | 'outcome'>): boolean {
+  if (workOrder.device_left || workOrder.outcome === 'FALSE_ALERT') return true;
   return !workOrder.alert_id || (workOrder.alert_type !== null && UNVERIFIABLE_ALERT_TYPES.includes(workOrder.alert_type));
 }
 

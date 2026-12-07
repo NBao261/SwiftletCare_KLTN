@@ -1,6 +1,9 @@
 import crypto from 'crypto'
+import type { Types } from 'mongoose'
 import { SensorNode, CameraNode, IN_SERVICE } from '@/models/device.model'
 import { ProvisionedDevice, type IProvisionedDevice, type ProvisionedDeviceKind } from '@/models/provisionedDevice.model'
+import { InstallationPlan, OPEN_PLAN_STATUSES } from '@/models/installationPlan.model'
+import { WorkOrder } from '@/models/workOrder.model'
 import { logAction } from '@/services/auditLog.service'
 import { paginate } from '@/utils/helpers.util'
 import { CHIP_MAC_PATTERN, DEVICE_ID_PATTERN } from '@/utils/deviceCommand.util'
@@ -72,9 +75,20 @@ type StockRecord = Pick<IProvisionedDevice,
   '_id' | 'device_id' | 'kind' | 'claimed_at' | 'revoked_at' | 'revoke_reason' | 'created_by' | 'created_at' | 'chip_mac'>
 
 export async function listProvisionedDevices(query: {
-  kind?: string; claimed?: string; revoked?: string; deviceId?: string; chipMac?: string; page?: string | number; limit?: string | number
+  kind?: string; claimed?: string; revoked?: string; deviceId?: string; chipMac?: string; available?: string; page?: string | number; limit?: string | number
 }): Promise<{ records: Array<StockRecord & { stock_status: StockStatus }>; total: number; page: number; limit: number }> {
   const filter: Record<string, unknown> = {}
+  // Màn cấp máy chỉ lấy máy cấp được: chưa thu hồi, không đang dùng, chưa cấp hay bị báo ở nơi khác
+  if (query.available === 'true') {
+    const [reserved, sensorIds, cameraIds] = await Promise.all([
+      reservedStockIds(),
+      SensorNode.distinct('device_id', IN_SERVICE),
+      CameraNode.distinct('device_id', IN_SERVICE),
+    ])
+    // ponytail: $nin trên mọi máy đang dùng, đủ cho vài trăm máy; nhiều hơn thì lưu trạng thái kho trên mục kho
+    // $and: không bị deviceId hay revoked bên dưới ghi đè
+    filter.$and = [{ revoked_at: null }, { _id: { $nin: reserved } }, { device_id: { $nin: [...sensorIds, ...cameraIds] } }]
+  }
   if (query.kind) filter.kind = query.kind
   if (query.claimed === 'true') filter.claimed_at = { $ne: null }
   if (query.claimed === 'false') filter.claimed_at = null
@@ -104,7 +118,37 @@ export async function listProvisionedDevices(query: {
   return { records: records.map(r => ({ ...r, stock_status: stockStatus(r) })), total, page, limit }
 }
 
-async function isInService(device: { device_id: string; kind: ProvisionedDeviceKind }): Promise<boolean> {
+// Máy đã cấp cho kế hoạch lắp đặt đang mở hay phiếu chờ máy thay, hoặc bị báo thiếu, hỏng khi nhận: chưa tới tay ai nhưng không cấp lại
+const planReservedFilter = (entryId: Types.ObjectId, exceptLineId?: Types.ObjectId) => ({
+  status: { $in: OPEN_PLAN_STATUSES },
+  $or: [
+    { devices: { $elemMatch: { provisioned_device_id: entryId, ...(exceptLineId && { _id: { $ne: exceptLineId } }) } } },
+    { 'devices.problem.provisioned_device_id': entryId },
+  ],
+})
+
+async function reservedStockIds(): Promise<Types.ObjectId[]> {
+  const open = { status: { $in: OPEN_PLAN_STATUSES } }
+  const [allocated, reported, waiting] = await Promise.all([
+    InstallationPlan.distinct('devices.provisioned_device_id', open),
+    InstallationPlan.distinct('devices.problem.provisioned_device_id', open),
+    WorkOrder.distinct('replacement.provisioned_device_id', { is_open: true }),
+  ])
+  return [...allocated, ...reported, ...waiting].filter(Boolean)
+}
+
+// Dòng kế hoạch hay phiếu đang được cấp thì không tính là nơi khác
+export async function isReservedElsewhere(
+  entryId: Types.ObjectId, except: { lineId?: Types.ObjectId; workOrderId?: Types.ObjectId } = {},
+): Promise<boolean> {
+  const [inPlan, inWorkOrder] = await Promise.all([
+    InstallationPlan.exists(planReservedFilter(entryId, except.lineId)),
+    WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': entryId, ...(except.workOrderId && { _id: { $ne: except.workOrderId } }) }),
+  ])
+  return !!(inPlan || inWorkOrder)
+}
+
+export async function isInService(device: { device_id: string; kind: ProvisionedDeviceKind }): Promise<boolean> {
   const Model = device.kind === 'SENSOR' ? SensorNode : CameraNode
   return !!(await Model.exists({ device_id: device.device_id, ...IN_SERVICE }))
 }
@@ -119,7 +163,7 @@ export async function verifyActivationKey(deviceId: string, kind: ProvisionedDev
   }
   // Chỉ báo rõ sau khi đúng key
   if (device.revoked_at) {
-    throw ConflictError('Thiết bị này đã bị quản trị viên thu hồi nên không kích hoạt được. Hãy liên hệ quản trị viên', 'DEVICE_REVOKED')
+    throw ConflictError('Thiết bị này đã bị Quản trị viên thu hồi nên không kích hoạt được. Liên hệ Quản trị viên để được cấp thiết bị khác', 'DEVICE_REVOKED')
   }
   return { simulated: device.simulated === true }
 }
@@ -137,6 +181,12 @@ export async function revokeProvisionedDevice(adminId: string, id: string, reaso
   if (await isInService(device)) {
     throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi')
   }
+  // Máy đã cấp thì thu lại trước; máy bị báo hỏng ở kế hoạch thì thu hồi được
+  const [replacement, planned] = await Promise.all([
+    WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': device._id }),
+    InstallationPlan.exists({ status: { $in: OPEN_PLAN_STATUSES }, 'devices.provisioned_device_id': device._id }),
+  ])
+  if (replacement || planned) throw ConflictError('Thiết bị đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt đang mở')
 
   device.revoked_at = new Date()
   device.revoke_reason = reason.trim()
@@ -195,7 +245,7 @@ const hashSetupCode = (code: string) =>
 
 export async function issueSetupCode(adminId: string, id: string) {
   const device = await findProvisionedOrThrow(id)
-  if (device.kind !== 'CAMERA') throw BadRequestError('Mã cài đặt chỉ dành cho camera đếm chim (nút AI)')
+  if (device.kind !== 'CAMERA') throw BadRequestError('Mã cài đặt chỉ dành cho camera đếm chim')
   const chars = Array.from({ length: 8 }, () => KEY_ALPHABET[crypto.randomInt(KEY_ALPHABET.length)])
   const setupCode = `${chars.slice(0, 4).join('')}-${chars.slice(4).join('')}`
   const expiresAt = new Date(Date.now() + SETUP_CODE_TTL_MS)

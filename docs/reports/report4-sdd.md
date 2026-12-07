@@ -8,9 +8,9 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.2.52 (Review 2, final scope) |
-| Date | 30/11/2026 |
-| Requirements baseline | Report 3 – SRS 4.2.28 (`docs/reports/report3-srs.md`) |
+| Document version | 2.3.0 (Review 2, final scope) |
+| Date | 05/12/2026 |
+| Requirements baseline | Report 3 – SRS 4.3.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
 All diagrams in this document are written in Mermaid and kept in the repository with the text. The API contract is `docs/api/api-spec.yaml` (OpenAPI 3.0, served at `/api-docs`); the database script is `docs/database/init.mongo.js`.
@@ -143,6 +143,8 @@ Redis is started by `docker-compose.yml` but no module uses it yet (reserved); i
 | DF-15 | Recommendations | Daily job after the daily assessment → active rules per house (BR-42) → recommendation with its evidence → Farm Owner accepts (Work Order or review item) or rejects → effect job 7 days after acceptance | Rule statistics for the Domain Expert |
 | DF-16 | Harvest cycles | Farm Technician enters a harvest (`DRAFT`) → Farm Owner confirms → cycle of the zone closed with yield, comparisons and the health of the cycle (BR-43) → expert's season conclusion | Cycles opened at the first controller of a zone |
 | DF-17 | Simulator | `simulator/` registers N devices in the stock and publishes like real devices on their own topics | Flag `simulated` on the device record, shown on every screen |
+| DF-18 | Installation (MF-09) | Farm Owner's plan → `installationplans` `SUBMITTED` → Administrator allocates stock entries, reserved for the house → receipt by label scan in the mobile app → one installation Work Order per device → registration from the Work Order (DF-9) → recovery check every minute: online, configuration applied, every reading for 10 min (BR-47) → `AWAITING_APPROVAL` → Farm Owner approves → device commissioned, plan `COMMISSIONED` with its last device | A missing, defective or damaged device goes back to the Administrator as a replacement request (OPS-FR-011) |
+| DF-19 | Relay log and switching review | `…/relay/status` → `relayStatus.handler` → `relayEvent.service`: one `relayevents` row per relay change, its cause from the latest telemetry sample, the open override and the open alerts (ENV-FR-031) → relay log of the zone; daily job → switches, short cycles and causes per relay (BR-48) → over the budget: `tuningSuggestion` with the switch count (BR-06) → `coefficientproposals`; verdicts, on-site checks and Work Order outcomes → false-alert count (BR-49) → `parameterreviews` proposal | Nothing is applied without the expert (EXPERT-FR-011, 023); a change made while the controller is offline is not logged |
 
 ---
 
@@ -236,6 +238,9 @@ Every AI output merged into `develop` passes code review and CI first (guideline
 | D22 | Bird-counting camera setup | Camera RTSP address and broker credential typed into the AI node's `.env`; address in the retained MQTT configuration; **address entered on the web, AI node enrolled with a setup code** | **Address entered on the web, fetched by the AI node; identity from a one-time setup code**, as cloud-managed camera systems do. The Farm Owner enters host, port, user name, password and stream path (`cameranodes.camera_source`); the password is sealed with AES-256-GCM (`CAMERA_SOURCE_KEY`) and never returned. Each change bumps a version sent in the AI node's retained `config` without the password; the node then reads the URL from `GET /agent/camera-source` with Basic device ID + broker secret, keeps it in memory and reopens the stream, and reports `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED` from `ffprobe`'s 401, `UNREACHABLE`, `NO_FRAMES`) from a heartbeat thread that runs without frames. The Administrator issues a setup code from the stock screen; `tools/setup_node.py` swaps it at `POST /agent/enroll` for the identity, the broker address and a video publish URL with the node's own login, which `/internal/stream-auth` accepts only for `cam-<id>` and `cam-<id>-raw`. Rejected: the address in the retained configuration (the broker stores retained messages and resends them at each connection, so the password would sit on the broker); `.env` only (every password change needs a visit to the AI node's machine, and the broker credential was copied by hand); the shared `STREAM_PUBLISH_SECRET`, kept until every AI node is enrolled | FARM-FR-004, 004b, 010, VISION-FR-013, NFR-10 |
 | D21 | Remote firmware update of many controllers | One OTA command per controller typed by hand, online only; image on a public release page; **rollout from the private firmware catalog** | **Rollout from the firmware catalog** (`firmwarerollouts`): the Administrator picks a version uploaded for the flashing station (D9) and the controllers; the backend keeps each controller `QUEUED` → `SENT` → `SUCCEEDED`/`FAILED`, sends the OTA command to every chosen controller that is online, at once (a build is tested in the development environment before upload, never on a farm controller), and an offline controller gets it at its first heartbeat after reconnecting, the minute job catching what a heartbeat missed. The command keeps the payload of FARM-FR-013, so firmware from 1.4.0 needs no change: `sha256` is the one of the application part of the factory image (from 0x10000, the same bytes as `firmware.bin`), and `url` is a link of the backend valid only for that controller, a random token stored hashed, expiring with the 30-min confirmation, on the HTTPS domain of the API (`OTA_DOWNLOAD_BASE_URL`, Let's Encrypt as the controller expects), not logged by the backend or Nginx. The first controller that fails pauses the rollout, so the controllers still waiting do not get a broken image. Rejected: test controllers chosen among the farms' controllers (a real farm would carry an untested build). Rejected: a public release page (the build embeds `Secrets.h`); retained OTA messages on the broker (a controller would install an old command at any reconnect, and the backend could not pace or stop it) | FARM-FR-013, 013b, BR-35 |
 | D20 | Showing several houses with one borrowed house | Seeded database rows; **device simulator on the real topics** | **A simulator that publishes like real devices** (`simulator/`): it exercises MQTT ingestion, routing and the farm overview end to end and loads the system for NFR-03; simulated devices carry a flag shown on every screen | SYSTEM-FR-004, NFR-03 |
+| D23 | How a house starts operating | Device setup alone (SF-01), one device at a time; a Work Order per device without a plan; **an installation plan per house, filled by the Administrator from the stock, with one installation Work Order per device closed by the first complete data** | **Installation plan with installation Work Orders** (`installationplans`, Work Order kind `INSTALLATION`): the supervisor found the flows disjointed (05/12/2026); the plan gives the start (the Farm Owner's counts), the hand-over (allocation, receipt by label) and an end measured by the data (BR-47), and reuses the stock, the label scan of SF-01, the checklist and photos of Work Orders and the recovery check of BR-41 instead of new mechanisms; a planned device's state is derived from its stock entry, Work Order and registered device, so it cannot drift from them | FARM-FR-016…021, OPS-FR-011, BR-47 |
+| D24 | How a visit ends | "Done" for every visit, verified by the data; a free-text note; **one outcome per visit with its evidence and its own next state** | **Four outcomes (OPS-FR-010)**: a fix is verified by the data (BR-41); a false alert cannot be shown by the data, so it goes to the Farm Owner marked not verified and becomes a threshold proposal (`parameterreviews` kind `PROPOSAL`) that only the expert applies (BR-22); a damaged device waits in `WAITING_PARTS` for a replacement from the stock; an unresolved visit goes to the Farm Owner at once | OPS-FR-010, 011, BR-22, 39 |
+| D25 | Fewer relay switches and fewer false alerts | A hard limit of switches in the firmware; a trained model (reinforcement learning, neural network) that tunes the coefficients; **a daily review with the fuzzy model and simulation already mirrored in the backend, the switch count added to the objective, proposals only** | **Daily switching review with the BR-06 model**: one house gives too few days for a trained model, and the mirrored fuzzy model (D2) already predicts the in-range time of a coefficient set, so it also counts its switches; `fuzzy_window_sec` sets how often a time-proportioned relay switches, so it is among the candidates; the relay log is built from `relay/status`, which the controller already sends on every change, so no firmware change is needed; proposals reach the expert like any coefficient suggestion (EXPERT-FR-011); false alerts are counted from verdicts and on-site findings and only name the parameter (BR-49) | ENV-FR-031, ANALYTICS-FR-018, 019, EXPERT-FR-023, BR-06, 48, 49 |
 
 The Design Brief (BM01, section 3) proposes five of these.
 
@@ -318,7 +323,9 @@ Background jobs:
 | Module | Services and jobs | Requirements |
 | --- | --- | --- |
 | Routing | `alertRouting.service` (recipients by house assignment and duty roster); `alertEscalation.job` every minute (escalation after `escalation_min`, repeat of ALERT-FR-015) | ALERT-FR-015, 017 |
-| Work Orders | `workOrder.service` (open, start, done, approve, reopen, cancel; cause and photos in MinIO); `recoveryCheck.job` every minute (BR-41) | OPS-FR-001…004, ALERT-FR-018 |
+| Work Orders | `workOrder.service` (open, start, done with its outcome, approve, reopen, cancel, replacement requests and `WAITING_PARTS`; cause and photos in MinIO); `recoveryCheck.job` every minute (BR-41, and the commissioning check of BR-47) | OPS-FR-001…004, 010, 011, ALERT-FR-018 |
+| Installation | `installationPlan.service` (plan, submission, allocation from the stock, receipt by label, progress; the reservation check is called by `device.service` at registration); installation Work Orders through `workOrder.service` | FARM-FR-016…021, BR-47 |
+| Relay log and switching review | `relayEvent.service` (rows written from `relayStatus.handler`); `switchingReview.job` daily at 00:20 Asia/Ho_Chi_Minh: switching per relay (BR-48), suggestion through `tuningSuggestion` and `fuzzyModel.util` (BR-06), then the false-alert count (BR-49) | ENV-FR-031, ANALYTICS-FR-018, 019, EXPERT-FR-023 |
 | Maintenance | `maintenance.service` (plans, checklists, records, calibration); run hours counted by `relayUsage.job` (above); `maintenanceDue.job` hourly and at 07:00 for calendar plans | OPS-FR-005…008, ALERT-FR-016 |
 | Operational indicators | `opsMetrics.service` (MTTA, MTTR, on-time maintenance); `houseComparison.service` (BR-44, energy BR-45); `farmOverview.service` | OPS-FR-009, ANALYTICS-FR-015…017 |
 | Weather compensation | `weatherCompensation.job` hourly after `weather.job`; rules embedded in the house | ENV-FR-028, 030 |
@@ -345,6 +352,12 @@ Manual override (MF-01): before a pump ON, the client reads the zone's open aler
 Farm location (FARM-FR-001): the web farm form shows an OpenStreetMap map (`leaflet`, loaded with the form) where a click or a dragged pin sets the latitude and longitude, suggests addresses while typing (Photon) and keeps the button that takes the device's current position; the mobile form takes the phone's position or typed latitude and longitude (Section 3.1). The farm list marks a farm still without coordinates, because it gets no weather (A-5).
 
 Device setup (SF-01): the mobile app scans the device label and the floor code with `expo-camera`, fills in the registration, guides Wi-Fi provisioning in AP mode and shows the setup progress (FARM-FR-012) from the device status and the configuration sync state (SM-12). The Administrator's stock screen prints the label right after a device is added, because the API returns the activation key (and, for flashing, the broker credential) only then; the zone screen prints floor codes. Both QR codes are generated in the client with `qrcode` from values the API already returns, so there is no QR endpoint. Formats: `swiftletcare://claim?d=<device ID>&k=<activation key>` and `swiftletcare://zone?z=<zone ID>`; the web setup screen does not scan: it takes the label's QR text pasted or the device ID and activation key typed (FARM-FR-003), and shows the same three setup steps as the mobile app (registered, online, zone configuration applied).
+
+Installation (MF-09): on the web the Farm Owner writes the plan on the house page (counts per zone and AI nodes, extra checklist items) and follows its progress; the Administrator has an "Installation plans" page beside the stock, to allocate entries and return plans. The mobile app receives the devices by scanning their labels with `expo-camera`, reports missing or defective ones with a photo, and opens the registration of each device (SF-01 screens) from its installation Work Order; the web offers the same receipt with a typed device ID.
+
+Work Order outcome (OPS-FR-010): the done step of a repair Work Order, on the web and in the mobile app, asks for one outcome and only the fields it needs (cause and photo; measured reading, photo and proposed threshold; damaged part, photo and replacement request; what was tried).
+
+Relay log (ENV-FR-031, ANALYTICS-FR-018, 019): the zone page of the web and the zone screen of the mobile app get a relay log for the Farm Owner, the Farm Technician of the house and the Domain Expert: switches per hour of each relay against its daily budget, offline hours marked, the list of changes with their cause and the readings behind it, and the latest daily review with a link to its proposal.
 
 **Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, the counting rings, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
 
@@ -391,7 +404,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Temporary password | backend `TEMPORARY_PASSWORD_LENGTH` (`utils/password.util.ts`), used by `admin.service#createFarmOwner` (AUTH-FR-005c) |
 | SMTP time-outs of account mails | backend `SMTP_TIMEOUT_MS` (`mail.service.ts`) |
 | Live-data label, zone balance bands | web `LIVE_MAX_AGE_MS`, `STALE_TIMEOUT_MS`, `ZoneBalanceCard` |
-| Health-indicator level defaults | backend `DEFAULT_HEALTH_LEVELS` (`detectionTuning.util.ts`), `COMPLETENESS_MIN_PCT` (`healthAssessment.service.ts`) |
+| Health-indicator level defaults | backend `DEFAULT_HEALTH_LEVELS` (`detectionTuning.util.ts`), `MAX_MISSING_DATA_MS` (`utils/dataGap.util.ts`) |
 | Rain confounder, rating window | backend `RAIN_MM_PER_HOUR`, `RATING_WINDOW_DAYS` (`healthAssessment.service.ts`) |
 | Actuator current check | firmware `ActuatorCurrentMonitor::LEARN_MS`, `HOLD_MS`, `ON_MIN_RATIO`, `OFF_MAX_RATIO` (`pid/ActuatorCurrentMonitor.h`) |
 | Weather fetch | backend `jobs/weather.job.ts`, `WEATHER_FETCH_TIMEOUT_MS` (`weather.service.ts`) |
@@ -401,13 +414,18 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Escalation time, recovery verification | backend `ESCALATION_MIN` (`alertRouting.service.ts`), `RECOVERY_VERIFY_MIN` (`workOrder.service.ts`); the same for every farm, not set per farm |
 | Weather compensation limits and rule inputs | backend `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `MAX_WEATHER_RULES`, `WEATHER_METRIC_LIMITS` (`utils/weatherCompensation.util.ts`); firmware `WEATHER_COMP_MAX_PCT`, `WEATHER_COMP_MAX_MS`, `WEATHER_COMP_OFFLINE_MS` (`pid/WeatherCompensation.h`) |
 | Automatic Work Order for offline devices | backend `WORK_ORDER_OFFLINE_DELAY_MIN` |
+| Threshold breach that calls for a visit | backend `BREACH_VISIT_MIN` (`workOrder.service.ts`), checked each minute by `recoveryCheck.job.ts` |
 | On-site photos | backend `MAX_PHOTO_BYTES`, `MAX_WORK_ORDER_PHOTOS` (`workOrder.service.ts`) |
+| Target service life of a relay, safe-state age in the relay log | backend `RELAY_TARGET_LIFE_DAYS`, `SAFE_STATE_AFTER_MS` (`relayEvent.service.ts`); the budget divides `RELAY_SERVICE_LIMITS` |
+| Short relay cycle, switching trade-off, candidate grid | backend `SHORT_CYCLE_SEC`, `GRID` (`utils/fuzzyModel.util.ts`), `SWITCHING_TRADEOFF_PTS` (`tuningSuggestion.service.ts`); daily 00:20 job `switchingReview.job.ts` |
+| False-alert suggestion | backend `FALSE_ALERT_WINDOW_DAYS`, `FALSE_ALERT_MIN_COUNT`, `FALSE_ALERT_MIN_SHARE` (`switchingReview.service.ts`), run by the same 00:20 job |
 | Lullaby track upload | backend `MAX_AUDIO_BYTES` (`audioTrack.service.ts`), web `MAX_AUDIO_BYTES` (`audioTrack.validation.ts`), nginx `client_max_body_size` (`deploy/nginx/nginx.conf`) |
 | Supply voltage of the demo loads (A-9) | backend `LOAD_SUPPLY_VOLTAGE` (`energy.service.ts`): 5 V misting, 12 V fan, as the controller board of Section 3 |
 | Recommendation expiry and effect window, rule inputs | backend `RECOMMENDATION_EXPIRY_DAYS`, `RECOMMENDATION_EFFECT_DAYS`, `RULE_VALUE_LIMITS`, `RULE_WINDOW_MIN_DAYS`, `RULE_WINDOW_MAX_DAYS`, `RULE_WORK_ORDER_TITLE_MAX` (`utils/recommendationRule.util.ts`); daily 06:30 job `recommendationEffect.job.ts` |
 | Grace before an overdue plan escalates | backend `MAINTENANCE_GRACE_DAYS` |
 | Reminder of a due or overdue plan, every 1 day at 07:00 | backend `maintenance.service` (`remindDuePlans`, `last_reminder_at` on the plan) |
 | Photos required to report a preventive Work Order done | backend `MIN_PREVENTIVE_PHOTOS` in `workOrder.service` |
+| Installation plan limits, default checklists of installation Work Orders | backend `MAX_CONTROLLERS_PER_ZONE`, `MAX_AI_NODES_PER_HOUSE`, `MAX_EXTRA_CHECKLIST`, `EXTRA_CHECKLIST_ITEM_MAX`, `PLAN_NOTE_MAX` (`installationPlan.service.ts`), `INSTALLATION_CHECKLIST` (`workOrder.service.ts`); an installation Work Order needs `MIN_PREVENTIVE_PHOTOS` too, and its commissioning check runs each minute in `recoveryCheck.job.ts` |
 | Same period of the previous year, complete cycle | backend `HARVEST_SAME_PERIOD_DAYS`, `HARVEST_CYCLE_MIN_COMPLETENESS` |
 | Gap between two telemetry samples | backend `MAX_GAP_MS` (`relayUsage.service.ts`), shared by the run hours and the energy estimate |
 | Farm overview and house comparison | backend `LATEST_RETURN_RATE_DAYS` (`farmOverview.service.ts`), `DEFAULT_COMPARISON_DAYS` (`farms.controller.ts`), `DEFAULT_ENERGY_DAYS` (`analytics.controller.ts`), `MAX_PERIOD_DAYS` (`utils/period.util.ts`) |
@@ -474,9 +492,15 @@ erDiagram
   ConfigurationProfile }o--o{ House : "is applied to"
   Zone ||--o{ HarvestCycle : "has"
   HarvestCycle ||--o| HarvestBatch : "is closed by"
+  User ||--o{ InstallationPlan : "plans"
+  House ||--o{ InstallationPlan : "is installed by"
+  InstallationPlan ||--|{ PlannedDevice : "lists"
+  DeviceStockItem |o--o{ PlannedDevice : "fills"
+  PlannedDevice ||--o| WorkOrder : "is installed by"
+  Controller ||--o{ RelayChange : "logs"
 ```
 
-Each conceptual entity maps to one logical entity below; two are embedded in another logical entity, and one logical entity is purely technical.
+Each conceptual entity maps to one logical entity below; three are embedded in another logical entity, and one logical entity is purely technical.
 
 | Conceptual entity | Logical entity | Note |
 | --- | --- | --- |
@@ -511,6 +535,9 @@ Each conceptual entity maps to one logical entity below; two are embedded in ano
 | `Recommendation` | `RECOMMENDATION` | Evidence and measured effect embedded |
 | `ConfigurationProfile` | `CONFIG_PROFILE` |  |
 | `HarvestCycle` | `HARVEST_CYCLE` |  |
+| `InstallationPlan` | `INSTALLATION_PLAN` |  |
+| `PlannedDevice` | `INSTALLATION_PLAN` | Embedded in `devices`; its state (Report 3, Section 6.26) is derived |
+| `RelayChange` | `RELAY_EVENT` |  |
 | — | `PUSH_TOKEN` | Technical only: FCM token of a device |
 
 **Logical ERD.** Entities with their attributes and keys, as stored.
@@ -670,6 +697,34 @@ erDiagram
     date ended_at
     string end_reason "EXPIRED | CLEARED_EARLY | REPLACED"
   }
+  RELAY_EVENT {
+    ObjectId node_id FK
+    ObjectId zone_id FK
+    date at
+    string relay "misting | ventilation | speaker"
+    bool state
+    string mode "AUTO | MANUAL"
+    string cause "AUTO | MANUAL | OVERRIDE_END | SAFE_STATE | MISTING_LATCH"
+    number temperature
+    number humidity
+    number demand_pct
+    number compensation_pct
+    ObjectId override_log_id FK
+  }
+  INSTALLATION_PLAN {
+    ObjectId _id PK
+    ObjectId farm_id FK
+    ObjectId house_id FK
+    ObjectId created_by FK
+    string status "DRAFT | SUBMITTED | ALLOCATED | INSTALLING | COMMISSIONED | CANCELLED"
+    string note
+    string return_reason
+    array extra_checklist
+    array devices "kind, zone_id, provisioned_device_id, work_order_id, received_at, commissioned_at"
+    date submitted_at
+    date allocated_at
+    date commissioned_at
+  }
   AUDIO_TRACK {
     ObjectId _id PK
     ObjectId node_id FK
@@ -786,13 +841,16 @@ erDiagram
     ObjectId alert_id FK "repair from an alert"
     ObjectId plan_id FK "preventive"
     ObjectId recommendation_id FK
-    string kind "REPAIR | PREVENTIVE"
-    string status "OPEN | IN_PROGRESS | VERIFYING | AWAITING_APPROVAL | CLOSED | CANCELLED"
+    ObjectId installation_plan_id FK
+    string kind "REPAIR | PREVENTIVE | INSTALLATION"
+    string status "OPEN | IN_PROGRESS | WAITING_PARTS | VERIFYING | AWAITING_APPROVAL | CLOSED | CANCELLED"
+    string outcome "FIXED | FALSE_ALERT | DEVICE_DAMAGED | NOT_RESOLVED"
+    object replacement "provisioned_device_id, requested_at, allocated_at, received_at"
     ObjectId assignee_id FK
     string cause "WATER | NOZZLE | PUMP | FAN | DOOR | SENSOR | SPEAKER | OTHER"
     array photos "object keys"
     array checklist "item, result, photo"
-    string result "REPAIRED | SELF_RECOVERED | DONE"
+    string result "REPAIRED | SELF_RECOVERED | DONE | FALSE_ALERT | COMMISSIONED"
     date opened_at
     date started_at
     date done_at
@@ -890,17 +948,23 @@ erDiagram
     ObjectId camera_node_id FK
     ObjectId changed_by FK
     string group "thresholds | fuzzy | detection | return_rate_drop | health_levels | counting_schedule | counting_ring"
+    string kind "CHANGE | PROPOSAL"
+    string source "OWNER | TECHNICIAN | FALSE_ALERT_REVIEW"
+    ObjectId work_order_id FK "threshold proposal"
     object old_values
     object new_values
-    string status "PENDING_REVIEW | ACCEPTED | REVERTED | ADJUSTED"
+    string status "PENDING_REVIEW | ACCEPTED | REVERTED | ADJUSTED | PROPOSED | REJECTED"
     ObjectId reviewed_by FK
   }
   COEFFICIENT_PROPOSAL {
     ObjectId _id PK
     ObjectId zone_id FK
-    ObjectId submitted_by FK
+    ObjectId submitted_by FK "none when the daily review opened it"
+    string source "OWNER | SWITCHING_REVIEW"
+    string review_date "day reviewed, SWITCHING_REVIEW only"
     object suggested_values
     object current_values
+    object predicted "in-range time, switches per relay"
     string status "PROPOSED | APPROVED | REJECTED | SUPERSEDED"
     string note
   }
@@ -947,6 +1011,10 @@ erDiagram
   FARM ||--o{ CONFIG_PROFILE : "profiles"
   ZONE ||--o{ HARVEST_CYCLE : "cycles"
   HARVEST_CYCLE ||--o| HARVEST_BATCH : "closed by"
+  HOUSE ||--o{ INSTALLATION_PLAN : "installation"
+  INSTALLATION_PLAN ||--o{ WORK_ORDER : "installation"
+  PROVISIONED_DEVICE |o--o{ INSTALLATION_PLAN : "allocated to"
+  SENSOR_NODE ||--o{ RELAY_EVENT : "relay changes"
 ```
 
 The expert activity history of a farm (EXPERT-FR-009) is read from `AUDIT_LOG` by `farm_id` and actor role; it is not a separate entity. The device label state (SM-16) is derived from `PROVISIONED_DEVICE` and the node registered with its device ID.
@@ -968,6 +1036,7 @@ The expert activity history of a farm (EXPERT-FR-009) is read from `AUDIT_LOG` b
 | `firmwareimages` | Firmware for the flashing station | `version` unique | SHA-256 and storage key of the factory image (D9); the file is served only to the Administrator |
 | `telemetries` | Telemetry | `node_id + timestamp` unique; `zone_id + timestamp`; TTL on `timestamp` | One stored sample per 10 s per device; the unique index drops a re-sent buffered sample |
 | `relayoverridelogs` | Override | `node_id + started_at`; `zone_id + started_at` | Source of the autonomy ratio |
+| `relayevents` | Relay change (ENV-FR-031) | `node_id + relay + at` unique; `zone_id + at`; TTL on `at` | Cause and the readings behind it; the unique index drops a change received twice |
 | `audiotracks` | Attractant track | `node_id + track_number` unique | |
 | `alerts` | Alert | `farm_id + zone_id + node_id + type + status`; partial `house_id + type + status`; partial unique `node_id + event_id`; partial unique `incident_key` while `ACTIVE`, `ACKNOWLEDGED` or `DISMISSED` (ALERT-FR-008); TTL on `resolved_at` | Expert verdict embedded |
 | `birdcountrecords` | Session count | `camera_node_id + session_type + session_date` unique; `house_id + session_date` | Computed from the buckets of the day's windows |
@@ -982,7 +1051,8 @@ The expert activity history of a farm (EXPERT-FR-009) is read from `AUDIT_LOG` b
 | `parameterreviews` | Review item | `target_id + group` (unique while `PENDING_REVIEW`), `zone_id + group + status` | One open item per zone, house or camera and group (`npm run migrate:review-targets`) |
 | `coefficientproposals` | Proposal | `zone_id + status`; `zone_id` unique while `PROPOSED` | One open proposal per zone |
 | `systemsettings` | Singleton settings | `_singleton` unique | Default thresholds and their sourced history |
-| `workorders` | Work Order | `house_id + status`; `assignee_id + status`; partial unique `alert_id` while not closed | One open Work Order per alert; photos in MinIO |
+| `workorders` | Work Order | `house_id + status`; `assignee_id + status`; partial unique `alert_id` while not closed; `installation_plan_id` | One open Work Order per alert; photos in MinIO; outcome and replacement request embedded |
+| `installationplans` | Installation plan (D23) | `house_id` unique while not `COMMISSIONED` or `CANCELLED`; `devices.provisioned_device_id`; `status` | Planned devices embedded with their stock entry and Work Order (BR-47) |
 | `maintenanceplans` | Maintenance plan | `house_id + equipment`; `state + next_due_at` | Checklist template embedded |
 | `recommendationrules` | Recommendation rule | `farm_id + active` | |
 | `recommendations` | Recommendation | `rule_id + house_id` unique while `OPEN`; `house_id + status` | Evidence and effect embedded |
@@ -998,11 +1068,12 @@ Report 3, BR-36 sets the retention periods; this table is how they are enforced.
 | Data | Period (BR-36) | Mechanism |
 | --- | --- | --- |
 | Telemetry | 90 days | TTL index on `telemetries.timestamp` |
+| Relay changes | 90 days | TTL index on `relayevents.at` |
 | 5-minute bird counts | 90 days | TTL index on `birdcountbuckets.bucket_start` |
 | Hourly weather | 90 days | TTL index on `weatherobservations.hour` |
 | In-app notifications | 90 days | TTL index on `notifications.created_at` |
 | Resolved alerts | 180 days after resolution | TTL index on `alerts.resolved_at` |
-| Session counts, daily statuses and ratings, reports, harvests and harvest cycles, override logs, histories, weather compensations sent, Work Orders, maintenance plans and records, recommendations and rules, configuration profiles, audit log | Life of the installation | No TTL; soft delete where a requirement asks for it |
+| Session counts, daily statuses and ratings, reports, harvests and harvest cycles, override logs, histories, weather compensations sent, installation plans, Work Orders, maintenance plans and records, recommendations and rules, configuration profiles, audit log | Life of the installation | No TTL; soft delete where a requirement asks for it |
 
 ### 6.4 Schema Migrations
 
@@ -1048,12 +1119,13 @@ The full contract (paths, parameters, bodies, responses, roles) is `docs/api/api
 | `/devices` | Sensor nodes (register, move and remove, by the Farm Owner or the Farm Technician of the house for SF-01; relay override, speaker schedule, audio tracks, remote commands, history), camera nodes (register, counting ring, stream token) |
 | `/telemetry` | Latest and history |
 | `/alerts` | List (by farm, house, zone, device `nodeId`), detail, acknowledge, verdict, verdict statistics, evidence of an inferred alert, on-site check request and answer (EXPERT-FR-021) |
-| `/analytics` | Charts (with the farm's hourly outdoor weather on the same buckets, ANALYTICS-FR-013), comparison, control performance, forecast, coefficient suggestion, autonomy, bird counts (current, daily, trends, buckets, correlation) |
+| `/analytics` | Charts (with the farm's hourly outdoor weather on the same buckets, ANALYTICS-FR-013), comparison, control performance, forecast, coefficient suggestion, autonomy, relay log and daily switching review (ANALYTICS-FR-018, 019), bird counts (current, daily, trends, buckets, correlation) |
 | `/health-reports` | Daily, weekly and monthly reports per house and conclusions; disagreeing days and house levels (EXPERT-FR-022); daily health statuses of a house; rating and skipping of a day; CSV of daily indicators (with the status, whether or not the caller has rated the day, BR-31) |
-| `/expert-activity` | Expert activity history of a farm (EXPERT-FR-009), review items and coefficient proposals (EXPERT-FR-010, 011), the Farm Owner's reminders to the expert (BR-22) |
+| `/expert-activity` | Expert activity history of a farm (EXPERT-FR-009), review items, threshold and false-alert proposals and coefficient proposals (EXPERT-FR-010, 011, 023, OPS-FR-010), the Farm Owner's reminders to the expert (BR-22) |
 | `/notifications` | Inbox, mark read; push-token registration and removal (ALERT-FR-002) |
 | `/harvests` | Harvest batches (entry, confirmation), harvest cycles of a zone and the season conclusion |
-| `/work-orders` | Work Orders: list per house, device `nodeId` or assignee, open, start, done with cause, photos and checklist, approve, reopen, cancel, reassign |
+| `/work-orders` | Work Orders: list per house, device `nodeId` or assignee, open, start, done with its outcome, cause, photos and checklist, replacement request, approve, reopen, cancel, reassign |
+| `/installation-plans` | Installation plans of a house: create, edit, submit, cancel (Farm Owner); submitted plans, allocate, return (Administrator); receive by label, report missing or defective (Farm Owner, Farm Technician of the house); progress of each planned device |
 | `/maintenance` | Maintenance plans and checklist templates, maintenance and calibration records, due list |
 | `/recommendations` | Recommendation rules (expert; the Farm Owner's wait inactive on a farm with an expert, BR-22), recommendations of a house, accept, reject, effect per rule |
 | `/profiles` | Configuration profiles: draft (expert or Farm Owner), approve and archive (expert), apply to houses (Farm Owner) |
@@ -1210,16 +1282,20 @@ stateDiagram-v2
   PENDING_REVIEW --> ACCEPTED : expert accepts (EXPERT-FR-010)
   PENDING_REVIEW --> REVERTED : expert reverts, values restored (EXPERT-FR-010)
   PENDING_REVIEW --> ADJUSTED : expert saves new values (EXPERT-FR-010, 004)
+  [*] --> PROPOSED : threshold proposal of a visit or false-alert suggestion (OPS-FR-010, EXPERT-FR-023)
+  PROPOSED --> ACCEPTED : expert, or owner without one, sets values (EXPERT-FR-004, 008)
+  PROPOSED --> REJECTED : rejected with a note (OPS-FR-010, EXPERT-FR-023)
   ACCEPTED --> [*]
   REVERTED --> [*]
   ADJUSTED --> [*]
+  REJECTED --> [*]
 ```
 
 ### 8.11 CoefficientProposal (SM-11)
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PROPOSED : owner submits a suggestion (EXPERT-FR-011)
+  [*] --> PROPOSED : owner submits a suggestion, or the daily switching review opens one (EXPERT-FR-011, ANALYTICS-FR-019)
   PROPOSED --> APPROVED : expert approves, coefficients applied (EXPERT-FR-011)
   PROPOSED --> REJECTED : expert rejects with note (EXPERT-FR-011)
   PROPOSED --> SUPERSEDED : newer proposal or any edit (EXPERT-FR-011)
@@ -1328,11 +1404,16 @@ The rating state is derived per assessor from `househealthdays.ratings` and the 
 
 ```mermaid
 stateDiagram-v2
-  [*] --> OPEN : alert of BR-39, confirmed inferred alert, due plan, accepted recommendation, or owner (OPS-FR-001)
+  [*] --> OPEN : alert of BR-39, confirmed inferred alert, due plan, accepted recommendation, device received for a plan, or owner (OPS-FR-001, FARM-FR-019)
   OPEN --> IN_PROGRESS : technician starts, becomes the assignee (OPS-FR-002)
   OPEN --> CLOSED : alert recovered for 10 min before the work starts, self-recovered, unless device_left (OPS-FR-003)
-  IN_PROGRESS --> VERIFYING : technician done, cause and photos (OPS-FR-002, ALERT-FR-018)
-  VERIFYING --> AWAITING_APPROVAL : recovered for recovery_verify_min, or no data shows it or device_left, marked not verified (BR-41)
+  IN_PROGRESS --> VERIFYING : outcome FIXED or replaced on site with cause and photos, or checklist complete (OPS-FR-002, 010)
+  IN_PROGRESS --> AWAITING_APPROVAL : outcome FALSE_ALERT, not verified, threshold proposal (OPS-FR-010)
+  IN_PROGRESS --> WAITING_PARTS : DEVICE_DAMAGED with replacement request, or checklist defect (OPS-FR-010, 011)
+  WAITING_PARTS --> IN_PROGRESS : replacement received by its label (OPS-FR-011)
+  IN_PROGRESS --> IN_PROGRESS : outcome NOT_RESOLVED, owners notified (OPS-FR-010)
+  WAITING_PARTS --> CANCELLED : owner cancels, house deleted or plan cancelled (OPS-FR-004)
+  VERIFYING --> AWAITING_APPROVAL : recovered for recovery_verify_min (installation BR-47), or no data shows it or device_left, marked not verified (BR-41)
   VERIFYING --> IN_PROGRESS : condition comes back (OPS-FR-003)
   AWAITING_APPROVAL --> CLOSED : owner approves, alert resolved (OPS-FR-004, 009)
   AWAITING_APPROVAL --> IN_PROGRESS : owner reopens, or the incident comes back (OPS-FR-003, 004)
@@ -1407,9 +1488,42 @@ stateDiagram-v2
   ACTIVE --> NONE : expiry passed, offset 0, or 2 h without the broker (ENV-FR-029, BR-38)
 ```
 
+### 8.25 InstallationPlan (SM-25)
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT : owner creates the plan (FARM-FR-016)
+  DRAFT --> SUBMITTED : owner submits, Administrators notified (FARM-FR-016)
+  SUBMITTED --> DRAFT : Administrator returns it with a reason (FARM-FR-017)
+  SUBMITTED --> ALLOCATED : every planned device has a stock entry (FARM-FR-017)
+  ALLOCATED --> INSTALLING : first device received (FARM-FR-018)
+  INSTALLING --> COMMISSIONED : last device commissioned (FARM-FR-020, BR-47)
+  DRAFT --> CANCELLED : owner cancels (FARM-FR-016)
+  SUBMITTED --> CANCELLED : owner cancels, entries released (FARM-FR-016)
+  ALLOCATED --> CANCELLED : owner cancels, entries released (FARM-FR-016)
+  INSTALLING --> CANCELLED : house deleted (FARM-FR-002)
+  COMMISSIONED --> [*]
+  CANCELLED --> [*]
+```
+
+### 8.26 Planned device (SM-26)
+
+```mermaid
+stateDiagram-v2
+  [*] --> PLANNED : plan created (FARM-FR-016)
+  PLANNED --> ALLOCATED : stock entry allocated (FARM-FR-017)
+  ALLOCATED --> RECEIVED : label scanned, installation Work Order opened (FARM-FR-018, 019)
+  ALLOCATED --> REPLACEMENT_REQUESTED : missing or defective on arrival (FARM-FR-018)
+  RECEIVED --> REPLACEMENT_REQUESTED : checklist item defect (FARM-FR-019)
+  REPLACEMENT_REQUESTED --> ALLOCATED : another entry allocated (OPS-FR-011)
+  RECEIVED --> INSTALLED : registered to its zone from the Work Order (FARM-FR-019)
+  INSTALLED --> COMMISSIONED : Work Order approved after BR-47 (FARM-FR-020)
+  COMMISSIONED --> [*]
+```
+
 ## 9. Activity Diagrams
 
-One diagram per main flow (AD-01…08, numbered like MF-01…08) and per supporting flow with more than one actor (AD-09 for SF-06, AD-10…12 for SF-01…03) of Report 3, Section 2.2; SF-04 (notification settings) and SF-05 (system administration) are single-actor settings without a diagram. Lanes are the actors (people), the external services and the SwiftletCare components that act for them (controller, backend, AI node); only the people are actors (Report 3, Section 2.3). The diagram shows who takes part and the business decisions, not the internal processing.
+One diagram per main flow (AD-01…08, numbered like MF-01…08, and AD-13 for MF-09, added last) and per supporting flow with more than one actor (AD-09 for SF-06, AD-10…12 for SF-01…03) of Report 3, Section 2.2; SF-04 (notification settings) and SF-05 (system administration) are single-actor settings without a diagram. Lanes are the actors (people), the external services and the SwiftletCare components that act for them (controller, backend, AI node); only the people are actors (Report 3, Section 2.3). The diagram shows who takes part and the business decisions, not the internal processing.
 
 ### 9.1 MF-01 Automatic micro-climate control (AD-01)
 
@@ -1477,6 +1591,10 @@ flowchart TB
     R1[Route to the house's technician on duty;<br/>CRITICAL also to the Farm Owners]
     R2{Acknowledged within<br/>escalation_min? BR-40} -- no --> R3[Escalate to the Farm Owners]
     W1{Needs a visit? BR-39} -- yes --> W2[Open Work Order<br/>for the technician]
+    B13[Breach still open after<br/>breach_visit_min] --> W1
+    W6{Outcome?}
+    W7[Not verified;<br/>threshold proposal for the expert]
+    W8[WAITING_PARTS,<br/>replacement request]
     W3{Recovered for<br/>recovery_verify_min? BR-41} -- no --> W4[Reopen]
     W3 -- yes --> W5[AWAITING_APPROVAL]
     B12[Condition recovers: RESOLVED;<br/>MTTA / MTTR recorded]
@@ -1485,7 +1603,7 @@ flowchart TB
     N1[Deliver to the phone,<br/>per channel and quiet hours]
   end
   subgraph T[Farm Technician]
-    T1[Acknowledge, go on site] --> T2[Repair, record cause and photos,<br/>mark done]
+    T1[Acknowledge, go on site] --> T2[End the visit with one outcome<br/>and its evidence - OPS-FR-010]
   end
   subgraph O[Farm Owner]
     O1[Receives escalated and critical alerts;<br/>assigns or acts]
@@ -1493,6 +1611,7 @@ flowchart TB
   end
   subgraph AD[Administrator]
     D1[Sees device alerts of every farm:<br/>diagnose, restart, OTA - SF-02]
+    D2[Allocate a replacement<br/>from the stock - OPS-FR-011]
   end
   subgraph E[Domain Expert]
     E1[Validates inferred alerts - MF-04]
@@ -1505,7 +1624,13 @@ flowchart TB
   N1 --> O1
   B9 --> W1
   W2 --> T1
-  T2 --> W3
+  T2 --> W6
+  W6 -- fixed --> W3
+  W6 -- false alert --> W7 --> W5
+  W7 -.-> E1
+  W6 -- device damaged --> W8 --> D2 --> T1
+  W6 -- not resolved --> O1
+  B2 -.-> B13
   W4 --> T2
   W5 --> O2
   O2 --> B12
@@ -1513,7 +1638,7 @@ flowchart TB
   B6 -.-> E1
 ```
 
-Without a technician assigned to the house, every alert and Work Order goes to the Farm Owners as before. An alert that recovers before anyone starts the work closes its Work Order as self-recovered.
+Without a technician assigned to the house, every alert and Work Order goes to the Farm Owners as before. An alert that recovers before anyone starts the work closes its Work Order as self-recovered. A false alert never changes a threshold by itself: the proposal waits for the Domain Expert (the Farm Owner on a farm without one, BR-22).
 
 ### 9.3 MF-03 Bird counting session (AD-03)
 
@@ -1854,6 +1979,50 @@ flowchart TB
   U3 --> B1 --> E1 --> B2
 ```
 
+### 9.13 MF-09 Installation and commissioning of a house (AD-13)
+
+```mermaid
+flowchart TB
+  subgraph O[Farm Owner]
+    O1[Create house and zones] --> O2[Write the plan:<br/>controllers per zone, AI nodes,<br/>extra checklist items] --> O3[Submit]
+    O4[Fix the plan<br/>or cancel it]
+    O5[Approve the commissioning<br/>of each device]
+  end
+  subgraph A[Administrator]
+    A1{Stock can fill it?} -- no --> A2[Return with a reason]
+    A1 -- yes --> A3[Allocate one stock entry<br/>per planned device]
+    A4[Allocate a replacement - OPS-FR-011]
+  end
+  subgraph T[Farm Technician or Farm Owner - mobile app]
+    T1[Scan each label on receipt] --> T2{Every planned<br/>device there and sound?}
+    T2 -- missing or defective --> T3[Report with photo]
+    T4[Installation Work Order:<br/>checklist and photos]
+    T5[Register from the Work Order:<br/>floor code, Wi-Fi - SF-01]
+  end
+  subgraph B[Backend]
+    B1[Plan SUBMITTED,<br/>Administrators notified]
+    B2[Plan ALLOCATED,<br/>entries reserved for the house]
+    B3[One installation Work Order<br/>per received device]
+    B4{Online, configuration applied,<br/>every reading for 10 min? BR-47} -- no --> B5[Stay VERIFYING,<br/>name what is missing]
+    B4 -- yes --> B6[AWAITING_APPROVAL]
+    B7[Device commissioned;<br/>last one: plan COMMISSIONED]
+  end
+  subgraph C[Controller or AI node]
+    C1[First heartbeat, configuration,<br/>telemetry]
+  end
+  O3 --> B1 --> A1
+  A2 --> O4 --> O3
+  A3 --> B2 --> T1
+  T2 -- yes --> B3 --> T4
+  T3 --> A4 --> T1
+  T4 -- defect --> T3
+  T4 --> T5 --> C1 --> B4
+  B5 -.-> T4
+  B6 --> O5 --> B7
+```
+
+A device outside a plan (a replacement after a damage, an extra controller) is still set up with SF-01 alone (AD-10). The Administrator sees the plan and the step of each device, never the readings of the house (FARM-FR-021).
+
 ## 10. Security Design
 
 | Concern | Design |
@@ -1923,6 +2092,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.3.0 | 05/12/2026 | Supervisor review of 05/12/2026 (Report 3 4.3.0, BM03 rows 23–25): decisions D23 (installation plan), D24 (outcome of a visit), D25 (daily switching review with the fuzzy model, no trained model); data flows DF-18, DF-19; installation and relay-log modules (Section 5.3) and screens (5.4); conceptual entities `InstallationPlan`, `PlannedDevice`, `RelayChange`; logical entities `INSTALLATION_PLAN`, `RELAY_EVENT`, and `WORK_ORDER` kind `INSTALLATION`, status `WAITING_PARTS`, outcome and replacement, `PARAMETER_REVIEW` proposals, `COEFFICIENT_PROPOSAL` from the daily review; collections `installationplans`, `relayevents` (TTL 90 days); router `/installation-plans`; SM-10, 11, 19 updated, SM-25, SM-26; AD-02 updated, AD-13 for MF-09 |
 | 2.2.52 | 05/12/2026 | Section 7.2 topic `ota/progress` and SENSOR_NODE `ota_pending.progress`: the controller reports the stage and percent of a download (firmware 2.4.11, Report 3 4.2.55, FARM-FR-013) |
 | 2.2.51 | 05/12/2026 | Section 7.2 heartbeat `otaError` and SENSOR_NODE `ota_failed.reason`: a failed download is recorded at once with its reason (firmware 2.4.10, Report 3 4.2.54, FARM-FR-013) |
 | 2.2.50 | 04/12/2026 | Section 5.2, the deployment diagram and the technology table: motion tracking with YOLO confirmation is the default, YOLO + ByteTrack a fallback mode, only confirmed tracks are drawn (Report 3 4.2.52, VISION-FR-004) |

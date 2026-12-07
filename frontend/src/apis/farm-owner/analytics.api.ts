@@ -1,5 +1,6 @@
 import api from '@/lib/axios'
-import type { ApiResponse, EnergyEstimate, FlockPeriod, FuzzyTuning, Thresholds } from '@/types'
+import type { ApiResponse, ControlMode, EnergyEstimate, FlockPeriod, FuzzyTuning, RelayChangeCause, RelayName, Thresholds } from '@/types'
+import type { CoefficientProposal, FuzzyPredictedImpact } from '@/types/expert/reviews.types'
 
 export type AnalyticsRange = '1h' | '6h' | '24h' | '7d' | '30d'
 
@@ -146,8 +147,59 @@ export interface ForecastResponse {
   predicted: { metric: 'humidity' | 'temperature'; direction: 'above' | 'below'; limit: number; value: number; minutesAhead: number } | null
 }
 
+// Một lần đổi relay của Zone (ENV-FR-031), mới nhất trước
+export interface RelayLogEntry {
+  _id: string; node_id: string; device_id: string | null; at: string
+  relay: RelayName; state: boolean; mode: ControlMode; cause: RelayChangeCause
+  temperature: number | null; humidity: number | null; demand_pct: number | null; compensation_pct: number | null
+  override: { by_name: string | null; expires_at: string } | null
+}
+
+export interface RelayLogQuery {
+  zoneId: string; from?: string; to?: string; relay?: RelayName; cause?: RelayChangeCause; page?: number; limit?: number
+}
+
+// Số lần đổi mỗi giờ (giờ tròn UTC) của một relay: auto tính vào hạn mức, manual gồm hết chỉnh tay, forced là bị ép
+export interface RelayLogHour { hour: string; relay: RelayName; auto: number; manual: number; forced: number }
+
+// to trống: bộ điều khiển còn mất kết nối tới hết khoảng
+export interface RelayOfflineSpan { device_id: string | null; from: string; to: string | null }
+
+export interface RelayLogHourly {
+  from: string; to: string
+  budget_per_day: { misting: number; ventilation: number }
+  hours: RelayLogHour[]
+  offline: RelayOfflineSpan[]
+}
+
+// Một relay của một Bộ điều khiển trong ngày rà soát: lần tự động so với hạn mức, thời gian bật, chu kỳ ngắn
+export interface SwitchingReviewRelay {
+  node_id: string; device_id: string | null; relay: 'misting' | 'ventilation'
+  switches: number; by_cause: Partial<Record<RelayChangeCause, number>>
+  auto_switches: number; budget: number; over_budget: boolean; on_sec: number; short_cycles: number
+}
+
+// Rà soát đóng cắt một ngày của Zone (ANALYTICS-FR-019, BR-48); proposal trống thì reason nói vì sao
+export interface SwitchingReview {
+  date: string; from: string; to: string
+  budget_per_day: { misting: number; ventilation: number }
+  needs_review: boolean
+  relays: SwitchingReviewRelay[]
+  proposal: CoefficientProposal | null
+  predicted: FuzzyPredictedImpact | null
+  reason: string | null
+}
+
 // /008..010
 export const analyticsApi = {
+  // Không gửi from, to là 24 giờ qua; tối đa 7 ngày
+  relayLog: (query: RelayLogQuery) =>
+    api.get<ApiResponse<RelayLogEntry[]>>('/analytics/relay-log', { params: query }),
+  relayLogHourly: (zoneId: string, range: { from?: string; to?: string }) =>
+    api.get<ApiResponse<RelayLogHourly>>('/analytics/relay-log/hourly', { params: { zoneId, ...range } }),
+  // date yyyy-mm-dd giờ Việt Nam, thiếu là hôm qua; ngày tương lai → 400
+  switchingReview: (zoneId: string, date: string) =>
+    api.get<ApiResponse<SwitchingReview>>('/analytics/switching-review', { params: { zoneId, date } }),
   autonomy: (zoneId: string, range: AnalyticsRange) =>
     api.get<ApiResponse<AutonomyResponse>>('/analytics/autonomy', { params: { zoneId, range } }),
   forecast: (zoneId: string) =>

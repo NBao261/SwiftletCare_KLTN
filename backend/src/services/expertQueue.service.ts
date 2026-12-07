@@ -60,7 +60,7 @@ export async function getExpertQueue(user: CurrentUser, farmId: string, now = ne
   // Việc của nhà, Zone đã xoá không còn mở được nên không chờ chuyên gia nữa
   const live = (await excludeDeletedPlaces([farm_id])) ?? {}
   const alertFilter = { farm_id, type: { $in: INFERRED_ALERT_TYPES }, expert_verdict: { $exists: false }, ...live }
-  const reviewFilter = { farm_id, status: 'PENDING_REVIEW', ...live }
+  const reviewFilter = { farm_id, status: { $in: ['PENDING_REVIEW', 'PROPOSED'] }, ...live }
   const proposalFilter = { farm_id, status: 'PROPOSED', ...live }
   const reportFilter = { farm_id, expert_conclusion: null, ...live }
   const profileFilter = { farm_id, status: 'DRAFT' }
@@ -100,7 +100,7 @@ export async function getExpertQueue(user: CurrentUser, farmId: string, now = ne
     },
     {
       kind: 'parameter_review', total: reviewTotal,
-      items: reviews.map(r => ({ id: String(r._id), title: `Thay đổi ${GROUP_LABEL[r.group]}`, house_name: nameOf(r.house_id, r.zone_id), at: r.created_at, reminded: false })),
+      items: reviews.map(r => ({ id: String(r._id), title: `${r.kind === 'PROPOSAL' ? 'Đề xuất sửa' : 'Thay đổi'} ${GROUP_LABEL[r.group]}`, house_name: nameOf(r.house_id, r.zone_id), at: r.created_at, reminded: false })),
     },
     {
       kind: 'coefficient_proposal', total: proposalTotal,
@@ -116,7 +116,7 @@ export async function getExpertQueue(user: CurrentUser, farmId: string, now = ne
     },
     {
       kind: 'weather_proposal', total: weather.length,
-      items: weather.slice(0, limit).map(h => ({ id: String(h._id), title: 'Đề xuất luật bù thời tiết', house_name: h.name, at: h.weather_rules_proposal!.proposed_at, reminded: false })),
+      items: weather.slice(0, limit).map(h => ({ id: String(h._id), title: 'Đề xuất luật phun sương theo thời tiết', house_name: h.name, at: h.weather_rules_proposal!.proposed_at, reminded: false })),
     },
     {
       kind: 'profile_draft', total: profileTotal,

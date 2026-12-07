@@ -25,7 +25,7 @@ interface LanguageState {
   language: Language
   // Đổi ngôn ngữ, lưu cho tài khoản đang đăng nhập và làm ngôn ngữ mặc định của máy
   setLanguage: (language: Language, userId: string) => Promise<void>
-  // Đăng nhập / mở lại app: ngôn ngữ của tài khoản, chưa lưu thì giữ ngôn ngữ của máy
+  // Đăng nhập / mở lại app: ngôn ngữ của tài khoản, tài khoản chưa chọn thì tiếng Việt
   loadLanguage: (userId: string) => Promise<void>
   // Chưa đăng nhập: ngôn ngữ dùng gần nhất trên máy, chưa có thì tiếng Việt
   loadDeviceLanguage: () => Promise<void>
@@ -43,10 +43,12 @@ export const useLanguageStore = create<LanguageState>(set => ({
   },
 
   loadLanguage: async userId => {
-    const language = (await readLanguage(accountKey(userId))) ?? (await readLanguage(DEVICE_LANGUAGE_KEY))
-    set({ language: language ?? DEFAULT_LANGUAGE })
-    // Tài khoản vừa vào làm ngôn ngữ của máy cho lần mở app sau, kể cả màn đăng nhập
-    if (language) await SecureStore.setItemAsync(DEVICE_LANGUAGE_KEY, language).catch(() => undefined)
+    // Không lấy ngôn ngữ của máy cho tài khoản chưa chọn: ngôn ngữ của máy là lựa chọn của tài khoản đăng nhập trước, lấy theo thì đổi
+    // ngôn ngữ ở tài khoản này lan sang tài khoản khác (lỗi user báo 05/12/2026)
+    const language = (await readLanguage(accountKey(userId))) ?? DEFAULT_LANGUAGE
+    set({ language })
+    // Tài khoản vừa vào làm ngôn ngữ của máy cho màn đăng nhập lần mở app sau
+    await SecureStore.setItemAsync(DEVICE_LANGUAGE_KEY, language).catch(() => undefined)
   },
 
   loadDeviceLanguage: async () => {

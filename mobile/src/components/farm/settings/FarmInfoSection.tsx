@@ -30,7 +30,9 @@ interface FarmInfoSectionProps {
   onSaved: (message: string) => void
 }
 
-const SECTION_ID = 'farm-info'
+// Xuất ra để Cài đặt trang trại mở sẵn mục này
+export const FARM_INFO_SECTION_ID = 'farm-info'
+const SECTION_ID = FARM_INFO_SECTION_ID
 const COORDINATE_KEYS: (keyof Coordinates)[] = ['lat', 'lng']
 // Toạ độ hiện 6 chữ số lẻ như lúc lấy từ GPS
 const COORDINATE_DECIMALS = 6
@@ -70,8 +72,7 @@ function FarmInfoEditor({ farm, editor, onSaved }: FarmInfoSectionProps) {
   // Toạ độ gõ dở, sai, hoặc xoá trắng toạ độ đã có thì khoá Cập nhật (thời tiết lấy theo toạ độ, A-5); farm cũ chưa có toạ độ mà
   // để trống cả hai ô thì vẫn sửa được tên, địa chỉ
   const isCoordinatesEmpty = draft.coordinates.lat.trim() === '' && draft.coordinates.lng.trim() === ''
-  const hasCoordinateError =
-    isCoordinatesEmpty && !farm.coordinates ? false : parseCoordinatesDraft(draft.coordinates) === null
+  const hasCoordinateError = isCoordinatesEmpty && !farm.coordinates ? false : parseCoordinatesDraft(draft.coordinates) === null
   const payload = buildFarmChanges(farm, draft)
   const isChanged = Object.keys(payload).length > 0
 
@@ -130,8 +131,7 @@ function FarmInfoEditor({ farm, editor, onSaved }: FarmInfoSectionProps) {
               label,
               input: {
                 value: draft.coordinates[key],
-                onChangeText: (text: string) =>
-                  applyDraft({ ...draft, coordinates: { ...draft.coordinates, [key]: text } }),
+                onChangeText: (text: string) => applyDraft({ ...draft, coordinates: { ...draft.coordinates, [key]: text } }),
                 label,
                 keyboardType: 'numbers-and-punctuation' as const,
               },

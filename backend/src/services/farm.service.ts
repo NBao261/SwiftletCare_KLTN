@@ -9,6 +9,7 @@ import { Alert } from '@/models/alert.model'
 import { SensorNode, CameraNode, IN_SERVICE } from '@/models/device.model'
 import { MaintenancePlan } from '@/models/maintenancePlan.model'
 import { Recommendation } from '@/models/recommendation.model'
+import { InstallationPlan, OPEN_PLAN_STATUSES } from '@/models/installationPlan.model'
 import { OPEN_STATUSES, resolveHouseAlerts } from '@/services/alert.service'
 import {
   hasFarmAccess, hasDeviceAccess, isPrimaryOwner, isFarmTechnician, canAccessHouse, listAssignedHouseIds,
@@ -281,7 +282,7 @@ export async function acceptInvitation(token: string, user: CurrentUser): Promis
   }
   // 1 email = 1 role
   if (user.role !== invitation.invited_role) {
-    throw ConflictError(`Lời mời dành cho ${ROLE_LABEL[invitation.invited_role]} nhưng tài khoản này là ${ROLE_LABEL[user.role]}. Hãy dùng email khác`)
+    throw ConflictError(`Lời mời dành cho ${ROLE_LABEL[invitation.invited_role]} nhưng tài khoản này là ${ROLE_LABEL[user.role]}. Dùng email khác`)
   }
 
   // Farm không còn thì báo lỗi mà lời mời vẫn chờ, không bị tiêu mất
@@ -617,7 +618,7 @@ export async function updateHouse(
   if (input.floors !== undefined) {
     const highest = await Zone.findOne({ house_id: house._id }).sort({ floor: -1 }).select('floor').lean()
     if (highest && input.floors < (highest.floor ?? 1)) {
-      throw BadRequestError(`Nhà còn khu vực ở tầng ${highest.floor}, số tầng không thể ít hơn`)
+      throw BadRequestError(`Nhà còn Zone ở tầng ${highest.floor}, số tầng không thể ít hơn`)
     }
     house.floors = input.floors
   }
@@ -698,6 +699,11 @@ async function softDeleteHouseCascade(house: IHouse, user: CurrentUser, reason: 
   await MaintenancePlan.updateMany({ house_id: house._id, state: { $ne: 'RETIRED' } }, { $set: { state: 'RETIRED' } })
   // Mốc chờ của khuyến nghị kế tiếp
   await Recommendation.updateMany({ house_id: house._id, status: 'OPEN' }, { $set: { status: 'EXPIRED', expired_at: new Date() } })
+  // Máy đã cấp tự về kho khi kế hoạch không còn mở
+  await InstallationPlan.updateMany(
+    { house_id: house._id, status: { $in: OPEN_PLAN_STATUSES } },
+    { $set: { status: 'CANCELLED', cancel_reason: reason, cancelled_at: new Date() } },
+  )
   const closed = await closeOpenWorkOf(user, { houseId: house._id, zoneIds }, reason)
   // Sau khi huỷ phiếu (bước đó cũng gửi thông báo), trước khi đánh dấu xoá
   const notifications = await purgeNotificationsOfPlace({ houseIds: [house._id], zoneIds })
@@ -721,7 +727,7 @@ export async function deleteZone(zoneId: string, user: CurrentUser): Promise<voi
 export async function getZone(zoneId: string, user: CurrentUser): Promise<IZone> {
   const { zone, house, farm } = await findZoneChainOrThrow(zoneId)
   // Administrator xem ở mọi farm
-  if (!canAccessHouse(farm, house, user, 'device')) throw ForbiddenError('Không có quyền trên zone này')
+  if (!canAccessHouse(farm, house, user, 'device')) throw ForbiddenError('Bạn không có quyền với Zone này')
   return zone
 }
 

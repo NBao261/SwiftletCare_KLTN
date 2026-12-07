@@ -86,11 +86,11 @@ export function parseCountingSchedule(input: unknown): CountingSchedule {
   const rawProfiles = body.profiles ?? []
   const rawTemporary = body.temporary ?? []
   if (!Array.isArray(rawProfiles) || !Array.isArray(rawTemporary)) throw BadRequestError('profiles và temporary phải là danh sách')
-  if (rawProfiles.length > MAX_SCHEDULE_PROFILES) throw BadRequestError(`Tối đa ${MAX_SCHEDULE_PROFILES} hồ sơ theo mùa`)
+  if (rawProfiles.length > MAX_SCHEDULE_PROFILES) throw BadRequestError(`Tối đa ${MAX_SCHEDULE_PROFILES} lịch theo mùa`)
   if (rawTemporary.length > MAX_TEMPORARY_WINDOWS) throw BadRequestError(`Tối đa ${MAX_TEMPORARY_WINDOWS} khung tạm`)
 
   const profiles = rawProfiles.map((raw: Record<string, unknown>, index): SeasonalProfile => {
-    const label = `Hồ sơ ${index + 1}`
+    const label = `Lịch mùa ${index + 1}`
     const name = typeof raw?.name === 'string' ? raw.name.trim() : ''
     if (!name || name.length > PROFILE_NAME_MAX_LENGTH) throw BadRequestError(`${label}: tên từ 1 đến ${PROFILE_NAME_MAX_LENGTH} ký tự`)
     if (typeof raw.from !== 'string' || typeof raw.to !== 'string' || dayOfYear(raw.from) === null || dayOfYear(raw.to) === null) {

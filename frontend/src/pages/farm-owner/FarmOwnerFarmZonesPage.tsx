@@ -17,6 +17,7 @@ import { canRemoveDevice } from '@/components/features/farm-owner/devices/device
 import { useAuthStore } from '@/stores/authStore'
 import FarmMembersManager from '@/components/features/farm-owner/farms/FarmMembersManager'
 import AddZoneModal from '@/components/features/farm-owner/farms/AddZoneModal'
+import InstallationPlanCard from '@/components/features/farm-owner/installation/InstallationPlanCard'
 import HouseOpsMetricsCard from '@/components/features/farm-owner/work-orders/HouseOpsMetricsCard'
 import StructureEditModal from '@/components/features/farm-owner/farms/StructureEditModal'
 import ActionsMenu from '@/components/ui/ActionsMenu'
@@ -52,6 +53,9 @@ export default function FarmOwnerFarmZonesPage() {
   const canViewOpsMetrics = usePermission('FARM_OWNER', 'DOMAIN_EXPERT')
   // Farm Owner và Domain Expert đổi giai đoạn nhà
   const canSetStage = canViewOpsMetrics
+  // Kế hoạch lắp đặt: Chủ nhà yến lập và nhận máy, Kỹ thuật viên của nhà nhận máy; chuyên gia không thấy (403)
+  const isTechnician = usePermission('FARM_TECHNICIAN')
+  const planZones = useMemo(() => (node?.zones ?? []).map(zoneNode => ({ _id: zoneNode.zone._id, name: zoneNode.zone.name })), [node])
 
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'devices' ? 'devices' : 'overview')
@@ -148,6 +152,7 @@ export default function FarmOwnerFarmZonesPage() {
 
       {tab === 'overview' ? (
         <div className="flex flex-col gap-6">
+          {(isFarmOwner || isTechnician) && <InstallationPlanCard houseId={house._id} zones={planZones} actor={isFarmOwner ? 'owner' : 'technician'} />}
           <FarmFrame
             title={t('house.zoneList', { n: node.zones.length })}
             action={isFarmOwner && (

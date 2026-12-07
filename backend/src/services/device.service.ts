@@ -1,3 +1,4 @@
+import { assertNotReservedElsewhere, attachRegisteredDevice } from '@/services/installationPlan.service'
 import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, OTA_STAGES, type CameraStatus, type OtaStage } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { Farm } from '@/models/farm.model'
@@ -22,6 +23,7 @@ import {
 } from '@/services/firmwareRollout.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { syncAfterHeartbeat } from '@/utils/configSync.util'
+import { OFFLINE_THRESHOLD_MS } from '@/utils/dataGap.util'
 import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
 import { sessionWindowsAhead, vnDateOf } from '@/utils/countingSchedule.util'
 import { DEVICE_STATUS_LABEL, RELAY_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
@@ -29,6 +31,7 @@ import {
   closeOrphanedOverrideLogs, closeOverrideLogs, closeOverrideLogFromDevice, closeRelayOverrideLog,
   openOverrideLog, openOverrideStates, DEVICE_CONFIRM_GRACE_MS,
 } from '@/services/relayOverrideLog.service'
+import { logRelayChanges } from '@/services/relayEvent.service'
 import { AppError, NotFoundError, ForbiddenError, ConflictError, BadRequestError, ServiceUnavailableError, NotImplementedError } from '@/utils/appError.util'
 import { clampRemainingMs, parseHeartbeatBasics } from '@/utils/deviceInput.util'
 import logger from '@/utils/logger.util'
@@ -78,7 +81,8 @@ export const MAX_PUMP_ON_OVERRIDE_MS = 30 * 60 * 1000
 // có cảnh báo loại này thì bật bơm phải được xác nhận
 export const PUMP_CONFIRM_ALERT_TYPES: AlertType[] = ['SENSOR_FAULT', 'RS485_BUS_FAILURE', 'MISTING_INEFFECTIVE']
 
-export const OFFLINE_THRESHOLD_MS = 30_000
+// Ở util để đánh giá sức khoẻ dùng chung mà không import cả service này
+export { OFFLINE_THRESHOLD_MS }
 // Heartbeat mỗi 30 s. 90 s = 3 nhịp liền mất, chọn tay
 export const CAMERA_OFFLINE_THRESHOLD_MS = 90_000
 export const MIN_AI_FPS = 10
@@ -133,6 +137,7 @@ async function inSetupLocation<T>(find: () => Promise<T>): Promise<T> {
 export async function registerSensorNode(user: CurrentUser, input: RegisterDeviceInput): Promise<ISensorNode> {
   const { zone, farm } = await inSetupLocation(() => assertZoneAccess(input.zone_id, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'SENSOR', input.secret_key)
+  await assertNotReservedElsewhere(input.device_id, zone.house_id)
 
   const existing = await SensorNode.findOne({ device_id: input.device_id }).select('zone_id decommissioned_at').lean()
   if (existing?.decommissioned_at) await retireDeviceId(SensorNode, existing._id, input.device_id)
@@ -142,6 +147,7 @@ export async function registerSensorNode(user: CurrentUser, input: RegisterDevic
     device_id: input.device_id, zone_id: input.zone_id, status: 'PENDING', registered_by: user._id, simulated,
   })
   await markClaimed(input.device_id)
+  await attachRegisteredDevice(input.device_id, node, { zoneId: input.zone_id })
   await logAction(user._id, 'DEVICE_REGISTERED', 'sensor_node', String(node._id), {
     deviceId: input.device_id, zoneId: input.zone_id,
   })
@@ -271,7 +277,7 @@ export async function clearRelayOverride(nodeId: string, user: CurrentUser, rela
   await logAction(user._id, 'RELAY_OVERRIDE_CLEARED', 'sensor_node', String(node._id), {})
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
     title: 'Kỹ thuật viên đã trả về tự động',
-    body: `Mọi relay của ${node.device_id} ở Zone "${chain.zone.name}" đã trở lại điều khiển tự động.`,
+    body: `Mọi rơ-le của ${node.device_id} ở Zone "${chain.zone.name}" đã trở lại điều khiển tự động.`,
   })
   return node
 }
@@ -354,6 +360,7 @@ export interface RegisterCameraInput {
 export async function registerCameraNode(user: CurrentUser, input: RegisterCameraInput) {
   const { house, farm } = await inSetupLocation(() => assertHouseAccessByParams({ houseId: input.house_id, zoneId: input.zone_id }, user, 'device'))
   const { simulated } = await verifyActivationKey(input.device_id, 'CAMERA', input.secret_key)
+  await assertNotReservedElsewhere(input.device_id, house._id)
 
   const existing = await CameraNode.findOne({ device_id: input.device_id }).select('house_id decommissioned_at').lean()
   if (existing?.decommissioned_at) await retireDeviceId(CameraNode as never, existing._id, input.device_id)
@@ -365,6 +372,7 @@ export async function registerCameraNode(user: CurrentUser, input: RegisterCamer
     status: 'PENDING', registered_by: user._id, simulated,
   })
   await markClaimed(input.device_id)
+  await attachRegisteredDevice(input.device_id, node, {})
   await logAction(user._id, 'DEVICE_REGISTERED', 'camera_node', String(node._id), {
     deviceId: input.device_id, houseId: String(house._id),
   })
@@ -789,6 +797,8 @@ export async function replaceSensorNode(
 }
 
 export type RemoteCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA'
+// Tên lệnh trong câu người dùng đọc, không đưa mã lệnh ra màn hình
+const COMMAND_LABEL: Record<RemoteCommand, string> = { RESTART: 'khởi động lại', PUSH_CONFIG: 'gửi lại cấu hình', OTA: 'cập nhật firmware' }
 
 // Firmware < 1.4.0 bỏ qua command: API báo 202 mà thiết bị không làm gì. Xét theo từng thiết bị
 const COMMANDS_NEED_FIRMWARE: RemoteCommand[] = ['RESTART', 'OTA']
@@ -926,7 +936,7 @@ export async function changeDeviceWifi(nodeId: string, user: CurrentUser, input:
     )
   }
   if (!publishDeviceCommand(node.device_id, 'SET_WIFI', { ssid: input.ssid, password: input.password })) {
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
   node.wifi_change = { ssid: input.ssid, status: 'PENDING', requested_at: new Date(), requested_by: user._id as never }
   await node.save()
@@ -946,7 +956,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   assertInService(node)
   const chain = await assertZoneAccess(String(node.zone_id), user, 'device')
   if (user.role !== 'ADMIN' && input.command !== 'RESTART') {
-    throw ForbiddenError('Chỉ quản trị viên gửi được lệnh đẩy cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại thiết bị')
+    throw ForbiddenError('Chỉ Quản trị viên gửi được lệnh gửi lại cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại được thiết bị')
   }
   // Kiểm lệnh trước trạng thái: URL sai thì báo đúng lý do đó
   if (input.command === 'OTA') {
@@ -960,8 +970,8 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
 
   if (COMMANDS_NEED_FIRMWARE.includes(input.command) && !versionAtLeast(node.firmware_version, COMMAND_SUPPORT_SINCE)) {
     throw NotImplementedError(
-      `Firmware ${node.firmware_version} trên thiết bị chưa xử lý lệnh ${input.command}. Cần firmware ${COMMAND_SUPPORT_SINCE} trở lên ` +
-      '(nạp lần đầu bằng ElegantOTA trong LAN hoặc USB). PUSH_CONFIG vẫn dùng được.',
+      `Firmware ${node.firmware_version} trên thiết bị chưa nhận lệnh ${COMMAND_LABEL[input.command]} từ xa. ` +
+      `Nạp firmware ${COMMAND_SUPPORT_SINCE} trở lên qua USB. Lệnh gửi lại cấu hình vẫn dùng được.`,
     )
   }
 
@@ -989,7 +999,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
 
   if (!delivered) {
     // Không ghi ota_pending khi lệnh chưa rời backend
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
 
   if (input.command === 'OTA' && input.ota) {
@@ -1012,7 +1022,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   const actor = user.role === 'ADMIN' ? 'Quản trị viên' : 'Kỹ thuật viên'
   await notifyOwnersOfTechnicianAction(user, chain.farm._id, node._id, {
     title: `${actor} đã gửi lệnh tới thiết bị`,
-    body: `Lệnh ${input.command} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
+    body: `Lệnh ${COMMAND_LABEL[input.command]} đã được gửi tới ${node.device_id} ở Zone "${chain.zone.name}".`,
   })
   return node
 }
@@ -1039,7 +1049,7 @@ export async function retryFailedOta(nodeId: string, user: CurrentUser) {
   assertAllowedFirmwareUrl(failed.url)
   await assertNotInRollout(node._id)
   if (!publishDeviceCommand(node.device_id, 'OTA', { version: failed.version, url: failed.url, sha256: failed.sha256 })) {
-    throw ServiceUnavailableError('Không gửi được lệnh: backend chưa kết nối MQTT broker. Thử lại sau ít phút.')
+    throw ServiceUnavailableError('Không gửi được lệnh: hệ thống tạm mất kết nối với thiết bị. Thử lại sau ít phút.')
   }
   node.ota_pending = { version: failed.version, url: failed.url, sha256: failed.sha256, requested_at: new Date(), requested_by: user._id as never }
   node.ota_failed = undefined
@@ -1257,6 +1267,7 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
     return
   }
 
+  const changes = RELAY_NAMES.filter(name => !!node.relay_states?.[name] !== states[name])
   node.relay_states = states
   leftManual.forEach(name => setRelayAuto(node, name))
   // Luôn đặt hạn để job có cái mà làm: thời gian còn lại thiết bị báo, rồi log mở, rồi mặc định
@@ -1273,6 +1284,8 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
   await node.save()
   await Promise.all(leftManual.map(name => closeOverrideLogFromDevice(node._id, name)))
 
+  // Màn Zone nhận trạng thái trước, nhật ký ghi sau với giờ nhận tin
+  const receivedAt = new Date()
   const zoneId = String(node.zone_id)
   for (const relayName of RELAY_NAMES) {
     emitRelayUpdate(zoneId, {
@@ -1283,6 +1296,9 @@ export async function confirmRelayStatus(payload: RelayStatusPayload): Promise<v
       overrideExpiry: node.relays[relayName].override_expiry?.toISOString(),
     })
   }
+  await logRelayChanges(node, changes.map(name => ({
+    relay: name, state: states[name], mode: reported[name], leftManual: leftManual.includes(name),
+  })), receivedAt)
 }
 
 export interface DeviceStatusSummary {

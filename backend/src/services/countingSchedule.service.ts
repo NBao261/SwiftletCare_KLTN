@@ -82,7 +82,7 @@ export async function updateCountingSchedule(houseId: string, user: CurrentUser,
   if (!opts.fromReview) {
     await notifyExpertDecision(user, farm._id, auditId, {
       what: 'đổi lịch đếm chim', place: `Nhà "${house.name}"`,
-      detail: `Áp từ ${effectiveFrom}: ${schedule.profiles.length} hồ sơ theo mùa, ${schedule.temporary.length} khung tạm${defaultsNote(before, schedule)}`,
+      detail: `Áp từ ${effectiveFrom}: ${schedule.profiles.length} lịch theo mùa, ${schedule.temporary.length} khung tạm${defaultsNote(before, schedule)}`,
     })
   }
   return present(house)

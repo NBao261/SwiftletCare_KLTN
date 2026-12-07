@@ -154,6 +154,7 @@ export function ExpertAlertsScreen() {
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
         <AppHeader
+          isTinted
           onBack={returnBack}
           leading={
             <HeaderPicker
@@ -170,7 +171,14 @@ export function ExpertAlertsScreen() {
                 icon={FunnelSimpleIcon}
                 label={t('Bộ lọc')}
                 onPress={() => setVerdictFilterOpen(true)}
-                badgeCount={[list.filter.type, list.filter.level, list.filter.zoneId].filter(Boolean).length}
+                badgeCount={
+                  [
+                    list.filter.type,
+                    list.filter.level,
+                    list.filter.zoneId,
+                    list.verdict === 'confirmed' || list.verdict === 'rejected',
+                  ].filter(Boolean).length
+                }
               />
               <BellButton />
               {canEditSettings && (

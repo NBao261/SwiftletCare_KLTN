@@ -286,7 +286,7 @@ export async function retryTarget(adminId: string, id: string, nodeId: string) {
   if (rollout.status === 'CANCELLED') throw ConflictError('Đợt cập nhật đã huỷ')
   const target = rollout.targets.find(t => String(t.node_id) === nodeId)
   if (!target) throw NotFoundError('Bộ điều khiển không nằm trong đợt cập nhật này')
-  if (target.state !== 'FAILED') throw ConflictError('Chỉ thử lại được máy cập nhật lỗi')
+  if (target.state !== 'FAILED') throw ConflictError('Chỉ thử lại được bộ điều khiển cập nhật lỗi')
   // Cùng điều kiện khi tạo đợt: một máy chỉ ở một lần cập nhật chưa xong
   const node = await SensorNode.findById(target.node_id).select('ota_pending').lean()
   if (node?.ota_pending || (await busyNodeIds([target.node_id], rollout._id)).has(nodeId)) {
@@ -327,7 +327,7 @@ export async function onControllerHeartbeat(nodeId: Types.ObjectId, firmwareVers
 // Lý do firmware (≥ 2.4.10) báo khi không tải được bản mới, kèm HTTP_<mã> khi máy chủ tải trả lỗi; TIMEOUT là backend tự ghi
 export const OTA_DEVICE_FAILURE = /^(?:BAD_URL|CONNECT|NO_LENGTH|NO_SPACE|INCOMPLETE|SHA_MISMATCH|WRITE_FAILED|HTTP_\d{3})$/
 const OTA_FAILURE_CAUSE: Record<string, string> = {
-  BAD_URL: 'link tải không hợp lệ',
+  BAD_URL: 'địa chỉ tải không hợp lệ',
   CONNECT: 'không kết nối được máy chủ tải firmware',
   NO_LENGTH: 'máy chủ tải không báo dung lượng file',
   NO_SPACE: 'bộ nhớ không đủ chỗ cho bản mới',
@@ -358,7 +358,7 @@ export async function onOtaFailed(nodeId: Types.ObjectId, version: string, runni
   notifyCreator(rollout, {
     title: paused.modifiedCount === 1 ? `Đợt cập nhật firmware ${version} đã tạm dừng` : 'Cập nhật firmware không thành công',
     body: otaFailureSentence(deviceId, version, runningVersion, reason) +
-      (paused.modifiedCount === 1 ? ' Các máy còn lại chưa được gửi. Kiểm tra rồi tiếp tục hoặc huỷ đợt.' : ''),
+      (paused.modifiedCount === 1 ? ' Các bộ điều khiển còn lại chưa được gửi. Kiểm tra rồi tiếp tục hoặc huỷ đợt.' : ''),
     // Nói về một bộ điều khiển: bấm vào mở trang Thiết bị, xoá Zone hay nhà của nó thì thông báo được dọn theo
     ref: { kind: 'device_action', id: String(nodeId) },
   })

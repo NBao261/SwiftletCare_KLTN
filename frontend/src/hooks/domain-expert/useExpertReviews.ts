@@ -15,6 +15,7 @@ export const REVIEWS_QUERY_KEY = (parameters: Partial<ParameterReviewsQueryParam
   parameters.farmId,
   parameters.zoneId,
   parameters.status,
+  parameters.kind,
   parameters.page,
 ];
 
@@ -70,6 +71,33 @@ export function useRevertParameterReview() {
   });
 }
 
+// Áp một đề xuất tham số: giá trị Zone hay nhà đổi, nên làm mới cả tham số và phiếu công việc
+export function useApplyProposal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reviewId, values }: { reviewId: string; values?: Record<string, number> }) =>
+      reviewsApi.applyProposal(reviewId, values),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['expert'] });
+      void queryClient.invalidateQueries({ queryKey: ['zone'] });
+      void queryClient.invalidateQueries({ queryKey: ['houses'] });
+      void queryClient.invalidateQueries({ queryKey: ['work-orders'] });
+    },
+  });
+}
+
+// Bác một đề xuất tham số kèm lý do
+export function useRejectReviewProposal() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reviewId, note }: { reviewId: string; note: string }) => reviewsApi.rejectReviewProposal(reviewId, note),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['expert', 'reviews'] });
+      void queryClient.invalidateQueries({ queryKey: ['expert', 'activity'] });
+    },
+  });
+}
+
 // Hook danh sách phân trang đề xuất hệ số mờ
 export function useCoefficientProposals(
   parameters: CoefficientProposalsQueryParams,
@@ -120,6 +148,8 @@ export function useRejectCoefficientProposal() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['expert', 'proposals'] });
       void queryClient.invalidateQueries({ queryKey: ['expert', 'activity'] });
+      // Thẻ rà soát đóng cắt ở trang Zone hiện trạng thái đề xuất
+      void queryClient.invalidateQueries({ queryKey: ['analytics', 'switching-review'] });
     },
   });
 }

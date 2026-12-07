@@ -22,7 +22,12 @@ import { t } from '@/utils/i18n.utils'
 const MINI_CHART_HEIGHT = 110
 const EVIDENCE_SKELETON_HEIGHT = 160
 // Một danh sách cảnh báo ngắn: loại + giờ (hoặc kết luận); rỗng thì một câu
-function AlertList({ title, alerts, emptyText, showVerdict = false }: {
+function AlertList({
+  title,
+  alerts,
+  emptyText,
+  showVerdict = false,
+}: {
   title: string
   alerts: Alert[]
   emptyText: string
@@ -81,7 +86,11 @@ export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
   }
   if (!evidence) {
     return (
-      <RetryLine message={t('Không tải được bằng chứng')} onRetry={() => evidenceQuery.refetch()} isRetrying={evidenceQuery.isFetching} />
+      <RetryLine
+        message={t('Không tải được bằng chứng')}
+        onRetry={() => evidenceQuery.refetch()}
+        isRetrying={evidenceQuery.isFetching}
+      />
     )
   }
 
@@ -243,9 +252,9 @@ export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
         )}
       </ChartFrame>
       <AlertList
-        title={t('Cảnh báo thiết bị đang mở của khu vực')}
+        title={t('Cảnh báo thiết bị chưa xử lý của khu vực')}
         alerts={deviceAlerts}
-        emptyText={t('Không có cảnh báo thiết bị nào đang mở')}
+        emptyText={t('Không có cảnh báo thiết bị nào chưa xử lý')}
       />
       {earlierVerdicts}
       <Text variant="small" color={palette.textSecondary}>

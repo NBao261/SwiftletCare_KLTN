@@ -9,6 +9,9 @@ import { Thermometer, Camera, QrCode, CheckCircle2, X, AlertTriangle, XCircle, A
 import { ACTIVATION_KEY_MAX_LENGTH, DEVICE_ID_MAX_LENGTH, deviceIdError } from '@/validations/common/deviceId.validation'
 import type { OnboardingState } from './onboardingTypes'
 import FieldError from '@/components/ui/FieldError'
+import { deviceSetupDict, type DeviceSetupKey } from '@/constants/deviceSetup.i18n'
+import { useTranslation } from '@/hooks/common/useTranslation'
+import { tr } from '@/i18n'
 
 type ValidateStatus = 'idle' | 'loading' | 'success' | 'error'
 
@@ -19,15 +22,16 @@ interface Props {
   onBack: () => void
 }
 
-// Label hiển thị thân thiện cho device type
-const DEVICE_LABEL = { SENSOR_NODE: 'Bộ điều khiển', CAMERA_NODE: 'Camera' } as const
+// Tên loại thiết bị trong từ điển
+const DEVICE_LABEL: Record<OnboardingState['deviceType'], DeviceSetupKey> = { SENSOR_NODE: 'common.controller', CAMERA_NODE: 'common.camera' }
 
 export function Step2Validate({ data, patch, onNext, onBack }: Props) {
+  const { t, lang } = useTranslation(deviceSetupDict)
+  const deviceLabel = t(DEVICE_LABEL[data.deviceType])
   const [status, setStatus] = useState<ValidateStatus>(data.deviceDbId ? 'success' : 'idle')
   const [failure, setFailure] = useState<RegistrationFailure | null>(null)
-  const [validatedModel, setValidatedModel] = useState(
-    data.deviceDbId ? `${DEVICE_LABEL[data.deviceType]} (Đã xác thực)` : '',
-  )
+  // Model backend trả về khi vừa xác thực; nối lại thiết bị đã đăng ký thì chưa có
+  const [validatedModel, setValidatedModel] = useState<string | undefined>(undefined)
   const [showQrInput, setShowQrInput] = useState(false)
   const [qrRaw, setQrRaw] = useState('')
   const [qrError, setQrError] = useState('')
@@ -39,7 +43,7 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
   function handleQrPaste() {
     const parsed = parseDeviceLabelCode(qrRaw)
     if (!parsed) {
-      setQrError('Nội dung QR không đúng định dạng swiftletcare://claim?d=…&k=…')
+      setQrError(t('validate.qrInvalid'))
       return
     }
     patch({ deviceId: parsed.deviceId, secretKey: parsed.secretKey })
@@ -60,26 +64,22 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
         : await deviceApi.registerSensorNode(sensorRegisterInput(data))
       patch({ deviceDbId: res.data.data._id })
 
-      const modelFromBe = (res.data.data as { model?: string }).model
-      const modelLabel = modelFromBe ? `${modelFromBe} · ` : ''
-      setValidatedModel(`${modelLabel}${DEVICE_LABEL[data.deviceType]}`)
-
+      setValidatedModel((res.data.data as { model?: string }).model)
       setStatus('success')
     } catch (err: unknown) {
-      setFailure(describeRegistrationFailure(err))
+      setFailure(describeRegistrationFailure(err, lang))
       setStatus('error')
     }
   }
 
-  const deviceLabel = DEVICE_LABEL[data.deviceType]
   const DeviceIcon = data.deviceType === 'SENSOR_NODE' ? Thermometer : Camera
 
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3">
         <div className="flex-1">
-          <h2 className="text-lg font-bold text-charcoal">Bước 2: Xác thực thiết bị</h2>
-          <p className="mt-1 text-sm text-warmGray">Nhập mã thiết bị và mã kích hoạt in trên nhãn dán mặt sau thiết bị.</p>
+          <h2 className="text-lg font-bold text-charcoal">{t('validate.title')}</h2>
+          <p className="mt-1 text-sm text-warmGray">{t('validate.hint')}</p>
         </div>
         {/* I-01: Read-only badge hiển thị device type đã chọn ở Step 1 */}
         <span className="inline-flex items-center gap-1 rounded-full bg-charcoal/5 px-2.5 py-1 text-xs font-semibold text-charcoal">
@@ -90,14 +90,14 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
 
       {/* I-07: Mã thiết bị + QR toggle */}
       <div className="flex flex-col gap-1.5">
-        <label className="label-caption" htmlFor="onboarding-device-id">Mã thiết bị</label>
+        <label className="label-caption" htmlFor="onboarding-device-id">{t('validate.deviceId')}</label>
         <div className="flex gap-2">
           <input
             id="onboarding-device-id"
             value={data.deviceId}
             disabled={status === 'success'}
             onChange={e => { patch({ deviceId: e.target.value }); setStatus('idle') }}
-            placeholder="VD: ESP32-A7F3-001"
+            placeholder={t('validate.deviceIdPlaceholder')}
             // Dư vài ký tự để mã dán quá dài vẫn hiện lỗi thay vì bị cắt lặng lẽ
             maxLength={DEVICE_ID_MAX_LENGTH + 10}
             aria-invalid={idProblem ? true : undefined}
@@ -109,20 +109,20 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
             type="button"
             onClick={() => { setShowQrInput(v => !v); setQrError('') }}
             className="flex items-center justify-center rounded-xl border border-graphite/20 px-3 text-warmGray hover:bg-graphite/10"
-            title={showQrInput ? 'Đóng' : 'Dán nội dung QR'}
-            aria-label={showQrInput ? 'Đóng ô dán nội dung QR' : 'Dán nội dung QR'}
+            title={t(showQrInput ? 'validate.qrClose' : 'validate.qrOpen')}
+            aria-label={t(showQrInput ? 'validate.qrClose' : 'validate.qrOpen')}
             aria-expanded={showQrInput}
           >
             {showQrInput ? <X className="h-5 w-5" /> : <QrCode className="h-5 w-5" />}
           </button>
         </div>
-        {idProblem && <FieldError>{idProblem}</FieldError>}
+        {idProblem && <FieldError>{tr(idProblem)}</FieldError>}
       </div>
 
       {/* QR URI paste panel */}
       {showQrInput && (
         <div className="flex flex-col gap-2 rounded-xl border border-graphite/15 bg-graphite/[0.04] p-3">
-          <label className="label-caption" htmlFor="onboarding-qr-text">Dán nội dung mã QR trên nhãn thiết bị</label>
+          <label className="label-caption" htmlFor="onboarding-qr-text">{t('validate.qrLabel')}</label>
           <div className="flex gap-2">
             <input
               id="onboarding-qr-text"
@@ -132,7 +132,7 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
               className="input flex-1 text-xs tabular-nums"
               autoFocus
             />
-            <Button type="button" onClick={handleQrPaste} className="shrink-0">Điền</Button>
+            <Button type="button" onClick={handleQrPaste} className="shrink-0">{t('validate.qrFill')}</Button>
           </div>
           {qrError && <FieldError>{qrError}</FieldError>}
         </div>
@@ -140,13 +140,13 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
 
       {/* I-06: Mã kích hoạt */}
       <div className="flex flex-col gap-1.5">
-        <label className="label-caption" htmlFor="onboarding-secret-key">Mã kích hoạt</label>
+        <label className="label-caption" htmlFor="onboarding-secret-key">{t('validate.activationKey')}</label>
         <input
           id="onboarding-secret-key"
           value={data.secretKey}
           disabled={status === 'success'}
           onChange={e => { patch({ secretKey: e.target.value }); setStatus('idle') }}
-          placeholder="VD: ABCD-EFGH-JKMN"
+          placeholder={t('validate.activationKeyPlaceholder')}
           autoComplete="off"
           spellCheck={false}
           maxLength={ACTIVATION_KEY_MAX_LENGTH + 10}
@@ -160,15 +160,17 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
         disabled={!canSubmit || status === 'loading' || status === 'success'}
         className="w-full justify-center"
       >
-        Xác thực thiết bị
+        {t('validate.submit')}
       </Button>
 
       {status === 'success' && (
         <div className="flex items-start gap-3 rounded-xl border border-limeMist/30 bg-limeMist/10 px-4 py-3">
           <CheckCircle2 className="h-6 w-6 text-success shrink-0" />
           <div>
-            <p className="font-semibold text-charcoal">Thiết bị hợp lệ</p>
-            <p className="text-sm text-charcoal/70">Model: {validatedModel}</p>
+            <p className="font-semibold text-charcoal">{t('validate.ok')}</p>
+            <p className="text-sm text-charcoal/70">
+              {validatedModel ? t('validate.model', { model: `${validatedModel} · ${deviceLabel}` }) : t('validate.verified', { device: deviceLabel })}
+            </p>
           </div>
         </div>
       )}
@@ -195,10 +197,10 @@ export function Step2Validate({ data, patch, onNext, onBack }: Props) {
       <div className="flex gap-3 border-t border-graphite/10 pt-4">
         <Button variant="secondary" onClick={onBack} className="flex-1">
           <ArrowLeft className="h-4 w-4" />
-          Quay lại
+          {t('common.back')}
         </Button>
         <Button onClick={onNext} disabled={status !== 'success'} className="flex-1">
-          Tiếp theo
+          {t('common.next')}
           <ArrowRight className="h-4 w-4" />
         </Button>
       </div>

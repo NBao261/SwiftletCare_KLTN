@@ -1,4 +1,5 @@
 import type { Role } from '@/types'
+import type { SwitchingPredicted } from '@/types/expert/reviews.types'
 
 export interface ExpertThresholds {
   temp_min: number
@@ -54,7 +55,7 @@ export interface DetectionTuningHistoryEntry {
 export interface FuzzySuggestionResponse {
   current: ExpertFuzzyTuning
   model: { r2: number; samples: number; days: number } | null
-  predicted?: {
+  predicted?: SwitchingPredicted & {
     inRangeNow: number
     inRangeSuggested: number
     mistingNow: number

@@ -5,7 +5,23 @@ export type ParameterReviewGroup =
   | 'thresholds' | 'fuzzy' | 'detection'
   | 'return_rate_drop' | 'health_levels' | 'counting_schedule' | 'counting_ring';
 
-export type ParameterReviewStatus = 'PENDING_REVIEW' | 'ACCEPTED' | 'REVERTED' | 'ADJUSTED';
+// PROPOSED, REJECTED: chỉ đề xuất
+export type ParameterReviewStatus = 'PENDING_REVIEW' | 'ACCEPTED' | 'REVERTED' | 'ADJUSTED' | 'PROPOSED' | 'REJECTED';
+
+// CHANGE: thay đổi đã áp (mục cũ không có trường này); PROPOSAL: đề xuất chưa áp
+export type ParameterReviewKind = 'CHANGE' | 'PROPOSAL';
+
+// Ai mở đề xuất: từ phiếu công việc (chủ nhà yến, kỹ thuật viên) hoặc hệ thống khi cảnh báo giả lặp lại
+export type ParameterReviewSource = 'OWNER' | 'TECHNICIAN' | 'FALSE_ALERT_REVIEW';
+
+// Một cảnh báo hệ thống đã đếm khi mở đề xuất cảnh báo giả; false_by trống là cảnh báo không giả
+export interface FalseAlertEvidence {
+  alert_id: string;
+  at: string;
+  title: string;
+  false_by?: 'REJECTED' | 'NOTHING_UNUSUAL' | 'FALSE_ALERT' | null;
+  reading?: Record<string, unknown> | null;
+}
 
 export interface ParameterReview {
   _id: string;
@@ -18,7 +34,15 @@ export interface ParameterReview {
   old_values: Record<string, unknown>;
   new_values: Record<string, unknown>;
   status: ParameterReviewStatus;
-  changed_by: string | { _id: string; full_name?: string; email?: string };
+  kind?: ParameterReviewKind;
+  source?: ParameterReviewSource | null;
+  work_order_id?: string | null;
+  alert_id?: string | null;
+  evidence?: FalseAlertEvidence[] | null;
+  // Lý do bác đề xuất
+  note?: string | null;
+  // Trống khi hệ thống mở đề xuất
+  changed_by?: string | { _id: string; full_name?: string; email?: string } | null;
   reviewed_by?: string | { _id: string; full_name?: string; email?: string } | null;
   reviewed_at?: string | null;
   created_at: string;
@@ -27,7 +51,17 @@ export interface ParameterReview {
 
 export type CoefficientProposalStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED';
 
-export interface FuzzyPredictedImpact {
+// Dự đoán đóng cắt trong 24 giờ: mỗi relay và chu kỳ ngắn, hiện tại / gợi ý (BR-48)
+export interface SwitchingPredicted {
+  switchesMistingNow?: number;
+  switchesMistingSuggested?: number;
+  switchesVentilationNow?: number;
+  switchesVentilationSuggested?: number;
+  shortCyclesNow?: number;
+  shortCyclesSuggested?: number;
+}
+
+export interface FuzzyPredictedImpact extends SwitchingPredicted {
   inRangeNow?: number;
   inRangeSuggested?: number;
   mistingNow?: number;
@@ -41,7 +75,12 @@ export interface CoefficientProposal {
   _id: string;
   zone_id: string;
   farm_id: string;
-  submitted_by: string | { _id: string; full_name?: string; email?: string };
+  // Trống khi rà soát đóng cắt mở
+  submitted_by: string | { _id: string; full_name?: string; email?: string } | null;
+  // Bản ghi cũ không có là OWNER
+  source?: 'OWNER' | 'SWITCHING_REVIEW' | null;
+  // SWITCHING_REVIEW: ngày được rà soát, yyyy-mm-dd giờ Việt Nam
+  review_date?: string | null;
   suggested_values: {
     fuzzy_humidity_band?: number;
     fuzzy_temp_band?: number;
@@ -70,6 +109,7 @@ export interface ParameterReviewsQueryParams {
   farmId: string;
   zoneId?: string;
   status?: ParameterReviewStatus;
+  kind?: ParameterReviewKind;
   page?: number;
   limit?: number;
 }

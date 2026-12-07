@@ -27,13 +27,13 @@ test.describe('Bố cục trang chuyên gia & kỹ thuật viên (todo-ui-layout
     expect(crashes, crashes.join('\n')).toHaveLength(0);
   });
 
-  test('DE-06 Duyệt & đề xuất: đổi tab sang Đề xuất hệ số mờ', async ({ page }) => {
+  test('DE-06 Duyệt & đề xuất: đổi tab sang Đề xuất', async ({ page }) => {
     const crashes = trackCrashes(page);
     await signInUi(page, 'expert');
     await setScope(page, { farmId });
     await page.goto('/domain-expert/reviews');
     // Hai tab của trang là role tab (StatusTabs): tab đang chọn có aria-selected
-    const proposalsTab = page.getByRole('tab', { name: /Đề xuất hệ số mờ/ });
+    const proposalsTab = page.getByRole('tab', { name: /^Đề xuất/ });
     await proposalsTab.click();
     await expect(proposalsTab).toHaveAttribute('aria-selected', 'true');
     expect(crashes, crashes.join('\n')).toHaveLength(0);
@@ -44,7 +44,7 @@ test.describe('Bố cục trang chuyên gia & kỹ thuật viên (todo-ui-layout
     await signInUi(page, 'expert');
     await setScope(page, { farmId, houseId: houseB });
     await page.goto('/domain-expert/counting-schedule');
-    await expect(page.getByRole('tab', { name: /Hồ sơ theo mùa/ })).toBeVisible();
+    await expect(page.getByRole('tab', { name: /Lịch theo mùa/ })).toBeVisible();
     expect(crashes, crashes.join('\n')).toHaveLength(0);
   });
 

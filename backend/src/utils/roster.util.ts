@@ -43,7 +43,7 @@ export function assertValidRoster(shifts: RosterShift[]): void {
   for (const role of ROSTER_ROLES) {
     const intervals = shifts.filter(s => s.role === role).flatMap(s => weeklyIntervals(s)).sort((a, b) => a[0] - b[0])
     for (let i = 1; i < intervals.length; i++) {
-      if (intervals[i][0] < intervals[i - 1][1]) throw BadRequestError(`Hai ca ${role === 'PRIMARY' ? 'thợ chính' : 'thợ phụ'} chồng giờ nhau`)
+      if (intervals[i][0] < intervals[i - 1][1]) throw BadRequestError(`Hai ca của ${role === 'PRIMARY' ? 'kỹ thuật viên chính' : 'kỹ thuật viên phụ'} chồng giờ nhau`)
     }
   }
 }

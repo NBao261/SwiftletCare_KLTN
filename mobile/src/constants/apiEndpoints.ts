@@ -39,6 +39,10 @@ export const ENDPOINTS = {
   HOUSE_WEATHER_CURRENT: (houseId: string) => `/farms/houses/${houseId}/weather/current`,
   // Sửa (PUT) hoặc xoá mềm (DELETE) một nhà; Zone dùng ZONE_DETAIL (FARM-FR-002): chỉ Farm Owner
   HOUSE_DETAIL: (houseId: string) => `/farms/houses/${houseId}`,
+  // Nhà đã ghim (★) theo tài khoản, chung web và mobile: đọc danh sách, ghim (PUT), bỏ ghim (DELETE) — Farm Owner, Domain Expert,
+  // Farm Technician (nhà được giao)
+  PINNED_HOUSES: '/farms/houses/pinned',
+  HOUSE_PIN: (houseId: string) => `/farms/houses/${houseId}/pin`,
   HOUSE_ZONES: (houseId: string) => `/farms/houses/${houseId}/zones`,
   ZONE_DETAIL: (zoneId: string) => `/farms/zones/${zoneId}`,
   ZONE_THRESHOLDS: (zoneId: string) => `/farms/zones/${zoneId}/thresholds`,
@@ -201,6 +205,8 @@ export const ENDPOINTS = {
 
   // Khuyến nghị của nhà (EXPERT-FR-017, 018): Farm Owner chấp nhận hoặc từ chối kèm lý do
   RECOMMENDATIONS: '/recommendations',
+  // Một khuyến nghị kèm bằng chứng (GET /recommendations/{id}): mở thẳng một khuyến nghị từ màn nhà
+  RECOMMENDATION_DETAIL: (recommendationId: string) => `/recommendations/${recommendationId}`,
   // Luật khuyến nghị và hiệu quả theo luật (EXPERT-FR-016, 019): Farm Owner, Domain Expert
   RECOMMENDATION_RULES: '/recommendations/rules',
   RECOMMENDATION_RULE_EFFECTS: '/recommendations/rules/effects',

@@ -1,7 +1,8 @@
 import { Sparkles, Info } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { NO_VALUE } from '@/constants/display'
-import { t } from '@/i18n'
+import { t, translated } from '@/i18n'
+import { switchingPredictions, type SwitchingMetric } from '@/lib/switchingPrediction'
 import type { FuzzySuggestionResponse, ExpertFuzzyTuning } from '@/types/expert.types'
 
 // Nút của gợi ý theo quyền: áp ngay (chuyên gia, Farm Owner ở farm chưa có chuyên gia) hoặc gửi chuyên gia duyệt
@@ -27,6 +28,13 @@ const CHIPS: Array<{ key: NumericKey; label: string; unit: string }> = [
   { key: 'fuzzy_fan_dry_level', label: 'Mức quạt khử ẩm', unit: '%' },
   { key: 'fuzzy_window_sec', label: 'Chu kỳ điều khiển', unit: 'giây' },
 ]
+
+// Dự đoán đóng cắt mỗi ngày (BR-48): hiện tại → gợi ý
+const SWITCHING_LABELS: Record<SwitchingMetric, string> = translated({
+  switchesMisting: 'Lần bật tắt phun sương mỗi ngày',
+  switchesVentilation: 'Lần bật tắt quạt mỗi ngày',
+  shortCycles: 'Chu kỳ ngắn',
+})
 
 function SuggestionChip({ current, next, unit, label }: { current?: number; next?: number; unit: string; label: string }) {
   return (
@@ -84,6 +92,7 @@ export default function FuzzySuggestionBox({ suggestion, isLoading, action, onDi
   const inRangeDelta = predicted ? (predicted.inRangeSuggested - predicted.inRangeNow).toFixed(1) : null
   const mistingDelta = predicted ? predicted.mistingSuggested - predicted.mistingNow : null
   const mistingSign = mistingDelta !== null && mistingDelta > 0 ? '+' : ''
+  const switchingRows = switchingPredictions(predicted)
 
   return (
     <div className="space-y-4 rounded-2xl border border-accent-600/40 bg-accent-50 p-4">
@@ -113,6 +122,19 @@ export default function FuzzySuggestionBox({ suggestion, isLoading, action, onDi
             {predicted.mistingNow}% → <span className="text-accent-900">{predicted.mistingSuggested}%</span>
             {mistingDelta !== null && <span className="text-accent-900 font-bold ml-0.5">({mistingSign}{mistingDelta}%)</span>}
           </span>
+        </div>
+      )}
+
+      {switchingRows.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          {switchingRows.map(row => (
+            <span key={row.metric} className="inline-flex items-center gap-1.5 text-xs">
+              <span className="font-medium text-accent-900">{SWITCHING_LABELS[row.metric]}:</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-600 bg-white px-3 py-1 font-bold text-charcoal">
+                {row.now} → <span className="text-accent-900">{row.suggested}</span>
+              </span>
+            </span>
+          ))}
         </div>
       )}
 

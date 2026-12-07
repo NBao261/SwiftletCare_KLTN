@@ -44,7 +44,7 @@ const CATALOG: Record<MenuGroup, MenuItem[]> = {
   ],
   // Tài sản và cấu trúc, thiết lập một lần rồi ít đụng tới
   manage: [
-    // Quản trị viên thêm kho thiết bị và cập nhật firmware ở hai tab; vai trò khác chỉ vào được /devices nên không có tab
+    // Quản trị viên thêm kho thiết bị, yêu cầu thiết bị thay, kế hoạch lắp đặt và cập nhật firmware ở các tab; vai trò khác chỉ vào được /devices nên không có tab
     {
       label: 'Thiết bị',
       path: '/devices',
@@ -52,6 +52,8 @@ const CATALOG: Record<MenuGroup, MenuItem[]> = {
       tabs: [
         { label: 'Thiết bị', path: '/devices' },
         { label: 'Kho thiết bị', path: '/system/device-stock' },
+        { label: 'Yêu cầu thiết bị thay', path: '/system/replacement-requests' },
+        { label: 'Kế hoạch lắp đặt', path: '/system/installation-plans' },
         { label: 'Cập nhật firmware', path: '/ota' },
       ],
     },

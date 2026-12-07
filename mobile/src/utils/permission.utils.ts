@@ -17,6 +17,7 @@ export type PermissionAction =
   | 'deleteFarm'
   | 'createZone'
   | 'editHouse'
+  | 'pinHouse'
   | 'deleteHouse'
   | 'editThresholds'
   | 'editFuzzyTuning'
@@ -90,8 +91,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Lịch loa ru, âm lượng (ENV-FR-013b) và bài loa ru — chọn, đánh dấu thẻ SD, phát thử, xoá (ENV-FR-013c): chỉ Farm Owner (api-spec)
   editSpeakerSchedule: ['FARM_OWNER'],
   manageLullabyTracks: ['FARM_OWNER'],
-  // Xem lịch và danh mục bài loa ru: Farm Owner và kỹ thuật viên nhà được giao, như trang thiết bị của web
-  viewLullaby: ['FARM_OWNER', 'FARM_TECHNICIAN'],
+  // Xem lịch và danh mục bài loa ru: Farm Owner, kỹ thuật viên nhà được giao, chuyên gia chỉ xem (Report 3 §2.4 "read"; backend
+  // GET …/audio-tracks cho mọi thành viên farm)
+  viewLullaby: ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'],
   // Điều khiển tay một relay (ENV-FR-016): Farm Owner và kỹ thuật viên nhà được giao, chuyên gia chỉ xem (Report 3 §2.4)
   controlRelay: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Trả relay về tự động (ENV-FR-018): cùng quyền với điều khiển tay
@@ -115,6 +117,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Sửa tên, số tầng, xoá nhà và zone (FARM-FR-002): chỉ chủ trại; còn thiết bị đang dùng thì backend chặn xoá
   editHouse: ['FARM_OWNER'],
   deleteHouse: ['FARM_OWNER'],
+  // Ghim nhà lên đầu danh sách (GET/PUT/DELETE /farms/houses/…/pin): ba vai trò của mobile, kỹ thuật viên chỉ nhà được giao
+  pinHouse: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
   // Ngưỡng và hệ số bộ điều khiển fuzzy thuộc farm: chủ trại và chuyên gia sửa (ENV-FR-006, ENV-FR-021)
   editThresholds: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   editFuzzyTuning: ['FARM_OWNER', 'DOMAIN_EXPERT'],

@@ -228,7 +228,7 @@ test('B6 — thêm luật phun sương theo thời tiết rồi xoá (ENV-FR-030
 
 test('B7 — lịch đếm chim: thêm khung tạm vào bản nháp rồi huỷ, vòng đếm mở được (VISION-FR-018, 019)', async ({ page }) => {
   const crashes = await openAsExpert(page, '/domain-expert/counting-schedule', { farmId, houseId: houseB });
-  await expect(page.getByRole('tab', { name: /Hồ sơ theo mùa/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Lịch theo mùa/ })).toBeVisible();
 
   // Thêm một khung tạm vào bản nháp (tab Khung tạm): hiện hàng giờ sáng/chiều và nút lưu
   await page.getByRole('tab', { name: /Khung tạm/ }).click();

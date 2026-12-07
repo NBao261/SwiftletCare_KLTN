@@ -121,7 +121,7 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
   return (
     <Modal open={open} onClose={create.isPending ? () => undefined : onClose} size="xl" ariaLabel={title}>
       <div className="flex flex-col gap-5">
-        <ModalHeader title={title} description="Bản cập nhật gửi thật tới các trang trại. Máy mất kết nối nhận khi kết nối lại. Một máy cập nhật lỗi thì đợt tự dừng." />
+        <ModalHeader title={title} description="Bản cập nhật gửi thật tới các trang trại. Bộ điều khiển mất kết nối nhận khi kết nối lại. Một bộ điều khiển cập nhật lỗi thì đợt tự dừng." />
 
         <label className="flex flex-col gap-1.5 text-sm font-semibold text-charcoal sm:max-w-sm">
           {t('Phiên bản')}
@@ -134,7 +134,7 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
               <SearchInput placeholder="Tìm mã thiết bị hoặc vị trí..." value={search} onChange={setSearch} />
             </div>
             <Button variant="secondary" size="sm" onClick={() => setSelected(new Set(olderIds))} disabled={olderIds.length === 0}>
-              {t('Chọn máy chạy bản cũ hơn ({{n}})', { n: olderIds.length })}
+              {t('Chọn bộ điều khiển chạy bản cũ hơn ({{n}})', { n: olderIds.length })}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setSelected(new Set())} disabled={chosen.length === 0}>{t('Bỏ chọn')}</Button>
           </div>
@@ -155,8 +155,8 @@ export default function CreateRolloutModal({ open, onClose, onCreated, images, n
           {chosen.length === 0 ? t('Chưa chọn bộ điều khiển nào.') : (
             <ul className="flex list-disc flex-col gap-1 pl-5">
               <li>{t('Cập nhật {{n}} bộ điều khiển lên firmware {{version}}.', { n: chosen.length, version })}</li>
-              {offlineCount > 0 && <li>{t('{{n}} máy mất kết nối sẽ nhận khi kết nối lại.', { n: offlineCount })}</li>}
-              <li>{t('Máy đang kết nối nhận ngay. Chỉ gửi bản đã thử ở môi trường dev.')}</li>
+              {offlineCount > 0 && <li>{t('{{n}} bộ điều khiển mất kết nối sẽ nhận khi kết nối lại.', { n: offlineCount })}</li>}
+              <li>{t('Bộ điều khiển đang kết nối nhận ngay. Chỉ gửi bản đã thử ở môi trường dev.')}</li>
             </ul>
           )}
         </div>

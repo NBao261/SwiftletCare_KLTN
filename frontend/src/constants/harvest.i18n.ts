@@ -21,7 +21,7 @@ const vi = {
   'stats.vsPreviousQuarter': '{change}% so với quý trước',
   'stats.yearTitle': 'Tổng thu hoạch năm {year}',
   'stats.vsPreviousYear': '{change}% so với năm ngoái',
-  'stats.periodSub': '{nests} tổ · {houses} nhà yến · {runs} đợt thu',
+  'stats.periodSub': '{nests} tổ · {houses} nhà yến · {runs} đợt thu hoạch',
 
   // Bảng đợt thu hoạch
   'table.title': 'Đợt thu hoạch',
@@ -47,7 +47,7 @@ const vi = {
   'cell.kilograms': '{kg} kg',
   'action.edit': 'Sửa',
   'action.delete': 'Xoá',
-  'action.confirm': 'Xác nhận đợt thu',
+  'action.confirm': 'Xác nhận đợt thu hoạch',
   'action.confirmShort': 'Xác nhận',
 
   // Loại tổ Tên gọi hiển thị theo màu tổ; backend vẫn lưu RAW / CLEANED / PREMIUM
@@ -57,13 +57,13 @@ const vi = {
 
   // Khung phân bổ theo loại tổ
   'breakdown.title': 'Phân bổ theo loại tổ',
-  'breakdown.subtitle': 'Tỷ lệ khối lượng các loại tổ trên mọi đợt thu',
+  'breakdown.subtitle': 'Tỷ lệ khối lượng các loại tổ trên mọi đợt thu hoạch',
   'breakdown.kilograms': '{kg} kg',
   'breakdown.percent': '{percent}%',
   'breakdown.noData': 'Chưa có dữ liệu',
   'breakdown.chartAria': 'Biểu đồ vòng phân bổ khối lượng theo loại tổ',
 
-  // Chi tiết đợt thu
+  // Chi tiết đợt thu hoạch
   'detail.title': 'Chi tiết đợt thu hoạch',
   'detail.creator': 'Người nhập: {name}',
   'detail.images': 'Ảnh sản phẩm',
@@ -105,7 +105,7 @@ const vi = {
   'chart.titleMonth': 'Sản lượng theo tháng {year}',
   'chart.titleQuarter': 'Sản lượng theo quý {year}',
   'chart.titleYear': 'Sản lượng theo năm',
-  'chart.subtitleKilograms': 'Tổng khối lượng (kg) các đợt thu trong mỗi kỳ',
+  'chart.subtitleKilograms': 'Tổng khối lượng (kg) các đợt thu hoạch trong mỗi kỳ',
   'chart.subtitleNests': 'Tổng số tổ thu trong mỗi kỳ',
   'chart.periodAria': 'Mốc thời gian thống kê',
   'chart.periodMonth': 'Tháng',
@@ -133,7 +133,7 @@ const vi = {
   'form.nests': 'Số tổ',
   'form.weight': 'Trọng lượng (gram)',
   'form.imagesOptional': 'Ảnh sản phẩm (tuỳ chọn)',
-  'form.create': 'Ghi',
+  'form.create': 'Ghi đợt thu hoạch',
   'form.save': 'Lưu',
   'form.createFailed': 'Không ghi được đợt thu hoạch',
   'form.updated': 'Đã cập nhật',
@@ -150,10 +150,10 @@ const vi = {
   'form.house': 'Nhà yến',
   'form.pickHouse': 'Chọn nhà yến',
   'form.creator': 'Người nhập',
-  'form.houseNoZone': 'Nhà này chưa có Zone nên chưa ghi được đợt thu',
+  'form.houseNoZone': 'Nhà này chưa có Zone nên chưa ghi được đợt thu hoạch',
   'form.scopeHint': 'Đợt thu chỉ ghi cho nhà đang lọc ở khung trên; muốn ghi cho nhà khác thì đổi nhà ở khung lọc.',
-  'page.blockedHouse': 'Nhà {house} chưa có Zone nào nên chưa ghi được đợt thu. Thêm Zone cho nhà này ở trang Trang trại trước.',
-  'page.blockedFarm': 'Trang trại chưa có Zone nào nên chưa ghi được đợt thu. Thêm nhà yến và Zone ở trang Trang trại trước.',
+  'page.blockedHouse': 'Nhà {house} chưa có Zone nào nên chưa ghi được đợt thu hoạch. Thêm Zone cho nhà này ở trang Trang trại trước.',
+  'page.blockedFarm': 'Trang trại chưa có Zone nào nên chưa ghi được đợt thu hoạch. Thêm nhà yến và Zone ở trang Trang trại trước.',
   'form.errorOldDate': 'Ngày thu không được trước năm 2000',
   'form.amountsTitle': 'Sản lượng theo loại yến',
   'form.amountsHint': 'Chỉ nhập số liệu cho loại yến thu hoạch thực tế. Ô để trống tính là 0.',
@@ -229,7 +229,7 @@ const en: Record<HarvestKey, string> = {
   'page.noFarmDesc': 'Create a farm and a house on the Farms page to start recording harvests.',
   'page.goFarms': 'Go to Farms',
   'page.errorTitle': 'Could not load the harvest log',
-  'page.retry': 'Try again',
+  'page.retry': 'Retry',
 
   'stats.latestTitle': 'Latest harvest',
   'stats.latestSub': '{farm} · {house} ({date})',
@@ -343,7 +343,7 @@ const en: Record<HarvestKey, string> = {
   'form.nests': 'Nest count',
   'form.weight': 'Weight (grams)',
   'form.imagesOptional': 'Product photos (optional)',
-  'form.create': 'Record',
+  'form.create': 'Record harvest',
   'form.save': 'Save',
   'form.createFailed': 'Could not record the batch',
   'form.updated': 'Updated',

@@ -32,6 +32,7 @@ import healthReportRoutes   from '@/routes/healthReports.route'
 import expertActivityRoutes from '@/routes/expertActivity.route'
 import notificationRoutes   from '@/routes/notifications.route'
 import workOrderRoutes      from '@/routes/workOrders.route'
+import installationPlanRoutes from '@/routes/installationPlans.route'
 import maintenanceRoutes    from '@/routes/maintenance.route'
 import profileRoutes        from '@/routes/profiles.route'
 import recommendationRoutes from '@/routes/recommendations.route'
@@ -96,6 +97,7 @@ app.use('/health-reports', healthReportRoutes)
 app.use('/expert-activity', expertActivityRoutes)
 app.use('/notifications', notificationRoutes)
 app.use('/work-orders', workOrderRoutes)
+app.use('/installation-plans', installationPlanRoutes)
 app.use('/maintenance', maintenanceRoutes)
 app.use('/profiles', profileRoutes)
 app.use('/recommendations', recommendationRoutes)

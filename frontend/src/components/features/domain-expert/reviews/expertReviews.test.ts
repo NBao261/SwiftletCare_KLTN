@@ -79,10 +79,10 @@ describe('G-04 — Frontend Reviews & Proposals Unit Tests (EXPERT-FR-010, EXPER
 
   describe('EXPERT-FR-011: Đề xuất hệ số mờ và định dạng hiển thị', () => {
     it('Hàm formatFuzzyProposalValue gán đúng đơn vị cho từng hệ số mờ', () => {
-      expect(formatFuzzyProposalValue('fuzzy_humidity_band', 3.0)).toBe('3%');
-      expect(formatFuzzyProposalValue('fuzzy_temp_band', 1.2)).toBe('1.2°C');
-      expect(formatFuzzyProposalValue('fuzzy_window_sec', 90)).toBe('90s');
-      expect(formatFuzzyProposalValue('fuzzy_fan_dry_level', 70)).toBe('70%');
+      expect(formatFuzzyProposalValue('fuzzy_humidity_band', 3.0)).toBe('3 %');
+      expect(formatFuzzyProposalValue('fuzzy_temp_band', 1.2)).toBe('1,2 °C');
+      expect(formatFuzzyProposalValue('fuzzy_window_sec', 90)).toBe('90 s');
+      expect(formatFuzzyProposalValue('fuzzy_fan_dry_level', 70)).toBe('70 %');
       expect(formatFuzzyProposalValue('fuzzy_humidity_band', null)).toBe('—');
     });
 

@@ -192,7 +192,7 @@ export function buildAlertTimeline(alert: Alert): AlertTimelineEntry[] {
       key: 'acknowledged',
       at: alert.acknowledged_at,
       actor: alert.acknowledged_by?.full_name ?? t('Chủ trại'),
-      action: t('Xác nhận đã biết'),
+      action: t('Xác nhận'),
       ...(alert.acknowledgement_note ? { note: alert.acknowledgement_note } : {}),
     })
   }

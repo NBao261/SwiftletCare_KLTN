@@ -1,7 +1,10 @@
 import { Types } from 'mongoose'
 import { Telemetry } from '@/models/telemetry.model'
 import { assertZoneAccess } from '@/utils/farmAccess.util'
-import { fitPlantModel, searchTuning, simulate, type Step, type Tuning } from '@/utils/fuzzyModel.util'
+import {
+  fitPlantModel, searchFewerSwitches, searchTuning, simulate, type SimResult, type Step, type Tuning,
+} from '@/utils/fuzzyModel.util'
+import type { IZone } from '@/models/houseZone.model'
 import type { CurrentUser, FuzzyTuning } from '@/types'
 
 const STEP_MS = 10 * 60_000
@@ -11,22 +14,37 @@ const MIN_R2 = 0.3
 const SIM_STEPS = 144 // 24 giờ
 // Dưới mức này coi như đã ổn, không đề xuất cho có
 const MIN_IMPROVEMENT = 1
+// Ít đóng cắt hơn nhưng không được thấy rõ khí hậu kém đi
+export const SWITCHING_TRADEOFF_PTS = 2
 
 const round1 = (v: number) => Math.round(v * 10) / 10
 
-const toTuning = (t: FuzzyTuning): Tuning =>
-  ({ humidityBand: t.fuzzy_humidity_band, tempBand: t.fuzzy_temp_band, fanDryLevel: t.fuzzy_fan_dry_level / 100 })
+const toTuning = (t: FuzzyTuning): Tuning => ({
+  humidityBand: t.fuzzy_humidity_band, tempBand: t.fuzzy_temp_band, fanDryLevel: t.fuzzy_fan_dry_level / 100, windowSec: t.fuzzy_window_sec,
+})
 
-// Chỉ đề xuất, không ghi. Từ chối khi dữ liệu ít, R² thấp hoặc phi vật lý
+const wear = (r: SimResult) => ({
+  switchesMisting: Math.round(r.switches.misting), switchesVentilation: Math.round(r.switches.ventilation),
+  shortCycles: Math.round(r.shortCycles.misting + r.shortCycles.ventilation),
+})
+
 export async function getTuningSuggestion(user: CurrentUser, zoneId: string, now = new Date()) {
   const { zone } = await assertZoneAccess(zoneId, user)
+  return suggestTuning(zone, now)
+}
+
+// Chỉ đề xuất, không ghi. Từ chối khi dữ liệu ít, R² thấp hoặc phi vật lý.
+// minimiseSwitching: rà soát đóng cắt mỗi ngày, chọn bộ ít đóng cắt nhất trong mức đánh đổi
+export async function suggestTuning(
+  zone: Pick<IZone, '_id' | 'thresholds' | 'fuzzy_tuning'>, now = new Date(), opts: { minimiseSwitching?: boolean } = {},
+) {
   const t = zone.thresholds
   const current = zone.fuzzy_tuning
 
   const rows = await Telemetry.aggregate<{
     _id: Date; humidity: number | null; temperature: number | null; misting: number | null; ventilation: number | null
   }>([
-    { $match: { zone_id: new Types.ObjectId(zoneId), timestamp: { $gte: new Date(now.getTime() - LOOKBACK_MS), $lte: now }, misting_pct: { $exists: true } } },
+    { $match: { zone_id: new Types.ObjectId(String(zone._id)), timestamp: { $gte: new Date(now.getTime() - LOOKBACK_MS), $lte: now }, misting_pct: { $exists: true } } },
     {
       $group: {
         _id: { $toDate: { $subtract: [{ $toLong: '$timestamp' }, { $mod: [{ $toLong: '$timestamp' }, STEP_MS] }] } },
@@ -68,19 +86,43 @@ export async function getTuningSuggestion(user: CurrentUser, zoneId: string, now
 
   const day = runs.flat().slice(-SIM_STEPS)
   const limits = { hMin: t.humidity_min, hMax: t.humidity_max, tMax: t.temp_max }
-  const currentSim = simulate(model, day, limits, toTuning(current))
-  const best = searchTuning(model, day, limits)
-  const predicted = {
-    inRangeNow: round1(currentSim.inRangePct), inRangeSuggested: round1(best.result.inRangePct),
-    mistingNow: Math.round(currentSim.mistingAvgPct), mistingSuggested: Math.round(best.result.mistingAvgPct),
+  const currentTuning = toTuning(current)
+  const currentSim = simulate(model, day, limits, currentTuning)
+  const predictedOf = (sim: SimResult) => {
+    const [now_, suggested] = [wear(currentSim), wear(sim)]
+    return {
+      inRangeNow: round1(currentSim.inRangePct), inRangeSuggested: round1(sim.inRangePct),
+      mistingNow: Math.round(currentSim.mistingAvgPct), mistingSuggested: Math.round(sim.mistingAvgPct),
+      switchesMistingNow: now_.switchesMisting, switchesMistingSuggested: suggested.switchesMisting,
+      switchesVentilationNow: now_.switchesVentilation, switchesVentilationSuggested: suggested.switchesVentilation,
+      shortCyclesNow: now_.shortCycles, shortCyclesSuggested: suggested.shortCycles,
+    }
   }
-  if (currentSim.score - best.result.score < MIN_IMPROVEMENT) {
+  const suggestionOf = (tuning: Tuning, withWindow: boolean): Partial<FuzzyTuning> => ({
+    fuzzy_humidity_band: tuning.humidityBand,
+    fuzzy_temp_band: tuning.tempBand,
+    fuzzy_fan_dry_level: Math.round(tuning.fanDryLevel * 100),
+    ...(withWindow && { fuzzy_window_sec: tuning.windowSec }),
+  })
+
+  if (opts.minimiseSwitching) {
+    const { best, refused } = searchFewerSwitches(model, day, limits, currentSim, SWITCHING_TRADEOFF_PTS)
+    if (!best) {
+      const reason = refused
+        ? `Bộ hệ số ít bật tắt nhất làm thời gian trong ngưỡng giảm ${round1(currentSim.inRangePct - refused.result.inRangePct)} điểm, quá mức đánh đổi ${SWITCHING_TRADEOFF_PTS} điểm`
+        : 'Không có bộ hệ số nào ít bật tắt hơn bộ hiện tại'
+      return { ...base, predicted: refused ? predictedOf(refused.result) : predictedOf(currentSim), suggestion: null, reason }
+    }
+    return { ...base, predicted: predictedOf(best.result), suggestion: suggestionOf(best.tuning, true), reason: null }
+  }
+
+  // Cửa sổ không đổi điểm của mô hình 10 phút: giữ cửa sổ hiện tại
+  const found = searchTuning(model, day, limits)
+  const bestTuning = { ...found.tuning, windowSec: currentTuning.windowSec }
+  const bestSim = simulate(model, day, limits, bestTuning)
+  const predicted = predictedOf(bestSim)
+  if (currentSim.score - bestSim.score < MIN_IMPROVEMENT) {
     return { ...base, predicted, suggestion: null, reason: 'Hệ số hiện tại đã gần tốt nhất, chưa cần đổi' }
   }
-  const suggestion: Partial<FuzzyTuning> = {
-    fuzzy_humidity_band: best.tuning.humidityBand,
-    fuzzy_temp_band: best.tuning.tempBand,
-    fuzzy_fan_dry_level: Math.round(best.tuning.fanDryLevel * 100),
-  }
-  return { ...base, predicted, suggestion, reason: null }
+  return { ...base, predicted, suggestion: suggestionOf(bestTuning, false), reason: null }
 }

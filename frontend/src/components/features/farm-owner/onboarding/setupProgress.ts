@@ -1,4 +1,7 @@
 import type { CameraStatus, DeviceStatus } from '@/types'
+import { deviceSetupDict, type DeviceSetupKey } from '@/constants/deviceSetup.i18n'
+import { translate } from '@/lib/i18n'
+import type { Lang } from '@/stores/languageStore'
 
 // Bước chờ cuối của thiết lập: chỉ nói những gì hệ thống thật sự biết (đã đăng ký, đã nhận tín hiệu, đã áp cấu hình, camera báo gì)
 export const SETUP_TIMEOUT_MS = 15 * 60 * 1000
@@ -28,6 +31,8 @@ export interface SetupInput {
   configSync?: 'PENDING' | 'APPLIED' | 'MISMATCH' | 'UNKNOWN'
   cameraStatus?: CameraStatus | null
   formatTime: (iso: string) => string
+  // Ngôn ngữ của chữ trên các mốc; mặc định tiếng Việt
+  lang?: Lang
 }
 
 export interface SetupProgress {
@@ -37,17 +42,10 @@ export interface SetupProgress {
   remainingMs: number
 }
 
-// Lý do camera IP chưa có hình do nút AI báo; chưa nhập địa chỉ là việc còn phải làm, không phải lỗi
-const VIDEO_DETAIL: Record<CameraStatus, string> = {
-  OK: 'Đang nhận hình',
-  NO_SOURCE: 'Chưa nhập địa chỉ camera. Nhập ở trang chi tiết thiết bị',
-  AUTH_FAILED: 'Sai tài khoản hoặc mật khẩu camera',
-  UNREACHABLE: 'Không kết nối được camera',
-  NO_FRAMES: 'Kết nối được nhưng không có hình',
-}
-
+// Lý do camera IP chưa có hình do nút AI báo (progress.video.<status>); chưa nhập địa chỉ là việc còn phải làm, không phải lỗi
 export function evaluateSetup(input: SetupInput): SetupProgress {
-  const { isCamera, now, registeredAt, startedAt, formatTime } = input
+  const { isCamera, now, registeredAt, startedAt, formatTime, lang = 'vi' } = input
+  const text = (key: DeviceSetupKey, params?: Record<string, string>) => translate(deviceSetupDict, lang, key, params)
   const start = registeredAt ? new Date(registeredAt).getTime() : startedAt
   const elapsedMs = Math.max(0, now - start)
   const remainingMs = Math.max(0, SETUP_TIMEOUT_MS - elapsedMs)
@@ -64,21 +62,21 @@ export function evaluateSetup(input: SetupInput): SetupProgress {
   else if (!online && timedOut) verdict = 'timed-out'
 
   const registered: ProgressStep = {
-    id: 'registered', label: 'Đã đăng ký thiết bị', state: 'done',
-    detail: registeredAt ? `Lúc ${formatTime(registeredAt)}` : undefined,
+    id: 'registered', label: text('progress.registered'), state: 'done',
+    detail: registeredAt ? text('progress.at', { time: formatTime(registeredAt) }) : undefined,
   }
 
   let signalState: StepState = 'active'
-  let signalDetail = 'Chưa nhận được tín hiệu nào từ thiết bị'
+  let signalDetail = text('progress.noSignal')
   if (online) {
     signalState = 'done'
     const lastSeen = input.lastHeartbeat
-    signalDetail = lastSeen ? `Lần kết nối cuối lúc ${formatTime(lastSeen)}` : 'Đã có tín hiệu'
+    signalDetail = lastSeen ? text('progress.lastSeen', { time: formatTime(lastSeen) }) : text('progress.hasSignal')
   } else if (timedOut) {
     signalState = 'failed'
-    signalDetail = 'Không nhận được tín hiệu nào trong 15 phút'
+    signalDetail = text('progress.signalTimedOut')
   }
-  const signal: ProgressStep = { id: 'signal', label: isCamera ? 'Camera đếm chim kết nối máy chủ' : 'Thiết bị kết nối máy chủ', state: signalState, detail: signalDetail }
+  const signal: ProgressStep = { id: 'signal', label: text(isCamera ? 'progress.cameraOnline' : 'progress.deviceOnline'), state: signalState, detail: signalDetail }
 
   if (isCamera) {
     const status = input.cameraStatus ?? undefined
@@ -86,8 +84,8 @@ export function evaluateSetup(input: SetupInput): SetupProgress {
     let videoDetail: string | undefined
     if (online && status === 'OK') videoState = 'done'
     else if (online && status && status !== 'NO_SOURCE') videoState = 'failed'
-    if (online) videoDetail = status ? VIDEO_DETAIL[status] : 'Camera đếm chim chưa báo tình trạng camera IP'
-    return { verdict, steps: [registered, signal, { id: 'video', label: 'Camera IP có hình', state: videoState, detail: videoDetail }], elapsedMs, remainingMs }
+    if (online) videoDetail = text(status ? `progress.video.${status}` : 'progress.videoUnknown')
+    return { verdict, steps: [registered, signal, { id: 'video', label: text('progress.video'), state: videoState, detail: videoDetail }], elapsedMs, remainingMs }
   }
 
   let configState: StepState = 'pending'
@@ -95,14 +93,14 @@ export function evaluateSetup(input: SetupInput): SetupProgress {
   if (online) {
     if (configApplied) {
       configState = 'done'
-      configDetail = input.configSync === 'UNKNOWN' ? 'Firmware cũ không báo phiên bản cấu hình nên chưa xác nhận được' : undefined
+      configDetail = input.configSync === 'UNKNOWN' ? text('progress.configUnknown') : undefined
     } else if (configMismatch || timedOut) {
       configState = 'failed'
-      configDetail = 'Thiết bị báo phiên bản cấu hình khác với của Zone'
+      configDetail = text('progress.configMismatch')
     } else {
       configState = 'active'
-      configDetail = 'Chờ thiết bị báo đã áp cấu hình'
+      configDetail = text('progress.configWaiting')
     }
   }
-  return { verdict, steps: [registered, signal, { id: 'config', label: 'Áp cấu hình của Zone', state: configState, detail: configDetail }], elapsedMs, remainingMs }
+  return { verdict, steps: [registered, signal, { id: 'config', label: text('progress.config'), state: configState, detail: configDetail }], elapsedMs, remainingMs }
 }

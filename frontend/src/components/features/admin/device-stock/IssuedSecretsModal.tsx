@@ -39,7 +39,7 @@ export default function IssuedSecretsModal({ issued, onClose, onReflash }: {
 
   function copy(value: string) {
     navigator.clipboard.writeText(value).then(
-      () => push(t('Đã chép mật khẩu kết nối')),
+      () => push(t('Đã sao chép mật khẩu kết nối')),
       () => push(t('Không chép được. Chọn và chép tay.'), 'error'),
     )
   }

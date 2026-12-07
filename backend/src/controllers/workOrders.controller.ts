@@ -1,7 +1,7 @@
 import { Request, Response } from 'express'
 import * as workOrderService from '@/services/workOrder.service'
 import * as opsMetricsService from '@/services/opsMetrics.service'
-import type { SiteCause, WorkOrderStatus } from '@/models/workOrder.model'
+import type { SiteCause, VisitOutcome, WorkOrderStatus } from '@/models/workOrder.model'
 import { asyncHandler } from '@/utils/asyncHandler.util'
 
 export const list = asyncHandler(async (req: Request, res: Response) => {
@@ -49,10 +49,20 @@ export const start = asyncHandler(async (req: Request, res: Response) => {
 
 export const done = asyncHandler(async (req: Request, res: Response) => {
   const wo = await workOrderService.completeWorkOrder(req.params.id, req.user, {
+    outcome: req.body.outcome as VisitOutcome | undefined,
     cause: req.body.cause as SiteCause | undefined,
     work_note: req.body.work_note as string | undefined,
+    measured_value: req.body.measured_value as number | undefined,
+    proposed: req.body.proposed as Record<string, unknown> | undefined,
+    part: req.body.part as string | undefined,
+    replaced_on_site: req.body.replaced_on_site as boolean | undefined,
+    tried_note: req.body.tried_note as string | undefined,
   }, (req.files as Express.Multer.File[] | undefined) ?? [])
   res.json({ success: true, data: wo })
+})
+
+export const receiveReplacement = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await workOrderService.receiveReplacement(req.params.id, req.user, req.body.deviceId as string) })
 })
 
 export const updateChecklist = asyncHandler(async (req: Request, res: Response) => {

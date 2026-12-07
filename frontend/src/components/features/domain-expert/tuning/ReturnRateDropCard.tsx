@@ -5,9 +5,8 @@ import TuningStepperInput from '@/components/features/domain-expert/tuning/Tunin
 import { TuningRangeList } from '@/components/features/domain-expert/tuning/TuningRangeTip'
 import TuningSaveBar from '@/components/features/domain-expert/tuning/TuningSaveBar'
 import { t } from '@/i18n'
+import { DEFAULT_RETURN_RATE_DROP_PCT, RETURN_RATE_DROP_LIMIT } from '@/constants/tuningLimits'
 
-// Mặc định và khoảng khớp backend `detectionTuning.util.ts` (BIRD_COUNT_TUNING_LIMITS)
-const DEFAULT_RETURN_RATE_DROP_PCT = 20
 
 interface Props {
   houseName?: string
@@ -49,7 +48,7 @@ export default function ReturnRateDropCard({ houseName, value, isSaving, isReset
       {houseName && (
         <fieldset disabled={isSaving} className="contents">
           <TuningStepperInput label={t('Mức giảm tỷ lệ chim về')} value={draft}
-            onChange={setDraft} min={5} max={50} step={5} unit="%" />
+            onChange={setDraft} min={RETURN_RATE_DROP_LIMIT.min} max={RETURN_RATE_DROP_LIMIT.max} step={5} unit="%" />
         </fieldset>
       )}
       {houseName && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={() => onSave(draft)} onCancel={() => setDraft(base)} />}
