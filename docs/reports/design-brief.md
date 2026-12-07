@@ -85,7 +85,7 @@ Code against SRS and SDD; each gap in Project Tracking §6. In brackets: High fi
 | F-06 | Actuator current | auto | ON, current < 50 % for 30 s → ACTUATOR_FAULT | TC-F06 | Planned |
 | F-07 | Alert lifecycle | FT, FO | Repeats merge; 10 min out → breach; ack resolved 409 | TC-F07 | In progress |
 | F-08 | Push and Telegram | FT, FO | CRITICAL on both ≤ 5 s; none after sign-out | TC-F08 | In progress |
-| F-09 | Forecast warning | auto | Crossing within 60 min → FORECAST_BREACH, settled by the readings (reached / not reached) | TC-F09 | In progress |
+| F-09 | Forecast warning | auto | Crossing within 60 min → FORECAST_BREACH, settled by the readings (reached / not reached) | TC-F09 | Done |
 | F-10 | Counting, return rate | auto | Counts per house; drop > limit → one alert | TC-F10 | In progress |
 | F-11 | Live stream and session replay | FO, DE | Box on each bird; 60-s token; others 403; sessions kept 7 days | TC-F11 | In progress |
 | F-12 | Abnormal noise | auto | +20 dB 12 s of 15 → NOISE_ANOMALY | TC-F12 | Done |

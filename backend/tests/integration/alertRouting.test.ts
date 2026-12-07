@@ -218,4 +218,11 @@ describe('yêu cầu kiểm tra tại chỗ (EXPERT-FR-021)', () => {
     const alert = (await raise('UNEXPECTED_RESTART'))!
     expect((await Alert.findById(alert._id).lean())!.onsite_checks).toEqual([])
   })
+
+  it('cảnh báo dự báo do số đo quyết: không tạo yêu cầu kiểm tra, không chờ kết luận (ALERT-FR-011)', async () => {
+    const { tech, raise } = await seed()
+    const alert = (await raise('FORECAST_BREACH'))!
+    expect(lastDispatch()[1]).toEqual({ awaitsVerdict: false, recipientIds: [String(tech!._id)] })
+    expect((await Alert.findById(alert._id).lean())!.onsite_checks).toEqual([])
+  })
 })

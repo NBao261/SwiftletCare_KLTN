@@ -68,7 +68,8 @@ export const DEFAULT_SEVERITY: Record<AlertType, AlertSeverity> = {
 
 export const ALERT_TYPES = Object.keys(DEFAULT_SEVERITY) as AlertType[]
 
-export const INFERRED_ALERT_TYPES: AlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY', 'FORECAST_BREACH', 'LOW_RETURN_RATE']
+// FORECAST_BREACH không thuộc nhóm này: số đo quyết, không cần người kiểm chứng (ALERT-FR-011)
+export const INFERRED_ALERT_TYPES: AlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY', 'LOW_RETURN_RATE']
 
 // Thiết bị gửi lên thì từ chối: làm sai thống kê kiểm chứng
 const BACKEND_ONLY_ALERT_TYPES: AlertType[] = [
