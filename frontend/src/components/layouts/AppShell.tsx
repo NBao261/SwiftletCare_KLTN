@@ -31,12 +31,12 @@ export default function AppShell({
   const { pathname } = location
   // Mở từ thông báo: nhớ theo đường dẫn, vì đổi tab hay bỏ ?highlight trong trang làm mất history state
   const fromTab = (location.state as FromNotificationsState | null)?.fromNotifications
-  const [notifBack, setNotifBack] = useState<{ pathname: string; tab: NotificationTab } | null>(null)
-  if (fromTab && (notifBack?.pathname !== pathname || notifBack.tab !== fromTab)) setNotifBack({ pathname, tab: fromTab })
-  if (!fromTab && notifBack && notifBack.pathname !== pathname) setNotifBack(null)
+  const [notificationBack, setNotificationBack] = useState<{ pathname: string; tab: NotificationTab } | null>(null)
+  if (fromTab && (notificationBack?.pathname !== pathname || notificationBack.tab !== fromTab)) setNotificationBack({ pathname, tab: fromTab })
+  if (!fromTab && notificationBack && notificationBack.pathname !== pathname) setNotificationBack(null)
   // Nguồn thông báo thắng nút quay lại riêng của trang (VD báo cáo sức khoẻ mở từ thông báo về Thông báo)
-  const back = notifBack?.pathname === pathname
-    ? { to: '/notifications', label: 'Thông báo', state: { tab: notifBack.tab } }
+  const back = notificationBack?.pathname === pathname
+    ? { to: '/notifications', label: 'Thông báo', state: { tab: notificationBack.tab } }
     : pageBack
   // Đổi ngôn ngữ thì remount nội dung để t() trong hàm thường ra đúng ngôn ngữ
   const { i18n } = useI18next()

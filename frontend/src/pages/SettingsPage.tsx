@@ -155,7 +155,7 @@ function InfoItem({ icon: ItemIcon, label, value }: { icon: Icon; label: string;
 // Nhóm cài đặt: tiêu đề nhóm (nếu có) + một khung trắng, các hàng ngăn bằng đường kẻ
 function SettingsGroup({ id, title, danger, children }: { id?: string; title?: string; danger?: boolean; children: ReactNode }) {
   return (
-    <section id={id} className="flex scroll-mt-6 flex-col gap-3">
+    <section id={id} className="flex scroll-mt-[calc(var(--app-header-h,0px)+1.5rem)] flex-col gap-3">
       {title && <h2 className="px-1 text-h2 text-charcoal">{t(title)}</h2>}
       <div className={cn('divide-y divide-warmGray/15 rounded-2xl border bg-white shadow-card', danger ? 'border-alertRed/30' : 'border-warmGray/15')}>
         {children}

@@ -201,8 +201,7 @@ function TableView<T>({
     )
   }
 
-  // Ghim tiêu đề: tách tiêu đề ra khung sticky (overflow-x-auto của thân sẽ chặn sticky của thead);
-  // khung ngoài overflow-clip giữ góc bo mà không thành khung cuộn như overflow-hidden; --app-header-h do AppShell đặt
+  // Ghim tiêu đề cột dưới header: khung sticky riêng vì overflow-x-auto của thân chặn sticky của thead
   if (stickyHeader) {
     return (
       <div className="overflow-clip rounded-2xl border border-warmGray/15 bg-white shadow-card">

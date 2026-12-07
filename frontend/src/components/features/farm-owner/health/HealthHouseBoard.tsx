@@ -177,7 +177,7 @@ function DayCell({ dateValue, day, isSelected, onPick }: { dateValue: string; da
   const weekday = new Intl.DateTimeFormat(lang === 'vi' ? 'vi-VN' : 'en-US', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${dateValue}T00:00:00Z`));
   const body = (
     <>
-      <span className="text-[10px] font-semibold leading-none opacity-80">{weekday}</span>
+      <span className="text-caption leading-none opacity-80">{weekday}</span>
       <span className="text-base font-extrabold leading-none tabular-nums">{dateValue.slice(8)}</span>
     </>
   );

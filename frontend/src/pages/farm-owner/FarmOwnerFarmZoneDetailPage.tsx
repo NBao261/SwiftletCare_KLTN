@@ -53,7 +53,6 @@ export default function FarmOwnerFarmZoneDetailPage() {
   const node = zoneId ? structure.zoneById.get(zoneId) : undefined
   const live = useTelemetry(zoneId)
   const isFarmOwner = usePermission('FARM_OWNER')
-  const isTechnician = usePermission('FARM_TECHNICIAN')
   const canSetUpDevice = usePermission(...DEVICE_SETUP_ROLES)
   const setScopePath = useZoneStore(state => state.setScopePath)
   // Khung lọc khớp Zone đang xem; đổi lựa chọn thì sang trang đúng cấp
@@ -192,8 +191,8 @@ export default function FarmOwnerFarmZoneDetailPage() {
           )}
         </FarmFrame>
 
-        {/* tham số phát hiện chuyên gia đặt cho Zone, chủ nhà yến chỉ xem; Farm Technician không xem */}
-        {!isTechnician && <DetectionTuningCard tuning={zone.detection_tuning} />}
+        {/* tham số phát hiện chuyên gia đặt cho Zone, chủ nhà yến và Farm Technician chỉ xem */}
+        <DetectionTuningCard tuning={zone.detection_tuning} />
 
         <FarmFrame
           title={t('zone.devicesTitle', { n: node.devices.length })}

@@ -304,7 +304,7 @@ export default function PrivacyPolicy({ headingLevel: Heading = 'h1' }: { headin
 
       <div className="grid gap-8 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
         {/* Mục lục: hàng nút trên màn nhỏ, cột dính bên trái trên màn lớn */}
-        <nav aria-label={text.contents} className="lg:sticky lg:top-6">
+        <nav aria-label={text.contents} className="lg:sticky lg:top-[calc(var(--app-header-h,0px)+1.5rem)]">
           <p className="label-caption mb-2 hidden lg:block">{text.contents}</p>
           <ol className="flex flex-wrap gap-2 lg:flex-col lg:flex-nowrap lg:gap-0.5 lg:border-l lg:border-warmGray/15">
             {text.sections.map((section, index) => {
@@ -338,7 +338,7 @@ export default function PrivacyPolicy({ headingLevel: Heading = 'h1' }: { headin
               key={section.title}
               id={`policy-section-${index}`}
               data-index={index}
-              className={cn('scroll-mt-6 py-6 first:pt-0', index > 0 && 'border-t border-warmGray/15')}
+              className={cn('scroll-mt-[calc(var(--app-header-h,0px)+1.5rem)] py-6 first:pt-0', index > 0 && 'border-t border-warmGray/15')}
             >
               <h2 className="flex items-center gap-3 text-h3 text-charcoal">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-warmGray/10 text-small font-semibold tabular-nums">

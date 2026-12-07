@@ -576,6 +576,7 @@ const enExpert: Record<string, string> = {
   'Ngưỡng chờ:': 'Thresholds pending:',
   'Mở danh sách phê duyệt': 'Open the review list',
   'Cần ký duyệt ({{n}})': 'To sign off ({{n}})',
+  'Ngày đánh giá khác': 'Disagreeing days',
   'Ngày đánh giá khác ({{n}})': 'Disagreeing days ({{n}})',
   'Đã cập nhật tuần này': 'Updated this week',
   'Viết kết luận cho báo cáo sức khoẻ và xem các ngày đánh giá lệch với hệ thống.': 'Issue health report conclusions and review the days where on-site ratings disagree with the system.',

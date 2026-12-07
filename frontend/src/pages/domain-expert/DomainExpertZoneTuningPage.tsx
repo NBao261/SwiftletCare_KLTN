@@ -46,12 +46,11 @@ export default function DomainExpertZoneTuningPage() {
   const isTechnician = usePermission('FARM_TECHNICIAN');
 
   const thresholds = useExpertThresholds(zoneId);
-  // Thợ chỉ thấy khối ngưỡng: không gọi API của hệ số mờ, tham số phát hiện, mức giảm tỷ lệ về tổ
-  const otherZoneId = isTechnician ? undefined : zoneId;
-  const fuzzy = useExpertFuzzyTuning(otherZoneId);
-  const suggestion = useFuzzySuggestion(otherZoneId);
-  const detection = useExpertDetectionTuning(otherZoneId);
-  const { data: verdictStats = [] } = useExpertVerdictStats(undefined, zoneId, !isTechnician);
+  // Kỹ thuật viên đọc được hệ số mờ, tham số phát hiện, mức giảm tỷ lệ chim về (Report 3 §2.4); chỉ gợi ý hệ số là 403
+  const fuzzy = useExpertFuzzyTuning(zoneId);
+  const suggestion = useFuzzySuggestion(isTechnician ? undefined : zoneId);
+  const detection = useExpertDetectionTuning(zoneId);
+  const { data: verdictStats = [] } = useExpertVerdictStats(undefined, zoneId);
 
   // Đề xuất hệ số mờ đang chờ chuyên gia duyệt của Zone
   const { total: pendingProposalsCount = 0 } = useCoefficientProposals({
@@ -71,8 +70,8 @@ export default function DomainExpertZoneTuningPage() {
   const { canDecide, canEditParameters, ownerNeedsExpert } = useExpertDecisionRights();
 
   // Mức giảm tỷ lệ chim về thuộc nhà chứa Zone đang chọn
-  const { data: houseId } = useZoneHouseId(otherZoneId);
-  const { data: houses } = useHouses(isTechnician ? undefined : selectedFarmId ?? undefined);
+  const { data: houseId } = useZoneHouseId(zoneId);
+  const { data: houses } = useHouses(selectedFarmId ?? undefined);
   const house = houses?.find(item => item._id === houseId);
   const returnRateDrop = useSaveReturnRateDrop(selectedFarmId);
 
@@ -145,9 +144,6 @@ export default function DomainExpertZoneTuningPage() {
             />
           </fieldset>
 
-          {!isTechnician && (
-          <>
-
           <fieldset disabled={!canEditParameters} className="contents">
             <FuzzyTuningColumn
               key={zoneId ?? 'none'}
@@ -185,8 +181,6 @@ export default function DomainExpertZoneTuningPage() {
               onReset={() => notify(resetDetection.mutateAsync(), 'Đã khôi phục tham số phát hiện mặc định')}
             />
           </fieldset>
-          </>
-          )}
       </div>
 
     </div>

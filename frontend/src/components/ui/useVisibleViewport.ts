@@ -7,8 +7,7 @@ export interface VisibleViewport {
   bottom: number
 }
 
-// Vùng nhìn thấy khi bàn phím điện thoại mở: trình duyệt chỉ co visualViewport, lớp fixed inset-0 vẫn cao cả màn hình
-// nên popup bị bàn phím che; null = không có bàn phím (hoặc trình duyệt không có visualViewport), giữ kiểu cũ
+// Vùng nhìn thấy khi bàn phím điện thoại mở, để popup không bị che; null = không có bàn phím
 export function useVisibleViewport(active: boolean): VisibleViewport | null {
   const [viewport, setViewport] = useState<VisibleViewport | null>(null)
 

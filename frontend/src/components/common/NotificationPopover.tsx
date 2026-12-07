@@ -51,13 +51,14 @@ export default function NotificationPopover() {
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pager
 
   // Gộp các trang bỏ trùng rồi tách 2 nhóm: chờ xác nhận (mới nhất trước) và đã xác nhận, đã xử lý
+  const pendingData = pendingOnly.data
+  const allData = all.data
   const { pending, handled } = useMemo(() => {
     const byId = new Map<string, Alert>()
-    for (const query of [pendingOnly, all]) for (const page of query.data?.pages ?? []) for (const alert of page.data) byId.set(alert._id, alert)
-    const list = [...byId.values()].sort((a, b) => b.created_at.localeCompare(a.created_at))
+    for (const data of [pendingData, allData]) for (const page of data?.pages ?? []) for (const alert of page.data) byId.set(alert._id, alert)
+    const list = [...byId.values()].sort((left, right) => right.created_at.localeCompare(left.created_at))
     return { pending: list.filter(alert => alert.status === 'ACTIVE'), handled: list.filter(alert => alert.status !== 'ACTIVE') }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [all.data, pendingOnly.data])
+  }, [pendingData, allData])
 
   function closePopover() {
     setOpen(false)

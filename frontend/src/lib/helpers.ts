@@ -13,10 +13,10 @@ export function wifiQuality(rssi: number | undefined): 'excellent' | 'good' | 'f
   return 'weak'
 }
 
-// Trang cuối của danh sách phân trang (ít nhất 1): lùi về khi thao tác làm trang đang xem rỗng
 // Phiên bản firmware là số (2.4.11 → v2.4.11); camera báo tên model (yolov8n-swiftlet-v2) thì giữ nguyên
 export const versionLabel = (version: string): string => (/^\d/.test(version) ? `v${version}` : version)
 
+// Trang cuối của danh sách phân trang (ít nhất 1): lùi về khi thao tác làm trang đang xem rỗng
 export function lastPage(total: number, pageSize: number): number {
   return Math.max(1, Math.ceil(total / pageSize))
 }

@@ -12,7 +12,7 @@ import type { House, HouseStage } from '@/types'
 
 const STAGES: HouseStage[] = ['ATTRACTING', 'OCCUPIED']
 
-// giai đoạn nhà: Farm Owner hoặc Domain Expert bấm ô còn lại để chuyển (có xác nhận); Farm Technician chỉ thấy nhãn giai đoạn hiện tại
+// giai đoạn nhà: Farm Owner hoặc Domain Expert bấm ô còn lại để chuyển (có xác nhận); Farm Technician chỉ thấy nhãn giai đoạn và mức giảm tỷ lệ chim về
 export default function HouseStageCard({ house, canEdit }: { house: House; canEdit: boolean }) {
   const { t, date } = useTranslation(farmDict)
   const push = useToastStore(state => state.push)
@@ -72,8 +72,7 @@ export default function HouseStageCard({ house, canEdit }: { house: House; canEd
       {/* mt-auto: dòng cuối nằm sát đáy khi thẻ cao bằng thẻ bên cạnh */}
       <p className="text-xs italic text-warmGray">{lastChange ? t('stage.lastChange', { date: date(lastChange) }) : t('stage.neverChanged')}</p>
 
-      {/* Mức giảm tỷ lệ chim về là tham số của chuyên gia: Farm Technician không xem */}
-      {canEdit && (
+      {/* Mức giảm tỷ lệ chim về: mọi vai trò đều xem (Report 3 §2.4), sửa ở trang tham số */}
       <div className="mt-auto flex items-center justify-between gap-4 border-t border-warmGray/15 pt-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-charcoal">{t('tuning.birdDrop')}</p>
@@ -83,7 +82,6 @@ export default function HouseStageCard({ house, canEdit }: { house: House; canEd
           {returnRateDrop === undefined ? NO_VALUE : `${returnRateDrop}%`}
         </p>
       </div>
-      )}
 
       <ConfirmModal
         open={!!target}

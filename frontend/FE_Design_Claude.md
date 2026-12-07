@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.19.0 · **Cập nhật:** 24/11/2026 · **Thay thế:** v2.18.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.20.0 · **Cập nhật:** 08/12/2026 · **Thay thế:** v2.19.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,14 @@
 ---
 
 ## 0. Changelog
+
+### v2.19.0 → v2.20.0 (Sức khoẻ theo nhà, bảng ghim tiêu đề)
+
+| # | Thay đổi |
+|---|---|
+| 1 | Trang Sức khoẻ bỏ bảng các ngày (`HealthDayTable`) và ngoại lệ cột STT của bảng đó; các ngày hiện theo nhà ở `features/farm-owner/health/HealthHouseBoard.tsx`. |
+| 2 | `DataTable` / `FixedRowsTable` thêm `stickyHeader` (ghim tiêu đề cột dưới header, theo `--app-header-h` của `AppShell`) và `isRowMuted` (dòng mờ, VD việc đã xong). Mục tiêu cuộn tới (mục lục, nhóm cài đặt) chừa `--app-header-h` trong `scroll-mt`. |
+| 3 | `ui/useVisibleViewport.ts`: vùng nhìn thấy khi bàn phím điện thoại mở, để `Modal` và `Drawer` không bị bàn phím che. |
 
 ### v2.18.0 → v2.19.0 (menu đồng bộ giữa các vai trò)
 
@@ -274,7 +282,7 @@ SwiftletCare Ops Console là phần mềm vận hành kỹ thuật (giám sát c
 | Card | `Card size="md"` = `rounded-2xl p-5`; `Card size="lg"` = `rounded-3xl p-6`; nền trắng + `shadow-card` | `ui/Card.tsx` |
 | Khung section | Card lớn, tiêu đề `text-h2 text-charcoal` + mô tả 1 dòng `text-body text-graphite` (`SectionCard` từ 03/12/2026 dùng `text-base` 16px) (giải thích dài vào prop `help`, nút (i)), nút bên phải header, không icon vuông | `features/farm-owner/farms/FarmFrame.tsx` |
 | Ô chỉ số (KPI) | `rounded-2xl border border-warmGray/15 bg-white p-4 shadow-card`, nhãn `.label-caption` 13px, icon tròn 28px, số `text-2xl font-extrabold`, dòng phụ 13px; hàng KPI `grid grid-cols-2 lg:grid-cols-4`, 4 ô một hàng, không khung bao | `common/KpiTile.tsx` (mọi role) |
-| Bảng | **Chỉ dùng `DataTable`** (hoặc `FixedRowsTable` — bảng danh sách 10 dòng mỗi trang; có từ 2 trang trở lên thì trang cuối đệm dòng trống để khung không nhảy khi lật trang, 1 trang thì bảng cao vừa dữ liệu, bảng rỗng cao 4 dòng; `DataTable minRows` theo cùng quy tắc; không có cột STT (**ngoại lệ:** bảng các ngày ở trang Sức khoẻ, `HealthDayTable`, có cột STT đếm trên cả danh sách và căn giữa mọi cột, tiêu đề lẫn ô); dữ liệu phân trang ở server thì truyền `serverPagination={{ page, total, onChange }}`; **ngoại lệ:** bảng đợt thu ở trang Thu hoạch nằm trong cột 8/12 cạnh khung phân bổ loại tổ nên dùng `DataTable visibleRows={4} fillHeight`: màn xl hai khung khoá cứng cao `556px`, bảng lấp phần còn lại của khung (màn hẹp cao cố định 4 dòng), dòng còn lại cuộn dọc với tiêu đề cột đứng yên, không phân trang, không đệm dòng trống, `minTableWidth` 640, ô đệm ngang `px-3`): khung `rounded-2xl border-warmGray/15 shadow-card`, header `bg-warmGray/5`, `table-fixed` chia cột theo %, hover dòng `bg-warmGray/5` (chỉ nổi nền, chữ không đổi màu), ô 2 tầng (dòng chính đậm + dòng phụ xám). **Thao tác qua menu ⋯ ở cột cuối (`ActionsMenu`: Xem chi tiết, …) — bấm vào dòng không chuyển trang** | `ui/DataTable.tsx`; mẫu cột: `features/farm-owner/harvest/HarvestTable.tsx` |
+| Bảng | **Chỉ dùng `DataTable`** (hoặc `FixedRowsTable` — bảng danh sách 10 dòng mỗi trang; có từ 2 trang trở lên thì trang cuối đệm dòng trống để khung không nhảy khi lật trang, 1 trang thì bảng cao vừa dữ liệu, bảng rỗng cao 4 dòng; `DataTable minRows` theo cùng quy tắc; không có cột STT; dữ liệu phân trang ở server thì truyền `serverPagination={{ page, total, onChange }}`; **ngoại lệ:** bảng đợt thu ở trang Thu hoạch nằm trong cột 8/12 cạnh khung phân bổ loại tổ nên dùng `DataTable visibleRows={4} fillHeight`: màn xl hai khung khoá cứng cao `556px`, bảng lấp phần còn lại của khung (màn hẹp cao cố định 4 dòng), dòng còn lại cuộn dọc với tiêu đề cột đứng yên, không phân trang, không đệm dòng trống, `minTableWidth` 640, ô đệm ngang `px-3`): khung `rounded-2xl border-warmGray/15 shadow-card`, header `bg-warmGray/5`, `table-fixed` chia cột theo %, hover dòng `bg-warmGray/5` (chỉ nổi nền, chữ không đổi màu), ô 2 tầng (dòng chính đậm + dòng phụ xám). **Thao tác qua menu ⋯ ở cột cuối (`ActionsMenu`: Xem chi tiết, …) — bấm vào dòng không chuyển trang** | `ui/DataTable.tsx`; mẫu cột: `features/farm-owner/harvest/HarvestTable.tsx` |
 | Phân trang | `Pagination variant="full"` đặt dưới bảng, nút tròn `h-9` | `ui/Pagination.tsx` |
 | Lọc + tìm | Bảng danh sách: `SelectMenu` cho từng điều kiện (Trạng thái kèm số đếm, Mức độ, Trang trại…) + `ClearFiltersButton count` ở cuối hàng — cùng cao `h-9`, ô lọc rộng theo chữ `min-w-[80px] max-w-[220px]` (dài hơn thì cắt "…"), `px-3.5 text-xs font-medium`, cách nhau `gap-2`; `SearchInput` `lg:w-72` bên phải. `FilterChip` chỉ dùng khi ít lựa chọn và cần thấy hết cùng lúc (VD chọn khoảng thời gian, thời hạn điều khiển tay) | `ui/SelectMenu.tsx`, `ui/ClearFiltersButton.tsx`, `ui/SearchInput.tsx` |
 | Nút | `Button` bo tròn hoàn toàn: `sm` `h-9 px-4` (dưới `sm` cao `h-11` = 44px), `md` `h-12 px-5`; nút phụ trong card dùng `CAPSULE_ACTION_CLASS`; nút "Chi tiết" dùng `DETAIL_BUTTON_CLASS` | `ui/Button.tsx`, `farmStructure.constants.ts`, `harvest.constants.ts` |
@@ -1206,7 +1214,7 @@ frontend/src/
 │   │                          tổ hợp:    DataTable Pagination FilterChip EmptyState
 │   │                                     LoadingSkeleton ActionsMenu SelectMenu
 │   │                                     ConfirmModal NoteActionModal ComingSoon
-│   │                          + icons.tsx · useFloatingMenu.ts · index.ts (barrel duy nhất)
+│   │                          + icons.tsx · useFloatingMenu.ts · useVisibleViewport.ts · index.ts (barrel duy nhất)
 │   ├── common/                CÓ biết domain và dùng ở >= 2 nơi. Cố ý giữ nhỏ.
 │   │                          NotificationPopover · Toast · ScopeFilter · StatusDot
 │   │                          ProfilePopover · SeverityBadge · TableEmptyState
@@ -1682,9 +1690,9 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | Nhóm | Component |
 |---|---|
 | Nền tảng | `Button` · `Card` · `Badge` · `Input` · `Select` · `Textarea` · `Toggle` · `Avatar` · `DatePicker` (ô ngày dd/mm/yyyy + lịch tháng, thay `<input type="date">`) · `icons.tsx` |
-| Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại) · `FixedRowsTable` (cố định số dòng) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") · `ChoiceChips` (hàng chip chọn một trạng thái; **ngoại lệ của mục 13 "một nút tô đậm"**: chip đang chọn nền charcoal, theo yêu cầu ngày 03/12/2026 cho trang Duyệt & đề xuất và Hồ sơ cấu hình) |
+| Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại, `stickyHeader` ghim tiêu đề cột, `isRowMuted` dòng mờ) · `FixedRowsTable` (cố định số dòng, cùng `stickyHeader`, `isRowMuted`) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") · `ChoiceChips` (hàng chip chọn một trạng thái; **ngoại lệ của mục 13 "một nút tô đậm"**: chip đang chọn nền charcoal, theo yêu cầu ngày 03/12/2026 cho trang Duyệt & đề xuất và Hồ sơ cấu hình) |
 | Khung, ô số liệu | `SectionCard` (prop `help` mở `InfoTip`) · `InfoTip` (nút (i) giải thích dài) · `RadialGauge` · `Stepper` (thanh tiến độ) · `StableHeight` (giữ chiều cao khung) |
-| Lớp nổi | `Modal` · `ModalFooter` (chân popup form, `ModalParts.tsx`) · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` |
+| Lớp nổi | `Modal` · `ModalFooter` (chân popup form, `ModalParts.tsx`) · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` · `useVisibleViewport.ts` (popup tránh bàn phím điện thoại) |
 | Trạng thái màn | `EmptyState` (lỗi tải / chưa có farm-nhà-Zone) · `LoadingSkeleton` · `ChartEmptyFrame` (khung biểu đồ khi chưa có dữ liệu, mục 8) · `ComingSoon` (tính năng chưa có API) · `FieldError` (câu lỗi dưới ô) · `ErrorNotice` (lỗi cả khối) · `LoadError` (tải lỗi + Thử lại) · `ErrorBoundary` (lỗi khi render, 13.5) |
 
 **`components/common/`** — có biết domain, ≥ 2 nơi dùng:
