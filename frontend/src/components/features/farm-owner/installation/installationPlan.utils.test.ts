@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canReportLine, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
+  canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
 
@@ -66,6 +66,16 @@ describe('form lập kế hoạch', () => {
     expect(body).toEqual({ zones: [{ zone_id: 'z1', controllers: 1 }], cameras: 1, extra_checklist: ['Kiểm ống'] })
     const draft = plan({ devices: [line({}), line({ index: 2, kind: 'CAMERA', zone_id: null })], extra_checklist: ['Kiểm ống'] })
     expect(formFromPlan(draft, ['z1', 'z2'])).toEqual({ controllers: { z1: true, z2: false }, cameras: '1', note: '', extraChecklist: ['Kiểm ống'] })
+  })
+
+  it('gợi ý checklist lấy từ kế hoạch trước, dùng nhiều đứng trước, không lặp mục đã chọn', () => {
+    const plans = [
+      plan({ extra_checklist: ['Kiểm ống', 'Dán tem'] }),
+      plan({ extra_checklist: ['Dán tem', ' Ảnh tủ điện '] }),
+    ]
+    expect(checklistSuggestions(plans, [])).toEqual(['Dán tem', 'Ảnh tủ điện', 'Kiểm ống'])
+    expect(checklistSuggestions(plans, ['dán tem '])).toEqual(['Ảnh tủ điện', 'Kiểm ống'])
+    expect(checklistSuggestions([], [])).toEqual([])
   })
 
   it('Zone đã có Bộ điều khiển (đăng ký sau khi lập nháp) bị bỏ chọn khi sửa bản nháp', () => {

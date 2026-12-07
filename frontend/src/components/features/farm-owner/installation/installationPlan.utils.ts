@@ -121,3 +121,14 @@ export function toPlanBody(form: PlanForm): InstallationPlanInput {
     extra_checklist: form.extraChecklist.map(item => item.trim()).filter(Boolean),
   }
 }
+
+// Gợi ý cho ô chọn: mục checklist đã dùng ở các kế hoạch trước, dùng nhiều đứng trước, bỏ mục đã có trong form
+export function checklistSuggestions(plans: Pick<InstallationPlan, 'extra_checklist'>[], chosen: string[]): string[] {
+  const taken = new Set(chosen.map(item => item.trim().toLowerCase()))
+  const counts = new Map<string, number>()
+  for (const item of plans.flatMap(plan => plan.extra_checklist)) {
+    const text = item.trim()
+    if (text && !taken.has(text.toLowerCase())) counts.set(text, (counts.get(text) ?? 0) + 1)
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'vi')).map(([text]) => text)
+}

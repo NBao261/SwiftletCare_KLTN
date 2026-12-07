@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import { Button, FieldError, Input, Modal, Textarea, Toggle } from '@/components/ui'
+import { Button, FieldError, Input, Modal, SelectMenu, Textarea, Toggle } from '@/components/ui'
 import {
-  EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, emptyPlanForm, formFromPlan, hasPlanFormErrors, toPlanBody,
-  validatePlanForm, type PlanForm, type PlanFormErrorCode, type PlanZone,
+  EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors,
+  toPlanBody, validatePlanForm, type PlanForm, type PlanFormErrorCode, type PlanZone,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useTranslation } from '@/hooks/common/useTranslation'
-import { useInstallationPlanActions } from '@/hooks/shared/useInstallationPlans'
+import { useInstallationPlanActions, useInstallationPlans } from '@/hooks/shared/useInstallationPlans'
 import { getApiErrorCode, getApiErrorGroup } from '@/lib/apiError'
 import { useToastStore } from '@/stores/toastStore'
 import type { InstallationPlan } from '@/types'
@@ -19,6 +19,9 @@ const ERROR_KEY: Record<PlanFormErrorCode, InstallationKey> = {
   empty: 'form.errorEmpty',
   tooMany: 'form.errorTooMany',
 }
+
+// Giá trị của dòng "Khác" trong ô chọn mục checklist; mục thật không bao giờ trùng
+const OTHER = '__other__'
 
 interface InstallationPlanFormModalProps {
   houseId: string
@@ -45,6 +48,10 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
   // Đã lưu mà gửi lỗi: lần bấm sau sửa bản đã lưu, không lập bản thứ hai
   const [savedId, setSavedId] = useState(plan?._id ?? null)
   const isPending = create.isPending || update.isPending || submit.isPending
+
+  // Mọi kế hoạch Chủ nhà yến xem được (mọi nhà, mọi trạng thái): nguồn gợi ý checklist
+  const { data: earlierPlans } = useInstallationPlans({})
+  const suggestions = checklistSuggestions(earlierPlans ?? [], form.extraChecklist)
 
   const errors = validatePlanForm(form)
   const shown = isSubmitted ? errors : { extraChecklist: {} }
@@ -153,12 +160,30 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
               </Button>
             </div>
           ))}
-          {form.extraChecklist.length < MAX_EXTRA_CHECKLIST && (
+          {form.extraChecklist.length < MAX_EXTRA_CHECKLIST && (suggestions.length > 0 ? (
+            // Chọn mục đã dùng ở kế hoạch trước, hoặc Khác để tự nhập; ô chọn luôn quay về dòng đầu
+            <div className="w-full sm:w-80">
+              <SelectMenu
+                field
+                highlightFiltered={false}
+                value=""
+                ariaLabel={t('form.addExtra')}
+                options={[
+                  { value: '', label: `+ ${t('form.addExtra')}` },
+                  ...suggestions.map(item => ({ value: item, label: item })),
+                  { value: OTHER, label: t('form.extraOther') },
+                ]}
+                onChange={value => {
+                  if (value) setField({ extraChecklist: [...form.extraChecklist, value === OTHER ? '' : value] })
+                }}
+              />
+            </div>
+          ) : (
             <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => setField({ extraChecklist: [...form.extraChecklist, ''] })}>
               <PlusIcon size={14} weight="bold" />
               {t('form.addExtra')}
             </Button>
-          )}
+          ))}
           <p className="text-xs text-warmGray">{t('form.defaultChecklist')}</p>
         </div>
 
