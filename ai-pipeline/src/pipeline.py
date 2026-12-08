@@ -1,10 +1,14 @@
 """One frame through the pipeline, shared by the live loop and track_clip.py: mask, then either motion tracking with
 YOLO confirmation (`tracking.mode: motion`) or 2 tiles → YOLO → ByteTrack (`yolo`); and drawing."""
+import os
+from functools import lru_cache
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
+import matplotlib
 import numpy as np
 import supervision as sv
+from PIL import Image, ImageDraw, ImageFont
 
 from counting import MultiRingCounter
 from frame_prep import apply_mask, tile_rects
@@ -13,6 +17,8 @@ from motion import MotionTracker
 
 GREEN = (0, 255, 0)
 YELLOW = (0, 255, 255)
+# DejaVu Sans has every Vietnamese accent and ships with matplotlib (a supervision dependency), so every node has it
+FONT_PATH = os.path.join(matplotlib.get_data_path(), "fonts", "ttf", "DejaVuSans-Bold.ttf")
 
 
 def scale_boxes(xyxy: np.ndarray, k: float) -> np.ndarray:
@@ -134,13 +140,41 @@ def label_origin(box: Sequence[int], frame_shape: Tuple[int, ...], text_width: i
 
 
 def counts_text(entry: int, exit_: int) -> str:
-    """One short line: today's exits, entries and their total (Hershey fonts have no Vietnamese accents)."""
-    return f"Ra {exit_}  Vao {entry}  Tong {entry + exit_}"
+    """One short line: today's exits, entries and their total."""
+    return f"Ra {exit_}   Vào {entry}   Tổng {entry + exit_}"
 
 
-def text_scale(frame_height: int) -> float:
-    """0.9 at 1080 p, as big as the camera's clock, and in proportion to the frame, so it hides the same share of any frame."""
-    return max(0.5, 0.9 * frame_height / 1080)
+def font_px(frame_height: int) -> int:
+    """28 px at 1080 p, as big as the camera's clock, in proportion to the frame so it hides the same share of any frame."""
+    return max(14, round(28 * frame_height / 1080))
+
+
+@lru_cache(maxsize=4)
+def _font(size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(FONT_PATH, size)
+
+
+@lru_cache(maxsize=16)
+def text_patch(text: str, size: int) -> np.ndarray:
+    """White text with a black outline as grey + alpha (H x W x 2); cached, the counts change only now and then."""
+    font, stroke = _font(size), max(1, size // 12)
+    left, top, right, bottom = font.getbbox(text, stroke_width=stroke)
+    img = Image.new("LA", (right - left, bottom - top), (0, 0))
+    ImageDraw.Draw(img).text((-left, -top), text, font=font, fill=(255, 255), stroke_width=stroke, stroke_fill=(0, 255))
+    return np.asarray(img)
+
+
+def put_text_bottom_left(frame: np.ndarray, text: str) -> None:
+    """Blend the text into the bottom-left corner; only the pixels of the letters change."""
+    size = font_px(frame.shape[0])
+    patch, margin = text_patch(text, size), max(4, size // 3)
+    h = min(patch.shape[0], frame.shape[0] - margin)
+    w = min(patch.shape[1], frame.shape[1] - margin)
+    y = frame.shape[0] - margin - h
+    roi = frame[y:y + h, margin:margin + w]
+    grey = patch[:h, :w, :1].astype(np.float32)
+    alpha = patch[:h, :w, 1:].astype(np.float32) / 255
+    roi[:] = (grey * alpha + roi * (1 - alpha)).astype(np.uint8)
 
 
 def draw(frame: np.ndarray, tracks: sv.Detections, counter: MultiRingCounter, counts: Tuple[int, int],
@@ -156,10 +190,5 @@ def draw(frame: np.ndarray, tracks: sv.Detections, counter: MultiRingCounter, co
         (text_width, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
         cv2.putText(frame, label, label_origin(box, frame.shape, text_width), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREEN, 1)
     # The camera's clock is top-left, so the line sits at the bottom; outlined text, no box, hides little
-    scale = text_scale(frame.shape[0])
-    thickness = max(1, round(2 * scale / 0.9))
-    org = (round(10 * scale / 0.9), frame.shape[0] - round(16 * scale / 0.9))
-    text = counts_text(*counts)
-    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thickness + 2)
-    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), thickness)
+    put_text_bottom_left(frame, counts_text(*counts))
     return frame

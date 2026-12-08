@@ -10,7 +10,7 @@ import yaml  # noqa: E402
 
 from counting import MultiRingCounter  # noqa: E402
 from inference import Detection  # noqa: E402
-from pipeline import GREEN, LABEL_HEIGHT, YELLOW, FramePipeline, counts_text, draw, label_origin, text_scale  # noqa: E402
+from pipeline import GREEN, LABEL_HEIGHT, YELLOW, FramePipeline, counts_text, draw, font_px, label_origin, text_patch  # noqa: E402
 
 CONFIG = yaml.safe_load((Path(__file__).resolve().parents[1] / "config" / "config.yaml").read_text(encoding="utf-8-sig"))
 CONFIG["tracking"]["mode"] = "yolo"     # FakeEngine boxes on blank frames: no motion to track
@@ -72,7 +72,7 @@ def test_draw_shows_each_box_with_its_id_and_the_counts_but_not_the_ring():
 
 
 def test_counts_line_reads_exits_entries_and_their_total():
-    assert counts_text(entry=30, exit_=12) == "Ra 12  Vao 30  Tong 42"
+    assert counts_text(entry=30, exit_=12) == "Ra 12   Vào 30   Tổng 42"
 
 
 def test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame():
@@ -84,9 +84,14 @@ def test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame(
 
 
 def test_text_grows_with_the_frame_so_it_covers_the_same_share():
-    assert text_scale(1080) == 0.9
-    assert text_scale(2160) == 1.8
-    assert text_scale(240) == 0.5     # still readable on a small preview
+    assert font_px(1080) == 28
+    assert font_px(2160) == 56
+    assert font_px(240) == 14     # still readable on a small preview
+
+
+def test_vietnamese_accents_are_drawn_not_a_missing_glyph_box():
+    assert not np.array_equal(text_patch("Tổng", 28), text_patch("Tong", 28)), "the ổ is not drawn"
+    assert not np.array_equal(text_patch("à", 28), text_patch("􏿽", 28)), "à falls back to the missing-glyph box"
 
 
 def test_the_ring_is_drawn_only_when_asked_for_calibration_and_tools():
