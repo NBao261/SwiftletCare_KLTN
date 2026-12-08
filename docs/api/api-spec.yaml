@@ -3769,10 +3769,10 @@ paths:
   /devices/camera-nodes/{id}/counting-ring:
     put:
       tags: [Devices]
-      summary: "Vẽ, sửa hoặc xoá vòng đếm chim của 1 camera, tối đa 4 vòng (VISION-FR-018) — DOMAIN_EXPERT, FARM_OWNER của farm khi farm chưa có chuyên gia (BR-22); FARM_TECHNICIAN ở nhà được giao"
+      summary: "Vẽ, sửa hoặc xoá vòng đếm chim của 1 camera, tối đa 4 vòng (VISION-FR-018) — DOMAIN_EXPERT, FARM_OWNER của farm khi farm chưa có chuyên gia (BR-22)"
       description: |
-        Farm Technician vẽ hoặc chỉnh được vòng của camera ở nhà được giao (VISION-FR-018, Report 3 §2.4);
-        nhà khác → 403. Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Thay đổi của Domain Expert báo trong app cho mọi
+        Farm Technician → 403: vòng đếm do chuyên gia vẽ (VISION-FR-018, Report 3 §2.4).
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Thay đổi của Domain Expert báo trong app cho mọi
         Farm Owner và vào lịch sử hoạt động (EXPERT-FR-009).
         Vòng khép kín quanh miệng lỗ ra vào (`docs/bird-counting-plan.md` 3.3 ý 7, 19.8), các đỉnh
         `[x, y]` theo tỉ lệ khung hình 0–1, theo thứ tự quanh vòng; 3–12 đỉnh (12 là giới hạn kỹ thuật
