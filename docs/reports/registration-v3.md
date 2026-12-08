@@ -260,6 +260,6 @@ Default temperature, humidity and light thresholds are taken from the swiftlet-f
 
 (26) Every relay change is logged with its cause; a daily switching review proposes coefficients that switch less, and repeated false alerts raise a suggestion, both applied only by the Domain Expert (supervisor review, 05/12/2026).
 
-(27) The annotated video of the morning and evening counting sessions is recorded on the server and replayed in the applications for 7 days; an inferred alert links to the recording of its time.
+(27) The annotated video of the morning and evening counting sessions is recorded on the server, kept 15 days in cloud object storage and replayed in the applications; an inferred alert links to the recording of its time.
 
 (28) A forecast warning (Flow 2) is settled by the readings that follow, as reached or not reached, and asks for no on-site check or expert verdict; the bird counts and the recording are attached to abnormal-noise alerts only.
