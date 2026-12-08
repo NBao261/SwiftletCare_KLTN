@@ -91,7 +91,8 @@ def test_text_grows_with_the_frame_so_it_covers_the_same_share():
 
 def test_vietnamese_accents_are_drawn_not_a_missing_glyph_box():
     assert not np.array_equal(text_patch("Tổng", 28), text_patch("Tong", 28)), "the ổ is not drawn"
-    assert not np.array_equal(text_patch("à", 28), text_patch("􏿽", 28)), "à falls back to the missing-glyph box"
+    # U+10FFFD is in no font: a font without Vietnamese would draw ổ as this same missing-glyph box
+    assert not np.array_equal(text_patch("ổ", 28), text_patch("\U0010FFFD", 28)), "ổ falls back to the missing-glyph box"
 
 
 def test_the_ring_is_drawn_only_when_asked_for_calibration_and_tools():
