@@ -225,6 +225,20 @@ describe('GET /devices/camera-nodes/:id/recordings', () => {
     await list(camera._id, t.owner).expect(503)
   })
 
+  it('production mà kho là ổ local (phát không cần đăng nhập) thì 503, không liệt kê', async () => {
+    const { camera, t } = await seed()
+    const saved = [process.env.NODE_ENV, process.env.STORAGE_DRIVER]
+    Object.assign(process.env, { NODE_ENV: 'production', STORAGE_DRIVER: 'local' })
+    try {
+      await list(camera._id, t.owner).expect(503)
+    } finally {
+      process.env.NODE_ENV = saved[0]
+      if (saved[1] === undefined) delete process.env.STORAGE_DRIVER
+      else process.env.STORAGE_DRIVER = saved[1]
+    }
+    expect(listKeysMock).not.toHaveBeenCalled()
+  })
+
   it('người ngoài nhà và Administrator bị chặn; ngày sai định dạng 422; chưa cấu hình video 503 sau khi kiểm quyền', async () => {
     const { camera, t } = await seed()
     listKeysMock.mockResolvedValue([])

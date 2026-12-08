@@ -6,7 +6,7 @@ import { House } from '@/models/houseZone.model'
 import { verifyBrokerCredential } from '@/services/provisionedDevice.service'
 import { scheduleOn, vnDateOf, windowInterval, windowsOn } from '@/utils/countingSchedule.util'
 import { assertHouseAccess } from '@/utils/farmAccess.util'
-import { parseRecordingKey, recordingDayPrefix, type StoredSegment } from '@/utils/recordingKey.util'
+import { parseRecordingKey, recordingDayPrefix, recordingStorageAllowed, type StoredSegment } from '@/utils/recordingKey.util'
 import {
   BadRequestError, NotFoundError, ServiceUnavailableError, UnauthorizedError,
 } from '@/utils/appError.util'
@@ -101,6 +101,7 @@ export const RECORDED_SESSIONS = ['MORNING_EXIT', 'EVENING_ENTRY'] as const
 export const RECORDING_URL_TTL_SEC = 3600
 
 async function storedSegments(path: string, day: string): Promise<StoredSegment[]> {
+  if (!recordingStorageAllowed()) throw ServiceUnavailableError('Kho bản ghi chưa được cấu hình')
   try {
     const keys = await listKeys(recordingDayPrefix(path, day))
     return keys.flatMap(key => parseRecordingKey(key) ?? []).sort((a, b) => a.start - b.start)

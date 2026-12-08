@@ -12,7 +12,7 @@ import { recordedSpans } from '@/services/stream.service'
 import { archiveRecordings, closedSegments, segmentStart, trueEnd } from '@/services/sessionRecording.service'
 import { parseRecordingKey, recordingKey } from '@/utils/recordingKey.util'
 
-jest.mock('@/config/minio.config', () => ({ putFile: jest.fn() }))
+jest.mock('@/config/minio.config', () => ({ putFile: jest.fn(), isLocalStorage: () => process.env.STORAGE_DRIVER === 'local' }))
 jest.mock('@/services/stream.service', () => ({ recordedSpans: jest.fn() }))
 const putFileMock = jest.mocked(putFile)
 const spansMock = jest.mocked(recordedSpans)
@@ -135,6 +135,43 @@ describe('archiveRecordings', () => {
     putFileMock.mockClear()
     spansMock.mockRejectedValueOnce(new Error('503'))
     expect(await archiveRecordings(root, 0)).toEqual({ archived: 0, outsideWindows: 0, lowDisk: 0 })
+    expect(putFileMock).not.toHaveBeenCalled()
+    expect(await files()).toHaveLength(3)
+  })
+
+  it('nút AI đã ngừng đẩy hình: đoạn cuối không được ghi thêm quá 1 phút cũng lên kho, với giờ kết thúc thật', async () => {
+    const files = await cameraWithSegments('cam6', ['2026-12-06T22:30:00', '2026-12-06T22:40:00'])
+    const at = (utc: string) => Date.parse(`${utc}Z`)
+    spansMock.mockResolvedValue([{ start: at('2026-12-06T22:30:00'), end: at('2026-12-06T22:44:00') }])
+    expect(await archiveRecordings(root, 0)).toEqual({ archived: 2, outsideWindows: 0, lowDisk: 0 })
+    expect(uploadedKeys().at(-1)).toBe(`recordings/cam-cam6/2026-12-07/${at('2026-12-06T22:40:00')}-${at('2026-12-06T22:44:00')}.mp4`)
+    expect(await files()).toEqual([])
+  })
+
+  it('đoạn mới nhất vừa được ghi thêm (dưới 1 phút) thì còn đang ghi, để lại', async () => {
+    const files = await cameraWithSegments('cam7', ['2026-12-06T22:30:00', '2026-12-06T22:40:00'])
+    const at = (utc: string) => Date.parse(`${utc}Z`)
+    const now = jest.spyOn(Date, 'now').mockReturnValue(at('2026-12-06T22:44:30'))
+    spansMock.mockResolvedValue([{ start: at('2026-12-06T22:30:00'), end: at('2026-12-06T22:44:00') }])
+    try {
+      expect(await archiveRecordings(root, 0)).toEqual({ archived: 1, outsideWindows: 0, lowDisk: 0 })
+    } finally {
+      now.mockRestore()
+    }
+    expect(await files()).toEqual([segmentName('2026-12-06T22:40:00')])
+  })
+
+  it('production mà kho là ổ local (phát không cần đăng nhập) thì không chuyển, đoạn nằm lại trên ổ', async () => {
+    const saved = [process.env.NODE_ENV, process.env.STORAGE_DRIVER]
+    Object.assign(process.env, { NODE_ENV: 'production', STORAGE_DRIVER: 'local' })
+    const files = await cameraWithSegments('cam8', ['2026-12-06T22:30:00', '2026-12-06T22:40:00', '2026-12-06T22:50:00'])
+    try {
+      expect(await archiveRecordings(root, 0)).toEqual({ archived: 0, outsideWindows: 0, lowDisk: 0 })
+    } finally {
+      process.env.NODE_ENV = saved[0]
+      if (saved[1] === undefined) delete process.env.STORAGE_DRIVER
+      else process.env.STORAGE_DRIVER = saved[1]
+    }
     expect(putFileMock).not.toHaveBeenCalled()
     expect(await files()).toHaveLength(3)
   })

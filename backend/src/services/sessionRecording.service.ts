@@ -8,7 +8,7 @@ import {
   addDays, scheduleOn, vnDateOf, windowInterval, windowsOn, type ScheduleVersion,
 } from '@/utils/countingSchedule.util'
 import logger from '@/utils/logger.util'
-import { recordingKey } from '@/utils/recordingKey.util'
+import { recordingKey, recordingStorageAllowed } from '@/utils/recordingKey.util'
 
 // MediaMTX ghi cả ngày theo đoạn 10 phút trên VPS; đoạn chồng lên khung giờ đếm được chuyển sang kho file
 // (luật vòng đời của bucket xoá sau số ngày giữ), đoạn khác bị xoá. Đoạn chưa chuyển được (kho lỗi) nằm lại
@@ -16,6 +16,9 @@ import { recordingKey } from '@/utils/recordingKey.util'
 export const RECORDING_MIN_FREE_BYTES = 10 * 1024 ** 3
 // Đoạn 10 phút chỉ cắt ở khung hình khoá (2 giây một lần): nới thêm một phút khi đoán giờ kết thúc
 const SEGMENT_MAX_MS = 11 * 60_000
+// MediaMTX ghi thêm vào đoạn đang mở mỗi giây: đoạn mới nhất không được ghi thêm suốt 1 phút là nút AI đã ngừng đẩy
+// hình, đoạn đó đã đóng và không chờ tới lúc có đoạn mới (có khi hôm sau)
+export const SEGMENT_IDLE_MS = 60_000
 
 // Tên file %Y-%m-%d_%H-%M-%S-%f theo giờ UTC của container MediaMTX
 const SEGMENT_NAME = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})-(\d{6})\.mp4$/
@@ -88,16 +91,31 @@ async function scheduleByCamera(deviceIds: string[]): Promise<Map<string, Schedu
   return result
 }
 
+// Đoạn mới nhất của một camera (đang ghi, hoặc đoạn cuối khi nút AI đã ngừng)
+export function latestSegment(dir: string, fileNames: string[]): Segment | null {
+  const latest = fileNames
+    .map(name => ({ file: path.join(dir, name), start: segmentStart(name) }))
+    .filter((item): item is { file: string; start: number } => item.start !== null)
+    .sort((a, b) => b.start - a.start)[0]
+  return latest ? { ...latest, end: latest.start + SEGMENT_MAX_MS } : null
+}
+
 // Chuyển lên kho rồi mới xoá trên ổ; lỗi thì để lại, lần chạy sau thử tiếp
-async function archiveSegments(streamPath: string, segments: Segment[]): Promise<number> {
-  if (segments.length === 0) return 0
+async function archiveSegments(streamPath: string, closed: Segment[], latest: Segment | null): Promise<number> {
+  const first = closed[0] ?? latest
+  if (!first) return 0
   let spans: Array<{ start: number; end: number }>
   try {
-    spans = await recordedSpans(streamPath, new Date(segments[0].start), new Date(segments.at(-1)!.end))
+    // Hỏi tới hiện tại chỉ khi cần biết đoạn mới nhất còn được ghi thêm không
+    const to = latest ? Math.max(Date.now(), latest.end) : closed.at(-1)!.end
+    spans = await recordedSpans(streamPath, new Date(first.start), new Date(to))
   } catch (err) {
     logger.warn('Recording spans unavailable, upload postponed', { streamPath, err })
     return 0
   }
+  const segments = [...closed]
+  const latestSpan = latest && spans.find(item => item.start <= latest.start + 1000 && latest.start < item.end)
+  if (latest && latestSpan && latestSpan.end < Date.now() - SEGMENT_IDLE_MS) segments.push({ ...latest, end: latestSpan.end })
   let archived = 0
   for (const segment of segments) {
     try {
@@ -119,11 +137,14 @@ export async function archiveRecordings(root: string, minFreeBytes = RECORDING_M
 
   let outsideWindows = 0
   let archived = 0
+  const storageReady = recordingStorageAllowed()
+  if (!storageReady) logger.warn('Recordings kept on disk: STORAGE_DRIVER=local would serve them without sign-in')
   for (const name of cameraDirs) {
     const deviceId = name.slice('cam-'.length)
     if (!schedules.has(deviceId)) continue
+    const fileNames = await fs.readdir(path.join(root, name))
     const toArchive: Segment[] = []
-    for (const segment of closedSegments(path.join(root, name), await fs.readdir(path.join(root, name)))) {
+    for (const segment of closedSegments(path.join(root, name), fileNames)) {
       if (overlapsSessionWindow(segment, schedules.get(deviceId))) {
         toArchive.push(segment)
       } else {
@@ -131,7 +152,9 @@ export async function archiveRecordings(root: string, minFreeBytes = RECORDING_M
         outsideWindows++
       }
     }
-    archived += await archiveSegments(name, toArchive)
+    const latest = latestSegment(path.join(root, name), fileNames)
+    const latestInWindow = latest && overlapsSessionWindow(latest, schedules.get(deviceId)) ? latest : null
+    if (storageReady) archived += await archiveSegments(name, toArchive, latestInWindow)
   }
 
   // Kho lỗi lâu và ổ sắp đầy: bỏ đoạn cũ nhất còn trên ổ của mọi camera, trừ đoạn đang ghi
