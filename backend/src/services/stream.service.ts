@@ -1,10 +1,12 @@
 import crypto from 'crypto'
 import jwt from 'jsonwebtoken'
 import { CameraNode, IN_SERVICE } from '@/models/device.model'
+import { listKeys, presignedGetUrl } from '@/config/minio.config'
 import { House } from '@/models/houseZone.model'
 import { verifyBrokerCredential } from '@/services/provisionedDevice.service'
 import { scheduleOn, vnDateOf, windowInterval, windowsOn } from '@/utils/countingSchedule.util'
 import { assertHouseAccess } from '@/utils/farmAccess.util'
+import { parseRecordingKey, recordingDayPrefix, type StoredSegment } from '@/utils/recordingKey.util'
 import {
   BadRequestError, NotFoundError, ServiceUnavailableError, UnauthorizedError,
 } from '@/utils/appError.util'
@@ -66,11 +68,13 @@ export function clipSpans(spans: Array<{ start: number; end: number }>, start: n
 
 const PLAYBACK_TIMEOUT_MS = 5000
 
-// /list của playback server MediaMTX: [{ start, duration (giây) }]. 404 = không có đoạn nào trong khoảng,
-// 400 = camera chưa ghi lần nào (chưa có thư mục); tham số do backend tự dựng nên 400 không do người dùng
-async function recordedSpans(path: string, secret: string, from: Date, to: Date) {
+// /list của playback server MediaMTX: [{ start, duration (giây) }], các đoạn liền nhau gộp một khoảng. 404 = không có
+// đoạn nào trong khoảng, 400 = camera chưa ghi lần nào (chưa có thư mục); tham số do backend tự dựng nên 400 không do người dùng.
+// Chỉ job chuyển bản ghi lên kho gọi, để biết giờ kết thúc thật của đoạn
+export async function recordedSpans(path: string, from: Date, to: Date) {
   const baseUrl = process.env.MEDIAMTX_PLAYBACK_URL
-  if (!baseUrl) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  const secret = env('STREAM_TOKEN_SECRET')
+  if (!baseUrl || !secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
   const query = new URLSearchParams({
     path, start: from.toISOString(), end: to.toISOString(), token: signViewerToken(path, secret),
   })
@@ -93,25 +97,43 @@ async function recordedSpans(path: string, secret: string, from: Date, to: Date)
 }
 
 export const RECORDED_SESSIONS = ['MORNING_EXIT', 'EVENING_ENTRY'] as const
+// Link ký của một đoạn; hết hạn giữa chừng thì trang tải lại danh sách
+export const RECORDING_URL_TTL_SEC = 3600
 
-// Các phiên của một ngày (giờ VN) theo lịch đếm của nhà, mỗi phiên kèm các đoạn đã ghi
+async function storedSegments(path: string, day: string): Promise<StoredSegment[]> {
+  try {
+    const keys = await listKeys(recordingDayPrefix(path, day))
+    return keys.flatMap(key => parseRecordingKey(key) ?? []).sort((a, b) => a.start - b.start)
+  } catch {
+    throw ServiceUnavailableError('Kho bản ghi không phản hồi')
+  }
+}
+
+// Các phiên của một ngày (giờ VN) theo lịch đếm của nhà, mỗi phiên kèm khoảng có hình và các đoạn đã lên kho
+// (link ký để trình duyệt tải thẳng từ kho, không qua VPS)
 export async function listRecordings(cameraNodeId: string, date: string | undefined, user: CurrentUser) {
-  const { node, path, secret } = await viewableCamera(cameraNodeId, user)
+  const { node, path } = await viewableCamera(cameraNodeId, user)
   const day = date ?? vnDateOf(new Date())
   const house = await House.findById(node.house_id).select('counting_schedule_history').lean()
   const windows = windowsOn(scheduleOn(house?.counting_schedule_history, day), day)
   const intervals = [windowInterval(day, windows.morning), windowInterval(day, windows.evening)]
-  const spans = await recordedSpans(path, secret, intervals[0].start, intervals[1].end)
-  return {
-    date: day,
-    path,
-    sessions: RECORDED_SESSIONS.map((session, index) => ({
+  const stored = await storedSegments(path, day)
+  const sessions = await Promise.all(RECORDED_SESSIONS.map(async (session, index) => {
+    const [start, end] = [intervals[index].start.getTime(), intervals[index].end.getTime()]
+    const inSession = stored.filter(segment => segment.start < end && segment.end > start)
+    return {
       session,
       start: intervals[index].start.toISOString(),
       end: intervals[index].end.toISOString(),
-      spans: clipSpans(spans, intervals[index].start.getTime(), intervals[index].end.getTime()),
-    })),
-  }
+      spans: clipSpans(inSession, start, end),
+      segments: await Promise.all(inSession.map(async segment => ({
+        start: new Date(segment.start).toISOString(),
+        end: new Date(segment.end).toISOString(),
+        url: await presignedGetUrl(segment.key, RECORDING_URL_TTL_SEC),
+      }))),
+    }
+  }))
+  return { date: day, sessions }
 }
 
 export interface MediaMtxAuthRequest {

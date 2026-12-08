@@ -7,7 +7,15 @@ import { CameraNode } from '@/models/device.model'
 import { Farm } from '@/models/farm.model'
 import { House } from '@/models/houseZone.model'
 import { User } from '@/models/user.model'
-import { cleanRecordings, closedSegments, segmentStart } from '@/services/sessionRecording.service'
+import { putFile } from '@/config/minio.config'
+import { recordedSpans } from '@/services/stream.service'
+import { archiveRecordings, closedSegments, segmentStart, trueEnd } from '@/services/sessionRecording.service'
+import { parseRecordingKey, recordingKey } from '@/utils/recordingKey.util'
+
+jest.mock('@/config/minio.config', () => ({ putFile: jest.fn() }))
+jest.mock('@/services/stream.service', () => ({ recordedSpans: jest.fn() }))
+const putFileMock = jest.mocked(putFile)
+const spansMock = jest.mocked(recordedSpans)
 
 let mongod: MongoMemoryServer
 let root: string
@@ -19,7 +27,11 @@ afterAll(async () => {
   await mongoose.disconnect()
   await mongod.stop()
 })
-beforeEach(async () => { root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordings-')) })
+beforeEach(async () => {
+  root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordings-'))
+  putFileMock.mockReset().mockResolvedValue()
+  spansMock.mockReset().mockResolvedValue([])
+})
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
   await Promise.all([CameraNode, Farm, House, User].map(m => (m as typeof User).deleteMany({})))
@@ -56,21 +68,50 @@ describe('segmentStart, closedSegments', () => {
   })
 })
 
-describe('cleanRecordings', () => {
-  it('giữ đoạn chồng lên khung giờ đếm, xoá đoạn ngoài khung, không đụng đoạn đang ghi', async () => {
+describe('recordingKey, parseRecordingKey, trueEnd', () => {
+  it('key theo ngày giờ VN của đầu đoạn, đọc lại đúng giờ; key lạ bỏ qua', () => {
+    const start = Date.parse('2026-12-06T22:25:00Z')
+    const key = recordingKey('cam-a', { start, end: start + 600_000 })
+    expect(key).toBe(`recordings/cam-a/2026-12-07/${start}-${start + 600_000}.mp4`)
+    expect(parseRecordingKey(key)).toEqual({ key, start, end: start + 600_000 })
+    expect(parseRecordingKey('recordings/cam-a/2026-12-07/x.mp4')).toBeNull()
+    expect(parseRecordingKey(`recordings/cam-a/2026-12-07/${start}-${start}.mp4`)).toBeNull()
+  })
+
+  it('đoạn trước lúc nút AI mất kết nối kết thúc ở cuối khoảng có hình, không ở mức đoán 11 phút', () => {
+    const segment = { file: 'f', start: 1_000_000, end: 1_000_000 + 660_000 }
+    expect(trueEnd(segment, [{ start: 400_000, end: 1_240_000 }])).toBe(1_240_000)
+    expect(trueEnd(segment, [{ start: 1_000_400, end: 9_000_000 }])).toBe(segment.end)
+    expect(trueEnd(segment, [])).toBe(segment.end)
+  })
+})
+
+describe('archiveRecordings', () => {
+  const uploadedKeys = () => putFileMock.mock.calls.map(call => call[0])
+
+  it('chuyển đoạn chồng lên khung giờ đếm lên kho rồi xoá trên ổ, xoá đoạn ngoài khung, không đụng đoạn đang ghi', async () => {
     // Khung mặc định 05:30–07:00 và 17:30–19:00 giờ VN
     const files = await cameraWithSegments('cam1', [
       '2026-12-06T22:10:00', // 05:10–05:20: ngoài khung
       '2026-12-06T22:25:00', // 05:25–05:35: chạm đầu khung sáng
-      '2026-12-06T23:00:00', // 06:00: trong khung
+      '2026-12-06T23:00:00', // 06:00: trong khung, nút AI mất kết nối lúc 06:04
       '2026-12-07T03:00:00', // 10:00: ngoài khung
       '2026-12-07T03:10:00', // đang ghi, ngoài khung vẫn giữ
     ])
-    const result = await cleanRecordings(root, 0)
-    expect(result).toEqual({ outsideWindows: 2, lowDisk: 0 })
-    expect(await files()).toEqual([
-      segmentName('2026-12-06T22:25:00'), segmentName('2026-12-06T23:00:00'), segmentName('2026-12-07T03:10:00'),
+    const at = (utc: string) => Date.parse(`${utc}Z`)
+    spansMock.mockResolvedValue([
+      { start: at('2026-12-06T22:10:00'), end: at('2026-12-06T22:35:00') },
+      { start: at('2026-12-06T23:00:00'), end: at('2026-12-06T23:04:00') },
     ])
+    const result = await archiveRecordings(root, 0)
+    expect(result).toEqual({ archived: 2, outsideWindows: 2, lowDisk: 0 })
+    expect(spansMock).toHaveBeenCalledWith('cam-cam1', new Date(at('2026-12-06T22:25:00')), new Date(at('2026-12-06T23:11:00')))
+    expect(uploadedKeys()).toEqual([
+      `recordings/cam-cam1/2026-12-07/${at('2026-12-06T22:25:00')}-${at('2026-12-06T22:35:00')}.mp4`,
+      `recordings/cam-cam1/2026-12-07/${at('2026-12-06T23:00:00')}-${at('2026-12-06T23:04:00')}.mp4`,
+    ])
+    expect(putFileMock.mock.calls[0][1]).toBe(path.join(root, 'cam-cam1', segmentName('2026-12-06T22:25:00')))
+    expect(await files()).toEqual([segmentName('2026-12-07T03:10:00')])
   })
 
   it('dùng khung tạm của lịch đếm trong ngày đó', async () => {
@@ -79,21 +120,38 @@ describe('cleanRecordings', () => {
       effective_from: '2026-12-01', changed_at: new Date(), changed_by: new mongoose.Types.ObjectId(), changed_by_role: 'DOMAIN_EXPERT',
       schedule: { profiles: [], temporary: [{ from: '2026-12-07', to: '2026-12-07', morning: window, evening: { start: '17:00', end: '18:00' } }] },
     }])
-    await cleanRecordings(root, 0)
-    expect(await files()).toEqual([segmentName('2026-12-07T03:00:00'), segmentName('2026-12-07T05:10:00')])
+    expect(await archiveRecordings(root, 0)).toEqual({ archived: 1, outsideWindows: 1, lowDisk: 0 })
+    expect(uploadedKeys()).toHaveLength(1)
+    expect(await files()).toEqual([segmentName('2026-12-07T05:10:00')])
   })
 
-  it('camera không còn dùng thì chờ MediaMTX xoá sau 7 ngày', async () => {
+  it('kho lỗi thì để đoạn lại trên ổ, các đoạn sau chờ lần chạy sau; chưa đọc được /list thì chưa tải', async () => {
+    const files = await cameraWithSegments('cam5', ['2026-12-06T22:30:00', '2026-12-06T22:40:00', '2026-12-06T22:50:00'])
+    putFileMock.mockRejectedValueOnce(new Error('ECONNRESET'))
+    expect(await archiveRecordings(root, 0)).toEqual({ archived: 0, outsideWindows: 0, lowDisk: 0 })
+    expect(putFileMock).toHaveBeenCalledTimes(1)
+    expect(await files()).toHaveLength(3)
+
+    putFileMock.mockClear()
+    spansMock.mockRejectedValueOnce(new Error('503'))
+    expect(await archiveRecordings(root, 0)).toEqual({ archived: 0, outsideWindows: 0, lowDisk: 0 })
+    expect(putFileMock).not.toHaveBeenCalled()
+    expect(await files()).toHaveLength(3)
+  })
+
+  it('camera không còn dùng thì chờ MediaMTX tự xoá', async () => {
     const files = await writeSegments('cam-removed', ['2026-12-07T03:00:00', '2026-12-07T03:10:00'])
-    await cleanRecordings(root, 0)
+    await archiveRecordings(root, 0)
     expect(await files()).toHaveLength(2)
+    expect(putFileMock).not.toHaveBeenCalled()
   })
 
-  it('ổ còn ít chỗ: xoá đoạn cũ nhất của mọi camera, vẫn không đụng đoạn đang ghi', async () => {
+  it('kho lỗi lâu và ổ còn ít chỗ: xoá đoạn cũ nhất còn trên ổ của mọi camera, vẫn không đụng đoạn đang ghi', async () => {
+    putFileMock.mockRejectedValue(new Error('ECONNRESET'))
     const first = await cameraWithSegments('cam3', ['2026-12-06T22:30:00', '2026-12-06T22:40:00'])
     const second = await cameraWithSegments('cam4', ['2026-12-06T22:35:00', '2026-12-06T22:45:00'])
-    const result = await cleanRecordings(root, Number.MAX_SAFE_INTEGER)
-    expect(result).toEqual({ outsideWindows: 0, lowDisk: 2 })
+    const result = await archiveRecordings(root, Number.MAX_SAFE_INTEGER)
+    expect(result).toEqual({ archived: 0, outsideWindows: 0, lowDisk: 2 })
     expect(await first()).toEqual([segmentName('2026-12-06T22:40:00')])
     expect(await second()).toEqual([segmentName('2026-12-06T22:45:00')])
   })
