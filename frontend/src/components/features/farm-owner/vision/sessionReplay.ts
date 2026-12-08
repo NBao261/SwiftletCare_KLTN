@@ -38,8 +38,7 @@ export function timelineParts(session: RecordedSession): TimelinePart[] {
 
 export interface SegmentStart { segment: RecordedSegment; start: number; end: number; offsetSec: number }
 
-// Đoạn phát từ một mốc: đoạn chứa mốc thì tua tới đúng giây, rơi vào chỗ trống thì đầu đoạn kế, hết hình thì null.
-// Mốc ở cuối một đoạn là đoạn kế, nên hết đoạn thì gọi lại với giờ kết thúc để phát tiếp
+// Đoạn phát từ một mốc
 export function segmentFrom(session: RecordedSession, atMs: number): SegmentStart | null {
   const found = session.segments
     .map(segment => ({ segment, start: Date.parse(segment.start), end: Date.parse(segment.end) }))

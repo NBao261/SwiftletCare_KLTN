@@ -50,8 +50,10 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     setStatus('idle')
   }, [camera?._id, date, sessionName])
 
-  // Mỗi đoạn 10 phút là một file trên kho, tải thẳng bằng link ký; #t= tua tới giây trong đoạn
-  // (phần sau # không gửi tới kho nên không làm sai chữ ký)
+  // Giây cần tua của đoạn đang mở
+  const seekSec = useRef(0)
+
+  // Phát một đoạn từ kho
   const playFrom = async (current: RecordedSession, atMs: number) => {
     const next = segmentFrom(current, atMs)
     const video = videoRef.current
@@ -60,6 +62,7 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
       return
     }
     setStatus('opening')
+    seekSec.current = next.offsetSec
     video.src = next.offsetSec > 0 ? `${next.segment.url}#t=${next.offsetSec}` : next.segment.url
     setPlaying({ start: next.start, end: next.end })
     setPositionMs(next.start + next.offsetSec * 1000)
@@ -70,7 +73,7 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     }
   }
 
-  // Link ký hết hạn sau 1 giờ: thử lại thì lấy danh sách mới rồi phát tiếp từ chỗ dừng
+  // Thử lại phát
   const retryPlay = async () => {
     const { data: fresh } = await refetch()
     const current = fresh?.sessions.find(item => item.session === sessionName)
@@ -163,6 +166,10 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
           playsInline
           controls={status === 'playing'}
           onPlaying={() => setStatus('playing')}
+          // Trình duyệt bỏ qua #t=
+          onLoadedMetadata={event => {
+            if (event.currentTarget.currentTime < seekSec.current - 1) event.currentTarget.currentTime = seekSec.current
+          }}
           onTimeUpdate={event => playing && setPositionMs(playing.start + event.currentTarget.currentTime * 1000)}
           // Hết một đoạn thì sang đoạn kế, bỏ qua chỗ camera mất kết nối
           onEnded={() => session && playing && void playFrom(session, playing.end)}
