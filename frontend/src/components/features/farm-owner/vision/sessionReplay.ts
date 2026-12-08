@@ -1,11 +1,11 @@
-import type { RecordedSession } from '@/apis/shared/stream.api'
+import type { RecordedSegment, RecordedSession } from '@/apis/shared/stream.api'
 
-// Bản ghi giữ 7 ngày (Report 3 BR-36): chỉ cho chọn 7 ngày gần nhất
-export const REPLAY_DAYS = 7
+// Bản ghi giữ 15 ngày (Report 3 BR-36): chỉ cho chọn 15 ngày gần nhất
+export const REPLAY_DAYS = 15
 const DAY_MS = 86_400_000
 const VN_OFFSET_MS = 7 * 3_600_000
 
-// Ngày giờ Việt Nam 'YYYY-MM-DD' của 7 ngày gần nhất, hôm nay trước
+// Ngày giờ Việt Nam 'YYYY-MM-DD' của những ngày còn bản ghi, hôm nay trước
 export function replayDates(now = Date.now()): string[] {
   return Array.from({ length: REPLAY_DAYS }, (_, index) => new Date(now + VN_OFFSET_MS - index * DAY_MS).toISOString().slice(0, 10))
 }
@@ -36,10 +36,16 @@ export function timelineParts(session: RecordedSession): TimelinePart[] {
   return parts
 }
 
-// Đoạn phát được từ một mốc: trong đoạn có hình thì phát từ mốc đó tới hết đoạn, rơi vào chỗ trống thì sang đoạn kế
-export function playableFrom(session: RecordedSession, atMs: number): Range | null {
-  const span = spansOf(session).find(item => atMs < item.end)
-  return span ? { start: Math.max(atMs, span.start), end: span.end } : null
+export interface SegmentStart { segment: RecordedSegment; start: number; end: number; offsetSec: number }
+
+// Đoạn phát từ một mốc: đoạn chứa mốc thì tua tới đúng giây, rơi vào chỗ trống thì đầu đoạn kế, hết hình thì null.
+// Mốc ở cuối một đoạn là đoạn kế, nên hết đoạn thì gọi lại với giờ kết thúc để phát tiếp
+export function segmentFrom(session: RecordedSession, atMs: number): SegmentStart | null {
+  const found = session.segments
+    .map(segment => ({ segment, start: Date.parse(segment.start), end: Date.parse(segment.end) }))
+    .sort((a, b) => a.start - b.start)
+    .find(item => atMs < item.end)
+  return found ? { ...found, offsetSec: Math.max(0, atMs - found.start) / 1000 } : null
 }
 
 // Vị trí của một mốc trên thanh (0–100) và ngược lại
@@ -51,16 +57,4 @@ export function positionPct(session: RecordedSession, atMs: number): number {
 export function timeAtPct(session: RecordedSession, pct: number): number {
   const window = rangeOf(session)
   return window.start + ((window.end - window.start) * Math.min(100, Math.max(0, pct))) / 100
-}
-
-// /get của playback server MediaMTX: fMP4 trình duyệt phát thẳng; token 60 giây chỉ cần còn hạn lúc mở
-export function playbackUrl(base: string, path: string, token: string, range: Range): string {
-  const query = new URLSearchParams({
-    path,
-    start: new Date(range.start).toISOString(),
-    duration: String(Math.max(1, Math.round((range.end - range.start) / 1000))),
-    format: 'fmp4',
-    token,
-  })
-  return `${base.replace(/\/$/, '')}/get?${query}`
 }
