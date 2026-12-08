@@ -1,4 +1,3 @@
-import { useLocation } from 'react-router-dom';
 import HeaderTitleBadge from '@/components/layouts/HeaderTitleBadge';
 import InfoTip from '@/components/ui/InfoTip';
 import { usePermission } from '@/hooks/common/usePermission';
@@ -21,14 +20,12 @@ function RightsBadge({ label, explanation }: { label: string; explanation: strin
 export default function ExpertReadOnlyBadge() {
   const isOwner = usePermission('FARM_OWNER');
   const isTechnician = usePermission('FARM_TECHNICIAN');
-  const { pathname } = useLocation();
   const { canDecide, farmKnown } = useExpertDecisionRights();
-  // Kỹ thuật viên chỉ đọc tham số, lịch đếm, luật thời tiết; riêng vòng đếm thì vẽ được
+  // Kỹ thuật viên chỉ đọc tham số, lịch đếm, luật thời tiết
   if (isTechnician) {
-    if (pathname.startsWith('/domain-expert/counting-ring')) return null;
     return (
       <HeaderTitleBadge>
-        <RightsBadge label={t('Chỉ xem')} explanation={t('Chuyên gia và chủ nhà yến đặt các tham số này. Bạn xem để đối chiếu khi làm việc tại nhà yến.')} />
+        <RightsBadge label={t('Chỉ xem')} explanation={t('Chuyên gia đặt các tham số này (chủ nhà yến khi trang trại chưa có chuyên gia). Bạn xem để đối chiếu khi làm việc tại nhà yến.')} />
       </HeaderTitleBadge>
     );
   }

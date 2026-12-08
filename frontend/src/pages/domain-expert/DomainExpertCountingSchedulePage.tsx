@@ -46,7 +46,7 @@ function RowError({ error }: { error: ScheduleError | null }) {
 }
 
 export default function DomainExpertCountingSchedulePage() {
-  // Farm Owner đặt được; farm có chuyên gia thì chuyên gia duyệt sau
+  // Farm có chuyên gia thì Farm Owner chỉ xem (BR-22)
   const { canEditParameters } = useExpertDecisionRights()
   const { t, date } = useTranslation(countingScheduleDict)
   const apiErrorMessage = useApiErrorMessage()
@@ -100,7 +100,7 @@ export default function DomainExpertCountingSchedulePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Farm Owner sửa được; farm có chuyên gia thì chuyên gia duyệt sau */}
+      {/* Farm có chuyên gia thì Farm Owner chỉ xem (BR-22) */}
       <fieldset disabled={!canEditParameters} className="contents">
       {/* Khung đang áp (hôm nay, và ngày mai khi lịch đã lưu đổi khung) cùng khung mặc định của nhà */}
       <SectionCard description={t('page.subtitle')}>

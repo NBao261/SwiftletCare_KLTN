@@ -24,7 +24,7 @@ import LoadError from '@/components/ui/LoadError'
 type RulesTab = 'rules' | 'effects'
 
 export default function DomainExpertRecommendationRulesPage() {
-  // Farm Owner viết luật; farm có chuyên gia thì luật chờ chuyên gia bật
+  // Farm có chuyên gia thì Farm Owner chỉ xem luật (BR-22)
   const { canEditParameters } = useExpertDecisionRights()
   const { t } = useTranslation(recommendationsDict)
   const apiErrorMessage = useApiErrorMessage()

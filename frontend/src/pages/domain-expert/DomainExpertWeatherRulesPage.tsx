@@ -1,4 +1,4 @@
-// luật phun sương theo thời tiết của nhà; Farm Owner ở farm có chuyên gia gửi đề xuất
+// luật phun sương theo thời tiết của nhà; Farm Owner ở farm có chuyên gia chỉ xem
 import { useState, useEffect } from 'react'
 import { CloudRain, Plus } from 'lucide-react'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
@@ -219,7 +219,7 @@ export default function DomainExpertWeatherRulesPage() {
   }
 
   return (
-    // Farm Owner soạn được; farm có chuyên gia thì nút lưu gửi đề xuất
+    // Farm có chuyên gia thì Farm Owner chỉ xem (BR-22)
     <fieldset disabled={!canEditParameters} className="contents">
     <div className="flex w-full flex-1 flex-col gap-6">
       {/* Khung giãn tới chân trang; khung trống bên trong giãn theo */}

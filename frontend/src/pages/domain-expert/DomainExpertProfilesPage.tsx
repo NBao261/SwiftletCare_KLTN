@@ -35,7 +35,7 @@ const STATUS_FILTERS: { value: ConfigProfileStatus | 'ALL'; label: string }[] = 
 ]
 
 export default function DomainExpertProfilesPage() {
-  // Farm Owner soạn bản nháp, chỉ chuyên gia duyệt
+  // Farm Owner soạn nháp chỉ khi farm chưa có chuyên gia; chỉ chuyên gia duyệt
   const { isExpert, canEditParameters, ownerNeedsExpert, farmKnown } = useExpertDecisionRights()
   const { selectedFarmId } = useZoneStore()
   const farmId = selectedFarmId ?? undefined

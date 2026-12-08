@@ -108,7 +108,7 @@ export default function DomainExpertZoneTuningPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-climateOrange/10 px-4 py-3 text-sm text-charcoal">
           <span className="flex items-center gap-2.5">
             <Sparkles className="h-4 w-4 shrink-0 text-climateOrange" />
-            {t('Zone này có {{n}} đề xuất hệ số mờ của chủ nhà yến đang chờ chuyên gia duyệt.', { n: pendingProposalsCount })}
+            {t('Zone này có {{n}} đề xuất hệ số mờ đang chờ chuyên gia duyệt.', { n: pendingProposalsCount })}
           </span>
           <Link to="/domain-expert/reviews" className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
             {t('Xem đề xuất')}

@@ -74,8 +74,8 @@ describe('menu theo vai trò từ danh mục chung', () => {
     expect(expert.map(item => item.path)).not.toContain('/overview');
     expect(expert.map(item => item.path)).not.toContain('/relay-control');
     const technician = roleMenu('FARM_TECHNICIAN').sections.flatMap(section => section.items);
-    // Thợ chỉ vẽ vòng đếm (lịch đếm ẩn): còn một tab nên mở thẳng trang vòng đếm
-    expect(technician.find(item => item.label === 'Cài đặt đếm chim')).toMatchObject({ path: '/domain-expert/counting-ring', tabs: undefined });
+    // Vòng đếm là việc của chuyên gia (BR-22): thợ không có nhóm Chuyên môn
+    expect(technician.map(item => item.label)).not.toContain('Cài đặt đếm chim');
     expect(technician.find(item => item.label === 'Công việc')?.tabs?.map(tab => tab.path)).toEqual(['/work-orders', '/maintenance']);
     expect(technician.map(item => item.label)).not.toContain('Tham số điều khiển');
   });

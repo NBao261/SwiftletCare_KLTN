@@ -198,12 +198,14 @@ test('T8 — đánh giá ngày và thu hoạch của nhà được giao: không 
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 
-test('T9 — theo dõi nhà được giao: tổng quan, điều khiển tay, đàn chim, vòng đếm, phân tích (G-33)', async ({ page }) => {
+test('T9 — theo dõi nhà được giao: tổng quan, điều khiển tay, đàn chim, phân tích; vòng đếm của chuyên gia (G-33, BR-22)', async ({ page }) => {
   const crashes = await openAsTechnician(page, '/dashboard');
-  for (const path of ['/dashboard', '/relay-control', '/vision', '/domain-expert/counting-ring', '/analytics']) {
+  for (const path of ['/dashboard', '/relay-control', '/vision', '/analytics']) {
     await page.goto(path);
     await expect(page, path).toHaveURL(new RegExp(`${path}$`));
   }
+  await page.goto('/domain-expert/counting-ring');
+  await expect(page).toHaveURL(/\/403$/);
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 
