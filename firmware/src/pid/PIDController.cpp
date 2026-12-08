@@ -219,7 +219,7 @@ void checkOverrideExpiry(RelayState &relay) {
 ThreatFlags handleThreatAlerts(const SensorData &data, const RelayState &relay, bool audioPlaying) {
   ThreatFlags flags;
   // THREAT-FR-013: cảm biến đơn lẻ lỗi / toàn bus lỗi
-  flags.sensorFault = (data.failedCount > 0 && data.failedCount < 3);
+  flags.sensorFault = (data.confirmedFailedCount > 0 && data.confirmedFailedCount < 3);
   flags.busFailure = SensorManager::isBusFailure();
 
   // THREAT-FR-006: SPEAKER_FAILURE — relay speaker ON + DFPlayer đang phát

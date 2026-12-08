@@ -158,7 +158,7 @@ export default function AdminUsersPage() {
         <Pagination page={page} limit={limit} total={total} onChange={setPage} variant="full" />
       </SectionCard>
 
-      <UserDetailModal user={viewTarget} onClose={() => setViewTarget(null)} />
+      <UserDetailModal user={viewTarget && (records.find(user => user._id === viewTarget._id) ?? viewTarget)} onClose={() => setViewTarget(null)} />
       <LockUserModal user={lockTarget} onClose={() => setLockTarget(null)} />
       <UnlockUserModal user={unlockTarget} onClose={() => setUnlockTarget(null)} />
       <CreateFarmOwnerModal open={creatingOwner} onClose={() => setCreatingOwner(false)} />

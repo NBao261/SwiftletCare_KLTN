@@ -19,7 +19,7 @@ import { FARM_SIDE_ROLES } from '@/constants/roles';
 import { usePermission } from '@/hooks/common/usePermission';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import CurrentWeather from '@/components/common/CurrentWeather';
-import { useScopeFilter } from '@/hooks/shared/useScopeFilter';
+import { farmZonePath, useScopeFilter } from '@/hooks/shared/useScopeFilter';
 import { useZone } from '@/hooks/shared/useFarms';
 import StatusTabs from '@/components/common/StatusTabs';
 
@@ -124,11 +124,11 @@ export default function FarmOwnerAnalyticsPage(): JSX.Element {
         </>
       );
     } else {
-      // Vận hành tự động: tóm tắt và kết luận, điện năng; lịch sử điều khiển tay nằm ở trang Điều khiển tay
+      // Vận hành tự động: tóm tắt và kết luận, điện năng; từng lần đổi rơ-le ở tab Nhật ký rơ-le của trang Zone
       body = (
         <>
           {zone && <HealthReportCard houseId={zone.house_id} zoneId={zone._id} />}
-          {zone && <AutomationCard zoneId={zone._id} />}
+          {zone && <AutomationCard zoneId={zone._id} relayLogPath={`${farmZonePath(zone.farmId, zone.house_id, zone._id)}?tab=relay-log`} />}
           {pickZoneHint}
           {energy}
         </>

@@ -199,7 +199,7 @@ export default function FarmOwnerHealthPage(): JSX.Element {
       )}
 
       <HealthRatingModal day={ratingDay} onClose={() => setRatingDay(null)} onDone={setViewDay} />
-      <HealthDayDrawer day={viewDay} onClose={() => setViewDay(null)} onChanged={setViewDay} />
+      <HealthDayDrawer day={viewDay && (days.find(day => day._id === viewDay._id) ?? viewDay)} onClose={() => setViewDay(null)} onChanged={setViewDay} />
       {house && !isTechnician && (
         <HealthLevelsModal
           open={isLevelsOpen}

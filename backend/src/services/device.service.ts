@@ -10,6 +10,7 @@ import {
 import { publishDeviceCommand, publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { publishNodeConfig, publishZoneConfig } from '@/services/deviceConfig.service'
 import { emitRelayUpdate, emitDeviceStatusChange, emitHouseDeviceStatusChange } from '@/socket'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 import { raiseCameraLowFpsAlert, raiseCameraOfflineAlert, raiseNodeOfflineAlert, resolveAlertsForNode } from '@/services/alert.service'
 import { logAction } from '@/services/auditLog.service'
 import { markDeviceLeft, notifyDeviceLeft } from '@/services/workOrder.service'
@@ -891,6 +892,7 @@ export async function recordOtaProgress(message: Record<string, unknown>): Promi
     { _id: node._id, 'ota_pending.requested_at': node.ota_pending!.requested_at },
     { $set: { 'ota_pending.progress': { stage: stage as OtaStage, ...(validPercent ? { percent } : {}), at: new Date() } } },
   )
+  emitDataChanged('devices')
 }
 
 // Lần cập nhật đang chờ không thành công (TIMEOUT hay lý do thiết bị báo): ghi lỗi, báo thành viên và người gửi

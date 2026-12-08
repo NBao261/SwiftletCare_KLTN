@@ -5,6 +5,7 @@ import { assessAllHouses } from '@/services/healthAssessment.service'
 import { generateDailyReports } from '@/services/houseHealthReport.service'
 import { evaluateRecommendationRules } from '@/services/recommendation.service'
 import logger from '@/utils/logger.util'
+import { emitDataChanged } from '@/socket/dataChanged.util'
 
 // Quét 5 phút nên trễ tối đa 5 phút
 const CRON_EXPRESSION = '0 */5 * * * *'
@@ -13,7 +14,7 @@ const CRON_EXPRESSION = '0 */5 * * * *'
 async function step(name: string, run: () => Promise<number>): Promise<void> {
   try {
     const count = await run()
-    if (count > 0) logger.info(`${name}: ${count}`)
+    if (count > 0) { logger.info(`${name}: ${count}`); emitDataChanged('analytics') }
   } catch (err) {
     logger.error(`${name} failed`, { err })
   }

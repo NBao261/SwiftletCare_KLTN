@@ -135,7 +135,9 @@ describe('số liệu của báo cáo (EXPERT-FR-005)', () => {
     await Alert.create([
       { farm_id: farm._id, zone_id: zone._id, type: 'SENSOR_ANOMALY', severity: 'MEDIUM', title: 'a', message: 'a', created_at: at, expert_verdict: verdict('CONFIRMED') },
       { farm_id: farm._id, zone_id: zone._id, type: 'NOISE_ANOMALY', severity: 'MEDIUM', title: 'b', message: 'b', status: 'DISMISSED', created_at: at, expert_verdict: verdict('REJECTED') },
-      { farm_id: farm._id, zone_id: zone._id, type: 'FORECAST_BREACH', severity: 'LOW', title: 'c', message: 'c', created_at: at },
+      { farm_id: farm._id, zone_id: zone._id, type: 'SENSOR_ANOMALY', severity: 'MEDIUM', title: 'c', message: 'c', status: 'RESOLVED', created_at: at },
+      // Dự báo do số đo quyết: không tính là cảnh báo suy luận chờ kết luận
+      { farm_id: farm._id, zone_id: zone._id, type: 'FORECAST_BREACH', severity: 'LOW', title: 'e', message: 'e', created_at: at },
       { farm_id: farm._id, zone_id: zone._id, type: 'SENSOR_FAULT', severity: 'MEDIUM', title: 'd', message: 'd', created_at: at },
     ])
     await WeatherObservation.create([

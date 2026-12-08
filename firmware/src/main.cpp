@@ -560,7 +560,7 @@ void pidTask(void *pvParameters) {
                    EPISODE_ALERT_RESEND_MS);
       // THREAT-FR-013 — nói rõ cảm biến nào không trả lời, để người tới nhà biết kiểm tra dây của cảm biến đó
       char failedKeys[48], failedNames[96], sensorMessage[160];
-      describeFailedSensors({data.noiseOk, data.co2Ok, data.nh3Ok, data.lightOk, data.tempHumidOk},
+      describeFailedSensors(data.confirmed,
                             failedKeys, sizeof failedKeys, failedNames, sizeof failedNames);
       snprintf(sensorMessage, sizeof sensorMessage,
                "Cảm biến không phản hồi: %s. Kiểm tra dây và nguồn của cảm biến đó", failedNames);

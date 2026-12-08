@@ -1,7 +1,14 @@
 // Dựng dữ liệu biểu đồ từ samples và buckets của GET /alerts/:id/evidence
 import type { AlertEvidence, BirdCountBucket, InferredAlertItem, TelemetrySample } from '@/types/expert.types'
 import { formatHM } from '@/lib/helpers'
+import { formatExactNumber } from '@/lib/i18n'
+import { useLanguageStore } from '@/stores/languageStore'
 import { t } from '@/i18n'
+
+// Số theo ngôn ngữ đang chọn (vi "53,2"), tối đa 1 chữ số lẻ
+export function evidenceNumber(value: number): string {
+  return formatExactNumber(value, useLanguageStore.getState().lang, 1)
+}
 
 export interface EvidenceBarPoint {
   time: string
@@ -87,19 +94,19 @@ export function buildTelemetryEvidenceSource(
     return {
       title: t('Cảm biến âm thanh'),
       badge1: t('Số mẫu: {{n}}', { n: validSamples.length }),
-      badge2: t('Trung bình: {{value}} dB', { value: avgSound }),
-      highlight: t('Đỉnh: {{value}} dB', { value: maxSound }),
+      badge2: t('Trung bình: {{value}} dB', { value: evidenceNumber(avgSound) }),
+      highlight: t('Đỉnh: {{value}} dB', { value: evidenceNumber(maxSound) }),
       unit: ' dB',
       domain: [bottomDomain, topDomain],
       ticks: generateTicks(bottomDomain, topDomain, 5),
       refY: avgSound,
-      refLabel: t('Trung bình: {{value}}', { value: `${avgSound} dB` }),
+      refLabel: t('Trung bình: {{value}}', { value: `${evidenceNumber(avgSound)} dB` }),
       data,
-      anomalyTag: `${peakTime} · ${maxSound} dB (${t('đỉnh đo được trong khung giờ')})`,
+      anomalyTag: `${peakTime} · ${evidenceNumber(maxSound)} dB (${t('đỉnh đo được trong khung giờ')})`,
     }
   }
 
-  // 2. SENSOR_ANOMALY hoặc FORECAST_BREACH
+  // 2. SENSOR_ANOMALY
   const m = alert.metadata ?? {}
   const metricKey = String(m.metric || m.sensor_type || '').toLowerCase()
   const isTemp = metricKey.includes('temp') || metricKey.includes('nhiệt')
@@ -165,15 +172,15 @@ export function buildTelemetryEvidenceSource(
   return {
     title: t('Cảm biến {{metric}}', { metric: titleMetric }),
     badge1: t('Số mẫu: {{n}}', { n: validSamples.length }),
-    badge2: t('Khoảng: {{value}}', { value: `${minVal} – ${maxVal}${unit}` }),
-    highlight: t('Lệch đỉnh: {{value}}', { value: `${peakVal}${unit}` }),
+    badge2: t('Khoảng: {{value}}', { value: `${evidenceNumber(minVal)} – ${evidenceNumber(maxVal)}${unit}` }),
+    highlight: t('Lệch đỉnh: {{value}}', { value: `${evidenceNumber(peakVal)}${unit}` }),
     unit,
     domain: [domainMin, domainMax],
     ticks: generateTicks(domainMin, domainMax, 5),
     refY: Math.round(avgVal * 10) / 10,
-    refLabel: t('Trung bình: {{value}}', { value: `${Math.round(avgVal * 10) / 10}${unit}` }),
+    refLabel: t('Trung bình: {{value}}', { value: `${evidenceNumber(avgVal)}${unit}` }),
     data,
-    anomalyTag: `${peakTime} · ${peakVal}${unit} (${t('lệch {{value}} so với trung bình', { value: `${maxDev.toFixed(1)}${unit}` })})`,
+    anomalyTag: `${peakTime} · ${evidenceNumber(peakVal)}${unit} (${t('lệch {{value}} so với trung bình', { value: `${evidenceNumber(maxDev)}${unit}` })})`,
   }
 }
 
@@ -221,8 +228,9 @@ export function buildBirdCountEvidenceSource(
     unit: ` ${t('con')}`,
     domain: [0, domainMax],
     ticks: generateTicks(0, domainMax, 5),
-    refY: Math.round(avgEntry),
-    refLabel: t('Trung bình: {{value}}', { value: Math.round(avgEntry) }),
+    // Trung bình mỗi 5 phút thường là số lẻ (0,4 con): làm tròn về 0 thì như không có chim
+    refY: avgEntry,
+    refLabel: t('Trung bình mỗi 5 phút: {{value}} con', { value: evidenceNumber(avgEntry) }),
     data,
     anomalyTag: `${closestTime} · ${t('{{in}} vào / {{out}} ra', { in: closestBucket.entry_count, out: closestBucket.exit_count })}`,
     barColor: '#8BAF2A',
@@ -263,12 +271,6 @@ export function buildAlertEvidence(
       correlation = `${t('Có {{samples}} quanh mốc cảnh báo ({{range}}).', { samples: src1.badge1, range: src1.badge2 })} ${src1.anomalyTag}.`
     } else {
       correlation = `${t('Không có số đo trong khung giờ ±30 phút để đối chiếu cảm biến.')} ${alert.message}`
-    }
-  } else if (alert.type === 'FORECAST_BREACH') {
-    if (src1) {
-      correlation = t('Có {{samples}} trong ±30 phút quanh lúc phát cảnh báo dự báo vượt ngưỡng.', { samples: src1.badge1 })
-    } else {
-      correlation = t('Không có số đo trong khung giờ ±30 phút quanh cảnh báo dự báo.')
     }
   } else {
     correlation = alert.message || t('Số liệu quanh thời điểm có cảnh báo để chuyên gia kiểm chứng.')

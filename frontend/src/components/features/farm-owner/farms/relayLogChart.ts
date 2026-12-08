@@ -1,5 +1,5 @@
 // Logic thuần của tab Nhật ký relay: khoảng thời gian, gom số lần đổi theo giờ, giờ mất kết nối
-import type { RelayLogHourly } from '@/apis/farm-owner/analytics.api'
+import type { RelayLogEntry, RelayLogHourly } from '@/apis/farm-owner/analytics.api'
 
 export type RelayLogRange = '24h' | '3d' | '7d'
 export const RELAY_LOG_RANGES: RelayLogRange[] = ['24h', '3d', '7d']
@@ -23,6 +23,23 @@ const VIETNAM_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_M
 // Ngày rà soát mặc định và ngày muộn nhất chọn được: hôm qua theo giờ Việt Nam
 export function yesterdayInVietnam(now = Date.now()): string {
   return VIETNAM_DATE.format(now - DAY_MS)
+}
+
+export type RelayDayKind = 'today' | 'yesterday' | 'earlier'
+export interface RelayDayGroup { day: string; kind: RelayDayKind; entries: RelayLogEntry[] }
+
+// Các lần đổi (mới nhất trước) gom theo ngày giờ Việt Nam, giữ thứ tự; day là yyyy-mm-dd
+export function groupByVietnamDay(entries: RelayLogEntry[], now = Date.now()): RelayDayGroup[] {
+  const today = VIETNAM_DATE.format(now)
+  const yesterday = VIETNAM_DATE.format(now - DAY_MS)
+  const groups: RelayDayGroup[] = []
+  for (const entry of entries) {
+    const day = VIETNAM_DATE.format(new Date(entry.at))
+    const last = groups[groups.length - 1]
+    if (last?.day === day) last.entries.push(entry)
+    else groups.push({ day, kind: day === today ? 'today' : day === yesterday ? 'yesterday' : 'earlier', entries: [entry] })
+  }
+  return groups
 }
 
 // Thời gian bật của rà soát (giây) → giờ và phút, để màn ghép chữ
