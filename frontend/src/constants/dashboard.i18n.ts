@@ -81,6 +81,10 @@ const vi = {
   'scope.lock.needFarm': 'Chọn trang trại trước rồi mới chọn nhà',
   'scope.lock.needHouse': 'Chọn nhà trước rồi mới chọn Zone',
   'env.pickHouse': 'Chọn 1 nhà yến ở bộ lọc góc trên để xem số liệu cảm biến',
+  'env.live': 'Trực tiếp · cập nhật {ago}',
+  'env.offline': 'Mất kết nối · số đo cuối lúc {time} ({ago})',
+  'control.offline': 'Mất kết nối · trạng thái cuối lúc {time} ({ago})',
+  'control.offlineBadge': 'Mất kết nối',
 
 
   'env.temperature': 'Nhiệt độ',
@@ -240,6 +244,10 @@ const en: Record<DashboardKey, string> = {
   'scope.lock.needFarm': 'Choose a farm first, then a house',
   'scope.lock.needHouse': 'Choose a house first, then a Zone',
   'env.pickHouse': 'Pick a house in the filter at the top to see sensor readings',
+  'env.live': 'Live · updated {ago}',
+  'env.offline': 'Disconnected · last reading at {time} ({ago})',
+  'control.offline': 'Disconnected · last state at {time} ({ago})',
+  'control.offlineBadge': 'Disconnected',
 
 
   'env.temperature': 'Temperature',

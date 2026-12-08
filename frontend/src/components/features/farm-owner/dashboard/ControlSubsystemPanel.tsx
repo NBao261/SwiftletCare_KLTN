@@ -37,11 +37,14 @@ interface ControlSubsystemPanelProps {
   controlMode?: ControlMode
   controlOutput?: ControlOutput
   tooHot?: boolean
+  // Có giá trị khi bộ điều khiển mất kết nối: mốc số đo cuối, rơ-le hiện trạng thái cuối và làm mờ
+  staleSince?: string
 }
 
 // Trạng thái 3 relay của Zone, chỉ xem; phun sương/quạt hiện % công suất logic mờ khi có telemetry live
-export default function ControlSubsystemPanel({ zoneName, relayStates, controlMode, controlOutput, tooHot }: ControlSubsystemPanelProps) {
-  const { t } = useTranslation(dashboardDict)
+export default function ControlSubsystemPanel({ zoneName, relayStates, controlMode, controlOutput, tooHot, staleSince }: ControlSubsystemPanelProps) {
+  const { t, ago, dateTime } = useTranslation(dashboardDict)
+  const isStale = staleSince !== undefined
 
   return (
     <Card size="lg" className="flex flex-col gap-4">
@@ -51,8 +54,12 @@ export default function ControlSubsystemPanel({ zoneName, relayStates, controlMo
           <p className="mt-1 text-sm text-warmGray">
             {zoneName ? t('control.subtitleZone', { zone: zoneName }) : t('control.subtitle')}
           </p>
+          {isStale && (
+            <p className="mt-1 text-small font-medium text-climateOrange">{t('control.offline', { time: dateTime(staleSince), ago: ago(staleSince) })}</p>
+          )}
         </div>
-        {controlMode && (
+        {isStale && <Badge tone="neutral">{t('control.offlineBadge')}</Badge>}
+        {!isStale && controlMode && (
           <Badge tone={controlMode === 'AUTO' ? 'info' : 'warning'}>
             {t(controlMode === 'AUTO' ? 'scada.modeAuto' : 'scada.modeManual')}
           </Badge>
@@ -67,7 +74,8 @@ export default function ControlSubsystemPanel({ zoneName, relayStates, controlMo
             item={item}
             relayStates={relayStates}
             fuzzyPercent={item.key === 'misting' || item.key === 'ventilation' ? controlOutput?.[item.key] : undefined}
-            isAnomaly={item.key === 'ventilation' && !!tooHot}
+            isAnomaly={!isStale && item.key === 'ventilation' && !!tooHot}
+            isStale={isStale}
           />
         ))}
       </div>
@@ -80,10 +88,11 @@ interface RelayTileProps {
   relayStates?: DashboardRelayStates
   fuzzyPercent?: number
   isAnomaly: boolean
+  isStale: boolean
 }
 
 // 1 ô relay: dưới lg vòng ở trên, chữ căn giữa; từ lg vòng bên trái, chữ bên phải; từ xl (cột hẹp cạnh Thời tiết) vòng ở trên, chữ căn trái
-function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProps) {
+function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly, isStale }: RelayTileProps) {
   const { t } = useTranslation(dashboardDict)
   const Icon = item.icon
   // Relay thiếu trong dữ liệu thì xem như chưa có dữ liệu, không báo TẮT sai
@@ -92,7 +101,8 @@ function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProp
   const hasFuzzy = hasData && fuzzyPercent !== undefined
 
   let tone: RelayTone = 'unknown'
-  if (hasData) tone = isAnomaly ? 'anomaly' : isOn ? 'on' : 'off'
+  // Trạng thái cuối khi mất kết nối: vẫn ghi BẬT/TẮT nhưng vòng xám, không xanh như đang chạy
+  if (hasData) tone = isAnomaly ? 'anomaly' : isOn && !isStale ? 'on' : 'off'
 
   let gaugePercent = 0
   if (hasFuzzy) gaugePercent = fuzzyPercent
@@ -113,7 +123,7 @@ function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly }: RelayTileProp
       {/* Chữ in hoa có dấu (TẮT, BẬT) cần khoảng trên để dấu không chạm nhãn */}
       <div className="flex w-full min-w-0 flex-col gap-1 lg:w-auto xl:w-full">
         <p className="label-caption break-words lg:truncate">{t(item.labelKey)}</p>
-        <p className={cn('text-lg font-extrabold leading-snug lg:text-xl', hasData ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
+        <p className={cn('text-lg font-extrabold leading-snug lg:text-xl', hasData && !isStale ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
         {footer && <p className={cn('text-small font-medium', isAnomaly ? 'text-climateOrange' : 'text-warmGray')}>{footer}</p>}
       </div>
     </div>
