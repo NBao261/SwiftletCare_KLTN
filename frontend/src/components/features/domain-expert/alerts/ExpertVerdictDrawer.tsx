@@ -142,7 +142,7 @@ export default function ExpertVerdictDrawer({ alert, isOpen, onClose, onVerdictS
             </>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-warmGray">{t('Trang trại đã có chuyên gia nên kết luận do chuyên gia ghi. Bạn xem được bằng chứng.')}</p>
+              <p className="text-sm text-warmGray">{t('Kết luận do chuyên gia ghi. Bạn xem được bằng chứng.')}</p>
               {canRemind && remindControl}
             </div>
           )}

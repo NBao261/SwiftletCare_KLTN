@@ -3,8 +3,8 @@ const enExpert: Record<string, string> = {
   // ── Khung chung: thanh chọn khu vực, lời nhắc quyền, màn trống ─────────────────────────────────────────────────────
   'Quyết định thay': 'Acting as expert',
   'Chỉ xem': 'View only',
-  'Trang trại đã có chuyên gia: chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị, bạn xem để theo dõi. Kiểm chứng cảnh báo và kết luận do chuyên gia làm, bạn nhắc được.': 'This farm has an expert: the expert sets the parameters, counting schedule, counting ring, weather rules, profiles and recommendation rules, and you view them to follow along. The expert gives alert verdicts and conclusions, and you can send a reminder.',
-  'Chuyên gia đặt các tham số này (chủ nhà yến khi trang trại chưa có chuyên gia). Bạn xem để đối chiếu khi làm việc tại nhà yến.': 'The Domain Expert sets these parameters (the Farm Owner when the farm has no expert). You read them to compare while working at the house.',
+  'Chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị, bạn xem để theo dõi. Kiểm chứng cảnh báo và kết luận do chuyên gia làm, bạn nhắc được.': 'The expert sets the parameters, counting schedule, counting ring, weather rules, profiles and recommendation rules, and you view them to follow along. The expert gives alert verdicts and conclusions, and you can send a reminder.',
+  'Chuyên gia đặt các tham số này. Bạn xem để đối chiếu khi làm việc tại nhà yến.': 'The Domain Expert sets these parameters. You read them to compare while working at the house.',
   'Trang trại chưa có chuyên gia: bạn quyết định thay chuyên gia ở kiểm chứng cảnh báo, tham số phát hiện, lịch đếm, vòng đếm và luật thời tiết. Kết luận báo cáo, mùa vụ và duyệt hồ sơ chỉ chuyên gia làm.':
     'This farm has no expert: you decide in their place on alert verdicts, detection parameters, the counting schedule, the counting ring and weather rules. Report and season conclusions and profile approval are for an expert only.',
   'Không có cảnh báo chờ kiểm chứng': 'No incidents awaiting review',
@@ -59,7 +59,7 @@ const enExpert: Record<string, string> = {
   'Số lần lặp:': 'Repeats:',
   '{{n}} lần': '{{n}} times',
   'Đang lưu...': 'Saving...',
-  'Trang trại đã có chuyên gia nên kết luận do chuyên gia ghi. Bạn xem được bằng chứng.': 'This farm has an expert, so the expert records the verdict. You can view the evidence.',
+  'Kết luận do chuyên gia ghi. Bạn xem được bằng chứng.': 'The expert records the verdict. You can view the evidence.',
   'Lưu kết luận': 'Save verdict',
   'Vừa xong': 'Just now',
   '{{n}} phút trước': '{{n}} min ago',

@@ -38,7 +38,7 @@ test.describe('Trang quyết định của chuyên gia cho Farm Owner (BR-22)', 
     await setScope(page, { farmId: farm._id });
     await page.goto('/domain-expert/tuning');
     await openBadgeExplanation(page, 'Chỉ xem');
-    await expect(page.getByText('Trang trại đã có chuyên gia', { exact: false })).toBeVisible();
+    await expect(page.getByText('Chuyên gia chỉnh tham số', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toBeDisabled();
     await page.goto('/domain-expert/history');
     await expect(page).toHaveURL(/\/domain-expert\/history$/);
