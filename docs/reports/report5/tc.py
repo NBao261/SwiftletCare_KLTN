@@ -137,8 +137,8 @@ TC=[
 # F-14
 ('TC-F14-01','F-14','Zone of a farm with an expert','PUT detection tuning as the expert; PUT with a key that is not a zone parameter; reset to the defaults','Five zone parameters; the return-rate drop sent to the zone','Stored with history and audit; only the five firmware parameters sent to the devices; the unknown key rejected (400) with nothing stored; the reset restores the defaults with history and audit and resends the configuration',
  [(J,I+'detectionTuning.test.ts','Domain Expert lưu tham số kèm lịch sử + audit'),(J,I+'detectionTuning.test.ts','mức giảm tỷ lệ chim về gửi nhầm vào Zone'),(J,I+'detectionTuning.test.ts','Zone: về DEFAULT_DETECTION_TUNING')]),
-('TC-F14-02','F-14','Camera of the house','PUT a counting ring as the expert, then as the Farm Technician of the house and of another house','Ring of 6 vertices','Stored with history and audit, sent to the AI node of the house, no RTSP address returned; the technician of the house accepted, of another house 403',
- [(J,I+'countingRing.test.ts','Domain Expert lưu vòng kèm lịch sử + audit'),(J,I+'technicianAccess.test.ts','draws the counting ring in the assigned house only')]),
+('TC-F14-02','F-14','Camera of the house','PUT a counting ring as the expert, then as the Farm Technician of the house','Ring of 6 vertices','Stored with history and audit, sent to the AI node of the house, no RTSP address returned; the technician 403 (BR-22)',
+ [(J,I+'countingRing.test.ts','Domain Expert lưu vòng kèm lịch sử + audit'),(J,I+'technicianAccess.test.ts','never draws the counting ring')]),
 ('TC-F14-03','F-14','Farm with an expert','PUT detection tuning as the Farm Owner','Valid values','403; the values stay unchanged, nothing is sent to the devices and no review item opens (BR-22)',
  (J,I+'detectionTuning.test.ts','Farm Owner trên farm có chuyên gia chỉ xem')),
 # F-15

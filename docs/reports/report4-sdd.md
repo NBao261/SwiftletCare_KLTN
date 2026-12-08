@@ -362,7 +362,7 @@ Work Order outcome (OPS-FR-010): the done step of a repair Work Order, on the we
 
 Relay log (ENV-FR-031, ANALYTICS-FR-018, 019): the zone page of the web and the zone screen of the mobile app get a relay log for the Farm Owner, the Farm Technician of the house and the Domain Expert: switches per hour of each relay against its daily budget, offline hours marked, the list of changes with their cause and the readings behind it, and the latest daily review with a link to its proposal.
 
-**Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, the counting rings, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
+**Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
 
 ### 5.5 Engineering Constants in the Code
 
@@ -1668,14 +1668,10 @@ flowchart TB
   subgraph O[Farm Owner]
     O1[Watch live count and stream,<br/>trends]
   end
-  subgraph T[Farm Technician]
-    T1[Draw or adjust the counting ring<br/>on the live frame, on site]
-  end
-  subgraph E[Domain Expert]
+  subgraph E[Domain Expert - the Farm Owner on a farm without one, BR-22]
     E1[Draw counting ring,<br/>set seasonal windows]
     E2[Confirm or reject alert]
   end
-  T1 --> A1
   A4 --> B1
   A5 --> O1
   B1 --> O1
@@ -2101,7 +2097,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 2.6.0 | 09/12/2026 | The Domain Expert sets the parameters (Report 3 4.6.0, BR-22, BM03 row 29): D7 rewritten, on a farm with an expert the Farm Owner reads groups A and B and the backend rejects its changes with 403; the owner-only proposal routes `POST /expert-activity/proposals` and `POST /farms/houses/{houseId}/weather-rules/proposal` are removed; review items now come from accepted recommendations, and items and proposals opened earlier are reviewed to the end (Sections 4, 5.4, 6.1, 8.10, 8.11, 9.5) |
+| 2.6.0 | 09/12/2026 | The Domain Expert sets the parameters (Report 3 4.6.0, BR-22, BM03 row 29): D7 rewritten, on a farm with an expert the Farm Owner reads groups A and B and the backend rejects its changes with 403; the owner-only proposal routes `POST /expert-activity/proposals` and `POST /farms/houses/{houseId}/weather-rules/proposal` are removed; review items now come from accepted recommendations, and items and proposals opened earlier are reviewed to the end; the Farm Technician no longer draws the counting ring and AD-03 loses its lane (Sections 4, 5.4, 6.1, 8.10, 8.11, 9.3, 9.5) |
 | 2.5.1 | 08/12/2026 | Section 7.3 event `DATA_CHANGED`: every open screen reloads what it shows when data change, so the pages of every role update without a reload |
 | 2.5.0 | 08/12/2026 | Forecast warnings settled by the readings (Report 3 4.5.0, BM03 row 28): `FORECAST_BREACH` resolves itself as `REACHED` or `NOT_REACHED` and leaves AD-04 (Section 9.2 and 9.4, the `forecast` job); the evidence keeps the bird counts and the recording for `NOISE_ANOMALY` only; `ALERT.metadata` holds the predicted breach and the outcome (Section 6) |
 | 2.4.0 | 07/12/2026 | Session recordings (Report 3 4.4.0, BM03 row 27): decision D26 (MediaMTX records the annotated stream it already receives, a backend job keeps the session windows); data flow DF-20; module `sessionRecording` and its job (Section 5.3); replay in the vision screens and from the alert evidence (5.4); constants (5.5); retention (6.3); `/devices` recorded sessions and the `playback` action of `/internal/stream-auth` (7.1); recordings volume and `/playback` in the deployment (Section 11) |

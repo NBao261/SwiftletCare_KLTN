@@ -162,7 +162,7 @@ Committed test cases that are not automated yet are written in Iteration 2 toget
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 1.8.0 | 09/12/2026 | The Domain Expert sets the parameters (SRS 4.6.0, BR-22, BM03 row 29): TC-F14-03 expects 403 for the Farm Owner on a farm with an expert; the 6.10 `PENDING_REVIEW` case comes from an accepted recommendation, the 6.11 `PROPOSED` case from the daily switching review and `SUPERSEDED` from the expert's own edit; DS-09 checks the owner's 403 and the expert applying the suggestion |
+| 1.8.0 | 09/12/2026 | The Domain Expert sets the parameters (SRS 4.6.0, BR-22, BM03 row 29): TC-F14-03 expects 403 for the Farm Owner on a farm with an expert; the 6.10 `PENDING_REVIEW` case comes from an accepted recommendation, the 6.11 `PROPOSED` case from the daily switching review and `SUPERSEDED` from the expert's own edit; DS-09 checks the owner's 403 and the expert applying the suggestion; TC-F14-02 expects 403 for the Farm Technician drawing the counting ring |
 | 1.7.0 | 08/12/2026 | Forecast warnings settled by the readings (SRS 4.5.0, ALERT-FR-011, BM03 row 28): TC-F09-01 expects no on-site check request, no place in the verdict queue and the outcome `NOT_REACHED` |
 | 1.6.0 | 07/12/2026 | Session replay (SRS 4.4.0, VISION-FR-021, BM03 row 27): F-11 covers the recording clean-up, the playback check and the replay page with TC-F11-04…06 (two automated cases to write with gap G-40, one manual); 175 committed cases |
 | 1.5.1 | 19/11/2026 | The restore of a removed device (SRS Section 6.6, FARM-FR-008, added in SRS 4.2.1) becomes the sixth device connection transition: 75 transitions, 171 committed cases; TC-F14-01 adds the unknown-key and reset checks of EXPERT-FR-008, TC-F16-02 the web inbox of EXPERT-FR-007 |
