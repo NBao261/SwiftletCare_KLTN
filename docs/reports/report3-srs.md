@@ -1273,7 +1273,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 4.5.3 | 09/12/2026 | VISION-FR-014: the published stream shows the day's exits and entries next to their total, in one line at the bottom left as large as the camera's clock, so viewers read them on the video itself (decided by the team on 09/12/2026) |
+| 4.5.3 | 09/12/2026 | VISION-FR-014: the published stream shows the day's exits and entries next to their total, in one line at the bottom left, in Vietnamese with its accents and as large as the camera's clock, so viewers read them on the video itself (decided by the team on 09/12/2026) |
 | 4.5.2 | 08/12/2026 | `SENSOR_FAULT` only after a sensor misses 10 consecutive read cycles; a single missed reply only marks the reading stale (THREAT-FR-013, Section 4.5), because single missed replies on the bus raised hundreds of alerts on sensors that kept working |
 | 4.5.1 | 08/12/2026 | Section 4.5 records the grouping delays of the notice that makes open screens reload after a data change (300 ms on the server, 400 ms on the web; Report 4 §7.3) |
 | 4.5.0 | 08/12/2026 | Forecast warnings settled by the readings (BM03 row 28): `FORECAST_BREACH` leaves the inferred alerts and MF-04 and stays in MF-02; it asks for no on-site check or expert verdict and resolves itself as `REACHED` or `NOT_REACHED` (ALERT-FR-011), and BR-49 no longer counts it. The bird counts and the session recording of the evidence are kept for `NOISE_ANOMALY` only, where the flock's reaction is the cross-check (ALERT-FR-014); a visit no longer ends a forecast warning as `FALSE_ALERT` (OPS-FR-010) |
