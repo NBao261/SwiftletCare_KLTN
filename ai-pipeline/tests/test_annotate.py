@@ -10,7 +10,7 @@ import yaml  # noqa: E402
 
 from counting import MultiRingCounter  # noqa: E402
 from inference import Detection  # noqa: E402
-from pipeline import GREEN, LABEL_HEIGHT, YELLOW, FramePipeline, draw, label_origin  # noqa: E402
+from pipeline import GREEN, LABEL_HEIGHT, YELLOW, FramePipeline, counts_text, draw, label_origin, text_scale  # noqa: E402
 
 CONFIG = yaml.safe_load((Path(__file__).resolve().parents[1] / "config" / "config.yaml").read_text(encoding="utf-8-sig"))
 CONFIG["tracking"]["mode"] = "yolo"     # FakeEngine boxes on blank frames: no motion to track
@@ -61,40 +61,51 @@ def assert_box_and_label(img: np.ndarray, box) -> None:
     assert has_color(img, GREEN, lx, ly - LABEL_HEIGHT + 2, lx + 30, ly + 1), f"no #id label for {box}"
 
 
-def test_draw_shows_each_box_with_its_id_and_the_total_but_not_the_ring():
+def test_draw_shows_each_box_with_its_id_and_the_counts_but_not_the_ring():
     ring = counter()
     boxes = [(100, 200, 120, 220), (400, 150, 425, 172)]
-    img = draw(blank(), tracks(boxes, [3, 7]), ring, total=42)
+    img = draw(blank(), tracks(boxes, [3, 7]), ring, (30, 12))
     assert_no_ring(img, ring)
     for box in boxes:
         assert_box_and_label(img, box)
-    assert has_color(img, WHITE, 10, H - 40, 600, H - 5), "total not drawn"
+    assert has_color(img, WHITE, 10, H - 40, 600, H - 5), "counts not drawn"
 
 
-def test_total_is_the_only_text_left_on_the_frame():
-    # Chỉ "Tong N": không còn VÀO/RA, FPS hay tên phiên, nên dòng chữ ngắn
-    img = draw(blank(), sv.Detections.empty(), counter(), total=7)
-    assert has_color(img, WHITE, 10, H - 40, 120, H - 5)
-    assert not has_color(img, WHITE, 160, H - 40, W, H - 5), "text longer than the total"
+def test_counts_line_reads_exits_entries_and_their_total():
+    assert counts_text(entry=30, exit_=12) == "Ra 12  Vao 30  Tong 42"
+
+
+def test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame():
+    # Một dòng chữ viền, không nền: chỉ ở dải đáy, ngắn hơn nửa bề ngang; không FPS hay tên phiên
+    img = draw(blank(), sv.Detections.empty(), counter(), (999, 999))
+    assert has_color(img, WHITE, 0, H - 40, W // 2, H)
+    assert not has_color(img, WHITE, 0, 0, W, H - 40), "text above the bottom strip"
+    assert not has_color(img, WHITE, W // 2, 0, W, H), "line wider than half the frame"
+
+
+def test_text_grows_with_the_frame_so_it_covers_the_same_share():
+    assert text_scale(1080) == 0.9
+    assert text_scale(2160) == 1.8
+    assert text_scale(240) == 0.5     # still readable on a small preview
 
 
 def test_the_ring_is_drawn_only_when_asked_for_calibration_and_tools():
     ring = counter()
-    assert_ring(draw(blank(), sv.Detections.empty(), ring, total=0, show_rings=True), ring)
+    assert_ring(draw(blank(), sv.Detections.empty(), ring, (0, 0), show_rings=True), ring)
 
 
 def test_both_rings_of_a_two_hole_camera_are_drawn_when_asked():
     two = MultiRingCounter([(CONFIG["tracking"]["ring"], True), (SECOND_HOLE, False)], W, H)
-    assert_ring(draw(blank(), sv.Detections.empty(), two, total=0, show_rings=True), two)
+    assert_ring(draw(blank(), sv.Detections.empty(), two, (0, 0), show_rings=True), two)
 
 
 def test_config_hides_the_ring_from_viewers_by_default():
     assert CONFIG["overlay"]["show_rings"] is False
 
 
-def test_frame_without_birds_still_shows_the_total_and_no_ring():
+def test_frame_without_birds_still_shows_the_counts_and_no_ring():
     ring = counter()
-    img = draw(blank(), sv.Detections.empty(), ring, total=0)
+    img = draw(blank(), sv.Detections.empty(), ring, (0, 0))
     assert_no_ring(img, ring)
     assert has_color(img, WHITE, 10, H - 40, 600, H - 5)
     assert not has_color(img, GREEN, 0, 0, W, H), "no bird, so no box"
@@ -104,7 +115,7 @@ def test_bird_at_the_top_edge_keeps_its_id_inside_the_frame():
     box = (300, 2, 318, 20)
     assert label_origin(box, (H, W, 3)) == (300, 20 + LABEL_HEIGHT + 2)   # below the box
     assert label_origin((300, 100, 318, 118), (H, W, 3)) == (300, 96)     # above when there is room
-    img = draw(blank(), tracks([box], [12]), counter(), total=0)
+    img = draw(blank(), tracks([box], [12]), counter(), (0, 0))
     assert_box_and_label(img, box)
 
 
@@ -116,7 +127,7 @@ def test_label_stays_inside_a_frame_edge():
 def test_label_of_a_bird_at_the_right_edge_is_not_cut():
     # "#1234" is wider than the 8 px between the box and the right edge: it moves left, whole
     assert label_origin((632, 100, 639, 118), (H, W, 3), text_width=40)[0] == W - 1 - 40
-    img = draw(blank(), tracks([(632, 100, 639, 118)], [1234]), counter(), total=0)
+    img = draw(blank(), tracks([(632, 100, 639, 118)], [1234]), counter(), (0, 0))
     assert has_color(img, GREEN, W - 45, 80, W - 9, 97), "the #id label of a bird at the right edge is cut"
 
 
@@ -147,7 +158,7 @@ def test_every_published_frame_has_a_box_with_id_per_tracked_bird_and_no_ring():
     for _ in range(20):
         frame = blank()
         tracked, _, _ = pipeline.track(frame)
-        img = draw(frame.copy(), tracked, ring, total=0)
+        img = draw(frame.copy(), tracked, ring, (0, 0))
         assert_no_ring(img, ring)
         for box, tid in zip(tracked.xyxy, tracked.tracker_id if tracked.tracker_id is not None else []):
             assert_box_and_label(img, box)

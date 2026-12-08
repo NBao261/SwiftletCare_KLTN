@@ -133,8 +133,19 @@ def label_origin(box: Sequence[int], frame_shape: Tuple[int, ...], text_width: i
     return x, min(y, height - 1)
 
 
-def draw(frame: np.ndarray, tracks: sv.Detections, counter: MultiRingCounter, total: int, show_rings: bool = False) -> np.ndarray:
-    """Green box + #id per bird and today's total; in/out per session are on the web.
+def counts_text(entry: int, exit_: int) -> str:
+    """One short line: today's exits, entries and their total (Hershey fonts have no Vietnamese accents)."""
+    return f"Ra {exit_}  Vao {entry}  Tong {entry + exit_}"
+
+
+def text_scale(frame_height: int) -> float:
+    """0.9 at 1080 p, as big as the camera's clock, and in proportion to the frame, so it hides the same share of any frame."""
+    return max(0.5, 0.9 * frame_height / 1080)
+
+
+def draw(frame: np.ndarray, tracks: sv.Detections, counter: MultiRingCounter, counts: Tuple[int, int],
+         show_rings: bool = False) -> np.ndarray:
+    """Green box + #id per bird and today's counts (entry, exit) in one line at the bottom left.
 
     The counting rings only count: viewers do not see them, unless `show_rings` (calibration, tools)."""
     if show_rings:
@@ -144,8 +155,11 @@ def draw(frame: np.ndarray, tracks: sv.Detections, counter: MultiRingCounter, to
         label = f"#{tid}"
         (text_width, _), _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.5, 1)
         cv2.putText(frame, label, label_origin(box, frame.shape, text_width), cv2.FONT_HERSHEY_SIMPLEX, 0.5, GREEN, 1)
-    text = f"Tong {total}"   # the camera's clock is top-left, so the text sits at the bottom
-    org = (10, frame.shape[0] - 16)
-    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 0, 0), 4)
-    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2)
+    # The camera's clock is top-left, so the line sits at the bottom; outlined text, no box, hides little
+    scale = text_scale(frame.shape[0])
+    thickness = max(1, round(2 * scale / 0.9))
+    org = (round(10 * scale / 0.9), frame.shape[0] - round(16 * scale / 0.9))
+    text = counts_text(*counts)
+    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thickness + 2)
+    cv2.putText(frame, text, org, cv2.FONT_HERSHEY_SIMPLEX, scale, (255, 255, 255), thickness)
     return frame

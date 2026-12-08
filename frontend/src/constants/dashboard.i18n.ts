@@ -127,7 +127,7 @@ const vi = {
   'camera.retry': 'Thử lại',
   'camera.expand': 'Phóng to khung camera',
   'camera.collapse': 'Thu nhỏ khung camera',
-  'camera.boxesHint': 'Khung xanh quanh chim do máy đếm vẽ sẵn',
+  'camera.boxesHint': 'Khung xanh quanh chim và dòng số ra, vào, tổng trong ngày ở góc dưới do máy đếm vẽ sẵn trên hình',
 
   'replay.title': 'Xem lại phiên đếm',
   'replay.subtitle': 'Camera cửa · {house} · lưu 7 ngày',
@@ -286,7 +286,7 @@ const en: Record<DashboardKey, string> = {
   'camera.retry': 'Retry',
   'camera.expand': 'Enlarge the camera',
   'camera.collapse': 'Shrink the camera',
-  'camera.boxesHint': 'The green boxes around birds are drawn by the AI in the picture',
+  'camera.boxesHint': 'The AI draws the green boxes around birds and the line with today’s exits, entries and total at the bottom of the picture',
 
   'replay.title': 'Session replay',
   'replay.subtitle': 'Entrance camera · {house} · kept 7 days',
