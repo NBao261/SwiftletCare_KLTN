@@ -121,20 +121,12 @@ describe('EXPERT-FR-014 — prepare and approve a configuration profile', () => 
     expect((await call('get', `/${draftId}`, t.owner)).status).toBe(200)
   })
 
-  it('a draft of the Farm Owner on a farm with an expert notifies the expert in the app (BR-22, Report 3 4.2.15)', async () => {
+  it('on a farm with an expert the Farm Owner cannot draft or edit a profile, only apply an approved one (BR-22)', async () => {
     const { farm, t, call } = await seed()
-    const created = await call('post', '', t.owner, { farm_id: farm._id, ...PROFILE })
-    expect(created.status).toBe(201)
-    const notice = await Notification.findOne({ 'ref.kind': 'config_profile' }).lean()
-    expect(notice).toMatchObject({ ref: { id: new mongoose.Types.ObjectId(String(created.body.data._id)) } })
-    expect(notice!.title).toMatch(/Cần duyệt/)
-
-    // Sửa bản nháp cũng báo chuyên gia; chuyên gia đã duyệt thì bản nháp không còn sửa được (409)
-    const id = created.body.data._id
-    expect((await call('put', `/${id}`, t.owner, { ...PROFILE, name: 'Mùa mưa' })).status).toBe(200)
-    expect(await Notification.countDocuments({ 'ref.kind': 'config_profile' })).toBe(2)
-    expect((await call('post', `/${id}/approve`, t.expert)).status).toBe(200)
-    expect((await call('put', `/${id}`, t.owner, PROFILE)).status).toBe(409)
+    expect((await call('post', '', t.owner, { farm_id: farm._id, ...PROFILE })).status).toBe(403)
+    const id = (await call('post', '', t.expert, { farm_id: farm._id, ...PROFILE }).expect(201)).body.data._id
+    expect((await call('put', `/${id}`, t.owner, { ...PROFILE, name: 'Mùa mưa' })).status).toBe(403)
+    expect(await Notification.countDocuments({ 'ref.kind': 'config_profile' })).toBe(0)
   })
 
   it('rejects the technician, the Administrator and the members of another farm', async () => {

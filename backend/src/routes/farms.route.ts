@@ -103,9 +103,6 @@ router.get('/houses/:houseId/weather/current', requireRole('FARM_OWNER', 'DOMAIN
 router.put('/houses/:houseId/weather-rules', requireRole('FARM_OWNER', 'DOMAIN_EXPERT'), param('houseId').isMongoId(),
   ...weatherRulesBody,
   validate, weatherCompensationController.setRules)
-router.post('/houses/:houseId/weather-rules/proposal', requireRole('FARM_OWNER'), param('houseId').isMongoId(),
-  ...weatherRulesBody,
-  validate, weatherCompensationController.proposeRules)
 // proposed_at của bản đã xem: đề xuất đổi trong lúc đó thì 409
 router.post('/houses/:houseId/weather-rules/proposal/approve', requireRole('DOMAIN_EXPERT'), param('houseId').isMongoId(),
   body('proposed_at').isISO8601(), validate, weatherCompensationController.approveProposal)

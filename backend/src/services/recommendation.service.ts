@@ -8,7 +8,7 @@ import { Recommendation, type IRecommendation, type RecommendationStatus, type R
 import { RecommendationRule, type IRecommendationRule } from '@/models/recommendationRule.model'
 import { logAction } from '@/services/auditLog.service'
 import { updateZoneFuzzyTuning, updateZoneThresholds } from '@/services/farm.service'
-import { createInAppNotification, findRecipients, notifyExpertsOfProposal } from '@/services/notification.service'
+import { createInAppNotification, findRecipients } from '@/services/notification.service'
 import { createManualWorkOrder } from '@/services/workOrder.service'
 import { vnDate } from '@/services/birdCount.service'
 import { WorkOrder } from '@/models/workOrder.model'
@@ -16,8 +16,7 @@ import { emitRecommendationNew } from '@/socket'
 import { assertValidFuzzyTuning, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
 import { assertValidThresholds, pickThresholds } from '@/utils/thresholds.util'
 import { stageOn } from '@/utils/houseStage.util'
-import { assertFarmAccess, assertHouseAccess, farmHasActiveExpert, findFarmOrThrow, hasFarmAccess, listAssignedHouseIds } from '@/utils/farmAccess.util'
-import type { IFarm } from '@/models/farm.model'
+import { assertFarmAccess, assertHouseAccess, assertParameterEditor, findFarmOrThrow, hasFarmAccess, listAssignedHouseIds } from '@/utils/farmAccess.util'
 import { paginate } from '@/utils/helpers.util'
 import logger from '@/utils/logger.util'
 import {
@@ -51,48 +50,28 @@ export async function listRules(farmId: string, user: CurrentUser, query: { page
   return { records, total, page, limit }
 }
 
-// farm có chuyên gia thì luật của Farm Owner lưu tắt, chờ chuyên gia bật
-async function ownerNeedsApproval(farm: IFarm, user: CurrentUser): Promise<boolean> {
-  return user.role === 'FARM_OWNER' && (await farmHasActiveExpert(farm))
-}
-
-async function notifyRuleProposal(farm: IFarm, user: CurrentUser, rule: IRecommendationRule) {
-  await notifyExpertsOfProposal(farm._id, user, {
-    what: `đề xuất luật khuyến nghị "${rule.name}"`, body: 'Luật chỉ chạy khi chuyên gia bật.',
-    ref: { kind: 'recommendation_rule', id: String(rule._id) },
-  })
-}
-
 export async function createRule(user: CurrentUser, input: Record<string, unknown>) {
   const farm = await assertFarmAccess(String(input.farm_id), user)
+  await assertParameterEditor(farm, user)
   const parsed = parseRuleInput(input)
-  const needsApproval = await ownerNeedsApproval(farm, user)
-  const rule = await RecommendationRule.create({
-    ...parsed, farm_id: farm._id, author_id: user._id,
-    ...(needsApproval && { active: false, pending_approval: true }),
-  })
+  const rule = await RecommendationRule.create({ ...parsed, farm_id: farm._id, author_id: user._id })
   await logAction(user._id, 'RECOMMENDATION_RULE_CREATED', 'recommendation_rule', String(rule._id), { ...parsed }, { farmId: String(farm._id) })
-  if (needsApproval) await notifyRuleProposal(farm, user, rule)
   return rule
 }
 
 // Khuyến nghị đã mở giữ nguyên bằng chứng lúc mở
 export async function updateRule(ruleId: string, user: CurrentUser, input: Record<string, unknown>) {
   const { rule, farm } = await loadRule(ruleId, user)
-  const needsApproval = await ownerNeedsApproval(farm, user)
-  // Farm Owner chỉ sửa đề xuất của mình đang chờ duyệt
-  if (needsApproval && !rule.pending_approval) throw ForbiddenError('Chỉ chuyên gia sửa hoặc bật, tắt luật này')
+  await assertParameterEditor(farm, user)
   const parsed = parseRuleInput(input, rule.active)
   const before = rule.toObject()
-  // Chuyên gia chỉ sửa mà chưa bật thì đề xuất vẫn chờ duyệt, không rơi khỏi hàng đợi việc
+  // Đề xuất cũ của Farm Owner còn chờ: chuyên gia chỉ sửa mà chưa bật thì vẫn chờ duyệt, không rơi khỏi hàng đợi việc
   const stillPending = user.role === 'DOMAIN_EXPERT' && rule.pending_approval && !parsed.active
   // Ghi có điều kiện: chuyên gia vừa bật/tắt thì 409, không để nội dung chưa duyệt chạy
   const saved = await RecommendationRule.findOneAndUpdate(
-    needsApproval ? { _id: rule._id, pending_approval: true, active: false } : { _id: rule._id },
-    needsApproval ? { ...parsed, active: false, pending_approval: true } : { ...parsed, pending_approval: stillPending },
-    { new: true, runValidators: true },
+    { _id: rule._id }, { ...parsed, pending_approval: stillPending }, { new: true, runValidators: true },
   )
-  if (!saved) throw ConflictError('Chuyên gia vừa quyết định luật này, tải lại trang')
+  if (!saved) throw NotFoundError('Không tìm thấy luật khuyến nghị')
   await logAction(user._id, 'RECOMMENDATION_RULE_UPDATED', 'recommendation_rule', String(rule._id), {
     before: {
       name: before.name, indicator: before.indicator, comparison: before.comparison, value: before.value,
@@ -100,7 +79,6 @@ export async function updateRule(ruleId: string, user: CurrentUser, input: Recor
     },
     after: parsed,
   }, { farmId: String(farm._id) })
-  if (needsApproval) await notifyRuleProposal(farm, user, saved)
   return saved
 }
 
@@ -166,6 +144,9 @@ async function decide(id: Types.ObjectId, set: Partial<IRecommendation>) {
   return updated
 }
 
+// Luật do chuyên gia đặt hoặc duyệt, nên Farm Owner áp được cả khi farm có chuyên gia
+const FOLLOWS_RULE = { followsExpertRule: true }
+
 // Thay đổi tham số đi như Farm Owner tự sửa, nên có mục duyệt. Lỗi thì khuyến nghị mở lại
 export async function acceptRecommendation(id: string, user: CurrentUser) {
   const { recommendation: current, house, farm } = await loadRecommendation(id, user)
@@ -197,8 +178,8 @@ export async function acceptRecommendation(id: string, user: CurrentUser) {
     } else {
       const updates = { [action.key]: action.value }
       for (const zone of zones) {
-        if (action.group === 'thresholds') await updateZoneThresholds(String(zone._id), user, updates)
-        else await updateZoneFuzzyTuning(String(zone._id), user, updates)
+        if (action.group === 'thresholds') await updateZoneThresholds(String(zone._id), user, updates, FOLLOWS_RULE)
+        else await updateZoneFuzzyTuning(String(zone._id), user, updates, FOLLOWS_RULE)
         applied.push(String(zone._id))
       }
       // Chỉ các mục duyệt của lần chấp nhận này
@@ -234,8 +215,8 @@ async function undoParameterChange(
     const values: object = (action.group === 'thresholds' ? zone?.thresholds : zone?.fuzzy_tuning) ?? {}
     try {
       const updates = { [action.key]: (values as Record<string, unknown>)[action.key] }
-      if (action.group === 'thresholds') await updateZoneThresholds(zoneId, user, updates)
-      else await updateZoneFuzzyTuning(zoneId, user, updates)
+      if (action.group === 'thresholds') await updateZoneThresholds(zoneId, user, updates, FOLLOWS_RULE)
+      else await updateZoneFuzzyTuning(zoneId, user, updates, FOLLOWS_RULE)
     } catch {
       notRestored.push(zoneId)
     }

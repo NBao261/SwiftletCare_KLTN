@@ -20,6 +20,7 @@ import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { DEFAULT_DETECTION_TUNING } from '@/utils/detectionTuning.util'
 import * as thresholdUpdate from '@/utils/thresholdUpdate.util'
 import type { Role } from '@/types'
+import { allowLegacyOwnerChanges } from '../helpers/legacyOwnerChange'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/socket', () => ({
@@ -48,6 +49,8 @@ afterAll(async () => {
   await mongoose.disconnect()
   await mongod.stop()
 })
+// Mọi mục duyệt ở file này là mục cũ còn chờ; Farm Owner bị chặn sửa: expertOwnsParameters.test.ts
+beforeEach(() => { allowLegacyOwnerChanges() })
 afterEach(async () => {
   jest.restoreAllMocks()
   jest.clearAllMocks()
@@ -84,7 +87,7 @@ async function seed({ withExpert = true } = {}) {
 
 const reviewsOf = (zoneId: unknown) => ParameterReview.find({ zone_id: zoneId }).lean()
 
-describe('mở mục duyệt khi Farm Owner sửa (EXPERT-FR-010)', () => {
+describe('mục duyệt cũ: Farm Owner đã sửa khi còn được sửa (EXPERT-FR-010)', () => {
   it('sửa ngưỡng: áp dụng ngay, gửi xuống thiết bị, mở 1 mục PENDING_REVIEW cũ/mới, chuyên gia được báo', async () => {
     const { expert, zone, t, send } = await seed()
     await send('put', `/farms/zones/${zone._id}/thresholds`, t.owner, { humidity_min: 78 }).expect(200)

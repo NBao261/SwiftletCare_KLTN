@@ -6,7 +6,7 @@ import { notifyExpertDecision } from '@/services/expertActivity.service'
 import {
   DEFAULT_WINDOWS, addDays, parseCountingSchedule, scheduleOn, windowsOn, type CountingSchedule, type TimeWindow,
 } from '@/utils/countingSchedule.util'
-import { assertHouseAccess } from '@/utils/farmAccess.util'
+import { assertHouseAccess, assertParameterEditor } from '@/utils/farmAccess.util'
 import { trackParameterChange, type ReviewApplyOptions } from '@/services/parameterReview.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { isUnchanged } from '@/utils/parameterChange.util'
@@ -53,6 +53,7 @@ export async function getCountingSchedule(houseId: string, user: CurrentUser) {
 
 export async function updateCountingSchedule(houseId: string, user: CurrentUser, input: unknown, opts: ReviewApplyOptions = {}) {
   const { house, farm } = await assertHouseAccess(houseId, user)
+  await assertParameterEditor(farm, user)
   const schedule = parseCountingSchedule(input)
   const before = house.counting_schedule ?? EMPTY
   // Lịch giống hệt lịch đang áp dụng thì không thêm phiên bản, không gửi lại cho nút AI, không báo ai

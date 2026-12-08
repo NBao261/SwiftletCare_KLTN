@@ -16,6 +16,7 @@ import { SystemSetting } from '@/models/systemSetting.model'
 import { User } from '@/models/user.model'
 import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import type { Role } from '@/types'
+import { allowLegacyOwnerChanges } from '../helpers/legacyOwnerChange'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/socket', () => ({
@@ -42,6 +43,8 @@ afterAll(async () => {
   await mongoose.disconnect()
   await mongod.stop()
 })
+// Farm Owner sửa trên farm có chuyên gia theo đường cũ, để xét cả mục duyệt cũ còn chờ
+beforeEach(() => { allowLegacyOwnerChanges() })
 afterEach(async () => {
   jest.clearAllMocks()
   await Promise.all([AuditLog, SensorNode, Farm, House, Zone, Notification, ParameterReview, SystemSetting, User]
