@@ -19,7 +19,7 @@ import {
   useZoneHouseId, useSaveReturnRateDrop,
 } from '@/hooks/domain-expert/useZoneTuning';
 import { useExpertVerdictStats } from '@/hooks/domain-expert/useExpertAlerts';
-import { useApplySuggestion, useCoefficientProposals, useSubmitCoefficientProposal } from '@/hooks/domain-expert/useExpertReviews';
+import { useApplySuggestion, useCoefficientProposals } from '@/hooks/domain-expert/useExpertReviews';
 import { useExpertDecisionRights } from '@/hooks/domain-expert/useExpertDecisionRights';
 import { usePermission } from '@/hooks/common/usePermission';
 
@@ -32,7 +32,6 @@ const FAILED_MESSAGE: Record<string, string> = {
   'Đã lưu tham số phát hiện': 'Lưu tham số phát hiện thất bại',
   'Đã khôi phục tham số phát hiện mặc định': 'Khôi phục tham số phát hiện thất bại',
   'Đã áp dụng gợi ý hệ số cho Zone': 'Áp dụng gợi ý hệ số thất bại',
-  'Đã gửi đề xuất hệ số cho chuyên gia duyệt': 'Gửi gợi ý hệ số thất bại',
   'Đã lưu mức giảm tỷ lệ chim về của nhà': 'Lưu mức giảm tỷ lệ chim về thất bại',
   'Đã khôi phục mức giảm tỷ lệ chim về mặc định': 'Khôi phục mức giảm tỷ lệ chim về thất bại',
 }
@@ -64,9 +63,8 @@ export default function DomainExpertZoneTuningPage() {
   const updateDetection = useUpdateDetectionTuning(zoneId);
   const resetDetection = useResetDetectionTuning(zoneId);
   const applySuggestion = useApplySuggestion();
-  const submitProposal = useSubmitCoefficientProposal();
-  // Farm Owner sửa mọi tham số (chuyên gia duyệt sau); gợi ý hệ số ở farm có chuyên gia thì gửi duyệt
-  const { canDecide, canEditParameters, ownerNeedsExpert } = useExpertDecisionRights();
+  // Farm có chuyên gia thì Farm Owner chỉ xem
+  const { canDecide, canEditParameters } = useExpertDecisionRights();
 
   // Mức giảm tỷ lệ chim về thuộc nhà chứa Zone đang chọn
   const { data: houseId } = useZoneHouseId(zoneId);
@@ -75,27 +73,19 @@ export default function DomainExpertZoneTuningPage() {
   const returnRateDrop = useSaveReturnRateDrop(selectedFarmId);
 
   // Báo kết quả lưu, kể cả lỗi; trả về true khi lưu được
-  function notify(action: Promise<unknown>, doneMessage: string, reviewed = true): Promise<boolean> {
-    const message = ownerNeedsExpert && reviewed ? `${t(doneMessage)}. ${t('Chuyên gia sẽ xem lại thay đổi này.')}` : t(doneMessage);
+  function notify(action: Promise<unknown>, doneMessage: string): Promise<boolean> {
     return action
-      .then(() => { push(message); return true; })
+      .then(() => { push(t(doneMessage)); return true; })
       .catch(error => { push(apiErrorMessage(error, t(FAILED_MESSAGE[doneMessage] ?? 'Lưu thất bại')), 'error'); return false; });
   }
 
-  // Gợi ý hệ số: người được quyết thì áp ngay, Farm Owner ở farm có chuyên gia thì gửi chuyên gia duyệt
+  // Gợi ý hệ số: người được quyết thì áp ngay
   let suggestionAction: SuggestionAction | undefined;
   if (zoneId && canDecide) {
     suggestionAction = {
       label: t('Áp dụng gợi ý'),
       loading: applySuggestion.isPending,
-      onClick: () => notify(applySuggestion.mutateAsync(zoneId), 'Đã áp dụng gợi ý hệ số cho Zone', false),
-    };
-  }
-  if (zoneId && ownerNeedsExpert) {
-    suggestionAction = {
-      label: t('Gửi chuyên gia duyệt'),
-      loading: submitProposal.isPending,
-      onClick: () => notify(submitProposal.mutateAsync(zoneId), 'Đã gửi đề xuất hệ số cho chuyên gia duyệt', false),
+      onClick: () => notify(applySuggestion.mutateAsync(zoneId), 'Đã áp dụng gợi ý hệ số cho Zone'),
     };
   }
 

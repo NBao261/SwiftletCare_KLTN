@@ -14,7 +14,7 @@ import NoteActionModal from '@/components/ui/NoteActionModal'
 import { useZoneStore } from '@/stores/zoneStore'
 import { useToastStore } from '@/stores/toastStore'
 import {
-  useApproveWeatherProposal, useProposeWeatherRules, useRejectWeatherProposal, useUpdateWeatherRules, useWeatherRules,
+  useApproveWeatherProposal, useRejectWeatherProposal, useUpdateWeatherRules, useWeatherRules,
 } from '@/hooks/domain-expert/useWeatherRules'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import type { WeatherRule } from '@/types/expert.types'
@@ -51,14 +51,12 @@ function LastCompensationBadge({ data }: {
 }
 
 export default function DomainExpertWeatherRulesPage() {
-  const { canEditParameters, ownerNeedsExpert, isExpert } = useExpertDecisionRights()
+  const { canEditParameters, isExpert } = useExpertDecisionRights()
   const { selectedHouseId } = useZoneStore()
   const houseId = selectedHouseId ?? undefined
   const { data, isLoading, isError, error: loadError, refetch } = useWeatherRules(houseId)
-  // Farm Owner trên farm có chuyên gia: bộ luật soạn ở đây gửi thành đề xuất, luật đang chạy giữ nguyên
-  const update = useUpdateWeatherRules(houseId)
-  const propose = useProposeWeatherRules(houseId)
-  const mutation = ownerNeedsExpert ? propose : update
+  // Farm có chuyên gia thì chỉ chuyên gia đặt luật, Farm Owner chỉ xem
+  const mutation = useUpdateWeatherRules(houseId)
   const approve = useApproveWeatherProposal(houseId)
   const reject = useRejectWeatherProposal(houseId)
   // proposed_at của đề xuất lúc mở ô từ chối: đề xuất đổi trong lúc gõ thì backend trả 409
@@ -102,7 +100,7 @@ export default function DomainExpertWeatherRulesPage() {
     try {
       await mutation.mutateAsync(rules)
       setLocalRules(null)
-      pushToast(ownerNeedsExpert ? t('Đã gửi chuyên gia duyệt. Luật đang chạy giữ nguyên tới khi được duyệt.') : t('Đã lưu luật phun sương theo thời tiết.'), 'success')
+      pushToast(t('Đã lưu luật phun sương theo thời tiết.'), 'success')
     } catch (error) {
       setSaveError(getErrorMessage(error, t('Lưu luật thất bại')))
     }
@@ -118,7 +116,7 @@ export default function DomainExpertWeatherRulesPage() {
       })
   }
 
-  // Đề xuất đang chờ của Farm Owner: chuyên gia duyệt hoặc từ chối, Farm Owner thấy mình đã gửi gì
+  // Đề xuất cũ của Farm Owner còn chờ: chuyên gia duyệt hoặc từ chối, Farm Owner thấy mình đã gửi gì
   function renderProposal() {
     const proposal = data?.proposal
     if (!proposal) return null
@@ -137,7 +135,6 @@ export default function DomainExpertWeatherRulesPage() {
             </div>
           )}
         </div>
-        {ownerNeedsExpert && <p className="text-small text-graphite">{t('Gửi lại bộ luật mới sẽ thay đề xuất này.')}</p>}
         <fieldset disabled className="divide-y divide-warmGray/10 rounded-xl bg-white px-4">
           {proposal.rules.map((rule, index) => (
             <WeatherRuleRow key={rule._id ?? index} rule={rule} onToggle={() => undefined} onRemove={() => undefined} disabled />
@@ -275,7 +272,7 @@ export default function DomainExpertWeatherRulesPage() {
             onClick={handleSave}
             loading={mutation.isPending}
           >
-            {ownerNeedsExpert ? t('Gửi chuyên gia duyệt') : t('Lưu luật')}
+            {t('Lưu luật')}
           </Button>
         </div>
       )}

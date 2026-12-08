@@ -35,10 +35,10 @@ export default function ExpertReadOnlyBadge() {
   // Chưa biết farm có chuyên gia hay chưa (đang tải): không hiện gì kẻo nói sai
   if (!isOwner || !farmKnown) return null;
 
-  const label = canDecide ? t('Quyết định thay') : t('Chuyên gia duyệt lại');
+  const label = canDecide ? t('Quyết định thay') : t('Chỉ xem');
   const explanation = canDecide
     ? t('Trang trại chưa có chuyên gia: bạn quyết định thay chuyên gia ở kiểm chứng cảnh báo, tham số phát hiện, lịch đếm, vòng đếm và luật thời tiết. Kết luận báo cáo, mùa vụ và duyệt hồ sơ chỉ chuyên gia làm.')
-    : t('Trang trại đã có chuyên gia: tham số, lịch đếm, vòng đếm bạn sửa có hiệu lực ngay và chuyên gia xem lại. Luật thời tiết, hồ sơ, luật khuyến nghị chạy khi chuyên gia duyệt. Kiểm chứng cảnh báo do chuyên gia làm, bạn nhắc được.');
+    : t('Trang trại đã có chuyên gia: chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị, bạn xem để theo dõi. Kiểm chứng cảnh báo và kết luận do chuyên gia làm, bạn nhắc được.');
 
   return (
     <HeaderTitleBadge>

@@ -70,7 +70,7 @@ export default function DomainExpertProfilesPage() {
         pushToast('Đã cập nhật hồ sơ.', 'success')
       } else {
         await createMut.mutateAsync(input)
-        pushToast(ownerNeedsExpert ? t('Đã tạo hồ sơ bản nháp. Chuyên gia duyệt rồi bạn mới áp được.') : t('Đã tạo hồ sơ bản nháp.'), 'success')
+        pushToast(t('Đã tạo hồ sơ bản nháp.'), 'success')
       }
       setDrawerOpen(false)
     } catch (err) {

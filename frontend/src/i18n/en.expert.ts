@@ -1,9 +1,9 @@
 // Khoá là câu tiếng Việt y hệt chỗ gọi t(...)
 const enExpert: Record<string, string> = {
   // ── Khung chung: thanh chọn khu vực, lời nhắc quyền, màn trống ─────────────────────────────────────────────────────
-  'Chuyên gia duyệt lại': 'The expert will review',
   'Quyết định thay': 'Acting as expert',
   'Chỉ xem': 'View only',
+  'Trang trại đã có chuyên gia: chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị, bạn xem để theo dõi. Kiểm chứng cảnh báo và kết luận do chuyên gia làm, bạn nhắc được.': 'This farm has an expert: the expert sets the parameters, counting schedule, counting ring, weather rules, profiles and recommendation rules, and you view them to follow along. The expert gives alert verdicts and conclusions, and you can send a reminder.',
   'Chuyên gia và chủ nhà yến đặt các tham số này. Bạn xem để đối chiếu khi làm việc tại nhà yến.': 'The Domain Expert and the Farm Owner set these values. You read them to check your work at the house.',
   'Trang trại chưa có chuyên gia: bạn quyết định thay chuyên gia ở kiểm chứng cảnh báo, tham số phát hiện, lịch đếm, vòng đếm và luật thời tiết. Kết luận báo cáo, mùa vụ và duyệt hồ sơ chỉ chuyên gia làm.':
     'This farm has no expert: you decide in their place on alert verdicts, detection parameters, the counting schedule, the counting ring and weather rules. Report and season conclusions and profile approval are for an expert only.',
@@ -52,8 +52,6 @@ const enExpert: Record<string, string> = {
   'Sửa các ô báo lỗi rồi lưu lại': 'Fix the fields marked with an error, then save again',
   '{{n}} thay đổi chưa lưu': '{{n}} unsaved changes',
   'Chưa có thay đổi': 'No changes yet',
-  'Áp dụng ngay, chuyên gia sẽ xem lại.': 'Applied right away; the expert will review it.',
-  'Lưu và báo chuyên gia': 'Save and notify the expert',
   'Chưa nhập hoặc không phải số': 'Empty or not a number',
   'Ngưỡng của Zone sẽ về mặc định hệ thống do Quản trị viên đặt. Không hoàn tác được.':
     'The Zone thresholds go back to the system default set by the Administrator. This cannot be undone.',
@@ -418,7 +416,6 @@ const enExpert: Record<string, string> = {
   'Gợi ý không tự áp dụng. Hệ số chỉ đổi khi người có quyền bấm Áp dụng gợi ý.': 'A suggestion is never applied by itself. Coefficients change only when someone allowed presses Apply suggestion.',
   'Bỏ qua': 'Dismiss',
   'Áp dụng gợi ý': 'Apply suggestion',
-  'Gửi chuyên gia duyệt': 'Send for expert approval',
   'Phạm vi: {{min}}–{{max}} · Mặc định: {{value}}': 'Range: {{min}}–{{max}} · Default: {{value}}',
   'Giảm {{label}}': 'Decrease {{label}}',
   'Tăng {{label}}': 'Increase {{label}}',
@@ -445,7 +442,6 @@ const enExpert: Record<string, string> = {
   'Zone này có {{n}} đề xuất hệ số mờ của chủ nhà yến đang chờ chuyên gia duyệt.': 'This Zone has {{n}} fuzzy coefficient proposals from the Farm Owner awaiting the Domain Expert.',
   'Xem đề xuất': 'View proposals',
   'Đã áp dụng gợi ý hệ số cho Zone': 'Coefficient suggestion applied to the Zone',
-  'Đã gửi đề xuất hệ số cho chuyên gia duyệt': 'Coefficient proposal sent to the Domain Expert',
   'Đã lưu hệ số mờ': 'Fuzzy coefficients saved',
   'Đã lưu ngưỡng môi trường': 'Environment thresholds saved',
   'Đã khôi phục ngưỡng mặc định': 'Default thresholds restored',
@@ -593,17 +589,13 @@ const enExpert: Record<string, string> = {
   'Kết luận mùa vụ': 'Season conclusions',
   'Viết kết luận tổng thể cho chu kỳ thu hoạch đã đóng': 'Write an overall conclusion for a closed harvest cycle',
   // Farm Owner quyết, chuyên gia duyệt
-  'Chuyên gia sẽ xem lại thay đổi này.': 'The expert will review this change.',
-  'Đã gửi chuyên gia duyệt. Luật đang chạy giữ nguyên tới khi được duyệt.': 'Sent to the expert. The current rules stay until approved.',
   'Đề xuất của chủ nhà yến đang chờ duyệt ({{n}} luật, gửi lúc {{time}})': 'Farm Owner\'s proposal awaiting approval ({{n}} rules, sent {{time}})',
   'Duyệt đề xuất': 'Approve proposals',
   'Đã duyệt, luật mới có hiệu lực từ lần tính kế tiếp.': 'Approved. The new rules apply from the next computation.',
-  'Gửi lại bộ luật mới sẽ thay đề xuất này.': 'Sending a new rule set replaces this proposal.',
   'Từ chối đề xuất luật phun sương theo thời tiết': 'Reject the weather rule proposal',
   'VD: mùa này chưa cần phun thêm': 'E.g. no extra misting needed this season',
   'Chủ nhà yến nhận lý do này. Luật đang chạy giữ nguyên.': 'The Farm Owner receives this reason. The current rules stay.',
   'Đã từ chối đề xuất.': 'Proposal rejected.',
-  'Đã tạo hồ sơ bản nháp. Chuyên gia duyệt rồi bạn mới áp được.': 'Draft profile created. You can apply it once the expert approves it.',
   'Chờ chuyên gia duyệt': 'Awaiting the expert',
   'Nhắc chuyên gia': 'Remind the expert',
   'Đã nhắc chuyên gia': 'Expert reminded',
@@ -618,7 +610,6 @@ const enExpert: Record<string, string> = {
   'Vòng đếm': 'Counting ring',
   'Chưa có': 'None',
   'Bộ điều khiển nhận lại giá trị cũ và mục này chuyển sang Đã hoàn tác.': 'The controllers receive the old values again and this item becomes Reverted.',
-  'Trang trại đã có chuyên gia: tham số, lịch đếm, vòng đếm bạn sửa có hiệu lực ngay và chuyên gia xem lại. Luật thời tiết, hồ sơ, luật khuyến nghị chạy khi chuyên gia duyệt. Kiểm chứng cảnh báo do chuyên gia làm, bạn nhắc được.': 'This farm has an expert: your changes to parameters, the counting schedule and ring apply at once and the expert reviews them. Weather rules, profiles and recommendation rules run once the expert approves them. The expert records alert verdicts; you can remind them.',
   'Cần mời chuyên gia để duyệt': 'Invite an expert to approve it',
   'Nhiệt độ cao nhất': 'Highest temperature',
   'NH3 tối đa': 'Max NH3',
