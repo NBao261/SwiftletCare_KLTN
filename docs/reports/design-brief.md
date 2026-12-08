@@ -11,8 +11,8 @@ Source of form BM01. The Word file `design-brief/SEP490_R2_BM01_Design_Brief_Swi
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
 | Repository link (tag review-2) | https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2 |
-| Version | 2.3 (registration v3 final, BM03 1.8, SRS 4.5.0, SDD 2.5.0, BM02 1.0) |
-| Date | 08/12/2026 |
+| Version | 2.4 (registration v3 final, BM03 1.9, SRS 4.6.0, SDD 2.6.0, BM02 1.0) |
+| Date | 09/12/2026 |
 
 ## 1. Scope
 
@@ -91,7 +91,7 @@ Code against SRS and SDD; each gap in Project Tracking §6. In brackets: High fi
 | F-12 | Abnormal noise | auto | +20 dB 12 s of 15 → NOISE_ANOMALY | TC-F12 | Done |
 | F-13 | On-site check, verdict | FT, DE | Technician observation in the evidence; reject without note 422, with note DISMISSED | TC-F13 | In progress |
 | F-14 | Tuning, ring, schedule | DE, FT | History kept; out of range 400; 13 vertices 422 | TC-F14 | In progress |
-| F-15 | Review, suggestions | DE, FO | Owner change → review item; owner applies 403 | TC-F15 | Planned |
+| F-15 | Review, suggestions | DE, FO | Owner edit on an expert farm 403; accepted recommendation → review item | TC-F15 | Planned |
 | F-16 | Conclusions, notices | DE, FO | Each expert decision notifies every owner | TC-F16 | In progress |
 | F-17 | Manual override | FO, FT | Own expiry per relay; pump 31 min 422 | TC-F17 | In progress |
 | F-20 | Daily health status | auto | Flock CLEAR + humidity SLIGHT → ACTION | TC-F20 | Planned |
@@ -143,7 +143,7 @@ Actors are people only; external services (Telegram, FCM, Open-Meteo) and the co
 | WF-02 | Incident handling (MF-02, AD-02) | Farm Technician, Farm Owner | Breach after the dwell time, NH3/CO2 above limit, equipment fault, restart, offline, forecast | Alert to the technician, escalated to the owner; fault repaired as a Work Order closed by the data; loop held safe | F-05…F-09, F-23, F-24 | Alert: `ACTIVE` → `ACKNOWLEDGED` → `RESOLVED`; WorkOrder: `OPEN` → `IN_PROGRESS` → `VERIFYING` → `AWAITING_APPROVAL` → `CLOSED` | Nguyễn Vũ Len |
 | WF-03 | Bird counting session (MF-03, AD-03) | Farm Technician, Domain Expert | Morning and evening sessions; ring drawn on site | Counts and return rate of the house; alert on drop; annotated stream | F-10, F-11, F-14 | CameraNode: `PENDING` → `ONLINE`; Alert `LOW_RETURN_RATE`: `ACTIVE` → `RESOLVED` | Nguyễn Chí Bảo |
 | WF-04 | Expert validation of inferred alerts (MF-04, AD-04) | Farm Technician (on-site check), Domain Expert, Farm Owner (BR-22) | Abnormal noise, implausible readings, return-rate drop | Verdict with evidence; rejected alert dismissed; owner notified | F-12, F-13, F-16 | Alert: `ACTIVE` → `DISMISSED`; ExpertVerdict: pending → `REJECTED` | Thái Minh Tuấn |
-| WF-05 | Control-parameter tuning (MF-05, AD-05) | Domain Expert, Farm Owner, Farm Technician | Owner change, coefficient suggestion, profile, detection or ring change | Changes reviewed, suggestion approved, profiles applied, new configuration applied on the controllers, owner notified | F-03, F-14, F-15, F-28 | ReviewItem: `PENDING_REVIEW` → `ADJUSTED`; CoefficientProposal: `PROPOSED` → `APPROVED`; Controller config: `PENDING` → `APPLIED` | Trần Minh Kiệt |
+| WF-05 | Control-parameter tuning (MF-05, AD-05) | Domain Expert, Farm Owner, Farm Technician | Expert change, coefficient suggestion, accepted recommendation, profile, detection or ring change | Changes reviewed, suggestion approved, profiles applied, new configuration applied on the controllers, owner notified | F-03, F-14, F-15, F-28 | ReviewItem: `PENDING_REVIEW` → `ADJUSTED`; CoefficientProposal: `PROPOSED` → `APPROVED`; Controller config: `PENDING` → `APPLIED` | Trần Minh Kiệt |
 | WF-06 | Daily health assessment and reports (MF-06, AD-06) | Farm Technician, Farm Owner, Domain Expert | End of day; week; month | Daily status with reasons; day rated on site after seeing the status; reports downloaded and concluded; houses compared | F-20, F-21, F-22, F-29 | DailyHealthStatus: (new) → `COMPUTED`; DailyRating: `PENDING` → `RATED`; HealthReport: `GENERATED` → `CONCLUDED` | Nguyễn Thị Yến Nhi |
 | WF-07 | Preventive maintenance (MF-07, AD-07) | Farm Owner, Farm Technician | Plan due by run hours, switches or date | Preventive Work Order done with its checklist; counter reset; overdue escalated | F-25 | MaintenancePlan: `SCHEDULED` → `DUE` → `SCHEDULED`; WorkOrder: `OPEN` → `CLOSED` | Nguyễn Vũ Len |
 | WF-08 | Recommendation loop (MF-08, AD-08) | Domain Expert, Farm Owner, Farm Technician | An expert rule holds for a house | Recommendation accepted (Work Order or parameter change) or rejected; effect measured | F-27 | Recommendation: `OPEN` → `ACCEPTED` → `MEASURED` | Thái Minh Tuấn |
@@ -162,7 +162,7 @@ Run on staging (SDD Section 3.4) with data loaded by the demo seed script (`docs
 | DS-06 | WF-03 | Exception | Session in progress | Stop the AI node | `EDGE_AI_DEGRADED` after 90 s; the day is incomplete and not evaluated | Nguyễn Chí Bảo |
 | DS-07 | WF-04 | Main | Speaker off; seeded hourly baseline | Play loud noise near the sensor for the sustain period; the technician checks the house on site | `NOISE_ANOMALY` shown with bird counts; technician's observation in the evidence; expert rejects with a note; status `DISMISSED`, owner notified | Thái Minh Tuấn |
 | DS-08 | WF-04 | Exception | Farm with a Domain Expert | Farm Owner tries to record a verdict | 403 | Thái Minh Tuấn |
-| DS-09 | WF-05 | Main | Farm with an expert; pending suggestion | Owner changes a threshold and submits the suggestion; expert adjusts the change and approves the suggestion | Review item `ADJUSTED`, proposal `APPROVED`, configuration applied on the controllers, owner notified of each decision | Trần Minh Kiệt |
+| DS-09 | WF-05 | Main | Farm with an expert; pending suggestion | Owner tries to change a threshold; expert applies the suggestion | Owner 403, thresholds unchanged; coefficients applied, configuration applied on the controllers, owner notified | Trần Minh Kiệt |
 | DS-10 | WF-05 | Exception | Same farm | Owner applies the suggestion directly | 403; coefficients unchanged | Trần Minh Kiệt |
 | DS-11 | WF-06 | Main | Seeded day: return rate `CLEAR`, humidity `SLIGHT` | Run the daily job; technician rates the day on site; download PDF and CSV | Status `ACTION` with both reasons, shown before the rating; files show the same figures | Nguyễn Thị Yến Nhi |
 | DS-12 | WF-06 | Exception | Seeded day with an incomplete evening session, the bird-counting camera disconnected 16:30–19:00 (more than 2 h) | Run the daily job | `INSUFFICIENT_DATA`, never `GOOD`; reason names the missing session | Nguyễn Thị Yến Nhi |
