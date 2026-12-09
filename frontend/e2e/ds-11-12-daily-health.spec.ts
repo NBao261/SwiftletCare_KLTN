@@ -32,14 +32,14 @@ test.describe('DS-11, DS-12 Đánh giá sức khỏe ngày', () => {
     expect(rated.current_reasons?.map(reason => reason.code)).toEqual(expect.arrayContaining(['FLOCK_DROP', 'ENV_IN_RANGE']));
   });
 
-  test('DS-12 ngày có phiên chiều không đầy đủ là INSUFFICIENT_DATA, lý do nêu phiên thiếu', async ({ request }) => {
+  test('DS-12 ngày phiên chiều không đếm được chim về là INSUFFICIENT_DATA, lý do nêu chiều không có chim về', async ({ request }) => {
     const owner = await signIn(request, 'owner');
     const expert = await signIn(request, 'expert');
     const farm = await demoFarm(owner);
     const days = sortedDays(await expert.data<HealthDay[]>(await expert.get(`/health-reports/days?houseId=${farm.house('C')._id}`)));
-    const incompleteDay = days.find(day => day.date === nextDate(days[0].date));
-    expect(incompleteDay?.current_status).toBe('INSUFFICIENT_DATA');
-    const flockReason = incompleteDay?.current_reasons?.find(reason => reason.code === 'MISSING_DATA' && reason.source === 'flock');
-    expect(flockReason?.values.missing).toBe('INCOMPLETE');
+    const noArrivalsDay = days.find(day => day.date === nextDate(days[0].date));
+    expect(noArrivalsDay?.current_status).toBe('INSUFFICIENT_DATA');
+    const flockReason = noArrivalsDay?.current_reasons?.find(reason => reason.code === 'MISSING_DATA' && reason.source === 'flock');
+    expect(flockReason?.values.missing).toBe('NO_ARRIVALS');
   });
 });

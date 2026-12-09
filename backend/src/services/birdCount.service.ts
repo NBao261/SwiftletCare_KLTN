@@ -2,7 +2,6 @@ import { Types } from 'mongoose'
 import { baselineAfter, stageOn } from '@/utils/houseStage.util'
 import { CameraNode, IN_SERVICE } from '@/models/device.model'
 import { House } from '@/models/houseZone.model'
-import { Alert } from '@/models/alert.model'
 import { BirdCountRecord } from '@/models/birdCountRecord.model'
 import { BirdCountBucket } from '@/models/birdCountBucket.model'
 import { emitBirdCountUpdate } from '@/socket'
@@ -41,12 +40,10 @@ export interface HouseDayCounts {
   // Sáng chỉ tính chim RA, chiều chỉ tính chim VỀ; chiều ngược vẫn lưu để đối chiếu. Tên cũ giữ cho app
   net_exit: number
   net_entry: number
-  // null khi thiếu phiên hoặc sáng không có chim ra
+  // null khi thiếu phiên, sáng không có chim ra hoặc chiều không có chim về
   return_rate: number | null
   has_morning: boolean
   has_evening: boolean
-  // không kiểm LOW_RETURN_RATE và không vào nền
-  incomplete: boolean
   updated_at: Date | null
 }
 
@@ -55,7 +52,7 @@ const sumIf = (session: SessionType, value: string | number) =>
 
 function toDayCounts(row: {
   _id: string; morning_entry: number; morning_exit: number; evening_entry: number; evening_exit: number
-  mornings: number; evenings: number; incompletes: number; updated_at: Date | null
+  mornings: number; evenings: number; updated_at: Date | null
 }): HouseDayCounts {
   const netExit = row.morning_exit
   const netEntry = row.evening_entry
@@ -66,10 +63,9 @@ function toDayCounts(row: {
     morning_entry: row.morning_entry, morning_exit: row.morning_exit,
     evening_entry: row.evening_entry, evening_exit: row.evening_exit,
     net_exit: netExit, net_entry: netEntry,
-    // Có thể vượt 100%: không kẹp
-    return_rate: hasMorning && hasEvening && netExit > 0 ? +((netEntry / netExit) * 100).toFixed(2) : null,
+    // Đủ hai phiên, có chim ra và chim về là tính, kể cả khi camera chập chờn trong phiên. Có thể vượt 100%: không kẹp
+    return_rate: hasMorning && hasEvening && netExit > 0 && netEntry > 0 ? +((netEntry / netExit) * 100).toFixed(2) : null,
     has_morning: hasMorning, has_evening: hasEvening,
-    incomplete: row.incompletes > 0,
     updated_at: row.updated_at,
   }
 }
@@ -90,7 +86,6 @@ export async function houseDailyCounts(houseId: string, range: { from?: string; 
         evening_exit:  sumIf('EVENING_ENTRY', '$exit_count'),
         mornings: sumIf('MORNING_EXIT', 1),
         evenings: sumIf('EVENING_ENTRY', 1),
-        incompletes: { $sum: { $cond: [{ $eq: ['$complete', false] }, 1, 0] } },
         updated_at: { $max: '$timestamp' },
       },
     },
@@ -99,9 +94,8 @@ export async function houseDailyCounts(houseId: string, range: { from?: string; 
   return rows.map(toDayCounts)
 }
 
-// Bỏ ngày không đầy đủ
 export function averageReturnRate(days: HouseDayCounts[]): number | null {
-  const rates = days.filter(d => !d.incomplete).map(d => d.return_rate).filter((r): r is number => r !== null)
+  const rates = days.map(d => d.return_rate).filter((r): r is number => r !== null)
   return rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null
 }
 
@@ -116,7 +110,7 @@ export async function getCurrentBirdCount(user: CurrentUser, params: { houseId?:
 
 function emptyDay(date: string): HouseDayCounts {
   return toDayCounts({
-    _id: date, morning_entry: 0, morning_exit: 0, evening_entry: 0, evening_exit: 0, mornings: 0, evenings: 0, incompletes: 0, updated_at: null,
+    _id: date, morning_entry: 0, morning_exit: 0, evening_entry: 0, evening_exit: 0, mornings: 0, evenings: 0, updated_at: null,
   })
 }
 
@@ -228,9 +222,9 @@ async function checkHouseReturnRate(houseId: string, sessionDate: string, from: 
   const occupiedSince = baselineAfter(stage?.stage_history, sessionDate)
   const days = await houseDailyCounts(houseId, { from, to: sessionDate })
   const today = days.at(-1)
-  // ngày không đầy đủ không mở, không đóng cảnh báo
-  if (today?.date !== sessionDate || today.return_rate === null || today.incomplete) return false
-  const previous = days.slice(0, -1).filter(d => d.return_rate !== null && !d.incomplete && (!occupiedSince || d.date > occupiedSince))
+  // ngày chưa có tỷ lệ không mở, không đóng cảnh báo
+  if (today?.date !== sessionDate || today.return_rate === null) return false
+  const previous = days.slice(0, -1).filter(d => d.return_rate !== null && (!occupiedSince || d.date > occupiedSince))
   if (previous.length < MIN_BASELINE_DAYS) return false
 
   const rate = today.return_rate
@@ -299,12 +293,7 @@ export async function computeHouseSessions(houseId: string, date: string, now = 
       .select('window_start window_end').lean()
     const window: TimeWindow = stored ? { start: stored.window_start as string, end: stored.window_end as string } : planned
     const { start, end } = windowInterval(date, window)
-    // Cảnh báo mở trước khi khung hết và chưa đóng trước khi khung bắt đầu
-    const degraded = await Alert.exists({
-      house_id: house, type: 'EDGE_AI_DEGRADED', created_at: { $lt: end },
-      $or: [{ resolved_at: null }, { resolved_at: { $gt: start } }],
-    })
-    const meta = { window_start: window.start, window_end: window.end, complete: !degraded, computed_at: now }
+    const meta = { window_start: window.start, window_end: window.end, computed_at: now }
     const perCamera = await BirdCountBucket.aggregate<{ _id: Types.ObjectId; entry_count: number; exit_count: number }>([
       { $match: { house_id: house, bucket_start: { $gte: start, $lt: end } } },
       { $group: { _id: '$camera_node_id', entry_count: { $sum: '$entry_count' }, exit_count: { $sum: '$exit_count' } } },

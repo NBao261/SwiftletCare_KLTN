@@ -14,7 +14,6 @@ export interface IBirdCountRecord extends Document {
   confidence_avg?: number
   window_start?: string
   window_end?: string
-  complete?: boolean
   // Từ đây tin cộng dồn của nút AI không ghi đè nữa
   computed_at?: Date
 }
@@ -31,7 +30,6 @@ const birdCountSchema = new Schema<IBirdCountRecord>(
     confidence_avg: { type: Number },
     window_start:   { type: String },
     window_end:     { type: String },
-    complete:       { type: Boolean },
     computed_at:    { type: Date },
     // return_rate tính cho cả House lúc đọc (houseDailyCounts)
   },

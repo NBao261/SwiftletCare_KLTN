@@ -28,6 +28,11 @@ describe('formatHealthReason', () => {
     // nút AI mất kết nối trong khung phiên
     expect(formatHealthReason(reason('MISSING_DATA', 'flock', { missing: 'INCOMPLETE' }), vi, plain))
       .toBe('Thiếu dữ liệu đàn chim: phiên đếm không đầy đủ vì camera đếm chim mất kết nối');
+    expect(formatHealthReason(reason('MISSING_DATA', 'flock', { missing: 'NO_ARRIVALS' }), en, plain))
+      .toBe('Missing flock data: no birds came back in the evening session');
+    // ngày không có số đếm và nhà chưa có camera
+    expect(formatHealthReason(reason('MISSING_DATA', 'flock', { missing: 'NO_CAMERA' }), vi, plain))
+      .toBe('Thiếu dữ liệu đàn chim: nhà chưa có camera đếm chim');
     // Giá trị lạ không được hiện thành "thiếu phiên sáng"
     expect(formatHealthReason(reason('MISSING_DATA', 'flock', { missing: 'SOMETHING_NEW' }), en, plain)).toBe('Missing flock data');
   });

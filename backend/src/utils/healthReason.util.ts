@@ -23,6 +23,8 @@ const VI: Record<HealthReasonCode, Phrase> = {
     if (source === 'flock') {
       const missing = {
         MORNING: 'thiếu phiên sáng', EVENING: 'thiếu phiên chiều', NO_DEPARTURES: 'phiên sáng không có chim ra',
+        NO_ARRIVALS: 'phiên chiều không có chim về',
+        // Ngày đánh giá trước 10/12/2026 còn lưu lý do này
         INCOMPLETE: 'phiên đếm không đầy đủ vì camera đếm chim mất kết nối',
         NO_CAMERA: 'nhà chưa có Camera đếm chim',
       }
@@ -53,6 +55,7 @@ const EN: Record<HealthReasonCode, Phrase> = {
     if (source === 'flock') {
       const missing = {
         MORNING: 'no morning session', EVENING: 'no evening session', NO_DEPARTURES: 'no birds left in the morning session',
+        NO_ARRIVALS: 'no birds came back in the evening session',
         INCOMPLETE: 'counting session incomplete, the AI node was offline',
         NO_CAMERA: 'the house has no bird-counting camera',
       }

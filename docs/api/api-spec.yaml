@@ -6396,8 +6396,8 @@ paths:
                             type: object
                             description: |
                               ANALYTICS-FR-002 — trung bình số chim ra buổi sáng (ra − vào của phiên sáng) theo tuần (từ thứ
-                              Hai, giờ VN) và theo tháng trong khoảng `days`, kèm % đổi so với kỳ liền trước; ngày thiếu
-                              phiên (VISION-FR-020) không tính. Muốn đủ trung bình tháng thì gửi `days` dài hơn (vd 90).
+                              Hai, giờ VN) và theo tháng trong khoảng `days`, kèm % đổi so với kỳ liền trước; ngày không có
+                              tỷ lệ chim về (VISION-FR-020) không tính. Muốn đủ trung bình tháng thì gửi `days` dài hơn (vd 90).
                               Tuần, tháng đầu của khoảng có thể chỉ có vài ngày (xem `days` của kỳ) nhưng vẫn là mốc so
                               sánh của kỳ sau.
                             properties:
@@ -8679,12 +8679,9 @@ components:
         return_rate:
           type: number
           nullable: true
-          description: "net_entry / net_exit × 100, có thể > 100; null khi thiếu phiên sáng hoặc chiều, hoặc sáng không có chim ra"
+          description: "net_entry / net_exit × 100, có thể > 100; null khi thiếu phiên sáng hoặc chiều, sáng không có chim ra hoặc chiều không có chim về (VISION-FR-020: ngày đó không kiểm `LOW_RETURN_RATE`, không vào nền). Camera mất kết nối trong phiên không làm mất tỷ lệ"
         has_morning: { type: boolean }
         has_evening: { type: boolean }
-        incomplete:
-          type: boolean
-          description: "VISION-FR-020 — một phiên của ngày không đầy đủ (nút AI của nhà mất kết nối, `EDGE_AI_DEGRADED` mở trong khung): tỷ lệ vẫn trả nhưng ngày không được kiểm `LOW_RETURN_RATE` và không vào nền của ngày sau"
 
     TimeWindow:
       type: object
@@ -8830,7 +8827,7 @@ components:
         Ảnh chụp lúc chấm lưu cùng dạng. `values` theo mã:
         - `ALL_NORMAL`: {} — mọi chỉ số đã đánh giá đều bình thường (ngày GOOD)
         - `MISSING_DATA` (environment): `{ no_zones: true }` hoặc `{ max_hours, zones: [{ zone_name, missing_hours }] }` (Zone mất số đo quá max_hours giờ trong ngày, BR-28); ngày tính trước 4.3.4 còn `{ min_pct, zones: [{ zone_name, valid_pct }] }`
-        - `MISSING_DATA` (flock): `{ missing: MORNING | EVENING | NO_DEPARTURES | INCOMPLETE | NO_CAMERA }` (INCOMPLETE: nút AI mất kết nối trong khung phiên, VISION-FR-020; NO_CAMERA: ngày không có số đếm và nhà không có camera nào trong ngày đó). INCOMPLETE khi camera mất kết nối tổng không quá 2 giờ trong ngày thì ngày vẫn đánh giá, lý do này nằm cùng các lý do khác (BR-29)
+        - `MISSING_DATA` (flock): `{ missing: MORNING | EVENING | NO_DEPARTURES | NO_ARRIVALS | NO_CAMERA }` (NO_ARRIVALS: phiên chiều không có chim về; NO_CAMERA: ngày không có số đếm và nhà không có camera nào trong ngày đó; VISION-FR-020). Ngày đánh giá trước 10/12/2026 có thể còn `INCOMPLETE` (nút AI mất kết nối trong khung phiên)
         - `NOT_ASSESSED` (air, noise): {} — thiếu mẫu, nguồn không đánh giá
         - `ENV_IN_RANGE`: `{ zone_name, in_range_pct }`
         - `AIR_OVER_LIMIT`: `{ zone_name, hours }`
@@ -9044,7 +9041,7 @@ components:
               properties:
                 return_rate_trend:
                   type: array
-                  description: "Tỷ lệ chim về từng ngày của kỳ; ngày thiếu phiên đánh dấu `complete: false` (VISION-FR-020)"
+                  description: "Tỷ lệ chim về từng ngày của kỳ; ngày không có tỷ lệ chim về đánh dấu `complete: false` (VISION-FR-020)"
                   items:
                     type: object
                     properties:

@@ -201,7 +201,7 @@ describe('VISION-FR-008, 020 — sessions from the 5-minute counts', () => {
     ])
     await computeHouseSessions(String(s.house._id), DAY)
     const [day] = await houseDailyCounts(String(s.house._id), { from: DAY, to: DAY })
-    expect(day).toMatchObject({ morning_exit: 1000, morning_entry: 50, evening_entry: 900, evening_exit: 20, incomplete: false })
+    expect(day).toMatchObject({ morning_exit: 1000, morning_entry: 50, evening_entry: 900, evening_exit: 20 })
     expect(day.return_rate).toBeCloseTo((900 / 1000) * 100, 1)   // VỀ chiều ÷ RA sáng, không trừ chiều ngược
     const records = await BirdCountRecord.find({ house_id: s.house._id }).lean()
     expect(records).toHaveLength(4)
@@ -244,10 +244,9 @@ describe('VISION-FR-008, 020 — sessions from the 5-minute counts', () => {
     expect(day.morning_exit).toBe(400)
   })
 
-  it('VISION-FR-020: an AI node offline during the evening window makes the day incomplete, left out of the check and the baseline', async () => {
+  it('VISION-FR-020: a camera offline during a window does not void the day, its counts are checked and enter the baseline', async () => {
     const s = await seed()
     const days = [-4, -3, -2, -1, 0].map(n => addDays(DAY, n))
-    // Nếu ngày −1 lọt vào nền thì trung bình còn 73,75 % và 70 % không còn giảm quá 20 %
     const evening: Record<string, number> = { [days[3]]: 100, [DAY]: 700 }
     for (const date of days) {
       await Promise.all([bucket(s.camA, date, '06:00', 1000, 0), bucket(s.camA, date, '18:00', 0, evening[date] ?? 950)])
@@ -259,39 +258,46 @@ describe('VISION-FR-008, 020 — sessions from the 5-minute counts', () => {
     await Promise.all([offline(days[3]), offline(DAY)])
     for (const date of days) await computeHouseSessions(String(s.house._id), date)
     const counts = await houseDailyCounts(String(s.house._id), { from: days[0], to: DAY })
-    expect(counts.map(d => d.incomplete)).toEqual([false, false, false, true, true])
-    // Trung bình của báo cáo sức khỏe và ảnh chụp đàn bỏ hai ngày không đầy đủ: 3 ngày 95 %
-    expect(averageReturnRate(counts)).toBeCloseTo(95, 5)
-    // Hôm nay không đầy đủ: không mở cảnh báo dù tỷ lệ giảm (70 % so với 95 %)
+    expect(counts.map(d => d.return_rate)).toEqual([95, 95, 95, 10, 70])
+    expect(counts[0]).not.toHaveProperty('incomplete')
+    // Ngày −1 vào nền: trung bình 73,75 %, nên 70 % hôm nay không giảm quá 20 %
+    expect(averageReturnRate(counts.slice(0, -1))).toBeCloseTo(73.75, 5)
     expect(await checkReturnRateDrops(DAY)).toBe(0)
+  })
 
-    // Hôm nay nút AI không mất kết nối: có cảnh báo, vì ngày −1 không đầy đủ không vào nền
-    await Alert.deleteMany({ type: 'EDGE_AI_DEGRADED', created_at: { $gte: vnAt(DAY, '00:00') } })
-    await BirdCountRecord.deleteMany({ house_id: s.house._id, session_date: DAY })
-    await computeHouseSessions(String(s.house._id), DAY)
-    expect(await checkReturnRateDrops(DAY)).toBe(1)
+  it('VISION-FR-020: an evening with no birds back has no return rate, so it is neither checked nor in the baseline', async () => {
+    const s = await seed()
+    const days = [-3, -2, -1, 0].map(n => addDays(DAY, n))
+    for (const date of days) {
+      await Promise.all([bucket(s.camA, date, '06:00', 1000, 0), bucket(s.camA, date, '18:00', 0, date === DAY ? 0 : 950)])
+      await computeHouseSessions(String(s.house._id), date)
+    }
+    const counts = await houseDailyCounts(String(s.house._id), { from: days[0], to: DAY })
+    expect(counts.at(-1)).toMatchObject({ has_morning: true, has_evening: true, return_rate: null })
+    expect(averageReturnRate(counts)).toBeCloseTo(95, 5)
+    expect(await checkReturnRateDrops(DAY)).toBe(0)
   })
 })
 
-describe('VISION-FR-020 — incomplete days in charts', () => {
-  it('trends keep the incomplete day with its flag but leave it out of the average; the correlation leaves it out', async () => {
+describe('VISION-FR-020 — days without a return rate in charts', () => {
+  it('trends keep the day without birds back with a null rate and leave it out of the average; the correlation leaves it out', async () => {
     const s = await seed()
     const zone = await Zone.create({ house_id: s.house._id, name: 'Tầng 1' })
     const today = new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10)
     const days = [-3, -2, -1].map(n => addDays(today, n))
     for (const date of days) {
-      const incomplete = date === days[2]
-      for (const [session_type, exit_count, entry_count] of [['MORNING_EXIT', 1000, 0], ['EVENING_ENTRY', 0, incomplete ? 300 : 900]] as const) {
+      const noArrivals = date === days[2]
+      for (const [session_type, exit_count, entry_count] of [['MORNING_EXIT', 1000, 0], ['EVENING_ENTRY', 0, noArrivals ? 0 : 900]] as const) {
         await BirdCountRecord.create({
           camera_node_id: s.camA._id, house_id: s.house._id, session_date: date, session_type, exit_count, entry_count,
-          timestamp: vnAt(date, '19:00'), window_start: '05:30', window_end: '07:00', complete: !incomplete, computed_at: new Date(),
+          timestamp: vnAt(date, '19:00'), window_start: '05:30', window_end: '07:00', computed_at: new Date(),
         })
       }
       await Telemetry.create({ node_id: new Types.ObjectId(), zone_id: zone._id, timestamp: vnAt(date, '12:00'), temperature: 29, humidity: 85 })
     }
     const user = { _id: String(s.owner._id), email: s.owner.email, role: 'FARM_OWNER' as const }
     const trends = await getBirdCountTrends(user, { houseId: String(s.house._id) }, { days: 7 })
-    expect(trends.records.map(r => r.incomplete)).toEqual([false, false, true])
+    expect(trends.records.map(r => r.return_rate)).toEqual([90, 90, null])
     expect(trends.avg_return_rate).toBe(90)
     const correlation = await getEnvBirdCorrelation(user, String(zone._id), { days: 7 })
     expect(correlation.points.map(p => p.date)).toEqual(days.slice(0, 2))
