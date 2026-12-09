@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
-import type { Chart as ChartInstance, ChartOptions, Plugin, ScriptableLineSegmentContext } from 'chart.js'
-import { LINE_LEGEND, THRESHOLD_BAND_FILL, X_AXIS_TICKS, axisTitle } from '@/components/features/farm-owner/analytics/analytics.constants'
+import type { Chart as ChartInstance, ChartOptions, Plugin, Scale, ScriptableLineSegmentContext } from 'chart.js'
+import { LINE_LEGEND, THRESHOLD_BAND_FILL, axisTitle } from '@/components/features/farm-owner/analytics/analytics.constants'
+import { changingLabelIndexes } from '@/components/features/farm-owner/analytics/analyticsMetrics'
 import { baseChartOptions } from '@/lib/chartTheme'
 
 export interface LineSeries {
@@ -80,6 +81,28 @@ interface LineChartPanelProps {
   heightClass?: string
 }
 
+// Mỗi nhãn trục thời gian cần chừng này px để không chồng lên nhau
+const TICK_SPACING_PX = 64
+// Tối đa 8 nhãn trục thời gian
+const MAX_TICKS = 8
+
+// Nhãn trục thời gian ghi ở chỗ nhãn đổi, số nhãn theo bề rộng; tính lại chỉ khi bề rộng đổi
+function changingTicks(labels: string[]) {
+  let width = -1
+  let shown = new Set<number>()
+  return {
+    autoSkip: false,
+    maxRotation: 0,
+    callback(this: Scale, _value: unknown, index: number): string {
+      if (this.width !== width) {
+        width = this.width
+        shown = changingLabelIndexes(labels, Math.min(MAX_TICKS, Math.floor(width / TICK_SPACING_PX)))
+      }
+      return shown.has(index) ? labels[index] : ''
+    },
+  }
+}
+
 // Một biểu đồ đường của một đại lượng: mỗi đại lượng một biểu đồ riêng, không dùng hai trục
 export default function LineChartPanel({
   title, unit, labels, series, band, outOfRange, extraLine, yMin, yMax, plugins = [], pluginKey = '', formatValue, heightClass = 'h-56',
@@ -101,7 +124,6 @@ export default function LineChartPanel({
         pointRadius: item.data.map((_, index) => (labels.length < 2 || (showLast && index === lastIndex) ? 4 : 0)),
         pointHoverRadius: 5,
         pointBackgroundColor: item.color,
-        // Chú giải kiểu nét đọc màu và độ dày từ viền chấm, nên viền chấm cùng màu đường
         pointBorderColor: item.color,
         pointBorderWidth: 2,
         fill: false,
@@ -112,8 +134,9 @@ export default function LineChartPanel({
           : undefined,
       }
     })
-    // Mục chú giải cho màu "ngoài ngưỡng": chuỗi rỗng, chỉ để hiện trong chú giải
-    if (band && outOfRange) {
+    // Mục chú giải cho màu "ngoài ngưỡng": chuỗi rỗng, chỉ hiện khi đường thật sự có đoạn ngoài dải
+    const first = series[0]
+    if (band && outOfRange && first && !first.isDashed && first.data.some(isOutside)) {
       datasets.push({
         label: outOfRange.label, data: [], borderColor: outOfRange.color, backgroundColor: outOfRange.color, borderDash: undefined,
         borderWidth: 2.25, tension: 0, pointRadius: [], pointHoverRadius: 0, pointBackgroundColor: outOfRange.color, pointBorderColor: outOfRange.color, pointBorderWidth: 2, fill: false, spanGaps: true, segment: undefined,
@@ -140,11 +163,11 @@ export default function LineChartPanel({
       },
     },
     scales: {
-      x: { ...baseChartOptions.scales.x, ticks: { ...baseChartOptions.scales.x.ticks, ...X_AXIS_TICKS } },
+      x: { ...baseChartOptions.scales.x, ticks: { ...baseChartOptions.scales.x.ticks, ...changingTicks(labels) } },
       // Trục luôn gồm dải ngưỡng: số đo đứng yên không bị phóng thành sóng trên trục rất hẹp
       y: { ...baseChartOptions.scales.y, grace: '8%', min: yMin, max: yMax, suggestedMin: band?.min, suggestedMax: band?.max, title: axisTitle(unit) },
     },
-  } as ChartOptions<'line'>), [unit, yMin, yMax, band?.min, band?.max, formatValue, extraLine])
+  } as ChartOptions<'line'>), [labels, unit, yMin, yMax, band?.min, band?.max, formatValue, extraLine])
 
   const allPlugins = useMemo(
     () => [...(band ? [thresholdBandPlugin(band)] : []), crosshairPlugin, ...plugins],

@@ -1,3 +1,4 @@
+import { Chart, type LegendItem } from 'chart.js';
 import { format, parseISO } from 'date-fns';
 
 import type { AnalyticsRange } from '@/apis/farm-owner/analytics.api';
@@ -46,8 +47,24 @@ export const CHART_FONT = { family: 'Plus Jakarta Sans', size: 11 };
 // Chú thích biểu đồ đặt trên cùng
 export const CHART_LEGEND = { display: true, position: 'top' as const, labels: { boxWidth: 10, font: CHART_FONT } };
 
+// Mẫu nét của chú giải lấy màu, độ dày và nét đứt của chính đường (Chart.js mặc định lấy của chấm, nên nét đứt hiện thành nét liền)
+function lineLegendLabels(chart: Chart): LegendItem[] {
+  return Chart.defaults.plugins.legend.labels.generateLabels(chart).map(item => {
+    if (item.datasetIndex === undefined) return item;
+    // Cột trong biểu đồ trộn cột và đường giữ ô vuông màu
+    if (chart.getDatasetMeta(item.datasetIndex).type !== 'line') return { ...item, pointStyle: 'rect' as const };
+    const line = chart.data.datasets[item.datasetIndex] as { borderColor?: unknown; borderWidth?: unknown; borderDash?: number[] };
+    return {
+      ...item,
+      strokeStyle: typeof line.borderColor === 'string' ? line.borderColor : item.strokeStyle,
+      lineWidth: typeof line.borderWidth === 'number' ? line.borderWidth : item.lineWidth,
+      lineDash: line.borderDash ?? [],
+    };
+  });
+}
+
 // Chú giải biểu đồ đường: mẫu nét liền hoặc nét đứt đúng như đường trên biểu đồ
-export const LINE_LEGEND = { ...CHART_LEGEND, labels: { ...CHART_LEGEND.labels, font: CHART_FONT, usePointStyle: true, pointStyle: 'line' as const, boxWidth: 24 } };
+export const LINE_LEGEND = { ...CHART_LEGEND, labels: { ...CHART_LEGEND.labels, font: CHART_FONT, usePointStyle: true, pointStyle: 'line' as const, boxWidth: 24, generateLabels: lineLegendLabels } };
 
 // Tiêu đề trục biểu đồ
 export function axisTitle(text: string): { display: boolean; text: string; color: string; font: typeof CHART_FONT } {

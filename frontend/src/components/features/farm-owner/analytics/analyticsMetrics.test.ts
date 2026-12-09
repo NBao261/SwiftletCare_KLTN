@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BirdCountDailyRecord } from '@/apis/farm-owner/analytics.api';
 import {
   alignOutdoorWeather,
+  changingLabelIndexes,
   correlationStrength,
   birdCountDayWindows,
   groupBucketsByHour,
@@ -222,5 +223,17 @@ describe('thời tiết ngoài trời cạnh số đo trong nhà (ANALYTICS-FR-0
     expect(totalRainfall([point('a', 1.2), point('b', null), point('c', 0.3)])).toBeCloseTo(1.5);
     expect(totalRainfall([point('a', null)])).toBeNull();
     expect(totalRainfall([])).toBeNull();
+  });
+});
+
+describe('changingLabelIndexes', () => {
+  it('ghi mỗi ngày một lần dù nhiều điểm cùng ngày', () => {
+    const labels = ['03/12', '03/12', '03/12', '04/12', '04/12', '05/12'];
+    expect([...changingLabelIndexes(labels, 8)]).toEqual([0, 3, 5]);
+  });
+
+  it('nhiều nhãn hơn giới hạn thì cách đều', () => {
+    const labels = Array.from({ length: 10 }, (_, index) => `${index}:00`);
+    expect([...changingLabelIndexes(labels, 4)]).toEqual([0, 3, 6, 9]);
   });
 });
