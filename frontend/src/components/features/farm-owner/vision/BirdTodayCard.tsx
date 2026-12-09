@@ -1,12 +1,11 @@
 import { ArrowDownIcon, ArrowUpIcon, MoonStarsIcon, RepeatIcon, SunHorizonIcon, type Icon as PhosphorIcon } from '@phosphor-icons/react'
-import { Badge, Card } from '@/components/ui'
+import { Badge, Button, Card } from '@/components/ui'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import { birdFlowDict } from '@/constants/birdFlow.i18n'
 import { NO_VALUE, approx } from '@/constants/display'
 import { useTranslation } from '@/hooks/common/useTranslation'
-import { useHousesBirdCountToday, useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics'
+import { useHousesBirdCountCurrent, useHousesBirdCountToday, useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics'
 import { cn } from '@/lib/cn'
-import { vietnamDate } from '@/components/common/healthDay.utils'
 
 // Số ngày lấy để so với hôm qua và tính trung bình
 const TREND_DAYS = 7
@@ -26,13 +25,12 @@ function percentDelta(current: number, previous: number): number | null {
 
 // Số đếm hôm nay: chim ra, chim vào cả ngày (như số trên hình camera) và tỷ lệ chim về theo phiên
 export default function BirdTodayCard({ houseIds, houseName, horizontal = false }: BirdTodayCardProps) {
-  const { t, num } = useTranslation(birdFlowDict)
+  const { t, num, ago } = useTranslation(birdFlowDict)
   const { records, single, isLoading } = useHousesBirdCountTrends(houseIds, TREND_DAYS)
   const counts = useHousesBirdCountToday(houseIds)
-
-  // Tỷ lệ theo phiên chỉ hiện khi là của hôm nay: trước phiên sáng, bản ghi mới nhất là hôm qua
-  const latest = records[records.length - 1]
-  const todayRate = latest?.date === vietnamDate() ? latest.return_rate : null
+  // Tỷ lệ chim về hôm nay: tổng chim về chia tổng chim ra của các nhà đủ hai phiên, làm mới 30 giây/lần
+  const current = useHousesBirdCountCurrent(houseIds)
+  const todayRate = current.today?.returnRate ?? null
   const { today, sameTimeYesterday } = counts
   // So với cùng giờ hôm qua: hôm nay chưa hết ngày nên không so với cả ngày hôm qua
   const exitDelta = today.hasData && sameTimeYesterday.hasData ? percentDelta(today.exit, sameTimeYesterday.exit) : null
@@ -49,9 +47,10 @@ export default function BirdTodayCard({ houseIds, houseName, horizontal = false 
       <div>
         <h2 className="text-h2 text-charcoal">{t('today.title')}</h2>
         <p className="mt-1 text-sm text-warmGray">{houseName ? t('today.scopeHouse', { house: houseName }) : t('today.scopeAll')}</p>
+        {current.today?.updatedAt && <p className="text-small text-warmGray">{t('today.updated', { ago: ago(current.today.updatedAt) })}</p>}
       </div>
 
-      {isLoading || counts.isLoading ? (
+      {isLoading || counts.isLoading || current.isLoading ? (
         <LoadingSkeleton count={3} className="h-24 w-full" />
       ) : (
         <div className={cn('grid flex-1 grid-cols-1 gap-5', horizontal && 'md:grid-cols-3')}>
@@ -83,6 +82,9 @@ export default function BirdTodayCard({ houseIds, houseName, horizontal = false 
             horizontal={horizontal}
           />
         </div>
+      )}
+      {counts.isError && (
+        <Button variant="secondary" size="sm" className="self-start" onClick={() => counts.refetch()}>{t('today.retry')}</Button>
       )}
     </Card>
   )

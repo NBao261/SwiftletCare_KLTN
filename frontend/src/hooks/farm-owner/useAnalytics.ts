@@ -150,6 +150,7 @@ export function useHousesBirdCountBuckets(houseIds: string[]) {
     queries: houseIds.map(houseId => ({
       queryKey: ['analytics', 'bird-count-buckets', houseId],
       queryFn: () => analyticsApi.houseBirdCountBuckets(houseId).then(response => response.data.data),
+      refetchInterval: 30_000,
     })),
     combine: results => ({
       isLoading: results.some(result => result.isLoading),

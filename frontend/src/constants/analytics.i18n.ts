@@ -182,13 +182,6 @@ const vi = {
   // Chim ra, vào theo giờ
   'hourly.title': 'Chim ra, vào theo giờ',
   'hourly.subtitle': '{house} · số chim bay ra và vào, cộng theo giờ trong 24 giờ qua',
-  'hourly.exitToday': 'Chim ra hôm nay',
-  'hourly.entryToday': 'Chim vào hôm nay',
-  'hourly.returnToday': 'Tỷ lệ chim về hôm nay',
-  'hourly.updated': 'Cập nhật {ago}',
-  'hourly.noToday': 'Hôm nay chưa có số đếm',
-  'hourly.wholeDay': 'Cả ngày từ 0 giờ, như trên camera, chậm vài phút',
-  'hourly.returnPending': 'Cần đủ số đếm buổi sáng và buổi chiều',
   'hourly.empty': 'Chưa có số đếm trong 24 giờ qua. Camera chưa gửi số đếm.',
 
   // Tỷ lệ chim về theo tuần
@@ -430,13 +423,6 @@ const en: Record<AnalyticsKey, string> = {
 
   'hourly.title': 'Birds in and out by hour',
   'hourly.subtitle': '{house} · birds out and in, summed by hour over the last 24 hours',
-  'hourly.exitToday': 'Birds out today',
-  'hourly.entryToday': 'Birds in today',
-  'hourly.returnToday': 'Return rate today',
-  'hourly.updated': 'Updated {ago}',
-  'hourly.noToday': 'No count yet today',
-  'hourly.wholeDay': 'Whole day from midnight, as on the camera, a few minutes behind',
-  'hourly.returnPending': 'Needs both the morning and the evening count',
   'hourly.empty': 'No counts in the last 24 hours. The camera has not sent any count.',
 
   'bird.title': 'Weekly return rate',
