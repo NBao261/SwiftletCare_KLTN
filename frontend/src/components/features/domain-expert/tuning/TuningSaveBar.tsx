@@ -13,7 +13,7 @@ interface TuningSaveBarProps {
 
 // Nút lưu riêng của mỗi khối tham số: sáng khi có thay đổi, xám khi chưa có gì để lưu
 export default function TuningSaveBar({ changedCount, isSaving, onSave, onCancel }: TuningSaveBarProps) {
-  const { canEditParameters, ownerNeedsExpert } = useExpertDecisionRights()
+  const { canEditParameters } = useExpertDecisionRights()
   if (!canEditParameters) return null
 
   const hasChanges = changedCount > 0
@@ -24,7 +24,6 @@ export default function TuningSaveBar({ changedCount, isSaving, onSave, onCancel
         <p className={cn('text-small', hasChanges ? 'font-semibold text-charcoal' : 'text-warmGray')}>
           {hasChanges ? t('{{n}} thay đổi chưa lưu', { n: changedCount }) : t('Chưa có thay đổi')}
         </p>
-        {hasChanges && ownerNeedsExpert && <p className="text-small text-warmGray">{t('Áp dụng ngay, chuyên gia sẽ xem lại.')}</p>}
       </div>
       {/* Chưa có gì để lưu thì ẩn nút; ô nút giữ chiều cao của nút nên hiện nút lên không làm khung nhảy */}
       <div className="flex min-h-9 items-center gap-2 max-sm:min-h-11">
@@ -32,7 +31,7 @@ export default function TuningSaveBar({ changedCount, isSaving, onSave, onCancel
           <>
             <Button variant="secondary" size="sm" disabled={isSaving} onClick={onCancel}>{t('Huỷ')}</Button>
             <Button variant="accent" size="sm" loading={isSaving} onClick={onSave}>
-              {ownerNeedsExpert ? t('Lưu và báo chuyên gia') : t('Lưu')}
+              {t('Lưu')}
             </Button>
           </>
         )}

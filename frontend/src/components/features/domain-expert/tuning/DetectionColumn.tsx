@@ -28,6 +28,8 @@ interface Props {
   isLoading: boolean
   isSaving: boolean
   isResetting: boolean
+  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  readOnly?: boolean
   onSave: (v: Partial<ExpertDetectionTuning>) => void
   // Trả về true khi khôi phục được: ô đang sửa dở cũng về mặc định theo
   onReset: () => Promise<boolean> | undefined
@@ -69,7 +71,7 @@ function VerdictStatsHint({ stats }: { stats: ExpertVerdictStats[] }) {
   )
 }
 
-export default function DetectionColumn({ data, verdictStats, isLoading, isSaving, isResetting, onSave, onReset, updatedAt }: Props) {
+export default function DetectionColumn({ data, verdictStats, isLoading, isSaving, isResetting, onSave, onReset, updatedAt, readOnly = false }: Props) {
   const [form, setForm] = useState<ExpertDetectionTuning>(DEFAULT_DETECTION)
 
   // Khôi phục mặc định xong thì ô đang sửa dở về đúng số đang áp dụng, kể cả khi số đang áp dụng không đổi (đã là mặc định)
@@ -93,7 +95,7 @@ export default function DetectionColumn({ data, verdictStats, isLoading, isSavin
       title={t('Tham số phát hiện')}
       description={t('Ngưỡng để hệ thống nhận ra sự cố thiết bị và tiếng ồn')}
       help={<TuningRangeList hints={FIELDS.map(field => ({ label: t(field.label), range: field.range, defaultValue: field.defaultHint }))} />}
-      action={(
+      action={!readOnly && (
         <Button variant="icon" size="sm" onClick={handleReset} disabled={isResetting} aria-label={t('Khôi phục mặc định')} title={t('Khôi phục mặc định')}>
             <ArrowCounterClockwiseIcon size={16} weight="bold" />
           </Button>
@@ -101,7 +103,7 @@ export default function DetectionColumn({ data, verdictStats, isLoading, isSavin
     >
       <VerdictStatsHint stats={verdictStats} />
 
-      <fieldset disabled={isSaving} className="divide-y divide-warmGray/10">
+      <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
         {FIELDS.map(field => (
           <TuningStepperInput key={field.key} label={t(field.label)} value={form[field.key] ?? DEFAULT_DETECTION[field.key]}
             onChange={set(field.key)} min={field.min} max={field.max} step={field.step} decimals={field.decimals} unit={field.unit} />
@@ -109,7 +111,7 @@ export default function DetectionColumn({ data, verdictStats, isLoading, isSavin
       </fieldset>
 
       {updatedAt && <p className="text-small text-warmGray">{t('Cập nhật gần nhất: {{time}}', { time: updatedAt })}</p>}
-      <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={() => setForm(base)} />
+      {!readOnly && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={() => setForm(base)} />}
     </SectionCard>
   )
 }

@@ -1,5 +1,4 @@
 import { CoefficientProposal, ICoefficientProposal, type CoefficientProposalStatus } from '@/models/coefficientProposal.model'
-import { User } from '@/models/user.model'
 import { logAction } from '@/services/auditLog.service'
 import { formatChanges, notifyExpertDecision } from '@/services/expertActivity.service'
 import { applyFuzzyTuning } from '@/services/farm.service'
@@ -21,48 +20,6 @@ async function currentSuggestion(user: CurrentUser, zoneId: string) {
 }
 
 const SUBMIT_ATTEMPTS = 3
-
-// Chụp giá trị lúc gửi. Farm chưa có chuyên gia thì 409 (Farm Owner áp trực tiếp)
-export async function submitProposal(user: CurrentUser, zoneId: string): Promise<ICoefficientProposal> {
-  const { zone, farm } = await assertZoneAccess(zoneId, user)
-  if (user.role !== 'FARM_OWNER') throw ForbiddenError('Chỉ chủ nhà yến gửi đề xuất cho chuyên gia')
-  if (!(await farmHasActiveExpert(farm))) {
-    throw ConflictError('Trang trại chưa có chuyên gia, bạn áp gợi ý trực tiếp ở trang Ngưỡng & hệ số mờ')
-  }
-  const { suggestion, predicted } = await currentSuggestion(user, zoneId)
-
-  // Unique index: lần tạo sau gặp E11000, chạy lại để đề xuất mới nhất thắng
-  let proposal: ICoefficientProposal | undefined
-  for (let attempt = 1; !proposal; attempt++) {
-    await CoefficientProposal.updateMany({ zone_id: zone._id, status: 'PROPOSED' }, { status: 'SUPERSEDED' })
-    try {
-      proposal = await CoefficientProposal.create({
-        zone_id: zone._id, farm_id: farm._id, submitted_by: user._id, source: 'OWNER',
-        suggested_values: suggestion, current_values: zone.toObject().fuzzy_tuning, predicted,
-      })
-    } catch (err) {
-      if ((err as { code?: number }).code !== 11000 || attempt >= SUBMIT_ATTEMPTS) throw err
-    }
-  }
-  await logAction(user._id, 'PROPOSAL_SUBMITTED', 'coefficient_proposal', String(proposal._id), {
-    zone_id: String(zone._id), house_id: String(zone.house_id), suggested: suggestion,
-  }, { farmId: String(farm._id) })
-  await notifyExpertsOfProposal(farm._id, user, zone.name, String(proposal._id))
-  return proposal
-}
-
-async function notifyExpertsOfProposal(farmId: unknown, owner: CurrentUser, zoneName: string, proposalId: string) {
-  try {
-    const [experts, author] = await Promise.all([findFarmExperts(farmId), User.findById(owner._id).select('full_name').lean()])
-    await Promise.all(experts.map(expertId => createInAppNotification(expertId, {
-      title: `Cần duyệt: ${author?.full_name ?? owner.email} đề xuất hệ số điều khiển mờ`,
-      body: `Zone "${zoneName}": gợi ý của hệ thống chờ chuyên gia duyệt hoặc từ chối.`,
-      ref: { kind: 'coefficient_proposal', id: proposalId },
-    })))
-  } catch (err) {
-    logger.warn('Báo chuyên gia về đề xuất hệ số thất bại', { err, proposalId })
-  }
-}
 
 // Rà soát đóng cắt mở thay đề xuất đang chờ của Zone; không áp gì
 export async function openSwitchingProposal(
@@ -186,7 +143,7 @@ export async function listProposals(user: CurrentUser, query: ListProposalsQuery
   return { records, total, page, limit }
 }
 
-// Farm có chuyên gia thì Farm Owner bị 403, phải gửi đề xuất
+// Farm có chuyên gia thì chỉ chuyên gia áp gợi ý (BR-22)
 export async function applySuggestionDirect(user: CurrentUser, zoneId: string) {
   const chain = await assertZoneAccess(zoneId, user)
   await assertExpertDecision(chain.farm, user)

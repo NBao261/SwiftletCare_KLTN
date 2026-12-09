@@ -70,67 +70,39 @@ async function seed({ withExpert = true } = {}) {
   const t = { owner: tokenFor(owner._id, 'FARM_OWNER'), expert: tokenFor(expert._id, 'DOMAIN_EXPERT') }
   const send = (method: 'get' | 'put' | 'post', path: string, token: string, body: object = {}) =>
     request(app)[method](path).set('Authorization', `Bearer ${token}`).send(body)
-  const submit = () => send('post', '/expert-activity/proposals', t.owner, { zoneId: String(zone._id) })
+  // Đề xuất cũ của Farm Owner còn chờ: ghi như route gửi đề xuất đã ghi trước khi bị bỏ
+  const submit = async () => {
+    await CoefficientProposal.updateMany({ zone_id: zone._id, status: 'PROPOSED' }, { status: 'SUPERSEDED' })
+    const proposal = await CoefficientProposal.create({
+      zone_id: zone._id, farm_id: farm._id, submitted_by: owner._id, source: 'OWNER',
+      suggested_values: SUGGESTION, current_values: (await Zone.findById(zone._id).lean())!.fuzzy_tuning, predicted: PREDICTED,
+    })
+    return JSON.parse(JSON.stringify(proposal))
+  }
   return { owner, expert, farm, zone, t, send, submit }
 }
 
 const fuzzyOf = async (zoneId: unknown) => (await Zone.findById(zoneId).lean())!
 
-describe('Farm Owner gửi đề xuất (EXPERT-FR-011)', () => {
-  it('PROPOSED kèm gợi ý và hệ số đang dùng; chuyên gia được báo; hệ số Zone chưa đổi', async () => {
-    const { expert, zone, submit } = await seed()
-    const res = await submit().expect(201)
-    expect(res.body.data).toMatchObject({
-      status: 'PROPOSED', suggested_values: SUGGESTION, predicted: PREDICTED,
-      current_values: expect.objectContaining({ fuzzy_humidity_band: 8, fuzzy_temp_band: 4, fuzzy_fan_dry_level: 40 }),
-    })
-    expect((await fuzzyOf(zone._id)).fuzzy_tuning.fuzzy_humidity_band).toBe(8)
-    expect((await Notification.findOne({ user_id: expert._id }).lean())?.ref).toMatchObject({ kind: 'coefficient_proposal' })
-  })
-
-  it('gửi lần nữa → đề xuất cũ SUPERSEDED; chuyên gia tự sửa hệ số → SUPERSEDED', async () => {
-    const { zone, t, send, submit } = await seed()
-    const first = (await submit().expect(201)).body.data
-    const second = (await submit().expect(201)).body.data
-    expect((await CoefficientProposal.findById(first._id).lean())!.status).toBe('SUPERSEDED')
-
-    await send('put', `/farms/zones/${zone._id}/fuzzy-tuning`, t.expert, { fuzzy_temp_band: 6 }).expect(200)
-    expect((await CoefficientProposal.findById(second._id).lean())!.status).toBe('SUPERSEDED')
-  })
-
-  it('Farm Owner tự sửa hệ số sau khi gửi → đề xuất SUPERSEDED, chuyên gia không duyệt đè được (409)', async () => {
-    const { zone, t, send, submit } = await seed()
-    const proposal = (await submit().expect(201)).body.data
-    await send('put', `/farms/zones/${zone._id}/fuzzy-tuning`, t.owner, { fuzzy_temp_band: 6 }).expect(200)
-    expect((await CoefficientProposal.findById(proposal._id).lean())!.status).toBe('SUPERSEDED')
-    await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.expert).expect(409)
-    expect((await fuzzyOf(zone._id)).fuzzy_tuning.fuzzy_temp_band).toBe(6)
-  })
-
-  it('gửi 2 lần cùng lúc → đúng 1 đề xuất PROPOSED, cái kia SUPERSEDED', async () => {
-    const { zone, submit } = await seed()
-    await Promise.all([submit().expect(201), submit().expect(201)])
-    const statuses = (await CoefficientProposal.find({ zone_id: zone._id }).lean()).map(p => p.status).sort()
-    expect(statuses).toEqual(['PROPOSED', 'SUPERSEDED'])
-  })
-
-  it('không có gợi ý → 409 kèm lý do; farm chưa có chuyên gia → 409', async () => {
-    const s = await seed()
-    suggest(null, 'Cần ít nhất 3 ngày dữ liệu')
-    const res = await s.submit().expect(409)
-    expect(res.body.error.message).toContain('3 ngày')
-
-    suggest(SUGGESTION)
-    const solo = await seed({ withExpert: false })
-    await solo.submit().expect(409)
+describe('đề xuất cũ của Farm Owner (EXPERT-FR-011)', () => {
+  it('Farm Owner không còn gửi đề xuất: farm có chuyên gia thì chuyên gia tự chỉnh hệ số', async () => {
+    const { zone, t, send } = await seed()
+    await send('post', '/expert-activity/proposals', t.owner, { zoneId: String(zone._id) }).expect(404)
     expect(await CoefficientProposal.countDocuments()).toBe(0)
+  })
+
+  it('chuyên gia tự sửa hệ số → đề xuất đang chờ SUPERSEDED', async () => {
+    const { zone, t, send, submit } = await seed()
+    const proposal = await submit()
+    await send('put', `/farms/zones/${zone._id}/fuzzy-tuning`, t.expert, { fuzzy_temp_band: 6 }).expect(200)
+    expect((await CoefficientProposal.findById(proposal._id).lean())!.status).toBe('SUPERSEDED')
   })
 })
 
 describe('chuyên gia duyệt / từ chối (Report 3 §6.11)', () => {
   it('duyệt → hệ số áp, lịch sử SUGGESTION_APPROVED, APPROVED, Farm Owner nhận đúng 1 thông báo', async () => {
     const { owner, zone, t, send, submit } = await seed()
-    const proposal = (await submit().expect(201)).body.data
+    const proposal = await submit()
     await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.expert).expect(200)
 
     const after = await fuzzyOf(zone._id)
@@ -142,7 +114,7 @@ describe('chuyên gia duyệt / từ chối (Report 3 §6.11)', () => {
 
   it('áp hệ số lỗi → đề xuất về lại PROPOSED, hệ số giữ nguyên, duyệt lại được', async () => {
     const { zone, t, send, submit } = await seed()
-    const proposal = (await submit().expect(201)).body.data
+    const proposal = await submit()
     jest.spyOn(farmService, 'applyFuzzyTuning').mockRejectedValueOnce(new Error('Mất kết nối DB'))
     await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.expert).expect(500)
 
@@ -155,7 +127,7 @@ describe('chuyên gia duyệt / từ chối (Report 3 §6.11)', () => {
 
   it('lịch sử hoạt động: duyệt đề xuất là 1 dòng PROPOSAL_APPROVED, không thêm dòng FUZZY_TUNING_UPDATED', async () => {
     const { farm, t, send, submit } = await seed()
-    const proposal = (await submit().expect(201)).body.data
+    const proposal = await submit()
     await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.expert).expect(200)
     const res = await send('get', `/expert-activity?farmId=${farm._id}`, t.owner).expect(200)
     expect(res.body.data.map((e: { action: string }) => e.action)).toEqual(['PROPOSAL_APPROVED'])
@@ -163,7 +135,7 @@ describe('chuyên gia duyệt / từ chối (Report 3 §6.11)', () => {
 
   it('từ chối thiếu lý do → 422; có lý do → REJECTED, hệ số giữ nguyên', async () => {
     const { zone, t, send, submit } = await seed()
-    const proposal = (await submit().expect(201)).body.data
+    const proposal = await submit()
     await send('put', `/expert-activity/proposals/${proposal._id}/reject`, t.expert, { note: '  ' }).expect(422)
     const res = await send('put', `/expert-activity/proposals/${proposal._id}/reject`, t.expert, { note: 'Mùa mưa, giữ hệ số cũ' }).expect(200)
     expect(res.body.data).toMatchObject({ status: 'REJECTED', note: 'Mùa mưa, giữ hệ số cũ' })
@@ -172,7 +144,7 @@ describe('chuyên gia duyệt / từ chối (Report 3 §6.11)', () => {
 
   it('đề xuất đã đóng → 409; Farm Owner không duyệt được (403)', async () => {
     const { t, send, submit } = await seed()
-    const proposal = (await submit().expect(201)).body.data
+    const proposal = await submit()
     await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.owner).expect(403)
     await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.expert).expect(200)
     await send('put', `/expert-activity/proposals/${proposal._id}/approve`, t.expert).expect(409)
@@ -181,8 +153,8 @@ describe('chuyên gia duyệt / từ chối (Report 3 §6.11)', () => {
 
   it('danh sách đề xuất theo farm, lọc trạng thái', async () => {
     const { farm, t, send, submit } = await seed()
-    await submit().expect(201)
-    await submit().expect(201)
+    await submit()
+    await submit()
     const res = await send('get', `/expert-activity/proposals?farmId=${farm._id}&status=PROPOSED`, t.expert).expect(200)
     expect(res.body.meta.total).toBe(1)
   })

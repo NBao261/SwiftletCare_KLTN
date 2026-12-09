@@ -35,7 +35,7 @@ const STATUS_FILTERS: { value: ConfigProfileStatus | 'ALL'; label: string }[] = 
 ]
 
 export default function DomainExpertProfilesPage() {
-  // Farm Owner soạn bản nháp, chỉ chuyên gia duyệt
+  // Farm Owner soạn nháp chỉ khi farm chưa có chuyên gia; chỉ chuyên gia duyệt
   const { isExpert, canEditParameters, ownerNeedsExpert, farmKnown } = useExpertDecisionRights()
   const { selectedFarmId } = useZoneStore()
   const farmId = selectedFarmId ?? undefined
@@ -70,7 +70,7 @@ export default function DomainExpertProfilesPage() {
         pushToast('Đã cập nhật hồ sơ.', 'success')
       } else {
         await createMut.mutateAsync(input)
-        pushToast(ownerNeedsExpert ? t('Đã tạo hồ sơ bản nháp. Chuyên gia duyệt rồi bạn mới áp được.') : t('Đã tạo hồ sơ bản nháp.'), 'success')
+        pushToast(t('Đã tạo hồ sơ bản nháp.'), 'success')
       }
       setDrawerOpen(false)
     } catch (err) {

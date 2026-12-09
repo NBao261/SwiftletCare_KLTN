@@ -102,7 +102,7 @@ export const MENU_ACCESS: { path: string; roles: Role[] }[] = [
   { path: '/domain-expert/reviews',         roles: EXPERT_DECISION_ROLES },
   { path: '/domain-expert/tuning',          roles: FARM_WORK_ROLES },
   { path: '/domain-expert/counting-schedule',     roles: FARM_WORK_ROLES },
-  { path: '/domain-expert/counting-ring',         roles: FARM_WORK_ROLES },
+  { path: '/domain-expert/counting-ring',         roles: EXPERT_DECISION_ROLES },
   { path: '/domain-expert/weather-rules',         roles: FARM_WORK_ROLES },
   { path: '/domain-expert/reports',               roles: EXPERT_ROLES },
   { path: '/domain-expert/profiles',              roles: EXPERT_DECISION_ROLES },

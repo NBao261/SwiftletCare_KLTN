@@ -8,9 +8,9 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.6.0 (Review 2, final scope) |
-| Date | 08/12/2026 |
-| Requirements baseline | Report 3 – SRS 4.5.1 (`docs/reports/report3-srs.md`) |
+| Document version | 2.7.0 (Review 2, final scope) |
+| Date | 09/12/2026 |
+| Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
 All diagrams in this document are written in Mermaid and kept in the repository with the text. The API contract is `docs/api/api-spec.yaml` (OpenAPI 3.0, served at `/api-docs`); the database script is `docs/database/init.mongo.js`.
@@ -223,7 +223,7 @@ Every AI output merged into `develop` passes code review and CI first (guideline
 | D4 | Database | Relational (PostgreSQL); time-series DB; MongoDB | **MongoDB** with Mongoose: telemetry as documents with TTL (90 days), flexible embedded histories (thresholds, tuning), one store for the whole system; schema enforced by `$jsonSchema` validators generated from the models | Section 6 |
 | D5 | Where bird counting runs | Raspberry Pi at the house; cloud GPU server fed by the camera stream; desktop PC at the house; **the team's spare PC at a member's home** | **Spare PC at a member's home, reading the camera over the Internet**: no new hardware and more compute than a Raspberry Pi, no paid GPU server, and the machine stays dry and is maintained where the team lives instead of in a humid house nobody visits. The house's VNPT line has a static public IP, so the camera's RTSP feed (1080p, about 2 Mbps) is pulled over TCP through one forwarded port. Costs: the house's uplink carries the feed during the sessions; an outage of either line leaves the session incomplete (VISION-FR-020); the forwarded port answers only the AI node's static public IP (source-IP rule on the house modem, NFR-10 e) and the camera has a strong password, entered by the Farm Owner on the web and fetched by the AI node (D22). Checked by a 24-hour pull test and by counting the same clip read locally and over the Internet; throughput is measured on this PC (NFR-04). One camera per entrance, counts per house | VISION-FR-002, 020, THREAT-FR-010, NFR-04 |
 | D6 | Counting geometry | Straight virtual line; ring around the hole with tracking only near it; ring with whole-frame tracking | **Whole-frame tracking and a closed ring around the hole, with extrapolation of fast tracks**: birds leave the hole in every direction, so a line misses some; at the hole a bird is a 1–2-frame blur moving 150–200 px/frame (clip of 22/10/2026), so tracking near the hole alone never gives it an identity — tracked over the whole room it already has one, and a fast track lost just outside the ring is counted by its last velocity. Each track counts once, from where it appeared and where it was lost, so birds circling at the hole do not add counts now that the morning counts only exits and the evening only entries (BR-12) | VISION-FR-004, 005, 009, 018, BR-25 |
-| D7 | Expert in the loop | Expert approval blocks every change; changes apply at once with no review | **Three groups (BR-22): the owner's parameter changes (thresholds, coefficients, detection parameters, return-rate drop, health levels, counting schedule and ring) apply at once and open a review item; weather rules, configuration profiles, recommendation rules and system suggestions wait for the expert's approval; inferred-alert verdicts and conclusions stay the expert's, with a one-time reminder from the owner; without an expert the owner decides** — safety on site is never blocked, every parameter is still validated, and what acts on the houses by itself (weather offsets, profiles, rules, machine suggestions) is checked by the expert first | EXPERT-FR-010, 011, 014, 016, ENV-FR-030, BR-22 |
+| D7 | Expert in the loop | Expert approval blocks every change; changes apply at once with no review; the owner's parameter changes apply at once and open a review item (until 09/12/2026) | **Three groups (BR-22): the expert sets the parameters (thresholds, coefficients, detection parameters, return-rate drop, health levels, counting schedule and ring) and the rules and profiles (weather rules, configuration profiles, recommendation rules, system suggestions), and the owner reads them; a recommendation the owner accepts that changes parameters applies at once and opens a review item; inferred-alert verdicts and conclusions stay the expert's, with a one-time reminder from the owner** — one person answers for the parameters of a farm, so the owner and the expert never undo each other's values; safety on site is never blocked (overrides, acknowledgements and Work Orders stay the owner's), and every parameter is still validated | EXPERT-FR-010, 011, 014, 016, ENV-FR-030, BR-22 |
 | D8 | Live video path | Through the backend; dedicated video server | **MediaMTX** with short-lived viewing tokens checked by the backend: the API never carries video, raw feed only for the pipeline | VISION-FR-013 |
 | D9 | Device identity and setup | Technician types device ID and key on a web console; QR code shown on the controller's AP-mode page; small display on the board; Bluetooth (BLE) provisioning; **printed label QR code plus a code on each floor** | **Printed label with device ID and activation key, and a floor code**: the ESP32 has no display or code of its own, and a label needs no hardware or firmware change because the key is checked only by the backend and never stored on the controller. Floors share one Wi-Fi network, so the floor cannot be told by radio; scanning its code replaces choosing from a list. Farm, house and zone are kept only by the backend (D3), so they are never entered on the device and a move, online or offline, needs no visit. A display or BLE would add hardware or much more firmware for the same two steps. **Flashing firmware and identity:** the stock screen opens a controller plugged in over USB (Web Serial in Chrome or Edge on a computer) with `esptool-js`, Espressif's JavaScript flasher, which puts the chip in the ROM bootloader and reads its MAC, so the board needs no firmware and does not have to boot; the page proposes an ID from the MAC (a chip already in stock keeps its ID) and the stock entry keeps the MAC. It then writes, in one pass, the latest factory image (bootloader, partition table, `boot_app0` and application merged by `pio run -e esp32prod -t factory`) with its NVS partition (0x9000–0xE000) replaced by one the page builds holding namespace `identity` (device ID, broker credential, broker address; byte for byte what `esp_idf_nvs_partition_gen` makes from the CSV of `tools/flash_identity.py`, which stays as a fallback), and restarts the board. The credential is never copied and the label is printed while the board is in hand; Wi-Fi and settings stored before are erased, since the Farm Owner enters Wi-Fi in AP mode at installation. Rejected: asking the running firmware over serial (`SC INFO` / `SC SET`, firmware 2.4.0, still in the firmware for manual use), because the board must first finish booting, Wi-Fi attempts included, and a blank board needs a separate firmware step before it can answer. The Administrator uploads the image into a private catalog (collection `firmware_images`, object storage) that the backend checks (size within the partition table, image header, version string) and serves only through an authenticated route with its SHA-256, which the page checks before writing. Rejected: GitHub Releases, because the repository is public and the build embeds the values of `Secrets.h`. USB access already allows reflashing the whole chip (no secure boot), so the command opens no new path; an ID already held is replaced only with `force` | FARM-FR-003, 003c, 007, 007b, 010, 011, 012, BR-26, 27 |
 | D10 | How the sources are combined into a house's health | Weighted health score; classifier trained on labelled days; **transparent rules with agreement between sources** | **Rules with agreement**: no source gives weights, and there are no labelled days to train on yet; each source is compared with the house's own past or with sourced ranges, a status needs two sources to reach `ACTION`, every status lists the indicators behind it, and the levels are set by the expert. The rules are judged by agreement with practitioners' on-site ratings (NFR-14); a learned model can be tried later on the rated days | ANALYTICS-FR-012, 014, BR-28…31 |
@@ -342,9 +342,9 @@ Background jobs:
 
 Both clients follow the same pattern: TanStack Query for server state, Zustand for session state, axios for REST, socket.io-client for real-time events, one route group per role, data from the API only (no mock data). The web application is a PWA with the Farm Owner, Farm Technician, Domain Expert and Administrator screens; the mobile application uses Expo Router and serves the Farm Owner, the Farm Technician and the Domain Expert with the scope of the registration form (3.2 b): monitoring, count analytics and the live stream, alerts with push, manual override, device setup by QR code, daily health status, reports and ratings, harvest logging, and expert validation and tuning.
 
-Domain Expert on the web: the expert reads the Farm Owner's operational pages (dashboard, analytics, vision, devices, harvests) in read-only mode, without a copy of them, and works in its own area for its decisions (work queue, alert verdicts, detection parameters, counting ring and schedule, thresholds and coefficients, reports and conclusions, activity history); those decision pages open to a Farm Owner, who decides there while the farm has no expert and, on a farm with one, changes parameters with a review item, sends proposals and reminds the expert (BR-22), the backend deciding who may act.
+Domain Expert on the web: the expert reads the Farm Owner's operational pages (dashboard, analytics, vision, devices, harvests) in read-only mode, without a copy of them, and works in its own area for its decisions (work queue, alert verdicts, detection parameters, counting ring and schedule, thresholds and coefficients, reports and conclusions, activity history); those decision pages open to a Farm Owner, who reads them and reminds the expert (BR-22), the backend deciding who may act.
 
-Live stream (VISION-FR-013): the web plays WebRTC (WHEP) and the mobile app plays HLS with `expo-video`, both from MediaMTX with the same 60-second token. Session replay (VISION-FR-021): the vision page of the web and the camera screen of the mobile app list the recorded sessions of a day (morning, evening, temporary windows) with the gaps when the AI node was offline, and play its 10-minute pieces one after another as fMP4 straight from the object storage, with links signed for 1 h that the page fetches again when they expire; the evidence of an inferred alert opens the recording at the alert time (ALERT-FR-014). The counting-ring editor draws the ring over a frame of the stream (web for the Domain Expert, mobile for the Farm Technician on site, VISION-FR-018).
+Live stream (VISION-FR-013): the web plays WebRTC (WHEP) and the mobile app plays HLS with `expo-video`, both from MediaMTX with the same 60-second token. Session replay (VISION-FR-021): the vision page of the web and the camera screen of the mobile app list the recorded sessions of a day (morning, evening, temporary windows) with the gaps when the AI node was offline, and play its 10-minute pieces one after another as fMP4 straight from the object storage, with links signed for 1 h that the page fetches again when they expire; the evidence of an inferred alert opens the recording at the alert time (ALERT-FR-014). The counting-ring editor draws the ring over a frame of the stream (web and mobile, used by the Domain Expert, VISION-FR-018).
 
 Push (ALERT-FR-002): after sign-in the mobile app gets the FCM device token with `expo-notifications` and registers it with the API; sign-out removes it; the backend deletes a token that FCM reports invalid.
 
@@ -362,7 +362,7 @@ Work Order outcome (OPS-FR-010): the done step of a repair Work Order, on the we
 
 Relay log (ENV-FR-031, ANALYTICS-FR-018, 019): the zone page of the web and the zone screen of the mobile app get a relay log for the Farm Owner, the Farm Technician of the house and the Domain Expert: switches per hour of each relay against its daily budget, offline hours marked, the list of changes with their cause and the readings behind it, and the latest daily review with a link to its proposal.
 
-**Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, the counting rings, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
+**Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
 
 ### 5.5 Engineering Constants in the Code
 
@@ -600,7 +600,7 @@ erDiagram
     array stage_history
     array technicians "user_id, primary, roster shifts"
     array weather_rules "condition, offset, max duration"
-    object weather_rules_proposal "rules proposed by the Farm Owner, proposed_by, proposed_at (BR-22)"
+    object weather_rules_proposal "rules a Farm Owner proposed before 09/12/2026, proposed_by, proposed_at (BR-22)"
     array tuning_history
     bool is_deleted
     date deleted_at
@@ -1283,8 +1283,8 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PENDING_REVIEW : owner edits or resets on a farm with expert (EXPERT-FR-010)
-  PENDING_REVIEW --> PENDING_REVIEW : owner changes again, original values kept (EXPERT-FR-010)
+  [*] --> PENDING_REVIEW : owner accepts a recommendation changing parameters on a farm with expert (EXPERT-FR-010, 018)
+  PENDING_REVIEW --> PENDING_REVIEW : another accepted change of the group, original values kept (EXPERT-FR-010)
   PENDING_REVIEW --> ACCEPTED : expert accepts (EXPERT-FR-010)
   PENDING_REVIEW --> REVERTED : expert reverts, values restored (EXPERT-FR-010)
   PENDING_REVIEW --> ADJUSTED : expert saves new values (EXPERT-FR-010, 004)
@@ -1301,7 +1301,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PROPOSED : owner submits a suggestion, or the daily switching review opens one (EXPERT-FR-011, ANALYTICS-FR-019)
+  [*] --> PROPOSED : the daily switching review opens one (EXPERT-FR-011, ANALYTICS-FR-019)
   PROPOSED --> APPROVED : expert approves, coefficients applied (EXPERT-FR-011)
   PROPOSED --> REJECTED : expert rejects with note (EXPERT-FR-011)
   PROPOSED --> SUPERSEDED : newer proposal or any edit (EXPERT-FR-011)
@@ -1668,14 +1668,10 @@ flowchart TB
   subgraph O[Farm Owner]
     O1[Watch live count and stream,<br/>trends]
   end
-  subgraph T[Farm Technician]
-    T1[Draw or adjust the counting ring<br/>on the live frame, on site]
-  end
   subgraph E[Domain Expert]
     E1[Draw counting ring,<br/>set seasonal windows]
     E2[Confirm or reject alert]
   end
-  T1 --> A1
   A4 --> B1
   A5 --> O1
   B1 --> O1
@@ -1698,7 +1694,7 @@ flowchart TB
     B1[Attach evidence: environment and noise ±30 min,<br/>bird counts and recording for noise, earlier verdicts] --> B2[Queue for the expert,<br/>notify in app]
     B3[Store verdict, audit,<br/>notify the Farm Owners]
   end
-  subgraph E[Domain Expert - the Farm Owner on a farm without one, BR-22]
+  subgraph E[Domain Expert]
     E1{Real event?} -- yes --> E2[CONFIRMED]
     E1 -- no --> E3[REJECTED with note:<br/>alert DISMISSED]
     E3 --> E4[Tune detection parameters<br/>if needed - MF-05]
@@ -1722,34 +1718,35 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  subgraph O[Farm Owner]
-    O1[Edit thresholds, coefficients, detection parameters,<br/>health levels, counting ring or schedule,<br/>applied at once] --> O2[Review item for the expert]
-    O3[Submit a suggestion, propose weather rules,<br/>draft a profile or a recommendation rule]
+  subgraph O[Farm Owner - reads the parameters, BR-22]
+    O1[Accept a recommendation that changes<br/>thresholds or coefficients, applied at once] --> O2[Review item for the expert]
+    O3[Apply an approved profile to houses]
     O4[Read the expert's decisions]
   end
   subgraph B[Backend]
-    B1[Coefficient suggestion from<br/>≥ 3 days of data, BR-06]
+    B1[Coefficient suggestion from<br/>≥ 3 days of data, BR-06,<br/>or the daily switching review]
     B2{Within the ranges<br/>of BR-05, BR-09?} -- no --> B3[Reject 400]
     B2 -- yes --> B4[New configuration version,<br/>history, audit, notify]
     B5{Reported version<br/>= zone version?} -- yes --> B6[Configuration applied]
     B5 -- no, 3 heartbeats --> B7[CONFIG_MISMATCH - MF-02]
   end
-  subgraph E[Domain Expert - the Farm Owner on a farm without one, BR-22]
-    E1{Owner change OK?} -- yes --> E2[Accept]
+  subgraph E[Domain Expert]
+    E1{Accepted change OK?} -- yes --> E2[Accept]
     E1 -- no --> E3[Revert or adjust]
-    E4{Approve the proposal?} -- yes --> E5[Apply it]
+    E4{Apply the suggestion?} -- yes --> E5[Apply it]
     E4 -- no --> E6[Reject with note]
-    E7[Tune detection parameters,<br/>counting ring and schedule, weather rules]
+    E7[Set thresholds, coefficients, detection parameters,<br/>health levels, counting ring and schedule,<br/>weather rules, profiles, recommendation rules]
   end
   subgraph C[Controller and AI node]
     C1[Receive retained configuration,<br/>report applied version]
   end
   O1 --> B2
   O1 --> O2 --> E1
-  B1 --> O3 --> E4
+  O3 --> B2
+  B1 --> E4
   E3 & E5 & E7 --> B2
   B4 --> C1 --> B5
-  E2 & E3 & E5 & E6 --> O4
+  E2 & E3 & E5 & E6 & E7 --> O4
   B6 --> O4
 ```
 
@@ -2102,6 +2099,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.0 | 09/12/2026 | The Domain Expert sets the parameters (Report 3 4.7.0, BR-22, BM03 row 29): D7 rewritten, the Farm Owner reads groups A and B and the backend rejects its changes with 403; the owner-only proposal routes `POST /expert-activity/proposals` and `POST /farms/houses/{houseId}/weather-rules/proposal` are removed; review items now come from accepted recommendations, and items and proposals opened earlier are reviewed to the end; the Farm Technician no longer draws the counting ring and AD-03 loses its lane (Sections 4, 5.4, 6.1, 8.10, 8.11, 9.3, 9.5) |
 | 2.6.0 | 08/12/2026 | Session recordings in the object storage (Report 3 4.6.0): D26 and DF-20 move the kept segments to the R2 bucket and keep them 15 days; the replay plays the stored pieces with links of 1 h instead of the MediaMTX playback server, so `/playback` leaves the deployment (Sections 5.3, 5.4, 5.5, 6.3, 11) |
 | 2.5.1 | 08/12/2026 | Section 7.3 event `DATA_CHANGED`: every open screen reloads what it shows when data change, so the pages of every role update without a reload |
 | 2.5.0 | 08/12/2026 | Forecast warnings settled by the readings (Report 3 4.5.0, BM03 row 28): `FORECAST_BREACH` resolves itself as `REACHED` or `NOT_REACHED` and leaves AD-04 (Section 9.2 and 9.4, the `forecast` job); the evidence keeps the bird counts and the recording for `NOISE_ANOMALY` only; `ALERT.metadata` holds the predicted breach and the outcome (Section 6) |

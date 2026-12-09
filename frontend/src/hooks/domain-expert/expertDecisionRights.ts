@@ -3,9 +3,9 @@ import type { Role } from '@/types'
 export interface ExpertDecisionRights {
   // Nhóm C: kết luận cảnh báo suy luận: Domain Expert, hoặc Farm Owner khi farm chưa có chuyên gia
   canDecide: boolean
-  // Nhóm A: Domain Expert và Farm Owner
+  // Thông số, luật, hồ sơ: Domain Expert, hoặc Farm Owner khi farm chưa có chuyên gia
   canEditParameters: boolean
-  // Farm có chuyên gia: nhóm A mở mục duyệt, nhóm B chờ duyệt, nhóm C nhắc được
+  // Farm Owner trên farm có chuyên gia: chỉ xem, nhắc chuyên gia được
   ownerNeedsExpert: boolean
   // Việc chỉ Domain Expert làm, kể cả khi farm chưa có chuyên gia: duyệt, kết luận báo cáo và mùa vụ
   isExpert: boolean
@@ -23,8 +23,8 @@ export function expertDecisionRights(role: Role | undefined, farm: { has_active_
   const ownerCanDecide = isOwner && farm?.has_active_expert === false
   return {
     canDecide: isExpert || ownerCanDecide,
-    // Chưa biết farm thì chưa mở cho Farm Owner: không đoán được thay đổi có mở mục duyệt hay không
-    canEditParameters: isExpert || (isOwner && farmKnown),
+    // Chưa biết farm thì chưa mở cho Farm Owner: chưa biết có chuyên gia hay không
+    canEditParameters: isExpert || ownerCanDecide,
     ownerNeedsExpert: isOwner && farm?.has_active_expert === true,
     isExpert,
     ownerReadOnly: isOwner && !ownerCanDecide,
