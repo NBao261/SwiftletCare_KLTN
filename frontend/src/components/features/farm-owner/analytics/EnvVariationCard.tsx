@@ -16,7 +16,6 @@ import type { AnalyticsRange } from '@/apis/farm-owner/analytics.api';
 import type { Thresholds, ZoneThresholdHistoryEntry } from '@/types';
 import { thresholdSource } from '@/components/features/farm-owner/dashboard/dashboardMetrics';
 import { NO_VALUE } from '@/constants/display';
-import { useTelemetry } from '@/hooks/farm-owner/useTelemetry';
 import LoadError from '@/components/ui/LoadError'
 
 // 1 bản ghi thời tiết ngoài trời là số liệu của 1 giờ
@@ -54,10 +53,9 @@ function diffLine(indoor: Array<number | null>, outdoor: Array<number | null>, d
 
 // Môi trường trong nhà theo thời gian: nhiệt độ, độ ẩm so với ngoài trời, rồi NH3, CO2 với mức cảnh báo; số hiện tại ở đầu
 export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory }: EnvVariationCardProps): JSX.Element {
-  const { t, exact, ago, date, num, hourMinute } = useTranslation(analyticsDict);
+  const { t, exact, date, num, hourMinute } = useTranslation(analyticsDict);
   const [range, setRange] = useState<AnalyticsRange>('24h');
   const { data, isLoading, isError, error, refetch } = useEnvSummary(zoneId, range);
-  const telemetry = useTelemetry(zoneId);
 
   const rangeOptions = ANALYTICS_RANGES.map(value => ({ value, label: t(`range.${value}`) }));
 
@@ -160,9 +158,9 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     { label: t('env.nowOutdoorHumidity'), value: model.latestOutdoor?.humidity == null ? NO_VALUE : num(model.latestOutdoor.humidity, 0), unit: '%', sub: relation(model.latestOutdoor?.humidity, model.nowIndoorHumidity, '%') },
   ];
 
-  // Khí hiện tại: số đo thật mới nhất, không phải trung bình của biểu đồ, nên một đợt vượt ngưỡng ngắn vẫn thấy ở mọi khoảng; chỉ cảnh báo, không điều khiển quạt
+  // Khí cao nhất của khoảng: biểu đồ trung bình theo bucket làm mất đợt vượt ngưỡng ngắn; số đo hiện tại đã có ở Tổng quan; khí chỉ cảnh báo, không điều khiển quạt
   const gasItem = (label: string, value: number | undefined, max: number | undefined, decimals: number): StatItem | null => {
-    if (value === undefined) return null;
+    if (value === undefined || value === null) return null;
     const isOver = max !== undefined && value > max;
     return {
       label,
@@ -170,12 +168,11 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
       unit: 'ppm',
       isWarning: isOver,
       sub: max === undefined ? undefined : t(isOver ? 'env.gasOverLimit' : 'env.gasUnderLimit', { max }),
-      note: telemetry.data.timestamp ? t('env.lastReading', { ago: ago(telemetry.data.timestamp) }) : undefined,
     };
   };
   const gasItems = [
-    gasItem(t('env.nowNh3'), telemetry.data.nh3_ppm, thresholds?.nh3_max, 1),
-    gasItem(t('env.nowCo2'), telemetry.data.co2_ppm, thresholds?.co2_max, 0),
+    gasItem(t('env.peakNh3'), data?.stats?.nh3_max, thresholds?.nh3_max, 1),
+    gasItem(t('env.peakCo2'), data?.stats?.co2_max, thresholds?.co2_max, 0),
   ].filter((item): item is StatItem => item !== null);
 
   // Biểu đồ theo trạng thái tải, lỗi, rỗng
@@ -193,6 +190,7 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     charts = (
       <>
         <StatStrip items={nowItems} />
+        {gasItems.length > 0 && <StatStrip items={gasItems} />}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           <LineChartPanel title={t('env.temperatureTitle')} unit="°C" labels={model.labels} series={model.temperature} band={temperatureBand} outOfRange={outOfRange} extraLine={temperatureDiff} formatValue={oneDecimal} heightClass="h-64" />
           <LineChartPanel title={t('env.humidityTitle')} unit="%" labels={model.labels} series={model.humidity} band={humidityBand} outOfRange={outOfRange} extraLine={humidityDiff} formatValue={oneDecimal} heightClass="h-64" />
@@ -211,7 +209,6 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
       description={t('env.subtitle')}
       action={<SegmentedChips options={rangeOptions} value={range} onChange={setRange} ariaLabel={t('range.label')} />}
     >
-      {gasItems.length > 0 && <StatStrip items={gasItems} />}
       {charts}
       {/* Dải xanh là ngưỡng an toàn của Zone; thời tiết ngoài trời chỉ để đối chiếu, không điều khiển thiết bị */}
       {thresholds && <p className="text-xs text-warmGray">{sourceText}</p>}
