@@ -40,7 +40,7 @@ export function formatHealthReason(reason: HealthReason, t: HealthTranslate, for
     case 'MISSING_DATA': {
       if (reason.source === 'flock') {
         const missing = values.missing;
-        if (missing === 'MORNING' || missing === 'EVENING' || missing === 'NO_DEPARTURES' || missing === 'INCOMPLETE') {
+        if (missing === 'MORNING' || missing === 'EVENING' || missing === 'NO_DEPARTURES' || missing === 'INCOMPLETE' || missing === 'NO_CAMERA') {
           return t(`reason.MISSING_DATA.${missing}`);
         }
         // Giá trị backend thêm sau mà web chưa biết: câu chung, không đoán là thiếu phiên sáng
