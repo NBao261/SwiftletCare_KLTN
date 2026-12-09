@@ -137,7 +137,7 @@ WORKFLOWS = [
      'A daily status per house with its reasons; the day rated on site before the status is seen; reports downloaded and concluded; houses compared',
      'DailyHealthStatus: (new) → COMPUTED; DailyRating: PENDING → RATED; HealthReport: GENERATED → CONCLUDED', 'Report 4 §9.6 (AD-06)',
      [('DS-11', 'Main', 'Seeded day: return rate CLEAR, humidity SLIGHT', 'Run the daily job; the technician rates the day on site; download PDF and CSV', 'Status ACTION with both reasons; rating asked before the status; the files show the same figures'),
-      ('DS-12', 'Exception', 'Seeded day with an incomplete evening session', 'Run the daily job', 'INSUFFICIENT_DATA, never GOOD; the reason names the missing session')]),
+      ('DS-12', 'Exception', 'Seeded day whose evening session counted no birds back', 'Run the daily job', 'INSUFFICIENT_DATA, never GOOD; the reason says no birds came back in the evening session')]),
     ('WF-07', 'Preventive maintenance (MF-07)', L, [K, N], f'{FO}, {FT}',
      'A maintenance plan falls due by run hours, switch count or calendar',
      'A preventive Work Order done with its checklist and photos; the counter reset and the next due point set; an overdue plan escalated',

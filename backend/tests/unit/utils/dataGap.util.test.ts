@@ -1,6 +1,4 @@
-import { coveredMs, missingMs } from '@/utils/dataGap.util'
-
-const S = 10_000
+import { missingMs } from '@/utils/dataGap.util'
 
 describe('missingMs', () => {
   it('mẫu đều 10 s, lệch nhịp vài giây: không mất gì', () => {
@@ -15,13 +13,5 @@ describe('missingMs', () => {
     expect(missingMs([60_000], 0, 120_000, 30_000)).toBe(120_000)
     expect(missingMs([], 0, 120_000, 30_000)).toBe(120_000)
     expect(missingMs([20_000], 0, 40_000, 30_000)).toBe(0)
-  })
-})
-
-describe('coveredMs', () => {
-  it('cắt theo kỳ và gộp các khoảng chồng nhau', () => {
-    expect(coveredMs([{ start: -5 * S, end: 2 * S }, { start: S, end: 3 * S }, { start: 5 * S, end: 6 * S }], 0, 10 * S)).toBe(4 * S)
-    expect(coveredMs([{ start: 0, end: 10 * S }, { start: 2 * S, end: 3 * S }], 0, 10 * S)).toBe(10 * S)
-    expect(coveredMs([{ start: 20 * S, end: 30 * S }], 0, 10 * S)).toBe(0)
   })
 })
