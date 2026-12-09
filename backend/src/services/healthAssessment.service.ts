@@ -12,7 +12,7 @@ import { overlaps, sessionWindows, type Interval } from '@/services/sessionRain.
 import { listActiveHouseIds, listActiveHouseTechnicianIds } from '@/utils/farmAccess.util'
 import { resolveBirdCountTuning, resolveHealthLevels } from '@/utils/detectionTuning.util'
 import { DEFAULT_THRESHOLDS } from '@/utils/thresholds.util'
-import { MAX_MISSING_DATA_MS, OFFLINE_THRESHOLD_MS, coveredMs, missingMs } from '@/utils/dataGap.util'
+import { MAX_MISSING_DATA_MS, OFFLINE_THRESHOLD_MS, missingMs } from '@/utils/dataGap.util'
 import logger from '@/utils/logger.util'
 import type { HealthLevel, HealthLevels, HealthReason, HealthReasonCode, HealthSource, HealthStatus, Thresholds } from '@/types'
 
@@ -101,10 +101,11 @@ const belowLevel = (v: number, slight: number, clear: number): HealthLevel => (v
 // Từ mức trở lên là xấu
 const fromLevel = (v: number, slight: number, clear: number): HealthLevel => (v >= clear ? 'CLEAR' : v >= slight ? 'SLIGHT' : 'NORMAL')
 
+// Đủ hai phiên, sáng có chim ra, chiều có chim về (return_rate khác null); camera chập chờn trong phiên không loại ngày
 export function isFlockDayComplete(
-  day: Pick<HouseDayCounts, 'has_morning' | 'has_evening' | 'return_rate' | 'incomplete'> | undefined,
+  day: Pick<HouseDayCounts, 'has_morning' | 'has_evening' | 'return_rate'> | undefined,
 ): boolean {
-  return !!day && day.has_morning && day.has_evening && day.return_rate !== null && !day.incomplete
+  return !!day && day.has_morning && day.has_evening && day.return_rate !== null
 }
 
 // Theo ngày đang tính, không theo hiện tại: tính lại ngày cũ của camera đã gỡ vẫn ra đúng
@@ -115,18 +116,6 @@ async function hadCameraOn(houseId: string, start: Date, end: Date): Promise<boo
     $or: [{ decommissioned_at: null }, { decommissioned_at: { $gt: start } }],
   })
   return camera !== null
-}
-
-// Thời gian camera đếm chim của nhà mất kết nối trong ngày; nhiều camera rớt cùng lúc tính một lần
-async function cameraOfflineMs(houseId: string, start: Date, end: Date, now: Date): Promise<number> {
-  const alerts = await Alert.find({
-    house_id: houseId, type: 'EDGE_AI_DEGRADED', created_at: { $lt: end },
-    $or: [{ resolved_at: null }, { resolved_at: { $gt: start } }],
-  }).select('created_at resolved_at').lean()
-  return coveredMs(
-    alerts.map(a => ({ start: a.created_at.getTime(), end: (a.resolved_at ?? now).getTime() })),
-    start.getTime(), end.getTime(),
-  )
 }
 
 interface DayWeather { summary: IDayWeather | null; rainHours: Interval[] }
@@ -223,7 +212,6 @@ export async function computeHouseDay(houseId: string, date: string, now = new D
   const previous = days.filter(d => d.date < date && isFlockDayComplete(d) && (!occupiedSince || d.date > occupiedSince))
   let flockValue: number | null = null
   let flockLevel: HealthLevel | null = null
-  let flockSkipped = false
   if (attracting) {
     // không thành INSUFFICIENT_DATA vì thiếu số đếm
     reasons.push(reason('ATTRACTING_STAGE', 'flock'))
@@ -244,11 +232,8 @@ export async function computeHouseDay(houseId: string, date: string, now = new D
   } else {
     // Ngày không có số đếm nào: nhà chưa có camera thì nói thẳng, đừng báo thiếu phiên sáng
     const missing = !today && !(await hadCameraOn(houseId, start, end)) ? 'NO_CAMERA'
-      : !today?.has_morning ? 'MORNING' : !today.has_evening ? 'EVENING' : today.incomplete ? 'INCOMPLETE' : 'NO_DEPARTURES'
-    // Camera rớt ngắn trong phiên: số đếm hụt nên không so tỷ lệ, nhưng ngày vẫn đánh giá bằng các nguồn khác
-    flockSkipped = missing === 'INCOMPLETE' && await cameraOfflineMs(houseId, start, end, now) <= MAX_MISSING_DATA_MS
-    const target = flockSkipped ? reasons : missingReasons
-    target.push(reason('MISSING_DATA', 'flock', { missing }))
+      : !today?.has_morning ? 'MORNING' : !today.has_evening ? 'EVENING' : today.net_exit === 0 ? 'NO_DEPARTURES' : 'NO_ARRIVALS'
+    missingReasons.push(reason('MISSING_DATA', 'flock', { missing }))
   }
   indicators.flock = {
     value: flockValue,
@@ -276,7 +261,7 @@ export async function computeHouseDay(houseId: string, date: string, now = new D
   const lv = (s: HealthSource) => indicators[s].level
   const assessed = SOURCES.map(lv).filter((l): l is HealthLevel => l !== null)
   let status: HealthStatus
-  if (!envComplete || (!flockComplete && !attracting && !flockSkipped)) status = 'INSUFFICIENT_DATA'
+  if (!envComplete || (!flockComplete && !attracting)) status = 'INSUFFICIENT_DATA'
   else if (lv('flock') === 'CLEAR' && (['environment', 'air', 'noise'] as HealthSource[]).some(s => lv(s) === 'SLIGHT' || lv(s) === 'CLEAR')) status = 'ACTION'
   else if (assessed.includes('CLEAR') || assessed.filter(l => l === 'SLIGHT').length >= 2) status = 'WATCH'
   else status = 'GOOD'

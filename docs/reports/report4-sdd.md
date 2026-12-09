@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.3 (Review 2, final scope) |
-| Date | 09/12/2026 |
+| Document version | 2.7.4 (Review 2, final scope) |
+| Date | 10/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -221,7 +221,7 @@ Every AI output merged into `develop` passes code review and CI first (guideline
 | D2 | Control method | On/off thresholds; PID; fuzzy logic | **Zero-order Sugeno fuzzy logic with time-proportioning** on relays: smooth power levels with plain relays, parameters a domain expert can read and tune; mirrored in the backend for simulation and suggestions | ENV-FR-010, 011, 021, ANALYTICS-FR-010 |
 | D3 | Device–cloud protocol and device identity | HTTP polling; WebSocket; MQTT with topics per farm/house/zone and a shared credential; **MQTT with topics per device and a credential per device** | **MQTT (EMQX) over TLS, one topic tree per device `swiftletcare/dev/{deviceId}/…`, one broker credential per device.** The device knows only its ID and credential; its farm, house and zone live in the backend, so a move needs no message to the device and no topic correction. The broker authorises with one static rule (a device reaches only `swiftletcare/dev/${username}/#`), so a leaked credential exposes one device, and revoking the stock entry cuts it off. Delivery: live telemetry and heartbeat QoS 0 (the next sample replaces a lost one); buffered telemetry, device alerts, relay status, counts and every command QoS 1, with an event ID or command ID so a redelivery is applied once (BR-35); configuration retained per device and applied by version. The ESP32 uses ESP-IDF `esp-mqtt` because PubSubClient cannot publish with QoS 1 | Section 7.2, FARM-FR-003c, BR-27, BR-35, NFR-10 |
 | D4 | Database | Relational (PostgreSQL); time-series DB; MongoDB | **MongoDB** with Mongoose: telemetry as documents with TTL (90 days), flexible embedded histories (thresholds, tuning), one store for the whole system; schema enforced by `$jsonSchema` validators generated from the models | Section 6 |
-| D5 | Where bird counting runs | Raspberry Pi at the house; cloud GPU server fed by the camera stream; desktop PC at the house; **the team's spare PC at a member's home** | **Spare PC at a member's home, reading the camera over the Internet**: no new hardware and more compute than a Raspberry Pi, no paid GPU server, and the machine stays dry and is maintained where the team lives instead of in a humid house nobody visits. The house's VNPT line has a static public IP, so the camera's RTSP feed (1080p, about 2 Mbps) is pulled over TCP through one forwarded port. Costs: the house's uplink carries the feed during the sessions; an outage of either line leaves the session incomplete (VISION-FR-020); the forwarded port answers only the AI node's static public IP (source-IP rule on the house modem, NFR-10 e) and the camera has a strong password, entered by the Farm Owner on the web and fetched by the AI node (D22). Checked by a 24-hour pull test and by counting the same clip read locally and over the Internet; throughput is measured on this PC (NFR-04). One camera per entrance, counts per house | VISION-FR-002, 020, THREAT-FR-010, NFR-04 |
+| D5 | Where bird counting runs | Raspberry Pi at the house; cloud GPU server fed by the camera stream; desktop PC at the house; **the team's spare PC at a member's home** | **Spare PC at a member's home, reading the camera over the Internet**: no new hardware and more compute than a Raspberry Pi, no paid GPU server, and the machine stays dry and is maintained where the team lives instead of in a humid house nobody visits. The house's VNPT line has a static public IP, so the camera's RTSP feed (1080p, about 2 Mbps) is pulled over TCP through one forwarded port. Costs: the house's uplink carries the feed during the sessions; an outage of either line can lower the counts of a session, and a session without birds counted leaves the day without a return rate (VISION-FR-020); the forwarded port answers only the AI node's static public IP (source-IP rule on the house modem, NFR-10 e) and the camera has a strong password, entered by the Farm Owner on the web and fetched by the AI node (D22). Checked by a 24-hour pull test and by counting the same clip read locally and over the Internet; throughput is measured on this PC (NFR-04). One camera per entrance, counts per house | VISION-FR-002, 020, THREAT-FR-010, NFR-04 |
 | D6 | Counting geometry | Straight virtual line; ring around the hole with tracking only near it; ring with whole-frame tracking | **Whole-frame tracking and a closed ring around the hole, with extrapolation of fast tracks**: birds leave the hole in every direction, so a line misses some; at the hole a bird is a 1–2-frame blur moving 150–200 px/frame (clip of 22/10/2026), so tracking near the hole alone never gives it an identity — tracked over the whole room it already has one, and a fast track lost just outside the ring is counted by its last velocity. Each track counts once, from where it appeared and where it was lost, so birds circling at the hole do not add counts now that the morning counts only exits and the evening only entries (BR-12) | VISION-FR-004, 005, 009, 018, BR-25 |
 | D7 | Expert in the loop | Expert approval blocks every change; changes apply at once with no review; the owner's parameter changes apply at once and open a review item (until 09/12/2026) | **Three groups (BR-22): the expert sets the parameters (thresholds, coefficients, detection parameters, return-rate drop, health levels, counting schedule and ring) and the rules and profiles (weather rules, configuration profiles, recommendation rules, system suggestions), and the owner reads them on every farm, also one without an expert, where the values wait for an expert and the owner records only the inferred-alert verdicts; a recommendation the owner accepts that changes parameters applies at once and opens a review item; inferred-alert verdicts and conclusions stay the expert's, with a one-time reminder from the owner** — one person answers for the parameters of a farm, so the owner and the expert never undo each other's values; safety on site is never blocked (overrides, acknowledgements and Work Orders stay the owner's), and every parameter is still validated | EXPERT-FR-010, 011, 014, 016, ENV-FR-030, BR-22 |
 | D8 | Live video path | Through the backend; dedicated video server | **MediaMTX** with short-lived viewing tokens checked by the backend: the API never carries video, raw feed only for the pipeline | VISION-FR-013 |
@@ -310,7 +310,7 @@ Background jobs:
 | `configSync` | every 1 min | Controllers still reporting an old configuration version: republish; 3 heartbeats behind while online → `CONFIG_MISMATCH` (BR-24) |
 | `sensorAnomaly` | every 10 min | Stuck and jumping sensors → `SENSOR_ANOMALY` |
 | `forecast` | every 10 min | 60-minute forecast → `FORECAST_BREACH`; an open one resolves itself as `REACHED` (reading beyond the threshold) or `NOT_REACHED` (forecast no longer crosses), with no on-site check or verdict (ALERT-FR-011) |
-| `returnRate` | every 5 min; each house once a day, 15 min after its evening window (BR-21), claimed through `last_session_check` | For each house claimed, in order: sessions from the 5-minute buckets of that day's windows, completeness (VISION-FR-020), return rate vs previous days → `LOW_RETURN_RATE` |
+| `returnRate` | every 5 min; each house once a day, 15 min after its evening window (BR-21), claimed through `last_session_check` | For each house claimed, in order: sessions from the 5-minute buckets of that day's windows, return rate of a counted day (VISION-FR-020) vs previous days → `LOW_RETURN_RATE` |
 | (in `returnRate`) | right after the return-rate check of each house; again when late data or a verdict touches a day of the last 7 | Daily assessment: current daily status of the house (ANALYTICS-FR-012, BR-28…30), then its daily report (BR-33) and its recommendation rules (EXPERT-FR-017) |
 | `houseHealthReport` | Monday 06:00 and the 1st of the month 06:00 (BR-33) | Weekly and monthly reports per house with a section per zone; notifications |
 | `weather` | hourly | Weather of every farm with coordinates (ANALYTICS-FR-013) |
@@ -768,7 +768,6 @@ erDiagram
     string window_end
     number entry_count
     number exit_count
-    bool complete
     date computed_at
   }
   BIRD_COUNT_BUCKET {
@@ -1659,7 +1658,7 @@ flowchart TB
   end
   subgraph B[Backend]
     B1[Store per house and session] --> B2[After evening window:<br/>compute return rate]
-    B2 --> B3{Session complete and<br/>≥ 3 baseline days?}
+    B2 --> B3{Both sessions with birds out and back,<br/>≥ 3 baseline days?}
     B3 -- no --> B4[No evaluation]
     B3 -- yes --> B5{Drop above limit?}
     B5 -- yes --> B6[LOW_RETURN_RATE for the house]
@@ -2099,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.4 | 10/12/2026 | The evening check no longer marks a session incomplete from `EDGE_AI_DEGRADED`; a day with both sessions counted, birds out and birds back has a return rate (Report 3 4.11.0, VISION-FR-020); `BirdCountRecord.complete` and the day's `incomplete` are removed |
 | 2.7.3 | 10/12/2026 | Notifications to the Administrator about an installation plan carry `ref.kind = installation_plan` (`id` is the plan), and the replacement request one carries the Work Order, so the web opens the plan or the replacement page instead of the account deletion requests (Report 3 4.10.2) |
 | 2.7.2 | 09/12/2026 | `GET /notifications` returns `farm_id` and `house_id` for each notification: the stored place of a notification without ref, otherwise the place of the item its ref points to, found when the list is read in one query per kind (no stored field, no migration); the web application sets its farm and house filters to them before opening the item (Report 3 4.9.2, EXPERT-FR-007, G-43) |
 | 2.7.1 | 09/12/2026 | Only the Domain Expert sets the parameters, on every farm (Report 3 4.10.0, BR-22): D7 and the review item lifecycle no longer let the Farm Owner decide on a farm without an expert; a false-alert proposal waits for the expert |

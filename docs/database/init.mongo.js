@@ -340,9 +340,6 @@ ensureCollection("birdcountrecords", {
     "window_end": {
       "bsonType": ["string", "null"]
     },
-    "complete": {
-      "bsonType": ["bool", "null"]
-    },
     "computed_at": {
       "bsonType": ["date", "null"]
     },

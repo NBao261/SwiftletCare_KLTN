@@ -270,7 +270,7 @@ export async function getBirdCountTrends(user: CurrentUser, scope: BirdCountScop
     from: new Date(Date.now() - query.days * 86400_000).toISOString(),
   })
 
-  const rates = records.filter(r => !r.incomplete).map(r => r.return_rate).filter((v): v is number => typeof v === 'number')
+  const rates = records.map(r => r.return_rate).filter((v): v is number => typeof v === 'number')
   const avg = rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null
   const latest = rates.at(-1) ?? null
   // 7 ngày có dữ liệu trước ngày mới nhất, không gồm nó; có thể trải dài hơn 7 ngày lịch
@@ -312,7 +312,7 @@ const previousMonth = (month: string) => {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
 }
 
-type FlockDay = Pick<HouseDayCounts, 'date' | 'net_exit' | 'has_morning' | 'has_evening' | 'return_rate' | 'incomplete'>
+type FlockDay = Pick<HouseDayCounts, 'date' | 'net_exit' | 'has_morning' | 'has_evening' | 'return_rate'>
 
 function meanByPeriod(days: FlockDay[], keyOf: (date: string) => string, prevOf: (key: string) => string): FlockPeriod[] {
   const groups = new Map<string, number[]>()
@@ -358,8 +358,7 @@ export async function getEnvBirdCorrelation(user: CurrentUser, zoneId: string, q
     houseDailyCounts(String(house._id), { from: vnDate(from) }),
   ])
 
-  // tỷ lệ của ngày không đầy đủ thấp vì thiếu số
-  const birdByDate = new Map(birdDaily.filter(b => !b.incomplete).map(b => [b.date, b.return_rate]))
+  const birdByDate = new Map(birdDaily.map(b => [b.date, b.return_rate]))
   const points = envDaily
     .map(e => ({
       date: e._id as string,
