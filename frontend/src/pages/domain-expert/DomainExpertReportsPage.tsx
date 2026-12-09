@@ -94,7 +94,7 @@ export default function DomainExpertReportsPage() {
 
   return (
     <div className="relative z-10 w-full flex-1 flex flex-col gap-5">
-      <div className="w-full max-w-screen-xl mx-auto flex flex-col gap-5">
+      <div className="w-full max-w-screen-xl mx-auto flex flex-1 flex-col gap-5">
         {/* Hàng tab dùng chung StatusTabs, mô tả 1 dòng */}
         <div className="flex flex-wrap items-center gap-4">
           <StatusTabs

@@ -172,6 +172,7 @@ export default function HarvestCyclesSection({ scope }: HarvestCyclesSectionProp
   return (
     <>
       <SectionCard
+        className="flex-1"
         title={t('section.title')}
         description={t('section.subtitle')}
         icon={<Wheat className="w-4 h-4" />}
