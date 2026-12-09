@@ -14,6 +14,8 @@ export interface HealthDayScope {
 
 // trạng thái ngày, đánh giá sau khi xem trạng thái, CSV, mức chỉ số, báo cáo theo nhà
 export const healthDayApi = {
+  // Một ngày theo mã: thông báo ngày đánh giá mở tới đây, không phụ thuộc nhà đang lọc
+  get: (dayId: string) => api.get<ApiResponse<HouseHealthDay>>(`/health-reports/days/${dayId}`),
   list: (scope: HealthDayScope & { myRatingState?: HealthRatingState }) =>
     api.get<ApiResponse<HouseHealthDay[]>>('/health-reports/days', { params: scope }),
   rate: (dayId: string, input: { rating: HealthRatingValue; note?: string }) =>
@@ -26,7 +28,7 @@ export const healthDayApi = {
   downloadCsv: (scope: HealthDayScope & { lang: 'vi' | 'en' }) =>
     api.get<Blob>('/health-reports/days.csv', { params: scope, responseType: 'blob' }),
 
-  // mức chỉ số của nhà; ghi: Domain Expert, Farm Owner khi farm chưa có chuyên gia
+  // mức chỉ số của nhà; chỉ Domain Expert ghi
   getLevels: (houseId: string) => api.get<ApiResponse<HouseHealthLevels>>(`/farms/houses/${houseId}/health-levels`),
   updateLevels: (houseId: string, levels: Partial<HealthLevels>) =>
     api.put<ApiResponse<HouseHealthLevels>>(`/farms/houses/${houseId}/health-levels`, levels),

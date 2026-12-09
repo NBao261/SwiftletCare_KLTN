@@ -67,7 +67,9 @@ interface AutomationCardProps {
 export default function AutomationCard({ zoneId, relayLogPath }: AutomationCardProps): JSX.Element {
   const navigate = useNavigate();
   const { t, num, exact } = useTranslation(analyticsDict);
-  const canTune = usePermission('FARM_OWNER');
+  // Chuyên gia mở trang để chỉnh; chủ nhà yến chỉ xem hệ số
+  const isExpert = usePermission('DOMAIN_EXPERT');
+  const canTune = usePermission('FARM_OWNER') || isExpert;
   const [range, setRange] = useState<AnalyticsRange>('24h');
   const openZoneTuning = useOpenZoneTuning();
   const autonomy = useAutonomy(zoneId, range);
@@ -248,7 +250,7 @@ export default function AutomationCard({ zoneId, relayLogPath }: AutomationCardP
             )}
             {canTune && tuning && (
               <Button size="sm" variant="secondary" disabled={!openZoneTuning} onClick={() => openZoneTuning?.(zoneId)}>
-                {t('automation.tune')}
+                {isExpert ? t('automation.tune') : t('automation.viewTuning')}
               </Button>
             )}
           </div>

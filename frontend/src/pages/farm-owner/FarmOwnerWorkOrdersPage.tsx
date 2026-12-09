@@ -88,7 +88,10 @@ export default function FarmOwnerWorkOrdersPage(): JSX.Element {
 
   // Thẻ đề xuất của chuyên gia mở thẳng một phiếu qua state của liên kết (không đưa id lên URL)
   const location = useLocation();
-  const [detailId, setDetailId] = useState<string | null>(() => (location.state as { workOrderId?: string } | null)?.workOrderId ?? null);
+  const linkedWorkOrderId = (location.state as { workOrderId?: string } | null)?.workOrderId ?? null;
+  const [detailId, setDetailId] = useState<string | null>(linkedWorkOrderId);
+  // Bấm thông báo khi đang ở trang này: location.key đổi, mở lại đúng phiếu
+  useEffect(() => { if (linkedWorkOrderId) setDetailId(linkedWorkOrderId); }, [linkedWorkOrderId, location.key]);
   const [pending, setPending] = useState<{ action: OwnerAction; workOrder: WorkOrder } | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 

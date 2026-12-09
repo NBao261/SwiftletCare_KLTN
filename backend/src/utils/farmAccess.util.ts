@@ -57,19 +57,16 @@ export async function farmHasActiveExpert(farm: Pick<IFarm, 'members'>): Promise
   return (await activeExpertIds(farm)).length > 0
 }
 
-// Farm Owner chỉ làm thay khi farm chưa có chuyên gia. Gọi sau assert*Access
+// Kiểm chứng cảnh báo suy luận: Farm Owner làm thay khi farm chưa có chuyên gia. Gọi sau assert*Access
 export async function assertExpertDecision(farm: Pick<IFarm, 'members'>, user: CurrentUser): Promise<void> {
   if (user.role === 'DOMAIN_EXPERT') return
   if (user.role === 'FARM_OWNER' && !(await farmHasActiveExpert(farm))) return
   throw ForbiddenError('Trang trại đã có chuyên gia, quyết định này do chuyên gia thực hiện')
 }
 
-// Farm có chuyên gia thì thông số, lịch đếm và vòng đếm do chuyên gia chỉnh, Farm Owner chỉ xem.
-// Gọi sau assert*Access
-export async function assertParameterEditor(farm: Pick<IFarm, 'members'>, user: CurrentUser): Promise<void> {
-  if (user.role === 'FARM_OWNER' && (await farmHasActiveExpert(farm))) {
-    throw ForbiddenError('Trang trại đã có chuyên gia, thông số này do chuyên gia chỉnh')
-  }
+// Thông số, luật, hồ sơ, lịch đếm, vòng đếm: chỉ chuyên gia, ở mọi farm (chưa có thì giữ nguyên). Gọi sau assert*Access
+export function assertParameterEditor(user: CurrentUser): void {
+  if (user.role !== 'DOMAIN_EXPERT') throw ForbiddenError('Thông số này do chuyên gia chỉnh')
 }
 
 // Đặt ở đây để tránh circular import giữa các service

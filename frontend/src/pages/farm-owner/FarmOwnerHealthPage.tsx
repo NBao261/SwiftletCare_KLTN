@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import type { HealthDayScope } from '@/apis/shared/healthDays.api';
 import ScopeFilter from '@/components/common/ScopeFilter';
@@ -22,6 +22,8 @@ import { useScopeFilter } from '@/hooks/shared/useScopeFilter';
 import { useDownloadHealthCsv, useHealthDays } from '@/hooks/shared/useHealthDays';
 import StatusTabs from '@/components/common/StatusTabs';
 import { useToastStore } from '@/stores/toastStore';
+import { healthDayApi } from '@/apis/shared/healthDays.api';
+import { useZoneStore } from '@/stores/zoneStore';
 import type { HouseHealthDay } from '@/types';
 import LoadError from '@/components/ui/LoadError'
 
@@ -67,12 +69,14 @@ export default function FarmOwnerHealthPage(): JSX.Element {
   const visibleTabs = TABS.filter(value => (value !== 'report' || !isExpert) && (value !== 'disagreements' || canReviewDisagreements));
   const tabParam = searchParams.get('tab');
   const tab: HealthTab = visibleTabs.find(value => value === tabParam) ?? 'table';
+  const { key: locationKey, state: locationState } = useLocation();
+  // giữ history state (liên kết quay lại Thông báo) khi đổi tab
   const setTab = (value: HealthTab) => setSearchParams(previous => {
     const next = new URLSearchParams(previous);
     if (value === 'table') next.delete('tab');
     else next.set('tab', value);
     return next;
-  }, { replace: true });
+  }, { replace: true, state: locationState });
 
   // N ngày trước + hôm nay: ngày hôm nay − N còn đánh giá được tới hết hôm nay (hạn D+7), không được rơi khỏi bảng
   const to = vietnamDate();
@@ -91,6 +95,24 @@ export default function FarmOwnerHealthPage(): JSX.Element {
 
   const openRating = useCallback((day: HouseHealthDay) => setRatingDay(day), []);
   const openView = useCallback((day: HouseHealthDay) => setViewDay(day), []);
+
+  // Bấm thông báo ngày đánh giá: lấy ngày theo mã, đưa bộ lọc về nhà của ngày đó, rồi mở hộp chấm (đang chờ chấm) hoặc ngăn xem
+  const linkedDayId = (locationState as { healthDayId?: string } | null)?.healthDayId;
+  const setScopePath = useZoneStore(state => state.setScopePath);
+  const handledDayKey = useRef<string>();
+  useEffect(() => {
+    if (!linkedDayId || scope.isLoading || handledDayKey.current === locationKey) return;
+    handledDayKey.current = locationKey;
+    healthDayApi.get(linkedDayId).then(response => {
+      const linked = response.data.data;
+      const farmName = scope.farms.find(farm => farm._id === linked.farm_id)?.name ?? '';
+      setScopePath(linked.farm_id, farmName, linked.house_id, '');
+      if (tab !== 'table') setTab('table');
+      if (canRate && linked.my_rating_state === 'PENDING') setRatingDay(linked);
+      else setViewDay(linked);
+    }).catch(linkError => push(apiErrorMessage(linkError, t('page.errorTitle')), 'error'));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- một lần cho mỗi lượt điều hướng, khi khung lọc đã tải xong
+  }, [linkedDayId, locationKey, scope.isLoading]);
 
   function handleExport(): void {
     if (!csvScope) return;

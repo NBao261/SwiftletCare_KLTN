@@ -170,35 +170,16 @@ describe('kết cục của lần tới nhà', () => {
     expect(approved.body.data).toMatchObject({ status: 'CLOSED', result: 'FALSE_ALERT' })
   })
 
-  it('trang trại không có chuyên gia: Chủ nhà yến bác đề xuất, phải ghi lý do', async () => {
-    const { farm, tech$, owner$, startedOrder } = await seed(false)
+  it('trang trại không có chuyên gia: đề xuất chờ chuyên gia, Chủ nhà yến không áp, không bác', async () => {
+    const { tech$, owner$, startedOrder } = await seed(false)
     const wo = await startedOrder('THRESHOLD_BREACH')
     await tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '30')
       .field('proposed[temp_max]', '32').attach('photos', photo, jpg).expect(200)
     const review = (await ParameterReview.findOne({ work_order_id: wo._id }).lean())!
     await tech$.put(`/expert-activity/reviews/${review._id}/reject`, { note: 'x' }).expect(403)
-    await owner$.put(`/expert-activity/reviews/${review._id}/reject`).expect(422)
-    await owner$.put(`/expert-activity/reviews/${review._id}/reject`, { note: 'Ngưỡng đúng, cảm biến cần lau' }).expect(200)
-    expect(await ParameterReview.findById(review._id).lean()).toMatchObject({ status: 'REJECTED', note: 'Ngưỡng đúng, cảm biến cần lau' })
-    const history = await owner$.get(`/expert-activity?farmId=${farm._id}&type=PARAMETER_PROPOSAL_REJECTED`).expect(200)
-    expect(history.body.data).toEqual([expect.objectContaining({ actor_role: 'FARM_OWNER' })])
-  })
-
-  it('trang trại không có chuyên gia: Chủ nhà yến áp đề xuất tham số phát hiện, lịch sử có một dòng', async () => {
-    const { farm, zone, node, house, tech, tech$, owner$, raise } = await seed(false)
-    const alert = (await raise('NOISE_ANOMALY'))!
-    const wo = await WorkOrder.create({
-      farm_id: farm._id, house_id: house._id, zone_id: zone._id, node_id: node._id, alert_id: alert._id, alert_type: 'NOISE_ANOMALY',
-      kind: 'REPAIR', origin: 'EXPERT', title: 'Kiểm tiếng ồn', status: 'IN_PROGRESS', assignee_id: tech.user._id,
-    })
-    await tech$.upload(`/work-orders/${wo._id}/done`).field('outcome', 'FALSE_ALERT').field('measured_value', '55')
-      .field('proposed[noise_margin_db]', '20').attach('photos', photo, jpg).expect(200)
-    const review = (await ParameterReview.findOne({ work_order_id: wo._id }).lean())!
-    expect(review).toMatchObject({ group: 'detection', status: 'PROPOSED' })
-    await owner$.put(`/expert-activity/reviews/${review._id}/apply`).expect(200)
-    expect((await Zone.findById(zone._id).lean())!.detection_tuning).toMatchObject({ noise_margin_db: 20 })
-    const history = await owner$.get(`/expert-activity?farmId=${farm._id}`).expect(200)
-    expect(history.body.data.map((row: { action: string }) => row.action)).toEqual(['PROPOSAL_ACCEPTED'])
+    await owner$.put(`/expert-activity/reviews/${review._id}/reject`, { note: 'Ngưỡng đúng, cảm biến cần lau' }).expect(403)
+    await owner$.put(`/expert-activity/reviews/${review._id}/apply`).expect(403)
+    expect(await ParameterReview.findById(review._id).lean()).toMatchObject({ status: 'PROPOSED' })
   })
 
   it('mở lại phiếu báo động giả: rút đề xuất, xoá kết cục; báo xong lại là đã sửa', async () => {

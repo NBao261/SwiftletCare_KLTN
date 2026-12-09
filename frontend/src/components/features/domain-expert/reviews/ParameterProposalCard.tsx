@@ -22,7 +22,7 @@ import type { Alert } from '@/types';
 interface ParameterProposalCardProps {
   review: ParameterReview;
   places: ReviewPlaces;
-  // Chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia
+  // Chỉ chuyên gia
   canDecide: boolean;
   onApply: (reviewId: string, values: Record<string, number>) => Promise<void>;
   onReject: (reviewId: string, note: string) => Promise<boolean>;

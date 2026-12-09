@@ -137,15 +137,16 @@ describe('thông báo quyết định của chuyên gia (EXPERT-FR-009)', () => 
     expect(notice.body).not.toMatch(/ATTRACTING|OCCUPIED/)
   })
 
-  it('Farm Owner làm thay (BR-22) không tạo thông báo; sửa ngưỡng của Farm Owner không vào lịch sử', async () => {
+  it('Farm Owner kiểm chứng thay (BR-22) không tạo thông báo; tham số vẫn 403 khi farm chưa có chuyên gia', async () => {
     const s = await seed({ withExpert: false })
-    await s.send('put', `/farms/zones/${s.zone._id}/detection-tuning`, s.t.owner, { noise_margin_db: 18 }).expect(200)
-    await s.send('put', `/farms/zones/${s.zone._id}/thresholds`, s.t.owner, { humidity_min: 78 }).expect(200)
+    await s.send('put', `/farms/zones/${s.zone._id}/detection-tuning`, s.t.owner, { noise_margin_db: 18 }).expect(403)
+    await s.send('put', `/farms/zones/${s.zone._id}/thresholds`, s.t.owner, { humidity_min: 78 }).expect(403)
+    await s.send('put', `/alerts/${s.alert._id}/verdict`, s.t.owner, { result: 'REJECTED', note: 'Tiếng mưa' }).expect(200)
     expect(await Notification.countDocuments()).toBe(0)
 
     const res = await s.send('get', `/expert-activity?farmId=${s.farm._id}`, s.t.owner).expect(200)
     expect(res.body.data).toHaveLength(1)
-    expect(res.body.data[0]).toMatchObject({ action: 'DETECTION_TUNING_UPDATED', actor_role: 'FARM_OWNER', actor: { full_name: 'Chủ' } })
+    expect(res.body.data[0]).toMatchObject({ action: 'ALERT_VERDICT_SET', actor_role: 'FARM_OWNER', actor: { full_name: 'Chủ' } })
   })
 })
 

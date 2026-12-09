@@ -364,14 +364,13 @@ describe('mức chỉ số theo nhà (ANALYTICS-FR-012, BR-22)', () => {
     expect((await call('put', `/farms/houses/${house._id}/health-levels`, expertToken, { in_range_clear_pct: 95 })).status).toBe(400)
   })
 
-  it('farm chưa có chuyên gia → chủ trại sửa được', async () => {
+  it('farm chưa có chuyên gia → chủ trại vẫn chỉ xem, mức giữ nguyên', async () => {
     const { house, owner } = await seedHouse({ withExpert: false })
     const ownerToken = tokenFor(owner._id, 'FARM_OWNER')
-    expect((await call('get', `/farms/houses/${house._id}/health-levels`, ownerToken)).body.data.can_edit).toBe(true)
-    const res = await call('put', `/farms/houses/${house._id}/health-levels`, ownerToken, { air_slight_h: 2 })
-    expect(res.status).toBe(200)
-    expect(res.body.data.can_edit).toBe(true)
-    expect((await House.findById(house._id).lean())!.health_levels.air_slight_h).toBe(2)
+    const before = (await House.findById(house._id).lean())!.health_levels.air_slight_h
+    expect((await call('get', `/farms/houses/${house._id}/health-levels`, ownerToken)).body.data.can_edit).toBe(false)
+    expect((await call('put', `/farms/houses/${house._id}/health-levels`, ownerToken, { air_slight_h: 2 })).status).toBe(403)
+    expect((await House.findById(house._id).lean())!.health_levels.air_slight_h).toBe(before)
   })
 
   it('can_edit theo đúng luật của PUT: chuyên gia true, chủ trại trên farm có chuyên gia false (BR-22)', async () => {

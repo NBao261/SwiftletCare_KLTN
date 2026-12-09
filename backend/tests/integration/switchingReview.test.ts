@@ -147,17 +147,19 @@ describe('rà soát đóng cắt mỗi ngày', () => {
     expect(data.reason).toMatch(/3 ngày/)
   })
 
-  it('trang trại chưa có chuyên gia: Chủ nhà yến duyệt đề xuất của rà soát', async () => {
+  it('trang trại chưa có chuyên gia: Chủ nhà yến không duyệt, đề xuất chờ chuyên gia và hệ số giữ nguyên', async () => {
     const solo = await seed(false)
     await writeDryHouse(solo.node._id, solo.zone._id)
     await switches(solo.node, 400, 'AUTO')
     await runSwitchingReview(NOW)
     const proposal = (await CoefficientProposal.findOne({ zone_id: solo.zone._id }).lean())!
-    await solo.owner$.put(`/expert-activity/proposals/${proposal._id}/approve`).expect(200)
-    expect((await Zone.findById(solo.zone._id).lean())!.fuzzy_tuning.fuzzy_window_sec).toBe((proposal.suggested_values as { fuzzy_window_sec: number }).fuzzy_window_sec)
+    const before = (await Zone.findById(solo.zone._id).lean())!.fuzzy_tuning.fuzzy_window_sec
+    await solo.owner$.put(`/expert-activity/proposals/${proposal._id}/approve`).expect(403)
+    expect((await Zone.findById(solo.zone._id).lean())!.fuzzy_tuning.fuzzy_window_sec).toBe(before)
+    expect((await CoefficientProposal.findById(proposal._id).lean())!.status).toBe('PROPOSED')
   })
 
-  it('từ chối đề xuất của rà soát: thợ của nhà không quyết; Chủ nhà yến chỉ quyết khi trang trại chưa có chuyên gia', async () => {
+  it('từ chối đề xuất của rà soát: thợ của nhà và Chủ nhà yến không quyết, chỉ chuyên gia', async () => {
     for (const withExpert of [true, false]) {
       const ctx = await seed(withExpert)
       await House.updateOne({ _id: ctx.house._id }, { $set: { technicians: [{ user_id: ctx.techUser._id, primary: true }] } })
@@ -167,9 +169,9 @@ describe('rà soát đóng cắt mỗi ngày', () => {
       const proposal = (await CoefficientProposal.findOne({ zone_id: ctx.zone._id, status: 'PROPOSED' }).lean())!
       const reject = (who: ReturnType<typeof as>) => who.put(`/expert-activity/proposals/${proposal._id}/reject`, { note: 'Nhà đang thử máy phun mới' })
       await reject(ctx.tech$).expect(403)
-      await reject(ctx.owner$).expect(withExpert ? 403 : 200)
+      await reject(ctx.owner$).expect(403)
       if (withExpert) await reject(ctx.expert$).expect(200)
-      expect((await CoefficientProposal.findById(proposal._id).lean())!.status).toBe('REJECTED')
+      expect((await CoefficientProposal.findById(proposal._id).lean())!.status).toBe(withExpert ? 'REJECTED' : 'PROPOSED')
       await Telemetry.deleteMany({})
     }
   })

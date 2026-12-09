@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PlusIcon } from '@phosphor-icons/react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import ScopeFilter from '@/components/common/ScopeFilter';
 import ChoiceChips from '@/components/ui/ChoiceChips';
@@ -79,6 +79,19 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
   // Bấm một dòng mở khung chi tiết bên phải; giữ id rồi tra lại dòng để khung theo số mới nhất, thiết bị gỡ đi thì khung tự đóng
   const [openDeviceId, setOpenDeviceId] = useState<string>();
   const openRow = useMemo(() => allRows.find(row => row.device.id === openDeviceId), [allRows, openDeviceId]);
+
+  // Bấm thông báo thao tác thiết bị: mở ngăn của thiết bị đó (nhà của thiết bị đã được đặt ở khung lọc)
+  const location = useLocation();
+  const linkedDeviceId = (location.state as { deviceId?: string } | null)?.deviceId;
+  // Mỗi lượt điều hướng xử lý một lần: đóng ngăn rồi danh sách làm mới không mở lại
+  const handledKey = useRef<string>();
+  useEffect(() => {
+    if (!linkedDeviceId || isLoadingScope || isLoading || handledKey.current === location.key) return;
+    handledKey.current = location.key;
+    if (!allRows.some(row => row.device.id === linkedDeviceId)) return;
+    setChosenTab('all');
+    setOpenDeviceId(linkedDeviceId);
+  }, [linkedDeviceId, location.key, allRows, isLoadingScope, isLoading]);
 
   let body = (
     <>

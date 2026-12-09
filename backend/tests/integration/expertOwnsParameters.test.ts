@@ -50,8 +50,10 @@ describe.each(CHANGES)('Farm Owner sửa %s', (_name, path, body) => {
     await put(path, expertToken, body).expect(200)
   })
 
-  it('farm chưa có chuyên gia: Farm Owner sửa được', async () => {
-    const { put, token } = await seed({ withExpert: false })
-    await put(path, token, body).expect(200)
+  it('farm chưa có chuyên gia: Farm Owner vẫn 403, thông số giữ tới khi có chuyên gia', async () => {
+    const { put, token, zone } = await seed({ withExpert: false })
+    const before = await Zone.findById(zone._id).lean()
+    await put(path, token, body).expect(403)
+    expect(await Zone.findById(zone._id).lean()).toEqual(before)
   })
 })

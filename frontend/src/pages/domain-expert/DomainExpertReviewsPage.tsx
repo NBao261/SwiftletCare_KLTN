@@ -1,7 +1,8 @@
 // DomainExpertReviewsPage.tsx: Màn hình thẩm định thay đổi tham số, đề xuất sửa tham số và đề xuất hệ số mờ
 
-import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import type { NotificationFocusState } from '@/constants/notificationTargets';
 import { AlertTriangle } from 'lucide-react';
 import { useZoneStore } from '@/stores/zoneStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -36,6 +37,9 @@ import { t } from '@/i18n';
 
 type ActiveTab = 'reviews' | 'proposals';
 
+// Trần limit của backend, dùng khi mở một mục từ thông báo
+const FOCUS_LIMIT = 100;
+
 const REVIEW_STATUS_OPTIONS: SelectMenuOption<ParameterReviewStatus | 'ALL'>[] = [
   { value: 'ALL', label: 'Tất cả trạng thái' },
   { value: 'PENDING_REVIEW', label: 'Chờ duyệt' },
@@ -67,7 +71,7 @@ const COEFFICIENT_PROPOSAL_STATUS: Record<Exclude<ProposalFilter, 'ALL'>, Coeffi
 };
 
 export default function DomainExpertReviewsPage() {
-  const { isExpert, canDecide } = useExpertDecisionRights();
+  const { isExpert, canEditParameters: canDecide } = useExpertDecisionRights();
   // Trang ở cấp farm: mục theo nhà, theo camera không có Zone nên không lọc theo Zone đang chọn
   const { selectedFarmId } = useZoneStore();
   const farmId = selectedFarmId || '';
@@ -84,11 +88,24 @@ export default function DomainExpertReviewsPage() {
 
   // Hàng đợi việc mở thẳng tab đề xuất bằng ?tab=proposals
   const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState<ActiveTab>(searchParams.get('tab') === 'proposals' ? 'proposals' : 'reviews');
-  const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>('PENDING_REVIEW');
-  const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>('PENDING');
+  const opensProposals = searchParams.get('tab') === 'proposals';
+  const [activeTab, setActiveTab] = useState<ActiveTab>(opensProposals ? 'proposals' : 'reviews');
+  // Mở từ thông báo (mã qua history state): xem mọi trạng thái, vì mục đã quyết định không nằm trong "chờ duyệt"
+  const location = useLocation();
+  const focusId = (location.state as NotificationFocusState | null)?.reviewId ?? null;
+  const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>(focusId ? 'ALL' : 'PENDING_REVIEW');
+  const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>(focusId ? 'ALL' : 'PENDING');
+  // Bấm thông báo khi trang đang mở chỉ đổi location: đặt lại tab và bỏ lọc theo mỗi lần bấm
+  useEffect(() => {
+    if (opensProposals) setActiveTab('proposals');
+    if (!focusId) return;
+    setReviewStatusFilter('ALL');
+    setProposalStatusFilter('ALL');
+  }, [focusId, opensProposals, location.key]);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
+  // Mục của thông báo có thể cũ hơn 20 mục mới nhất: lấy 100, trần của backend
+  const focusLimit = focusId ? FOCUS_LIMIT : undefined;
   // 1. Data hooks với usePaginatedListQuery
   const {
     records: reviews,
@@ -99,6 +116,7 @@ export default function DomainExpertReviewsPage() {
     farmId,
     kind: 'CHANGE',
     status: reviewStatusFilter === 'ALL' ? undefined : reviewStatusFilter,
+    limit: focusLimit,
   });
 
   const {
@@ -110,6 +128,7 @@ export default function DomainExpertReviewsPage() {
     farmId,
     kind: 'PROPOSAL',
     status: proposalStatusFilter === 'ALL' ? undefined : PARAMETER_PROPOSAL_STATUS[proposalStatusFilter],
+    limit: focusLimit,
   });
 
   const {
@@ -120,6 +139,7 @@ export default function DomainExpertReviewsPage() {
   } = useCoefficientProposals({
     farmId,
     status: proposalStatusFilter === 'ALL' ? undefined : COEFFICIENT_PROPOSAL_STATUS[proposalStatusFilter],
+    limit: focusLimit,
   });
 
   // Query đếm tổng số pending để hiển thị badge tab
@@ -231,6 +251,32 @@ export default function DomainExpertReviewsPage() {
     }
   };
 
+  // Đề xuất sửa tham số cũng mang thông báo parameter_review: mã nằm ở tab Đề xuất thì chuyển sang đó, một lần mỗi lần bấm
+  const switchedFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusId || switchedFor.current === location.key || !parameterProposals.some(review => review._id === focusId)) return;
+    switchedFor.current = location.key;
+    setActiveTab('proposals');
+  }, [focusId, parameterProposals, location.key]);
+  // Cuộn tới thẻ của thông báo khi nó đã hiện, một lần mỗi lần bấm, không cuộn lại khi đổi tab
+  const hasFocusedCard = Boolean(focusId) && (activeTab === 'reviews'
+    ? reviews.some(review => review._id === focusId)
+    : proposals.some(proposal => proposal._id === focusId) || parameterProposals.some(review => review._id === focusId));
+  const scrolledFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusId || !hasFocusedCard || scrolledFor.current === location.key) return;
+    scrolledFor.current = location.key;
+    document.getElementById(`review-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusId, hasFocusedCard, location.key]);
+  // Tải xong mà không thấy mục ở đâu: nói rõ thay vì để trang như không có gì
+  const isFocusMissing = Boolean(focusId) && !isLoadingReviews && !isLoadingParameterProposals && !isLoadingProposals
+    && !isReviewsError && !isParameterProposalsError && !isProposalsError
+    && !reviews.some(review => review._id === focusId)
+    && !parameterProposals.some(review => review._id === focusId)
+    && !proposals.some(proposal => proposal._id === focusId);
+  // Thẻ của thông báo được viền nổi bật
+  const focusClass = (id: string): string => (id === focusId ? 'rounded-2xl ring-2 ring-climateOrange ring-offset-2' : '');
+
   const isReviewFiltered = reviewStatusFilter !== 'ALL';
   const isProposalFiltered = proposalStatusFilter !== 'ALL';
 
@@ -274,15 +320,16 @@ export default function DomainExpertReviewsPage() {
     return (
       <div className="grid grid-cols-1 gap-4">
         {reviews.map((review) => (
-          <ParameterReviewCard
-            key={review._id}
-            review={review}
-            onAccept={handleAcceptReview}
-            onRevert={handleRevertReview}
-            isProcessing={processingId === review._id}
-            readOnly={!isExpert}
-            places={places}
-          />
+          <div key={review._id} id={`review-${review._id}`} className={focusClass(review._id)}>
+            <ParameterReviewCard
+              review={review}
+              onAccept={handleAcceptReview}
+              onRevert={handleRevertReview}
+              isProcessing={processingId === review._id}
+              readOnly={!isExpert}
+              places={places}
+            />
+          </div>
         ))}
       </div>
     );
@@ -331,26 +378,29 @@ export default function DomainExpertReviewsPage() {
     return (
       <div className="grid grid-cols-1 gap-4">
         {parameterProposals.map((review) => (
-          <ParameterProposalCard
-            // Backend cập nhật đề xuất cảnh báo giả tại chỗ: đổi key để ô nhập lấy lại giá trị mới
-            key={`${review._id}-${review.updated_at}`}
-            review={review}
-            places={places}
-            canDecide={canDecide}
-            onApply={handleApplyParameterProposal}
-            onReject={handleRejectParameterProposal}
-            isProcessing={processingId === review._id}
-          />
+          <div key={review._id} id={`review-${review._id}`} className={focusClass(review._id)}>
+            <ParameterProposalCard
+              // Backend cập nhật đề xuất cảnh báo giả tại chỗ: đổi key để ô nhập lấy lại giá trị mới
+              key={`${review._id}-${review.updated_at}`}
+              review={review}
+              places={places}
+              canDecide={canDecide}
+              onApply={handleApplyParameterProposal}
+              onReject={handleRejectParameterProposal}
+              isProcessing={processingId === review._id}
+            />
+          </div>
         ))}
         {proposals.map((proposal) => (
-          <CoefficientProposalCard
-            key={proposal._id}
-            proposal={proposal}
-            onApprove={handleApproveProposal}
-            onReject={handleRejectProposal}
-            isProcessing={processingId === proposal._id}
-            readOnly={!canDecide}
-          />
+          <div key={proposal._id} id={`review-${proposal._id}`} className={focusClass(proposal._id)}>
+            <CoefficientProposalCard
+              proposal={proposal}
+              onApprove={handleApproveProposal}
+              onReject={handleRejectProposal}
+              isProcessing={processingId === proposal._id}
+              readOnly={!canDecide}
+            />
+          </div>
         ))}
       </div>
     );
@@ -375,6 +425,12 @@ export default function DomainExpertReviewsPage() {
         />
       )}
     >
+
+      {isFocusMissing && (
+        <p className="rounded-2xl bg-climateOrange/10 px-4 py-3 text-sm text-charcoal">
+          {t('Không thấy mục của thông báo này trong 100 mục mới nhất. Mục có thể đã bị xoá.')}
+        </p>
+      )}
 
       {/* Lọc trạng thái dàn thành hàng chip, mặc định "Chờ duyệt"; rê chuột vào chip khác thì tô đen */}
       {activeTab === 'reviews' ? (

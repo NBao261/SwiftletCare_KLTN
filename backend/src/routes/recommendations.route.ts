@@ -27,9 +27,9 @@ router.get ('/rules', requireRole('FARM_OWNER', 'DOMAIN_EXPERT'), query('farmId'
   validate, recommendationController.listRules)
 router.get ('/rules/effects', requireRole('FARM_OWNER', 'DOMAIN_EXPERT'), query('farmId').isString().isMongoId(),
   validate, recommendationController.ruleEffects)
-router.post('/rules', requireRole('FARM_OWNER', 'DOMAIN_EXPERT'), body('farm_id').isString().isMongoId(), ...ruleBody(),
+router.post('/rules', requireRole('DOMAIN_EXPERT'), body('farm_id').isString().isMongoId(), ...ruleBody(),
   validate, recommendationController.createRule)
-router.put ('/rules/:id', requireRole('FARM_OWNER', 'DOMAIN_EXPERT'), param('id').isMongoId(), ...ruleBody(),
+router.put ('/rules/:id', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(), ...ruleBody(),
   validate, recommendationController.updateRule)
 
 router.get ('/', requireRole('FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'),

@@ -6,6 +6,7 @@ import { useRetryOta } from '@/hooks/shared/useDevices';
 import { useToastStore } from '@/stores/toastStore';
 import { deviceWork, type DeviceOpenItems } from '@/components/features/farm-owner/devices/deviceWork';
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
+import { DEVICE_SETUP_PATH, resumeSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
 import { devicesDict } from '@/constants/devices.i18n';
 import { canAccessPath, DEVICE_SETUP_ROLES } from '@/constants/roles';
 import { usePermission } from '@/hooks/common/usePermission';
@@ -31,11 +32,13 @@ interface OpenRow {
 
 interface DeviceWorkPanelProps {
   device: DeviceItem;
+  // Trang trại của thiết bị: "Thiết lập lại" mở trang thiết lập với đúng vị trí của thiết bị
+  farmId?: string;
   items: DeviceOpenItems;
 }
 
 // Trên thẻ thiết bị: một câu việc cần làm theo tình trạng, và các cảnh báo, Work Order còn mở của thiết bị đó
-export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps): JSX.Element | null {
+export default function DeviceWorkPanel({ device, farmId, items }: DeviceWorkPanelProps): JSX.Element | null {
   const { t, ago } = useTranslation(devicesDict);
   const lang = useLanguageStore(state => state.lang);
   const navigate = useNavigate();
@@ -84,7 +87,7 @@ export default function DeviceWorkPanel({ device, items }: DeviceWorkPanelProps)
             </div>
           )}
           {work.canSetUpAgain && canSetUp && (
-            <Button variant="secondary" size="sm" onClick={() => navigate('/devices/onboarding')}>{t('work.setUpAgain')}</Button>
+            <Button variant="secondary" size="sm" onClick={() => navigate(DEVICE_SETUP_PATH, { state: farmId ? resumeSetupState(device, farmId) : undefined })}>{t('work.setUpAgain')}</Button>
           )}
           {work.canRetryOta && canRetryOta && (
             <Button

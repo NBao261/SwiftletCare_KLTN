@@ -221,7 +221,7 @@ describe('khôi phục mặc định (EXPERT-FR-008 "reset to defaults", todo-au
     expect(publishDeviceConfig).not.toHaveBeenCalled()
   })
 
-  it('chuyên gia farm khác → 403; Farm Owner chỉ reset được khi farm chưa có chuyên gia, không mở mục duyệt (BR-22)', async () => {
+  it('chuyên gia farm khác → 403; Farm Owner không reset được, kể cả khi farm chưa có chuyên gia (BR-22)', async () => {
     const { farm, zone, house, put, putHouse, t } = await seed()
     const other = await seed()
     expect((await reset(`/farms/zones/${zone._id}/detection-tuning/reset`, other.t.expert)).status).toBe(403)
@@ -233,8 +233,9 @@ describe('khôi phục mặc định (EXPERT-FR-008 "reset to defaults", todo-au
     expect((await Zone.findById(zone._id))!.toObject().detection_tuning).toMatchObject({ noise_margin_db: 20 })
 
     await Farm.updateOne({ _id: farm._id }, { $pull: { members: { role: 'DOMAIN_EXPERT' } } })
-    expect((await reset(`/farms/zones/${zone._id}/detection-tuning/reset`, t.owner)).status).toBe(200)
-    expect((await reset(`/farms/houses/${house._id}/bird-count-tuning/reset`, t.owner)).status).toBe(200)
+    expect((await reset(`/farms/zones/${zone._id}/detection-tuning/reset`, t.owner)).status).toBe(403)
+    expect((await reset(`/farms/houses/${house._id}/bird-count-tuning/reset`, t.owner)).status).toBe(403)
+    expect((await Zone.findById(zone._id))!.toObject().detection_tuning).toMatchObject({ noise_margin_db: 20 })
     expect(await ParameterReview.countDocuments({})).toBe(0)
   })
 })

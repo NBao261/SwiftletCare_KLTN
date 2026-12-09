@@ -85,7 +85,7 @@ router.put   ('/houses/:houseId/roster', requireRole('FARM_OWNER'), param('house
   body('shifts.*.end').isString().matches(HHMM_PATTERN).withMessage('end dạng HH:mm'),
   validate, farmController.setRoster)
 
-// Farm có chuyên gia thì chỉ chuyên gia đặt luật (service kiểm)
+// Chỉ chuyên gia đặt luật, ở mọi farm
 const weatherRulesBody = [
   body('rules').isArray({ max: MAX_WEATHER_RULES }),
   body('rules.*._id').optional().isString().isMongoId(),
@@ -100,7 +100,7 @@ router.get('/houses/:houseId/weather-rules', requireRole('FARM_OWNER', 'DOMAIN_E
 // Trời đang nắng hay mưa ở ngoài nhà (Open-Meteo, theo toạ độ farm); Administrator không xem dữ liệu vận hành
 router.get('/houses/:houseId/weather/current', requireRole('FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'),
   param('houseId').isMongoId(), validate, weatherCompensationController.getCurrentWeather)
-router.put('/houses/:houseId/weather-rules', requireRole('FARM_OWNER', 'DOMAIN_EXPERT'), param('houseId').isMongoId(),
+router.put('/houses/:houseId/weather-rules', requireRole('DOMAIN_EXPERT'), param('houseId').isMongoId(),
   ...weatherRulesBody,
   validate, weatherCompensationController.setRules)
 // proposed_at của bản đã xem: đề xuất đổi trong lúc đó thì 409
@@ -119,23 +119,23 @@ router.get ('/zones/:zoneId',            param('zoneId').isMongoId(), validate, 
 router.put   ('/zones/:zoneId', requireRole('FARM_OWNER'), param('zoneId').isMongoId(), nameRule().optional(),
   body('floor').optional().isInt({ min: 1 }).withMessage('Tầng là số nguyên từ 1').toInt(), validate, farmController.updateZone)
 router.delete('/zones/:zoneId', requireRole('FARM_OWNER'), param('zoneId').isMongoId(), validate, farmController.deleteZone)
-router.put ('/zones/:zoneId/thresholds', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateThresholds)
-router.put ('/zones/:zoneId/thresholds/reset', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.resetThresholds)
-router.put ('/zones/:zoneId/fuzzy-tuning', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateFuzzyTuning)
-// Farm Owner chỉ khi farm chưa có chuyên gia (service kiểm)
-router.post('/zones/:zoneId/fuzzy-tuning/apply-suggestion', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.applySuggestion)
-// Farm có chuyên gia thì chỉ chuyên gia đổi, Farm Owner nhận 403 (service)
-router.put ('/zones/:zoneId/detection-tuning', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateDetectionTuning)
-router.put ('/zones/:zoneId/detection-tuning/reset', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.resetDetectionTuning)
-router.put ('/houses/:houseId/bird-count-tuning', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.updateBirdCountTuning)
-router.put ('/houses/:houseId/bird-count-tuning/reset', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.resetBirdCountTuning)
+router.put ('/zones/:zoneId/thresholds', requireRole('DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateThresholds)
+router.put ('/zones/:zoneId/thresholds/reset', requireRole('DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.resetThresholds)
+router.put ('/zones/:zoneId/fuzzy-tuning', requireRole('DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateFuzzyTuning)
+// Chỉ chuyên gia áp gợi ý, ở mọi farm
+router.post('/zones/:zoneId/fuzzy-tuning/apply-suggestion', requireRole('DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.applySuggestion)
+// Chỉ chuyên gia đổi, ở mọi farm; Farm Owner nhận 403
+router.put ('/zones/:zoneId/detection-tuning', requireRole('DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateDetectionTuning)
+router.put ('/zones/:zoneId/detection-tuning/reset', requireRole('DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.resetDetectionTuning)
+router.put ('/houses/:houseId/bird-count-tuning', requireRole('DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.updateBirdCountTuning)
+router.put ('/houses/:houseId/bird-count-tuning/reset', requireRole('DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.resetBirdCountTuning)
 // Hình dạng ở đây (422), luật giờ và chồng ngày ở service (400)
 router.get ('/houses/:houseId/counting-schedule', requireRole('FARM_OWNER','DOMAIN_EXPERT','FARM_TECHNICIAN'), param('houseId').isMongoId(), validate, farmController.getCountingSchedule)
-router.put ('/houses/:houseId/counting-schedule', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(),
+router.put ('/houses/:houseId/counting-schedule', requireRole('DOMAIN_EXPERT'), param('houseId').isMongoId(),
   body('profiles').optional().isArray(), body('temporary').optional().isArray(),
   body('default_windows').optional({ values: 'null' }).isObject(), validate, farmController.updateCountingSchedule)
 router.get ('/houses/:houseId/health-levels', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.getHealthLevels)
-router.put ('/houses/:houseId/health-levels', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.updateHealthLevels)
+router.put ('/houses/:houseId/health-levels', requireRole('DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.updateHealthLevels)
 router.put ('/houses/:houseId/stage', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(),
   body('stage').isString().isIn([...HOUSE_STAGES]), validate, farmController.setHouseStage)
 

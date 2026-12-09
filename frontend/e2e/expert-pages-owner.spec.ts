@@ -21,15 +21,14 @@ async function openBadgeExplanation(page: Page, label: string): Promise<void> {
 }
 
 test.describe('Trang quyết định của chuyên gia cho Farm Owner (BR-22)', () => {
-  test('farm chưa có chuyên gia: Farm Owner sửa được tham số phát hiện', async ({ page, request }) => {
+  test('farm chưa có chuyên gia: Farm Owner vẫn chỉ xem tham số phát hiện', async ({ page, request }) => {
     const farm = await farmOf(request, 'ownerWithoutExpert', false);
     await signInUi(page, 'ownerWithoutExpert');
     await setScope(page, { farmId: farm._id });
     await page.goto('/domain-expert/tuning');
-    await openBadgeExplanation(page, 'Quyết định thay');
-    await expect(page.getByText('Trang trại chưa có chuyên gia', { exact: false })).toBeVisible();
-    // Nút Lưu của khối chỉ sáng khi có thay đổi, nên kiểm nút +/- của tham số phát hiện
-    await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toBeEnabled();
+    await openBadgeExplanation(page, 'Chỉ xem');
+    await expect(page.getByText('Trang trại chưa có chuyên gia nên các giá trị giữ nguyên', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toBeDisabled();
   });
 
   test('farm có chuyên gia: Farm Owner chỉ xem tham số phát hiện, chuyên gia chỉnh', async ({ page, request }) => {

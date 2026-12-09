@@ -7,7 +7,7 @@ import { updateCountingRing } from '@/services/device.service'
 import { GROUP_LABEL } from '@/services/parameterReview.service'
 import { CameraNode } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
-import { assertFarmAccess, assertZoneAccess, farmHasActiveExpert } from '@/utils/farmAccess.util'
+import { assertFarmAccess, assertZoneAccess } from '@/utils/farmAccess.util'
 import { createInAppNotification } from '@/services/notification.service'
 import { assertValidFuzzyTuning, pickFuzzyTuning } from '@/utils/fuzzyTuning.util'
 import { paginate } from '@/utils/helpers.util'
@@ -172,15 +172,12 @@ export async function revertReview(reviewId: string, user: CurrentUser) {
   return closed
 }
 
-// Có chuyên gia thì chuyên gia quyết, không có thì Chủ nhà yến
+// Đề xuất sửa thông số chỉ chuyên gia quyết; trại chưa có chuyên gia thì đề xuất chờ
 async function loadProposal(reviewId: string, user: CurrentUser) {
   const review = await ParameterReview.findById(reviewId)
   if (!review || review.kind !== 'PROPOSAL') throw NotFoundError('Không tìm thấy đề xuất')
   const farm = await assertFarmAccess(String(review.farm_id), user)
-  const decider = (await farmHasActiveExpert(farm)) ? 'DOMAIN_EXPERT' : 'FARM_OWNER'
-  if (user.role !== decider) {
-    throw ForbiddenError(decider === 'DOMAIN_EXPERT' ? 'Trang trại có chuyên gia: chỉ chuyên gia quyết định đề xuất' : 'Chỉ chủ nhà yến quyết định đề xuất')
-  }
+  if (user.role !== 'DOMAIN_EXPERT') throw ForbiddenError('Chỉ chuyên gia quyết định đề xuất sửa thông số')
   if (review.status !== 'PROPOSED') throw ConflictError('Đề xuất này đã được quyết định')
   return { review, farm }
 }
