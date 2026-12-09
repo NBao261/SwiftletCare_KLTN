@@ -15,6 +15,7 @@ import { formatDate, localizeAlertTitle } from '@/lib/helpers'
 import { useLanguageStore } from '@/stores/languageStore'
 import OnsiteCheckSection from '@/components/common/OnsiteCheckSection'
 import { t } from '@/i18n'
+import { CHART_COLORS } from '@/lib/chartTheme'
 
 interface Props { alert: InferredAlertItem }
 
@@ -41,7 +42,16 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
         <h4 className="text-sm font-semibold text-charcoal">{src.title}</h4>
         {src.highlight && <span className="text-sm font-semibold text-alertRed">{src.highlight}</span>}
       </div>
-      <p className="mb-2 text-xs text-warmGray">{src.badge1} · {src.badge2}</p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+        <p className="text-warmGray">{src.badge1} · {src.badge2}</p>
+        {/* Chú thích vạch trung bình đặt trên biểu đồ, không ghi trong vùng vẽ để khỏi đè lên cột */}
+        {src.refY !== undefined && src.refLabel && (
+          <span className="flex items-center gap-1.5 font-medium text-climateOrange">
+            <span className="w-4 border-t-[1.5px] border-dashed border-climateOrange" aria-hidden />
+            {src.refLabel}
+          </span>
+        )}
+      </div>
 
       <ResponsiveContainer width="100%" height={120}>
         <BarChart data={src.data} barCategoryGap="25%" margin={{ top: 10, right: 4, left: -16, bottom: 0 }}>
@@ -51,7 +61,7 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
           <YAxis domain={src.domain} ticks={src.ticks} interval={0} tick={{ fontSize: 10, fill: '#878380' }} axisLine={false} tickLine={false} unit={src.unit} />
           <Tooltip content={<ChartTooltip unit={src.unit} />} />
           {/* Nhãn trung bình không vẽ trong biểu đồ: chữ nhỏ đè lên cột và lên mốc giờ của trục */}
-          {src.refY !== undefined && <ReferenceLine y={src.refY} stroke="#F59E0B" strokeDasharray="4 3" strokeWidth={1.5} />}
+          {src.refY !== undefined && <ReferenceLine y={src.refY} stroke={CHART_COLORS.climateOrange} strokeDasharray="4 3" strokeWidth={1.5} />}
           <Bar dataKey="value" radius={[3, 3, 0, 0]}>
             {src.data.map((entry, index) => (
               <Cell key={index} fill={entry.isAnomaly ? '#D53F35' : (src.barColor ?? '#D4D0CB')} />

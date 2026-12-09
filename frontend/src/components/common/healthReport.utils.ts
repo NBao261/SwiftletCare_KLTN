@@ -25,7 +25,10 @@ export interface ReportFact {
 }
 
 export interface ReportDayRow {
+  // Ngày đã định dạng để hiện (DD/MM/YYYY)
   date: string;
+  // Ngày gốc 'YYYY-MM-DD' để tính thứ
+  isoDate: string;
   // ISO lúc hệ thống tính trạng thái ngày
   computedAt: string;
   status: HealthStatus | null;
@@ -154,6 +157,7 @@ export function reportDayRows(report: HouseHealthReport, format: ReportFormat): 
     });
     return {
       date: format.date(day.date),
+      isoDate: day.date,
       computedAt: day.computed_at,
       status: day.current_status,
       statusText: t(`status.${day.current_status}`),

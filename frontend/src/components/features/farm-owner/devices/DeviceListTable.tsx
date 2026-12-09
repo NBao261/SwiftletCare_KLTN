@@ -29,7 +29,7 @@ export default function DeviceListTable({ rows, hasAnyDevice, onOpen }: DeviceLi
     {
       key: 'device',
       header: t('col.device'),
-      className: 'w-[30%]',
+      className: 'w-[26%]',
       render: ({ device }) => {
         const isSensor = device.type === 'sensor';
         return (
@@ -83,8 +83,9 @@ export default function DeviceListTable({ rows, hasAnyDevice, onOpen }: DeviceLi
     {
       key: 'version',
       header: t('col.version'),
-      className: 'w-[8%] whitespace-nowrap',
-      render: ({ device }) => <span className="text-sm text-charcoal">{device.version ?? NO_VALUE}</span>,
+      className: 'w-[12%]',
+      // Camera báo tên model dài (VD yolov8n-swiftlet-v2): cắt bằng "…", rê chuột xem đủ
+      render: ({ device }) => <span title={device.version} className="block truncate text-sm text-charcoal">{device.version ?? NO_VALUE}</span>,
     },
     {
       key: 'actions',
@@ -100,6 +101,7 @@ export default function DeviceListTable({ rows, hasAnyDevice, onOpen }: DeviceLi
       columns={columns}
       rows={rows}
       getRowKey={row => row.device.id}
+      stickyHeader
       onRowClick={onOpen}
       rowHeight={ROW_HEIGHT}
       emptyNotice={t(hasAnyDevice ? 'list.emptyTab' : 'list.noDevice')}

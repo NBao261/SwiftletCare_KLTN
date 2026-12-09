@@ -88,6 +88,7 @@ const vi = {
 
   // Drawer: footer
   'drawer.cancel': 'Huỷ',
+  'drawer.close': 'Đóng',
   'drawer.save': 'Lưu kết luận',
   'drawer.saving': 'Đang lưu...',
   'drawer.saveSuccess': 'Đã lưu kết luận mùa vụ',
@@ -171,6 +172,7 @@ const en: Record<HarvestCyclesKey, string> = {
   'drawer.recsHint': '{count}/2000 characters',
 
   'drawer.cancel': 'Cancel',
+  'drawer.close': 'Close',
   'drawer.save': 'Save conclusion',
   'drawer.saving': 'Saving...',
   'drawer.saveSuccess': 'Season conclusion saved',

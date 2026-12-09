@@ -1,4 +1,4 @@
-import { ReactNode, useLayoutEffect, useRef, useState } from 'react'
+import { ReactNode, type UIEvent, useLayoutEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/cn'
 import { tr } from '@/i18n'
 import { IconSortAsc, IconSortDesc } from '@/components/ui/icons'
@@ -35,7 +35,14 @@ interface DataTableProps<T> {
   fillHeight?: boolean
   // Điện thoại: danh sách thẻ thay bảng; trả null thì bỏ dòng đó (VD dòng đệm của FixedRowsTable)
   mobileCard?: (row: T) => ReactNode
+  // Dòng đã xong việc (VD cảnh báo đã xử lý) mờ đi, rê chuột hoặc chọn bằng bàn phím thì rõ lại
+  isRowMuted?: (row: T) => boolean
+  // Trang danh sách dài: hàng tên cột (kèm nút sắp xếp) ghim dưới header trang khi cuộn; không dùng trong popup, ngăn kéo
+  stickyHeader?: boolean
 }
+
+// Cùng độ mờ với thông báo đã đọc (NotificationRow)
+const MUTED_ROW_CLASS = 'opacity-60 hover:opacity-100 focus-within:opacity-100 focus-visible:opacity-100'
 
 const ALIGN_CLASS: Record<NonNullable<DataTableColumn<unknown>['align']>, string> = {
   left: 'text-left', right: 'text-right', center: 'text-center',
@@ -43,7 +50,7 @@ const ALIGN_CLASS: Record<NonNullable<DataTableColumn<unknown>['align']>, string
 
 // Bảng dữ liệu dùng chung
 export default function DataTable<T>(props: DataTableProps<T>) {
-  const { mobileCard, rows, getRowKey, onRowClick, emptyMessage = 'Không có dữ liệu', fillHeight = false } = props
+  const { mobileCard, rows, getRowKey, onRowClick, emptyMessage = 'Không có dữ liệu', fillHeight = false, isRowMuted } = props
   if (!mobileCard) return <TableView {...props} />
   const cards = rows.flatMap(row => {
     const card = mobileCard(row)
@@ -69,7 +76,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
               } : undefined}
               tabIndex={onRowClick ? 0 : undefined}
               role={onRowClick ? 'button' : undefined}
-              className={cn('rounded-2xl border border-warmGray/15 bg-white p-4 shadow-card', onRowClick && 'cursor-pointer active:bg-warmGray/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal')}
+              className={cn('rounded-2xl border border-warmGray/15 bg-white p-4 shadow-card transition-opacity', onRowClick && 'cursor-pointer active:bg-warmGray/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal', isRowMuted?.(row) && MUTED_ROW_CLASS)}
             >
               {card}
             </li>
@@ -82,7 +89,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 
 // Bảng HTML (từ sm trở lên, hoặc mọi khổ khi không có mobileCard)
 function TableView<T>({
-  columns, rows, getRowKey, sortKey, sortDirection = 'asc', onSortChange, emptyMessage = 'Không có dữ liệu', onRowClick, rowHeight, minRows = 0, minTableWidth = 960, visibleRows, fillHeight = false,
+  columns, rows, getRowKey, sortKey, sortDirection = 'asc', onSortChange, emptyMessage = 'Không có dữ liệu', onRowClick, rowHeight, minRows = 0, minTableWidth = 960, visibleRows, fillHeight = false, isRowMuted, stickyHeader = false,
 }: DataTableProps<T>) {
   const headerScrollRef = useRef<HTMLDivElement>(null)
   const bodyScrollRef = useRef<HTMLDivElement>(null)
@@ -144,7 +151,7 @@ function TableView<T>({
           tabIndex={onRowClick ? 0 : undefined}
           role={onRowClick ? 'button' : undefined}
           style={rowHeight ? { height: rowHeight } : undefined}
-          className={cn('transition-colors hover:bg-warmGray/5', onRowClick && 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal')}
+          className={cn('transition hover:bg-warmGray/5', onRowClick && 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal', isRowMuted?.(row) && MUTED_ROW_CLASS)}
         >
           {columns.map(col => (
             <td key={col.key} className={cn('px-4 py-3 align-middle text-charcoal', ALIGN_CLASS[col.align ?? 'left'], col.className)}>
@@ -161,25 +168,49 @@ function TableView<T>({
     </tbody>
   )
 
+  const headerTable = (
+    <table className={tableClass} style={{ minWidth: minTableWidth }}>
+      <thead>
+        <tr>{headerCells}</tr>
+      </thead>
+    </table>
+  )
+  // Cuộn ngang thân thì kéo tiêu đề theo
+  const syncHeaderScroll = (event: UIEvent<HTMLDivElement>) => {
+    if (headerScrollRef.current) headerScrollRef.current.scrollLeft = event.currentTarget.scrollLeft
+  }
+
   // Chế độ cuộn: tách tiêu đề và thân thành 2 bảng
   if (isScrollable) {
     return (
       <div className={cn('overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-card', fillHeight && 'flex h-full min-h-0 flex-col')}>
         <div ref={headerScrollRef} className="overflow-hidden border-b border-warmGray/15 bg-warmGray/5" style={{ paddingRight: scrollbarWidth }}>
-          <table className={tableClass} style={{ minWidth: minTableWidth }}>
-            <thead>
-              <tr>{headerCells}</tr>
-            </thead>
-          </table>
+          {headerTable}
         </div>
         <div
           ref={bodyScrollRef}
           className={cn('overflow-auto', fillHeight && 'min-h-0 flex-1')}
           style={fillHeight ? undefined : { maxHeight: visibleRows * rowHeight }}
-          onScroll={event => {
-            if (headerScrollRef.current) headerScrollRef.current.scrollLeft = event.currentTarget.scrollLeft
-          }}
+          onScroll={syncHeaderScroll}
         >
+          <table className={tableClass} style={{ minWidth: minTableWidth }}>
+            {body}
+          </table>
+        </div>
+      </div>
+    )
+  }
+
+  // Ghim tiêu đề cột dưới header: khung sticky riêng vì overflow-x-auto của thân chặn sticky của thead
+  if (stickyHeader) {
+    return (
+      <div className="overflow-clip rounded-2xl border border-warmGray/15 bg-white shadow-card">
+        <div className="sticky top-[var(--app-header-h,0px)] z-10 bg-white">
+          <div ref={headerScrollRef} className="overflow-hidden border-b border-warmGray/15 bg-warmGray/5">
+            {headerTable}
+          </div>
+        </div>
+        <div className="overflow-x-auto" onScroll={syncHeaderScroll}>
           <table className={tableClass} style={{ minWidth: minTableWidth }}>
             {body}
           </table>

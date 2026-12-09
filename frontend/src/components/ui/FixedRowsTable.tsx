@@ -38,10 +38,14 @@ interface FixedRowsTableProps<T> {
   serverPagination?: { page: number; total: number; onChange: (page: number) => void }
   // Điện thoại: danh sách thẻ thay bảng (DataTable mobileCard)
   mobileCard?: (row: T) => ReactNode
+  // Dòng đã xong việc mờ đi (DataTable isRowMuted)
+  isRowMuted?: (row: T) => boolean
+  // Hàng tên cột ghim khi cuộn trang (DataTable stickyHeader)
+  stickyHeader?: boolean
 }
 
 // Từ 2 trang trở lên thì trang cuối bù dòng trống
-export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick, rowHeight, pageSize = DEFAULT_PAGE_SIZE, emptyNotice, emptyContent, paginationLabels, serverPagination, mobileCard }: FixedRowsTableProps<T>) {
+export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick, rowHeight, pageSize = DEFAULT_PAGE_SIZE, emptyNotice, emptyContent, paginationLabels, serverPagination, mobileCard, isRowMuted, stickyHeader }: FixedRowsTableProps<T>) {
   const [page, setPage] = useState(1)
   // Kẹp trang theo số trang còn lại: lọc/xoá làm ít đi thì không rơi vào trang không tồn tại
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize))
@@ -88,6 +92,8 @@ export default function FixedRowsTable<T>({ columns, rows, getRowKey, onRowClick
         onRowClick={onRowClick ? row => { if (!isPlaceholder(row)) onRowClick(row) } : undefined}
         rowHeight={rows.length === 0 ? Math.max(rowHeight * Math.min(pageSize, EMPTY_ROWS), EMPTY_MIN_HEIGHT) : rowHeight}
         mobileCard={mobileCard ? row => (isPlaceholder(row) ? null : mobileCard(row)) : undefined}
+        isRowMuted={isRowMuted ? row => !isPlaceholder(row) && isRowMuted(row) : undefined}
+        stickyHeader={stickyHeader}
         // Bảng rỗng: chữ rỗng nằm ở lớp phủ bên dưới
         emptyMessage=""
       />

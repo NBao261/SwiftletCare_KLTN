@@ -195,7 +195,7 @@ export default function FarmOwnerFarmZoneDetailPage() {
           )}
         </FarmFrame>
 
-        {/* tham số phát hiện chuyên gia đặt cho Zone, chủ nhà yến chỉ xem */}
+        {/* tham số phát hiện chuyên gia đặt cho Zone, chủ nhà yến và Farm Technician chỉ xem */}
         <DetectionTuningCard tuning={zone.detection_tuning} />
 
         <FarmFrame
@@ -215,7 +215,7 @@ export default function FarmOwnerFarmZoneDetailPage() {
 
       <DeviceDetailDrawer device={selected && (node.devices.find(device => device.id === selected.id) ?? selected)} zoneNode={{ ...node, metrics, breaches }} onClose={() => setSelected(null)} />
       {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}
-      {editMode && <StructureEditModal kind="zone" mode={editMode} id={node.zone._id} onDeleted={() => navigate(`/farms/${farmId}/houses/${houseId}`)} name={node.zone.name} deviceCount={node.counts.total} existingNames={structure.houseById.get(node.house._id)?.zones.map(item => item.zone.name) ?? []} onClose={() => setEditMode(null)} />}
+      {editMode && <StructureEditModal kind="zone" mode={editMode} id={node.zone._id} onDeleted={() => navigate(`/farms/${farmId}/houses/${houseId}`, { replace: true })} name={node.zone.name} deviceCount={node.counts.total} existingNames={structure.houseById.get(node.house._id)?.zones.map(item => item.zone.name) ?? []} onClose={() => setEditMode(null)} />}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { WarningCircleIcon } from '@phosphor-icons/react'
 import { Button, EmptyState, SearchInput, SectionCard } from '@/components/ui'
 import StatusTabs from '@/components/common/StatusTabs'
@@ -18,6 +18,7 @@ const PAGE_SIZE = 8
 // Vài nhà thì nhìn là thấy hết; ô tìm chỉ hiện khi nhiều
 const SEARCH_FROM = 6
 type Filter = 'all' | HouseHealth
+const FILTERS: readonly string[] = ['all', 'ALERT', 'NORMAL', 'EMPTY'] satisfies Filter[]
 
 // Nhà cần xử lý lên đầu, rồi bình thường, cuối cùng là nhà chưa có thiết bị
 const HEALTH_ORDER: Record<HouseHealth, number> = { ALERT: 0, NORMAL: 1, EMPTY: 2 }
@@ -32,7 +33,16 @@ export default function TechnicianFarmsPage() {
   const { structure, isLoading, isError, refetch } = useFarmStructure()
 
   const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  // Tab lọc nằm trên URL (?tab=): mở Thiết bị của một nhà rồi Back vẫn về đúng tab
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab') ?? 'all'
+  const filter = (FILTERS.includes(tabParam) ? tabParam : 'all') as Filter
+  const setFilter = (next: Filter) => setSearchParams(previous => {
+    const params = new URLSearchParams(previous)
+    if (next === 'all') params.delete('tab')
+    else params.set('tab', next)
+    return params
+  }, { replace: true })
   const [page, setPage] = useState(1)
   // Nhà đã bấm mở hoặc đóng; chưa bấm thì nhà cần xử lý mở sẵn các Zone
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
@@ -109,8 +119,11 @@ export default function TechnicianFarmsPage() {
         />
 
         {structure.houses.length > SEARCH_FROM && (
-          <div className="max-w-sm">
-            <SearchInput placeholder={t('toolbar.search')} value={search} onChange={v => { setSearch(v); setPage(1) }} />
+          // Ô tìm bên phải hàng lọc, rộng lg:w-72 (FE_Design mục 1, "Lọc + tìm")
+          <div className="flex justify-end">
+            <div className="w-full lg:w-72">
+              <SearchInput placeholder={t('toolbar.search')} value={search} onChange={v => { setSearch(v); setPage(1) }} />
+            </div>
           </div>
         )}
 
@@ -118,13 +131,16 @@ export default function TechnicianFarmsPage() {
           <EmptyState title={t('empty.noMatchTitle')} description={t('empty.noMatchDesc')} />
         ) : (
           <>
-            <div className="overflow-hidden rounded-2xl border border-warmGray/15 bg-white">
-              <div className={`hidden gap-x-6 border-b border-warmGray/15 bg-warmGray/5 px-5 py-2.5 text-xs font-semibold text-warmGray lg:grid ${HOUSE_ROW_GRID}`}>
-                <span>{t('tech.colHouse')}</span>
-                <span>{t('tech.colStatus')}</span>
-                <span>{t('roster.mine')}</span>
-                <span>{t('stat.online')}</span>
-                <span />
+            {/* overflow-clip giữ góc bo mà không chặn hàng tên cột ghim khi cuộn (như DataTable stickyHeader) */}
+            <div className="overflow-clip rounded-2xl border border-warmGray/15 bg-white">
+              <div className="sticky top-[var(--app-header-h,0px)] z-10 bg-white">
+                <div className={`hidden gap-x-6 border-b border-warmGray/15 bg-warmGray/5 px-5 py-2.5 text-xs font-semibold text-warmGray lg:grid ${HOUSE_ROW_GRID}`}>
+                  <span>{t('tech.colHouse')}</span>
+                  <span>{t('tech.colStatus')}</span>
+                  <span>{t('roster.mine')}</span>
+                  <span>{t('stat.online')}</span>
+                  <span />
+                </div>
               </div>
               {rows.map(n => (
                 <TechnicianHouseRow

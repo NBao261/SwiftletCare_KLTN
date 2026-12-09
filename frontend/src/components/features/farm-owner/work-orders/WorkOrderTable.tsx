@@ -110,6 +110,7 @@ export default function WorkOrderTable({
       columns={columns}
       rows={workOrders}
       getRowKey={workOrder => workOrder._id}
+      stickyHeader
       onRowClick={onView}
       rowHeight={ROW_HEIGHT}
       pageSize={WORK_ORDER_PAGE_SIZE}

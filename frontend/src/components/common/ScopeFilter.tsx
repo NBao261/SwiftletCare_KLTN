@@ -12,8 +12,6 @@ interface ScopeFilterProps {
   lockZone?: boolean;
   // Trang chỉ tính theo trang trại (VD Tổng quan trại): ô Nhà và ô Zone luôn khoá
   lockHouse?: boolean;
-  // Bậc sâu nhất trang dùng: các ô sâu hơn không hiện (trang chuyên gia); mặc định đủ 3 ô
-  depth?: 'farm' | 'house' | 'zone';
 }
 
 // Ô khoá: nền xám, không bấm được
@@ -41,7 +39,7 @@ function LockedReason({ reason, children }: { reason?: string; children: JSX.Ele
 }
 
 // Luôn đủ 3 ô (ô chưa chọn được thì khoá), chấm cam ở nơi có sự cố
-export default function ScopeFilter({ scope, lockZone = false, lockHouse = false, depth = 'zone' }: ScopeFilterProps): JSX.Element {
+export default function ScopeFilter({ scope, lockZone = false, lockHouse = false }: ScopeFilterProps): JSX.Element {
   const { t } = useTranslation(dashboardDict);
   const isHouseLocked = lockHouse || !scope.farmId;
   const isZoneLocked = lockHouse || lockZone || !scope.houseId;
@@ -88,8 +86,8 @@ export default function ScopeFilter({ scope, lockZone = false, lockHouse = false
         highlightFiltered={false}
         className="h-9 w-48 justify-between max-sm:col-span-2 max-sm:w-full"
       />
-      {depth !== 'farm' && <Separator />}
-      {depth !== 'farm' && <LockedReason reason={houseLockReason}><SelectMenu
+      <Separator />
+      <LockedReason reason={houseLockReason}><SelectMenu
         ariaLabel={t('page.houseLabel')}
         value={isHouseLocked ? '' : scope.houseId}
         options={houseOptions}
@@ -98,9 +96,9 @@ export default function ScopeFilter({ scope, lockZone = false, lockHouse = false
         disabled={isHouseLocked}
         highlightFiltered={false}
         className={cn('h-9 w-44 justify-between max-sm:w-full', isHouseLocked && LOCKED_CLASS)}
-      /></LockedReason>}
-      {depth === 'zone' && <Separator />}
-      {depth === 'zone' && <LockedReason reason={zoneLockReason}><SelectMenu
+      /></LockedReason>
+      <Separator />
+      <LockedReason reason={zoneLockReason}><SelectMenu
         ariaLabel={t('scope.zoneLabel')}
         value={isZoneLocked ? '' : scope.zone?._id ?? ''}
         options={zoneOptions}
@@ -109,7 +107,7 @@ export default function ScopeFilter({ scope, lockZone = false, lockHouse = false
         disabled={isZoneLocked}
         highlightFiltered={false}
         className={cn('h-9 w-36 justify-between max-sm:w-full', isZoneLocked && LOCKED_CLASS)}
-      /></LockedReason>}
+      /></LockedReason>
     </div>
   );
 }

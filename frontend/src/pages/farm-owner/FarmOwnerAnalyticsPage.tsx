@@ -21,7 +21,7 @@ import { useTranslation } from '@/hooks/common/useTranslation';
 import CurrentWeather from '@/components/common/CurrentWeather';
 import { farmZonePath, useScopeFilter } from '@/hooks/shared/useScopeFilter';
 import { useZone } from '@/hooks/shared/useFarms';
-import { cn } from '@/lib/cn';
+import StatusTabs from '@/components/common/StatusTabs';
 
 const TABS = ['env', 'ops', 'houses'] as const;
 type AnalyticsTab = typeof TABS[number];
@@ -144,23 +144,12 @@ export default function FarmOwnerAnalyticsPage(): JSX.Element {
       </HeaderActions>
 
       {(zones.length > 0 || tab === 'houses') && (
-        <div className="inline-flex gap-1 self-start rounded-full bg-warmGray/10 p-1" role="tablist" aria-label={t('page.tabs')}>
-          {visibleTabs.map(value => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={tab === value}
-              onClick={() => setTab(value)}
-              className={cn(
-                'h-9 whitespace-nowrap rounded-full px-4 text-small font-semibold transition-colors duration-150',
-                tab === value ? 'bg-white text-charcoal shadow-card' : 'text-warmGray hover:text-charcoal',
-              )}
-            >
-              {t(`tab.${value}`)}
-            </button>
-          ))}
-        </div>
+        <StatusTabs
+          ariaLabel={t('page.tabs')}
+          value={tab}
+          onChange={setTab}
+          tabs={visibleTabs.map(value => ({ id: value, label: t(`tab.${value}`) }))}
+        />
       )}
 
       {body}

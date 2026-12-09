@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { CheckIcon, TrashIcon } from '@phosphor-icons/react'
 import NotificationRow from '@/components/common/NotificationRow'
 import StatusTabs from '@/components/common/StatusTabs'
@@ -9,24 +10,24 @@ import { useTranslation } from '@/hooks/common/useTranslation'
 import {
   useDeleteNotification, useDeleteReadNotifications, useMarkAllNotificationsRead, useNotificationsInfinite,
 } from '@/hooks/shared/useNotifications'
-import { useOpenNotification } from '@/hooks/shared/useOpenNotification'
+import { useOpenNotification, type NotificationTab } from '@/hooks/shared/useOpenNotification'
 import { useToastStore } from '@/stores/toastStore'
 import LoadError from '@/components/ui/LoadError'
 
 const PAGE_SIZE = 20
 
-type NotificationTab = 'all' | 'unread'
-
 // Trang Thông báo của mọi vai trò: toàn bộ thông báo trong ứng dụng, lọc chưa đọc; mở từ chân popup chuông
 export default function NotificationsPage(): JSX.Element {
   const { t } = useTranslation(shellDict)
-  const [tab, setTab] = useState<NotificationTab>('all')
+  // Quay lại từ trang đã mở bằng thông báo: về đúng tab đang xem lúc đó
+  const location = useLocation()
+  const [tab, setTab] = useState<NotificationTab>((location.state as { tab?: NotificationTab } | null)?.tab ?? 'all')
   const inbox = useNotificationsInfinite(PAGE_SIZE, true, tab === 'unread')
   const markAllRead = useMarkAllNotificationsRead()
   const deleteOne = useDeleteNotification()
   const deleteRead = useDeleteReadNotifications()
   const [confirmDeleteRead, setConfirmDeleteRead] = useState(false)
-  const open = useOpenNotification()
+  const open = useOpenNotification(undefined, tab)
   const push = useToastStore(state => state.push)
   const apiErrorMessage = useApiErrorMessage()
   const notifications = inbox.data?.pages.flatMap(page => page.data) ?? []
