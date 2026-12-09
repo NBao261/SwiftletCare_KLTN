@@ -20,6 +20,8 @@ export interface NotificationRef {
     | 'harvest_cycle'
     // lời mời vào trang trại gửi tới tài khoản đã có; mobile chưa có màn trả lời nên mở trang chi tiết thông báo
     | 'invitation'
+    // kế hoạch lắp đặt gửi tới Administrator; mobile không có màn của Administrator
+    | 'installation_plan'
   id: string
 }
 

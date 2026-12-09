@@ -1,6 +1,6 @@
 # G-43: notifications open their item in their own farm (09/12/2026)
 
-Branch `feat/notification-farm-scope`, owner Nguyễn Chí Bảo. Requirement: Report 3 4.10.1 (EXPERT-FR-007, FARM-FR-019, OPS-FR-007); design: Report 4 2.7.2; contract: `docs/api/api-spec.yaml` (`Notification`).
+Branch `feat/notification-farm-scope`, owner Nguyễn Chí Bảo. Requirement: Report 3 4.10.2 (EXPERT-FR-007, FARM-FR-017, FARM-FR-019, OPS-FR-007); design: Report 4 2.7.3; contract: `docs/api/api-spec.yaml` (`Notification`).
 
 ## Problem
 
@@ -30,3 +30,7 @@ Not done on purpose: stamping the place on every new notification (15 call sites
 ## Checks
 
 `npx jest tests/integration/notificationPlace.test.ts` (backend); `npx tsc --noEmit`, `npx eslint` and vitest on `constants`, `onboarding`, `work-orders` (frontend).
+
+## Thêm 10/12/2026: thông báo gửi Administrator
+
+Thông báo kế hoạch lắp đặt (gửi mới, máy thiếu hoặc hỏng khi nhận, nhà vào vận hành) không có `ref` nên Administrator bị đưa tới "Yêu cầu xoá tài khoản". Backend gắn `ref.kind = installation_plan` (id là kế hoạch) và phiếu cần máy thay gắn `work_order`; web mở ngăn của kế hoạch, ở tab đúng trạng thái, hoặc trang Yêu cầu thiết bị thay.

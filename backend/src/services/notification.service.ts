@@ -10,6 +10,7 @@ import { HouseHealthDay } from '@/models/houseHealthDay.model'
 import { ParameterReview } from '@/models/parameterReview.model'
 import { CoefficientProposal } from '@/models/coefficientProposal.model'
 import { HarvestCycle } from '@/models/harvestCycle.model'
+import { InstallationPlan } from '@/models/installationPlan.model'
 import { AuditLog } from '@/models/auditLog.model'
 import { ConfigProfile } from '@/models/configProfile.model'
 import { RecommendationRule } from '@/models/recommendationRule.model'
@@ -216,7 +217,7 @@ export interface NotifyUserOptions {
 // Không áp giờ im lặng và luôn gửi thêm email. Không throw. Sau khi ẩn danh thì truyền email cũ
 export async function notifyUser(userId: string, message: UserNotification, opts: NotifyUserOptions = {}): Promise<void> {
   try {
-    const user = await User.findById(userId).select('email status notification_preferences telegram_chat_id').lean()
+    const user = await User.findById(userId).select('email status role notification_preferences telegram_chat_id').lean()
     if (!user) return
 
     // Khoá/xoá thì không nhận push, Telegram; email vẫn gửi để báo chính họ
@@ -230,7 +231,7 @@ export async function notifyUser(userId: string, message: UserNotification, opts
       await sendPush(String(user._id), message.title, message.body, message.ref)
     }
     if (!emailOnly && user.notification_preferences?.telegram !== false && user.telegram_chat_id) {
-      await sendTelegram(user.telegram_chat_id, noticeTelegram(message))
+      await sendTelegram(user.telegram_chat_id, noticeTelegram(message, user.role))
     }
     await sendEmail(opts.email ?? user.email, message.title, message.body)
   } catch (err) {
@@ -304,6 +305,7 @@ export async function purgeNotificationsOfPlace(place: DeletedPlace): Promise<nu
     owned('parameter_review', [...byFarm, ...byHouse, ...byZone], filter => ParameterReview.find(filter).distinct('_id')),
     owned('coefficient_proposal', [...byFarm, ...byZone], filter => CoefficientProposal.find(filter).distinct('_id')),
     owned('harvest_cycle', [...byFarm, ...byHouse, ...byZone], filter => HarvestCycle.find(filter).distinct('_id')),
+    owned('installation_plan', [...byFarm, ...byHouse], filter => InstallationPlan.find(filter).distinct('_id')),
     owned('device_action', byZone, filter => SensorNode.find(filter).distinct('_id')),
     owned('device_action', byHouse, filter => CameraNode.find(filter).distinct('_id')),
     owned('config_profile', byFarm, filter => ConfigProfile.find(filter).distinct('_id')),

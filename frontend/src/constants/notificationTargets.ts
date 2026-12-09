@@ -8,6 +8,7 @@ export interface NotificationFocusState {
   deviceId?: string
   healthDayId?: string
   reviewId?: string
+  installationPlanId?: string
 }
 
 export interface NotificationTarget {
@@ -48,7 +49,10 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
     // Lời nhắc viết kết luận mùa vụ: chuyên gia viết ở trang báo cáo và kết luận
     target = { path: '/domain-expert/reports?tab=harvest-cycles' }
   } else if (ref.kind === 'work_order') {
-    target = { path: '/work-orders', state: { workOrderId: ref.id } }
+    // Administrator chỉ nhận phiếu cần thiết bị thay, cấp ở trang Yêu cầu thiết bị thay
+    target = role === 'ADMIN' ? { path: '/system/replacement-requests' } : { path: '/work-orders', state: { workOrderId: ref.id } }
+  } else if (ref.kind === 'installation_plan') {
+    target = { path: '/system/installation-plans', state: { installationPlanId: ref.id } }
   } else if (ref.kind === 'device_action') {
     // Trang Thiết bị của Administrator là bảng khác, không có ngăn chi tiết theo mã
     target = role === 'ADMIN' ? { path: '/devices' } : { path: '/devices', state: { deviceId: ref.id } }

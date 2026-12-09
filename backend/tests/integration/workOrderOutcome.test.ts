@@ -273,6 +273,8 @@ describe('kết cục của lần tới nhà', () => {
     const res = await done().field('part', 'Cảm biến SHT30').field('replaced_on_site', 'false').attach('photos', photo, jpg).expect(200)
     expect(res.body.data).toMatchObject({ status: 'WAITING_PARTS', damage: { part: 'Cảm biến SHT30', replaced_on_site: false }, replacement: { kind: 'SENSOR' } })
 
+    // thông báo gửi Quản trị viên trỏ tới phiếu để mở trang cấp máy thay
+    expect(await Notification.countDocuments({ title: /Cần cấp thiết bị thay/, 'ref.kind': 'work_order', 'ref.id': wo._id })).toBeGreaterThan(0)
     const list = await admin$.get('/admin/replacement-requests?status=OPEN').expect(200)
     expect(list.body.data).toEqual([expect.objectContaining({ kind: 'SENSOR', damaged_device_id: node.device_id, house_name: 'H' })])
     await tech$.get('/admin/replacement-requests').expect(403)

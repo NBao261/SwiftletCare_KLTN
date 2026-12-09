@@ -143,6 +143,12 @@ async function sensorRunsFor(nodeId: unknown, zoneId: unknown, from: Date, minut
 }
 
 describe('kế hoạch lắp đặt', () => {
+  it('thông báo gửi Quản trị viên trỏ tới kế hoạch để bấm vào mở đúng kế hoạch', async () => {
+    const ctx = await seed()
+    const id = await submittedPlan(ctx)
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ ref: { kind: 'installation_plan', id } }))
+  })
+
   it('đi hết luồng: lập, gửi, cấp, nhận, đăng ký, kiểm vận hành, duyệt tới khi nhà vào vận hành', async () => {
     const ctx = await seed()
     const id = await allocatedPlan(ctx)
@@ -227,6 +233,7 @@ describe('kế hoạch lắp đặt', () => {
     const final = (await ctx.owner$.get(`/installation-plans/${id}`)).body.data
     expect(final.status).toBe('COMMISSIONED')
     expect(final.devices.every((d: { state: string }) => d.state === 'COMMISSIONED')).toBe(true)
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('đã vào vận hành'), ref: { kind: 'installation_plan', id } }))
   })
 
   it('đăng ký trước rồi mới quét nhận: phiếu mang sẵn máy và Zone đã lắp, báo xong được', async () => {
@@ -317,7 +324,7 @@ describe('kế hoạch lắp đặt', () => {
       .field('index', '0').field('problem', 'DEFECTIVE').field('note', 'Vỏ hộp nứt').attach('photo', photo, jpg).expect(200)
     revoke.mockRestore()
     expect((await InstallationPlan.findById(id).lean())!.devices[0].problem?.kind).toBe('DEFECTIVE')
-    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('chưa thu hồi được') }))
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ body: expect.stringContaining('chưa thu hồi được'), ref: { kind: 'installation_plan', id } }))
   })
 
   it('sửa bản nháp với ghi chú trống thì xoá ghi chú cũ', async () => {
