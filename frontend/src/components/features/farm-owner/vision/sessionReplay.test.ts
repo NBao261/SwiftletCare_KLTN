@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RecordedSession } from '@/apis/shared/stream.api'
-import { activityAt, activityBuckets, clockSeconds, isRecordedAt, peaksOf, positionPct, replayDates, segmentFrom, timeAtPct, timelineParts } from './sessionReplay'
+import { formatHourMinuteSecond } from '@/lib/i18n'
+import { activityAt, activityBuckets, isRecordedAt, peaksOf, positionPct, replayDates, segmentFrom, timeAtPct, timelineParts } from './sessionReplay'
 
 // Phiên sáng 05:30–07:00 giờ VN; có hình 05:30–06:00 và 06:30–06:45, đoạn đầu bắt đầu trước khung
 const segment = (start: string, end: string) => ({ start, end, url: `https://r2.test/${start}.mp4?sig` })
@@ -87,6 +88,6 @@ describe('sessionReplay', () => {
     expect(activityAt(activity, at('2026-12-06T23:20:00Z'))).toBeUndefined()
     expect(isRecordedAt(session, at('2026-12-06T22:50:00Z'))).toBe(true)
     expect(isRecordedAt(session, at('2026-12-06T23:10:00Z'))).toBe(false)
-    expect(clockSeconds(at('2026-12-06T22:42:10Z'))).toBe('05:42:10')
+    expect(formatHourMinuteSecond(at('2026-12-06T22:42:10Z'))).toBe('05:42:10')
   })
 })

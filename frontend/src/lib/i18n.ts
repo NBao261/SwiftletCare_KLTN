@@ -64,6 +64,13 @@ export function formatHourMinute(iso: string): string {
   return STANDARD_HOUR_MINUTE.format(new Date(iso))
 }
 
+const STANDARD_HOUR_MINUTE_SECOND = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+
+// Giờ HH:mm:ss theo giờ Việt Nam, nhận ISO hoặc mốc ms; VD mốc trên thanh xem lại phiên
+export function formatHourMinuteSecond(at: string | number): string {
+  return STANDARD_HOUR_MINUTE_SECOND.format(new Date(at))
+}
+
 // Ngày giờ DD/MM/YYYY, HH:mm: dấu phẩy tách ngày với giờ cho dễ đọc
 export function formatDateTime(iso: string): string {
   return `${formatStandardDate(iso)}, ${formatHourMinute(iso)}`

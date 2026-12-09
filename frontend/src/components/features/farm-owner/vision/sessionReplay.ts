@@ -108,6 +108,3 @@ export const activityAt = (activity: ActivityBucket[], atMs: number): ActivityBu
 
 export const isRecordedAt = (session: RecordedSession, atMs: number): boolean =>
   spansOf(session).some(span => atMs >= span.start && atMs < span.end)
-
-// Giờ Việt Nam 'HH:mm:ss' của một mốc
-export const clockSeconds = (atMs: number): string => new Date(atMs + VN_OFFSET_MS).toISOString().slice(11, 19)
