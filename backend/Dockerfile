@@ -1,6 +1,8 @@
 # Backend cho staging (G-17, Report 4 §3.4, §11). Build từ gốc repo để có docs/api/api-spec.yaml cho Swagger UI:
 #   docker build -f backend/Dockerfile .
 FROM node:22-alpine
+# ffmpeg: đóng gói lại bản ghi phiên đếm (fMP4 của MediaMTX) thành MP4 tua được trước khi lên kho file
+RUN apk add --no-cache ffmpeg
 WORKDIR /app/backend
 COPY backend/package.json backend/package-lock.json ./
 # Giữ devDependencies: chạy bằng tsx (alias @/) như `npm run dev`, và cần cho `npm run seed`, `npm run migrate:*`

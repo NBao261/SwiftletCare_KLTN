@@ -1,7 +1,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { listKeys, presignedGetUrl, putFile, putObject, removeObject, s3Endpoint } from '@/config/minio.config'
+import { getObjectHead, listKeys, presignedGetUrl, putFile, putObject, removeObject, s3Endpoint } from '@/config/minio.config'
 
 describe('local storage driver (STORAGE_DRIVER=local)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swiftlet-storage-'))
@@ -31,6 +31,12 @@ describe('local storage driver (STORAGE_DRIVER=local)', () => {
     expect(fs.readFileSync(path.join(dir, 'recordings/cam-a/2026-12-07/1-2.mp4'), 'utf8')).toBe('video')
     expect(await listKeys('recordings/cam-a/2026-12-07/')).toEqual(['recordings/cam-a/2026-12-07/1-2.mp4'])
     expect(await listKeys('recordings/cam-a/2026-12-08/')).toEqual([])
+  })
+
+  it('reads only the first bytes of a file', async () => {
+    await putObject('recordings/cam-a/head.mp4', Buffer.from('ftypmoovmdat'), 'video/mp4')
+    expect((await getObjectHead('recordings/cam-a/head.mp4', 8)).toString()).toBe('ftypmoov')
+    expect((await getObjectHead('recordings/cam-a/head.mp4', 64)).toString()).toBe('ftypmoovmdat')
   })
 
   it('rejects keys that escape the storage directory', async () => {

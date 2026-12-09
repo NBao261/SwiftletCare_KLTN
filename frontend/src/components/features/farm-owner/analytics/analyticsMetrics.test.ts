@@ -4,8 +4,10 @@ import type { BirdCountDailyRecord } from '@/apis/farm-owner/analytics.api';
 import {
   alignOutdoorWeather,
   correlationStrength,
+  birdCountDayWindows,
   groupBucketsByHour,
   mergeBirdCountBuckets,
+  sumBucketsBetween,
   sumTodayBirdCounts,
   isOutsideRange,
   metricThresholdRange,
@@ -103,6 +105,55 @@ describe('groupBucketsByHour', () => {
       { hourStart: firstHour.toISOString(), entryCount: 30, exitCount: 4 },
       { hourStart: secondHour.toISOString(), entryCount: 40, exitCount: 2 },
     ]);
+  });
+});
+
+describe('sumBucketsBetween', () => {
+  const bucket = (start: string, exit: number, entry: number) => ({ bucket_start: start, exit_count: exit, entry_count: entry });
+  const buckets = [
+    bucket('2026-12-08T16:55:00.000Z', 9, 9),
+    bucket('2026-12-08T17:00:00.000Z', 3, 1),
+    bucket('2026-12-09T01:00:00.000Z', 0, 0),
+    bucket('2026-12-09T10:00:00.000Z', 2, 7),
+  ];
+
+  it('cộng mọi số đếm 5 phút từ đầu tới cuối khoảng, không theo phiên; mốc cuối không tính', () => {
+    const from = Date.parse('2026-12-08T17:00:00.000Z');
+    expect(sumBucketsBetween(buckets, from, Date.parse('2026-12-09T17:00:00.000Z'))).toEqual({ exit: 5, entry: 8, hasData: true });
+    expect(sumBucketsBetween(buckets, from, Date.parse('2026-12-09T10:00:00.000Z'))).toEqual({ exit: 3, entry: 1, hasData: true });
+  });
+
+  it('khoảng chỉ có số đếm 0 con vẫn là có tin; không có số đếm nào là chưa có tin', () => {
+    expect(sumBucketsBetween(buckets, Date.parse('2026-12-09T00:00:00.000Z'), Date.parse('2026-12-09T02:00:00.000Z'))).toEqual({ exit: 0, entry: 0, hasData: true });
+    expect(sumBucketsBetween(buckets, Date.parse('2026-12-10T00:00:00.000Z'), Date.parse('2026-12-11T00:00:00.000Z'))).toEqual({ exit: 0, entry: 0, hasData: false });
+  });
+});
+
+describe('birdCountDayWindows', () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  it('hôm nay bắt đầu lúc 0 giờ Việt Nam (17:00 UTC hôm trước), không theo múi giờ trình duyệt', () => {
+    // 09/12 06:32 giờ Việt Nam
+    const windows = birdCountDayWindows(Date.parse('2026-12-08T23:32:10.000Z'));
+    expect(iso(windows.today.from)).toBe('2026-12-08T17:00:00.000Z');
+    expect(iso(windows.yesterday.from)).toBe('2026-12-07T17:00:00.000Z');
+  });
+
+  it('hôm nay và hôm qua cùng cắt ở đầu khoảng 5 phút đang chạy (khoảng đó AI node chưa gửi)', () => {
+    const windows = birdCountDayWindows(Date.parse('2026-12-08T23:32:10.000Z'));
+    expect(iso(windows.today.to)).toBe('2026-12-08T23:30:00.000Z');
+    expect(iso(windows.yesterday.to)).toBe('2026-12-07T23:30:00.000Z');
+    // Khoảng 23:30 hôm qua đã có số nhưng không tính, để hai bên cùng số khoảng
+    const buckets = [
+      { bucket_start: '2026-12-07T23:25:00.000Z', exit_count: 4, entry_count: 0 },
+      { bucket_start: '2026-12-07T23:30:00.000Z', exit_count: 50, entry_count: 0 },
+    ];
+    expect(sumBucketsBetween(buckets, windows.yesterday.from, windows.yesterday.to).exit).toBe(4);
+  });
+
+  it('ngay sau 0 giờ Việt Nam là ngày mới', () => {
+    const windows = birdCountDayWindows(Date.parse('2026-12-08T17:00:01.000Z'));
+    expect(iso(windows.today.from)).toBe('2026-12-08T17:00:00.000Z');
   });
 });
 

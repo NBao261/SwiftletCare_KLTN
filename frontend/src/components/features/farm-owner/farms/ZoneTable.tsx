@@ -1,7 +1,4 @@
-import { useMemo } from 'react'
 import { CaretRightIcon, WarningIcon } from '@phosphor-icons/react'
-import { type DataTableColumn } from '@/components/ui'
-import FixedRowsTable from '@/components/ui/FixedRowsTable'
 import TableEmptyState from '@/components/common/TableEmptyState'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { farmDict } from '@/constants/farmStructure.i18n'
@@ -10,8 +7,8 @@ import type { MetricKey, ZoneNode } from '@/components/features/farm-owner/farms
 import { NO_VALUE } from '@/constants/display'
 import { cn } from '@/lib/cn'
 
-// 3 chỉ số chính ở bảng Zone; đủ 6 chỉ số ở trang chi tiết Zone
-const TABLE_METRICS: MetricKey[] = ['temperature', 'humidity', 'nh3']
+// 3 chỉ số chính ở thẻ Zone; đủ 6 chỉ số ở trang chi tiết Zone
+const CARD_METRICS: MetricKey[] = ['temperature', 'humidity', 'nh3']
 
 interface ZoneTableProps {
   zones: ZoneNode[]
@@ -19,100 +16,88 @@ interface ZoneTableProps {
   onOpen: (node: ZoneNode) => void
 }
 
-// Bảng Zone của 1 nhà: mỗi Zone một hàng gồm tình trạng, 3 chỉ số chính và số thiết bị online; bấm cả hàng để mở
+// Zone của 1 nhà dạng lưới thẻ (mỗi nhà chỉ vài Zone): tên, tình trạng, 3 chỉ số chính, thiết bị online; bấm cả thẻ để mở
 export default function ZoneTable({ zones, loadingMetrics, onOpen }: ZoneTableProps) {
   const { t, num } = useTranslation(farmDict)
 
-  const columns = useMemo<DataTableColumn<ZoneNode>[]>(() => [
-    {
-      key: 'zone', header: 'Zone', className: 'w-[20%]',
-      render: node => {
-        const floorLabel = t('zone.floor', { n: node.zone.floor })
-        return (
-          <div className="min-w-0">
-            <p className="truncate font-semibold text-charcoal">{node.zone.name}</p>
-            {/* Tên Zone đã là "Tầng N" thì không lặp lại tầng */}
-            {node.zone.name.trim() !== floorLabel && <p className="truncate text-xs text-warmGray">{floorLabel}</p>}
-          </div>
-        )
-      },
-    },
-    {
-      key: 'status', header: t('table.status'), className: 'w-[24%]',
-      render: node => {
-        const worst = node.breaches[0]
-        if (worst) {
-          const text = t(worst.direction === 'high' ? 'zone.over' : 'zone.under', { metric: t(METRIC_BY_KEY[worst.metric].labelKey) })
-          return (
-            <span title={text} className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-orange-800">
-              <WarningIcon size={16} weight="fill" className="shrink-0" />
-              <span className="truncate">{text}</span>
-            </span>
-          )
-        }
-        if (!node.metrics) return <span className="text-sm text-warmGray">{loadingMetrics ? '…' : t('zone.noSignal')}</span>
-        return (
-          <span className="flex items-center gap-1.5 text-sm font-semibold text-charcoal">
-            <span className="h-2 w-2 shrink-0 rounded-full bg-accent-600" />
-            {t('health.normal')}
-          </span>
-        )
-      },
-    },
-    ...TABLE_METRICS.map(key => {
-      const meta = METRIC_BY_KEY[key]
-      return {
-        key, header: t(meta.labelKey), className: 'w-[11%] whitespace-nowrap',
-        render: (node: ZoneNode) => {
-          const value = node.metrics?.[key]
-          if (value === undefined) return <span className="text-warmGray">{NO_VALUE}</span>
-          const isOver = node.breaches.some(breach => breach.metric === key)
-          return (
-            <span className={cn('text-sm font-semibold', isOver ? 'text-climateOrange' : 'text-charcoal')}>
-              {num(value, meta.decimals)}<span className="ml-1 text-xs font-medium text-warmGray">{meta.unit}</span>
-            </span>
-          )
-        },
-      }
-    }),
-    {
-      key: 'devices', header: t('table.devices'), className: 'w-[12%] whitespace-nowrap',
-      render: node => (
-        <span className={cn('text-sm font-semibold', node.counts.total === 0 ? 'text-warmGray' : node.counts.online < node.counts.total ? 'text-climateOrange' : 'text-charcoal')}>
-          {node.counts.total === 0 ? NO_VALUE : `${num(node.counts.online)}/${num(node.counts.total)}`}
-        </span>
-      ),
-    },
-    {
-      key: 'actions', header: '', align: 'right', className: 'w-[4%]',
-      render: () => <CaretRightIcon size={16} weight="bold" aria-hidden className="ml-auto text-warmGray" />,
-    },
-  ], [t, num, loadingMetrics])
+  if (zones.length === 0) {
+    return (
+      <div className="flex min-h-72 items-center justify-center rounded-2xl border border-dashed border-warmGray/30">
+        <TableEmptyState title={t('house.noZone')} description={t('house.noZoneDesc')} />
+      </div>
+    )
+  }
 
   return (
-    <FixedRowsTable
-      columns={columns}
-      rows={zones}
-      getRowKey={node => node.zone._id}
-      onRowClick={onOpen}
-      rowHeight={60}
-      emptyNotice={t('house.noZone')}
-      emptyContent={<TableEmptyState title={t('house.noZone')} description={t('house.noZoneDesc')} />}
-      mobileCard={node => {
+    <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {zones.map(node => {
+        const floorLabel = t('zone.floor', { n: node.zone.floor })
         const worst = node.breaches[0]
-        const statusText = worst
-          ? t(worst.direction === 'high' ? 'zone.over' : 'zone.under', { metric: t(METRIC_BY_KEY[worst.metric].labelKey) })
-          : node.metrics ? t('health.normal') : loadingMetrics ? '…' : t('zone.noSignal')
+        const breachText = worst && t(worst.direction === 'high' ? 'zone.over' : 'zone.under', { metric: t(METRIC_BY_KEY[worst.metric].labelKey) })
+        const { online, total } = node.counts
         return (
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between gap-3">
-              <p className="truncate text-body font-semibold text-charcoal">{node.zone.name}</p>
-              <span className={cn('shrink-0 text-small font-semibold', worst ? 'text-orange-800' : 'text-warmGray')}>{statusText}</span>
-            </div>
-            <p className="text-small text-warmGray">{t('card.devicesOnline', { online: num(node.counts.online), total: num(node.counts.total) })}</p>
-          </div>
+          <li key={node.zone._id}>
+            <button
+              type="button"
+              onClick={() => onOpen(node)}
+              className={cn(
+                'flex h-full w-full flex-col gap-4 rounded-2xl border bg-white p-4 text-left shadow-card transition-colors hover:border-charcoal/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-charcoal',
+                worst ? 'border-safetyOrange/40' : 'border-warmGray/15',
+              )}
+            >
+              {/* Đầu thẻ: tên Zone, tầng (không lặp khi tên đã là "Tầng N") và tình trạng */}
+              <span className="flex w-full items-start justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-semibold text-charcoal">{node.zone.name}</span>
+                  <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-1.5 text-small text-warmGray">
+                    {node.zone.name.trim() !== floorLabel && <span>{floorLabel} ·</span>}
+                    {breachText ? (
+                      <span className="flex min-w-0 items-center gap-1 font-semibold text-safetyOrange">
+                        <WarningIcon size={14} weight="fill" className="shrink-0" />
+                        <span className="truncate">{breachText}</span>
+                      </span>
+                    ) : node.metrics ? (
+                      <span className="flex items-center gap-1.5 font-semibold text-charcoal">
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-accent-600" />
+                        {t('health.normal')}
+                      </span>
+                    ) : (
+                      <span>{loadingMetrics ? '…' : t('zone.noSignal')}</span>
+                    )}
+                  </span>
+                </span>
+                <CaretRightIcon size={16} weight="bold" aria-hidden className="mt-1 shrink-0 text-warmGray" />
+              </span>
+
+              {/* 3 chỉ số chính, số vượt ngưỡng tô cam */}
+              <span className="grid w-full grid-cols-3 gap-2">
+                {CARD_METRICS.map(key => {
+                  const meta = METRIC_BY_KEY[key]
+                  const value = node.metrics?.[key]
+                  const isOver = node.breaches.some(breach => breach.metric === key)
+                  return (
+                    <span key={key} className={cn('rounded-xl px-3 py-2', isOver ? 'bg-climateOrange/10' : 'bg-warmGray/5')}>
+                      <span className="block truncate text-caption text-warmGray">{t(meta.labelKey)}</span>
+                      <span className={cn('mt-0.5 block whitespace-nowrap text-body font-bold', value === undefined ? 'text-warmGray' : isOver ? 'text-climateOrange' : 'text-charcoal')}>
+                        {value === undefined ? NO_VALUE : num(value, meta.decimals)}
+                        {value !== undefined && <span className="ml-1 text-xs font-medium text-warmGray">{meta.unit}</span>}
+                      </span>
+                    </span>
+                  )
+                })}
+              </span>
+
+              {/* Chân thẻ: thiết bị online, thiếu thiết bị thì cam */}
+              <span className="mt-auto flex w-full items-center justify-between gap-3 border-t border-warmGray/10 pt-3 text-small">
+                <span className="text-warmGray">{t('table.devices')}</span>
+                <span className={cn('font-semibold tabular-nums', total === 0 ? 'text-warmGray' : online < total ? 'text-climateOrange' : 'text-charcoal')}>
+                  {total === 0 ? NO_VALUE : `${num(online)}/${num(total)}`}
+                </span>
+              </span>
+            </button>
+          </li>
         )
-      }}
-    />
+      })}
+    </ul>
   )
 }

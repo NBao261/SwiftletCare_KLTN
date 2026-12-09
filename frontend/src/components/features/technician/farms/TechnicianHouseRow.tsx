@@ -45,7 +45,7 @@ function ZoneLine({ zone, onOpen }: { zone: ZoneNode; onOpen: () => void }) {
       <span className="min-w-0 truncate text-sm font-semibold text-charcoal lg:pl-3">{zone.zone.name}</span>
       <span className="flex min-w-0 flex-col items-start gap-1">
         <HealthBadge health={zone.health} />
-        {issues.length > 0 && <span className="text-small text-orange-800">{issues.join(' · ')}</span>}
+        {issues.length > 0 && <span className="text-small font-semibold text-safetyOrange">{issues.join(' · ')}</span>}
       </span>
       <span className="flex items-center gap-3 text-small tabular-nums text-charcoal">
         {temperature === undefined && humidity === undefined && <span className="text-warmGray">{t('zone.noSignal')}</span>}
@@ -112,12 +112,12 @@ export default function TechnicianHouseRow({ node, isOpen, onToggle, onOpenDevic
           <div className="flex items-center gap-2">
             <HealthBadge health={node.health} />
             {issueCount > 1 && (
-              <span className="rounded-full bg-orange-100 px-2 py-0.5 text-caption text-orange-800">
+              <span className="rounded-full bg-safetyOrange px-2 py-0.5 text-caption font-bold text-white">
                 {t('banner.more', { n: issueCount - 1 })}
               </span>
             )}
           </div>
-          <p className={cn('flex min-w-0 items-start gap-1.5 text-small', node.health === 'ALERT' ? 'text-orange-800' : 'text-warmGray')}>
+          <p className={cn('flex min-w-0 items-start gap-1.5 text-small', node.health === 'ALERT' ? 'font-semibold text-safetyOrange' : 'text-warmGray')}>
             {node.health === 'ALERT'
               ? <WarningIcon size={16} className="mt-0.5 shrink-0" />
               : isEmpty ? <InfoIcon size={16} className="mt-0.5 shrink-0" /> : <CheckCircleIcon size={16} className="mt-0.5 shrink-0" />}

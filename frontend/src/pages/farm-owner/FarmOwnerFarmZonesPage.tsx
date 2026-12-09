@@ -126,11 +126,13 @@ export default function FarmOwnerFarmZonesPage() {
   const houseTabs: Array<{ id: Tab; label: string }> = [
     { id: 'overview', label: t('tab.overview') },
     { id: 'devices', label: `${t('tab.devices')} ${node.counts.online}/${node.counts.total}` },
-    { id: 'members', label: t('house.members') },
+    // Thành viên là việc của Farm Owner; Tech, Expert không quản lý thành viên (Report 3 §2.4)
+    ...(isFarmOwner ? [{ id: 'members' as const, label: t('house.members') }] : []),
   ]
 
+  // gap-3: thẻ đầu (tên nhà + tab) và nội dung tab sát nhau như một khối
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-1 flex-col gap-3">
       {scopeFilter}
       {/* Một thẻ đầu trang: tên nhà, người phụ trách, lý do cảnh báo và các tab */}
       <SectionCard
@@ -138,7 +140,7 @@ export default function FarmOwnerFarmZonesPage() {
         description={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span>{t('house.staff')}: {staff ? <strong className="text-charcoal">{staff.name}</strong> : <span className="text-warmGray">{t('card.noStaff')}</span>}</span>
-            {node.health === 'ALERT' && reason && <span className="font-semibold text-orange-800">{reason}</span>}
+            {node.health === 'ALERT' && reason && <span className="font-semibold text-safetyOrange">{reason}</span>}
           </div>
         }
         action={isFarmOwner && (
@@ -168,7 +170,7 @@ export default function FarmOwnerFarmZonesPage() {
             <ZoneTable zones={node.zones} loadingMetrics={metricsLoading} onOpen={openZone} />
           </FarmFrame>
 
-          {/* Giai đoạn nhà, sản lượng và xử lý sự cố: ba thẻ ngang bằng nhau dưới bảng Zone */}
+          {/* Giai đoạn nhà, sản lượng và xử lý sự cố: ba thẻ ngang bằng nhau dưới thẻ Zone */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
             <HouseStageCard house={house} canEdit={canSetStage} />
             {canViewHarvest && <HouseProductionCard node={node} recent={node.recent} />}
@@ -178,13 +180,14 @@ export default function FarmOwnerFarmZonesPage() {
       ) : tab === 'members' ? (
         <FarmMembersManager farmId={farm._id} houseId={house._id} />
       ) : (
-        <FarmFrame title={t('house.devicesTitle', { n: devices.length })} help={t('zone.devicesDesc')}>
+        // Khung thiết bị giãn tới chân trang như tab Thành viên
+        <FarmFrame className="flex-1" title={t('house.devicesTitle', { n: devices.length })} help={t('zone.devicesDesc')}>
           <DeviceListTable devices={devices} zoneNameById={zoneNameById} onSelect={setSelected} onRemove={canRemove ? setRemoving : undefined} />
         </FarmFrame>
       )}
 
       <AddZoneModal open={showAddZone} onClose={() => setShowAddZone(false)} houseId={house._id} existingNames={node?.zones.map(zoneNode => zoneNode.zone.name)} />
-      {editMode && <StructureEditModal kind="house" mode={editMode} id={house._id} onDeleted={() => navigate('/farms')} name={house.name} deviceCount={node.counts.total} existingNames={structure.houses.map(item => item.house.name)} onClose={() => setEditMode(null)} />}
+      {editMode && <StructureEditModal kind="house" mode={editMode} id={house._id} onDeleted={() => navigate('/farms', { replace: true })} name={house.name} deviceCount={node.counts.total} existingNames={structure.houses.map(item => item.house.name)} onClose={() => setEditMode(null)} />}
       <DeviceDetailDrawer device={selected && (devices.find(device => device.id === selected.id) ?? selected)} zoneNode={selected ? zoneById.get(selected.zoneId) : undefined} onClose={() => setSelected(null)} />
       {removing && <RemoveDeviceModal device={removing} onClose={() => setRemoving(null)} />}
       {/* Yêu cầu lắp đặt / báo lỗi mở ngay tại trang, gửi xong popup báo kết quả */}

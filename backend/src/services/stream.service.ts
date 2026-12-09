@@ -131,6 +131,12 @@ export async function recordedSpans(path: string, from: Date, to: Date) {
 export const RECORDED_SESSIONS = ['MORNING_EXIT', 'EVENING_ENTRY'] as const
 // Link ký của một đoạn; hết hạn giữa chừng thì trang tải lại danh sách
 export const RECORDING_URL_TTL_SEC = 3600
+// Giữ 15 ngày kể cả hôm nay; kho có thể còn đoạn cũ hơn (tải lại làm vòng đời của kho tính lại từ đầu) nhưng không liệt kê
+export const RECORDING_RETENTION_DAYS = 15
+
+function withinRetention(day: string): boolean {
+  return day >= vnDateOf(new Date(Date.now() - (RECORDING_RETENTION_DAYS - 1) * 86_400_000))
+}
 
 async function storedSegments(path: string, day: string): Promise<StoredSegment[]> {
   if (!recordingStorageAllowed()) throw ServiceUnavailableError('Kho bản ghi chưa được cấu hình')
@@ -150,7 +156,7 @@ export async function listRecordings(cameraNodeId: string, date: string | undefi
   const house = await House.findById(node.house_id).select('counting_schedule_history').lean()
   const windows = windowsOn(scheduleOn(house?.counting_schedule_history, day), day)
   const intervals = [windowInterval(day, windows.morning), windowInterval(day, windows.evening)]
-  const stored = await storedSegments(path, day)
+  const stored = withinRetention(day) ? await storedSegments(path, day) : []
   const sessions = await Promise.all(RECORDED_SESSIONS.map(async (session, index) => {
     const [start, end] = [intervals[index].start.getTime(), intervals[index].end.getTime()]
     const inSession = stored.filter(segment => segment.start < end && segment.end > start)

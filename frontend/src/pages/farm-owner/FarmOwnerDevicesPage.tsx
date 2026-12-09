@@ -3,7 +3,7 @@ import { PlusIcon } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
 
 import ScopeFilter from '@/components/common/ScopeFilter';
-import StatusTabs from '@/components/common/StatusTabs';
+import ChoiceChips from '@/components/ui/ChoiceChips';
 import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import HeaderActions from '@/components/layouts/HeaderActions';
 import DeviceDetailDrawer from '@/components/features/farm-owner/devices/DeviceDetailDrawer';
@@ -115,14 +115,6 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
         <ScopeFilter scope={scope} />
       </HeaderActions>
 
-      {/* Tab trạng thái trên khung, như trang Cảnh báo; số cần xử lý ghi ngay trên tab */}
-      <StatusTabs
-        ariaLabel={t('list.filterStatus')}
-        value={statusTab}
-        onChange={setChosenTab}
-        tabs={STATUS_TABS.map(id => ({ id, label: t(`tab.${id}`), badge: id === 'attention' ? counts.attention : undefined }))}
-      />
-
       {/* Khung trắng giãn tới cuối trang dù danh sách ngắn, như trang Cảnh báo */}
       <SectionCard
         className="flex-1"
@@ -135,6 +127,13 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
           </Button>
         )}
       >
+        {/* Trạng thái dàn thành hàng chip trong khung, chip đang chọn nền đen (như Work Order); số cần xử lý ghi sau tên */}
+        <ChoiceChips
+          ariaLabel={t('list.filterStatus')}
+          value={statusTab}
+          onChange={setChosenTab}
+          options={STATUS_TABS.map(id => ({ value: id, label: id === 'attention' && counts.attention > 0 ? `${t(`tab.${id}`)} (${counts.attention})` : t(`tab.${id}`) }))}
+        />
         {body}
       </SectionCard>
       {/* thiết bị gỡ nhầm khôi phục được trong 24 giờ */}

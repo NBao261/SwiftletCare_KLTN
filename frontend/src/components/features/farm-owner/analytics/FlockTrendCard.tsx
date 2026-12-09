@@ -7,7 +7,7 @@ import StatStrip from '@/components/common/StatStrip';
 import { BAR_MARK, SERIES_COLORS, X_AXIS_TICKS } from '@/components/features/farm-owner/analytics/analytics.constants';
 import SegmentedChips from '@/components/features/farm-owner/analytics/SegmentedChips';
 import { analyticsDict } from '@/constants/analytics.i18n';
-import { NO_VALUE } from '@/constants/display';
+import { NO_VALUE, approx } from '@/constants/display';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics';
 import { baseChartOptions } from '@/lib/chartTheme';
@@ -68,7 +68,7 @@ export default function FlockTrendCard({ houseId, houseName }: { houseId: string
       <>
         <StatStrip
           items={[
-            { label: t('flock.latest'), value: latest ? num(latest.mean_morning_exit) : NO_VALUE, sub: latestSub },
+            { label: t('flock.latest'), value: latest ? approx(num(latest.mean_morning_exit)) : NO_VALUE, sub: latestSub },
             { label: t('flock.change'), value: changeText, unit: change === null ? undefined : '%', sub: t('flock.changeSub') },
           ]}
         />

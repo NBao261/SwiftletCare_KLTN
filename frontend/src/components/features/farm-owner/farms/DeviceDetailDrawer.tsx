@@ -9,6 +9,7 @@ import { farmDict } from '@/constants/farmStructure.i18n'
 import { cn } from '@/lib/cn'
 import type { DeviceStatus } from '@/types'
 import { NO_VALUE } from '@/constants/display'
+import { versionLabel } from '@/lib/helpers'
 
 const STATUS_TONE: Record<DeviceStatus, BadgeTone> = {
   ONLINE: 'positive', OFFLINE: 'neutral', PENDING: 'warning',
@@ -31,7 +32,7 @@ export default function DeviceDetailDrawer({ device, zoneNode, onClose }: Device
     [t('drawer.location'), location],
     [t('drawer.type'), t(isSensor ? 'device.sensor.model' : 'device.camera.model')],
     ['Wi-Fi', device.rssi !== undefined && q ? `${device.rssi} dBm · ${t(`wifi.${q}`)}` : NO_VALUE],
-    ['Firmware', device.firmware ? `v${device.firmware}` : NO_VALUE],
+    ['Firmware', device.firmware ? versionLabel(device.firmware) : NO_VALUE],
     [t('drawer.heartbeat'), ago(device.lastHeartbeat)],
     [t('drawer.activated'), day(device.registeredAt)],
   ]

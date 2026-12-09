@@ -6,7 +6,7 @@ import { joinHouse, leaveHouse, onBirdCountUpdate } from '@/lib/socket'
 import { analyticsApi } from '@/apis/farm-owner/analytics.api'
 import { deviceApi } from '@/apis/shared/devices.api'
 import { mergeBirdCountRecords } from '@/components/features/farm-owner/dashboard/dashboardMetrics'
-import { mergeBirdCountBuckets, sumTodayBirdCounts } from '@/components/features/farm-owner/analytics/analyticsMetrics'
+import { birdCountDayWindows, mergeBirdCountBuckets, sumBucketsBetween, sumTodayBirdCounts } from '@/components/features/farm-owner/analytics/analyticsMetrics'
 import type { AnalyticsRange, EnvCompareZone, RelayLogQuery } from '@/apis/farm-owner/analytics.api'
 import type { RelayOverrideLog } from '@/types'
 
@@ -160,6 +160,30 @@ export function useHousesBirdCountBuckets(houseIds: string[]) {
   })
 }
 
+// Số chim ra, vào cả ngày hôm nay (0 giờ Việt Nam tới giờ này, như số trên hình camera, chậm tối đa một khoảng
+// 5 phút) và cùng giờ hôm qua để so, cộng từ số đếm 5 phút của các nhà yến; làm mới 30 giây/lần
+export function useHousesBirdCountToday(houseIds: string[]) {
+  const from = new Date(birdCountDayWindows(Date.now()).yesterday.from).toISOString()
+  return useQueries({
+    queries: houseIds.map(houseId => ({
+      queryKey: ['analytics', 'bird-count-today', houseId, from],
+      queryFn: () => analyticsApi.houseBirdCountBuckets(houseId, { from }).then(response => response.data.data),
+      refetchInterval: 30_000,
+    })),
+    combine: results => {
+      const buckets = mergeBirdCountBuckets(results.map(result => result.data?.buckets ?? []))
+      const windows = birdCountDayWindows(Date.now())
+      return {
+        isLoading: results.some(result => result.isLoading),
+        isError: results.some(result => result.isError),
+        refetch: () => results.forEach(result => void result.refetch()),
+        today: sumBucketsBetween(buckets, windows.today.from, windows.today.to),
+        sameTimeYesterday: sumBucketsBetween(buckets, windows.yesterday.from, windows.yesterday.to),
+      }
+    },
+  })
+}
+
 // số đếm hôm nay, cộng các nhà yến; làm mới 30 giây/lần, bằng nhịp AI node gửi số đếm phiên
 export function useHousesBirdCountCurrent(houseIds: string[]) {
   return useQueries({
@@ -180,7 +204,8 @@ export function useHousesBirdCountCurrent(houseIds: string[]) {
   })
 }
 
-// Nút AI gửi số phiên qua socket: đọc lại số hôm nay ngay, không chờ nhịp 30 giây
+// Nút AI gửi số phiên qua socket: đọc lại số phiên ngay, không chờ nhịp 30 giây. Số cả ngày cộng từ số 5 phút,
+// chỉ đổi mỗi 5 phút và không có tin socket, nên để nhịp 30 giây của nó
 export function useLiveBirdCount(houseId: string | undefined) {
   useSocket()
   const queryClient = useQueryClient()
@@ -188,7 +213,8 @@ export function useLiveBirdCount(houseId: string | undefined) {
     if (!houseId) return
     joinHouse(houseId)
     const off = onBirdCountUpdate(event => {
-      if (event.houseId === houseId) void queryClient.invalidateQueries({ queryKey: ['analytics', 'bird-count-current', houseId] })
+      if (event.houseId !== houseId) return
+      void queryClient.invalidateQueries({ queryKey: ['analytics', 'bird-count-current', houseId] })
     })
     return () => {
       off()

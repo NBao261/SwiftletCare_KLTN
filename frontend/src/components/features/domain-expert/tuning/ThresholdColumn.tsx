@@ -6,7 +6,7 @@ import TuningStepperInput from './TuningStepperInput'
 import { TuningRangeList } from './TuningRangeTip'
 import TuningSaveBar from './TuningSaveBar'
 import type { ExpertThresholds } from '@/types/expert.types'
-import { t } from '@/i18n'
+import { intlLocale, t } from '@/i18n'
 import { FACTORY_DEFAULT_THRESHOLDS } from '@/constants/thresholds'
 import { THRESHOLD_LIMITS, validateThresholds } from '@/validations/common/threshold.validation'
 import ErrorNotice from '@/components/ui/ErrorNotice'
@@ -75,6 +75,26 @@ export default function ThresholdColumn({ data, isLoading, isSaving, isResetting
   const handleCancel = () => { setForm(base); setSaveAttempted(false) }
 
   if (isLoading) return <LoadingSkeleton count={7} className="h-12 w-full" />
+
+  if (readOnly) {
+    return (
+      <SectionCard title={t('Ngưỡng môi trường')} description={t('Tiêu chuẩn vi khí hậu trong nhà yến')}>
+        <dl className="divide-y divide-warmGray/10">
+          {FIELDS.map(field => (
+            <div key={field.key} className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="min-w-0 flex-1">
+                <p className="text-sm font-medium leading-tight text-charcoal">{t(field.label)}</p>
+                {field.subLabel && <p className="mt-0.5 text-small italic text-warmGray">{t(field.subLabel)}</p>}
+              </dt>
+              <dd className="shrink-0 text-sm font-semibold tabular-nums text-charcoal">
+                {base[field.key].toLocaleString(intlLocale(), { minimumFractionDigits: field.decimals, maximumFractionDigits: field.decimals })} {t(THRESHOLD_LIMITS[field.key].unit)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </SectionCard>
+    )
+  }
 
   return (
     <>

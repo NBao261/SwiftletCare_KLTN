@@ -10,17 +10,16 @@ interface FarmFrameProps {
   help?: ReactNode
   // Nút/link bên phải header
   action?: ReactNode
-  // Hàng nằm trên tiêu đề, trong cùng thẻ, có vạch ngăn bên dưới (VD chip chọn nhóm thành viên)
-  top?: ReactNode
+  // Hàng lọc ngay dưới tiêu đề, trên nội dung (VD chip chọn nhóm thành viên)
+  filters?: ReactNode
   className?: string
   children?: ReactNode
 }
 
 // Khung chung của màn Cấu trúc Farm
-export default function FarmFrame({ title, description, help, action, top, className, children }: FarmFrameProps) {
+export default function FarmFrame({ title, description, help, action, filters, className, children }: FarmFrameProps) {
   return (
     <Card size="lg" className={cn('flex flex-col gap-4', className)}>
-      {top && <div className="border-b border-warmGray/15 pb-4">{top}</div>}
       {/* Điện thoại cho nút xuống hàng */}
       <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
         <div className="min-w-0 flex-1">
@@ -34,6 +33,7 @@ export default function FarmFrame({ title, description, help, action, top, class
         </div>
         {action && <div className="shrink-0">{action}</div>}
       </div>
+      {filters}
       {children}
     </Card>
   )

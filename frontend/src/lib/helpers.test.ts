@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRelativeTime, formatDuration, lastPage, alertSensorText, localizeAlertTitle, localizeWorkOrderTitle } from '@/lib/helpers'
+import { formatRelativeTime, formatDuration, lastPage, alertSensorText, localizeAlertTitle, localizeWorkOrderTitle, versionLabel } from '@/lib/helpers'
 
 describe('formatRelativeTime', () => {
   const now = Date.parse('2026-09-22T12:00:00Z')
@@ -64,5 +64,12 @@ describe('alertSensorText', () => {
     expect(alertSensorText({ type: 'SENSOR_FAULT', details: null })).toBeUndefined()
     expect(alertSensorText({ type: 'SENSOR_FAULT', details: { sensors: [] } })).toBeUndefined()
     expect(alertSensorText({ type: 'THRESHOLD_BREACH', details: { sensors: ['co2'] } })).toBeUndefined()
+  })
+})
+
+describe('versionLabel', () => {
+  it('prefixes a numeric firmware version and keeps a model name', () => {
+    expect(versionLabel('2.4.11')).toBe('v2.4.11')
+    expect(versionLabel('yolov8n-swiftlet-v2')).toBe('yolov8n-swiftlet-v2')
   })
 })
