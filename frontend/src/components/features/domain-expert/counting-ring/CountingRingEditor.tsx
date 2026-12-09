@@ -1,4 +1,4 @@
-// trình vẽ vòng đếm trên khung live: tối đa 4 vòng, mỗi vòng đếm cả chim vào lẫn ra; xoá hoặc vẽ lại từng vòng
+// trình vẽ vòng đếm trên khung live: tối đa 4 vòng, mỗi vòng đếm cả chim vào lẫn ra; chạm lại điểm đầu để khép vòng; xoá hoặc vẽ lại từng vòng
 import { useRef, useState } from 'react'
 import { Undo2, Trash2, Save, X, Pencil, RefreshCw, Plus, RotateCcw } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -10,7 +10,9 @@ import { useUpdateCountingRing } from '@/hooks/domain-expert/useCountingRing'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useToastStore } from '@/stores/toastStore'
 import CountingRingCanvas from './CountingRingCanvas'
-import { MAX_POINTS, MAX_RINGS, MIN_POINTS, POINTS_BEFORE_NEXT_RING, placePoint, removeRing, shownRings } from '@/components/common/countingRing.utils'
+import {
+  MAX_POINTS, MAX_RINGS, MIN_POINTS, clearRing, closedRings, placePoint, removeRing, shownRings, tapPoint, undoPoint, type RingDraft,
+} from '@/components/common/countingRing.utils'
 import type { CameraNode, CountingRing } from '@/types'
 import { t } from '@/i18n'
 
@@ -27,10 +29,8 @@ const draftOf = (rings: CountingRing[]): CountingRing[] =>
 
 export default function CountingRingEditor({ camera, houseId }: Props) {
   const shown = shownRings(camera)
-  const [rings, setRings] = useState<CountingRing[]>(() => draftOf(shown.rings))
-  const [activeIndex, setActiveIndex] = useState(0)
-  // true khi đang thêm đỉnh vào vòng đã chọn lại (tới 12 đỉnh), false khi đang vẽ vòng mới (4 đỉnh rồi sang vòng sau)
-  const [extending, setExtending] = useState(false)
+  const [draft, setDraft] = useState<RingDraft>(() => ({ rings: draftOf(shown.rings), activeIndex: 0, drawingIndex: null }))
+  const { rings, activeIndex, drawingIndex } = draft
   const [isEditing, setIsEditing] = useState(false)
   const [confirming, setConfirming] = useState<Confirming>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
@@ -48,49 +48,30 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
   const intoRingIsExit = knownDirection ?? chosenDirection ?? false
   const activeRing = rings[activeIndex] ?? { points: [], into_ring_is_exit: intoRingIsExit }
 
-  function startEditing(draft: CountingRing[], index: number) {
-    setRings(draft)
-    setActiveIndex(index)
-    setExtending(false)
+  // activeIndex = số vòng đang có: chưa chọn vòng nào, chạm lên khung sẽ mở vòng mới
+  function startEditing(next: RingDraft) {
+    setDraft(next)
     setIsEditing(true)
     setSaveError(null)
   }
   function handleRedraw(index: number) {
-    startEditing(draftOf(shown.rings).map((ring, position) => (position === index ? { ...ring, points: [] } : ring)), index)
+    const redrawn = draftOf(shown.rings).map((ring, position) => (position === index ? { ...ring, points: [] } : ring))
+    startEditing({ rings: redrawn, activeIndex: index, drawingIndex: index })
   }
   function handleAddPoint(point: [number, number]) {
-    const next = placePoint(rings, activeIndex, point, extending, intoRingIsExit)
-    if (next.rings === rings) {
+    const next = placePoint(draft, point, intoRingIsExit)
+    if (next === 'max-rings') {
       pushToast(t('Đã đủ {{n}} vòng. Chọn một vòng để sửa hoặc bỏ bớt vòng.', { n: MAX_RINGS }), 'error')
       return
     }
-    if (next.activeIndex !== activeIndex) setExtending(false)
-    setRings(next.rings)
-    setActiveIndex(next.activeIndex)
-  }
-  function updateActive(change: (ring: CountingRing) => CountingRing) {
-    setRings(current => current.map((ring, index) => (index === activeIndex ? change(ring) : ring)))
-  }
-  function handleRemovePoint(pointIndex: number) {
-    updateActive(ring => ({ ...ring, points: ring.points.filter((_, position) => position !== pointIndex) }))
-  }
-  function handleSelectRing(index: number) {
-    setActiveIndex(index)
-    setExtending(true)
-  }
-  function handleNewRing() {
-    setActiveIndex(rings.length)
-    setExtending(false)
-  }
-  function handleRemoveRing() {
-    const next = removeRing(rings, activeIndex)
-    setRings(next.rings)
-    setActiveIndex(next.activeIndex)
-    setExtending(false)
+    if (next === 'max-points') {
+      pushToast(t('Vòng đã đủ {{n}} điểm. Chạm điểm đầu để khép vòng.', { n: MAX_POINTS }), 'error')
+      return
+    }
+    setDraft(next)
   }
   function handleCancel() {
-    setRings(draftOf(shown.rings))
-    setActiveIndex(0)
+    setDraft({ rings: draftOf(shown.rings), activeIndex: 0, drawingIndex: null })
     setIsEditing(false)
     setSaveError(null)
   }
@@ -99,8 +80,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
     setSaveError(null)
     try {
       const result = await mutation.mutateAsync({ cameraId: camera._id, rings: next })
-      setRings(next)
-      setActiveIndex(0)
+      setDraft({ rings: next, activeIndex: 0, drawingIndex: null })
       setIsEditing(false)
       setConfirming(null)
       if (next.length === 0) {
@@ -131,11 +111,9 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
     void save(draftOf(shown.rings).filter((_, index) => index !== confirming.index))
   }
 
-  const drawnRings = rings
-    .filter(ring => ring.points.length > 0)
-    .map(ring => ({ ...ring, into_ring_is_exit: intoRingIsExit }))
-  const canSave = drawnRings.length > 0 && drawnRings.every(ring => ring.points.length >= MIN_POINTS)
-    && (knownDirection !== undefined || chosenDirection !== null)
+  const drawnRings = closedRings(draft)?.map(ring => ({ ...ring, into_ring_is_exit: intoRingIsExit })) ?? null
+  const canSave = drawnRings !== null && (knownDirection !== undefined || chosenDirection !== null)
+  const drawingPoints = drawingIndex === null ? 0 : rings[drawingIndex].points.length
 
   return (
     <div className="space-y-3">
@@ -145,9 +123,10 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
           videoRef={videoRef}
           rings={(isEditing ? rings : shown.rings).map(ring => ring.points)}
           activeIndex={activeIndex}
+          drawingIndex={drawingIndex}
           isEditing={isEditing}
           onAddPoint={handleAddPoint}
-          onRemovePoint={handleRemovePoint}
+          onTapPoint={pointIndex => setDraft(tapPoint(draft, pointIndex))}
         />
         {status !== 'playing' && (
           <div className="absolute left-1/2 top-3 -translate-x-1/2 flex items-center gap-2 rounded-full bg-black/70 px-3 py-1 text-xs text-white">
@@ -174,7 +153,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
               <button
                 key={index}
                 type="button"
-                onClick={() => handleSelectRing(index)}
+                onClick={() => setDraft({ ...draft, activeIndex: index })}
                 className={cn(
                   'rounded-full border px-3 py-1 text-sm',
                   index === activeIndex ? 'border-charcoal bg-charcoal text-white' : 'border-warmGray/20 text-charcoal',
@@ -184,20 +163,17 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
                 <span className="ml-1 text-xs opacity-70">({ring.points.length})</span>
               </button>
             ))}
-            {rings.length < MAX_RINGS && activeIndex < rings.length && (
-              <Button variant="secondary" size="sm" onClick={handleNewRing} disabled={mutation.isPending}>
-                <Plus className="w-4 h-4" /> {t('Vòng mới')}
-              </Button>
-            )}
             {activeIndex < rings.length && (
-              <Button variant="secondary" size="sm" onClick={handleRemoveRing} disabled={mutation.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => setDraft(removeRing(draft))} disabled={mutation.isPending}>
                 <Trash2 className="w-4 h-4" /> {t('Bỏ vòng này')}
               </Button>
             )}
           </div>
 
           <p className="text-sm text-warmGray">
-            {t('Chạm lên khung để đặt điểm. Đủ {{auto}} điểm thì chạm tiếp sẽ sang vòng mới (tối đa {{rings}} vòng). Chọn lại một vòng để thêm điểm, tối đa {{max}}. Chạm vào một điểm để xoá.', { auto: POINTS_BEFORE_NEXT_RING, rings: MAX_RINGS, max: MAX_POINTS })}
+            {drawingPoints >= MIN_POINTS
+              ? t('Chạm lại điểm đầu (chấm to) để khép vòng.')
+              : t('Chạm lên khung để đặt từng điểm quanh miệng lỗ ({{min}}–{{max}} điểm), rồi chạm lại điểm đầu để khép vòng. Khép xong, chạm tiếp lên khung để vẽ vòng mới (tối đa {{rings}} vòng). Chạm vào một điểm để xoá.', { min: MIN_POINTS, max: MAX_POINTS, rings: MAX_RINGS })}
           </p>
 
           {knownDirection === undefined && (
@@ -226,10 +202,10 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
 
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => updateActive(ring => ({ ...ring, points: ring.points.slice(0, -1) }))} disabled={activeRing.points.length === 0 || mutation.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => setDraft(undoPoint(draft))} disabled={(drawingIndex === null ? activeRing.points.length === 0 : drawingPoints === 0) || mutation.isPending}>
                 <Undo2 className="w-4 h-4" /> {t('Hoàn tác điểm')}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => updateActive(ring => ({ ...ring, points: [] }))} disabled={activeRing.points.length === 0 || mutation.isPending}>
+              <Button variant="secondary" size="sm" onClick={() => setDraft(clearRing(draft))} disabled={activeRing.points.length === 0 || mutation.isPending}>
                 <Trash2 className="w-4 h-4" /> {t('Xoá hết')}
               </Button>
             </div>
@@ -237,7 +213,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
               <Button variant="secondary" size="sm" onClick={handleCancel} disabled={mutation.isPending}>
                 <X className="w-4 h-4" /> {t('Huỷ')}
               </Button>
-              <Button variant="primary" size="sm" onClick={() => void save(drawnRings)} disabled={!canSave || mutation.isPending} loading={mutation.isPending}>
+              <Button variant="primary" size="sm" onClick={() => { if (drawnRings) void save(drawnRings) }} disabled={!canSave || mutation.isPending} loading={mutation.isPending}>
                 <Save className="w-4 h-4" /> {t('Lưu vòng đếm')}
               </Button>
             </div>
@@ -280,7 +256,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
               </Button>
             )}
             {shown.rings.length < MAX_RINGS && (
-              <Button variant="primary" size="sm" onClick={() => startEditing(draftOf(shown.rings), shown.rings.length)} disabled={mutation.isPending}>
+              <Button variant="primary" size="sm" onClick={() => startEditing({ rings: draftOf(shown.rings), activeIndex: shown.rings.length, drawingIndex: null })} disabled={mutation.isPending}>
                 <Plus className="w-4 h-4" /> {shown.rings.length > 0 ? t('Vẽ thêm vòng') : t('Vẽ vòng đếm')}
               </Button>
             )}

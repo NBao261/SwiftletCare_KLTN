@@ -4,8 +4,6 @@ import type { CameraNode, CountingRing } from '@/types'
 export const MAX_RINGS = 4
 export const MIN_POINTS = 3
 export const MAX_POINTS = 12
-// Đủ ngần này đỉnh thì chạm tiếp là sang vòng mới; chọn lại vòng thì thêm được tới MAX_POINTS
-export const POINTS_BEFORE_NEXT_RING = 4
 
 // Bản ghi trước khi có nhiều vòng chỉ có counting_ring
 export function ringsOfCamera(camera: Pick<CameraNode, 'counting_rings' | 'counting_ring'>): CountingRing[] {
@@ -26,24 +24,70 @@ export function ringList(value: unknown): CountingRing[] {
   return value && typeof value === 'object' && 'points' in value ? [value as CountingRing] : []
 }
 
-// Bỏ một vòng rồi chọn vòng cuối còn lại, để chạm tiếp mở vòng mới thay vì kéo dài vòng đầu
-export function removeRing(rings: CountingRing[], index: number): { rings: CountingRing[]; activeIndex: number } {
-  const next = rings.filter((_, position) => position !== index)
-  return { rings: next, activeIndex: Math.max(next.length - 1, 0) }
+// Bản nháp lúc vẽ: drawingIndex là vòng đang vẽ dở (chưa khép), mọi vòng khác đã khép; activeIndex là vòng đang chọn
+export interface RingDraft {
+  rings: CountingRing[]
+  activeIndex: number
+  drawingIndex: number | null
 }
 
-// Một chạm lên khung: thêm đỉnh vào vòng đang chọn, hoặc mở vòng mới khi vòng đó đã đủ đỉnh
+const withPoints = (rings: CountingRing[], index: number, points: CountingRing['points']) =>
+  rings.map((ring, position) => (position === index ? { ...ring, points } : ring))
+
+// Chạm lên khung: thêm đỉnh vào vòng đang vẽ, hoặc mở vòng mới khi không có vòng nào đang vẽ
 export function placePoint(
-  rings: CountingRing[], activeIndex: number, point: [number, number], extending: boolean, intoRingIsExit: boolean,
-): { rings: CountingRing[]; activeIndex: number } {
-  const active = rings[activeIndex]
-  const limit = extending ? MAX_POINTS : POINTS_BEFORE_NEXT_RING
-  if (active && active.points.length < limit) {
-    return {
-      rings: rings.map((ring, index) => (index === activeIndex ? { ...ring, points: [...ring.points, point] } : ring)),
-      activeIndex,
-    }
+  draft: RingDraft, point: [number, number], intoRingIsExit: boolean,
+): RingDraft | 'max-points' | 'max-rings' {
+  const { rings, drawingIndex } = draft
+  if (drawingIndex !== null) {
+    const points = rings[drawingIndex].points
+    if (points.length >= MAX_POINTS) return 'max-points'
+    return { rings: withPoints(rings, drawingIndex, [...points, point]), activeIndex: drawingIndex, drawingIndex }
   }
-  if (rings.length >= MAX_RINGS) return { rings, activeIndex }
-  return { rings: [...rings, { points: [point], into_ring_is_exit: intoRingIsExit }], activeIndex: rings.length }
+  if (rings.length >= MAX_RINGS) return 'max-rings'
+  return { rings: [...rings, { points: [point], into_ring_is_exit: intoRingIsExit }], activeIndex: rings.length, drawingIndex: rings.length }
+}
+
+// Chạm một đỉnh của vòng đang chọn: đỉnh đầu của vòng đang vẽ (đã đủ đỉnh) khép vòng, đỉnh khác thì xoá
+export function tapPoint(draft: RingDraft, pointIndex: number): RingDraft {
+  const { rings, activeIndex, drawingIndex } = draft
+  const active = rings[activeIndex]
+  if (!active) return draft
+  if (activeIndex === drawingIndex && pointIndex === 0 && active.points.length >= MIN_POINTS) return { ...draft, drawingIndex: null }
+  const points = active.points.filter((_, position) => position !== pointIndex)
+  // Vòng đã khép còn dưới 3 đỉnh thì mở lại để chạm thêm
+  const reopen = drawingIndex === null && points.length < MIN_POINTS
+  return { rings: withPoints(rings, activeIndex, points), activeIndex, drawingIndex: reopen ? activeIndex : drawingIndex }
+}
+
+// Hoàn tác: đang vẽ thì bỏ đỉnh cuối của vòng đó; không vẽ vòng nào thì mở lại vòng đang chọn (giữ đỉnh)
+export function undoPoint(draft: RingDraft): RingDraft {
+  const { rings, activeIndex, drawingIndex } = draft
+  if (drawingIndex === null) return rings[activeIndex] ? { ...draft, drawingIndex: activeIndex } : draft
+  return { rings: withPoints(rings, drawingIndex, rings[drawingIndex].points.slice(0, -1)), activeIndex: drawingIndex, drawingIndex }
+}
+
+// Xoá hết đỉnh của vòng đang chọn để vẽ lại vòng đó
+export function clearRing(draft: RingDraft): RingDraft {
+  const { rings, activeIndex, drawingIndex } = draft
+  if (!rings[activeIndex]) return draft
+  return { rings: withPoints(rings, activeIndex, []), activeIndex, drawingIndex: drawingIndex ?? activeIndex }
+}
+
+// Bỏ vòng đang chọn; vòng đang vẽ (nếu là vòng khác) giữ nguyên và vẫn nhận đỉnh
+export function removeRing(draft: RingDraft): RingDraft {
+  const { rings, activeIndex, drawingIndex } = draft
+  const next = rings.filter((_, position) => position !== activeIndex)
+  let drawing = drawingIndex
+  if (drawing === activeIndex) drawing = null
+  else if (drawing !== null && drawing > activeIndex) drawing -= 1
+  return { rings: next, activeIndex: drawing ?? Math.max(next.length - 1, 0), drawingIndex: drawing }
+}
+
+// Lưu được khi mọi vòng đã khép và đủ đỉnh; vòng chưa chạm điểm nào thì bỏ qua
+export function closedRings(draft: RingDraft): CountingRing[] | null {
+  const drawn = draft.rings.filter(ring => ring.points.length > 0)
+  if (draft.drawingIndex !== null && draft.rings[draft.drawingIndex].points.length > 0) return null
+  if (drawn.length === 0 || drawn.some(ring => ring.points.length < MIN_POINTS)) return null
+  return drawn
 }
