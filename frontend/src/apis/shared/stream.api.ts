@@ -10,21 +10,24 @@ export interface StreamToken {
 
 export type RecordedSessionName = 'MORNING_EXIT' | 'EVENING_ENTRY'
 
-// Một phiên của ngày theo lịch đếm của nhà; spans là các đoạn có hình, chỗ trống là lúc nút AI mất kết nối
+// Một đoạn 10 phút trên kho file, url ký hết hạn sau 1 giờ
+export interface RecordedSegment { start: string; end: string; url: string }
+
+// Một phiên của ngày theo lịch đếm của nhà; spans là các khoảng có hình, chỗ trống là lúc nút AI mất kết nối
 export interface RecordedSession {
   session: RecordedSessionName
   start: string
   end: string
   spans: Array<{ start: string; end: string }>
+  segments: RecordedSegment[]
 }
 
 export interface SessionRecordings {
   date: string
-  path: string
   sessions: RecordedSession[]
 }
 
-// token 60 giây xem luồng của 1 camera, dùng cho cả live và xem lại bản ghi
+// token 60 giây xem luồng trực tiếp của 1 camera
 export const streamApi = {
   token: (cameraNodeId: string) =>
     api.get<ApiResponse<StreamToken>>(`/devices/camera-nodes/${cameraNodeId}/stream-token`),

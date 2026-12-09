@@ -24,7 +24,7 @@ export function useUpdateWeatherRules(houseId: string | undefined) {
   })
 }
 
-// đề xuất luật của Farm Owner và quyết định của chuyên gia
+// quyết định của chuyên gia về đề xuất cũ của Farm Owner
 function useWeatherProposalMutation<TInput>(houseId: string | undefined, call: (houseId: string, input: TInput) => Promise<unknown>) {
   const queryClient = useQueryClient()
   return useMutation({
@@ -35,9 +35,6 @@ function useWeatherProposalMutation<TInput>(houseId: string | undefined, call: (
     },
   })
 }
-
-export const useProposeWeatherRules = (houseId: string | undefined) =>
-  useWeatherProposalMutation(houseId, (id, rules: WeatherRule[]) => weatherRulesApi.propose(id, rules))
 
 export const useApproveWeatherProposal = (houseId: string | undefined) =>
   useWeatherProposalMutation(houseId, (id, proposedAt: string) => weatherRulesApi.approveProposal(id, proposedAt))

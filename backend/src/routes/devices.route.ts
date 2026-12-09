@@ -108,7 +108,7 @@ const ringFields = (prefix: string, field = (path: string) => body(path)) => [
   field(`${prefix}points.*.*`).isFloat({ min: 0, max: 1 }).withMessage('toạ độ theo tỷ lệ khung hình 0-1').toFloat(),
   field(`${prefix}into_ring_is_exit`).isBoolean({ strict: true }),
 ]
-router.put ('/camera-nodes/:id/counting-ring', requireRole('FARM_OWNER','DOMAIN_EXPERT','FARM_TECHNICIAN'), param('id').isMongoId(),
+router.put ('/camera-nodes/:id/counting-ring', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('id').isMongoId(),
   body('rings').optional().isArray({ max: 4 }).withMessage('tối đa 4 vòng đếm')
     // vòng trùng nhau thì một con chim bị đếm hai lần
     .custom((rings: Array<{ points?: unknown }>) => new Set(rings.map(ring => JSON.stringify(ring?.points))).size === rings.length)

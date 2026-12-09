@@ -5,7 +5,7 @@ import { Farm } from '@/models/farm.model'
 import { Alert } from '@/models/alert.model'
 import {
   findZoneChainOrThrow, findHouseChainOrThrow, assertZoneAccess, assertHouseAccess, assertHouseAccessByParams,
-  listAccessibleZoneIds, listAccessibleHouseIds, listActiveZoneIds, listActiveHouseIds,
+  listAccessibleZoneIds, listAccessibleHouseIds, listActiveZoneIds, listActiveHouseIds, assertParameterEditor,
 } from '@/utils/farmAccess.util'
 import { publishDeviceCommand, publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { publishNodeConfig, publishZoneConfig } from '@/services/deviceConfig.service'
@@ -1164,6 +1164,7 @@ export async function updateCountingRing(
   if (!camera) throw NotFoundError('Không tìm thấy camera')
   assertInService(camera)
   const { house, farm } = await assertHouseAccess(String(camera.house_id), user)
+  await assertParameterEditor(farm, user)
 
   const before = ringsOf(camera)
   const after = ('rings' in input ? input.rings : [input.firstRing, ...before.slice(1)]).map(ringOf)

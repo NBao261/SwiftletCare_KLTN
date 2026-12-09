@@ -72,11 +72,6 @@ export const listProposals = asyncHandler(async (req: Request, res: Response) =>
   res.json({ success: true, data: records, meta: { total, page, limit } })
 })
 
-export const submitProposal = asyncHandler(async (req: Request, res: Response) => {
-  const proposal = await coefficientProposalService.submitProposal(req.user, req.body.zoneId as string)
-  res.status(201).json({ success: true, data: proposal })
-})
-
 export const approveProposal = asyncHandler(async (req: Request, res: Response) => {
   const proposal = await coefficientProposalService.approveProposal(req.params.id, req.user)
   res.json({ success: true, data: proposal })

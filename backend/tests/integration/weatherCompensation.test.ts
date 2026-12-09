@@ -215,18 +215,23 @@ describe('ENV-FR-030 — PUT /farms/houses/:houseId/weather-rules', () => {
   })
 })
 
-describe('BR-22, BR-38 — đề xuất luật bù phun sương của Farm Owner (Report 3 4.2.15)', () => {
-  it('farm có chuyên gia: đề xuất không đổi luật đang chạy, chuyên gia được báo; duyệt thì luật có hiệu lực và chủ được báo', async () => {
-    const { house, get, proposal, owner, expert, t } = await seed()
-    const sent = await proposal(t.owner, '', { rules: [HOT_RULE] })
-    expect(sent.status).toBe(201)
-    expect(sent.body.data.rules).toEqual([expect.objectContaining({ metric: 'temperature', offset_pct: 5, active: true })])
+// Đề xuất cũ của Farm Owner còn chờ: ghi như route gửi đề xuất đã ghi trước khi bị bỏ
+async function legacyProposal(houseId: unknown, ownerId: unknown, rules: object[]) {
+  const proposedAt = new Date()
+  await House.updateOne({ _id: houseId }, {
+    weather_rules_proposal: { rules: rules.map(rule => ({ active: true, ...rule })), proposed_by: ownerId, proposed_at: proposedAt },
+  })
+  return { proposed_at: proposedAt.toISOString() }
+}
+
+describe('BR-22, BR-38 — đề xuất cũ về luật bù phun sương của Farm Owner', () => {
+  it('đề xuất đang chờ không đổi luật đang chạy; chuyên gia duyệt thì luật có hiệu lực và chủ được báo', async () => {
+    const { house, get, proposal, owner, t } = await seed()
+    const seen = await legacyProposal(house._id, owner._id, [HOT_RULE])
     const before = (await get(t.owner)).body.data
     expect(before.rules).toEqual([])
     expect(before.proposal).toMatchObject({ rules: [expect.objectContaining({ min: 33 })] })
-    expect(await Notification.countDocuments({ user_id: expert._id, 'ref.kind': 'weather_rules' })).toBe(1)
 
-    const seen = { proposed_at: sent.body.data.proposed_at }
     await proposal(t.owner, '/approve', seen).expect(403)
     await proposal(t.expert, '/approve').expect(422)
     const approved = await proposal(t.expert, '/approve', seen)
@@ -243,8 +248,7 @@ describe('BR-22, BR-38 — đề xuất luật bù phun sương của Farm Owner
   it('chuyên gia từ chối phải ghi lý do (422); từ chối thì bỏ đề xuất, luật đang chạy giữ nguyên, chủ được báo', async () => {
     const { house, put, proposal, owner, t } = await seed()
     await put(t.expert, [HOT_RULE]).expect(200)
-    const sent = await proposal(t.owner, '', { rules: [{ ...HOT_RULE, offset_pct: 8 }] }).expect(201)
-    const seen = { proposed_at: sent.body.data.proposed_at }
+    const seen = await legacyProposal(house._id, owner._id, [{ ...HOT_RULE, offset_pct: 8 }])
     await proposal(t.expert, '/reject', { ...seen, note: ' ' }).expect(422)
     await proposal(t.expert, '/reject', { ...seen, note: 'Mùa này chưa cần phun thêm' }).expect(200)
 
@@ -256,21 +260,20 @@ describe('BR-22, BR-38 — đề xuất luật bù phun sương của Farm Owner
     expect(notice!.body).toMatch(/Mùa này chưa cần phun thêm/)
   })
 
-  it('Farm Owner gửi lại trong lúc chuyên gia đang xem: duyệt bản cũ → 409, bản mới vẫn chờ, luật không đổi', async () => {
-    const { house, proposal, t } = await seed()
-    const first = await proposal(t.owner, '', { rules: [HOT_RULE] }).expect(201)
+  it('đề xuất đổi trong lúc chuyên gia đang xem: duyệt bản cũ → 409, bản mới vẫn chờ, luật không đổi', async () => {
+    const { house, owner, proposal, t } = await seed()
+    const first = await legacyProposal(house._id, owner._id, [HOT_RULE])
     await new Promise(resolve => setTimeout(resolve, 5))
-    await proposal(t.owner, '', { rules: [{ ...HOT_RULE, offset_pct: 9 }] }).expect(201)
-    await proposal(t.expert, '/approve', { proposed_at: first.body.data.proposed_at }).expect(409)
+    await legacyProposal(house._id, owner._id, [{ ...HOT_RULE, offset_pct: 9 }])
+    await proposal(t.expert, '/approve', first).expect(409)
     const saved = (await House.findById(house._id).lean())!
     expect(saved.weather_rules).toEqual([])
     expect(saved.weather_rules_proposal!.rules).toEqual([expect.objectContaining({ offset_pct: 9 })])
   })
 
   it('duyệt và từ chối cùng lúc: chỉ một cái thành công, không có cả luật mới lẫn audit từ chối', async () => {
-    const { house, proposal, t } = await seed()
-    const sent = await proposal(t.owner, '', { rules: [HOT_RULE] }).expect(201)
-    const seen = { proposed_at: sent.body.data.proposed_at }
+    const { house, owner, proposal, t } = await seed()
+    const seen = await legacyProposal(house._id, owner._id, [HOT_RULE])
     const [approve, reject] = await Promise.all([
       proposal(t.expert, '/approve', seen), proposal(t.expert, '/reject', { ...seen, note: 'Chưa cần' }),
     ])
@@ -281,8 +284,8 @@ describe('BR-22, BR-38 — đề xuất luật bù phun sương của Farm Owner
   })
 
   it('chuyên gia đặt luật trực tiếp thì đề xuất đang chờ bị bỏ, audit ghi lại và chủ được báo', async () => {
-    const { proposal, put, owner, t } = await seed()
-    await proposal(t.owner, '', { rules: [HOT_RULE] }).expect(201)
+    const { house, put, owner, t } = await seed()
+    await legacyProposal(house._id, owner._id, [HOT_RULE])
     await put(t.expert, [{ ...HOT_RULE, offset_pct: 3 }]).expect(200)
     const audit = await AuditLog.findOne({ action: 'WEATHER_RULES_UPDATED' }).lean()
     expect(audit!.metadata).toMatchObject({ dropped_proposal: { rules: [expect.objectContaining({ offset_pct: 5 })] } })
@@ -290,12 +293,9 @@ describe('BR-22, BR-38 — đề xuất luật bù phun sương của Farm Owner
     expect(notice!.body).toMatch(/đề xuất đang chờ của chủ nhà yến đã bỏ/)
   })
 
-  it('farm chưa có chuyên gia: không có đề xuất, chủ đặt trực tiếp (409); thợ và chuyên gia không gửi đề xuất (403)', async () => {
-    const alone = await seed({ withExpert: false })
-    await alone.proposal(alone.t.owner, '', { rules: [HOT_RULE] }).expect(409)
-    const { proposal, t } = await seed()
-    await proposal(t.tech, '', { rules: [HOT_RULE] }).expect(403)
-    await proposal(t.expert, '', { rules: [HOT_RULE] }).expect(403)
-    await proposal(t.owner, '', { rules: [{ ...HOT_RULE, offset_pct: 12 }] }).expect(400)
+  it('Farm Owner không còn gửi đề xuất: farm có chuyên gia thì chuyên gia đặt luật', async () => {
+    const { house, proposal, t } = await seed()
+    await proposal(t.owner, '', { rules: [HOT_RULE] }).expect(404)
+    expect((await House.findById(house._id).lean())!.weather_rules_proposal ?? null).toBeNull()
   })
 })

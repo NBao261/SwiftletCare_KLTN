@@ -92,32 +92,25 @@ async function seedDay(house: { _id: unknown; farm_id: unknown }, date: string, 
 const TODAY = '2026-11-16'
 
 describe('EXPERT-FR-016 — rules', () => {
-  it('a rule of the Farm Owner on a farm with an expert waits off until the expert turns it on (BR-22, Report 3 4.2.15)', async () => {
-    const { farm, expert, t, call } = await seed()
-    const proposed = await call('post', '/rules', t.owner, { farm_id: farm._id, ...NH3_RULE, active: true })
-    expect(proposed.status).toBe(201)
-    expect(proposed.body.data).toMatchObject({ active: false, pending_approval: true })
-    expect(await Notification.countDocuments({ user_id: expert._id, 'ref.kind': 'recommendation_rule' })).toBe(1)
-    const id = proposed.body.data._id
-    // Farm Owner sửa đề xuất: vẫn tắt, vẫn chờ
-    expect((await call('put', `/rules/${id}`, t.owner, { ...NH3_RULE, value: 5, active: true })).body.data)
-      .toMatchObject({ value: 5, active: false, pending_approval: true })
-    // Chuyên gia bật là duyệt; luật đang chạy thì Farm Owner không sửa được
-    expect((await call('put', `/rules/${id}`, t.expert, { ...NH3_RULE, value: 5, active: true })).body.data)
-      .toMatchObject({ active: true, pending_approval: false })
+  it('on a farm with an expert the Farm Owner only reads the rules: creating or editing one is 403 (BR-22)', async () => {
+    const { farm, t, call } = await seed()
+    expect((await call('post', '/rules', t.owner, { farm_id: farm._id, ...NH3_RULE, active: true })).status).toBe(403)
+    expect(await RecommendationRule.countDocuments()).toBe(0)
+    const id = (await call('post', '/rules', t.expert, { farm_id: farm._id, ...NH3_RULE }).expect(201)).body.data._id
     expect((await call('put', `/rules/${id}`, t.owner, { ...NH3_RULE, value: 6 })).status).toBe(403)
+    expect((await RecommendationRule.findById(id).lean())!.value).toBe(4)
   })
 
-  it('an expert edit that does not turn a proposal on keeps it waiting for approval (BR-22)', async () => {
-    const { farm, expert, t, call } = await seed()
-    const id = (await call('post', '/rules', t.owner, { farm_id: farm._id, ...NH3_RULE }).expect(201)).body.data._id
+  it('a rule the Farm Owner proposed before stays waiting until the expert turns it on (BR-22)', async () => {
+    const { farm, owner, expert, t, call } = await seed()
+    // Đề xuất cũ: lưu tắt, chờ chuyên gia bật
+    const legacy = await RecommendationRule.create({ ...NH3_RULE, farm_id: farm._id, author_id: owner._id, active: false, pending_approval: true })
+    const id = String(legacy._id)
     expect((await call('put', `/rules/${id}`, t.expert, { ...NH3_RULE, value: 5 })).body.data)
       .toMatchObject({ value: 5, active: false, pending_approval: true })
-    // Vẫn trong hàng đợi việc của chuyên gia và Farm Owner vẫn sửa được đề xuất của mình
     const queue = await getExpertQueue({ _id: String(expert._id), email: expert.email, role: 'DOMAIN_EXPERT' }, String(farm._id))
     expect(JSON.stringify(queue)).toContain(id)
-    expect((await call('put', `/rules/${id}`, t.owner, { ...NH3_RULE, value: 6 })).body.data)
-      .toMatchObject({ value: 6, active: false, pending_approval: true })
+    expect((await call('put', `/rules/${id}`, t.owner, { ...NH3_RULE, value: 6 })).status).toBe(403)
     expect((await call('put', `/rules/${id}`, t.expert, { ...NH3_RULE, value: 6, active: true })).body.data)
       .toMatchObject({ active: true, pending_approval: false })
   })

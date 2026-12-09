@@ -8,9 +8,9 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.5.1 (Review 2, final scope) |
-| Date | 08/12/2026 |
-| Requirements baseline | Report 3 – SRS 4.5.1 (`docs/reports/report3-srs.md`) |
+| Document version | 2.7.0 (Review 2, final scope) |
+| Date | 09/12/2026 |
+| Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
 All diagrams in this document are written in Mermaid and kept in the repository with the text. The API contract is `docs/api/api-spec.yaml` (OpenAPI 3.0, served at `/api-docs`); the database script is `docs/database/init.mongo.js`.
@@ -145,7 +145,7 @@ Redis is started by `docker-compose.yml` but no module uses it yet (reserved); i
 | DF-17 | Simulator | `simulator/` registers N devices in the stock and publishes like real devices on their own topics | Flag `simulated` on the device record, shown on every screen |
 | DF-18 | Installation (MF-09) | Farm Owner's plan → `installationplans` `SUBMITTED` → Administrator allocates stock entries, reserved for the house → receipt by label scan in the mobile app → one installation Work Order per device → registration from the Work Order (DF-9) → recovery check every minute: online, configuration applied, every reading for 10 min (BR-47) → `AWAITING_APPROVAL` → Farm Owner approves → device commissioned, plan `COMMISSIONED` with its last device | A missing, defective or damaged device goes back to the Administrator as a replacement request (OPS-FR-011) |
 | DF-19 | Relay log and switching review | `…/relay/status` → `relayStatus.handler` → `relayEvent.service`: one `relayevents` row per relay change, its cause from the latest telemetry sample, the open override and the open alerts (ENV-FR-031) → relay log of the zone; daily job → switches, short cycles and causes per relay (BR-48) → over the budget: `tuningSuggestion` with the switch count (BR-06) → `coefficientproposals`; verdicts, on-site checks and Work Order outcomes → false-alert count (BR-49) → `parameterreviews` proposal | Nothing is applied without the expert (EXPERT-FR-011, 023); a change made while the controller is offline is not logged |
-| DF-20 | Session recordings | MediaMTX records each `cam-{deviceId}` stream as it arrives, in 10-minute fMP4 segments on the recordings volume and removes those older than 7 days → `sessionRecording` job every 10 min removes the segments that overlap no session window of the house, and the oldest while the disk has less than 10 GB free → `GET /devices/camera-nodes/{id}/recordings` lists the sessions of a day with their gaps → viewer gets the 60-second token of DF-7 → MediaMTX playback server (`/playback`) asks `POST /internal/stream-auth` with action `playback` → fMP4 to the web and mobile players | No second encoding and nothing new on the AI node; video never passes through the backend (VISION-FR-021, BR-36) |
+| DF-20 | Session recordings | MediaMTX records each `cam-{deviceId}` stream as it arrives, in 10-minute fMP4 segments on the recordings volume → `sessionRecording` job every 10 min removes the closed segments that overlap no session window of the house and moves the others to the object storage (`recordings/cam-{deviceId}/{Vietnam date}/{start ms}-{end ms}.mp4`, the true end read from the MediaMTX playback server `/list` with action `playback`), then deletes them from the volume; the oldest left on the volume are removed while it has less than 10 GB free → the storage removes pieces after 16 days by a lifecycle rule → `GET /devices/camera-nodes/{id}/recordings` lists the sessions of a day with their gaps and the pieces with links signed for 1 h → fMP4 from the storage to the web and mobile players | No second encoding and nothing new on the AI node; video never passes through the backend, and viewers download from the storage, not the VPS (VISION-FR-021, BR-36) |
 
 ---
 
@@ -197,7 +197,7 @@ Self-hosted components (no data leaves the installation's servers): EMQX, MongoD
 | Environment | Where | How it is deployed | Rollback |
 | --- | --- | --- | --- |
 | Development | Each member's machine | `docker compose up -d` (MongoDB, EMQX, MinIO, MediaMTX), `npm run dev` for backend and web, Expo for mobile, ESP32 flashed over USB or LAN OTA. Development aid only: `npm run mdns` announces the laptop broker as `swiftletcare-broker.local` and a development build of the firmware finds it by mDNS, so a changed laptop IP needs no reflash; staging and production firmware use the broker domain set at flashing (FARM-FR-003c) | — |
-| Staging | One rented VPS (2 vCPU, 4 GB RAM, 50 GB SSD, Ubuntu 24.04 LTS) in Singapore or Vietnam, with one domain name: the web at `/`, the API at `/api`, Socket.io at `/socket.io`, WHEP at `/stream`, session replay at `/playback`, MQTT over TLS on port 8883 and the RTSPS publish on port 8322 of the same name. The AI node is the team's spare PC at a member's home, reading the camera over the Internet (Section 11) | From the tag being demonstrated: `docker compose -f deploy/docker-compose.staging.yml --env-file deploy/.env.staging up -d --build` (backend and web built into images by `backend/Dockerfile` and `deploy/nginx/Dockerfile`, Nginx with a Let's Encrypt certificate obtained by `deploy/staging-cert.sh` and renewed by Certbot, serving HTTPS and the TLS ports of MQTT and the video publish, EMQX, MongoDB, MediaMTX; files are kept in a private Cloudflare R2 bucket, S3-compatible, `STORAGE_DRIVER=s3` and the `MINIO_*` variables, because the MinIO images are no longer published; with `STORAGE_DRIVER` empty they stay on a volume of the backend; the backend connects to a MongoDB Atlas cluster when `MONGODB_URI` is set, else to the MongoDB container); pending `npm run migrate:*` scripts run once; demo data loaded by the seed script. Procedure: `docs/deploy/staging.md` | Re-deploy the previous tag with the same command; restore the `mongodump` taken just before the deployment |
+| Staging | One rented VPS (2 vCPU, 4 GB RAM, 50 GB SSD, Ubuntu 24.04 LTS) in Singapore or Vietnam, with one domain name: the web at `/`, the API at `/api`, Socket.io at `/socket.io`, WHEP at `/stream`, MQTT over TLS on port 8883 and the RTSPS publish on port 8322 of the same name. The AI node is the team's spare PC at a member's home, reading the camera over the Internet (Section 11) | From the tag being demonstrated: `docker compose -f deploy/docker-compose.staging.yml --env-file deploy/.env.staging up -d --build` (backend and web built into images by `backend/Dockerfile` and `deploy/nginx/Dockerfile`, Nginx with a Let's Encrypt certificate obtained by `deploy/staging-cert.sh` and renewed by Certbot, serving HTTPS and the TLS ports of MQTT and the video publish, EMQX, MongoDB, MediaMTX; files and session recordings are kept in a private Cloudflare R2 bucket, S3-compatible, `STORAGE_DRIVER=s3` and the `MINIO_*` variables, because the MinIO images are no longer published; with `STORAGE_DRIVER` empty they stay on a volume of the backend; the backend connects to a MongoDB Atlas cluster when `MONGODB_URI` is set, else to the MongoDB container); pending `npm run migrate:*` scripts run once; demo data loaded by the seed script. Procedure: `docs/deploy/staging.md` | Re-deploy the previous tag with the same command; restore the `mongodump` taken just before the deployment |
 | Production | Not operated commercially (Report 3, Section 8) | Same procedure as staging from `main` | Same as staging. Controller firmware rolls back by itself when a new image does not reach the broker within 10 min (FARM-FR-013) |
 
 Defense 1.1 demonstrations run on staging with seeded data (guideline §9.2).
@@ -223,7 +223,7 @@ Every AI output merged into `develop` passes code review and CI first (guideline
 | D4 | Database | Relational (PostgreSQL); time-series DB; MongoDB | **MongoDB** with Mongoose: telemetry as documents with TTL (90 days), flexible embedded histories (thresholds, tuning), one store for the whole system; schema enforced by `$jsonSchema` validators generated from the models | Section 6 |
 | D5 | Where bird counting runs | Raspberry Pi at the house; cloud GPU server fed by the camera stream; desktop PC at the house; **the team's spare PC at a member's home** | **Spare PC at a member's home, reading the camera over the Internet**: no new hardware and more compute than a Raspberry Pi, no paid GPU server, and the machine stays dry and is maintained where the team lives instead of in a humid house nobody visits. The house's VNPT line has a static public IP, so the camera's RTSP feed (1080p, about 2 Mbps) is pulled over TCP through one forwarded port. Costs: the house's uplink carries the feed during the sessions; an outage of either line leaves the session incomplete (VISION-FR-020); the forwarded port answers only the AI node's static public IP (source-IP rule on the house modem, NFR-10 e) and the camera has a strong password, entered by the Farm Owner on the web and fetched by the AI node (D22). Checked by a 24-hour pull test and by counting the same clip read locally and over the Internet; throughput is measured on this PC (NFR-04). One camera per entrance, counts per house | VISION-FR-002, 020, THREAT-FR-010, NFR-04 |
 | D6 | Counting geometry | Straight virtual line; ring around the hole with tracking only near it; ring with whole-frame tracking | **Whole-frame tracking and a closed ring around the hole, with extrapolation of fast tracks**: birds leave the hole in every direction, so a line misses some; at the hole a bird is a 1–2-frame blur moving 150–200 px/frame (clip of 22/10/2026), so tracking near the hole alone never gives it an identity — tracked over the whole room it already has one, and a fast track lost just outside the ring is counted by its last velocity. Each track counts once, from where it appeared and where it was lost, so birds circling at the hole do not add counts now that the morning counts only exits and the evening only entries (BR-12) | VISION-FR-004, 005, 009, 018, BR-25 |
-| D7 | Expert in the loop | Expert approval blocks every change; changes apply at once with no review | **Three groups (BR-22): the owner's parameter changes (thresholds, coefficients, detection parameters, return-rate drop, health levels, counting schedule and ring) apply at once and open a review item; weather rules, configuration profiles, recommendation rules and system suggestions wait for the expert's approval; inferred-alert verdicts and conclusions stay the expert's, with a one-time reminder from the owner; without an expert the owner decides** — safety on site is never blocked, every parameter is still validated, and what acts on the houses by itself (weather offsets, profiles, rules, machine suggestions) is checked by the expert first | EXPERT-FR-010, 011, 014, 016, ENV-FR-030, BR-22 |
+| D7 | Expert in the loop | Expert approval blocks every change; changes apply at once with no review; the owner's parameter changes apply at once and open a review item (until 09/12/2026) | **Three groups (BR-22): the expert sets the parameters (thresholds, coefficients, detection parameters, return-rate drop, health levels, counting schedule and ring) and the rules and profiles (weather rules, configuration profiles, recommendation rules, system suggestions), and the owner reads them; a recommendation the owner accepts that changes parameters applies at once and opens a review item; inferred-alert verdicts and conclusions stay the expert's, with a one-time reminder from the owner** — one person answers for the parameters of a farm, so the owner and the expert never undo each other's values; safety on site is never blocked (overrides, acknowledgements and Work Orders stay the owner's), and every parameter is still validated | EXPERT-FR-010, 011, 014, 016, ENV-FR-030, BR-22 |
 | D8 | Live video path | Through the backend; dedicated video server | **MediaMTX** with short-lived viewing tokens checked by the backend: the API never carries video, raw feed only for the pipeline | VISION-FR-013 |
 | D9 | Device identity and setup | Technician types device ID and key on a web console; QR code shown on the controller's AP-mode page; small display on the board; Bluetooth (BLE) provisioning; **printed label QR code plus a code on each floor** | **Printed label with device ID and activation key, and a floor code**: the ESP32 has no display or code of its own, and a label needs no hardware or firmware change because the key is checked only by the backend and never stored on the controller. Floors share one Wi-Fi network, so the floor cannot be told by radio; scanning its code replaces choosing from a list. Farm, house and zone are kept only by the backend (D3), so they are never entered on the device and a move, online or offline, needs no visit. A display or BLE would add hardware or much more firmware for the same two steps. **Flashing firmware and identity:** the stock screen opens a controller plugged in over USB (Web Serial in Chrome or Edge on a computer) with `esptool-js`, Espressif's JavaScript flasher, which puts the chip in the ROM bootloader and reads its MAC, so the board needs no firmware and does not have to boot; the page proposes an ID from the MAC (a chip already in stock keeps its ID) and the stock entry keeps the MAC. It then writes, in one pass, the latest factory image (bootloader, partition table, `boot_app0` and application merged by `pio run -e esp32prod -t factory`) with its NVS partition (0x9000–0xE000) replaced by one the page builds holding namespace `identity` (device ID, broker credential, broker address; byte for byte what `esp_idf_nvs_partition_gen` makes from the CSV of `tools/flash_identity.py`, which stays as a fallback), and restarts the board. The credential is never copied and the label is printed while the board is in hand; Wi-Fi and settings stored before are erased, since the Farm Owner enters Wi-Fi in AP mode at installation. Rejected: asking the running firmware over serial (`SC INFO` / `SC SET`, firmware 2.4.0, still in the firmware for manual use), because the board must first finish booting, Wi-Fi attempts included, and a blank board needs a separate firmware step before it can answer. The Administrator uploads the image into a private catalog (collection `firmware_images`, object storage) that the backend checks (size within the partition table, image header, version string) and serves only through an authenticated route with its SHA-256, which the page checks before writing. Rejected: GitHub Releases, because the repository is public and the build embeds the values of `Secrets.h`. USB access already allows reflashing the whole chip (no secure boot), so the command opens no new path; an ID already held is replaced only with `force` | FARM-FR-003, 003c, 007, 007b, 010, 011, 012, BR-26, 27 |
 | D10 | How the sources are combined into a house's health | Weighted health score; classifier trained on labelled days; **transparent rules with agreement between sources** | **Rules with agreement**: no source gives weights, and there are no labelled days to train on yet; each source is compared with the house's own past or with sourced ranges, a status needs two sources to reach `ACTION`, every status lists the indicators behind it, and the levels are set by the expert. The rules are judged by agreement with practitioners' on-site ratings (NFR-14); a learned model can be tried later on the rated days | ANALYTICS-FR-012, 014, BR-28…31 |
@@ -242,7 +242,7 @@ Every AI output merged into `develop` passes code review and CI first (guideline
 | D23 | How a house starts operating | Device setup alone (SF-01), one device at a time; a Work Order per device without a plan; **an installation plan per house, filled by the Administrator from the stock, with one installation Work Order per device closed by the first complete data** | **Installation plan with installation Work Orders** (`installationplans`, Work Order kind `INSTALLATION`): the supervisor found the flows disjointed (05/12/2026); the plan gives the start (the Farm Owner's counts), the hand-over (allocation, receipt by label) and an end measured by the data (BR-47), and reuses the stock, the label scan of SF-01, the checklist and photos of Work Orders and the recovery check of BR-41 instead of new mechanisms; a planned device's state is derived from its stock entry, Work Order and registered device, so it cannot drift from them | FARM-FR-016…021, OPS-FR-011, BR-47 |
 | D24 | How a visit ends | "Done" for every visit, verified by the data; a free-text note; **one outcome per visit with its evidence and its own next state** | **Four outcomes (OPS-FR-010)**: a fix is verified by the data (BR-41); a false alert cannot be shown by the data, so it goes to the Farm Owner marked not verified and becomes a threshold proposal (`parameterreviews` kind `PROPOSAL`) that only the expert applies (BR-22); a damaged device waits in `WAITING_PARTS` for a replacement from the stock; an unresolved visit goes to the Farm Owner at once | OPS-FR-010, 011, BR-22, 39 |
 | D25 | Fewer relay switches and fewer false alerts | A hard limit of switches in the firmware; a trained model (reinforcement learning, neural network) that tunes the coefficients; **a daily review with the fuzzy model and simulation already mirrored in the backend, the switch count added to the objective, proposals only** | **Daily switching review with the BR-06 model**: one house gives too few days for a trained model, and the mirrored fuzzy model (D2) already predicts the in-range time of a coefficient set, so it also counts its switches; `fuzzy_window_sec` sets how often a time-proportioned relay switches, so it is among the candidates; the relay log is built from `relay/status`, which the controller already sends on every change, so no firmware change is needed; proposals reach the expert like any coefficient suggestion (EXPERT-FR-011); false alerts are counted from verdicts and on-site findings and only name the parameter (BR-49) | ENV-FR-031, ANALYTICS-FR-018, 019, EXPERT-FR-023, BR-06, 48, 49 |
-| D26 | Replay of the counting sessions | Record on the AI node (its own disk, viewers reach it over the member's home line); record through the backend; **record on the video server, which already receives the annotated stream** | **MediaMTX records the stream it already receives, the whole day in 10-minute segments, and a backend job keeps only the segments that overlap a session window**: no second encoding and no change on the AI node; viewers load the VPS, not the home line of the AI node; replay reuses the token check of D8. Recording the whole day and deleting outside the windows, rather than switching the recording on and off at each window edge, leaves the publisher's path untouched and keeps a temporary window added during the day; the cost is that each segment outside a window is written and then deleted. While the backend is stopped nothing removes segments and the disk fills by about 1 GB an hour (the 32 GB free last more than a day); this is accepted, because a stopped backend already stops the whole service, Docker restarts it (`restart: unless-stopped`) and the free disk is checked with the deployment (Section 11). 7 days and a 10 GB free-disk floor (Report 3, Section 4.5) | VISION-FR-021, BR-36 |
+| D26 | Replay of the counting sessions | Record on the AI node (its own disk, viewers reach it over the member's home line); record through the backend; **record on the video server, which already receives the annotated stream** | **MediaMTX records the stream it already receives, the whole day in 10-minute segments, and a backend job keeps only the segments that overlap a session window**: no second encoding and no change on the AI node, and viewers never load the home line of the AI node. Recording the whole day and deleting outside the windows, rather than switching the recording on and off at each window edge, leaves the publisher's path untouched and keeps a temporary window added during the day; the cost is that each segment outside a window is written and then deleted. While the backend is stopped nothing removes segments and the disk fills by about 1 GB an hour (the 32 GB free last more than a day); this is accepted, because a stopped backend already stops the whole service, Docker restarts it (`restart: unless-stopped`) and the free disk is checked with the deployment (Section 11). The kept segments then move to the object storage, which holds 15 days of the test house's 4-hour windows (about 135 GB a camera, VISION-FR-019) that the 50 GB VPS cannot, for about 2 USD a month, and serves the viewers instead of the VPS; the VPS keeps only the segments not moved yet. 15 days and a 10 GB free-disk floor (Report 3, Section 4.5) | VISION-FR-021, BR-36 |
 
 The Design Brief (BM01, section 3) proposes five of these.
 
@@ -293,7 +293,7 @@ Layer rules: only services query the database, check permissions, publish MQTT a
 | Service group | Services | Requirements |
 | --- | --- | --- |
 | Identity and access | `auth`, `admin`, `farmAccess.util`, `mqttAuth` (broker authentication of devices) | AUTH-FR-002…012, NFR-10, Section 2.4 of Report 3 |
-| Structure and devices | `farm`, `device`, `deviceConfig` (full configuration of a device), `provisionedDevice`, `configSync`, `audioTrack`, `stream`, `sessionRecording` (recorded sessions of a camera, clean-up of the recordings), `relayOverrideLog` (override history) | FARM-FR-001…013, ENV-FR-016…021, 027, VISION-FR-013, 018, 021 |
+| Structure and devices | `farm`, `device`, `deviceConfig` (full configuration of a device), `provisionedDevice`, `configSync`, `audioTrack`, `stream`, `sessionRecording` (move of the recordings to the object storage, clean-up of the volume), `relayOverrideLog` (override history) | FARM-FR-001…013, ENV-FR-016…021, 027, VISION-FR-013, 018, 021 |
 | Telemetry and control | `telemetry` (with the breach dwell of BR-34), `fuzzyModel.util` | ENV-FR-001…005, ALERT-FR-012, ANALYTICS-FR-008, 010 |
 | Alerts and notifications | `alert`, `sensorAnomaly`, `forecast`, `notification`, `telegram`, `push` (FCM), `relayUsage` | ALERT-FR-001…016, THREAT-FR-009, 010 |
 | Flock | `birdCount` | VISION-FR-006…012, 017 |
@@ -317,7 +317,7 @@ Background jobs:
 | `activationOverdue` | every 1 min | Devices not activated in 15 min; OTA unconfirmed after 30 min |
 | `relayUsage` | hourly | Pump and fan run hours (relay ON time, confirmed by the measured current where known, BR-45) and switch count since the last service; past the service limits without a plan → `MAINTENANCE_DUE` (ALERT-FR-016) |
 | `cameraConfig` | daily 00:05 | Retained `config` of every AI node again, with the session windows of the next 7 days of its house's counting schedule (VISION-FR-019, BR-13) |
-| `sessionRecording` | every 10 min | Recordings volume: segments that overlap no session window of the house of their camera (temporary windows included) removed, then the oldest while less than 10 GB is free; the segment being written is never removed, and MediaMTX itself removes those older than 7 days (VISION-FR-021, BR-36) |
+| `sessionRecording` | every 10 min | Recordings volume: segments that overlap no session window of the house of their camera (temporary windows included) removed, the others moved to the object storage and then removed; a segment whose upload fails stays for the next run; then the oldest left while less than 10 GB is free; the newest segment is moved only once nothing has been written to it for 1 min (the AI node stopped), a run never starts while the previous one is still uploading, nothing is moved while files are served from the backend's own volume in production (those links need no sign-in), and MediaMTX itself removes the segments of a camera no longer in service (VISION-FR-021, BR-36) |
 | `invitationExpiry` | hourly | Invitations older than 7 days → `EXPIRED` |
 | `deletionRequestReminder` | daily 08:00 | Deletion requests still open 7 days before their 30-day deadline → one reminder to the Administrator (AUTH-FR-012) |
 
@@ -342,9 +342,9 @@ Background jobs:
 
 Both clients follow the same pattern: TanStack Query for server state, Zustand for session state, axios for REST, socket.io-client for real-time events, one route group per role, data from the API only (no mock data). The web application is a PWA with the Farm Owner, Farm Technician, Domain Expert and Administrator screens; the mobile application uses Expo Router and serves the Farm Owner, the Farm Technician and the Domain Expert with the scope of the registration form (3.2 b): monitoring, count analytics and the live stream, alerts with push, manual override, device setup by QR code, daily health status, reports and ratings, harvest logging, and expert validation and tuning.
 
-Domain Expert on the web: the expert reads the Farm Owner's operational pages (dashboard, analytics, vision, devices, harvests) in read-only mode, without a copy of them, and works in its own area for its decisions (work queue, alert verdicts, detection parameters, counting ring and schedule, thresholds and coefficients, reports and conclusions, activity history); those decision pages open to a Farm Owner, who decides there while the farm has no expert and, on a farm with one, changes parameters with a review item, sends proposals and reminds the expert (BR-22), the backend deciding who may act.
+Domain Expert on the web: the expert reads the Farm Owner's operational pages (dashboard, analytics, vision, devices, harvests) in read-only mode, without a copy of them, and works in its own area for its decisions (work queue, alert verdicts, detection parameters, counting ring and schedule, thresholds and coefficients, reports and conclusions, activity history); those decision pages open to a Farm Owner, who reads them and reminds the expert (BR-22), the backend deciding who may act.
 
-Live stream (VISION-FR-013): the web plays WebRTC (WHEP) and the mobile app plays HLS with `expo-video`, both from MediaMTX with the same 60-second token. Session replay (VISION-FR-021): the vision page of the web and the camera screen of the mobile app list the recorded sessions of a day (morning, evening, temporary windows) with the gaps when the AI node was offline, and play one as fMP4 from the MediaMTX playback server, with a new 60-second token at each play or seek; the evidence of an inferred alert opens the recording at the alert time (ALERT-FR-014). The counting-ring editor draws the ring over a frame of the stream (web for the Domain Expert, mobile for the Farm Technician on site, VISION-FR-018).
+Live stream (VISION-FR-013): the web plays WebRTC (WHEP) and the mobile app plays HLS with `expo-video`, both from MediaMTX with the same 60-second token. Session replay (VISION-FR-021): the vision page of the web and the camera screen of the mobile app list the recorded sessions of a day (morning, evening, temporary windows) with the gaps when the AI node was offline, and play its 10-minute pieces one after another as fMP4 straight from the object storage, with links signed for 1 h that the page fetches again when they expire; the evidence of an inferred alert opens the recording at the alert time (ALERT-FR-014). The counting-ring editor draws the ring over a frame of the stream (web and mobile, used by the Domain Expert, VISION-FR-018).
 
 Push (ALERT-FR-002): after sign-in the mobile app gets the FCM device token with `expo-notifications` and registers it with the API; sign-out removes it; the backend deletes a token that FCM reports invalid.
 
@@ -362,7 +362,7 @@ Work Order outcome (OPS-FR-010): the done step of a repair Work Order, on the we
 
 Relay log (ENV-FR-031, ANALYTICS-FR-018, 019): the zone page of the web and the zone screen of the mobile app get a relay log for the Farm Owner, the Farm Technician of the house and the Domain Expert: switches per hour of each relay against its daily budget, offline hours marked, the list of changes with their cause and the readings behind it, and the latest daily review with a link to its proposal.
 
-**Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, the counting rings, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
+**Farm Technician client.** The web application and the mobile application both carry every task of the Farm Technician in Report 3, Section 2.4, on its assigned houses: the dashboard, analytics, bird counts and live stream, alerts with acknowledgement, on-site cause and on-site checks, Work Orders with checklists and up to five photos, maintenance plans and recommendations to read, the daily rating, harvest entry, manual override and restart, the devices with the open alerts and Work Orders of each, the speaker schedule and lullaby tracks to read, the setup, move and removal of the devices of its houses, the zone parameters, counting schedule and weather rules to read, its duty shifts, the in-app notifications and its settings; actions the API refuses to the technician are not shown. The mobile application adds what the house needs on the spot: the camera for photos and QR codes, and push notifications. The web application adds for the Farm Owner the farm overview, the house comparison, Work Order approval, maintenance plans, recommendations, profile application and harvest cycles, and for the Domain Expert the profiles, weather compensation rules, recommendation rules and season conclusions.
 
 ### 5.5 Engineering Constants in the Code
 
@@ -395,7 +395,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Earlier verdicts shown with an inferred alert | backend `EARLIER_VERDICTS_LIMIT` (`alertEvidence.service.ts`) |
 | Proposal retry on concurrent submission | backend `SUBMIT_ATTEMPTS` (`coefficientProposal.service.ts`) |
 | Live-stream viewing token | backend `STREAM_TOKEN_TTL_SEC` |
-| Session recordings | MediaMTX `recordSegmentDuration`, `recordDeleteAfter` (`deploy/mediamtx.yml`); backend `RECORDING_MIN_FREE_BYTES` (`sessionRecording.service.ts`) |
+| Session recordings | MediaMTX `recordSegmentDuration`, `recordDeleteAfter` (`deploy/mediamtx.yml`); backend `RECORDING_MIN_FREE_BYTES` (`sessionRecording.service.ts`), `RECORDING_URL_TTL_SEC` (`stream.service.ts`); web `REPLAY_DAYS` (`sessionReplay.ts`); the lifecycle rule of the storage bucket (`docs/deploy/staging.md`) |
 | Counting ring vertices | backend `devices.route.ts`, AI node `remote_config.MAX_POINTS` |
 | Ring margin, tile overlap, extrapolation | AI node `config.yaml` (`tracking.ring`, tile overlap, `extrapolate_min_speed_px`, `extrapolate_frames`) |
 | OTA timeouts | firmware `OTA_VERIFY_TIMEOUT_MS`, `OTA_READ_TIMEOUT_MS`; backend `OTA_CONFIRM_TIMEOUT_MS` |
@@ -600,7 +600,7 @@ erDiagram
     array stage_history
     array technicians "user_id, primary, roster shifts"
     array weather_rules "condition, offset, max duration"
-    object weather_rules_proposal "rules proposed by the Farm Owner, proposed_by, proposed_at (BR-22)"
+    object weather_rules_proposal "rules a Farm Owner proposed before 09/12/2026, proposed_by, proposed_at (BR-22)"
     array tuning_history
     bool is_deleted
     date deleted_at
@@ -1078,7 +1078,7 @@ Report 3, BR-36 sets the retention periods; this table is how they are enforced.
 | Hourly weather | 90 days | TTL index on `weatherobservations.hour` |
 | In-app notifications | 90 days | TTL index on `notifications.created_at` |
 | Resolved alerts | 180 days after resolution | TTL index on `alerts.resolved_at` |
-| Session recordings of the cameras | 7 days, less while the video server has less than 10 GB free | MediaMTX `recordDeleteAfter` removes segments older than 7 days; the `sessionRecording` job removes the oldest while the disk is short (no database record) |
+| Session recordings of the cameras | 15 days | A lifecycle rule of the storage bucket removes the objects under `recordings/` after 16 days; on the VPS the `sessionRecording` job removes the oldest segments not moved yet while the disk is short (no database record) |
 | Session counts, daily statuses and ratings, reports, harvests and harvest cycles, override logs, histories, weather compensations sent, installation plans, Work Orders, maintenance plans and records, recommendations and rules, configuration profiles, audit log | Life of the installation | No TTL; soft delete where a requirement asks for it |
 
 ### 6.4 Schema Migrations
@@ -1283,8 +1283,8 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PENDING_REVIEW : owner edits or resets on a farm with expert (EXPERT-FR-010)
-  PENDING_REVIEW --> PENDING_REVIEW : owner changes again, original values kept (EXPERT-FR-010)
+  [*] --> PENDING_REVIEW : owner accepts a recommendation changing parameters on a farm with expert (EXPERT-FR-010, 018)
+  PENDING_REVIEW --> PENDING_REVIEW : another accepted change of the group, original values kept (EXPERT-FR-010)
   PENDING_REVIEW --> ACCEPTED : expert accepts (EXPERT-FR-010)
   PENDING_REVIEW --> REVERTED : expert reverts, values restored (EXPERT-FR-010)
   PENDING_REVIEW --> ADJUSTED : expert saves new values (EXPERT-FR-010, 004)
@@ -1301,7 +1301,7 @@ stateDiagram-v2
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PROPOSED : owner submits a suggestion, or the daily switching review opens one (EXPERT-FR-011, ANALYTICS-FR-019)
+  [*] --> PROPOSED : the daily switching review opens one (EXPERT-FR-011, ANALYTICS-FR-019)
   PROPOSED --> APPROVED : expert approves, coefficients applied (EXPERT-FR-011)
   PROPOSED --> REJECTED : expert rejects with note (EXPERT-FR-011)
   PROPOSED --> SUPERSEDED : newer proposal or any edit (EXPERT-FR-011)
@@ -1668,14 +1668,10 @@ flowchart TB
   subgraph O[Farm Owner]
     O1[Watch live count and stream,<br/>trends]
   end
-  subgraph T[Farm Technician]
-    T1[Draw or adjust the counting ring<br/>on the live frame, on site]
-  end
   subgraph E[Domain Expert]
     E1[Draw counting ring,<br/>set seasonal windows]
     E2[Confirm or reject alert]
   end
-  T1 --> A1
   A4 --> B1
   A5 --> O1
   B1 --> O1
@@ -1698,7 +1694,7 @@ flowchart TB
     B1[Attach evidence: environment and noise ±30 min,<br/>bird counts and recording for noise, earlier verdicts] --> B2[Queue for the expert,<br/>notify in app]
     B3[Store verdict, audit,<br/>notify the Farm Owners]
   end
-  subgraph E[Domain Expert - the Farm Owner on a farm without one, BR-22]
+  subgraph E[Domain Expert]
     E1{Real event?} -- yes --> E2[CONFIRMED]
     E1 -- no --> E3[REJECTED with note:<br/>alert DISMISSED]
     E3 --> E4[Tune detection parameters<br/>if needed - MF-05]
@@ -1722,34 +1718,35 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-  subgraph O[Farm Owner]
-    O1[Edit thresholds, coefficients, detection parameters,<br/>health levels, counting ring or schedule,<br/>applied at once] --> O2[Review item for the expert]
-    O3[Submit a suggestion, propose weather rules,<br/>draft a profile or a recommendation rule]
+  subgraph O[Farm Owner - reads the parameters, BR-22]
+    O1[Accept a recommendation that changes<br/>thresholds or coefficients, applied at once] --> O2[Review item for the expert]
+    O3[Apply an approved profile to houses]
     O4[Read the expert's decisions]
   end
   subgraph B[Backend]
-    B1[Coefficient suggestion from<br/>≥ 3 days of data, BR-06]
+    B1[Coefficient suggestion from<br/>≥ 3 days of data, BR-06,<br/>or the daily switching review]
     B2{Within the ranges<br/>of BR-05, BR-09?} -- no --> B3[Reject 400]
     B2 -- yes --> B4[New configuration version,<br/>history, audit, notify]
     B5{Reported version<br/>= zone version?} -- yes --> B6[Configuration applied]
     B5 -- no, 3 heartbeats --> B7[CONFIG_MISMATCH - MF-02]
   end
-  subgraph E[Domain Expert - the Farm Owner on a farm without one, BR-22]
-    E1{Owner change OK?} -- yes --> E2[Accept]
+  subgraph E[Domain Expert]
+    E1{Accepted change OK?} -- yes --> E2[Accept]
     E1 -- no --> E3[Revert or adjust]
-    E4{Approve the proposal?} -- yes --> E5[Apply it]
+    E4{Apply the suggestion?} -- yes --> E5[Apply it]
     E4 -- no --> E6[Reject with note]
-    E7[Tune detection parameters,<br/>counting ring and schedule, weather rules]
+    E7[Set thresholds, coefficients, detection parameters,<br/>health levels, counting ring and schedule,<br/>weather rules, profiles, recommendation rules]
   end
   subgraph C[Controller and AI node]
     C1[Receive retained configuration,<br/>report applied version]
   end
   O1 --> B2
   O1 --> O2 --> E1
-  B1 --> O3 --> E4
+  O3 --> B2
+  B1 --> E4
   E3 & E5 & E7 --> B2
   B4 --> C1 --> B5
-  E2 & E3 & E5 & E6 --> O4
+  E2 & E3 & E5 & E6 & E7 --> O4
   B6 --> O4
 ```
 
@@ -2041,7 +2038,7 @@ A device outside a plan (a replacement after a damage, an extra controller) is s
 | Broker | MQTT over TLS only (8883), the controller and the AI node verifying the server with the CA certificate of its issuer; a device reaches only `swiftletcare/dev/${username}/#` (NFR-10 d); commands carry a command ID and issue time and are applied once and only while fresh (BR-35); device alerts carry an event ID; OTA only over HTTPS with the CA certificate, SHA-256 verification and rollback |
 | Health and reports | Ratings limited to the Farm Technicians assigned to the house and the Farm Owners, downloads to the Farm Owners and the Domain Expert of the farm; the status of a day is shown to every member who may read it, rated or not (BR-31); exported files carry names and figures, never internal identifiers; the weather service receives only the farm's coordinates |
 | Camera | The RTSP port of the camera is forwarded on the house modem (VNPT static-IP plan) with a source-IP rule: only the AI node's static public IP reaches it, every other source is dropped by the modem (NFR-10 e); strong camera password, kept only in the AI node's `.env`; the rule is re-checked from a 4G connection after any change of the modem or of the AI node's line. RTSP is not encrypted between the two lines; this residual risk is accepted for the prototype, and RTSPS (if the camera supports it) or a VPN between the two modems replaces it when available (Report 3, Section 8.1) |
-| Video | Viewing tokens valid 60 s for one camera path, signed with a separate secret, for WebRTC and HLS alike; the raw feed is readable only by the pipeline |
+| Video | Viewing tokens valid 60 s for one camera path, signed with a separate secret, for WebRTC and HLS alike; the raw feed is readable only by the pipeline; recordings are reached only through links signed for 1 h, given to the users who may watch that camera |
 | Secrets | Environment variables only (`.env.example` documents them); gitleaks scan in CI |
 | Personal data | Account deletion with anonymisation (AUTH-FR-012, Decree 13/2023/ND-CP); audit log of sensitive changes with source IP, client and correlation ID; push tokens and Telegram chat IDs never written to logs |
 
@@ -2054,9 +2051,9 @@ flowchart LR
   subgraph VPS[Staging VPS - Docker]
     RP[Nginx<br/>HTTPS 443, TLS 8883 and 8322<br/>Let's Encrypt via Certbot] --> API[backend container]
     RP --> WEBS[web static build]
-    RP -- WHEP signalling, playback,<br/>RTSPS 8322 to RTSP --> MTX[MediaMTX]
+    RP -- WHEP signalling,<br/>RTSPS 8322 to RTSP --> MTX[MediaMTX]
     MTX -- 10-minute segments --> REC[(recordings volume<br/>internal only)]
-    API -- session list, clean-up --> REC
+    API -- move, clean-up --> REC
     RP -- MQTT TLS 8883<br/>to 1883 --> EMQX[(EMQX)]
     API --> MONGO[(MongoDB<br/>internal only)]
     API -- MQTT 1883<br/>Docker network --> EMQX
@@ -2077,6 +2074,8 @@ flowchart LR
   USERS[Web and mobile users] -- HTTPS / WSS 443 --> RP
   USERS -- WebRTC media UDP 8189 --> MTX
   API -- outbound HTTPS --> EXT[[Telegram, FCM,<br/>Open-Meteo]]
+  API -- files, recordings --> R2[(Cloudflare R2<br/>private bucket)]
+  USERS -- signed links --> R2
 ```
 
 Why this split: users, the panel's network and the controllers need one stable public address with TLS that does not go down with the house's power or line (the house's VNPT line has a static public IP, but on a consumer modem in a borrowed house), so the backend runs on a VPS. The AI node runs on a spare PC at a member's home and pulls the camera's RTSP feed over the Internet through the one port forwarded on the house modem (D5); it sends counts and the annotated stream on to the VPS. Only ports 80/443 (HTTPS), 8883 (MQTT over TLS) and 8322 (RTSPS publish, AI node only), all served by Nginx with one Let's Encrypt certificate renewed by Certbot, and 8189 (WebRTC media, encrypted by WebRTC itself) are open on the VPS; MongoDB, the EMQX dashboard and `/internal/*` are reachable only inside the Docker network or over SSH, and the backend does not write `/internal/*` requests to its access log because their key is in the query string. Staging keeps files (audio tracks, Work Order and harvest photos, firmware images) in a private Cloudflare R2 bucket, because the MinIO images are no longer published: the backend uses the same S3 client as for MinIO, the bucket is not public and the browser receives a signed URL that expires after one hour, so a file survives the loss of the VPS and a link does not last. Without `STORAGE_DRIVER=s3` the backend falls back to a volume served at `/api/files/<key>`, whose random UUID makes a link hard to guess but never expires.
@@ -2087,7 +2086,7 @@ Why this split: users, the panel's network and the controllers need one stable p
 | Rollback | Re-deploy the previous tag; restore the MongoDB dump taken before the deployment |
 | Backup | `mongodump` before each deployment and once a day by cron, 7 dumps kept, copied off the VPS to the team's shared drive |
 | AI node | `stream.py` runs as a service on the spare PC at a member's home that starts at boot and restarts on failure, reconnecting to the camera with back-off; the PC's BIOS is set to power on after a power cut; the camera URL and password live only in the node's `.env`; the counting ring and model file are versioned with the tag |
-| Session recordings | MediaMTX writes `/recordings`, a volume also mounted in the backend for the session list and the `sessionRecording` clean-up; free space checked with `df -h`; the volume is not backed up (data of 7 days) |
+| Session recordings | MediaMTX writes `/recordings`, a volume also mounted in the backend, whose `sessionRecording` job moves the pieces of the session windows to the R2 bucket under `recordings/`; a lifecycle rule on that prefix removes them after 16 days; free space checked with `df -h`; neither the volume nor the recordings are backed up (data of 15 days) |
 | Firmware | OTA from the Administrator console; the new image is kept only after it reaches the broker within 10 minutes, otherwise the bootloader returns to the previous one |
 | Simulator | `simulator/` run from a team member's machine against staging for NFR-03 and the demonstration; its devices carry `simulated: true` and are removed with the seed reset |
 | Monitoring | Technical overview (SYSTEM-FR-003), device and AI-node status and alerts (`NODE_OFFLINE`, `EDGE_AI_DEGRADED`), audit log, `docker compose logs` |
@@ -2100,6 +2099,8 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.0 | 09/12/2026 | The Domain Expert sets the parameters (Report 3 4.7.0, BR-22, BM03 row 29): D7 rewritten, the Farm Owner reads groups A and B and the backend rejects its changes with 403; the owner-only proposal routes `POST /expert-activity/proposals` and `POST /farms/houses/{houseId}/weather-rules/proposal` are removed; review items now come from accepted recommendations, and items and proposals opened earlier are reviewed to the end; the Farm Technician no longer draws the counting ring and AD-03 loses its lane (Sections 4, 5.4, 6.1, 8.10, 8.11, 9.3, 9.5) |
+| 2.6.0 | 08/12/2026 | Session recordings in the object storage (Report 3 4.6.0): D26 and DF-20 move the kept segments to the R2 bucket and keep them 15 days; the replay plays the stored pieces with links of 1 h instead of the MediaMTX playback server, so `/playback` leaves the deployment (Sections 5.3, 5.4, 5.5, 6.3, 11) |
 | 2.5.1 | 08/12/2026 | Section 7.3 event `DATA_CHANGED`: every open screen reloads what it shows when data change, so the pages of every role update without a reload |
 | 2.5.0 | 08/12/2026 | Forecast warnings settled by the readings (Report 3 4.5.0, BM03 row 28): `FORECAST_BREACH` resolves itself as `REACHED` or `NOT_REACHED` and leaves AD-04 (Section 9.2 and 9.4, the `forecast` job); the evidence keeps the bird counts and the recording for `NOISE_ANOMALY` only; `ALERT.metadata` holds the predicted breach and the outcome (Section 6) |
 | 2.4.0 | 07/12/2026 | Session recordings (Report 3 4.4.0, BM03 row 27): decision D26 (MediaMTX records the annotated stream it already receives, a backend job keeps the session windows); data flow DF-20; module `sessionRecording` and its job (Section 5.3); replay in the vision screens and from the alert evidence (5.4); constants (5.5); retention (6.3); `/devices` recorded sessions and the `playback` action of `/internal/stream-auth` (7.1); recordings volume and `/playback` in the deployment (Section 11) |
