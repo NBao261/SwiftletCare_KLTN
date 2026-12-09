@@ -6,6 +6,7 @@ import { NO_VALUE, approx } from '@/constants/display'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { useHousesBirdCountToday, useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics'
 import { cn } from '@/lib/cn'
+import { vietnamDate } from '@/components/common/healthDay.utils'
 
 // Số ngày lấy để so với hôm qua và tính trung bình
 const TREND_DAYS = 7
@@ -29,12 +30,16 @@ export default function BirdTodayCard({ houseIds, houseName, horizontal = false 
   const { records, single, isLoading } = useHousesBirdCountTrends(houseIds, TREND_DAYS)
   const counts = useHousesBirdCountToday(houseIds)
 
+  // Tỷ lệ theo phiên chỉ hiện khi là của hôm nay: trước phiên sáng, bản ghi mới nhất là hôm qua
   const latest = records[records.length - 1]
+  const todayRate = latest?.date === vietnamDate() ? latest.return_rate : null
   const { today, sameTimeYesterday } = counts
   // So với cùng giờ hôm qua: hôm nay chưa hết ngày nên không so với cả ngày hôm qua
   const exitDelta = today.hasData && sameTimeYesterday.hasData ? percentDelta(today.exit, sameTimeYesterday.exit) : null
   const entryDelta = today.hasData && sameTimeYesterday.hasData ? percentDelta(today.entry, sameTimeYesterday.entry) : null
-  const missing = today.hasData ? undefined : t('today.noCount')
+  let missing: string | undefined
+  if (counts.isError) missing = t('today.loadError')
+  else if (!today.hasData) missing = t('today.noCount')
 
   const rates = records.flatMap(record => (record.return_rate === null ? [] : [record.return_rate]))
   const averageRate = single?.avg_return_rate ?? (rates.length > 0 ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : null)
@@ -71,7 +76,7 @@ export default function BirdTodayCard({ houseIds, houseName, horizontal = false 
             horizontal={horizontal}
           />
           <RateMetric
-            rate={latest?.return_rate ?? null}
+            rate={todayRate}
             averageRate={averageRate}
             isDrop={single?.is_significant_drop ?? false}
             dropDetail={single?.is_significant_drop && single.drop_percent !== null ? t('today.dropDetail', { n: num(single.drop_percent, 1), limit: num(single.drop_threshold_pct, 0) }) : undefined}

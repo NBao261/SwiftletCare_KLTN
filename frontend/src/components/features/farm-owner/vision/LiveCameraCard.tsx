@@ -67,7 +67,7 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
   const hasToday = today?.updatedAt != null
 
   // Thông số camera + đếm hôm nay; mọi giá trị từ GET /devices/camera-nodes và /analytics/bird-count/current
-  // Tổng quan chỉ cần hai số tổng của cả nhà: ra buổi sáng, vào buổi chiều. Trạng thái camera đã có ở lớp phủ trên hình
+  // Tổng quan chỉ cần hai số tổng của cả nhà: chim ra, chim vào cả ngày. Trạng thái camera đã có ở lớp phủ trên hình
   const exitAndEntry: Array<{ label: string; value: ReactNode }> = showCounts ? [
     { label: t('camera.paramExit'), value: wholeDay.hasData ? approx(num(wholeDay.exit)) : NO_VALUE },
     { label: t('camera.paramEntry'), value: wholeDay.hasData ? approx(num(wholeDay.entry)) : NO_VALUE },

@@ -186,7 +186,7 @@ const vi = {
   'hourly.returnToday': 'Tỷ lệ chim về hôm nay',
   'hourly.updated': 'Cập nhật {ago}',
   'hourly.noToday': 'Hôm nay chưa có số đếm',
-  'hourly.wholeDay': 'Cả ngày từ 0 giờ, như trên camera',
+  'hourly.wholeDay': 'Cả ngày từ 0 giờ, như trên camera, chậm vài phút',
   'hourly.returnPending': 'Cần đủ số đếm buổi sáng và buổi chiều',
   'hourly.empty': 'Chưa có số đếm trong 24 giờ qua. Camera chưa gửi số đếm.',
 
@@ -433,7 +433,7 @@ const en: Record<AnalyticsKey, string> = {
   'hourly.returnToday': 'Return rate today',
   'hourly.updated': 'Updated {ago}',
   'hourly.noToday': 'No count yet today',
-  'hourly.wholeDay': 'Whole day from midnight, as on the camera',
+  'hourly.wholeDay': 'Whole day from midnight, as on the camera, a few minutes behind',
   'hourly.returnPending': 'Needs both the morning and the evening count',
   'hourly.empty': 'No counts in the last 24 hours. The camera has not sent any count.',
 

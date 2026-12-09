@@ -26,7 +26,7 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
   const current = useHousesBirdCountCurrent(houseIds);
   const today = current.today;
   // Chim ra, vào cả ngày như số trên hình camera; tỷ lệ chim về vẫn theo phiên sáng, chiều
-  const wholeDay = useHousesBirdCountToday(houseIds).today;
+  const { today: wholeDay, isError: wholeDayError } = useHousesBirdCountToday(houseIds);
 
   const hourlyCounts = useMemo(() => groupBucketsByHour(buckets.buckets), [buckets.buckets]);
 
@@ -50,7 +50,8 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
 
   // Dòng phụ của ô hôm nay: mốc cập nhật hoặc báo chưa có số đếm
   const todaySub = today?.updatedAt ? t('hourly.updated', { ago: ago(today.updatedAt) }) : t('hourly.noToday');
-  const wholeDaySub = wholeDay.hasData ? t('hourly.wholeDay') : t('hourly.noToday');
+  let wholeDaySub = wholeDay.hasData ? t('hourly.wholeDay') : t('hourly.noToday');
+  if (wholeDayError) wholeDaySub = t('common.loadError');
 
   // Hôm nay chưa có tin đếm nào thì các ô hiện "_" thay cho số 0
   const countText = (value: number): string => (wholeDay.hasData ? approx(num(value)) : NO_VALUE);
