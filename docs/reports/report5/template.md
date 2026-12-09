@@ -7,7 +7,7 @@
 | Project code | FA26SE158 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 1.7.0 (Review 2, final scope) |
+| Document version | 1.8.0 (Review 2, final scope) |
 | Date | 08/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.5.0; Design Brief (BM01) 2.3 sections 6–7 and Appendix A |
 
@@ -162,6 +162,7 @@ Committed test cases that are not automated yet are written in Iteration 2 toget
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.8.0 | 08/12/2026 | Session recordings in the object storage (SRS 4.6.0, VISION-FR-021, BR-36): TC-F11-04 expects the kept segments moved to the storage, and TC-F11-05 checks the recordings list with its signed links instead of the playback check; both are automated now |
 | 1.7.0 | 08/12/2026 | Forecast warnings settled by the readings (SRS 4.5.0, ALERT-FR-011, BM03 row 28): TC-F09-01 expects no on-site check request, no place in the verdict queue and the outcome `NOT_REACHED` |
 | 1.6.0 | 07/12/2026 | Session replay (SRS 4.4.0, VISION-FR-021, BM03 row 27): F-11 covers the recording clean-up, the playback check and the replay page with TC-F11-04…06 (two automated cases to write with gap G-40, one manual); 175 committed cases |
 | 1.5.1 | 19/11/2026 | The restore of a removed device (SRS Section 6.6, FARM-FR-008, added in SRS 4.2.1) becomes the sixth device connection transition: 75 transitions, 171 committed cases; TC-F14-01 adds the unknown-key and reset checks of EXPERT-FR-008, TC-F16-02 the web inbox of EXPERT-FR-007 |

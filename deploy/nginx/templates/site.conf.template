@@ -74,15 +74,6 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_buffering off;
     }
-    # Xem lại phiên đếm: /list và /get của MediaMTX (VITE_PLAYBACK_URL=/playback); video fMP4 chảy dần, không đệm
-    location /playback/ {
-        proxy_pass http://mediamtx:9996/;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_buffering off;
-        proxy_read_timeout 600s;
-    }
     # Trang web một trang: đường dẫn lạ trả index.html
     location / {
         try_files $uri $uri/ /index.html;
