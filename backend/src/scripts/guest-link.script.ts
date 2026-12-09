@@ -4,14 +4,14 @@ import mongoose from 'mongoose'
 import { connectDB } from '@/config/db.config'
 import { CameraNode, IN_SERVICE } from '@/models/device.model'
 import { guestCode } from '@/services/stream.service'
+import { appPublicUrl } from '@/utils/appUrl.util'
 import logger from '@/utils/logger.util'
 
 if (require.main === module) {
   connectDB()
     .then(() => CameraNode.find(IN_SERVICE).select('device_id').lean())
     .then(cameras => {
-      const base = process.env.APP_PUBLIC_URL ?? 'http://localhost:5173'
-      for (const camera of cameras) console.log(`${camera.device_id}  ${base}/live/${guestCode(String(camera._id))}`)
+      for (const camera of cameras) console.log(`${camera.device_id}  ${appPublicUrl()}/live/${guestCode(String(camera._id))}`)
     })
     .then(() => mongoose.disconnect())
     .catch((err: Error) => {
