@@ -118,11 +118,11 @@ export default function DomainExpertZoneTuningPage() {
         </div>
       )}
 
-      {/* key theo Zone: đổi Zone thì khối dựng lại, không mang số chưa lưu của Zone trước sang Zone mới */}
+      {/* key theo Zone và riêng từng thẻ: đổi Zone thì khối dựng lại, không mang số chưa lưu sang Zone mới; key trùng giữa các thẻ cùng cấp làm React nhân bản thẻ */}
       {/* Lưới 2x2: hai khung cùng hàng cao bằng nhau (khung giãn theo ô lưới, thanh Lưu ở đáy khung) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ThresholdColumn
-              key={zoneId ?? 'none'}
+              key={`threshold-${zoneId ?? 'none'}`}
               data={thresholds.data}
               isLoading={thresholds.isLoading}
               isSaving={updateThresholds.isPending}
@@ -133,7 +133,7 @@ export default function DomainExpertZoneTuningPage() {
             />
 
             <FuzzyTuningColumn
-              key={zoneId ?? 'none'}
+              key={`fuzzy-${zoneId ?? 'none'}`}
               data={fuzzy.data}
               isLoading={fuzzy.isLoading}
               isSaving={updateFuzzy.isPending}
@@ -156,7 +156,7 @@ export default function DomainExpertZoneTuningPage() {
             />
 
             <DetectionColumn
-              key={zoneId ?? 'none'}
+              key={`detection-${zoneId ?? 'none'}`}
               data={detection.data}
               verdictStats={verdictStats}
               isLoading={detection.isLoading}

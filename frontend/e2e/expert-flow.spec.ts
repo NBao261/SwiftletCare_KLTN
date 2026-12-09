@@ -153,7 +153,7 @@ test('B5 — tạo hồ sơ cấu hình, duyệt rồi lưu trữ (EXPERT-FR-014
   const name = `E2E hồ sơ ${Date.now()}`;
 
   const crashes = await openAsExpert(page, '/domain-expert/profiles', { farmId });
-  await expect(page.getByRole('heading', { name: 'Hồ sơ cấu hình' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tham số điều khiển', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Tạo hồ sơ' }).click();
   await page.getByLabel('Tên hồ sơ').fill(name);
@@ -180,7 +180,7 @@ test('B5 — tạo hồ sơ cấu hình, duyệt rồi lưu trữ (EXPERT-FR-014
 test('B6 — thêm luật phun sương theo thời tiết rồi xoá (ENV-FR-030, BR-38)', async ({ page, request }) => {
   const expertApi = await signIn(request, 'expert');
   const crashes = await openAsExpert(page, '/domain-expert/weather-rules', { farmId, houseId: houseA });
-  await expect(page.getByRole('heading', { name: 'Phun sương theo thời tiết' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tham số điều khiển', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Thêm luật' }).click();
   const form = page.getByRole('dialog');
@@ -228,7 +228,7 @@ test('B7 — lịch đếm chim: thêm khung tạm vào bản nháp rồi huỷ,
   // Vòng đếm là tab thứ hai của mục Đếm chim
   await page.getByRole('link', { name: 'Vòng đếm' }).click();
   await expect(page).toHaveURL(/\/domain-expert\/counting-ring$/);
-  await expect(page.getByRole('heading', { name: 'Vòng đếm', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cài đặt đếm chim', exact: true })).toBeVisible();
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 

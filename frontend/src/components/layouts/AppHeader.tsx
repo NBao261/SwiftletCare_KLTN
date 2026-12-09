@@ -24,11 +24,9 @@ function usePageTitle(menuSections: MenuSection[]): { label: string; to: string 
   const items = [...menuSections.flatMap(section => section.items), ...AVATAR_MENU_PAGES]
   // Trang ẩn khỏi menu của role (VD Tech mở Tham số từ ngăn thiết bị) vẫn có tên trang, không hiện "SwiftletCare"
   const match = items.find(item => isMenuItemActive(item, pathname)) ?? ALL_MENU_ITEMS.find(item => isMenuItemActive(item, pathname))
-  // Ở một tab: tên trang là tên tab đang mở (W-16), gốc breadcrumb là tab đó
+  // Tên trang luôn là tên mục sidebar vừa bấm; tab đang mở đã sáng ở hàng tab (SectionTabs). Gốc breadcrumb là tab đó
   const tabPath = activeTabPath(match?.tabs ?? [], pathname)
-  const tab = match?.tabs?.find(item => item.path === tabPath)
-  const label = tab ?? match
-  return { label: label ? navigationLabel(label.label) : 'SwiftletCare', to: tabPath ?? match?.path ?? pathname }
+  return { label: match ? navigationLabel(match.label) : 'SwiftletCare', to: tabPath ?? match?.path ?? pathname }
 }
 
 // `elevated` = nội dung đang cuộn bên dưới header → hiện viền mờ để tách header khỏi nội dung
