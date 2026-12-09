@@ -24,6 +24,7 @@ import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { Types } from 'mongoose'
 import type { Role } from '@/types'
 import { useTestDb } from '../helpers/ownerFarm'
+import { allowLegacyOwnerChanges } from '../helpers/legacyOwnerChange'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/socket', () => ({
@@ -155,8 +156,10 @@ describe('VISION-FR-019 — counting schedule', () => {
     const told = await Notification.findOne({ user_id: s.owner._id }).sort({ created_at: -1 }).lean()
     expect(told?.body).toContain('khung mặc định của nhà sáng 05:00–06:45, chiều 17:15–18:45')
 
-    // Farm Owner bỏ khung riêng trên farm có chuyên gia; chuyên gia hoàn tác thì khung riêng quay lại
+    // Mục duyệt cũ: Farm Owner bỏ khung riêng khi còn được sửa; chuyên gia hoàn tác thì khung riêng quay lại
+    const legacy = allowLegacyOwnerChanges()
     expect((await s.call('put', s.t.owner, { profiles: [], temporary: [] })).status).toBe(200)
+    legacy.mockRestore()
     const review = await ParameterReview.findOne({ target_id: s.house._id, group: 'counting_schedule', status: 'PENDING_REVIEW' }).lean()
     await revertReview(String(review!._id), { _id: String(s.expert._id), email: s.expert.email, role: 'DOMAIN_EXPERT' })
     expect((await House.findById(s.house._id).lean())!.counting_schedule?.default_windows).toEqual(own)
@@ -171,12 +174,12 @@ describe('VISION-FR-019 — counting schedule', () => {
     expect((await s.call('put', s.t.expert, { profiles: 'mùa mưa' })).status).toBe(422)
   })
 
-  it('BR-22: the Farm Owner sets it on both farms; with a Domain Expert the change opens a review item', async () => {
+  it('BR-22: the Farm Owner sets it only on a farm without a Domain Expert, and no review item opens', async () => {
     const withExpert = await seed()
     const rainy = { temporary: [{ from: '2026-12-01', to: '2026-12-01', ...RAINY }] }
-    expect((await withExpert.call('put', withExpert.t.owner, rainy)).status).toBe(200)
-    expect(await ParameterReview.findOne({ target_id: withExpert.house._id, group: 'counting_schedule' }).lean())
-      .toMatchObject({ status: 'PENDING_REVIEW', house_id: withExpert.house._id })
+    expect((await withExpert.call('put', withExpert.t.owner, rainy)).status).toBe(403)
+    expect((await House.findById(withExpert.house._id).lean())!.counting_schedule?.temporary ?? []).toHaveLength(0)
+    expect(await ParameterReview.countDocuments({ target_id: withExpert.house._id })).toBe(0)
     const withoutExpert = await seed({ withExpert: false })
     expect((await withoutExpert.call('put', withoutExpert.t.owner, { temporary: [] })).status).toBe(200)
     expect(await ParameterReview.countDocuments({ target_id: withoutExpert.house._id })).toBe(0)

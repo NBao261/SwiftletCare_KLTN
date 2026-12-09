@@ -55,8 +55,9 @@ info:
       có thay đổi, cùng `ALERT_NEW`, `DEVICE_STATUS_CHANGE`, `RECOMMENDATION_NEW`; không kèm id hay dữ liệu,
       client tải lại qua API (Report 4 §7.3).
     - Live stream: `GET /devices/camera-nodes/{id}/stream-token`, `POST /internal/stream-auth` (MediaMTX).
-    - Xem lại phiên đếm (VISION-FR-021): `GET /devices/camera-nodes/{id}/recordings`, video qua playback server của MediaMTX
-      (`/playback/get`) với cùng token, MediaMTX hỏi `POST /internal/stream-auth` action `playback`.
+    - Xem lại phiên đếm (VISION-FR-021): `GET /devices/camera-nodes/{id}/recordings` trả các đoạn đã chuyển lên kho file
+      kèm link ký; trình duyệt tải video thẳng từ kho. Backend đọc `/list` của MediaMTX bằng token tự ký (action `playback`)
+      chỉ khi chuyển đoạn lên kho.
     - SRS v2.1.8 — camera đếm chim gắn **nhà yến (House)**, không gắn Zone: đăng ký bằng `house_id`,
       `/analytics/bird-count/*?houseId=` (`zoneId` cũ vẫn nhận, quy ra House chứa Zone), mới
       `GET /analytics/bird-count/current`, `PUT /farms/houses/{houseId}/bird-count-tuning`,
@@ -103,9 +104,9 @@ tags:
   - name: Notifications
     description: EXPERT-FR-006/007 (hộp thông báo trong ứng dụng của chính người gọi — mọi role đã đăng nhập)
   - name: Profiles
-    description: "EXPERT-FR-014, 015 (hồ sơ cấu hình: Domain Expert và Farm Owner soạn bản nháp, chỉ Domain Expert duyệt và lưu trữ — BR-22; Farm Owner áp cho các nhà) — Farm Technician, Administrator → 403"
+    description: "EXPERT-FR-014, 015 (hồ sơ cấu hình: Domain Expert soạn bản nháp, duyệt và lưu trữ; Farm Owner soạn khi farm chưa có chuyên gia và áp hồ sơ đã duyệt cho các nhà, BR-22) — Farm Technician, Administrator → 403"
   - name: Recommendations
-    description: "EXPERT-FR-016…019 (luật khuyến nghị: Domain Expert viết và bật; Farm Owner viết thì luật chờ chuyên gia bật, BR-22; khuyến nghị: Farm Owner chấp nhận hoặc từ chối, chuyên gia và thợ của nhà chỉ đọc) — Administrator → 403"
+    description: "EXPERT-FR-016…019 (luật khuyến nghị: Domain Expert viết và bật; Farm Owner chỉ viết khi farm chưa có chuyên gia, BR-22; khuyến nghị: Farm Owner chấp nhận hoặc từ chối, chuyên gia và thợ của nhà chỉ đọc) — Administrator → 403"
 
 
 security:
@@ -2355,8 +2356,7 @@ paths:
         Job mỗi giờ (phút 10) chọn luật có |offset| lớn nhất trong các luật thoả và gửi retained trên
         `swiftletcare/dev/{deviceId}/compensation` (`offset_pct`, `expires_at` epoch ms, `rule_id`); không luật
         nào thoả hoặc không có dự báo thì gửi 0 (ENV-FR-028). Offset ngoài ±10, thời hạn trên 2 giờ, ngưỡng ngoài
-        khoảng → 400. Farm Owner trên farm có chuyên gia (BR-22, BR-38: gửi đề xuất bằng
-        `POST …/weather-rules/proposal`), Farm Technician → 403. Lưu lịch sử, audit `WEATHER_RULES_UPDATED`, chuyên gia
+        khoảng → 400. Farm Owner trên farm có chuyên gia (BR-22: luật do chuyên gia đặt), Farm Technician → 403. Lưu lịch sử, audit `WEATHER_RULES_UPDATED`, chuyên gia
         đổi thì báo Farm Owner (EXPERT-FR-009); đề xuất đang chờ của nhà bị bỏ.
       requestBody:
         required: true
@@ -2582,10 +2582,9 @@ paths:
         `FUZZY_TUNING_UPDATED` rồi publish MQTT `config` (4 key `fuzzy_*`) để mọi ESP32
         trong Zone áp dụng ngay — không cần nạp lại firmware. Khoá lạ bị bỏ qua.
         Technician, Administrator → 403 (Report 3 §2.4). Lịch sử ghi `source=MANUAL`.
-        EXPERT-FR-010 — farm có Domain Expert mà Farm Owner sửa: thay đổi vẫn áp dụng ngay và mở
-        (hoặc cập nhật, giữ giá trị gốc) 1 mục duyệt `PENDING_REVIEW` cho chuyên gia; chuyên gia sửa
-        cùng nhóm thì mục đang chờ đóng `ADJUSTED`. Farm chưa có chuyên gia: không mở mục duyệt.
-        Mọi lần sửa hệ số (Farm Owner hay Domain Expert) đều chuyển đề xuất `PROPOSED` của Zone sang
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Mục duyệt
+        `PENDING_REVIEW` cũ của Farm Owner còn chờ: chuyên gia sửa cùng nhóm thì mục đóng `ADJUSTED` (EXPERT-FR-010).
+        Mọi lần sửa hệ số đều chuyển đề xuất `PROPOSED` của Zone sang
         `SUPERSEDED` (EXPERT-FR-011), để duyệt đề xuất cũ không ghi đè chỉnh sửa vừa làm.
       parameters: [{ $ref: "#/components/parameters/ZoneId" }]
       requestBody:
@@ -2648,40 +2647,6 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
 
-  /farms/houses/{houseId}/weather-rules/proposal:
-    parameters:
-      - { $ref: "#/components/parameters/HouseId" }
-    post:
-      tags: [Farms]
-      summary: "Đề xuất luật bù phun sương để chuyên gia duyệt (ENV-FR-030, BR-22, BR-38) — FARM_OWNER trên farm có chuyên gia"
-      description: |
-        Cùng `rules` như `PUT …/weather-rules` (kiểm khoảng BR-38 như PUT, 400). Lưu đề xuất của nhà (mỗi nhà một
-        đề xuất, gửi lại thì thay), luật đang chạy không đổi; báo trong ứng dụng cho chuyên gia của farm
-        (`ref.kind = weather_rules`, id là nhà). Audit `WEATHER_RULES_PROPOSED`. Farm chưa có chuyên gia → 409
-        (đặt trực tiếp bằng PUT); Domain Expert, Farm Technician → 403.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [rules]
-              properties:
-                rules: { type: array, maxItems: 10, items: { $ref: "#/components/schemas/WeatherRule" } }
-      responses:
-        "201":
-          description: Đã lưu đề xuất
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/ApiSuccess"
-                  - properties: { data: { $ref: "#/components/schemas/WeatherRulesProposal" } }
-        "400": { description: "Luật ngoài khoảng BR-38", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { description: "Farm chưa có chuyên gia", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
-        "422": { $ref: "#/components/responses/ValidationError" }
   /farms/houses/{houseId}/weather-rules/proposal/approve:
     parameters:
       - { $ref: "#/components/parameters/HouseId" }
@@ -2760,9 +2725,9 @@ paths:
   /farms/houses/{houseId}/bird-count-tuning:
     put:
       tags: [Farms]
-      summary: "Chỉnh mức giảm tỷ lệ chim về của nhà yến (EXPERT-FR-008, SRS v2.1.8) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì mở mục duyệt, BR-22)"
+      summary: "Chỉnh mức giảm tỷ lệ chim về của nhà yến (EXPERT-FR-008, SRS v2.1.8) — DOMAIN_EXPERT, FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
-        Farm Owner trên farm có Domain Expert: áp ngay và mở mục duyệt cho chuyên gia (EXPERT-FR-010, BR-22). Thay đổi của Domain Expert báo trong app cho mọi
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Thay đổi của Domain Expert báo trong app cho mọi
         Farm Owner và vào lịch sử hoạt động (EXPERT-FR-009).
         Chim ra vào ở cửa của cả nhà yến nên số đếm, tỷ lệ chim về và cảnh báo `LOW_RETURN_RATE` tính theo
         House; mức giảm cho phép đặt ở đây (mặc định 20%, khoảng 5–50%). Lưu `bird_count_tuning_history`,
@@ -2790,7 +2755,7 @@ paths:
   /farms/houses/{houseId}/bird-count-tuning/reset:
     put:
       tags: [Farms]
-      summary: "Đưa mức giảm tỷ lệ chim về của nhà về mặc định 20 % (EXPERT-FR-008) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì mở mục duyệt, BR-22)"
+      summary: "Đưa mức giảm tỷ lệ chim về của nhà về mặc định 20 % (EXPERT-FR-008) — DOMAIN_EXPERT, FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
         Như `PUT /farms/houses/{houseId}/bird-count-tuning` với mức mặc định cố định của backend (20 %): thêm một dòng
         `bird_count_tuning_history`, audit `BIRD_COUNT_TUNING_UPDATED`, báo Farm Owner khi chuyên gia làm
@@ -2829,12 +2794,12 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
     put:
       tags: [Farms]
-      summary: "Đặt lịch đếm của nhà (VISION-FR-019) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì mở mục duyệt, BR-22)"
+      summary: "Đặt lịch đếm của nhà (VISION-FR-019) — DOMAIN_EXPERT, FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
         Thay cả lịch (khung mặc định của nhà, hồ sơ theo mùa và khung tạm). Lịch mới áp từ ngày hôm sau (giờ VN) và lưu vào lịch sử; ngày đã
         tính phiên giữ khung cũ. Hằng ngày, 15 phút sau khung chiều của ngày, backend tính hai phiên từ số đếm 5 phút
         trong khung (VISION-FR-008) rồi kiểm tỷ lệ chim về (BR-21). Audit `COUNTING_SCHEDULE_UPDATED`; thay đổi của
-        Domain Expert báo trong app cho mọi Farm Owner (EXPERT-FR-009). Farm Technician → 403. Farm Owner trên farm có Domain Expert: áp ngay và mở mục duyệt cho chuyên gia (EXPERT-FR-010, BR-22).
+        Domain Expert báo trong app cho mọi Farm Owner (EXPERT-FR-009). Farm Technician → 403. Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22).
       requestBody:
         required: true
         content:
@@ -2861,7 +2826,7 @@ paths:
       summary: "Mức chỉ số sức khỏe của nhà yến (ANALYTICS-FR-012, BR-28) — FARM_OWNER, DOMAIN_EXPERT"
       description: |
         `can_edit` cho biết người gọi có sửa được mức không, theo đúng điều kiện của `PUT` (BR-22): Domain
-        Expert và Farm Owner đều được (farm có chuyên gia thì thay đổi của Farm Owner mở mục duyệt). Client dùng trường này
+        Expert, và Farm Owner khi farm chưa có chuyên gia. Client dùng trường này
         thay vì tự đoán từ danh sách thành viên.
       parameters: [{ name: houseId, in: path, required: true, schema: { type: string } }]
       responses:
@@ -2878,9 +2843,9 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     put:
       tags: [Farms]
-      summary: "Đặt mức chỉ số sức khỏe của nhà yến (ANALYTICS-FR-012, BR-28) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì mở mục duyệt, BR-22)"
+      summary: "Đặt mức chỉ số sức khỏe của nhà yến (ANALYTICS-FR-012, BR-28) — DOMAIN_EXPERT, FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
-        Farm Owner trên farm có Domain Expert: áp ngay và mở mục duyệt cho chuyên gia (EXPERT-FR-010, BR-22). Gửi 1 hoặc nhiều mức; server gộp với giá trị
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Gửi 1 hoặc nhiều mức; server gộp với giá trị
         hiện tại rồi kiểm khoảng BR-28 (50–100 %, 0,5–12 giờ, 1–10 đợt) và thứ tự (mức CLEAR không được
         nhẹ hơn mức SLIGHT) — vi phạm hoặc không có khoá hợp lệ nào → 400. Mức đàn chim là
         `return_rate_drop_pct` (`PUT /farms/houses/{houseId}/bird-count-tuning`): SLIGHT từ một nửa,
@@ -2908,9 +2873,9 @@ paths:
   /farms/zones/{zoneId}/detection-tuning:
     put:
       tags: [Farms]
-      summary: "Chỉnh tham số phát hiện của Zone (EXPERT-FR-008) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì mở mục duyệt, BR-22)"
+      summary: "Chỉnh tham số phát hiện của Zone (EXPERT-FR-008) — DOMAIN_EXPERT, FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
-        Farm Owner trên farm có Domain Expert: áp ngay và mở mục duyệt cho chuyên gia (EXPERT-FR-010, BR-22). Thay đổi của Domain Expert báo trong app cho mọi
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Thay đổi của Domain Expert báo trong app cho mọi
         Farm Owner và vào lịch sử hoạt động (EXPERT-FR-009).
         Gửi 1 hoặc nhiều trong 5 tham số; server gộp với giá trị hiện tại, kiểm tra khoảng
         (400 nếu vi phạm hoặc không có khoá hợp lệ nào), lưu `detection_tuning_history`
@@ -2944,7 +2909,7 @@ paths:
   /farms/zones/{zoneId}/detection-tuning/reset:
     put:
       tags: [Farms]
-      summary: "Đưa 5 tham số phát hiện của Zone về mặc định (EXPERT-FR-008) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì mở mục duyệt, BR-22)"
+      summary: "Đưa 5 tham số phát hiện của Zone về mặc định (EXPERT-FR-008) — DOMAIN_EXPERT, FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
         Như `PUT /farms/zones/{zoneId}/detection-tuning` với bộ mặc định cố định của backend
         (`DEFAULT_DETECTION_TUNING`: `noise_margin_db` 15, `noise_min_sec` 10, `pump_dry_on_sec` 300,
@@ -2972,7 +2937,7 @@ paths:
       description: |
         Server tính gợi ý hiện tại (như `GET /analytics/control/suggestion`) rồi áp ngay như ENV-FR-021,
         lịch sử ghi `source=SUGGESTION_APPROVED`. Farm Owner trên farm đã có Domain Expert → 403, hệ số
-        giữ nguyên — phải gửi đề xuất (`POST /expert-activity/proposals`). Không có gợi ý (dữ liệu ít, mô
+        giữ nguyên: chuyên gia áp gợi ý (BR-22). Không có gợi ý (dữ liệu ít, mô
         hình kém, hệ số hiện tại đã tốt) → 409 kèm lý do. Đề xuất `PROPOSED` của Zone chuyển `SUPERSEDED`.
       parameters: [{ $ref: "#/components/parameters/ZoneId" }]
       responses:
@@ -2997,9 +2962,8 @@ paths:
         Kiểm tra từng cặp min<max và khoảng đo của từng cảm biến (nhiệt −40..125°C,
         ẩm 0..100%, ánh sáng ≤ 200.000 lux, NH3 ≤ 500 ppm, CO2 ≤ 5000 ppm) — 400 nếu vi phạm.
         Technician, Administrator → 403 (Report 3 §2.4).
-        EXPERT-FR-010 — farm có Domain Expert mà Farm Owner sửa: thay đổi vẫn áp dụng ngay và mở
-        (hoặc cập nhật, giữ giá trị gốc) 1 mục duyệt `PENDING_REVIEW` cho chuyên gia; chuyên gia sửa
-        cùng nhóm thì mục đang chờ đóng `ADJUSTED`. Farm chưa có chuyên gia: không mở mục duyệt.
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Mục duyệt
+        `PENDING_REVIEW` cũ của Farm Owner còn chờ: chuyên gia sửa cùng nhóm thì mục đóng `ADJUSTED` (EXPERT-FR-010).
       parameters: [{ $ref: "#/components/parameters/ZoneId" }]
       requestBody:
         content:
@@ -3039,9 +3003,8 @@ paths:
         hành (chưa cấu hình thì dùng giá trị gốc khớp firmware), thêm 1 bản ghi
         `threshold_history` với `source=RESET_TO_DEFAULT`, publish `config`
         xuống thiết bị và ghi audit log `THRESHOLD_UPDATED`.
-        EXPERT-FR-010 — farm có Domain Expert mà Farm Owner sửa: thay đổi vẫn áp dụng ngay và mở
-        (hoặc cập nhật, giữ giá trị gốc) 1 mục duyệt `PENDING_REVIEW` cho chuyên gia; chuyên gia sửa
-        cùng nhóm thì mục đang chờ đóng `ADJUSTED`. Farm chưa có chuyên gia: không mở mục duyệt.
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Mục duyệt
+        `PENDING_REVIEW` cũ của Farm Owner còn chờ: chuyên gia sửa cùng nhóm thì mục đóng `ADJUSTED` (EXPERT-FR-010).
       parameters: [{ $ref: "#/components/parameters/ZoneId" }]
       responses:
         "200":
@@ -3807,10 +3770,10 @@ paths:
   /devices/camera-nodes/{id}/counting-ring:
     put:
       tags: [Devices]
-      summary: "Vẽ, sửa hoặc xoá vòng đếm chim của 1 camera, tối đa 4 vòng (VISION-FR-018) — DOMAIN_EXPERT, FARM_OWNER của farm (farm có chuyên gia thì mở mục duyệt, BR-22); FARM_TECHNICIAN ở nhà được giao"
+      summary: "Vẽ, sửa hoặc xoá vòng đếm chim của 1 camera, tối đa 4 vòng (VISION-FR-018) — DOMAIN_EXPERT, FARM_OWNER của farm khi farm chưa có chuyên gia (BR-22)"
       description: |
-        Farm Technician vẽ hoặc chỉnh được vòng của camera ở nhà được giao (VISION-FR-018, Report 3 §2.4);
-        nhà khác → 403. Farm Owner trên farm có Domain Expert: áp ngay và mở mục duyệt cho chuyên gia (EXPERT-FR-010, BR-22). Thay đổi của Domain Expert báo trong app cho mọi
+        Farm Technician → 403: vòng đếm do chuyên gia vẽ (VISION-FR-018, Report 3 §2.4).
+        Farm Owner trên farm có Domain Expert → 403: thông số do chuyên gia chỉnh (BR-22). Thay đổi của Domain Expert báo trong app cho mọi
         Farm Owner và vào lịch sử hoạt động (EXPERT-FR-009).
         Vòng khép kín quanh miệng lỗ ra vào (`docs/bird-counting-plan.md` 3.3 ý 7, 19.8), các đỉnh
         `[x, y]` theo tỉ lệ khung hình 0–1, theo thứ tự quanh vòng; 3–12 đỉnh (12 là giới hạn kỹ thuật
@@ -3945,16 +3908,46 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { description: "Máy chủ video chưa được cấu hình (STREAM_TOKEN_SECRET trống); chỉ trả sau khi đã kiểm quyền, người không có quyền luôn nhận 403" }
 
+  /public/live/{code}:
+    get:
+      tags: [Devices]
+      summary: "Token xem live stream bằng link khách, không đăng nhập (cho người hướng dẫn)"
+      description: |
+        `code` = `<id camera>.<chữ ký>`, chữ ký là HMAC-SHA256 của id bằng `STREAM_TOKEN_SECRET`. Lấy bằng
+        `npm run guest-link` trong container backend. Không hết hạn; đổi `STREAM_TOKEN_SECRET` thì mọi link khách cũ hỏng.
+        Trả token 60 giây như `stream-token`, chỉ cho hình đã vẽ khung của camera đó (không có số liệu, không xem lại bản ghi).
+        Sai mã, camera đã gỡ hay không có đều 404.
+      security: []
+      parameters: [{ name: code, in: path, required: true, schema: { type: string, maxLength: 100 } }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          path: { type: string, example: cam-cam-zone1-01 }
+                          token: { type: string }
+                          expires_in: { type: integer, example: 60 }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { description: "Máy chủ video chưa được cấu hình (STREAM_TOKEN_SECRET trống)" }
+
   /devices/camera-nodes/{id}/recordings:
     get:
       tags: [Devices]
       summary: "Các phiên đếm đã ghi hình của 1 camera trong một ngày (VISION-FR-021) — FARM_OWNER/DOMAIN_EXPERT của farm, FARM_TECHNICIAN ở nhà được giao"
       description: |
         Hai phiên (sáng, chiều) theo lịch đếm của nhà trong ngày đó (giờ Việt Nam, có tính khung tạm), mỗi phiên kèm
-        `spans`: các đoạn có hình, cắt theo khung. Chỗ trống giữa các đoạn là lúc nút AI không đẩy hình (VISION-FR-020);
-        `spans` rỗng là không có bản ghi (chưa tới giờ, nút AI tắt, hoặc đã quá 7 ngày — BR-36). Backend hỏi `/list` của
-        playback server MediaMTX; video không đi qua backend: phát bằng token của `stream-token`.
-        Administrator không xem (Report 3 §2.4).
+        `spans`: các khoảng có hình, cắt theo khung. Chỗ trống giữa các khoảng là lúc nút AI không đẩy hình (VISION-FR-020);
+        `spans` rỗng là không có bản ghi (chưa tới giờ, nút AI tắt, đoạn chưa chuyển lên kho, hoặc đã quá 15 ngày — BR-36).
+        `segments`: các đoạn 10 phút đã chuyển lên kho file (job ghi hình chuyển mỗi 10 phút, nên phiên đang diễn ra chậm
+        10–20 phút), không cắt theo khung, mỗi đoạn kèm `url` ký hết hạn sau 1 giờ; video không đi qua backend, trình duyệt
+        tải thẳng từ kho. Administrator không xem (Report 3 §2.4).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: date, in: query, required: false, schema: { type: string, format: date, example: "2026-12-07" }, description: "Ngày giờ Việt Nam; thiếu thì hôm nay" }
@@ -3971,7 +3964,6 @@ paths:
                         type: object
                         properties:
                           date: { type: string, format: date }
-                          path: { type: string, example: cam-cam-zone1-01 }
                           sessions:
                             type: array
                             items:
@@ -3987,11 +3979,19 @@ paths:
                                     properties:
                                       start: { type: string, format: date-time }
                                       end: { type: string, format: date-time }
+                                segments:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      start: { type: string, format: date-time }
+                                      end: { type: string, format: date-time }
+                                      url: { type: string, description: "Link ký tới file fMP4 trên kho, hết hạn sau 1 giờ" }
         "400": { description: "device_id của camera không dùng được làm tên stream" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
-        "503": { description: "Máy chủ video chưa cấu hình (STREAM_TOKEN_SECRET hoặc MEDIAMTX_PLAYBACK_URL trống) hoặc không phản hồi; chỉ trả sau khi đã kiểm quyền" }
+        "503": { description: "Máy chủ video chưa cấu hình (STREAM_TOKEN_SECRET trống) hoặc kho file không phản hồi; chỉ trả sau khi đã kiểm quyền" }
 
   /profiles:
     get:
@@ -4018,13 +4018,13 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [Profiles]
-      summary: "Soạn hồ sơ cấu hình, trạng thái DRAFT (EXPERT-FR-014, SM-23) — DOMAIN_EXPERT, FARM_OWNER (chỉ chuyên gia duyệt, BR-22)"
+      summary: "Soạn hồ sơ cấu hình, trạng thái DRAFT (EXPERT-FR-014, SM-23) — DOMAIN_EXPERT; FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
         Mỗi nhóm (`thresholds`, `fuzzy_tuning`, `detection_tuning`, `speaker_schedule`) có thể bỏ trống — áp hồ sơ thì
         nhóm đó không đổi — nhưng đã gửi thì phải đủ mọi khoá và trong khoảng như khi sửa một zone (400). Cần ít nhất
         một nhóm. `stage` (tuỳ chọn) chỉ ghi giai đoạn nhà mà hồ sơ dành cho; khi áp không so với giai đoạn của nhà.
-        Farm Technician → 403. Audit `CONFIG_PROFILE_CREATED`. Farm Owner soạn thì báo trong ứng dụng cho chuyên gia của farm
-        (`ref.kind = config_profile`, BR-22); duyệt và lưu trữ vẫn chỉ Domain Expert.
+        Farm Technician, Farm Owner trên farm có chuyên gia → 403 (BR-22). Audit `CONFIG_PROFILE_CREATED`. Duyệt và lưu trữ
+        chỉ Domain Expert.
       requestBody:
         required: true
         content:
@@ -4072,7 +4072,7 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
     put:
       tags: [Profiles]
-      summary: "Sửa hồ sơ DRAFT (EXPERT-FR-014) — DOMAIN_EXPERT, FARM_OWNER (BR-22)"
+      summary: "Sửa hồ sơ DRAFT (EXPERT-FR-014) — DOMAIN_EXPERT; FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: "Thay toàn bộ nội dung (nhóm không gửi thì bỏ khỏi hồ sơ). Hồ sơ APPROVED hoặc ARCHIVED → 409. Audit `CONFIG_PROFILE_UPDATED`."
       requestBody:
         required: true
@@ -4213,14 +4213,13 @@ paths:
         "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [Recommendations]
-      summary: "Viết luật khuyến nghị (EXPERT-FR-016) — DOMAIN_EXPERT, FARM_OWNER (farm có chuyên gia thì luật của Farm Owner chờ chuyên gia bật, BR-22)"
+      summary: "Viết luật khuyến nghị (EXPERT-FR-016) — DOMAIN_EXPERT; FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
       description: |
         Luật thoả ở một nhà khi mỗi ngày trong `window_days` ngày gần nhất (1–30) đều có giá trị của `indicator` và
         đạt `comparison` (`GTE`: ≥ `value`, `LTE`: ≤ `value`); thiếu số của một ngày thì không thoả. `source` ghi luật lấy từ
         đâu (không tự viết luật). Chỉ số không hỗ trợ, cửa sổ hay `value` ngoài khoảng, hành động không hợp lệ → 400.
-        Farm Technician → 403. Thiếu `source` → 422. Audit `RECOMMENDATION_RULE_CREATED`. Farm Owner trên farm có chuyên gia:
-        luật lưu `active: false`, `pending_approval: true` và báo chuyên gia (`ref.kind = recommendation_rule`); farm chưa có
-        chuyên gia thì luật của Farm Owner chạy như của chuyên gia.
+        Farm Technician → 403. Thiếu `source` → 422. Audit `RECOMMENDATION_RULE_CREATED`. Farm Owner trên farm có chuyên gia → 403 (BR-22);
+        farm chưa có chuyên gia thì luật của Farm Owner chạy như của chuyên gia.
         Sau khi khuyến nghị trước của luật và nhà đó được quyết định hoặc hết hạn, khuyến nghị mới chỉ mở khi mọi ngày
         của cửa sổ đều sau ngày đó (BR-42). Nhà đang dẫn dụ không có tỷ lệ chim về (BR-46); ngày chưa đánh giá không có
         số cảnh báo phun. Luật được chép vào khuyến nghị lúc mở (`rule_snapshot`), nên sửa luật sau đó không đổi khuyến
@@ -4288,8 +4287,8 @@ paths:
       - { name: id, in: path, required: true, schema: { type: string } }
     put:
       tags: [Recommendations]
-      summary: "Sửa luật hoặc bật/tắt (`active`) (EXPERT-FR-016) — DOMAIN_EXPERT, FARM_OWNER"
-      description: "Thay nội dung luật; `active` bỏ trống thì giữ nguyên trạng thái hiện tại. Khuyến nghị đã mở giữ bằng chứng và luật lúc mở (`rule_snapshot`). Audit `RECOMMENDATION_RULE_UPDATED`. BR-22: chuyên gia bật luật là đã quyết (`pending_approval: false`); chuyên gia sửa mà không bật (`active: false` hoặc bỏ trống) thì luật vẫn chờ duyệt (`pending_approval: true`); Farm Owner trên farm có chuyên gia sửa đề xuất thì luật vẫn tắt và chờ duyệt, sửa luật đang chạy → 403."
+      summary: "Sửa luật hoặc bật/tắt (`active`) (EXPERT-FR-016) — DOMAIN_EXPERT; FARM_OWNER khi farm chưa có chuyên gia (BR-22)"
+      description: "Thay nội dung luật; `active` bỏ trống thì giữ nguyên trạng thái hiện tại. Khuyến nghị đã mở giữ bằng chứng và luật lúc mở (`rule_snapshot`). Audit `RECOMMENDATION_RULE_UPDATED`. BR-22: chuyên gia bật luật là đã quyết (`pending_approval: false`); chuyên gia sửa mà không bật (`active: false` hoặc bỏ trống) thì luật vẫn chờ duyệt (`pending_approval: true`); Farm Owner trên farm có chuyên gia → 403."
       requestBody:
         required: true
         content:
@@ -4364,7 +4363,8 @@ paths:
       description: |
         Hành động `WORK_ORDER`: mở đúng một Work Order sửa chữa (nguồn `RECOMMENDATION`, `recommendation_id`) cho thợ đang
         trực của nhà (MF-02). Hành động `PARAMETER_CHANGE`: sửa ngưỡng hoặc hệ số mờ của mọi zone trong nhà như Farm Owner
-        tự sửa, farm có chuyên gia thì mỗi zone có một mục duyệt (MF-05, EXPERT-FR-010), id ở `review_ids`. Khuyến nghị
+        tự sửa, kể cả trên farm có chuyên gia vì luật do chuyên gia đặt hoặc duyệt; farm có chuyên gia thì mỗi zone có một
+        mục duyệt (MF-05, EXPERT-FR-010), id ở `review_ids`. Khuyến nghị
         không còn OPEN (đã quyết định, hết hạn) → 409; lỗi khi thực hiện thì khuyến nghị mở lại, và các zone đã đổi được trả
         về giá trị cũ (mục duyệt vừa mở tự bỏ), để nhà như chưa chấp nhận. Audit `RECOMMENDATION_ACCEPTED`.
       responses:
@@ -7499,7 +7499,7 @@ paths:
         Một phạm vi cho mọi nhóm: cả trại. Mỗi nhóm có `total` và tối đa 5 việc đầu (việc Farm Owner đã nhắc lên đầu,
         rồi mới nhất trước): cảnh báo suy luận chưa kết luận (EXPERT-FR-003), mục duyệt thay đổi (EXPERT-FR-010), đề xuất
         hệ số (EXPERT-FR-011), ngày lệch đánh giá trong 14 ngày (EXPERT-FR-022), báo cáo chưa có kết luận (EXPERT-FR-006),
-        đề xuất luật bù thời tiết, hồ sơ nháp, luật khuyến nghị chờ bật (BR-22), mùa vụ đã đóng chưa có kết luận.
+        đề xuất cũ về luật bù thời tiết, hồ sơ nháp, luật khuyến nghị chờ bật (BR-22), mùa vụ đã đóng chưa có kết luận.
         Farm Owner, Technician, Administrator, chuyên gia trại khác → 403.
       parameters:
         - { name: farmId, in: query, required: true, schema: { type: string } }
@@ -7705,32 +7705,6 @@ paths:
                       meta: { type: object, properties: { page: { type: integer }, limit: { type: integer }, total: { type: integer } } }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "422": { $ref: "#/components/responses/ValidationError" }
-    post:
-      tags: [ExpertActivity]
-      summary: "Farm Owner gửi gợi ý hệ số của hệ thống cho chuyên gia (EXPERT-FR-011, SM-11) — FARM_OWNER"
-      description: |
-        Server tính gợi ý hiện tại của Zone (ANALYTICS-FR-010) và lưu cùng hệ số đang dùng; đề xuất
-        `PROPOSED` cũ của Zone chuyển `SUPERSEDED`; báo Domain Expert trong ứng dụng. Không có gợi ý → 409
-        kèm lý do. Farm chưa có chuyên gia → 409 (Farm Owner áp trực tiếp, `POST /farms/zones/{zoneId}/fuzzy-tuning/apply-suggestion`).
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object, required: [zoneId], properties: { zoneId: { type: string } } }
-      responses:
-        "201":
-          description: Đã gửi đề xuất
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: "#/components/schemas/ApiSuccess"
-                  - properties:
-                      data: { $ref: "#/components/schemas/CoefficientProposal" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409": { description: "Không có gợi ý, hoặc farm chưa có chuyên gia", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "422": { $ref: "#/components/responses/ValidationError" }
 
   /expert-activity/proposals/{id}/approve:
@@ -8263,7 +8237,7 @@ components:
           properties: { full_name: { type: string }, email: { type: string, format: email } }
         has_active_expert:
           type: boolean
-          description: "Chỉ có ở GET /farms — farm có ít nhất một Domain Expert còn hoạt động (chuyên gia bị khoá không tính). true thì thay đổi của Farm Owner mở mục duyệt, luật thời tiết, hồ sơ, luật khuyến nghị chờ chuyên gia duyệt; false thì Farm Owner làm thay các quyết định của chuyên gia (BR-22)"
+          description: "Chỉ có ở GET /farms — farm có ít nhất một Domain Expert còn hoạt động (chuyên gia bị khoá không tính). true thì Farm Owner chỉ xem thông số, luật thời tiết, hồ sơ nháp và luật khuyến nghị (chuyên gia chỉnh); false thì Farm Owner làm thay các quyết định của chuyên gia (BR-22)"
         members:
           type: array
           description: "GET /farms/:id với DOMAIN_EXPERT chỉ trả bản ghi của chính người đó (không lộ email thành viên khác)"
@@ -8538,7 +8512,7 @@ components:
             _id: { type: string }
             farm_id: { type: string }
             author_id: { type: string }
-            pending_approval: { type: boolean, description: "BR-22 — luật Farm Owner viết trên farm có chuyên gia: tắt, chờ chuyên gia bật" }
+            pending_approval: { type: boolean, description: "BR-22 — đề xuất cũ của Farm Owner trên farm có chuyên gia: tắt, chờ chuyên gia bật" }
             created_at: { type: string, format: date-time }
             updated_at: { type: string, format: date-time }
 
@@ -8844,7 +8818,7 @@ components:
         house_id: { type: string }
         health_levels: { $ref: "#/components/schemas/HealthLevels" }
         defaults: { $ref: "#/components/schemas/HealthLevels" }
-        can_edit: { type: boolean, description: "Người gọi sửa được mức không: Domain Expert và Farm Owner luôn true (BR-22, Report 3 4.2.15; farm có chuyên gia thì thay đổi của Farm Owner mở mục duyệt) — đúng điều kiện của PUT" }
+        can_edit: { type: boolean, description: "Người gọi sửa được mức không: Domain Expert true, Farm Owner true khi farm chưa có chuyên gia (BR-22) — đúng điều kiện của PUT" }
 
     HealthReason:
       type: object
@@ -9616,7 +9590,7 @@ components:
           nullable: true
           description: |
             VISION-FR-021 — phiên đếm đã ghi chứa lúc cảnh báo `NOISE_ANOMALY` (LOW_RETURN_RATE: phiên chiều của ngày xét, mở từ đầu khung);
-            null với `SENSOR_ANOMALY`, khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 7 ngày):
+            null với `SENSOR_ANOMALY`, khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 15 ngày):
             `GET /devices/camera-nodes/{id}/recordings` khi đó trả `spans` rỗng
           properties:
             farm_id: { type: string }
@@ -9936,7 +9910,7 @@ components:
 
     ParameterReview:
       type: object
-      description: "EXPERT-FR-010, BR-22, Report 3 §6.10 — mục duyệt thay đổi của Farm Owner trên farm có chuyên gia; mỗi đối tượng (Zone, nhà hoặc camera), mỗi nhóm chỉ 1 mục PENDING_REVIEW"
+      description: "EXPERT-FR-010, BR-22, Report 3 §6.10 — mục duyệt thay đổi của Farm Owner trên farm có chuyên gia (mục cũ, mở trước khi chỉ chuyên gia chỉnh thông số, và mục từ khuyến nghị Farm Owner chấp nhận); mỗi đối tượng (Zone, nhà hoặc camera), mỗi nhóm chỉ 1 mục PENDING_REVIEW"
       properties:
         _id: { type: string }
         target_id: { type: string, description: "Zone (thresholds, fuzzy, detection), nhà (return_rate_drop, health_levels, counting_schedule) hoặc camera (counting_ring)" }

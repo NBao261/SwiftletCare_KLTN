@@ -109,7 +109,7 @@ services:
       - "8889:8889"        # WebRTC/WHEP cho trình duyệt
       - "8888:8888"        # HLS cho app mobile (expo-video)
       - "8189:8189/udp"    # WebRTC media
-      - "9996:9996"        # Xem lại phiên đếm (playback)
+      - "9996:9996"        # /list cho job ghi hình của backend chạy ngoài Docker
     volumes:
       - ./deploy/mediamtx.yml:/mediamtx.yml:ro
       # Backend chạy trên máy đọc cùng thư mục: RECORDINGS_DIR=../.recordings

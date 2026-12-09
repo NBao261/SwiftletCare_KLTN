@@ -42,7 +42,7 @@ export default function FarmOwnerFarmZoneDetailPage() {
   const { farmId, houseId, zoneId } = useParams<{ farmId: string; houseId: string; zoneId: string }>()
   const navigate = useNavigate()
   const location = useLocation()
-  const { t, ago } = useTranslation(farmDict)
+  const { t, ago, dateTime } = useTranslation(farmDict)
   const { t: tRelay } = useTranslation(relayLogDict)
   // Tab chọn bằng ?tab=relay-log để thông báo, hàng đợi mở thẳng được
   const [searchParams, setSearchParams] = useSearchParams()
@@ -107,18 +107,22 @@ export default function FarmOwnerFarmZoneDetailPage() {
   const floorLabel = t('zone.floor', { n: zone.floor })
   const houseLine = zone.name.trim() === floorLabel ? node.house.name : `${node.house.name} · ${floorLabel}`
 
+  // Số đo cũ: bộ điều khiển của Zone mất kết nối, hoặc đã nhận trực tiếp rồi ngưng; vẫn hiện số cuối nhưng ghi rõ lúc nào
+  const isControllerOnline = node.devices.some(device => device.type === 'sensor' && device.status === 'ONLINE')
+  const isStale = !live.isLive && !!d.timestamp && (!isControllerOnline || live.hasEverReceived)
+
   // Trạng thái tín hiệu theo nguồn số đo
-  const liveLabel = live.isLive
-    ? `${t('zone.live')} · ${ago(d.timestamp)}`
-    : live.hasEverReceived
-      ? `${t('zone.stale')} · ${ago(d.timestamp)}`
-      : d.timestamp ? t('zone.lastReading', { ago: ago(d.timestamp) }) : t('zone.noSignal')
+  let liveLabel = t('zone.noSignal')
+  if (d.timestamp && live.isLive) liveLabel = t('zone.live', { ago: ago(d.timestamp) })
+  else if (d.timestamp && isStale) liveLabel = t('zone.stale', { time: dateTime(d.timestamp), ago: ago(d.timestamp) })
+  else if (d.timestamp) liveLabel = t('zone.lastReading', { ago: ago(d.timestamp) })
 
   const metricProps = (m: MetricMeta) => ({
     meta: m,
     value: metrics[m.key],
     range: thresholdRange(m.key, zone.thresholds),
-    isAnomaly: breached.has(m.key),
+    isAnomaly: !isStale && breached.has(m.key),
+    isStale,
   })
 
   return (
@@ -131,8 +135,8 @@ export default function FarmOwnerFarmZoneDetailPage() {
         description={
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-warmGray">
             <span>{houseLine}</span>
-            <span className="flex items-center gap-1.5">
-              <span className={cn('h-2 w-2 rounded-full', live.isLive ? 'animate-pulse bg-success' : 'bg-gray-400')} />
+            <span className={cn('flex items-center gap-1.5', isStale && 'font-medium text-climateOrange')}>
+              <span className={cn('h-2 w-2 rounded-full', live.isLive ? 'animate-pulse bg-success motion-reduce:animate-none' : 'bg-gray-400')} />
               {liveLabel}
             </span>
             {canViewHarvest && lastBatch && <span>{t('zone.harvestLine', { nests: lastBatch.nest_count, grams: lastBatch.weight_grams })}</span>}

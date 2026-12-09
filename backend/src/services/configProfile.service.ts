@@ -6,8 +6,7 @@ import { House, Zone } from '@/models/houseZone.model'
 import { publishZoneConfig } from '@/services/deviceConfig.service'
 import { logAction } from '@/services/auditLog.service'
 import { notifyExpertDecision } from '@/services/expertActivity.service'
-import { notifyExpertsOfProposal } from '@/services/notification.service'
-import { findFarmOrThrow, hasFarmAccess } from '@/utils/farmAccess.util'
+import { assertParameterEditor, findFarmOrThrow, hasFarmAccess } from '@/utils/farmAccess.util'
 import { paginate } from '@/utils/helpers.util'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { THRESHOLD_KEYS, assertValidThresholds, pickThresholds } from '@/utils/thresholds.util'
@@ -126,25 +125,20 @@ export async function getProfile(profileId: string, user: CurrentUser) {
   return (await loadProfile(profileId, user)).profile
 }
 
-// Farm Owner soạn thì báo chuyên gia để duyệt
 export async function createProfile(farmId: string, user: CurrentUser, input: ProfileInput) {
   const farm = await findFarmOrThrow(farmId)
   if (!hasFarmAccess(farm, user)) throw ForbiddenError('Không có quyền trên farm này')
+  await assertParameterEditor(farm, user)
   const content = parseProfileContent(input)
   const profile = await ConfigProfile.create({ farm_id: farm._id, author_id: user._id, name: input.name, ...content })
   await logAction(user._id, 'CONFIG_PROFILE_CREATED', 'config_profile', String(profile._id), { name: profile.name }, { farmId: String(farm._id) })
-  if (user.role === 'FARM_OWNER') {
-    await notifyExpertsOfProposal(farm._id, user, {
-      what: `soạn hồ sơ cấu hình "${profile.name}"`, body: 'Hồ sơ chỉ áp được khi chuyên gia duyệt.',
-      ref: { kind: 'config_profile', id: String(profile._id) },
-    })
-  }
   return profile
 }
 
 // Ghi có điều kiện: chuyên gia vừa duyệt thì 409
 export async function updateProfile(profileId: string, user: CurrentUser, input: ProfileInput) {
   const { profile, farm } = await loadProfile(profileId, user)
+  await assertParameterEditor(farm, user)
   assertStatus(profile, 'DRAFT', 'sửa')
   const content = parseProfileContent(input)
   // Nhóm không gửi thì bỏ
@@ -159,12 +153,6 @@ export async function updateProfile(profileId: string, user: CurrentUser, input:
   )
   if (!updated) throw ConflictError('Hồ sơ vừa đổi trạng thái, không thể sửa')
   await logAction(user._id, 'CONFIG_PROFILE_UPDATED', 'config_profile', String(updated._id), { name: updated.name }, { farmId: String(farm._id) })
-  if (user.role === 'FARM_OWNER') {
-    await notifyExpertsOfProposal(farm._id, user, {
-      what: `sửa hồ sơ cấu hình "${updated.name}"`, body: 'Hồ sơ chỉ áp được khi chuyên gia duyệt.',
-      ref: { kind: 'config_profile', id: String(updated._id) },
-    })
-  }
   return updated
 }
 

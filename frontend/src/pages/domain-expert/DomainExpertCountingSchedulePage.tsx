@@ -46,7 +46,7 @@ function RowError({ error }: { error: ScheduleError | null }) {
 }
 
 export default function DomainExpertCountingSchedulePage() {
-  // Farm Owner đặt được; farm có chuyên gia thì chuyên gia duyệt sau
+  // Farm có chuyên gia thì Farm Owner chỉ xem (BR-22)
   const { canEditParameters } = useExpertDecisionRights()
   const { t, date } = useTranslation(countingScheduleDict)
   const apiErrorMessage = useApiErrorMessage()
@@ -92,7 +92,7 @@ export default function DomainExpertCountingSchedulePage() {
   }
 
   // Nút xoá một dòng: chỉ biểu tượng thùng rác, có chú thích
-  const removeButton = (onRemove: () => void) => (
+  const removeButton = (onRemove: () => void) => canEditParameters && (
     <Button variant="icon" size="sm" disabled={save.isPending} onClick={onRemove} aria-label={t('row.remove')} title={t('row.remove')}>
       <TrashIcon size={16} />
     </Button>
@@ -100,8 +100,6 @@ export default function DomainExpertCountingSchedulePage() {
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Farm Owner sửa được; farm có chuyên gia thì chuyên gia duyệt sau */}
-      <fieldset disabled={!canEditParameters} className="contents">
       {/* Khung đang áp (hôm nay, và ngày mai khi lịch đã lưu đổi khung) cùng khung mặc định của nhà */}
       <SectionCard description={t('page.subtitle')}>
         <div className="flex flex-col gap-2">
@@ -135,7 +133,7 @@ export default function DomainExpertCountingSchedulePage() {
               </h3>
               <p className="text-small text-warmGray">{schedule.default_windows ? t('defaults.custom') : t('defaults.system')}</p>
             </div>
-            {schedule.default_windows && (
+            {canEditParameters && schedule.default_windows && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -150,7 +148,7 @@ export default function DomainExpertCountingSchedulePage() {
           <ScheduleWindowsFields
             idPrefix="defaults"
             value={schedule.default_windows ?? data.system_default_windows}
-            disabled={save.isPending}
+            disabled={save.isPending || !canEditParameters}
             onChange={windows => edit({ ...schedule, default_windows: windows })}
           />
           {showErrors && <RowError error={errors.defaults} />}
@@ -163,7 +161,7 @@ export default function DomainExpertCountingSchedulePage() {
               : t('temporary.count', { n: schedule.temporary.length, max: MAX_TEMPORARY_WINDOWS })}
             <InfoTip>{listTab === 'profiles' ? t('profiles.hint', { max: MAX_SCHEDULE_PROFILES }) : t('temporary.hint', { max: MAX_TEMPORARY_WINDOWS })}</InfoTip>
           </p>
-          {listTab === 'profiles' ? (
+          {canEditParameters && (listTab === 'profiles' ? (
             <Button
               variant="primary"
               size="sm"
@@ -183,7 +181,7 @@ export default function DomainExpertCountingSchedulePage() {
               <PlusIcon size={14} weight="bold" aria-hidden />
               {t('temporary.add')}
             </Button>
-          )}
+          ))}
         </div>
 
         <StatusTabs
@@ -197,13 +195,14 @@ export default function DomainExpertCountingSchedulePage() {
           ]}
         />
 
+        {/* Mỗi dòng là một fieldset: chỉ xem thì khoá ô nhập và lịch chọn ngày, còn tab và nút (i) ở ngoài vẫn bấm được */}
         {listTab === 'profiles' ? (
           <div className="flex flex-col divide-y divide-warmGray/10">
             {schedule.profiles.length === 0 && (
               <ListEmpty title={t('profiles.empty')} description={`${t('profiles.emptyHint')}${canEditParameters ? ` ${t('profiles.emptyAdd')}` : ''}`} />
             )}
             {schedule.profiles.map((profile, index) => (
-              <div key={index} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+              <fieldset key={index} disabled={!canEditParameters} className="flex min-w-0 flex-col gap-3 py-4 first:pt-0 last:pb-0">
                 <div className="grid gap-3 lg:grid-cols-[1fr_12rem_12rem_auto] lg:items-end">
                   <Input
                     id={`profile-${index}-name`}
@@ -241,7 +240,7 @@ export default function DomainExpertCountingSchedulePage() {
                   onChange={windows => edit({ ...schedule, profiles: schedule.profiles.map((item, at) => (at === index ? { ...item, ...windows } : item)) })}
                 />
                 {showErrors && <RowError error={errors.profiles[index]} />}
-              </div>
+              </fieldset>
             ))}
           </div>
         ) : (
@@ -250,7 +249,7 @@ export default function DomainExpertCountingSchedulePage() {
               <ListEmpty title={t('temporary.empty')} description={`${t('temporary.emptyHint')}${canEditParameters ? ` ${t('temporary.emptyAdd')}` : ''}`} />
             )}
             {schedule.temporary.map((window, index) => (
-              <div key={index} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0">
+              <fieldset key={index} disabled={!canEditParameters} className="flex min-w-0 flex-col gap-3 py-4 first:pt-0 last:pb-0">
                 <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                   <DatePicker
                     id={`temporary-${index}-from`}
@@ -277,7 +276,7 @@ export default function DomainExpertCountingSchedulePage() {
                   onChange={windows => edit({ ...schedule, temporary: schedule.temporary.map((item, at) => (at === index ? { ...item, ...windows } : item)) })}
                 />
                 {showErrors && <RowError error={errors.temporary[index]} />}
-              </div>
+              </fieldset>
             ))}
           </div>
         )}
@@ -301,7 +300,6 @@ export default function DomainExpertCountingSchedulePage() {
           </div>
         )}
       </SectionCard>
-      </fieldset>
 
       {/* Lịch sử các lần sửa, mới nhất trước */}
       <SectionCard title={t('history.title')} description={t('history.subtitle')}>

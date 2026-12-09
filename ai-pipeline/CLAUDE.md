@@ -34,7 +34,7 @@ pytest.ini
 requirements.txt
 src/
   stream.py           live loop: latest-frame reader, sessions in Vietnam time, state.json, MQTT publisher, 5-minute buckets
-  pipeline.py         FramePipeline: mask → motion tracks confirmed by YOLO on 2 tiles (mode motion, one frame late: draw on `shown`) or 2 tiles → YOLO → sv.ByteTrack (mode yolo); is_confirmed() for the counters; draw() green boxes with ids and the day total, rings only when `overlay.show_rings` or for the tools (the rings count, viewers do not see them)
+  pipeline.py         FramePipeline: mask → motion tracks confirmed by YOLO on 2 tiles (mode motion, one frame late: draw on `shown`) or 2 tiles → YOLO → sv.ByteTrack (mode yolo); is_confirmed() for the counters; draw() green boxes with ids and one bottom-left line of the day's exits, entries and total in Vietnamese (Pillow, DejaVu Sans Bold from matplotlib, sized to the frame), rings only when `overlay.show_rings` or for the tools (the rings count, viewers do not see them)
   motion.py           3-frame difference + MOG2, merge of close-up fragments, Linker (predicted position, wide gate, still/crawler filter)
   mjpeg_server.py     MJPEG preview on 127.0.0.1 (encodes only while someone watches)
   stream_pusher.py    pushes the annotated frames to MediaMTX with ffmpeg; masks the password in its logs

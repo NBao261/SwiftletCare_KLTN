@@ -6,9 +6,8 @@ import { publishDeviceCompensation } from '@/mqtt/mqtt.client'
 import { logAction } from '@/services/auditLog.service'
 import { notifyExpertDecision } from '@/services/expertActivity.service'
 import { OPEN_METEO_URL, WEATHER_FETCH_TIMEOUT_MS } from '@/services/weather.service'
-import { assertExpertDecision, assertHouseAccess, farmHasActiveExpert } from '@/utils/farmAccess.util'
+import { assertExpertDecision, assertHouseAccess } from '@/utils/farmAccess.util'
 import { ConflictError, ForbiddenError } from '@/utils/appError.util'
-import { notifyExpertsOfProposal } from '@/services/notification.service'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import {
   assertValidWeatherRules, pickCompensation, summariseForecast, WEATHER_COMP_MAX_MS,
@@ -67,7 +66,7 @@ export async function setWeatherRules(
   what = 'đặt luật bù phun sương theo thời tiết',
 ) {
   const { house, farm } = await assertHouseAccess(houseId, user)
-  // có chuyên gia thì Farm Owner gửi đề xuất
+  // Farm có chuyên gia thì chỉ chuyên gia đặt luật; đề xuất cũ của Farm Owner duyệt ở hàm khác
   await assertExpertDecision(farm, user)
   const next = buildRules(house, rules)
 
@@ -93,24 +92,6 @@ export async function setWeatherRules(
       .filter(Boolean).join(', '),
   })
   return { house_id: String(house._id), rules: after }
-}
-
-// Luật đang chạy không đổi. Farm chưa có chuyên gia → 409 (dùng PUT)
-export async function proposeWeatherRules(houseId: string, user: CurrentUser, rules: Array<WeatherRuleInput & { _id?: string }>) {
-  const { house, farm } = await assertHouseAccess(houseId, user)
-  if (user.role !== 'FARM_OWNER') throw ForbiddenError('Chỉ chủ nhà yến gửi đề xuất luật bù phun sương')
-  if (!(await farmHasActiveExpert(farm))) throw ConflictError('Farm chưa có chuyên gia: đặt luật trực tiếp')
-  house.weather_rules_proposal = { rules: buildRules(house, rules), proposed_by: user._id as never, proposed_at: new Date() }
-  await house.save()
-
-  await logAction(user._id, 'WEATHER_RULES_PROPOSED', 'house', String(house._id), {
-    rules: house.weather_rules_proposal.rules, house_id: String(house._id),
-  }, { farmId: String(farm._id) })
-  await notifyExpertsOfProposal(farm._id, user, {
-    what: 'đề xuất luật bù phun sương', body: `Nhà "${house.name}": luật mới chỉ chạy khi chuyên gia duyệt.`,
-    ref: { kind: 'weather_rules', id: String(house._id) },
-  })
-  return proposalView(house.weather_rules_proposal)
 }
 
 // Ghi có điều kiện theo proposed_at đã xem: đổi trong lúc đó thì 409

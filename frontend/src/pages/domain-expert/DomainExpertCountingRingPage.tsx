@@ -1,4 +1,4 @@
-// Chuyên gia, Farm Owner và Kỹ thuật viên (nhà được giao) vẽ vòng đếm, trên web như trên mobile
+// Chuyên gia vẽ vòng đếm (Farm Owner khi farm chưa có chuyên gia); người khác chỉ xem
 import { useState, useEffect } from 'react'
 import { Crosshair } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
@@ -12,14 +12,11 @@ import CountingRingEditor from '@/components/features/domain-expert/counting-rin
 import CountingRingHistory from '@/components/features/domain-expert/counting-ring/CountingRingHistory'
 import SimulatedBadge from '@/components/common/SimulatedBadge'
 import { useExpertDecisionRights } from '@/hooks/domain-expert/useExpertDecisionRights'
-import { usePermission } from '@/hooks/common/usePermission'
 import { t } from '@/i18n'
 
 export default function DomainExpertCountingRingPage() {
-  const { canEditParameters } = useExpertDecisionRights()
-  // Kỹ thuật viên không sửa tham số nhưng vẽ vòng đếm camera của nhà được giao
-  const isTechnician = usePermission('FARM_TECHNICIAN')
-  const canDrawRing = canEditParameters || isTechnician
+  // Chuyên gia vẽ vòng đếm; Farm Owner chỉ khi farm chưa có chuyên gia (BR-22)
+  const { canEditParameters: canDrawRing } = useExpertDecisionRights()
   const { selectedHouseId } = useZoneStore()
   const houseId = selectedHouseId || undefined
   const { data: cameras, isLoading, isError, error, refetch } = useHouseCameras(houseId)
@@ -66,7 +63,7 @@ export default function DomainExpertCountingRingPage() {
         {!isLoading && !isError && camera && (
           <div className="space-y-2">
             <SimulatedBadge simulated={camera.simulated} />
-            {/* Farm Owner, Kỹ thuật viên vẽ được; farm có chuyên gia thì chuyên gia duyệt sau */}
+            {/* Chuyên gia vẽ; Farm Owner chỉ khi farm chưa có chuyên gia (BR-22) */}
             <fieldset disabled={!canDrawRing} className="contents">
               <CountingRingEditor key={camera._id} camera={camera} houseId={houseId} />
             </fieldset>

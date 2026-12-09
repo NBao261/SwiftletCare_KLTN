@@ -1,7 +1,7 @@
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
-import { presignedGetUrl, putObject, removeObject, s3Endpoint } from '@/config/minio.config'
+import { listKeys, presignedGetUrl, putFile, putObject, removeObject, s3Endpoint } from '@/config/minio.config'
 
 describe('local storage driver (STORAGE_DRIVER=local)', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swiftlet-storage-'))
@@ -22,6 +22,15 @@ describe('local storage driver (STORAGE_DRIVER=local)', () => {
 
     await removeObject('audio-tracks/n1/a.mp3')
     expect(fs.existsSync(path.join(dir, 'audio-tracks/n1/a.mp3'))).toBe(false)
+  })
+
+  it('copies a file under a prefix and lists the keys of that prefix; an empty prefix lists nothing', async () => {
+    const source = path.join(dir, 'segment.mp4')
+    fs.writeFileSync(source, 'video')
+    await putFile('recordings/cam-a/2026-12-07/1-2.mp4', source, 'video/mp4')
+    expect(fs.readFileSync(path.join(dir, 'recordings/cam-a/2026-12-07/1-2.mp4'), 'utf8')).toBe('video')
+    expect(await listKeys('recordings/cam-a/2026-12-07/')).toEqual(['recordings/cam-a/2026-12-07/1-2.mp4'])
+    expect(await listKeys('recordings/cam-a/2026-12-08/')).toEqual([])
   })
 
   it('rejects keys that escape the storage directory', async () => {

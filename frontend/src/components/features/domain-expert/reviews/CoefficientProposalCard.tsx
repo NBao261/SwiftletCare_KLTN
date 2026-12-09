@@ -1,4 +1,4 @@
-// CoefficientProposalCard.tsx: Thẻ đề xuất hệ số mờ của Chủ nhà yến hoặc của rà soát đóng cắt
+// CoefficientProposalCard.tsx: Thẻ đề xuất hệ số mờ của rà soát đóng cắt (hoặc đề xuất cũ của Chủ nhà yến)
 
 import { useState } from 'react';
 import { ArrowRightIcon } from '@phosphor-icons/react';
@@ -70,7 +70,7 @@ export function formatFuzzyProposalValue(keyOrValue: unknown, optionalValue?: un
   return typeof value === 'number' ? num(value) : String(value);
 }
 
-// Thẻ đề xuất hệ số mờ của Farm Owner: tên và trạng thái, Zone · người gửi · giờ, từng hệ số hiện tại → đề xuất, dự báo tác động
+// Thẻ đề xuất hệ số mờ: tên và trạng thái, Zone · người gửi · giờ, từng hệ số hiện tại → đề xuất, dự báo tác động
 export default function CoefficientProposalCard({
   proposal,
   onApprove,

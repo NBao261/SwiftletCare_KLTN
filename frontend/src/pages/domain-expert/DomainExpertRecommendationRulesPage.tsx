@@ -24,8 +24,8 @@ import LoadError from '@/components/ui/LoadError'
 type RulesTab = 'rules' | 'effects'
 
 export default function DomainExpertRecommendationRulesPage() {
-  // Farm Owner viết luật; farm có chuyên gia thì luật chờ chuyên gia bật
-  const { canEditParameters, ownerNeedsExpert } = useExpertDecisionRights()
+  // Farm có chuyên gia thì Farm Owner chỉ xem luật (BR-22)
+  const { canEditParameters } = useExpertDecisionRights()
   const { t } = useTranslation(recommendationsDict)
   const apiErrorMessage = useApiErrorMessage()
   const push = useToastStore(state => state.push)
@@ -71,8 +71,6 @@ export default function DomainExpertRecommendationRulesPage() {
             key={rule._id}
             rule={rule}
             disabled={save.isPending || !canEditParameters}
-            toggleDisabled={ownerNeedsExpert}
-            editDisabled={ownerNeedsExpert && !rule.pending_approval}
             onToggle={() => toggle(rule)}
             onEdit={() => setEditing(rule)}
           />

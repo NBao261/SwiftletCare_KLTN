@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from counting import MultiRingCounter  # noqa: E402
 import stream  # noqa: E402
-from stream import Publisher, load_config, receiving_short, rings_changed, load_day_total, load_state, make_counter, save_state, topic_base  # noqa: E402
+from stream import Publisher, load_config, receiving_short, rings_changed, load_day_counts, load_state, make_counter, save_state, topic_base  # noqa: E402
 
 SQUARE = [(0.25, 0.25), (0.75, 0.25), (0.75, 0.75), (0.25, 0.75)]
 
@@ -39,13 +39,13 @@ def test_counter_from_config_restores_counts_and_uses_the_backend_ring():
     assert backend.contains((500, 500)) and not backend.contains((100, 100))
 
 
-def test_day_total_survives_a_restart_on_the_same_day_only(tmp_path):
+def test_day_counts_survive_a_restart_on_the_same_day_only(tmp_path):
     path = tmp_path / "state.json"
-    save_state(None, "2026-11-23", MultiRingCounter([(SQUARE, True)], 200, 200), path, day_total=57)
-    assert load_day_total("2026-11-23", path) == 57
-    assert load_day_total("2026-11-24", path) == 0     # sang ngày mới đếm lại
+    save_state(None, "2026-11-23", MultiRingCounter([(SQUARE, True)], 200, 200), path, day=(40, 17))
+    assert load_day_counts("2026-11-23", path) == (40, 17)
+    assert load_day_counts("2026-11-24", path) == (0, 0)     # sang ngày mới đếm lại
     path.write_text("{not json", encoding="utf-8")
-    assert load_day_total("2026-11-23", path) == 0
+    assert load_day_counts("2026-11-23", path) == (0, 0)
 
 
 def test_heartbeat_carries_the_default_ring_so_the_web_can_show_it(monkeypatch):

@@ -132,7 +132,7 @@ const vi = {
 
   // Popup tạo tay
   'create.title': 'Tạo phiếu công việc · {house}',
-  'create.hint': 'Phiếu công việc được giao cho kỹ thuật viên của nhà; nhà chưa có kỹ thuật viên thì bạn tự xử lý.',
+  'create.hint': 'Phiếu công việc được giao cho kỹ thuật viên của nhà.',
   'create.titleLabel': 'Việc cần làm',
   'create.titlePlaceholder': 'Nhập việc cần làm',
   'create.jobPlaceholder': 'Chọn việc cần làm',
@@ -364,7 +364,7 @@ const en: Record<WorkOrderKey, string> = {
   'form.required': '{field} is required',
 
   'create.title': 'Create a work order · {house}',
-  'create.hint': 'The work order goes to the technician assigned to the house; without one, you handle it yourself.',
+  'create.hint': 'The work order goes to the technician assigned to the house.',
   'create.titleLabel': 'Job',
   'create.titlePlaceholder': 'Describe the job',
   'create.jobPlaceholder': 'Choose a job',

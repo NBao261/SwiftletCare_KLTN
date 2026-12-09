@@ -9,15 +9,12 @@ import type { RecommendationRule } from '@/types'
 interface Props {
   rule: RecommendationRule
   disabled?: boolean
-  // Farm Owner trên farm có chuyên gia không bật/tắt, không sửa luật đang chạy
-  toggleDisabled?: boolean
-  editDisabled?: boolean
   onToggle: () => void
   onEdit: () => void
 }
 
 // một luật: công tắc bật/tắt, tên, điều kiện, đề xuất khi chấp nhận, nguồn
-export default function RecommendationRuleRow({ rule, disabled, toggleDisabled, editDisabled, onToggle, onEdit }: Props) {
+export default function RecommendationRuleRow({ rule, disabled, onToggle, onEdit }: Props) {
   const { t } = useTranslation(recommendationsDict)
   const text = useRecommendationText()
 
@@ -26,7 +23,7 @@ export default function RecommendationRuleRow({ rule, disabled, toggleDisabled, 
       <Toggle
         checked={rule.active}
         onChange={onToggle}
-        disabled={disabled || toggleDisabled}
+        disabled={disabled}
         aria-label={t(rule.active ? 'rules.turnOff' : 'rules.turnOn')}
       />
       <div className="min-w-0 flex-1 space-y-1">
@@ -38,7 +35,7 @@ export default function RecommendationRuleRow({ rule, disabled, toggleDisabled, 
         <p className="text-small text-graphite">{text.action(rule.action)}</p>
         <p className="break-words text-caption italic text-warmGray">{t('rules.source', { source: rule.source })}</p>
       </div>
-      <Button variant="icon" size="sm" onClick={onEdit} disabled={disabled || editDisabled} className="shrink-0" aria-label={t('rules.edit')} title={t('rules.edit')}>
+      <Button variant="icon" size="sm" onClick={onEdit} disabled={disabled} className="shrink-0" aria-label={t('rules.edit')} title={t('rules.edit')}>
         <PencilSimpleIcon size={16} />
       </Button>
     </div>

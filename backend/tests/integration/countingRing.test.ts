@@ -84,18 +84,14 @@ describe('PUT /devices/camera-nodes/:id/counting-ring', () => {
     expect(await AuditLog.countDocuments({ action: 'COUNTING_RING_UPDATED', target_id: camera._id })).toBe(2)
   })
 
-  it('chuyên gia farm khác không sửa được; Farm Owner vẽ được, có chuyên gia thì mở mục duyệt (BR-22)', async () => {
-    const { camera, house, put, t } = await seed()
+  it('chuyên gia farm khác và Farm Owner trên farm có chuyên gia không vẽ được (BR-22)', async () => {
+    const { camera, put, t } = await seed()
     const other = await seed()
     await other.put(other.t.expert, { points: RING, into_ring_is_exit: true }, camera._id).expect(403)
+    await put(t.owner, { points: RING, into_ring_is_exit: true }).expect(403)
     expect(publishDeviceConfig).not.toHaveBeenCalled()
-
-    await put(t.owner, { points: RING, into_ring_is_exit: true }).expect(200)
-    expect(publishDeviceConfig).toHaveBeenCalled()
-    // Camera chưa có vòng trước đó: giá trị cũ là danh sách rỗng, hoàn tác thì về vòng mặc định
-    expect(await ParameterReview.findOne({ target_id: camera._id, group: 'counting_ring' }).lean()).toMatchObject({
-      status: 'PENDING_REVIEW', camera_node_id: camera._id, house_id: house._id, old_values: { rings: [] },
-    })
+    expect((await CameraNode.findById(camera._id).lean())!.counting_rings ?? []).toHaveLength(0)
+    expect(await ParameterReview.countDocuments()).toBe(0)
   })
 
   it.each([
@@ -166,7 +162,7 @@ describe('nhiều vòng trên một camera và xoá vòng', () => {
 
   it('xoá khi chưa vẽ vòng nào thì không ghi lịch sử, không mở mục duyệt', async () => {
     const { camera, put, t } = await seed()
-    await put(t.owner, { rings: [] }).expect(200)
+    await put(t.expert, { rings: [] }).expect(200)
     expect((await CameraNode.findById(camera._id).lean())!.counting_ring_history).toHaveLength(0)
     expect(await ParameterReview.countDocuments({ camera_node_id: camera._id })).toBe(0)
     expect(await AuditLog.countDocuments({ action: 'COUNTING_RING_UPDATED' })).toBe(0)

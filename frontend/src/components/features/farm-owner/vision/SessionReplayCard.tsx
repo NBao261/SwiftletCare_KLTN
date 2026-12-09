@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { PlayIcon, VideoCameraSlashIcon } from '@phosphor-icons/react'
-import { streamApi, type RecordedSession, type RecordedSessionName } from '@/apis/shared/stream.api'
+import type { RecordedSession, RecordedSessionName } from '@/apis/shared/stream.api'
 import { Button, Card, SelectMenu } from '@/components/ui'
 import { dashboardDict } from '@/constants/dashboard.i18n'
 import { useTranslation } from '@/hooks/common/useTranslation'
@@ -9,10 +9,7 @@ import { useSessionRecordings } from '@/hooks/shared/useSessionRecordings'
 import { cn } from '@/lib/cn'
 import { formatHourMinute, formatStandardDate } from '@/lib/i18n'
 import { RetryButton, StreamMessage } from './LiveCameraCard'
-import { playableFrom, playbackUrl, positionPct, replayDates, timeAtPct, timelineParts } from './sessionReplay'
-
-// Playback server của MediaMTX; chưa khai báo thì cổng 9996 cùng máy với web (docker-compose dev)
-const PLAYBACK_URL = import.meta.env.VITE_PLAYBACK_URL ?? `${window.location.protocol}//${window.location.hostname}:9996`
+import { positionPct, replayDates, segmentFrom, timeAtPct, timelineParts } from './sessionReplay'
 
 export interface ReplayTarget {
   cameraId?: string
@@ -32,7 +29,7 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   const [pickedCameraId, setPickedCameraId] = useState(target?.cameraId ?? '')
   const camera = cameras?.find(item => item._id === pickedCameraId) ?? cameras?.[0]
   const dates = replayDates()
-  // Link từ cảnh báo cũ hơn 7 ngày vẫn mở đúng ngày đó, trang báo không còn bản ghi
+  // Link từ cảnh báo cũ hơn số ngày giữ vẫn mở đúng ngày đó, trang báo không còn bản ghi
   const dateOptions = target?.date && !dates.includes(target.date) ? [...dates, target.date] : dates
   const [date, setDate] = useState(target?.date ?? dates[0])
   const [sessionName, setSessionName] = useState<RecordedSessionName>(target?.session ?? 'MORNING_EXIT')
@@ -53,24 +50,34 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     setStatus('idle')
   }, [camera?._id, date, sessionName])
 
-  // Mỗi lần phát hoặc tua xin token mới (60 giây), MediaMTX hỏi backend trước khi trả hình
+  // Giây cần tua của đoạn đang mở
+  const seekSec = useRef(0)
+
+  // Phát một đoạn từ kho
   const playFrom = async (current: RecordedSession, atMs: number) => {
-    const range = playableFrom(current, atMs)
+    const next = segmentFrom(current, atMs)
     const video = videoRef.current
-    if (!range || !video || !camera || !data) {
-      if (!range) setStatus('ended')
+    if (!next || !video) {
+      if (!next) setStatus('ended')
       return
     }
     setStatus('opening')
+    seekSec.current = next.offsetSec
+    video.src = next.offsetSec > 0 ? `${next.segment.url}#t=${next.offsetSec}` : next.segment.url
+    setPlaying({ start: next.start, end: next.end })
+    setPositionMs(next.start + next.offsetSec * 1000)
     try {
-      const { data: response } = await streamApi.token(camera._id)
-      video.src = playbackUrl(PLAYBACK_URL, data.path, response.data.token, range)
-      setPlaying(range)
-      setPositionMs(range.start)
       await video.play()
     } catch {
       setStatus('failed')
     }
+  }
+
+  // Thử lại phát
+  const retryPlay = async () => {
+    const { data: fresh } = await refetch()
+    const current = fresh?.sessions.find(item => item.session === sessionName)
+    if (current) void playFrom(current, positionMs ?? Date.parse(current.start))
   }
 
   useEffect(() => {
@@ -99,7 +106,7 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   else if (!camera) overlay = <StreamMessage icon={<VideoCameraSlashIcon size={24} />} title={t('camera.noCamera')} description={t('camera.noCameraDesc')} />
   else if (isError) overlay = <StreamMessage title={t('replay.loadError')} action={<RetryButton label={t('camera.retry')} onClick={() => void refetch()} />} />
   else if (!hasRecording) overlay = <StreamMessage icon={<VideoCameraSlashIcon size={24} />} title={t('replay.empty')} description={t('replay.emptyDesc')} />
-  else if (status === 'failed') overlay = <StreamMessage title={t('replay.failed')} description={t('replay.failedDesc')} action={<RetryButton label={t('camera.retry')} onClick={() => session && void playFrom(session, positionMs ?? Date.parse(session.start))} />} />
+  else if (status === 'failed') overlay = <StreamMessage title={t('replay.failed')} description={t('replay.failedDesc')} action={<RetryButton label={t('camera.retry')} onClick={() => void retryPlay()} />} />
   else if (status === 'opening') overlay = <StreamMessage title={t('replay.opening')} />
   else if (status === 'idle' || status === 'ended') {
     overlay = (
@@ -159,8 +166,12 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
           playsInline
           controls={status === 'playing'}
           onPlaying={() => setStatus('playing')}
+          // Trình duyệt bỏ qua #t=
+          onLoadedMetadata={event => {
+            if (event.currentTarget.currentTime < seekSec.current - 1) event.currentTarget.currentTime = seekSec.current
+          }}
           onTimeUpdate={event => playing && setPositionMs(playing.start + event.currentTarget.currentTime * 1000)}
-          // Hết một đoạn có hình thì sang đoạn kế, bỏ qua chỗ camera mất kết nối
+          // Hết một đoạn thì sang đoạn kế, bỏ qua chỗ camera mất kết nối
           onEnded={() => session && playing && void playFrom(session, playing.end)}
           onError={() => playing && setStatus('failed')}
           className={cn('absolute inset-0 h-full w-full object-contain', status !== 'playing' && 'invisible')}
