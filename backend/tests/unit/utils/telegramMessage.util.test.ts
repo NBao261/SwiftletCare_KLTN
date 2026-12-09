@@ -67,6 +67,15 @@ describe('tin thông báo nghiệp vụ Telegram', () => {
     expect(noticeTelegram({ title: 'x', body: 'y' }).button?.url).toBe('https://app.swiftletcare.io.vn/notifications')
     expect(noticeTelegram({ title: 'x', body: 'y', ref: { kind: 'health_report', id: 'h1' } }).button?.url).toBe('https://app.swiftletcare.io.vn/notifications')
   })
+
+  it('Quản trị viên được dẫn tới trang của mình, không tới trang Farm Owner', () => {
+    process.env.APP_PUBLIC_URL = 'https://app.swiftletcare.io.vn'
+    const url = (kind: string) => noticeTelegram({ title: 'x', body: 'y', ref: { kind, id: 'r1' } }, 'ADMIN').button?.url
+    expect(url('work_order')).toBe('https://app.swiftletcare.io.vn/system/replacement-requests')
+    expect(url('installation_plan')).toBe('https://app.swiftletcare.io.vn/system/installation-plans')
+    expect(url('device_action')).toBe('https://app.swiftletcare.io.vn/devices')
+    expect(noticeTelegram({ title: 'x', body: 'y', ref: { kind: 'installation_plan', id: 'p1' } }, 'FARM_OWNER').button?.url).toBe('https://app.swiftletcare.io.vn/notifications')
+  })
 })
 
 describe('dòng vị trí cho push', () => {

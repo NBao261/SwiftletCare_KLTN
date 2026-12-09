@@ -233,6 +233,7 @@ describe('kế hoạch lắp đặt', () => {
     const final = (await ctx.owner$.get(`/installation-plans/${id}`)).body.data
     expect(final.status).toBe('COMMISSIONED')
     expect(final.devices.every((d: { state: string }) => d.state === 'COMMISSIONED')).toBe(true)
+    expect(notifyAdmins).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining('đã vào vận hành'), ref: { kind: 'installation_plan', id } }))
   })
 
   it('đăng ký trước rồi mới quét nhận: phiếu mang sẵn máy và Zone đã lắp, báo xong được', async () => {

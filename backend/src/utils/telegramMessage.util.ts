@@ -68,10 +68,12 @@ export function alertTelegram(input: {
 
 // Mỗi loại thông báo mở đúng trang của nó; loại khác mở hộp thông báo
 const REF_PATH: Record<string, string> = { alert: '/alerts?highlight=', work_order: '/work-orders', device_action: '/devices' }
+// Quản trị viên không vào được trang của Farm Owner: phiếu của họ là phiếu cần máy thay, kế hoạch lắp đặt có trang riêng
+const ADMIN_REF_PATH: Record<string, string> = { ...REF_PATH, work_order: '/system/replacement-requests', installation_plan: '/system/installation-plans' }
 
-export function noticeTelegram(input: { title: string; body: string; ref?: { kind: string; id: string } }): TelegramMessage {
+export function noticeTelegram(input: { title: string; body: string; ref?: { kind: string; id: string } }, role?: string): TelegramMessage {
   const text = `<b>${esc(input.title)}</b>\n${esc(input.body)}`
-  const target = input.ref ? REF_PATH[input.ref.kind] : undefined
+  const target = input.ref ? (role === 'ADMIN' ? ADMIN_REF_PATH : REF_PATH)[input.ref.kind] : undefined
   const path = target ? (target.endsWith('=') ? `${target}${input.ref!.id}` : target) : '/notifications'
   return withButton(text, 'Mở trong ứng dụng', path)
 }

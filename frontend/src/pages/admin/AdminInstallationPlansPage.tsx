@@ -33,7 +33,6 @@ export default function AdminInstallationPlansPage() {
   const [openId, setOpenId] = useState<string | null>(null)
   const { plans, isLoading, isError, error, refetch } = useInstallationPlansByStatus(TAB_STATUSES[tab])
   const waiting = useInstallationPlansByStatus(TAB_STATUSES.waiting)
-  // Ngăn kéo đọc kế hoạch từ danh sách để thấy ngay số thiết bị vừa cấp
   // Bấm thông báo kế hoạch: chuyển sang tab của kế hoạch rồi mở ngăn, một lần cho mỗi lượt điều hướng
   const location = useLocation()
   const linkedPlanId = (location.state as NotificationFocusState | null)?.installationPlanId
@@ -45,6 +44,7 @@ export default function AdminInstallationPlansPage() {
     setTab((Object.keys(TAB_STATUSES) as PlanTab[]).find(key => TAB_STATUSES[key].includes(linkedPlan.status)) ?? 'waiting')
     setOpenId(linkedPlan._id)
   }, [linkedPlan, location.key])
+  // Ngăn kéo đọc kế hoạch từ danh sách để thấy ngay số thiết bị vừa cấp
   const openPlan = useMemo(() => plans.find(plan => plan._id === openId) ?? null, [plans, openId])
 
   const columns: DataTableColumn<InstallationPlan>[] = [

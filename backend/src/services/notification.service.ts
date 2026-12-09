@@ -217,7 +217,7 @@ export interface NotifyUserOptions {
 // Không áp giờ im lặng và luôn gửi thêm email. Không throw. Sau khi ẩn danh thì truyền email cũ
 export async function notifyUser(userId: string, message: UserNotification, opts: NotifyUserOptions = {}): Promise<void> {
   try {
-    const user = await User.findById(userId).select('email status notification_preferences telegram_chat_id').lean()
+    const user = await User.findById(userId).select('email status role notification_preferences telegram_chat_id').lean()
     if (!user) return
 
     // Khoá/xoá thì không nhận push, Telegram; email vẫn gửi để báo chính họ
@@ -231,7 +231,7 @@ export async function notifyUser(userId: string, message: UserNotification, opts
       await sendPush(String(user._id), message.title, message.body, message.ref)
     }
     if (!emailOnly && user.notification_preferences?.telegram !== false && user.telegram_chat_id) {
-      await sendTelegram(user.telegram_chat_id, noticeTelegram(message))
+      await sendTelegram(user.telegram_chat_id, noticeTelegram(message, user.role))
     }
     await sendEmail(opts.email ?? user.email, message.title, message.body)
   } catch (err) {
