@@ -45,6 +45,7 @@ export default function DomainExpertZoneTuningPage() {
   const isTechnician = usePermission('FARM_TECHNICIAN');
 
   const thresholds = useExpertThresholds(zoneId);
+  // Kỹ thuật viên đọc được hệ số mờ, tham số phát hiện, mức giảm tỷ lệ chim về (Report 3 §2.4); chỉ gợi ý hệ số là 403
   const fuzzy = useExpertFuzzyTuning(zoneId);
   const suggestion = useFuzzySuggestion(isTechnician ? undefined : zoneId);
   const detection = useExpertDetectionTuning(zoneId);

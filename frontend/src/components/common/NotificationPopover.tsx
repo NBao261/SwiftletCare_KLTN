@@ -25,14 +25,13 @@ type PopoverTab = 'alerts' | 'inbox'
 
 // Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt
 export default function NotificationPopover() {
-  const { t } = useTranslation(shellDict)
+  const { t, ago } = useTranslation(shellDict)
   const lang = useLanguageStore(state => state.lang)
   const [open, setOpen] = useState(false)
   // Role không vào được /alerts (Domain Expert) chỉ có tab Thông báo và không gọi GET /alerts
   const showAlerts = canAccessPath(useAuthStore(s => s.user?.role), '/alerts')
   const [tab, setTab] = useState<PopoverTab>(showAlerts ? 'alerts' : 'inbox')
   const inboxUnreadCount = useNotificationUnreadCount()
-  const [pendingFirst, setPendingFirst] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const sentinelRef = useRef<HTMLDivElement>(null)
@@ -45,18 +44,21 @@ export default function NotificationPopover() {
   const badgeCount = alertPendingCount + inboxUnreadCount
   const alertsOpen = open && showAlerts && tab === 'alerts'
   const all = useAlertsInfinite(PAGE_SIZE, undefined, alertsOpen)
-  const pendingOnly = useAlertsInfinite(PAGE_SIZE, 'ACTIVE', alertsOpen && pendingFirst)
-  const isLoading = all.isLoading || (pendingFirst && pendingOnly.isLoading)
-  const pager = pendingFirst && pendingOnly.hasNextPage ? pendingOnly : all
+  // Cảnh báo chờ xác nhận luôn đứng đầu: tải riêng danh sách ACTIVE, hết trang mới tải tiếp danh sách chung
+  const pendingOnly = useAlertsInfinite(PAGE_SIZE, 'ACTIVE', alertsOpen)
+  const isLoading = all.isLoading || pendingOnly.isLoading
+  const pager = pendingOnly.hasNextPage ? pendingOnly : all
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = pager
 
-  // Gộp các trang bỏ trùng; chế độ chờ xác nhận lên đầu thì tin ACTIVE đứng trước
-  const alerts = useMemo(() => {
+  // Gộp các trang bỏ trùng rồi tách 2 nhóm: chờ xác nhận (mới nhất trước) và đã xác nhận, đã xử lý
+  const pendingData = pendingOnly.data
+  const allData = all.data
+  const { pending, handled } = useMemo(() => {
     const byId = new Map<string, Alert>()
-    if (pendingFirst) for (const page of pendingOnly.data?.pages ?? []) for (const alert of page.data) byId.set(alert._id, alert)
-    for (const page of all.data?.pages ?? []) for (const alert of page.data) if (!byId.has(alert._id)) byId.set(alert._id, alert)
-    return [...byId.values()]
-  }, [all.data, pendingOnly.data, pendingFirst])
+    for (const data of [pendingData, allData]) for (const page of data?.pages ?? []) for (const alert of page.data) byId.set(alert._id, alert)
+    const list = [...byId.values()].sort((left, right) => right.created_at.localeCompare(left.created_at))
+    return { pending: list.filter(alert => alert.status === 'ACTIVE'), handled: list.filter(alert => alert.status !== 'ACTIVE') }
+  }, [pendingData, allData])
 
   function closePopover() {
     setOpen(false)
@@ -137,6 +139,7 @@ export default function NotificationPopover() {
           <div className="shrink-0 border-b border-charcoal/10 px-3 py-2.5">
             {showAlerts ? (
               <StatusTabs
+                fullWidth
                 ariaLabel={t('notif.tabsAria')}
                 value={tab}
                 onChange={setTab}
@@ -150,63 +153,76 @@ export default function NotificationPopover() {
             )}
           </div>
 
-          {/* Dòng công cụ chung: tóm tắt bên trái, thao tác của tab bên phải */}
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-charcoal/10 px-4 py-2">
-            {tab === 'alerts' ? (
-              <>
-                <span className="text-xs text-warmGray">{t('notif.pendingSummary', { count: alertPendingCount })}</span>
-                <button type="button" aria-pressed={pendingFirst} onClick={() => setPendingFirst(on => !on)} className={toolbarLinkClass}>
-                  {pendingFirst ? t('notif.sortByTime') : t('notif.pendingFirst')}
+          {/* Dòng công cụ: tóm tắt bên trái, thao tác của tab bên phải */}
+          {tab === 'alerts' && (
+            <div className="flex shrink-0 items-center border-b border-charcoal/10 px-4 py-2">
+              <span className="text-xs text-warmGray">{alertPendingCount > 0 ? t('notif.pendingCount', { count: alertPendingCount }) : t('notif.noPending')}</span>
+            </div>
+          )}
+          {tab === 'inbox' && (
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-charcoal/10 px-4 py-2">
+              <span className="text-xs text-warmGray">{inboxUnreadCount > 0 ? t('notif.unreadSummary', { count: inboxUnreadCount }) : t('notif.allRead')}</span>
+              {inboxUnreadCount > 0 && (
+                <button
+                  type="button"
+                  disabled={markAllRead.isPending}
+                  onClick={() => markAllRead.mutate(undefined, { onError: error => push(apiErrorMessage(error, t('notif.markFailed')), 'error') })}
+                  className={toolbarLinkClass}
+                >
+                  {t('notif.markAllRead')}
                 </button>
-              </>
-            ) : (
-              <>
-                <span className="text-xs text-warmGray">{inboxUnreadCount > 0 ? t('notif.unreadSummary', { count: inboxUnreadCount }) : t('notif.allRead')}</span>
-                {inboxUnreadCount > 0 && (
-                  <button
-                    type="button"
-                    disabled={markAllRead.isPending}
-                    onClick={() => markAllRead.mutate(undefined, { onError: error => push(apiErrorMessage(error, t('notif.markFailed')), 'error') })}
-                    className={toolbarLinkClass}
-                  >
-                    {t('notif.markAllRead')}
-                  </button>
-                )}
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          )}
 
           {tab === 'inbox' ? <NotificationInboxList onNavigate={closePopover} /> : (
             <div ref={listRef} className="max-h-[380px] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
               {isLoading && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.loading')}</p>}
-              {!isLoading && alerts.length === 0 && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.empty')}</p>}
-              {alerts.map(alert => {
-                const pending = alert.status === 'ACTIVE'
-                return (
-                  <button
-                    key={alert._id}
-                    type="button"
-                    onClick={() => openAlertPage(alert)}
-                    className={cn(
-                      'flex w-full items-start gap-3 border-b p-3.5 text-left transition-colors',
-                      pending ? 'border-charcoal/10 bg-charcoal/5 hover:bg-charcoal/10' : 'border-charcoal/5 hover:bg-charcoal/5',
-                    )}
-                  >
-                    <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', pending ? 'bg-safetyOrange' : 'bg-transparent')} />
-                    <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate text-sm', pending ? 'font-bold text-charcoal' : 'font-medium text-graphite')}>{localizeAlertTitle(alert, lang)}</span>
-                      <span className="mt-1 line-clamp-2 break-words text-xs text-graphite">{alert.message}</span>
-                      <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-warmGray">
-                        <SeverityBadge severity={alert.severity} isMuted={!pending} />
-                        <span>{t(`status.${alert.status}`)}</span>
-                        <span aria-hidden>·</span>
-                        <span>{formatDateTime(alert.created_at)}</span>
+              {!isLoading && pending.length + handled.length === 0 && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.empty')}</p>}
+              {!isLoading && pending.length + handled.length > 0 && (
+                <>
+                  {/* Chờ xác nhận ở trên: nền trắng, chữ đậm, mức độ và giờ */}
+                  {pending.map(alert => (
+                    <button
+                      key={alert._id}
+                      type="button"
+                      onClick={() => openAlertPage(alert)}
+                      className="flex w-full items-start gap-3 border-b border-charcoal/10 p-3.5 text-left transition-colors hover:bg-warmGray/5"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-bold leading-snug text-charcoal">{localizeAlertTitle(alert, lang)}</span>
+                        <span className="mt-1 line-clamp-2 break-words text-xs text-graphite">{alert.message}</span>
+                        <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-warmGray">
+                          <SeverityBadge severity={alert.severity} />
+                          <span title={formatDateTime(alert.created_at)}>{ago(alert.created_at)}</span>
+                        </span>
                       </span>
-                    </span>
-                    <CaretRightIcon size={16} className="mt-0.5 shrink-0 text-warmGray" aria-hidden />
-                  </button>
-                )
-              })}
+                      <CaretRightIcon size={16} className="mt-0.5 shrink-0 text-warmGray" aria-hidden />
+                    </button>
+                  ))}
+                  {/* Ngăn hai phần bằng một dòng chữ cùng kiểu dòng công cụ ở trên */}
+                  {handled.length > 0 && (
+                    <p className="border-b border-charcoal/10 px-4 py-2 text-xs text-warmGray">{t('notif.sectionDone')}</p>
+                  )}
+                  {/* Đã xác nhận, đã xử lý: hai dòng gọn, mờ; rê chuột hoặc chọn bằng bàn phím thì rõ lại */}
+                  {handled.map(alert => (
+                    <button
+                      key={alert._id}
+                      type="button"
+                      onClick={() => openAlertPage(alert)}
+                      className="flex w-full items-center gap-3 border-b border-charcoal/5 px-4 py-2.5 text-left opacity-60 transition hover:bg-warmGray/5 hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-graphite">{localizeAlertTitle(alert, lang)}</span>
+                        <span className="mt-0.5 block truncate text-xs text-warmGray">
+                          {t(`status.${alert.status}`)} · <span title={formatDateTime(alert.created_at)}>{ago(alert.created_at)}</span>
+                        </span>
+                      </span>
+                      <CaretRightIcon size={14} className="shrink-0 text-warmGray" aria-hidden />
+                    </button>
+                  ))}
+                </>
+              )}
               <div ref={sentinelRef} aria-hidden="true" />
               {isFetchingNextPage && <p className="px-4 py-3 text-center text-xs text-warmGray">{t('notif.loadingMore')}</p>}
             </div>

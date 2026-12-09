@@ -18,8 +18,8 @@ const END_HOURS = Array.from({ length: 24 }, (_, hour) => hourLabel(hour + 1));
 // Âm lượng DFPlayer: số nguyên 0–30 (backend kiểm cùng khoảng)
 const MAX_VOLUME = 30;
 
-// Lịch phát loa ru của 1 bộ kit: tối đa 2 khung giờ tròn + âm lượng: Farm Owner được sửa
-export default function SpeakerScheduleModal({ node, onClose }: { node: SensorNode; onClose: () => void }): JSX.Element {
+// Lịch phát loa ru của 1 bộ kit: tối đa 2 khung giờ tròn + âm lượng: Farm Owner được sửa; readOnly (Tech, Expert) chỉ xem
+export default function SpeakerScheduleModal({ node, onClose, readOnly = false }: { node: SensorNode; onClose: () => void; readOnly?: boolean }): JSX.Element {
   const { t } = useTranslation(devicesDict);
   const updateSchedule = useUpdateSpeakerSchedule(node._id);
   const push = useToastStore(state => state.push);
@@ -51,6 +51,29 @@ export default function SpeakerScheduleModal({ node, onClose }: { node: SensorNo
       },
       onError: reason => push(apiErrorMessage(reason, t('sch.saveFailed')), 'error'),
     });
+  }
+
+  if (readOnly) {
+    const rows: Array<[string, string]> = [
+      [t('sch.enabled'), t(isEnabled ? 'param.on' : 'param.off')],
+      ...windows.map((window, index): [string, string] => [t('sch.window', { n: index + 1 }), `${window.start} – ${window.end}`]),
+      [t('sch.volume'), volume],
+    ];
+    return (
+      <Modal open onClose={onClose} title={t('sch.title', { id: node.device_id })}>
+        <dl className="divide-y divide-warmGray/10 border-y border-warmGray/10">
+          {rows.map(([label, value]) => (
+            <div key={label} className="flex items-center justify-between gap-4 py-2.5 text-small">
+              <dt className="text-warmGray">{label}</dt>
+              <dd className="font-semibold tabular-nums text-charcoal">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-4 flex justify-end border-t border-warmGray/10 pt-4">
+          <Button type="button" variant="secondary" className="min-w-[8rem]" onClick={onClose}>{t('sch.close')}</Button>
+        </div>
+      </Modal>
+    );
   }
 
   return (

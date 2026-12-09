@@ -53,7 +53,7 @@ src/
                  domain-expert/ màn quyết định của chuyên gia: thẩm định cảnh báo,
                               ngưỡng và hệ số, duyệt thay đổi, báo cáo và kết luận…
                trang không thuộc role nào nằm thẳng ở pages/:
-                 SettingsPage, SettingsPrivacyPage (mọi role), PrivacyPage, ForbiddenPage
+                 SettingsPage (mọi role), PrivacyPage, ForbiddenPage
   routes/      1 file cho mỗi thư mục pages/<role>/: <role>.routes.tsx
   stores/      Zustand (authStore, toastStore, zoneStore, breadcrumbStore, languageStore…)
   types/       Tách theo module backend (auth, farm, device, telemetry, alert,

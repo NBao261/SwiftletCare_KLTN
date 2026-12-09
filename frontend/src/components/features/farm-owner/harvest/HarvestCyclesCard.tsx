@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { HouseIcon } from '@phosphor-icons/react';
 
+import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import TableEmptyState from '@/components/common/TableEmptyState';
 import { Badge, Button, Card, LoadingSkeleton, type BadgeTone, type DataTableColumn } from '@/components/ui';
 import { Drawer } from '@/components/ui/Drawer';
@@ -107,7 +108,6 @@ export default function HarvestCyclesCard({ farmId, houseId, zones, embedded = f
       rowHeight={ROW_HEIGHT}
       pageSize={PAGE_SIZE}
       emptyNotice={t('cycle.emptyTitle')}
-      emptyContent={<TableEmptyState title={t('cycle.emptyTitle')} description={t('cycle.emptyDesc')} />}
       serverPagination={{ page, total, onChange: setPage }}
       mobileCard={cycle => (
         <div className="flex flex-col gap-1">
@@ -125,6 +125,8 @@ export default function HarvestCyclesCard({ farmId, houseId, zones, embedded = f
       )}
     />
   );
+  // Chưa có chu kỳ nào: khung viền đứt chuẩn như các trang danh sách khác, không giữ tiêu đề cột
+  if (cycles.length === 0) body = <FilteredEmptyState title={t('cycle.emptyTitle')} description={t('cycle.emptyDesc')} />;
   if (isLoading) body = <LoadingSkeleton count={3} className="h-12 w-full" />;
   if (isError) {
     body = (

@@ -1,10 +1,11 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { PlusIcon } from '@phosphor-icons/react'
-import { Badge, Button, FilterChip, Input, Modal, ModalFooter, SearchInput, SelectMenu, Toggle } from '@/components/ui'
+import { Badge, Button, Input, Modal, ModalFooter, SearchInput, SelectMenu, Toggle } from '@/components/ui'
+import ChoiceChips from '@/components/ui/ChoiceChips'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import type { DataTableColumn } from '@/components/ui/DataTable'
 import FixedRowsTable from '@/components/ui/FixedRowsTable'
-import TableEmptyState from '@/components/common/TableEmptyState'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
 import HouseRosterSection from '@/components/features/farm-owner/farms/HouseRosterSection'
@@ -100,7 +101,8 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
 
   const renderSection = (titleKey: FarmKey, descriptionKey: FarmKey, list: MemberRow[], role: FarmMemberRole, emptyKey: FarmKey) => (
     <FarmFrame
-      top={groupChips}
+      className="flex-1"
+      filters={groupChips}
       title={t(titleKey, { n: list.length })}
       description={t(descriptionKey)}
       action={(
@@ -115,7 +117,8 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
         </div>
       )}
     >
-      {/* Bảng thành viên: tên + email · vai trò · thao tác */}
+      {/* Bảng thành viên: tên + email · vai trò · thao tác; trống thì khung viền đứt giãn tới chân trang */}
+      {list.filter(row => matchesQuery(row, query)).length === 0 ? <FilteredEmptyState title={t(query ? 'members.noMatch' : emptyKey)} /> : (
       <FixedRowsTable
         columns={[
           memberColumn(t('members.colMember')),
@@ -123,20 +126,21 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
             key: 'role', header: t('members.colRole'), className: 'w-40',
             render: row => <Badge tone={row.role === 'DOMAIN_EXPERT' ? 'info' : 'neutral'}>{t(ROLE_LABEL[row.role])}</Badge>,
           },
-          {
-            key: 'actions', header: t('members.colActions'), align: 'center', className: 'w-28',
-            render: row => (isPrimaryOwner && row.role !== 'PRIMARY'
+          // Chỉ chủ chính gỡ thành viên: người khác không có cột thao tác toàn "–"
+          ...(isPrimaryOwner ? [{
+            key: 'actions', header: t('members.colActions'), align: 'center' as const, className: 'w-28',
+            render: (row: MemberRow) => (row.role !== 'PRIMARY'
               ? <Button variant="secondary" size="sm" onClick={() => setRemoveTarget(row)}>{t('members.remove')}</Button>
               : <span className="text-warmGray">{NO_VALUE}</span>),
-          },
+          }] : []),
         ]}
         rows={list.filter(row => matchesQuery(row, query))}
         getRowKey={row => row.userId}
         rowHeight={MEMBER_ROW_HEIGHT}
         pageSize={MEMBER_PAGE_SIZE}
         emptyNotice={t(query ? 'members.noMatch' : emptyKey)}
-        emptyContent={<TableEmptyState title={t(query ? 'members.noMatch' : emptyKey)} />}
       />
+      )}
     </FarmFrame>
   )
 
@@ -149,13 +153,9 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
     ...(isPrimaryOwner ? [{ key: 'invitations' as const, label: t('invites.title', { n: invitations.length }) }] : []),
   ]
 
-  // Chip chọn nhóm nằm ngay trong thẻ của bảng (khe top của FarmFrame), không còn là 1 hàng rời
+  // Chip chọn nhóm ngay dưới tiêu đề của thẻ (khe filters của FarmFrame); chip đang chọn nền đen, rê chuột cũng tô đen
   const groupChips = (
-    <div className="flex flex-wrap gap-2" role="group" aria-label={t('members.groups')}>
-      {groups.map(item => (
-        <FilterChip key={item.key} active={group === item.key} label={item.label} onClick={() => setGroup(item.key)} />
-      ))}
-    </div>
+    <ChoiceChips ariaLabel={t('members.groups')} value={group} onChange={setGroup} options={groups.map(item => ({ value: item.key, label: item.label }))} />
   )
 
   // Ô tìm theo tên / email, cùng hàng với nút tạo mới như các trang khác; từ khoá giữ nguyên khi đổi nhóm
@@ -165,13 +165,14 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
     </div>
   )
 
+  // Khung của nhóm đang xem giãn tới chân trang
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-1 flex-col gap-4">
       {group === 'owners' && renderSection('members.ownersTitle', 'members.ownersDesc', owners, 'FARM_OWNER', 'members.ownersEmpty')}
       {group === 'experts' && renderSection('members.expertsTitle', 'members.expertsDesc', experts, 'DOMAIN_EXPERT', 'members.expertsEmpty')}
       {group === 'technicians' && (
         <TechnicianSection
-          top={groupChips}
+          filters={groupChips}
           searchBox={searchBox}
           farmId={farmId}
           houseId={houseId}
@@ -183,10 +184,10 @@ export default function FarmMembersManager({ farmId, houseId }: { farmId: string
         />
       )}
       {group === 'roster' && houseId && isFarmOwner && (
-        <HouseRosterSection top={groupChips} searchBox={searchBox} query={query} farmId={farmId} houseId={houseId} technicians={technicians} />
+        <HouseRosterSection filters={groupChips} searchBox={searchBox} query={query} farmId={farmId} houseId={houseId} technicians={technicians} />
       )}
       {group === 'invitations' && isPrimaryOwner && (
-        <InvitationSection top={groupChips} searchBox={searchBox} query={query} invitations={invitations} failed={invitationsFailed} />
+        <InvitationSection filters={groupChips} searchBox={searchBox} query={query} invitations={invitations} failed={invitationsFailed} />
       )}
       {!isPrimaryOwner && <p className="text-xs text-warmGray">{t('members.primaryOnly')}</p>}
 
@@ -219,7 +220,7 @@ function memberColumn(header: string): DataTableColumn<MemberRow> {
 }
 
 interface InvitationSectionProps {
-  top: ReactNode
+  filters: ReactNode
   searchBox: ReactNode
   query: string
   invitations: Invitation[]
@@ -227,11 +228,14 @@ interface InvitationSectionProps {
 }
 
 // lời mời đang chờ của farm: ai được mời, vai trò, gửi lúc nào, khi nào hết hạn
-function InvitationSection({ top, searchBox, query, invitations, failed }: InvitationSectionProps) {
+function InvitationSection({ filters, searchBox, query, invitations, failed }: InvitationSectionProps) {
   const { t } = useTranslation(farmDict)
   const emptyKey: FarmKey = failed ? 'invites.loadFailed' : query ? 'members.noMatch' : 'invites.empty'
+  const shown = invitations.filter(row => !query || row.invited_email.toLowerCase().includes(query))
   return (
-    <FarmFrame top={top} title={t('invites.title', { n: invitations.length })} description={t('invites.desc')} action={searchBox}>
+    <FarmFrame className="flex-1" filters={filters} title={t('invites.title', { n: invitations.length })} description={t('invites.desc')} action={searchBox}>
+      {/* Không có lời mời: khung viền đứt giãn tới chân trang như các nhóm khác */}
+      {shown.length === 0 ? <FilteredEmptyState title={t(emptyKey)} /> : (
       <FixedRowsTable
         columns={[
           { key: 'email', header: t('invites.colEmail'), render: row => <span className="truncate text-sm text-charcoal">{row.invited_email}</span> },
@@ -239,13 +243,13 @@ function InvitationSection({ top, searchBox, query, invitations, failed }: Invit
           { key: 'sent', header: t('invites.colSent'), className: 'w-40', render: row => <span className="text-sm text-graphite">{formatDateTime(row.created_at)}</span> },
           { key: 'expires', header: t('invites.colExpires'), className: 'w-40', render: row => <span className="text-sm text-graphite">{formatDateTime(row.expires_at)}</span> },
         ]}
-        rows={invitations.filter(row => !query || row.invited_email.toLowerCase().includes(query))}
+        rows={shown}
         getRowKey={row => row._id}
         rowHeight={MEMBER_ROW_HEIGHT}
         pageSize={MEMBER_PAGE_SIZE}
         emptyNotice={t(emptyKey)}
-        emptyContent={<TableEmptyState title={t(emptyKey)} />}
       />
+      )}
     </FarmFrame>
   )
 }
@@ -306,7 +310,7 @@ function InviteModal({ farmId, houseId, defaultRole, onClose }: {
 
 interface TechnicianSectionProps {
   // Chip chọn nhóm, hiện trên tiêu đề trong cùng thẻ
-  top: ReactNode
+  filters: ReactNode
   farmId: string
   // Trang 1 nhà: có cột giao nhà này + thợ chính; không có thì chỉ là danh sách thành viên
   houseId?: string
@@ -320,7 +324,7 @@ interface TechnicianSectionProps {
 }
 
 // kỹ thuật viên của farm, giao nhà và thợ chính
-function TechnicianSection({ top, searchBox, farmId, houseId, technicians, isPrimaryOwner, onInvite, onRemove, query }: TechnicianSectionProps) {
+function TechnicianSection({ filters, searchBox, farmId, houseId, technicians, isPrimaryOwner, onInvite, onRemove, query }: TechnicianSectionProps) {
   const { t } = useTranslation(farmDict)
   const isFarmOwner = usePermission('FARM_OWNER')
   const { data: houses } = useHouses(houseId ? farmId : undefined)
@@ -391,17 +395,17 @@ function TechnicianSection({ top, searchBox, farmId, houseId, technicians, isPri
   const columns: DataTableColumn<MemberRow>[] = [
     memberColumn(t('members.colMember')),
     ...(houseId ? houseColumns : []),
-    {
-      key: 'actions', header: t('members.colActions'), align: 'center', className: 'w-28',
-      render: row => (isPrimaryOwner
-        ? <Button variant="secondary" size="sm" onClick={() => onRemove(row)}>{t('members.remove')}</Button>
-        : <span className="text-warmGray">{NO_VALUE}</span>),
-    },
+    // Chỉ chủ chính gỡ thợ: người khác không có cột thao tác toàn "–"
+    ...(isPrimaryOwner ? [{
+      key: 'actions', header: t('members.colActions'), align: 'center' as const, className: 'w-28',
+      render: (row: MemberRow) => <Button variant="secondary" size="sm" onClick={() => onRemove(row)}>{t('members.remove')}</Button>,
+    }] : []),
   ]
 
   return (
     <FarmFrame
-      top={top}
+      className="flex-1"
+      filters={filters}
       title={t('members.techniciansTitle', { n: technicians.length })}
       description={t('members.techniciansDesc')}
       action={(
@@ -416,6 +420,7 @@ function TechnicianSection({ top, searchBox, farmId, houseId, technicians, isPri
         </div>
       )}
     >
+      {technicians.filter(row => matchesQuery(row, query)).length === 0 ? <FilteredEmptyState title={t(query ? 'members.noMatch' : 'members.techniciansEmpty')} /> : (
       <FixedRowsTable
         columns={columns}
         rows={technicians.filter(row => matchesQuery(row, query))}
@@ -423,8 +428,8 @@ function TechnicianSection({ top, searchBox, farmId, houseId, technicians, isPri
         rowHeight={MEMBER_ROW_HEIGHT}
         pageSize={MEMBER_PAGE_SIZE}
         emptyNotice={t(query ? 'members.noMatch' : 'members.techniciansEmpty')}
-        emptyContent={<TableEmptyState title={t(query ? 'members.noMatch' : 'members.techniciansEmpty')} />}
       />
+      )}
       {houseId && !isFarmOwner && <p className="mt-2 text-xs text-warmGray">{t('members.assignOwnerOnly')}</p>}
       {/* Bỏ giao nhà thì backend xoá luôn các ca trực của thợ đó */}
       <ConfirmModal

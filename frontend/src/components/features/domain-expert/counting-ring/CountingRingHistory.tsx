@@ -104,7 +104,7 @@ export default function CountingRingHistory({ camera }: Props) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <SelectMenu
           ariaLabel={t('Lọc theo thao tác')}
           value={actionFilter}

@@ -160,7 +160,7 @@ export default function BirdDailyCharts({ houseIds }: { houseIds: string[] }) {
 
       {!isEmpty && (
         <details className="group rounded-2xl border border-warmGray/15 bg-white shadow-card">
-          <summary className="cursor-pointer select-none px-5 py-3 text-sm font-semibold text-charcoal">{t('daily.table')}</summary>
+          <summary className="cursor-pointer select-none rounded-2xl px-5 py-3 text-sm font-semibold text-charcoal transition-colors duration-150 hover:bg-warmGray/10 group-open:rounded-b-none">{t('daily.table')}</summary>
           <div className="overflow-x-auto px-5 pb-4">
             <table className="w-full text-left text-sm">
               <thead>

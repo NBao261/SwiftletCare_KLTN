@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Wheat } from 'lucide-react'
 import { Badge, Button, DataTable, LoadingSkeleton, Pagination, SelectMenu, SectionCard, type DataTableColumn } from '@/components/ui'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import TableEmptyState from '@/components/common/TableEmptyState'
 import CycleConclusionDrawer from '@/components/features/domain-expert/harvest/CycleConclusionDrawer'
 import { harvestCyclesDict } from '@/constants/harvestCycles.i18n'
@@ -131,11 +132,8 @@ export default function HarvestCyclesSection({ scope }: HarvestCyclesSectionProp
   ]
 
   // Chưa chọn phạm vi, đang tải, lỗi, rỗng, rồi mới tới bảng
-  let body = (
-    <div className="py-10">
-      <TableEmptyState title={t('section.noScope')} />
-    </div>
-  )
+  // Khung trống dùng khung viền đứt chuẩn như các trang danh sách khác
+  let body = <FilteredEmptyState title={t('section.noScope')} />
   if (hasScope && isLoading) body = <LoadingSkeleton count={5} />
   if (hasScope && !isLoading && isError) {
     body = (
@@ -149,12 +147,11 @@ export default function HarvestCyclesSection({ scope }: HarvestCyclesSectionProp
   }
   if (hasScope && !isLoading && !isError && cycles.length === 0) {
     body = (
-      <div className="py-10">
-        <TableEmptyState
-          title={statusFilter ? t('empty.filteredTitle') : t('empty.title')}
-          description={statusFilter ? t('empty.filteredDesc') : t('empty.desc')}
-        />
-      </div>
+      <FilteredEmptyState
+        title={statusFilter ? t('empty.filteredTitle') : t('empty.title')}
+        description={statusFilter ? t('empty.filteredDesc') : t('empty.desc')}
+        onShowAll={statusFilter ? () => { setStatusFilter(''); setPage(1) } : undefined}
+      />
     )
   }
   if (hasScope && !isLoading && !isError && cycles.length > 0) {
@@ -175,6 +172,7 @@ export default function HarvestCyclesSection({ scope }: HarvestCyclesSectionProp
   return (
     <>
       <SectionCard
+        className="flex-1"
         title={t('section.title')}
         description={t('section.subtitle')}
         icon={<Wheat className="w-4 h-4" />}

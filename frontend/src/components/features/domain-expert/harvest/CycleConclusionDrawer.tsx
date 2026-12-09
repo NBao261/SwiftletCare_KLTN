@@ -191,7 +191,8 @@ export default function CycleConclusionDrawer({ cycle, onClose }: Props) {
             </div>
           )}
 
-          {/* Form */}
+          {/* Form: mùa còn mở thì chưa viết được, chỉ còn dòng báo ở trên, không vẽ ô khoá */}
+          {!isCycleOpen && (
           <div className="space-y-3">
             <p className="text-xs font-bold text-charcoal">{t('drawer.formTitle')}</p>
 
@@ -221,6 +222,7 @@ export default function CycleConclusionDrawer({ cycle, onClose }: Props) {
               <p className="text-xs text-warmGray text-right">{t('drawer.recsHint', { count: recs.length })}</p>
             </div>
           </div>
+          )}
 
           {/* Lỗi */}
           {errorMsg && <ErrorNotice>{errorMsg}</ErrorNotice>}
@@ -228,15 +230,17 @@ export default function CycleConclusionDrawer({ cycle, onClose }: Props) {
 
         {/* Footer */}
         <div className="-mx-6 -mb-5 flex shrink-0 items-center justify-end gap-3 border-t border-warmGray/10 px-6 py-3.5">
-          <Button variant="secondary" size="sm" onClick={onClose}>{t('drawer.cancel')}</Button>
-          <Button
-            size="sm"
-            disabled={!canWrite || !text.trim()}
-            loading={mutation.isPending}
-            onClick={handleSave}
-          >
-            {t('drawer.save')}
-          </Button>
+          <Button variant="secondary" size="sm" onClick={onClose}>{t(isCycleOpen ? 'drawer.close' : 'drawer.cancel')}</Button>
+          {!isCycleOpen && (
+            <Button
+              size="sm"
+              disabled={!canWrite || !text.trim()}
+              loading={mutation.isPending}
+              onClick={handleSave}
+            >
+              {t('drawer.save')}
+            </Button>
+          )}
         </div>
     </Drawer>
   )

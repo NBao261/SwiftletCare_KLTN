@@ -62,6 +62,13 @@
 |---|---|
 | 1 | **6.1:** số chim (ra, vào, trung bình) hiện kèm `≈` bằng `approx()` (`constants/display.ts`), vì camera đếm tự động không đúng tuyệt đối; tỷ lệ và giá trị trống `_` không kèm. |
 | 2 | Ô "hôm nay" của thẻ camera (Tổng quan, Chim ra vào), thẻ Số đếm hôm nay và thẻ Chim ra, vào theo giờ hiện chim ra, chim vào **cả ngày từ 0 giờ** (cộng số đếm 5 phút, `useHousesBirdCountToday`), khớp dòng số trên hình camera; tỷ lệ chim về, bảng và biểu đồ từng ngày vẫn theo phiên sáng, chiều (VISION-FR-012, SRS 4.9.0). |
+### v2.20.0 → v2.21.0 (Sức khoẻ theo nhà, bảng ghim tiêu đề)
+
+| # | Thay đổi |
+|---|---|
+| 1 | Trang Sức khoẻ bỏ bảng các ngày (`HealthDayTable`) và ngoại lệ cột STT của bảng đó; các ngày hiện theo nhà ở `features/farm-owner/health/HealthHouseBoard.tsx`. |
+| 2 | `DataTable` / `FixedRowsTable` thêm `stickyHeader` (ghim tiêu đề cột dưới header, theo `--app-header-h` của `AppShell`) và `isRowMuted` (dòng mờ, VD việc đã xong). Mục tiêu cuộn tới (mục lục, nhóm cài đặt) chừa `--app-header-h` trong `scroll-mt`. |
+| 3 | `ui/useVisibleViewport.ts`: vùng nhìn thấy khi bàn phím điện thoại mở, để `Modal` và `Drawer` không bị bàn phím che. |
 
 ### v2.19.0 → v2.20.0 (số đo cũ khi mất kết nối, PR #407)
 
@@ -100,7 +107,7 @@
 | # | Thay đổi |
 |---|---|
 | 1 | **Sidebar và header hết "đóng băng" (4.1 viết lại).** Bỏ khối "Xin chào · Vai trò" và nút Đăng xuất ở sidebar; bỏ nhóm "Khác": Cài đặt chỉ ở menu avatar. Menu avatar (tên, email, vai trò · Cài đặt · Quyền riêng tư · Đăng xuất) hiện ở mọi khổ màn và là chỗ đăng xuất duy nhất. Nhóm menu thu gọn được (`MenuSection.collapsible`). |
-| 2 | **Tên trang là `<h1>`** (gốc breadcrumb trên header); trang trong khung không tự đặt `h1`. |
+| 2 | **Tên trang là `<h1>`** trên header (chỉ tên trang, không "/ nhà / Zone"); trang trong khung không tự đặt `h1`. |
 | 3 | **Không chữ nào dưới 13px:** `text-caption`, `text-xs` và `.label-caption` lên 13px; bỏ `text-[10px]`, `text-[11px]`. |
 | 4 | **Một nút tô đậm mỗi màn:** chip lọc, chip sắp xếp, tab và nút chọn đoạn đang chọn là pill trắng (`bg-white shadow-card`), không tô charcoal. |
 | 5 | **Vùng bấm điện thoại ≥ 44px:** `Button sm`, `SelectMenu`, `FilterChip`, `SortChips`, `SearchInput` cao 44px dưới `sm`, desktop giữ 36px. |
@@ -588,7 +595,7 @@ Ticket, chat ticket, SLA và thanh tiến độ ticket đã gỡ (Report 3 §8, 
 Khung dùng chung 4 role (`components/layouts/`); menu của từng role lấy từ danh mục chung `menuCatalog.ts` (12.5).
 
 - **Sidebar** `w-64`: logo, rồi các nhóm menu (không khối chào, không nút đăng xuất). Menu không cuộn ở 1440×900; nhóm ít dùng hoặc chỉ đọc thu gọn được. Nhóm có `collapsible: true` thu gọn bằng mũi tên cạnh tiêu đề, nhớ trong `localStorage`; nhóm chứa trang đang mở luôn mở. Mục menu có `tabs`: sidebar chỉ hiện mục cha và sáng ở mọi trang con, header lấy tên mục cha, hàng tab pill (`common/SectionTabs`) nằm đầu vùng nội dung. Nhãn nhóm là chỗ duy nhất được in hoa.
-- **Header:** trái là tên trang (`<h1>`, điện thoại `text-xl` xuống tối đa 2 dòng) + breadcrumb trang chi tiết; phải là VI/EN (cao 36px, không popup; dưới `sm` nằm trong menu avatar) · chuông · avatar. Khe `HeaderActions` (thanh phạm vi) cùng hàng từ 1280px, dưới 1280px xuống hàng riêng ngay dưới; `AppShell` đo chiều cao header để chừa đúng chỗ.
+- **Header:** trái chỉ là tên trang (`<h1>`, điện thoại `text-xl` xuống tối đa 2 dòng); trang chi tiết không nối "/ nhà / Zone" (đã có ở thanh phạm vi), đi lên bằng nút "← Quay lại" (`usePageBack`), `usePageBreadcrumb` chỉ còn đặt tên tab trình duyệt; phải là VI/EN (cao 36px, không popup; dưới `sm` nằm trong menu avatar) · chuông · avatar. Khe `HeaderActions` (thanh phạm vi) cùng hàng từ 1280px, dưới 1280px xuống hàng riêng ngay dưới; `AppShell` đo chiều cao header để chừa đúng chỗ.
 - **Menu avatar** (mọi khổ màn): tên, email, vai trò · Cài đặt · Quyền riêng tư · Đăng xuất. Đây là chỗ duy nhất có Cài đặt và Đăng xuất; route `/settings` vẫn trong `MENU_ACCESS`.
 - **Dock điện thoại:** 4 mục (`dock` của role trong `menuCatalog.ts`) và mục "Thêm" (`Drawer side="bottom"`) mở các mục còn lại theo nhóm, kèm badge; chấm đỏ trên "Thêm" khi một mục bên trong có badge. Dock có "Thêm" thì mục đang mở chỉ tô nền, không hiện nhãn, để 5 nút vừa màn 360px.
 
@@ -596,7 +603,7 @@ Khung dùng chung 4 role (`components/layouts/`); menu của từng role lấy t
 
 | Thành phần | Chủ nhà yến | Chuyên gia | Kỹ thuật viên | Quản trị viên |
 |---|---|---|---|---|
-| Tên trang `h1` + breadcrumb trang chi tiết | ✓ | ✓ | ✓ | ✓ |
+| Tên trang `h1` | ✓ | ✓ | ✓ | ✓ |
 | Thanh phạm vi Trang trại → Nhà → Zone | trang có dữ liệu trang trại | trang có dữ liệu trang trại | Thiết bị, Nhà được giao | — |
 | VI/EN | ✓ | ✓ | ✓ | ✓ |
 | Chuông · tab Cảnh báo (ALERT-FR-007) | ✓ | — | ✓ (nhà được giao) | ✓ (cảnh báo thiết bị) |
@@ -1219,7 +1226,7 @@ frontend/src/
 │   │                          tổ hợp:    DataTable Pagination FilterChip EmptyState
 │   │                                     LoadingSkeleton ActionsMenu SelectMenu
 │   │                                     ConfirmModal NoteActionModal ComingSoon
-│   │                          + icons.tsx · useFloatingMenu.ts · index.ts (barrel duy nhất)
+│   │                          + icons.tsx · useFloatingMenu.ts · useVisibleViewport.ts · index.ts (barrel duy nhất)
 │   ├── common/                CÓ biết domain và dùng ở >= 2 nơi. Cố ý giữ nhỏ.
 │   │                          NotificationPopover · Toast · ScopeFilter · StatusDot
 │   │                          ProfilePopover · SeverityBadge · TableEmptyState
@@ -1320,7 +1327,7 @@ Trường hợp đặc biệt: hạ tầng không gắn nghiệp vụ nào (`use
 - `menuCatalog.ts` khai **một lần** mọi mục menu theo 4 nhóm cố định (Theo dõi · Vận hành · Chuyên môn · Hệ thống), mỗi mục `{ label, path, icon, tabs? }`: cùng một trang thì cùng tên, cùng icon Phosphor, cùng nhóm tab ở mọi vai trò (test `menuAccess.test.ts`). `tabs` gộp nhiều trang cùng một việc vào một mục menu (4.1); mỗi tab vẫn cần dòng `MENU_ACCESS` và nhãn trong `navigation.i18n.ts` (test bắt nhãn thiếu).
 - `ROLE_PLAN` chỉ chọn cho mỗi role: thứ tự nhóm (nhóm việc chính đứng đầu), nhóm nào chỉ đọc (`readOnly`: thêm "(chỉ đọc)" và thu gọn được) hay chỉ thu gọn (`collapsible`), và 4 mục dock điện thoại. Mục, tab role đó không vào được (theo `MENU_ACCESS`) tự rơi khỏi menu; mục chỉ còn một tab thì mở thẳng trang đó, không hiện tab.
 - Không có nhóm "Khác" hay mục Cài đặt trong menu: Cài đặt ở menu avatar (4.1).
-- `AppShell` giữ toàn bộ khung (sidebar + header + nội dung + Toast) và mount listener socket cảnh báo. `AppSidebar` thuần trình bày, render cùng menu ở 2 breakpoint (rail `w-64` desktop + dock nổi mobile). `AppHeader` giữ tên trang (`h1`) + breadcrumb + khe thanh phạm vi + ngôn ngữ + chuông + menu avatar.
+- `AppShell` giữ toàn bộ khung (sidebar + header + nội dung + Toast) và mount listener socket cảnh báo. `AppSidebar` thuần trình bày, render cùng menu ở 2 breakpoint (rail `w-64` desktop + dock nổi mobile). `AppHeader` giữ tên trang (`h1`) + khe thanh phạm vi + ngôn ngữ + chuông + menu avatar.
 - `RoleLayout` trong `App.tsx` dựng `AppShell` với `roleMenu(user.role)` **lúc chạy**, vì URL của SwiftletCare không có tiền tố role (`/devices` dùng chung 3 role) nên không gắn layout theo nhánh route được.
 - **Thêm trang vào menu:** thêm mục (hoặc tab) vào đúng nhóm trong `menuCatalog.ts`, dòng `MENU_ACCESS` trong `constants/roles.ts` cho các role được vào, và nhãn trong `navigation.i18n.ts`. Cho một role thấy hay không thấy một mục là đổi `MENU_ACCESS`, không sửa danh mục.
 
@@ -1696,9 +1703,9 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | Nhóm | Component |
 |---|---|
 | Nền tảng | `Button` · `Card` · `Badge` · `Input` · `Select` · `Textarea` · `Toggle` · `Avatar` · `DatePicker` (ô ngày dd/mm/yyyy + lịch tháng, thay `<input type="date">`) · `icons.tsx` |
-| Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại) · `FixedRowsTable` (cố định số dòng) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") · `ChoiceChips` (hàng chip chọn một trạng thái; **ngoại lệ của mục 13 "một nút tô đậm"**: chip đang chọn nền charcoal, theo yêu cầu ngày 03/12/2026 cho trang Duyệt & đề xuất và Hồ sơ cấu hình) |
+| Bảng, danh sách | `DataTable` (bảng chuẩn, `onRowClick`, `mobileCard` cho điện thoại, `stickyHeader` ghim tiêu đề cột, `isRowMuted` dòng mờ) · `FixedRowsTable` (cố định số dòng, cùng `stickyHeader`, `isRowMuted`) · `Pagination` · `FilterChip` · `SortChips` · `SearchInput` · `ClearFiltersButton` (nút "Hủy lọc") · `ChoiceChips` (hàng chip chọn một trạng thái; **ngoại lệ của mục 13 "một nút tô đậm"**: chip đang chọn nền charcoal, theo yêu cầu ngày 03/12/2026 cho trang Duyệt & đề xuất và Hồ sơ cấu hình) |
 | Khung, ô số liệu | `SectionCard` (prop `help` mở `InfoTip`) · `InfoTip` (nút (i) giải thích dài) · `RadialGauge` · `Stepper` (thanh tiến độ) · `StableHeight` (giữ chiều cao khung) |
-| Lớp nổi | `Modal` · `ModalFooter` (chân popup form, `ModalParts.tsx`) · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` |
+| Lớp nổi | `Modal` · `ModalFooter` (chân popup form, `ModalParts.tsx`) · `ConfirmModal` · `NoteActionModal` (popup nhập lý do) · `Drawer` · `ActionsMenu` · `SelectMenu` · `useFloatingMenu.ts` · `useVisibleViewport.ts` (popup tránh bàn phím điện thoại) |
 | Trạng thái màn | `EmptyState` (lỗi tải / chưa có farm-nhà-Zone) · `LoadingSkeleton` · `ChartEmptyFrame` (khung biểu đồ khi chưa có dữ liệu, mục 8) · `ComingSoon` (tính năng chưa có API) · `FieldError` (câu lỗi dưới ô) · `ErrorNotice` (lỗi cả khối) · `LoadError` (tải lỗi + Thử lại) · `ErrorBoundary` (lỗi khi render, 13.5) |
 
 **`components/common/`** — có biết domain, ≥ 2 nơi dùng:
@@ -1709,7 +1716,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | `TableEmptyState` | Trạng thái rỗng chuẩn của bảng (truyền vào `FixedRowsTable emptyContent`) | 1.1 |
 | `FilteredEmptyState` | Danh sách trống ngoài bảng: `TableEmptyState` trong khung viền đứt, kèm nút "Xem tất cả →" bỏ lọc khi truyền `onShowAll` (trang Duyệt & đề xuất, Hồ sơ cấu hình) | 1.1 |
 | `StatusDot` | Chấm + chữ trạng thái thiết bị | 2.5 |
-| `ScopeFilter` | Khung lọc Trang trại → Nhà → Zone chung các trang Farm Owner (mặc định tất cả trang trại; ô Nhà khoá khi chưa chọn farm, ô Zone chỉ hiện khi đã chọn nhà), lưu khi chuyển trang (`hooks/shared/useScopeFilter`). Trang có bậc trong `scopeLevelOf` thì tự chọn bậc đó và bỏ mục "Tất cả" | — |
+| `ScopeFilter` | Khung lọc Trang trại → Nhà → Zone chung các trang Farm Owner, Kỹ thuật viên và chuyên gia; **luôn đủ 3 ô** ở mọi trang (mặc định tất cả trang trại; ô chưa chọn được bậc trên, hoặc sâu hơn bậc trang dùng qua `lockHouse` / `lockZone`, thì khoá xám, rê chuột hiện lý do), lưu khi chuyển trang (`hooks/shared/useScopeFilter`). Trang có bậc trong `scopeLevelOf` thì tự chọn bậc đó và bỏ mục "Tất cả" | — |
 | `KpiTile` | Ô chỉ số của hàng KPI mọi role (`tone`, `iconClass`, `badge`, `valueBadge`) | 1.1 |
 | `LanguageToggle` | Công tắc VI/EN (header; menu avatar dưới `sm`) | 4.1 |
 | `NotificationPopover` · `ProfilePopover` · `Toast` | Khung app: chuông, tài khoản, đăng xuất, thông báo nổi | 5.2.1 |

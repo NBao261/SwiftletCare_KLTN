@@ -54,7 +54,8 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'level',
       header: t('col.level'),
-      className: 'w-28',
+      // Đủ cho nhãn dài nhất "Trung bình" trên một dòng
+      className: 'w-36',
       render: alert => <SeverityBadge severity={alert.severity} isMuted={isAlertFinished(alert.status)} />,
     },
     {
@@ -123,7 +124,10 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
       columns={columns}
       rows={alerts}
       getRowKey={alert => alert._id}
+      stickyHeader
       onRowClick={alert => onAction('view', alert)}
+      // Cảnh báo đã đóng (đã xử lý, chuyên gia bác bỏ) mờ đi, cảnh báo còn hiệu lực giữ rõ
+      isRowMuted={alert => alert.status === 'RESOLVED' || alert.status === 'DISMISSED'}
       rowHeight={ROW_HEIGHT}
       pageSize={ALERT_PAGE_SIZE}
       emptyNotice={t('list.emptyTitle')}

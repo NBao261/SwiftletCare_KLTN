@@ -111,7 +111,10 @@ export default function InferredAlertsTable({ alerts, isLoading, onOpenDrawer, p
       columns={columns}
       rows={alerts}
       getRowKey={alert => alert._id}
+      stickyHeader
       onRowClick={onOpenDrawer}
+      // Cảnh báo đã có kết luận mờ đi, cảnh báo chờ kiểm chứng giữ rõ
+      isRowMuted={alert => Boolean(alert.expert_verdict)}
       rowHeight={ROW_HEIGHT}
       pageSize={pageSize}
       emptyNotice={t('Không có cảnh báo nào phù hợp bộ lọc.')}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { PlusIcon, WarningCircleIcon } from '@phosphor-icons/react'
 import { Button, EmptyState } from '@/components/ui'
+import FilteredEmptyState from '@/components/common/FilteredEmptyState'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import ConfirmModal from '@/components/ui/ConfirmModal'
 import HouseTable from '@/components/features/farm-owner/farms/HouseTable'
@@ -162,7 +163,7 @@ export default function FarmOwnerFarmsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-1 flex-col gap-6">
       {/* Khung lọc trên header, dưới xl xuống hàng riêng */}
       <HeaderActions>
         <ScopeFilter scope={routedScope} />
@@ -178,13 +179,15 @@ export default function FarmOwnerFarmsPage() {
       )}
 
       {shownFarms.length === 0 ? (
-        <EmptyState title={t('empty.noMatchTitle')} description={t('empty.noMatchDesc')} />
+        <FilteredEmptyState title={t('empty.noMatchTitle')} description={t('empty.noMatchDesc')} />
       ) : (
-        shownFarms.map(farm => {
+        shownFarms.map((farm, index) => {
           const stats = statsByFarm.get(farm._id) ?? { houses: 0, devices: 0 }
           return (
             <FarmBlock
               key={farm._id}
+              // Thẻ cuối giãn tới chân trang dù bảng ngắn
+              className={index === shownFarms.length - 1 ? 'flex-1' : undefined}
               farm={farm}
               houseCount={stats.houses}
               deviceCount={stats.devices}

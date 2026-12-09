@@ -33,7 +33,7 @@ function HouseStatus({ node }: { node: HouseNode }) {
   if (node.health === 'ALERT') {
     const reason = houseReasonText(node, t, num) || t('health.alert')
     return (
-      <span title={reason} className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-orange-800">
+      <span title={reason} className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-safetyOrange">
         <WarningIcon size={16} weight="fill" className="shrink-0" />
         <span className="truncate">{reason}</span>
       </span>

@@ -1,11 +1,12 @@
-import { useLocation, useNavigate } from 'react-router-dom'
-import { useBreadcrumbStore, type Crumb } from '@/stores/breadcrumbStore'
+import { useLocation } from 'react-router-dom'
+import { useBreadcrumbStore } from '@/stores/breadcrumbStore'
 import { useHeaderSlotStore } from '@/stores/headerSlotStore'
 import { cn } from '@/lib/cn'
 import { useNavigationLabel } from '@/hooks/common/useNavigationLabel'
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle'
 import type { MenuItem, MenuSection } from '@/components/layouts/AppSidebar'
 import { activeTabPath, isMenuItemActive } from '@/lib/menuMatch'
+import { ALL_MENU_ITEMS } from '@/components/layouts/menuCatalog'
 import NotificationPopover from '@/components/common/NotificationPopover'
 import ProfilePopover from '@/components/common/ProfilePopover'
 import LanguageToggle from '@/components/common/LanguageToggle'
@@ -21,7 +22,8 @@ function usePageTitle(menuSections: MenuSection[]): { label: string; to: string 
   const { pathname } = useLocation()
   const navigationLabel = useNavigationLabel()
   const items = [...menuSections.flatMap(section => section.items), ...AVATAR_MENU_PAGES]
-  const match = items.find(item => isMenuItemActive(item, pathname))
+  // Trang ẩn khỏi menu của role (VD Tech mở Tham số từ ngăn thiết bị) vẫn có tên trang, không hiện "SwiftletCare"
+  const match = items.find(item => isMenuItemActive(item, pathname)) ?? ALL_MENU_ITEMS.find(item => isMenuItemActive(item, pathname))
   // Ở một tab: tên trang là tên tab đang mở (W-16), gốc breadcrumb là tab đó
   const tabPath = activeTabPath(match?.tabs ?? [], pathname)
   const tab = match?.tabs?.find(item => item.path === tabPath)
@@ -33,19 +35,10 @@ function usePageTitle(menuSections: MenuSection[]): { label: string; to: string 
 export default function AppHeader({ menuSections, elevated = false }: { menuSections: MenuSection[]; elevated?: boolean }) {
   const setHeaderSlot = useHeaderSlotStore(state => state.setSlot)
   const setTitleSlot = useHeaderSlotStore(state => state.setTitleSlot)
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
   const page = usePageTitle(menuSections)
   const registeredTrail = useBreadcrumbStore(s => s.trail)
-  const rootState = useBreadcrumbStore(s => s.rootState)
   // Tab trình duyệt ghi trang đang xem: mục con (VD tên nhà, Zone) trước, tên trang sau
   useDocumentTitle(registeredTrail.at(-1)?.label, page.label === 'SwiftletCare' ? undefined : page.label)
-
-  // Chỉ trang tự đăng ký breadcrumb (VD Farms drill-down) mới có cấp con
-  const trail: Crumb[] = [
-    { label: page.label, onClick: pathname !== page.to ? () => navigate(page.to, { state: rootState }) : undefined },
-    ...registeredTrail,
-  ]
 
   return (
     // Kính vẽ ở lớp nền -z-10 để kính của popup con không bị cắt; flex-wrap cho thanh phạm vi dưới xl (SH-07)
@@ -59,36 +52,12 @@ export default function AppHeader({ menuSections, elevated = false }: { menuSect
         )}
       />
 
-      {/* Trái: tên trang (h1) → thực thể đang xem; điện thoại xuống tối đa 2 dòng thay vì cắt (SH-05) */}
-      <nav aria-label="breadcrumb" className="order-1 flex min-w-0 flex-1 items-baseline gap-1.5">
-        {trail.map((crumb, i) => {
-          const isRoot = i === 0
-          const isLast = i === trail.length - 1
-          const clickable = !!crumb.onClick && !isLast
-          const textClass = isRoot
-            ? 'text-xl font-extrabold tracking-tight text-charcoal max-sm:line-clamp-2 sm:truncate sm:text-2xl'
-            : isLast
-              ? 'truncate text-sm font-medium text-warmGray'
-              : 'truncate text-sm font-semibold text-charcoal'
-          const CrumbTag = isRoot ? 'h1' : 'span'
-          return (
-            <CrumbTag key={i} className="flex min-w-0 items-baseline gap-1.5">
-              {!isRoot && <span aria-hidden="true" className="shrink-0 text-lg font-medium text-warmGray/40">/</span>}
-              {clickable ? (
-                <button onClick={crumb.onClick} className={cn(textClass, 'text-left transition-opacity hover:opacity-70')}>
-                  {crumb.label}
-                </button>
-              ) : (
-                <span className={textClass} aria-current={isLast ? 'page' : undefined}>
-                  {crumb.label}
-                </span>
-              )}
-            </CrumbTag>
-          )
-        })}
+      {/* Trái: chỉ tên trang (h1); nhà, Zone đang xem đã có ở thanh lọc và nút "← Quay lại", không lặp "/ nhà / Zone"; điện thoại xuống tối đa 2 dòng (SH-05) */}
+      <div className="order-1 flex min-w-0 flex-1 items-baseline gap-1.5">
+        <h1 className="min-w-0 text-xl font-extrabold tracking-tight text-charcoal max-sm:line-clamp-2 sm:truncate sm:text-2xl">{page.label}</h1>
         {/* Chỗ cho huy hiệu của trang, cạnh tên trang; trống thì ẩn */}
         <div ref={setTitleSlot} className="flex shrink-0 items-center self-center empty:hidden" />
-      </nav>
+      </div>
 
       {/* Thanh phạm vi: từ xl cùng hàng tên trang, dưới xl xuống hàng riêng */}
       <div ref={setHeaderSlot} className="order-3 flex basis-full empty:hidden xl:order-2 xl:basis-auto" />
