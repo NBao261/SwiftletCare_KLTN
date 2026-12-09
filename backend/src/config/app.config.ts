@@ -38,6 +38,7 @@ import maintenanceRoutes    from '@/routes/maintenance.route'
 import profileRoutes        from '@/routes/profiles.route'
 import recommendationRoutes from '@/routes/recommendations.route'
 import internalRoutes from '@/routes/internal.route'
+import publicRoutes from '@/routes/public.route'
 
 const app: Application = express()
 
@@ -81,6 +82,7 @@ try {
   logger.warn('Swagger spec không load được — /api-docs sẽ không khả dụng', { err })
 }
 
+app.use('/public',    publicRoutes)
 app.use('/auth',      authRoutes)
 app.use('/admin',     adminRoutes)
 app.use('/system',    systemRoutes)

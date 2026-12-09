@@ -135,12 +135,11 @@ describe('G-04 — Frontend Reviews & Proposals Unit Tests (EXPERT-FR-010, EXPER
   });
 
   describe('API Layer: reviewsApi exports đầy đủ các endpoint theo spec', () => {
-    it('reviewsApi định nghĩa đủ 8 phương thức nghiệp vụ', () => {
+    it('reviewsApi định nghĩa đủ 7 phương thức nghiệp vụ', () => {
       expect(typeof reviewsApi.listReviews).toBe('function');
       expect(typeof reviewsApi.acceptReview).toBe('function');
       expect(typeof reviewsApi.revertReview).toBe('function');
       expect(typeof reviewsApi.listProposals).toBe('function');
-      expect(typeof reviewsApi.submitProposal).toBe('function');
       expect(typeof reviewsApi.approveProposal).toBe('function');
       expect(typeof reviewsApi.rejectProposal).toBe('function');
       expect(typeof reviewsApi.applySuggestion).toBe('function');

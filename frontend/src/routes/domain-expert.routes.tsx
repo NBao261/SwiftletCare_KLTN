@@ -1,4 +1,4 @@
-// Farm Owner vào được trừ Hàng đợi việc và Báo cáo & kết luận; Kỹ thuật viên vào vòng đếm và đọc tham số, lịch đếm, luật thời tiết (G-33)
+// Farm Owner vào được trừ Hàng đợi việc và Báo cáo & kết luận; Kỹ thuật viên chỉ đọc tham số, lịch đếm, luật thời tiết qua đường dẫn; vòng đếm của chuyên gia (BR-22)
 import { lazy } from 'react';
 import { Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import RequireRole from '@/components/auth/RequireRole';
@@ -21,11 +21,11 @@ const DomainExpertRecommendationRulesPage = lazy(() => import('@/pages/domain-ex
 const DomainExpertCountingSchedulePage = lazy(() => import('@/pages/domain-expert/DomainExpertCountingSchedulePage'));
 const DomainExpertCountingRingPage = lazy(() => import('@/pages/domain-expert/DomainExpertCountingRingPage'));
 
-// Hàng đợi việc chỉ của chuyên gia; Farm Owner vào /domain-expert thì mở trang thẩm định cảnh báo, Kỹ thuật viên thì vòng đếm
+// Hàng đợi việc chỉ của chuyên gia; Farm Owner vào /domain-expert thì mở trang thẩm định cảnh báo, Kỹ thuật viên thì về tổng quan
 function DomainExpertIndexRedirect() {
   const isExpert = usePermission('DOMAIN_EXPERT');
   const isTechnician = usePermission('FARM_TECHNICIAN');
-  return <Navigate to={isExpert ? 'queue' : isTechnician ? 'counting-ring' : 'alert-verdicts'} replace />;
+  return <Navigate to={isExpert ? 'queue' : isTechnician ? '/dashboard' : 'alert-verdicts'} replace />;
 }
 
 // Trang quyết định của chuyên gia: Kỹ thuật viên không vào
@@ -78,7 +78,7 @@ export const domainExpertRoutes = (
       <Route path="counting-schedule" element={<DomainExpertCountingSchedulePage />} />
 
       {/* Vòng đếm chim trên khung live */}
-      <Route path="counting-ring" element={<DomainExpertCountingRingPage />} />
+      <Route path="counting-ring" element={decision(<DomainExpertCountingRingPage />)} />
 
       {/* Luật bù phun sương theo thời tiết */}
       <Route path="weather-rules" element={<DomainExpertWeatherRulesPage />} />

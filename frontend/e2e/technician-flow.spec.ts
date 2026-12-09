@@ -57,11 +57,11 @@ test('T1 — đăng nhập vào trang cảnh báo, menu chỉ có phần việc 
   await signInUi(page, 'technician');
   await expect(page).toHaveURL(/\/alerts$/);
 
-  // Việc của thợ tại nhà được giao (G-33); không có trang quyết định của chuyên gia, phân tích, tham số, cài đặt hệ thống
-  for (const label of ['Cảnh báo', 'Tổng quan', 'Chim ra vào', 'Sức khoẻ & báo cáo', 'Công việc', 'Điều khiển tay', 'Thiết bị', 'Trang trại', 'Thu hoạch', 'Cài đặt đếm chim']) {
+  // Việc của thợ tại nhà được giao (G-33); không có trang quyết định của chuyên gia (cả lịch đếm và vòng đếm, BR-22), phân tích, tham số, cài đặt hệ thống
+  for (const label of ['Cảnh báo', 'Tổng quan', 'Chim ra vào', 'Sức khoẻ & báo cáo', 'Công việc', 'Điều khiển tay', 'Thiết bị', 'Trang trại', 'Thu hoạch']) {
     await expect(sidebar(page).getByRole('link', { name: label })).toBeVisible();
   }
-  for (const label of ['Hàng đợi việc', 'Kiểm chứng cảnh báo', 'Luật khuyến nghị', 'Phân tích', 'Tham số điều khiển', 'Cài đặt']) {
+  for (const label of ['Hàng đợi việc', 'Kiểm chứng cảnh báo', 'Luật khuyến nghị', 'Phân tích', 'Tham số điều khiển', 'Cài đặt đếm chim', 'Cài đặt']) {
     await expect(sidebar(page).getByRole('link', { name: label, exact: true })).toHaveCount(0);
   }
   expect(crashes, crashes.join('\n')).toHaveLength(0);
@@ -198,12 +198,14 @@ test('T8 — đánh giá ngày và thu hoạch của nhà được giao: không 
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 
-test('T9 — theo dõi nhà được giao: tổng quan, điều khiển tay, đàn chim, vòng đếm, phân tích (G-33)', async ({ page }) => {
+test('T9 — theo dõi nhà được giao: tổng quan, điều khiển tay, đàn chim, phân tích; vòng đếm của chuyên gia (G-33, BR-22)', async ({ page }) => {
   const crashes = await openAsTechnician(page, '/dashboard');
-  for (const path of ['/dashboard', '/relay-control', '/vision', '/domain-expert/counting-ring', '/analytics']) {
+  for (const path of ['/dashboard', '/relay-control', '/vision', '/analytics']) {
     await page.goto(path);
     await expect(page, path).toHaveURL(new RegExp(`${path}$`));
   }
+  await page.goto('/domain-expert/counting-ring');
+  await expect(page).toHaveURL(/\/403$/);
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 

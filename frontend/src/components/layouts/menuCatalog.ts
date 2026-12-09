@@ -123,10 +123,10 @@ const ROLE_PLAN: Record<Role, { sections: SectionPlan[]; dock: string[]; hide?: 
     dock: ['/dashboard', '/alerts', '/vision', '/health'],
   },
   FARM_TECHNICIAN: {
-    // Vòng đếm thợ vẽ được nên nhóm Chuyên môn không ghi "chỉ đọc"; phân tích, khuyến nghị, ngưỡng và lịch đếm là việc của chủ nhà yến và chuyên gia nên thợ không cần ở menu
-    sections: [{ group: 'monitor' }, { group: 'operations' }, { group: 'manage' }, { group: 'expertise' }],
+    // Nhóm Chuyên môn là việc của chuyên gia (BR-22) nên thợ không có; phân tích, khuyến nghị cũng không cần ở menu
+    sections: [{ group: 'monitor' }, { group: 'operations' }, { group: 'manage' }],
     dock: ['/alerts', '/work-orders', '/dashboard', '/health'],
-    hide: ['/analytics', '/recommendations', '/domain-expert/tuning', '/domain-expert/weather-rules', '/domain-expert/counting-schedule'],
+    hide: ['/analytics', '/recommendations'],
   },
   DOMAIN_EXPERT: {
     // Chuyên gia quyết định ở nhóm Chuyên môn; chỉ giữ ba trang số liệu để đối chiếu khi quyết định, còn việc vận hành, thiết bị là của chủ nhà yến

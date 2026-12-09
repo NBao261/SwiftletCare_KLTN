@@ -112,17 +112,6 @@ export function useCoefficientProposals(
   );
 }
 
-// Farm Owner gửi đề xuất hệ số mờ cho chuyên gia
-export function useSubmitCoefficientProposal() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (zoneId: string) => reviewsApi.submitProposal(zoneId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['expert', 'proposals'] });
-    },
-  });
-}
-
 // Chuyên gia duyệt và áp dụng đề xuất hệ số mờ
 export function useApproveCoefficientProposal() {
   const queryClient = useQueryClient();

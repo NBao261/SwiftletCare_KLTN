@@ -20,6 +20,7 @@ import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { DEFAULT_DETECTION_TUNING } from '@/utils/detectionTuning.util'
 import * as thresholdUpdate from '@/utils/thresholdUpdate.util'
 import type { Role } from '@/types'
+import { allowLegacyOwnerChanges } from '../helpers/legacyOwnerChange'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/socket', () => ({
@@ -48,6 +49,8 @@ afterAll(async () => {
   await mongoose.disconnect()
   await mongod.stop()
 })
+// Mọi mục duyệt ở file này là mục cũ còn chờ; Farm Owner bị chặn sửa: expertOwnsParameters.test.ts
+beforeEach(() => { allowLegacyOwnerChanges() })
 afterEach(async () => {
   jest.restoreAllMocks()
   jest.clearAllMocks()
@@ -84,7 +87,7 @@ async function seed({ withExpert = true } = {}) {
 
 const reviewsOf = (zoneId: unknown) => ParameterReview.find({ zone_id: zoneId }).lean()
 
-describe('mở mục duyệt khi Farm Owner sửa (EXPERT-FR-010)', () => {
+describe('mục duyệt cũ: Farm Owner đã sửa khi còn được sửa (EXPERT-FR-010)', () => {
   it('sửa ngưỡng: áp dụng ngay, gửi xuống thiết bị, mở 1 mục PENDING_REVIEW cũ/mới, chuyên gia được báo', async () => {
     const { expert, zone, t, send } = await seed()
     await send('put', `/farms/zones/${zone._id}/thresholds`, t.owner, { humidity_min: 78 }).expect(200)
@@ -337,19 +340,5 @@ describe('nhóm tham số mới (BR-22, Report 3 4.2.15)', () => {
     const { zone, t, send } = await seed()
     await send('put', `/farms/zones/${zone._id}/detection-tuning/reset`, t.owner).expect(200)
     expect(await ParameterReview.countDocuments({})).toBe(0)
-  })
-
-  it('Farm Technician vẽ lại vòng khi mục của Farm Owner đang chờ: mục ghi vòng mới, chuyên gia duyệt đúng vòng đang chạy', async () => {
-    const { farm, house, t, send } = await seed()
-    const technician = await User.create({ email: `tech-ring-${seq}@test.vn`, password_hash: 'password123', full_name: 'KTV', role: 'FARM_TECHNICIAN' })
-    await Farm.updateOne({ _id: farm._id }, { $push: { members: { user_id: technician._id, role: 'FARM_TECHNICIAN' } } })
-    await House.updateOne({ _id: house._id }, { technicians: [{ user_id: technician._id, primary: true }] })
-    const camera = await CameraNode.create({ device_id: `cam-t-${seq}`, house_id: house._id, status: 'ONLINE' })
-    const path = `/devices/camera-nodes/${camera._id}/counting-ring`
-    await send('put', path, t.owner, { points: RING, into_ring_is_exit: true }).expect(200)
-    await send('put', path, tokenFor(technician._id, 'FARM_TECHNICIAN'), { points: RING.slice(0, 3), into_ring_is_exit: false }).expect(200)
-    expect(await review(camera._id, 'counting_ring')).toMatchObject({
-      status: 'PENDING_REVIEW', new_values: { rings: [{ points: RING.slice(0, 3), into_ring_is_exit: false }] },
-    })
   })
 })

@@ -1,10 +1,13 @@
 import crypto from 'crypto'
 import jwt from 'jsonwebtoken'
+import { Types } from 'mongoose'
 import { CameraNode, IN_SERVICE } from '@/models/device.model'
+import { listKeys, presignedGetUrl } from '@/config/minio.config'
 import { House } from '@/models/houseZone.model'
 import { verifyBrokerCredential } from '@/services/provisionedDevice.service'
 import { scheduleOn, vnDateOf, windowInterval, windowsOn } from '@/utils/countingSchedule.util'
 import { assertHouseAccess } from '@/utils/farmAccess.util'
+import { parseRecordingKey, recordingDayPrefix, recordingStorageAllowed, type StoredSegment } from '@/utils/recordingKey.util'
 import {
   BadRequestError, NotFoundError, ServiceUnavailableError, UnauthorizedError,
 } from '@/utils/appError.util'
@@ -37,20 +40,51 @@ async function viewableCamera(cameraNodeId: string, user: CurrentUser) {
   const secret = env('STREAM_TOKEN_SECRET')
   if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
 
-  const path = `cam-${node.device_id}`
+  return { node, path: streamPathOf(node.device_id), secret }
+}
+
+function streamPathOf(deviceId: string): string {
+  const path = `cam-${deviceId}`
   // "x-raw" trùng tên hình gốc của camera "x"
   if (!STREAM_PATH.test(path) || path.endsWith(RAW_SUFFIX)) {
     throw BadRequestError('device_id của camera không dùng được làm tên stream (chỉ chữ, số, "-", "_", không kết thúc bằng "-raw")')
   }
-  return { node, path, secret }
+  return path
 }
 
-const signViewerToken = (path: string, secret: string) => jwt.sign({ path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
+// guest: token của link khách, chỉ xem trực tiếp (action read), không xem lại bản ghi (playback)
+const signViewerToken = (path: string, secret: string, guest = false) =>
+  jwt.sign(guest ? { path, guest: true } : { path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
 
 // Cùng token cho live stream và xem lại bản ghi của camera đó
 export async function issueStreamToken(cameraNodeId: string, user: CurrentUser) {
   const { path, secret } = await viewableCamera(cameraNodeId, user)
   return { path, token: signViewerToken(path, secret), expires_in: STREAM_TOKEN_TTL_SEC }
+}
+
+// Link khách cho người hướng dẫn xem không cần đăng nhập: `<id camera>.<HMAC của id, khoá STREAM_TOKEN_SECRET>`.
+// Không hết hạn; thu hồi bằng cách đổi STREAM_TOKEN_SECRET (mọi link khách cũ hỏng, token 60 giây tự hết)
+const guestSignature = (cameraNodeId: string, secret: string) =>
+  crypto.createHmac('sha256', secret).update(`guest:${cameraNodeId}`).digest('base64url')
+
+export function guestCode(cameraNodeId: string): string {
+  const secret = env('STREAM_TOKEN_SECRET')
+  if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  return `${cameraNodeId}.${guestSignature(cameraNodeId, secret)}`
+}
+
+// Sai mã, camera đã gỡ hay không có: cùng một 404, không lộ camera nào tồn tại
+export async function issueGuestStreamToken(code: string) {
+  const secret = env('STREAM_TOKEN_SECRET')
+  if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  const [cameraNodeId, signature, ...extra] = code.split('.')
+  if (extra.length || !Types.ObjectId.isValid(cameraNodeId) || !safeEqual(signature, guestSignature(cameraNodeId, secret))) {
+    throw NotFoundError('Không tìm thấy camera')
+  }
+  const node = await CameraNode.findOne({ _id: cameraNodeId, ...IN_SERVICE }).select('device_id').lean()
+  if (!node) throw NotFoundError('Không tìm thấy camera')
+  const path = streamPathOf(node.device_id)
+  return { path, token: signViewerToken(path, secret, true), expires_in: STREAM_TOKEN_TTL_SEC }
 }
 
 export interface TimeSpanIso { start: string; end: string }
@@ -66,11 +100,13 @@ export function clipSpans(spans: Array<{ start: number; end: number }>, start: n
 
 const PLAYBACK_TIMEOUT_MS = 5000
 
-// /list của playback server MediaMTX: [{ start, duration (giây) }]. 404 = không có đoạn nào trong khoảng,
-// 400 = camera chưa ghi lần nào (chưa có thư mục); tham số do backend tự dựng nên 400 không do người dùng
-async function recordedSpans(path: string, secret: string, from: Date, to: Date) {
+// /list của playback server MediaMTX: [{ start, duration (giây) }], các đoạn liền nhau gộp một khoảng. 404 = không có
+// đoạn nào trong khoảng, 400 = camera chưa ghi lần nào (chưa có thư mục); tham số do backend tự dựng nên 400 không do người dùng.
+// Chỉ job chuyển bản ghi lên kho gọi, để biết giờ kết thúc thật của đoạn
+export async function recordedSpans(path: string, from: Date, to: Date) {
   const baseUrl = process.env.MEDIAMTX_PLAYBACK_URL
-  if (!baseUrl) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  const secret = env('STREAM_TOKEN_SECRET')
+  if (!baseUrl || !secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
   const query = new URLSearchParams({
     path, start: from.toISOString(), end: to.toISOString(), token: signViewerToken(path, secret),
   })
@@ -93,25 +129,44 @@ async function recordedSpans(path: string, secret: string, from: Date, to: Date)
 }
 
 export const RECORDED_SESSIONS = ['MORNING_EXIT', 'EVENING_ENTRY'] as const
+// Link ký của một đoạn; hết hạn giữa chừng thì trang tải lại danh sách
+export const RECORDING_URL_TTL_SEC = 3600
 
-// Các phiên của một ngày (giờ VN) theo lịch đếm của nhà, mỗi phiên kèm các đoạn đã ghi
+async function storedSegments(path: string, day: string): Promise<StoredSegment[]> {
+  if (!recordingStorageAllowed()) throw ServiceUnavailableError('Kho bản ghi chưa được cấu hình')
+  try {
+    const keys = await listKeys(recordingDayPrefix(path, day))
+    return keys.flatMap(key => parseRecordingKey(key) ?? []).sort((a, b) => a.start - b.start)
+  } catch {
+    throw ServiceUnavailableError('Kho bản ghi không phản hồi')
+  }
+}
+
+// Các phiên của một ngày (giờ VN) theo lịch đếm của nhà, mỗi phiên kèm khoảng có hình và các đoạn đã lên kho
+// (link ký để trình duyệt tải thẳng từ kho, không qua VPS)
 export async function listRecordings(cameraNodeId: string, date: string | undefined, user: CurrentUser) {
-  const { node, path, secret } = await viewableCamera(cameraNodeId, user)
+  const { node, path } = await viewableCamera(cameraNodeId, user)
   const day = date ?? vnDateOf(new Date())
   const house = await House.findById(node.house_id).select('counting_schedule_history').lean()
   const windows = windowsOn(scheduleOn(house?.counting_schedule_history, day), day)
   const intervals = [windowInterval(day, windows.morning), windowInterval(day, windows.evening)]
-  const spans = await recordedSpans(path, secret, intervals[0].start, intervals[1].end)
-  return {
-    date: day,
-    path,
-    sessions: RECORDED_SESSIONS.map((session, index) => ({
+  const stored = await storedSegments(path, day)
+  const sessions = await Promise.all(RECORDED_SESSIONS.map(async (session, index) => {
+    const [start, end] = [intervals[index].start.getTime(), intervals[index].end.getTime()]
+    const inSession = stored.filter(segment => segment.start < end && segment.end > start)
+    return {
       session,
       start: intervals[index].start.toISOString(),
       end: intervals[index].end.toISOString(),
-      spans: clipSpans(spans, intervals[index].start.getTime(), intervals[index].end.getTime()),
-    })),
-  }
+      spans: clipSpans(inSession, start, end),
+      segments: await Promise.all(inSession.map(async segment => ({
+        start: new Date(segment.start).toISOString(),
+        end: new Date(segment.end).toISOString(),
+        url: await presignedGetUrl(segment.key, RECORDING_URL_TTL_SEC),
+      }))),
+    }
+  }))
+  return { date: day, sessions }
 }
 
 export interface MediaMtxAuthRequest {
@@ -155,8 +210,8 @@ export async function authorizeStream(key: unknown, body: MediaMtxAuthRequest): 
     if (secret && !path.endsWith(RAW_SUFFIX)) {
       for (const token of viewerTokens(body)) {
         try {
-          const payload = jwt.verify(token, secret) as { path?: string }
-          if (payload.path === path) return
+          const payload = jwt.verify(token, secret) as { path?: string; guest?: boolean }
+          if (payload.path === path && !(payload.guest && body.action === 'playback')) return
         } catch { /* hết hạn hoặc sai chữ ký: thử cách truyền token khác */ }
       }
     }

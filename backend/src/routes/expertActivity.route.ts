@@ -42,7 +42,6 @@ router.put('/reviews/:id/reject', param('id').isMongoId(),
 router.get('/proposals',
   ...farmScope, query('status').optional().isString().isIn(['PROPOSED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
   ...pageQuery, validate, expertActivityController.listProposals)
-router.post('/proposals', requireRole('FARM_OWNER'), body('zoneId').isString().isMongoId(), validate, expertActivityController.submitProposal)
 // Trang trại chưa có chuyên gia thì Chủ nhà yến duyệt (service kiểm)
 router.put('/proposals/:id/approve', param('id').isMongoId(), validate, expertActivityController.approveProposal)
 router.put('/proposals/:id/reject', param('id').isMongoId(),

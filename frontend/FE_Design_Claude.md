@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.20.0 · **Cập nhật:** 08/12/2026 · **Thay thế:** v2.19.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.21.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.20.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -56,13 +56,19 @@
 
 ## 0. Changelog
 
-### v2.19.0 → v2.20.0 (Sức khoẻ theo nhà, bảng ghim tiêu đề)
+### v2.20.0 → v2.21.0 (Sức khoẻ theo nhà, bảng ghim tiêu đề)
 
 | # | Thay đổi |
 |---|---|
 | 1 | Trang Sức khoẻ bỏ bảng các ngày (`HealthDayTable`) và ngoại lệ cột STT của bảng đó; các ngày hiện theo nhà ở `features/farm-owner/health/HealthHouseBoard.tsx`. |
 | 2 | `DataTable` / `FixedRowsTable` thêm `stickyHeader` (ghim tiêu đề cột dưới header, theo `--app-header-h` của `AppShell`) và `isRowMuted` (dòng mờ, VD việc đã xong). Mục tiêu cuộn tới (mục lục, nhóm cài đặt) chừa `--app-header-h` trong `scroll-mt`. |
 | 3 | `ui/useVisibleViewport.ts`: vùng nhìn thấy khi bàn phím điện thoại mở, để `Modal` và `Drawer` không bị bàn phím che. |
+
+### v2.19.0 → v2.20.0 (số đo cũ khi mất kết nối, PR #407)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **2.6.1 b:** bộ điều khiển mất kết nối thì số đo cuối và relay hiện xám, ghi "Số đo cũ, không phải trực tiếp" và mốc thời gian, không còn charcoal kèm "An toàn …" hay relay BẬT màu `success`; dòng đồng bộ của khung cảm biến theo 5.5 (Trực tiếp · Tự làm mới · Mất kết nối). |
 
 ### v2.18.0 → v2.19.0 (menu đồng bộ giữa các vai trò)
 
@@ -155,7 +161,7 @@
 | # | Thay đổi |
 |---|---|
 | 1 | **Căn cứ đổi sang Report 3/Report 4** (`docs/reports/`). Chỗ code còn lệch với Report 3/Report 4 ghi ở `docs/reports/project-tracking.md` §6. |
-| 2 | **12.0 viết lại theo Report 3 §2.4:** Farm Owner tự thiết lập thiết bị bằng QR (SF-01), Technician chỉ làm khi có ticket lắp đặt; Technician không sửa ngưỡng/hệ số mờ; Technician chỉ can thiệp tay và xác nhận cảnh báo khi đang giữ ticket; Admin không xác nhận cảnh báo, không can thiệp tay; farm chưa có chuyên gia thì Farm Owner quyết thay (BR-22); chuyên gia duyệt thay đổi của chủ farm (EXPERT-FR-010) và là người duy nhất áp gợi ý hệ số (EXPERT-FR-011); chủ farm xem lịch sử quyết định của chuyên gia (EXPERT-FR-009). |
+| 2 | **12.0 viết lại theo Report 3 §2.4:** Farm Owner tự thiết lập thiết bị bằng QR (SF-01), Technician chỉ làm khi có ticket lắp đặt; Technician không sửa ngưỡng/hệ số mờ; Technician chỉ can thiệp tay và xác nhận cảnh báo khi đang giữ ticket; Admin không xác nhận cảnh báo, không can thiệp tay; farm chưa có chuyên gia thì Farm Owner quyết thay (BR-22); farm có chuyên gia thì chỉ chuyên gia chỉnh tham số, luật và hồ sơ, chủ farm chỉ xem (BR-22, 09/12/2026); chuyên gia xem lại thay đổi tham số khi chủ farm chấp nhận khuyến nghị (EXPERT-FR-010) và là người duy nhất áp gợi ý hệ số (EXPERT-FR-011); chủ farm xem lịch sử quyết định của chuyên gia (EXPERT-FR-009). |
 | 3 | **12.8 nhóm role:** thêm `SETUP_ROLES` (Farm Owner · Technician); kiểm chứng cảnh báo, tham số phát hiện, vòng đếm, lịch đếm chuyển sang `FARM_SIDE_ROLES` (Farm Owner ghi khi farm chưa có chuyên gia); `EXPERT_ONLY` chỉ còn kết luận, duyệt thay đổi, duyệt đề xuất; `HARVEST_ROLES` đích bỏ Admin. |
 | 4 | **2.5, 2.6.1:** trạng thái thiết bị theo vòng đời Report 3 §6.6 (`ERROR`/`DEGRADED` không dùng); thêm trạng thái cảnh báo `DISMISSED` (Đã bác bỏ); NH3/CO2 là ngưỡng cảnh báo của Zone; bỏ "Quá lạnh (sưởi)"; mốc 20 giây của nhãn bộ điều khiển và các mốc của điểm cân bằng Zone là hằng số tự chọn của giao diện (Report 3 §4.5). |
 | 5 | **6.2 thuật ngữ** thêm nhóm thiết lập thiết bị, kiểm chứng, đồng bộ cấu hình, vòng đếm, lịch đếm; "Bộ điều khiển / Controller" thay chữ PLC; "Loa dẫn dụ / Attractant speaker" theo Report 3. |
@@ -473,10 +479,10 @@ Màu **không** gắn với loại cảm biến — gắn với **trạng thái 
 |---|---|---|---|---|---|
 | **Cam** — vượt ngưỡng | Thiết bị hoạt động **và** giá trị ngoài ngưỡng | Nền `climateOrange/[0.06]`, viền `climateOrange/40` | Nền `climateOrange` đặc, icon trắng | `climateOrange` | "Ngoài ngưỡng an toàn" |
 | **Xanh** — trong ngưỡng | Thiết bị hoạt động **và** giá trị trong ngưỡng | Nền trắng, viền `warmGray/15` | Nền `warmGray/10`, icon `success` (`#B5D32C`) | charcoal | "An toàn …" |
-| **Xám đen** — thiết bị không hoạt động | Không có SensorNode `ONLINE` (offline / chưa kết nối) | Nền trắng | Nền `warmGray/10`, icon charcoal | charcoal (số đo cuối, chỉ để tham khảo) | "An toàn …" |
+| **Xám** — số đo cũ, thiết bị không hoạt động | Đã có danh sách thiết bị và không có SensorNode `ONLINE` (offline / chưa kết nối); đang tải hoặc tải lỗi thì chưa coi là số cũ | Nền trắng | Nền `warmGray/10`, icon charcoal | `warmGray` (số đo cuối, chỉ để tham khảo) | "Số đo cũ, không phải trực tiếp" |
 | Không có dữ liệu | Chưa có số đo, đang tải, hoặc chọn "Tất cả nhà yến" | Nền trắng | Icon charcoal | `_` màu `warmGray` | Trống khi chọn "Tất cả" |
 
-Âm thanh không có ngưỡng nên icon luôn charcoal. Relay ở khung *Phân hệ điều khiển*: BẬT `success`, TẮT `warmGray`, "Quá nóng" (thông gió) `climateOrange`, không có dữ liệu hoặc chọn "Tất cả" hiện `_`. Hệ thống không có sưởi (Report 3 §8): nhãn "Quá lạnh (sưởi)" còn trong code là nợ 13.14, chỉ được gỡ.
+Âm thanh không có ngưỡng nên icon luôn charcoal. Dưới tiêu đề khung cảm biến có một dòng đồng bộ theo 5.5: "Trực tiếp · cập nhật …" (chấm `success` nhấp nháy, tắt khi người dùng bật giảm chuyển động), "Tự làm mới · cập nhật …" khi mất socket, hoặc "Mất kết nối · số đo cuối lúc …" màu `climateOrange` khi số đo cũ. Relay ở khung *Phân hệ điều khiển*: BẬT `success`, TẮT `warmGray`, "Quá nóng" (thông gió) `climateOrange`, không có dữ liệu hoặc chọn "Tất cả" hiện `_`; khi số đo cũ, relay giữ chữ BẬT/TẮT cuối nhưng vòng và chữ xám, khung có nhãn "Mất kết nối" và dòng "Mất kết nối · trạng thái cuối lúc …". Hệ thống không có sưởi (Report 3 §8): nhãn "Quá lạnh (sưởi)" còn trong code là nợ 13.14, chỉ được gỡ.
 
 Các mốc của điểm cân bằng Zone (`ZoneBalanceCard`: ≥ 90 "Rất tối ưu", ≥ 80 "Tối ưu" xanh, ≥ 65 "Bình thường" cam) **không có nguồn nuôi yến** — chỉ để tô màu, không phải ngưỡng cảnh báo; giao diện không tự đặt dải màu nào cho tỷ lệ chim về. Cảnh báo tỷ lệ chim về là `LOW_RETURN_RATE` theo `return_rate_drop_pct` của nhà yến (VISION-FR-011, BR-21). Các mốc này đã ghi ở Report 3 §4.5; đổi giá trị thì sửa cả ở đó.
 
@@ -1112,16 +1118,16 @@ module.exports = {
 | Lịch sử quyết định của chuyên gia (EXPERT-FR-009) | R (xem, được báo từng quyết định) | R | – | – |
 | Trạng thái sức khỏe nhà yến theo ngày, đánh giá ngày từ quan sát của mình (MF-06) | R | R | R (nhà được giao) | – |
 | Báo cáo ngày/tuần/tháng, tải PDF/CSV | R | R | R (nhà được giao) | – |
-| Mức của chỉ số sức khỏe theo nhà yến (BR-28) | R (farm có chuyên gia: mở mục duyệt, BR-22) | R (xem lại thay đổi của chủ farm) | – | – |
-| Duyệt thay đổi ngưỡng/hệ số của chủ farm (EXPERT-FR-010) | I | R | – | – |
+| Mức của chỉ số sức khỏe theo nhà yến (BR-28) | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | – | – |
+| Xem lại thay đổi tham số khi chủ farm chấp nhận khuyến nghị (EXPERT-FR-010) | I | R | – | – |
 | Thông báo ngoài ứng dụng (Telegram, push) | R | – (chỉ trong ứng dụng) | R (cảnh báo nhà được giao, nhận trước chủ nhà yến) | – |
 | Xác nhận (acknowledge) cảnh báo | R | – | R (nhà được giao, ghi nguyên nhân tại chỗ) | – |
 | Kiểm chứng cảnh báo suy luận, viết kết luận | I (đọc kết luận; kiểm chứng thay khi farm chưa có chuyên gia, BR-22) | R | R (trả lời kiểm tra tại chỗ, EXPERT-FR-021) | – |
 | Can thiệp tay relay có thời hạn | R | – | R (nhà được giao) | – |
-| Ngưỡng Zone, reset mặc định | R | R | I (nhà được giao) | I |
-| Hệ số logic mờ | R (áp gợi ý chỉ khi farm chưa có chuyên gia) | R (duyệt thay đổi của chủ farm, áp gợi ý) | I (nhà được giao) | I |
-| Tham số phát hiện, vòng đếm, lịch đếm theo mùa | R (farm có chuyên gia: mở mục duyệt, BR-22) | R (xem lại thay đổi của chủ farm) | R vòng đếm; I tham số phát hiện, lịch đếm | I |
-| Luật bù thời tiết, hồ sơ cấu hình (nháp), luật khuyến nghị | R (farm có chuyên gia: gửi đề xuất, chỉ có hiệu lực khi chuyên gia duyệt, BR-22) | R (duyệt đề xuất của chủ farm) | I (luật bù thời tiết, khuyến nghị của nhà được giao) | – |
+| Ngưỡng Zone, reset mặc định | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | I (nhà được giao) | I |
+| Hệ số logic mờ | I (farm có chuyên gia, BR-22); R khi farm chưa có (cả áp gợi ý) | R (áp gợi ý) | I (nhà được giao) | I |
+| Tham số phát hiện, vòng đếm, lịch đếm theo mùa | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | I | I |
+| Luật bù thời tiết, hồ sơ cấu hình (nháp), luật khuyến nghị | I (farm có chuyên gia: áp hồ sơ đã duyệt, chấp nhận khuyến nghị, BR-22); R khi farm chưa có, trừ duyệt hồ sơ | R (đặt luật, soạn và duyệt hồ sơ) | I (luật bù thời tiết, khuyến nghị của nhà được giao) | – |
 | Đăng ký thiết bị bằng nhãn QR, gán Zone bằng mã QR tầng, dời, gỡ (SF-01) | R (farm mình) | – | – | – |
 | Lệnh từ xa, OTA, file loa | – (chỉ xem) | – | R khởi động lại (nhà được giao); I file loa | – |
 | Kho thiết bị: thêm, in nhãn QR, cấp lại/thu hồi khoá | – | – | – | R |
@@ -1141,7 +1147,7 @@ Nguồn: Report 3 §2.4. Technician là Farm Technician, nhân viên của chủ
 ```
 Farm Owner (luồng chính — UI MẪU)
 ├── Riêng:     /dashboard · /analytics · /vision · /harvests (ghi)
-├── Đích (Report 3): đọc kết luận + lịch sử quyết định của chuyên gia · gửi đề xuất hệ số cho chuyên gia
+├── Đích (Report 3): đọc kết luận + lịch sử quyết định của chuyên gia · xem tham số chuyên gia đặt (BR-22)
 ├── Thiết lập thiết bị (SF-01, mobile là chính; web là đích): quét nhãn, quét mã tầng, tiến trình setup, in mã tầng
 ├── Dùng chung với Domain Expert (Domain Expert chỉ đọc, ẩn nút ghi bằng usePermission):
 │              /dashboard · /analytics · /vision (live stream) · /harvests (xem) · báo cáo sức khỏe Zone (đích)
@@ -1345,14 +1351,14 @@ Trường hợp đặc biệt: hạ tầng không gắn nghiệp vụ nào (`use
    | Nhóm | Gồm | Dùng cho |
    |---|---|---|
    | `FARM_SIDE_ROLES` | Farm Owner · Domain Expert | So sánh nhà (`/analytics?tab=houses`, `/overview` chuyển sang đó) |
-   | `FARM_WORK_ROLES` | Farm Owner · Domain Expert · Farm Technician | Màn của nhà yến cho cả ba vai trò trại: tổng quan, phân tích, đếm chim, sức khoẻ và đánh giá ngày, phiếu công việc, bảo trì, khuyến nghị, vòng đếm, tham số chỉ đọc. Kỹ thuật viên chỉ thấy nhà được giao; nút backend trả 403 thì ẩn bằng `usePermission` |
+   | `FARM_WORK_ROLES` | Farm Owner · Domain Expert · Farm Technician | Màn của nhà yến cho cả ba vai trò trại: tổng quan, phân tích, đếm chim, sức khoẻ và đánh giá ngày, phiếu công việc, bảo trì, khuyến nghị, tham số chỉ đọc (vòng đếm thuộc `EXPERT_DECISION_ROLES`). Kỹ thuật viên chỉ thấy nhà được giao; nút backend trả 403 thì ẩn bằng `usePermission` |
    | `RELAY_CONTROL_ROLES` | Farm Owner · Farm Technician | Điều khiển tay relay (`/relay-control`) |
    | `HARVEST_ROLES` | Farm Owner · Domain Expert · Farm Technician | Thu hoạch: Farm Owner ghi và xác nhận, kỹ thuật viên ghi lần chờ xác nhận, chuyên gia chỉ xem |
    | `FARM_STRUCTURE_ROLES` | Farm Owner · Domain Expert · Farm Technician | Trang trại, nhà, Zone |
    | `DEVICE_LIST_ROLES` | Admin + `FARM_STRUCTURE_ROLES` | `/devices` (mỗi role một trang) |
    | `DEVICE_SETUP_ROLES` | Farm Owner | Lắp thiết bị (SF-01) |
    | `ALERT_ROLES` | Admin · Farm Owner · Farm Technician | `/alerts`; Domain Expert dùng trang kiểm chứng |
-   | `EXPERT_DECISION_ROLES` | Domain Expert · Farm Owner | Trang quyết định `/domain-expert/*` (Farm Owner ghi theo BR-22) |
+   | `EXPERT_DECISION_ROLES` | Domain Expert · Farm Owner | Trang quyết định `/domain-expert/*`, cả vòng đếm (Farm Owner chỉ xem trên farm có chuyên gia, quyết thay trên farm chưa có; BR-22) |
    | `EXPERT_ROLES` | Domain Expert | Hàng đợi việc, báo cáo và kết luận |
    | `ADMIN_ONLY` | Admin | Quản trị hệ thống, kho thiết bị và in nhãn |
 

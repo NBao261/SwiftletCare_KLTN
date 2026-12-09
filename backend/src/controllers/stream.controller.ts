@@ -6,6 +6,10 @@ export const getStreamToken = asyncHandler(async (req: Request, res: Response) =
   res.json({ success: true, data: await streamService.issueStreamToken(req.params.id, req.user) })
 })
 
+export const getGuestStreamToken = asyncHandler(async (req: Request, res: Response) => {
+  res.json({ success: true, data: await streamService.issueGuestStreamToken(req.params.code) })
+})
+
 export const listRecordings = asyncHandler(async (req: Request, res: Response) => {
   const date = typeof req.query.date === 'string' ? req.query.date : undefined
   res.json({ success: true, data: await streamService.listRecordings(req.params.id, date, req.user) })

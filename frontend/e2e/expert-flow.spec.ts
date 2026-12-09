@@ -133,31 +133,19 @@ test('B3 — sửa ngưỡng khí CO2 của Zone rồi khôi phục, quyền s�
   expect(crashes, crashes.join('\n')).toHaveLength(0);
 });
 
-test('B4 — duyệt thay đổi ngưỡng của chủ nhà yến (BR-22, EXPERT-FR-010)', async ({ page, request }) => {
+test('B4 — chủ nhà yến của trại có chuyên gia chỉ xem ngưỡng, không mở mục duyệt (BR-22)', async ({ request }) => {
   const owner = await signIn(request, 'owner');
   const expertApi = await signIn(request, 'expert');
 
-  // Chủ nhà yến sửa ngưỡng NH3: áp ngay và mở một mục chờ duyệt; đổi qua lại hai giá trị nên chạy lại không trôi
   const current = await readThresholds(expertApi, zoneA);
   const nextNh3 = current.nh3_max === 25 ? 26 : 25;
-  expect((await owner.put(`/farms/zones/${zoneA}/thresholds`, { ...current, nh3_max: nextNh3 })).ok()).toBe(true);
+  expect((await owner.put(`/farms/zones/${zoneA}/thresholds`, { ...current, nh3_max: nextNh3 })).status()).toBe(403);
+  expect((await readThresholds(expertApi, zoneA)).nh3_max).toBe(current.nh3_max);
 
   const pending = await expertApi.data<Review[]>(
     await expertApi.get(`/expert-activity/reviews?farmId=${farmId}&zoneId=${zoneA}&status=PENDING_REVIEW`),
   );
-  const review = pending.find(item => item.group === 'thresholds');
-  expect(review, 'mục duyệt ngưỡng vừa mở').toBeTruthy();
-
-  const crashes = await openAsExpert(page, '/domain-expert/reviews', { farmId });
-  await expect(page.getByText('Thay đổi ngưỡng môi trường').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Giữ thay đổi' }).first().click();
-  await expect(page.getByText('Đã giữ thay đổi tham số.')).toBeVisible();
-
-  const accepted = await expertApi.data<Review[]>(
-    await expertApi.get(`/expert-activity/reviews?farmId=${farmId}&zoneId=${zoneA}&status=ACCEPTED`),
-  );
-  expect(accepted.some(item => item._id === review!._id)).toBe(true);
-  expect(crashes, crashes.join('\n')).toHaveLength(0);
+  expect(pending.some(item => item.group === 'thresholds')).toBe(false);
 });
 
 test('B5 — tạo hồ sơ cấu hình, duyệt rồi lưu trữ (EXPERT-FR-014, 015)', async ({ page, request }) => {

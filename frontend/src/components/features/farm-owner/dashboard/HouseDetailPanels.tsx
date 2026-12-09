@@ -32,6 +32,7 @@ export default function HouseDetailPanels({ scope }: { scope: ScopeFilterState }
           controlMode={env.controlMode}
           controlOutput={env.controlOutput}
           tooHot={anomalies?.tooHot ?? false}
+          staleSince={env.staleSince}
         />
         <OutdoorWeatherCard zoneId={zone?._id} houseId={houseId} />
       </div>

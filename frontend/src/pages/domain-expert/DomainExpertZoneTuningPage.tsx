@@ -19,7 +19,7 @@ import {
   useZoneHouseId, useSaveReturnRateDrop,
 } from '@/hooks/domain-expert/useZoneTuning';
 import { useExpertVerdictStats } from '@/hooks/domain-expert/useExpertAlerts';
-import { useApplySuggestion, useCoefficientProposals, useSubmitCoefficientProposal } from '@/hooks/domain-expert/useExpertReviews';
+import { useApplySuggestion, useCoefficientProposals } from '@/hooks/domain-expert/useExpertReviews';
 import { useExpertDecisionRights } from '@/hooks/domain-expert/useExpertDecisionRights';
 import { usePermission } from '@/hooks/common/usePermission';
 
@@ -32,7 +32,6 @@ const FAILED_MESSAGE: Record<string, string> = {
   'Đã lưu tham số phát hiện': 'Lưu tham số phát hiện thất bại',
   'Đã khôi phục tham số phát hiện mặc định': 'Khôi phục tham số phát hiện thất bại',
   'Đã áp dụng gợi ý hệ số cho Zone': 'Áp dụng gợi ý hệ số thất bại',
-  'Đã gửi đề xuất hệ số cho chuyên gia duyệt': 'Gửi gợi ý hệ số thất bại',
   'Đã lưu mức giảm tỷ lệ chim về của nhà': 'Lưu mức giảm tỷ lệ chim về thất bại',
   'Đã khôi phục mức giảm tỷ lệ chim về mặc định': 'Khôi phục mức giảm tỷ lệ chim về thất bại',
 }
@@ -65,9 +64,8 @@ export default function DomainExpertZoneTuningPage() {
   const updateDetection = useUpdateDetectionTuning(zoneId);
   const resetDetection = useResetDetectionTuning(zoneId);
   const applySuggestion = useApplySuggestion();
-  const submitProposal = useSubmitCoefficientProposal();
-  // Farm Owner sửa mọi tham số (chuyên gia duyệt sau); gợi ý hệ số ở farm có chuyên gia thì gửi duyệt
-  const { canDecide, canEditParameters, ownerNeedsExpert } = useExpertDecisionRights();
+  // Farm có chuyên gia thì Farm Owner chỉ xem
+  const { canDecide, canEditParameters } = useExpertDecisionRights();
 
   // Mức giảm tỷ lệ chim về thuộc nhà chứa Zone đang chọn
   const { data: houseId } = useZoneHouseId(zoneId);
@@ -76,27 +74,19 @@ export default function DomainExpertZoneTuningPage() {
   const returnRateDrop = useSaveReturnRateDrop(selectedFarmId);
 
   // Báo kết quả lưu, kể cả lỗi; trả về true khi lưu được
-  function notify(action: Promise<unknown>, doneMessage: string, reviewed = true): Promise<boolean> {
-    const message = ownerNeedsExpert && reviewed ? `${t(doneMessage)}. ${t('Chuyên gia sẽ xem lại thay đổi này.')}` : t(doneMessage);
+  function notify(action: Promise<unknown>, doneMessage: string): Promise<boolean> {
     return action
-      .then(() => { push(message); return true; })
+      .then(() => { push(t(doneMessage)); return true; })
       .catch(error => { push(apiErrorMessage(error, t(FAILED_MESSAGE[doneMessage] ?? 'Lưu thất bại')), 'error'); return false; });
   }
 
-  // Gợi ý hệ số: người được quyết thì áp ngay, Farm Owner ở farm có chuyên gia thì gửi chuyên gia duyệt
+  // Gợi ý hệ số: người được quyết thì áp ngay
   let suggestionAction: SuggestionAction | undefined;
   if (zoneId && canDecide) {
     suggestionAction = {
       label: t('Áp dụng gợi ý'),
       loading: applySuggestion.isPending,
-      onClick: () => notify(applySuggestion.mutateAsync(zoneId), 'Đã áp dụng gợi ý hệ số cho Zone', false),
-    };
-  }
-  if (zoneId && ownerNeedsExpert) {
-    suggestionAction = {
-      label: t('Gửi chuyên gia duyệt'),
-      loading: submitProposal.isPending,
-      onClick: () => notify(submitProposal.mutateAsync(zoneId), 'Đã gửi đề xuất hệ số cho chuyên gia duyệt', false),
+      onClick: () => notify(applySuggestion.mutateAsync(zoneId), 'Đã áp dụng gợi ý hệ số cho Zone'),
     };
   }
 
@@ -119,7 +109,7 @@ export default function DomainExpertZoneTuningPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-climateOrange/10 px-4 py-3 text-sm text-charcoal">
           <span className="flex items-center gap-2.5">
             <Sparkles className="h-4 w-4 shrink-0 text-climateOrange" />
-            {t('Zone này có {{n}} đề xuất hệ số mờ của chủ nhà yến đang chờ chuyên gia duyệt.', { n: pendingProposalsCount })}
+            {t('Zone này có {{n}} đề xuất hệ số mờ đang chờ chuyên gia duyệt.', { n: pendingProposalsCount })}
           </span>
           <Link to="/domain-expert/reviews" className="inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline">
             {t('Xem đề xuất')}
@@ -131,7 +121,6 @@ export default function DomainExpertZoneTuningPage() {
       {/* key theo Zone: đổi Zone thì khối dựng lại, không mang số chưa lưu của Zone trước sang Zone mới */}
       {/* Lưới 2x2: hai khung cùng hàng cao bằng nhau (khung giãn theo ô lưới, thanh Lưu ở đáy khung) */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <fieldset disabled={!canEditParameters} className="contents">
             <ThresholdColumn
               key={zoneId ?? 'none'}
               data={thresholds.data}
@@ -140,11 +129,9 @@ export default function DomainExpertZoneTuningPage() {
               isResetting={resetThresholds.isPending}
               onSave={values => notify(updateThresholds.mutateAsync(values), 'Đã lưu ngưỡng môi trường')}
               onReset={() => notify(resetThresholds.mutateAsync(), 'Đã khôi phục ngưỡng mặc định')}
-              readOnly={isTechnician}
+              readOnly={!canEditParameters}
             />
-          </fieldset>
 
-          <fieldset disabled={!canEditParameters} className="contents">
             <FuzzyTuningColumn
               key={zoneId ?? 'none'}
               data={fuzzy.data}
@@ -155,10 +142,9 @@ export default function DomainExpertZoneTuningPage() {
               isSuggestionLoading={suggestion.isLoading}
               suggestionAction={suggestionAction}
               showSuggestion={!isTechnician}
+              readOnly={!canEditParameters}
             />
-          </fieldset>
 
-          <fieldset disabled={!canEditParameters} className="contents">
             <ReturnRateDropCard
               houseName={house?.name}
               value={house?.bird_count_tuning?.return_rate_drop_pct}
@@ -166,10 +152,9 @@ export default function DomainExpertZoneTuningPage() {
               isResetting={returnRateDrop.reset.isPending}
               onSave={value => house && notify(returnRateDrop.update.mutateAsync({ houseId: house._id, value }), 'Đã lưu mức giảm tỷ lệ chim về của nhà')}
               onReset={() => (house ? notify(returnRateDrop.reset.mutateAsync(house._id), 'Đã khôi phục mức giảm tỷ lệ chim về mặc định') : undefined)}
+              readOnly={!canEditParameters}
             />
-          </fieldset>
 
-          <fieldset disabled={!canEditParameters} className="contents">
             <DetectionColumn
               key={zoneId ?? 'none'}
               data={detection.data}
@@ -179,8 +164,8 @@ export default function DomainExpertZoneTuningPage() {
               isResetting={resetDetection.isPending}
               onSave={values => notify(updateDetection.mutateAsync(values), 'Đã lưu tham số phát hiện')}
               onReset={() => notify(resetDetection.mutateAsync(), 'Đã khôi phục tham số phát hiện mặc định')}
+              readOnly={!canEditParameters}
             />
-          </fieldset>
       </div>
 
     </div>

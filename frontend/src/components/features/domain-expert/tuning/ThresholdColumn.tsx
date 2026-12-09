@@ -16,11 +16,11 @@ interface Props {
   isLoading: boolean
   isSaving: boolean
   isResetting: boolean
+  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  readOnly?: boolean
   onSave: (v: Partial<ExpertThresholds>) => void
   // Trả về true khi khôi phục được: ô đang sửa dở cũng về mặc định theo
   onReset: () => Promise<boolean> | undefined
-  // Farm Technician: chỉ đọc số đang áp dụng, không có ô nhập, nút Lưu, nút Khôi phục
-  readOnly?: boolean
 }
 
 // 7 ngưỡng của Zone; khoảng giá trị là khoảng đo cảm biến của backend (THRESHOLD_LIMITS), không tự chọn
@@ -105,13 +105,13 @@ export default function ThresholdColumn({ data, isLoading, isSaving, isResetting
           const limit = THRESHOLD_LIMITS[field.key]
           return { label: t(field.label), range: `Phạm vi: ${limit.min}–${limit.max} ${t(limit.unit)}` }
         })} />}
-        action={(
+        action={!readOnly && (
           <Button variant="icon" size="sm" onClick={() => setResetOpen(true)} aria-label={t('Khôi phục mặc định')} title={t('Khôi phục mặc định')}>
             <ArrowCounterClockwiseIcon size={16} weight="bold" />
           </Button>
         )}
       >
-        <fieldset disabled={isSaving} className="divide-y divide-warmGray/10">
+        <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
           {FIELDS.map(field => {
             const limit = THRESHOLD_LIMITS[field.key]
             return (
@@ -122,7 +122,7 @@ export default function ThresholdColumn({ data, isLoading, isSaving, isResetting
         </fieldset>
 
         {saveAttempted && hasErrors && <ErrorNotice>{t('Sửa các ô báo lỗi rồi lưu lại')}</ErrorNotice>}
-        <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={handleCancel} />
+        {!readOnly && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={handleCancel} />}
       </SectionCard>
 
       <ConfirmModal

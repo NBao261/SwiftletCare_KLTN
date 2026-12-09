@@ -182,6 +182,8 @@ numpy>=1.26,<3
 onnxruntime-gpu[cuda,cudnn]>=1.30,<1.31  # chỉ chạy GPU NVIDIA (mục 18.4 bước 0); Pascal dùng >=1.26,<1.27
 supervision>=0.30.9,<0.31       # ByteTrack, LineZone; 0.31 mới ra 16/10/2026
 paho-mqtt>=2.0,<3
+pillow>=13.0,<14                # chữ tiếng Việt có dấu trên luồng (đã kèm supervision)
+matplotlib>=3.11,<3.12          # phông DejaVu Sans Bold đi kèm (đã kèm supervision)
 PyYAML>=6.0,<7
 python-dotenv>=1.0,<2
 loguru>=0.7,<1
@@ -198,6 +200,8 @@ pytest>=8,<9
 | `onnxruntime-openvino` | 1.24.1 (26/02/2026) | Chỉ cho CPU Intel |
 | `supervision` | 0.30.9 (08/10/2026) | Bản vá cuối của nhánh 0.30 |
 | `opencv-python` | 4.14.x | |
+| `pillow` | 13.0.x | Đã kèm `supervision`; vẽ dòng "Ra · Vào · Tổng" có dấu lên luồng (`pipeline.draw`, VISION-FR-014) |
+| `matplotlib` | 3.11.x | Đã kèm `supervision`; chỉ dùng phông DejaVu Sans Bold đi kèm, có đủ dấu tiếng Việt |
 
 Khi muốn nâng phiên bản: nâng từng gói một, chạy lại `pytest` và một clip test (mục 7.9). Số đếm không đổi thì mới giữ bản mới.
 

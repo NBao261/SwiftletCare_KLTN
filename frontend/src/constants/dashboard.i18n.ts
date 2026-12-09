@@ -1,5 +1,5 @@
 import type { Dictionary } from '@/lib/i18n'
-import { prefixLabels, alertStatusDict, alertTypeDict } from '@/constants/enumLabels.i18n'
+import { prefixLabels, alertStatusDict, alertTypeDict, deviceStatusDict } from '@/constants/enumLabels.i18n'
 
 const vi = {
   'page.houseLabel': 'Chọn nhà yến để xem số liệu',
@@ -81,6 +81,10 @@ const vi = {
   'scope.lock.needFarm': 'Chọn trang trại trước rồi mới chọn nhà',
   'scope.lock.needHouse': 'Chọn nhà trước rồi mới chọn Zone',
   'env.pickHouse': 'Chọn 1 nhà yến ở bộ lọc góc trên để xem số liệu cảm biến',
+  'env.live': 'Trực tiếp · cập nhật {ago}',
+  'env.polling': 'Tự làm mới · cập nhật {ago}',
+  'env.offline': 'Mất kết nối · số đo cuối lúc {time} ({ago})',
+  'control.offline': 'Mất kết nối · trạng thái cuối lúc {time} ({ago})',
 
 
   'env.temperature': 'Nhiệt độ',
@@ -124,13 +128,15 @@ const vi = {
   'camera.connecting': 'Đang mở luồng trực tiếp…',
   'camera.failed': 'Không mở được luồng trực tiếp',
   'camera.failedDesc': 'Máy chủ video chưa sẵn sàng hoặc mạng chập chờn.',
+  'camera.guestInvalid': 'Link xem camera không còn hiệu lực',
+  'camera.guestInvalidDesc': 'Link sai hoặc đã bị thu hồi. Hãy xin link mới.',
   'camera.retry': 'Thử lại',
   'camera.expand': 'Phóng to khung camera',
   'camera.collapse': 'Thu nhỏ khung camera',
-  'camera.boxesHint': 'Khung xanh quanh chim do máy đếm vẽ sẵn',
+  'camera.boxesHint': 'Khung xanh quanh chim và dòng số ra, vào, tổng trong ngày ở góc dưới do máy đếm vẽ sẵn trên hình',
 
   'replay.title': 'Xem lại phiên đếm',
-  'replay.subtitle': 'Camera cửa · {house} · lưu 7 ngày',
+  'replay.subtitle': 'Camera cửa · {house} · lưu 15 ngày',
   'replay.pickDate': 'Chọn ngày',
   'replay.pickSession': 'Chọn phiên',
   'replay.today': 'Hôm nay',
@@ -139,11 +145,11 @@ const vi = {
   'replay.loading': 'Đang tải bản ghi…',
   'replay.loadError': 'Không tải được danh sách bản ghi',
   'replay.empty': 'Không có bản ghi của phiên này',
-  'replay.emptyDesc': 'Phiên chưa tới, camera không gửi hình trong phiên, hoặc bản ghi đã quá 7 ngày.',
+  'replay.emptyDesc': 'Phiên chưa tới hoặc vừa ghi (bản ghi có sau khoảng 20 phút), camera không gửi hình trong phiên, hoặc bản ghi đã quá 15 ngày.',
   'replay.play': 'Phát phiên',
   'replay.opening': 'Đang mở bản ghi…',
   'replay.failed': 'Không phát được bản ghi',
-  'replay.failedDesc': 'Máy chủ video chưa sẵn sàng hoặc mạng chập chờn.',
+  'replay.failedDesc': 'Kho bản ghi chưa sẵn sàng hoặc mạng chập chờn.',
   'replay.seek': 'Bấm vào thanh để xem từ lúc đó',
   'replay.recorded': 'Có hình',
   'replay.gap': 'Camera mất kết nối',
@@ -152,6 +158,7 @@ const vi = {
 
   'log.retry': 'Thử lại',
   ...prefixLabels('alertStatus.', alertStatusDict.vi),
+  ...prefixLabels('deviceStatus.', deviceStatusDict.vi),
   ...prefixLabels('alertType.', alertTypeDict.vi),
   'kpi.openAlerts': 'Cảnh báo chưa xử lý',
   'scada.manualUntil': 'Điều khiển tay tới {time}',
@@ -240,6 +247,10 @@ const en: Record<DashboardKey, string> = {
   'scope.lock.needFarm': 'Choose a farm first, then a house',
   'scope.lock.needHouse': 'Choose a house first, then a Zone',
   'env.pickHouse': 'Pick a house in the filter at the top to see sensor readings',
+  'env.live': 'Live · updated {ago}',
+  'env.polling': 'Auto-refresh · updated {ago}',
+  'env.offline': 'Offline · last reading at {time} ({ago})',
+  'control.offline': 'Offline · last state at {time} ({ago})',
 
 
   'env.temperature': 'Temperature',
@@ -283,13 +294,15 @@ const en: Record<DashboardKey, string> = {
   'camera.connecting': 'Opening the live stream…',
   'camera.failed': 'Could not open the live stream',
   'camera.failedDesc': 'The video server is not ready or the network is unstable.',
+  'camera.guestInvalid': 'This camera link is no longer valid',
+  'camera.guestInvalidDesc': 'The link is wrong or was revoked. Ask for a new one.',
   'camera.retry': 'Retry',
   'camera.expand': 'Enlarge the camera',
   'camera.collapse': 'Shrink the camera',
-  'camera.boxesHint': 'The green boxes around birds are drawn by the AI in the picture',
+  'camera.boxesHint': 'The AI draws the green boxes around birds and the line with today’s exits, entries and total at the bottom of the picture',
 
   'replay.title': 'Session replay',
-  'replay.subtitle': 'Entrance camera · {house} · kept 7 days',
+  'replay.subtitle': 'Entrance camera · {house} · kept 15 days',
   'replay.pickDate': 'Pick a day',
   'replay.pickSession': 'Pick a session',
   'replay.today': 'Today',
@@ -298,11 +311,11 @@ const en: Record<DashboardKey, string> = {
   'replay.loading': 'Loading recordings…',
   'replay.loadError': 'Could not load the recordings',
   'replay.empty': 'No recording for this session',
-  'replay.emptyDesc': 'The session has not started, the camera sent no picture during it, or the recording is older than 7 days.',
+  'replay.emptyDesc': 'The session has not started or was just recorded (recordings appear about 20 minutes later), the camera sent no picture during it, or the recording is older than 15 days.',
   'replay.play': 'Play session',
   'replay.opening': 'Opening the recording…',
   'replay.failed': 'Could not play the recording',
-  'replay.failedDesc': 'The video server is not ready or the network is unstable.',
+  'replay.failedDesc': 'The recording storage is not ready or the network is unstable.',
   'replay.seek': 'Click the bar to watch from that moment',
   'replay.recorded': 'Recorded',
   'replay.gap': 'Camera offline',
@@ -311,6 +324,7 @@ const en: Record<DashboardKey, string> = {
 
   'log.retry': 'Retry',
   ...prefixLabels('alertStatus.', alertStatusDict.en),
+  ...prefixLabels('deviceStatus.', deviceStatusDict.en),
   ...prefixLabels('alertType.', alertTypeDict.en),
   'kpi.openAlerts': 'Unresolved alerts',
   'scada.manualUntil': 'Manual until {time}',
