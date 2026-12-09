@@ -46,6 +46,7 @@ afterAll(async () => {
 // Farm Owner sửa trên farm có chuyên gia theo đường cũ, để xét cả mục duyệt cũ còn chờ
 beforeEach(() => { allowLegacyOwnerChanges() })
 afterEach(async () => {
+  jest.restoreAllMocks()
   jest.clearAllMocks()
   await Promise.all([AuditLog, SensorNode, Farm, House, Zone, Notification, ParameterReview, SystemSetting, User]
     .map(m => (m as typeof User).deleteMany({})))

@@ -11,7 +11,6 @@ import { SensorNode } from '@/models/device.model'
 import { Farm } from '@/models/farm.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { ParameterReview } from '@/models/parameterReview.model'
-import { Notification } from '@/models/notification.model'
 import { User } from '@/models/user.model'
 import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { DEFAULT_THRESHOLDS } from '@/utils/thresholds.util'
@@ -122,11 +121,12 @@ describe('EXPERT-FR-014 — prepare and approve a configuration profile', () => 
   })
 
   it('on a farm with an expert the Farm Owner cannot draft or edit a profile, only apply an approved one (BR-22)', async () => {
-    const { farm, t, call } = await seed()
+    const { farm, houses, t, call } = await seed()
     expect((await call('post', '', t.owner, { farm_id: farm._id, ...PROFILE })).status).toBe(403)
     const id = (await call('post', '', t.expert, { farm_id: farm._id, ...PROFILE }).expect(201)).body.data._id
     expect((await call('put', `/${id}`, t.owner, { ...PROFILE, name: 'Mùa mưa' })).status).toBe(403)
-    expect(await Notification.countDocuments({ 'ref.kind': 'config_profile' })).toBe(0)
+    await call('post', `/${id}/approve`, t.expert).expect(200)
+    await call('post', `/${id}/apply`, t.owner, { house_ids: [houses[0]._id] }).expect(200)
   })
 
   it('rejects the technician, the Administrator and the members of another farm', async () => {

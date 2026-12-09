@@ -66,7 +66,7 @@ export async function setWeatherRules(
   what = 'đặt luật bù phun sương theo thời tiết',
 ) {
   const { house, farm } = await assertHouseAccess(houseId, user)
-  // có chuyên gia thì Farm Owner gửi đề xuất
+  // Farm có chuyên gia thì chỉ chuyên gia đặt luật; đề xuất cũ của Farm Owner duyệt ở hàm khác
   await assertExpertDecision(farm, user)
   const next = buildRules(house, rules)
 

@@ -144,7 +144,8 @@ async function decide(id: Types.ObjectId, set: Partial<IRecommendation>) {
   return updated
 }
 
-// Luật do chuyên gia đặt hoặc duyệt, nên Farm Owner áp được cả khi farm có chuyên gia
+// Luật đang bật của farm (chuyên gia đặt hoặc duyệt; luật Farm Owner đặt trước khi có chuyên gia cũng vậy, chuyên gia tắt được),
+// nên Farm Owner áp được cả khi farm có chuyên gia; thay đổi tham số vẫn mở mục duyệt cho chuyên gia
 const FOLLOWS_RULE = { followsExpertRule: true }
 
 // Thay đổi tham số đi như Farm Owner tự sửa, nên có mục duyệt. Lỗi thì khuyến nghị mở lại

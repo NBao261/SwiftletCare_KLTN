@@ -64,7 +64,7 @@ export async function assertExpertDecision(farm: Pick<IFarm, 'members'>, user: C
   throw ForbiddenError('Trang trại đã có chuyên gia, quyết định này do chuyên gia thực hiện')
 }
 
-// Farm có chuyên gia thì thông số do chuyên gia chỉnh, Farm Owner chỉ xem; Farm Technician vẫn vẽ vòng đếm ở nhà được giao.
+// Farm có chuyên gia thì thông số, lịch đếm và vòng đếm do chuyên gia chỉnh, Farm Owner chỉ xem.
 // Gọi sau assert*Access
 export async function assertParameterEditor(farm: Pick<IFarm, 'members'>, user: CurrentUser): Promise<void> {
   if (user.role === 'FARM_OWNER' && (await farmHasActiveExpert(farm))) {

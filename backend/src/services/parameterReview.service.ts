@@ -61,13 +61,6 @@ export async function trackParameterChange(
       )
       return
     }
-    // Chuyên gia duyệt đúng vòng đang chạy
-    if (user.role === 'FARM_TECHNICIAN') {
-      await dropIfUnchanged(await ParameterReview.findOneAndUpdate(
-        { target_id: targetId, group, status: 'PENDING_REVIEW' }, { new_values: after }, { new: true },
-      ))
-      return
-    }
     if (user.role !== 'FARM_OWNER' || !(await farmHasActiveExpert(farm))) return
 
     const updateOpen = async () => {

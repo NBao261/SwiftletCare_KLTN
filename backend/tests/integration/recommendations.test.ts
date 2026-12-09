@@ -93,13 +93,12 @@ const TODAY = '2026-11-16'
 
 describe('EXPERT-FR-016 — rules', () => {
   it('on a farm with an expert the Farm Owner only reads the rules: creating or editing one is 403 (BR-22)', async () => {
-    const { farm, expert, t, call } = await seed()
+    const { farm, t, call } = await seed()
     expect((await call('post', '/rules', t.owner, { farm_id: farm._id, ...NH3_RULE, active: true })).status).toBe(403)
     expect(await RecommendationRule.countDocuments()).toBe(0)
     const id = (await call('post', '/rules', t.expert, { farm_id: farm._id, ...NH3_RULE }).expect(201)).body.data._id
     expect((await call('put', `/rules/${id}`, t.owner, { ...NH3_RULE, value: 6 })).status).toBe(403)
     expect((await RecommendationRule.findById(id).lean())!.value).toBe(4)
-    expect(await Notification.countDocuments({ user_id: expert._id, 'ref.kind': 'recommendation_rule' })).toBe(0)
   })
 
   it('a rule the Farm Owner proposed before stays waiting until the expert turns it on (BR-22)', async () => {

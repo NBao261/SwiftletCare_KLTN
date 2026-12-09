@@ -85,7 +85,7 @@ router.put   ('/houses/:houseId/roster', requireRole('FARM_OWNER'), param('house
   body('shifts.*.end').isString().matches(HHMM_PATTERN).withMessage('end dạng HH:mm'),
   validate, farmController.setRoster)
 
-// Farm có chuyên gia thì Farm Owner gửi đề xuất để duyệt (service kiểm)
+// Farm có chuyên gia thì chỉ chuyên gia đặt luật (service kiểm)
 const weatherRulesBody = [
   body('rules').isArray({ max: MAX_WEATHER_RULES }),
   body('rules.*._id').optional().isString().isMongoId(),
@@ -122,9 +122,9 @@ router.delete('/zones/:zoneId', requireRole('FARM_OWNER'), param('zoneId').isMon
 router.put ('/zones/:zoneId/thresholds', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateThresholds)
 router.put ('/zones/:zoneId/thresholds/reset', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.resetThresholds)
 router.put ('/zones/:zoneId/fuzzy-tuning', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateFuzzyTuning)
-// Farm Owner chỉ khi farm chưa có chuyên gia, còn lại gửi qua /expert-activity/proposals
+// Farm Owner chỉ khi farm chưa có chuyên gia (service kiểm)
 router.post('/zones/:zoneId/fuzzy-tuning/apply-suggestion', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.applySuggestion)
-// Farm Owner đổi là áp ngay; farm có chuyên gia thì mở mục duyệt cho chuyên gia (service)
+// Farm có chuyên gia thì chỉ chuyên gia đổi, Farm Owner nhận 403 (service)
 router.put ('/zones/:zoneId/detection-tuning', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.updateDetectionTuning)
 router.put ('/zones/:zoneId/detection-tuning/reset', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('zoneId').isMongoId(), validate, farmController.resetDetectionTuning)
 router.put ('/houses/:houseId/bird-count-tuning', requireRole('FARM_OWNER','DOMAIN_EXPERT'), param('houseId').isMongoId(), validate, farmController.updateBirdCountTuning)
