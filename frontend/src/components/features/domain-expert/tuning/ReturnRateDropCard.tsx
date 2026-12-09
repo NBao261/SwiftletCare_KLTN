@@ -13,7 +13,7 @@ interface Props {
   value?: number
   isSaving: boolean
   isResetting: boolean
-  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  // Chỉ xem (Farm Owner, Kỹ thuật viên): hiện số đang áp dụng, không có ô nhập, nút lưu và khôi phục; nút (i) vẫn bấm được
   readOnly?: boolean
   onSave: (returnRateDropPct: number) => void
   // Trả về true khi khôi phục được: ô đang sửa dở cũng về mặc định theo
@@ -48,8 +48,8 @@ export default function ReturnRateDropCard({ houseName, value, isSaving, isReset
       )}
     >
       {houseName && (
-        <fieldset disabled={isSaving || readOnly} className="contents">
-          <TuningStepperInput label={t('Mức giảm tỷ lệ chim về')} value={draft}
+        <fieldset disabled={isSaving} className="contents">
+          <TuningStepperInput label={t('Mức giảm tỷ lệ chim về')} value={readOnly ? base : draft}
             onChange={setDraft} min={RETURN_RATE_DROP_LIMIT.min} max={RETURN_RATE_DROP_LIMIT.max} step={5} unit="%" readOnly={readOnly} />
         </fieldset>
       )}

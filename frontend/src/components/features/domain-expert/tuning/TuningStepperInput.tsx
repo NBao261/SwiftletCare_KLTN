@@ -42,15 +42,15 @@ export default function TuningStepperInput({
 
   if (readOnly) {
     return (
-      <div className="flex items-center justify-between gap-3 py-2.5">
-        <div className="min-w-0 flex-1">
+      <dl className="flex items-center justify-between gap-3 py-2.5">
+        <dt className="min-w-0 flex-1">
           <p className="text-sm font-medium leading-tight text-charcoal">{label}</p>
           {subLabel && <p className="mt-0.5 text-small italic text-warmGray">{t(subLabel)}</p>}
-        </div>
-        <p className="shrink-0 text-sm font-semibold tabular-nums text-charcoal">
+        </dt>
+        <dd className="shrink-0 text-sm font-semibold tabular-nums text-charcoal">
           {value.toLocaleString(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} {t(unit)}
-        </p>
-      </div>
+        </dd>
+      </dl>
     )
   }
 

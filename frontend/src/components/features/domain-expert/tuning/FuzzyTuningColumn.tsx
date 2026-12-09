@@ -14,7 +14,7 @@ interface Props {
   data: ExpertFuzzyTuning | undefined
   isLoading: boolean
   isSaving: boolean
-  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  // Chỉ xem (Farm Owner, Kỹ thuật viên): hiện số đang áp dụng, không có ô nhập, nút lưu và khôi phục; nút (i) vẫn bấm được
   readOnly?: boolean
   onSave: (changed: Partial<ExpertFuzzyTuning>) => void
   suggestion?: FuzzySuggestionResponse
@@ -79,13 +79,13 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
       )}
 
       <div className="divide-y divide-warmGray/10">
-      <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
+      <fieldset disabled={isSaving} className="divide-y divide-warmGray/10">
         {ROWS.map(row => (
           <TuningStepperInput
             key={row.key}
             label={t(row.label)}
             subLabel={t('Mặc định: {{value}}', { value: DEFAULT_FUZZY_TUNING[row.key] })}
-            value={form[row.key]}
+            value={readOnly ? base[row.key] : form[row.key]}
             onChange={value => setForm(previous => ({ ...previous, [row.key]: value }))}
             min={FUZZY_TUNING_LIMITS[row.key].min}
             max={FUZZY_TUNING_LIMITS[row.key].max}
@@ -107,7 +107,7 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
             <p className="mt-0.5 text-small italic text-warmGray">{t('Làm mượt số đo để rơ-le ít bật tắt vì nhiễu')}</p>
           </div>
           {readOnly ? (
-            <p className="shrink-0 text-sm font-semibold text-charcoal">{form.fuzzy_input_filter ? t('Bật') : t('Tắt')}</p>
+            <p className="shrink-0 text-sm font-semibold text-charcoal">{base.fuzzy_input_filter ? t('Bật') : t('Tắt')}</p>
           ) : (
             <Toggle
               checked={form.fuzzy_input_filter}

@@ -16,7 +16,7 @@ interface Props {
   isLoading: boolean
   isSaving: boolean
   isResetting: boolean
-  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  // Chỉ xem (Farm Owner, Kỹ thuật viên): hiện số đang áp dụng, không có ô nhập, nút lưu và khôi phục; nút (i) vẫn bấm được
   readOnly?: boolean
   onSave: (v: Partial<ExpertThresholds>) => void
   // Trả về true khi khôi phục được: ô đang sửa dở cũng về mặc định theo
@@ -91,11 +91,11 @@ export default function ThresholdColumn({ data, isLoading, isSaving, isResetting
           </Button>
         )}
       >
-        <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
+        <fieldset disabled={isSaving} className="divide-y divide-warmGray/10">
           {FIELDS.map(field => {
             const limit = THRESHOLD_LIMITS[field.key]
             return (
-              <TuningStepperInput key={field.key} label={t(field.label)} subLabel={field.subLabel} value={form[field.key]} onChange={set(field.key)}
+              <TuningStepperInput key={field.key} label={t(field.label)} subLabel={field.subLabel} value={readOnly ? base[field.key] : form[field.key]} onChange={set(field.key)}
                 min={limit.min} max={limit.max} step={field.step} decimals={field.decimals} unit={limit.unit} error={errors[field.key]} readOnly={readOnly} />
             )
           })}
