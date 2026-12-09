@@ -13,6 +13,7 @@ import { HarvestCycle } from '@/models/harvestCycle.model'
 import { AuditLog } from '@/models/auditLog.model'
 import { ConfigProfile } from '@/models/configProfile.model'
 import { RecommendationRule } from '@/models/recommendationRule.model'
+import { placeKey, placesOfRefs, type NotificationPlace } from '@/services/notificationPlace.service'
 import { sendPushToUser } from '@/services/push.service'
 import { sendTelegram } from '@/services/telegram.service'
 import { emitNotificationNew } from '@/socket'
@@ -335,15 +336,37 @@ async function ownedDecisions(place: DeletedPlace, referenced: unknown[]): Promi
     .map(audit => audit._id)
 }
 
-export async function listNotifications(user: CurrentUser, query: { page?: number; limit?: number; unread?: boolean }) {
+// Một dòng của GET /notifications: farm_id, house_id là nơi thông báo nói tới (null khi không rõ)
+export interface NotificationListItem {
+  _id: unknown
+  title: string
+  body: string
+  ref?: { kind: NotificationRefKind; id: unknown }
+  read_at?: Date
+  created_at: Date
+  farm_id: string | null
+  house_id: string | null
+}
+
+export async function listNotifications(
+  user: CurrentUser, query: { page?: number; limit?: number; unread?: boolean },
+): Promise<{ records: NotificationListItem[]; total: number; page: number; limit: number; unreadCount: number }> {
   const { page, skip, limit } = paginate(query.page, query.limit)
   const filter = { user_id: user._id, ...(query.unread && { read_at: null }) }
-  const [records, total, unreadCount] = await Promise.all([
-    // farm_id, house_id, zone_id chỉ để dọn khi xoá nơi đó, không trả cho client
-    Notification.find(filter).sort({ created_at: -1 }).skip(skip).limit(limit).select('-user_id -farm_id -house_id -zone_id').lean(),
+  const [found, total, unreadCount] = await Promise.all([
+    // zone_id chỉ để dọn khi xoá nơi đó; farm_id, house_id trả kèm để client mở mục trong đúng farm, nhà
+    Notification.find(filter).sort({ created_at: -1 }).skip(skip).limit(limit).select('-user_id -zone_id').lean(),
     Notification.countDocuments(filter),
     Notification.countDocuments({ user_id: user._id, read_at: null }),
   ])
+  const places = await placesOfRefs(found.flatMap(doc => (doc.ref ? [{ kind: doc.ref.kind, id: String(doc.ref.id) }] : [])))
+    // Không tra được nơi thì hộp thông báo vẫn mở, client giữ khung lọc hiện tại
+    .catch((err: Error) => { logger.warn('Tra nơi của thông báo thất bại', { err }); return new Map<string, NotificationPlace>() })
+  const records = found.map(doc => {
+    const place = doc.ref ? places.get(placeKey(doc.ref.kind, doc.ref.id)) : undefined
+    // Nơi lưu sẵn khi tạo thông báo (không ref, hoặc có scope) thắng nơi tra từ ref
+    return { ...doc, farm_id: doc.farm_id ? String(doc.farm_id) : place?.farm_id ?? null, house_id: doc.house_id ? String(doc.house_id) : place?.house_id ?? null }
+  })
   return { records, total, page, limit, unreadCount }
 }
 

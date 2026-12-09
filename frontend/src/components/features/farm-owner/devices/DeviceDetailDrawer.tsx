@@ -172,7 +172,7 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
             {openItems.isError && (
               <ErrorNotice onRetry={openItems.refetch}>{apiErrorMessage(openItems.error, t('open.loadFailed'))}</ErrorNotice>
             )}
-            <DeviceDetailInfo device={device} zoneName={row?.zone?.name} items={openItems.itemsByDevice.get(device.id) ?? NO_OPEN_ITEMS} />
+            <DeviceDetailInfo device={device} zoneName={row?.zone?.name} farmId={row?.house.farm_id} items={openItems.itemsByDevice.get(device.id) ?? NO_OPEN_ITEMS} />
             {isSensor && row?.zone && (
               <KitComponentsToggle zoneId={row.zone._id} nodes={[device]} thresholds={row.zone.thresholds} defaultOpen />
             )}

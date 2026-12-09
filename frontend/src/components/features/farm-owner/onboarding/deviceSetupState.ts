@@ -1,5 +1,6 @@
 import type { FarmHouseZonePickerValue } from '@/components/features/technician/devices/FarmHouseZonePicker'
 import type { DeviceType } from '@/components/features/farm-owner/onboarding/onboardingTypes'
+import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory'
 import type { InstallationPlanLine } from '@/types/installation.types'
 import type { WorkOrder } from '@/types/workOrder.types'
 
@@ -13,6 +14,8 @@ export interface DeviceSetupState {
   deviceType?: DeviceType
   // Mã thiết bị của dòng kế hoạch lắp đặt: điền sẵn ô mã, người dùng chỉ quét hoặc nhập mã kích hoạt
   deviceId?: string
+  // Thiết bị đã đăng ký mà chưa kết nối: nối lại ở bước Wi-Fi (Bộ điều khiển) hoặc chờ kết nối (camera), không xác thực lại
+  deviceDbId?: string
   // Trang đã mở thiết lập; xong thì quay lại đó (mặc định là danh sách thiết bị)
   returnTo?: string
 }
@@ -40,6 +43,23 @@ export function installationSetupState(
     returnTo,
   }
 }
+
+// "Thiết lập lại" của thiết bị đã đăng ký nhưng chưa kết nối: vào thẳng bước nối lại, đúng loại, nhà, Zone và mã máy
+export function resumeSetupState(
+  device: Pick<DeviceItem, 'id' | 'deviceId' | 'type' | 'houseId' | 'zoneId'>, farmId: string, returnTo = '/devices',
+): DeviceSetupState {
+  const isCamera = device.type === 'camera'
+  return {
+    location: { farmId, houseId: device.houseId, ...(!isCamera && device.zoneId ? { zoneId: device.zoneId } : {}) },
+    deviceType: isCamera ? 'CAMERA_NODE' : 'SENSOR_NODE',
+    deviceId: device.deviceId,
+    deviceDbId: device.id,
+    returnTo,
+  }
+}
+
+// Bước nối lại: Bộ điều khiển có 4 bước (Wi-Fi là bước 3), camera có 3 bước (chờ kết nối là bước cuối)
+export const RESUME_STEP = 2
 
 // Tiến trình giữ lại khi tải lại trang: chỉ từ lúc thiết bị đã đăng ký. Không lưu mã kích hoạt trên nhãn
 export interface SetupProgress {

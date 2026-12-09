@@ -12,6 +12,9 @@ export interface AppNotification {
   title: string
   body: string
   ref?: { kind: NotificationRefKind; id: string } | null
+  // Nơi thông báo nói tới; null khi không rõ (mục đã xoá). Khung lọc farm, nhà đặt theo đây trước khi mở mục
+  farm_id?: string | null
+  house_id?: string | null
   read_at?: string | null
   created_at: string
 }

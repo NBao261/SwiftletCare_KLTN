@@ -8,7 +8,7 @@ import { Step2Validate }   from '@/components/features/farm-owner/onboarding/Ste
 import { Step3ConnectAP }  from '@/components/features/farm-owner/onboarding/Step3ConnectAP'
 import { Step5WaitOnline } from '@/components/features/farm-owner/onboarding/Step5WaitOnline'
 import type { OnboardingState } from '@/components/features/farm-owner/onboarding/onboardingTypes'
-import { clearSetupProgress, isDeviceSetupState, loadSetupProgress, saveSetupProgress } from '@/components/features/farm-owner/onboarding/deviceSetupState'
+import { RESUME_STEP, clearSetupProgress, isDeviceSetupState, loadSetupProgress, saveSetupProgress } from '@/components/features/farm-owner/onboarding/deviceSetupState'
 import { DEVICE_LIST_PATH } from '@/components/features/farm-owner/devices/devices.constants'
 import { usePageBack } from '@/hooks/common/useBreadcrumb'
 import { useAllZones } from '@/hooks/shared/useFarms'
@@ -35,8 +35,9 @@ export default function FarmOwnerDeviceSetupPage() {
   const userId = useAuthStore(authState => authState.user?._id)
   // Mở từ trang Zone: vị trí đã chọn sẵn nên vào thẳng bước xác thực, và làm xong thì quay lại trang đó
   const preset = isDeviceSetupState(state) ? state : undefined
-  const [step, setStep] = useState(preset ? 1 : 0)
-  const [data, setData] = useState<OnboardingState>(preset ? { ...INITIAL_STATE, location: preset.location, deviceType: preset.deviceType ?? INITIAL_STATE.deviceType, deviceId: preset.deviceId ?? '' } : INITIAL_STATE)
+  // Đã có thiết bị đăng ký (Thiết lập lại): vào thẳng bước nối lại; còn lại vào bước xác thực khi vị trí đã chọn sẵn
+  const [step, setStep] = useState(preset?.deviceDbId ? RESUME_STEP : preset ? 1 : 0)
+  const [data, setData] = useState<OnboardingState>(preset ? { ...INITIAL_STATE, location: preset.location, deviceType: preset.deviceType ?? INITIAL_STATE.deviceType, deviceId: preset.deviceId ?? '', deviceDbId: preset.deviceDbId ?? '' } : INITIAL_STATE)
   const [returnTo, setReturnTo] = useState(preset?.returnTo)
   // Thiết bị của chính người này đã đăng ký mà chưa xong (tải lại trang, hay rời đi giữa chừng): hỏi nối lại hay làm mới, không tự nối
   const [unfinished, setUnfinished] = useState(() => loadSetupProgress(userId))

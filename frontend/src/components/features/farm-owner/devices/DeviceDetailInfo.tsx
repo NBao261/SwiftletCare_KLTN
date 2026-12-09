@@ -18,12 +18,13 @@ interface DeviceDetailInfoProps {
   device: DeviceItem;
   // Tên Zone của node cảm biến; camera thuộc cả nhà
   zoneName?: string;
+  farmId?: string;
   // Cảnh báo thiết bị và Work Order còn mở của thiết bị này
   items?: DeviceOpenItems;
 }
 
 // Thông tin 1 thiết bị trong khung chi tiết: việc đang mở, trạng thái, kết nối, mạng
-export default function DeviceDetailInfo({ device, zoneName, items = NO_OPEN_ITEMS }: DeviceDetailInfoProps): JSX.Element {
+export default function DeviceDetailInfo({ device, zoneName, farmId, items = NO_OPEN_ITEMS }: DeviceDetailInfoProps): JSX.Element {
   const { t, num, day, ago, dateTime } = useTranslation(devicesDict);
   const isSensor = device.type === 'sensor';
   const quality = wifiQuality(device.rssi);
@@ -32,7 +33,7 @@ export default function DeviceDetailInfo({ device, zoneName, items = NO_OPEN_ITE
 
   return (
     <div className="flex flex-col gap-5">
-      <DeviceWorkPanel device={device} items={items} />
+      <DeviceWorkPanel device={device} farmId={farmId} items={items} />
       <InfoSection title={t('detail.sectionStatus')}>
         <InfoRow keep label={t('detail.location')} value={isSensor ? zoneName ?? NO_VALUE : t('detail.wholeHouse')} />
         <InfoRow keep label={t(isSensor ? 'device.firmware' : 'device.model')} value={device.version ? versionLabel(device.version) : NO_VALUE} />
