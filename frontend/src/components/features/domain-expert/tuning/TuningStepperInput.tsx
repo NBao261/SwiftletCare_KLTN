@@ -1,7 +1,7 @@
 // Ô số kiểu -/+ có min/max và đơn vị; số ở giữa gõ thẳng được
 import { useId } from 'react'
 import { cn } from '@/lib/cn'
-import { t } from '@/i18n'
+import { intlLocale, t } from '@/i18n'
 import StepperValueInput from './StepperValueInput'
 import FieldError from '@/components/ui/FieldError'
 
@@ -18,11 +18,13 @@ interface Props {
   highlighted?: boolean // true khi vừa áp dụng gợi ý AI
   // Giá trị sai luật (VD tối thiểu vượt tối đa): viền đỏ và câu lỗi ngay dưới ô, không đợi bấm Lưu
   error?: string
+  // Chỉ xem: hàng nhãn và giá trị, không có nút -/+ hay ô nhập
+  readOnly?: boolean
 }
 
 export default function TuningStepperInput({
   label, subLabel, value, onChange, min, max,
-  step = 1, decimals = 0, unit, highlighted, error,
+  step = 1, decimals = 0, unit, highlighted, error, readOnly = false,
 }: Props) {
   const errorId = `${useId()}-error`
   const clamp = (v: number) => {
@@ -37,6 +39,20 @@ export default function TuningStepperInput({
 
   const atMin = min !== undefined && value <= min
   const atMax = max !== undefined && value >= max
+
+  if (readOnly) {
+    return (
+      <div className="flex items-center justify-between gap-3 py-2.5">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium leading-tight text-charcoal">{label}</p>
+          {subLabel && <p className="mt-0.5 text-small italic text-warmGray">{t(subLabel)}</p>}
+        </div>
+        <p className="shrink-0 text-sm font-semibold tabular-nums text-charcoal">
+          {value.toLocaleString(intlLocale(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} {t(unit)}
+        </p>
+      </div>
+    )
+  }
 
   return (
     <div className={cn('py-2.5 transition-colors duration-300', highlighted && '-mx-2 rounded-lg bg-accent-50 px-2')}>

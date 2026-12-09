@@ -92,6 +92,7 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
             step={row.step}
             decimals={row.decimals}
             unit={t(FUZZY_TUNING_LIMITS[row.key].unit)}
+            readOnly={readOnly}
           />
         ))}
       </fieldset>
@@ -105,12 +106,16 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
             </p>
             <p className="mt-0.5 text-small italic text-warmGray">{t('Làm mượt số đo để rơ-le ít bật tắt vì nhiễu')}</p>
           </div>
-          <Toggle
-            checked={form.fuzzy_input_filter}
-            onChange={checked => setForm(previous => ({ ...previous, fuzzy_input_filter: checked }))}
-            aria-label={t('Lọc nhiễu số đo')}
-            disabled={isSaving || readOnly}
-          />
+          {readOnly ? (
+            <p className="shrink-0 text-sm font-semibold text-charcoal">{form.fuzzy_input_filter ? t('Bật') : t('Tắt')}</p>
+          ) : (
+            <Toggle
+              checked={form.fuzzy_input_filter}
+              onChange={checked => setForm(previous => ({ ...previous, fuzzy_input_filter: checked }))}
+              aria-label={t('Lọc nhiễu số đo')}
+              disabled={isSaving}
+            />
+          )}
         </div>
       </div>
       {!readOnly && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={() => setForm(base)} />}

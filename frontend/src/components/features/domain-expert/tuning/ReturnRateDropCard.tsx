@@ -50,7 +50,7 @@ export default function ReturnRateDropCard({ houseName, value, isSaving, isReset
       {houseName && (
         <fieldset disabled={isSaving || readOnly} className="contents">
           <TuningStepperInput label={t('Mức giảm tỷ lệ chim về')} value={draft}
-            onChange={setDraft} min={RETURN_RATE_DROP_LIMIT.min} max={RETURN_RATE_DROP_LIMIT.max} step={5} unit="%" />
+            onChange={setDraft} min={RETURN_RATE_DROP_LIMIT.min} max={RETURN_RATE_DROP_LIMIT.max} step={5} unit="%" readOnly={readOnly} />
         </fieldset>
       )}
       {houseName && !readOnly && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={() => onSave(draft)} onCancel={() => setDraft(base)} />}

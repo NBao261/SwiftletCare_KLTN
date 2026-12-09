@@ -106,7 +106,7 @@ export default function DetectionColumn({ data, verdictStats, isLoading, isSavin
       <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
         {FIELDS.map(field => (
           <TuningStepperInput key={field.key} label={t(field.label)} value={form[field.key] ?? DEFAULT_DETECTION[field.key]}
-            onChange={set(field.key)} min={field.min} max={field.max} step={field.step} decimals={field.decimals} unit={field.unit} />
+            onChange={set(field.key)} min={field.min} max={field.max} step={field.step} decimals={field.decimals} unit={field.unit} readOnly={readOnly} />
         ))}
       </fieldset>
 
