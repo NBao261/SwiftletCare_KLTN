@@ -11,8 +11,6 @@ import { alignOutdoorWeather, totalRainfall } from '@/components/features/farm-o
 import { analyticsDict } from '@/constants/analytics.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useEnvSummary } from '@/hooks/farm-owner/useAnalytics';
-import { useTelemetry } from '@/hooks/farm-owner/useTelemetry';
-import { cn } from '@/lib/cn';
 import { CHART_COLORS } from '@/lib/chartTheme';
 import type { AnalyticsRange } from '@/apis/farm-owner/analytics.api';
 import type { Thresholds, ZoneThresholdHistoryEntry } from '@/types';
@@ -22,26 +20,6 @@ import LoadError from '@/components/ui/LoadError'
 
 // 1 bản ghi thời tiết ngoài trời là số liệu của 1 giờ
 const HOUR_MS = 3600_000;
-
-interface GasChipProps {
-  label: string;
-  isOverThreshold: boolean;
-}
-
-// Chip số đo khí: xám khi an toàn, cam khi vượt ngưỡng cảnh báo
-function GasChip({ label, isOverThreshold }: GasChipProps): JSX.Element {
-  return (
-    <span
-      className={cn(
-        'flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium',
-        isOverThreshold ? 'border-climateOrange/40 bg-climateOrange/[0.06] text-climateOrange' : 'border-warmGray/15 text-charcoal',
-      )}
-    >
-      <span className={cn('h-1.5 w-1.5 rounded-full', isOverThreshold ? 'bg-climateOrange' : 'bg-warmGray/40')} />
-      {label}
-    </span>
-  );
-}
 
 interface EnvVariationCardProps {
   zoneId: string;
@@ -75,10 +53,9 @@ function diffLine(indoor: Array<number | null>, outdoor: Array<number | null>, d
 
 // Môi trường trong nhà theo thời gian: nhiệt độ, độ ẩm so với ngoài trời, rồi NH3, CO2 với mức cảnh báo; số hiện tại ở đầu
 export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory }: EnvVariationCardProps): JSX.Element {
-  const { t, exact, ago, date, num, hourMinute } = useTranslation(analyticsDict);
+  const { t, exact, date, num, hourMinute } = useTranslation(analyticsDict);
   const [range, setRange] = useState<AnalyticsRange>('24h');
   const { data, isLoading, isError, error, refetch } = useEnvSummary(zoneId, range);
-  const telemetry = useTelemetry(zoneId);
 
   const rangeOptions = ANALYTICS_RANGES.map(value => ({ value, label: t(`range.${value}`) }));
 
@@ -150,8 +127,6 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
   const whole = (value: number) => exact(value, 0);
 
   const rainfall = totalRainfall(data?.outdoor ?? []);
-  const nh3 = telemetry.data.nh3_ppm;
-  const co2 = telemetry.data.co2_ppm;
 
   // Ai đặt ngưỡng đang áp: cùng cách đọc với trang Tổng quan (threshold_history backend trả về)
   const source = thresholdSource(thresholdHistory);
@@ -216,24 +191,6 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
       description={t('env.subtitle')}
       action={<SegmentedChips options={rangeOptions} value={range} onChange={setRange} ariaLabel={t('range.label')} />}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        {/* Mốc số đo khí gần nhất; chưa có số đo thì không hiện */}
-        {telemetry.data.timestamp && (
-          <span className="text-small font-semibold text-warmGray">{t('env.lastReading', { ago: ago(telemetry.data.timestamp) })}</span>
-        )}
-        {thresholds && nh3 !== undefined && (
-          <GasChip
-            label={t('env.gas', { gas: 'NH3', value: exact(nh3, 1), max: thresholds.nh3_max })}
-            isOverThreshold={nh3 > thresholds.nh3_max}
-          />
-        )}
-        {thresholds && co2 !== undefined && (
-          <GasChip
-            label={t('env.gas', { gas: 'CO2', value: exact(co2, 0), max: thresholds.co2_max })}
-            isOverThreshold={co2 > thresholds.co2_max}
-          />
-        )}
-      </div>
       {charts}
       {/* Dải xanh là ngưỡng an toàn của Zone; thời tiết ngoài trời chỉ để đối chiếu, không điều khiển thiết bị */}
       {thresholds && <p className="text-xs text-warmGray">{sourceText}</p>}
