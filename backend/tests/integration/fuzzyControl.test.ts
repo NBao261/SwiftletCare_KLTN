@@ -1,5 +1,4 @@
 import express from 'express'
-import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import request from 'supertest'
 import { MongoMemoryServer } from 'mongodb-memory-server'
@@ -15,6 +14,7 @@ import { User } from '@/models/user.model'
 import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { ingestTelemetry } from '@/services/telemetry.service'
 import { DEFAULT_FUZZY_TUNING } from '@/utils/fuzzyTuning.util'
+import { addFarmExpert } from '../helpers/ownerFarm'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/socket', () => ({
@@ -59,7 +59,8 @@ async function seed() {
   const house = await House.create({ farm_id: farm._id, name: 'House' })
   const zone = await Zone.create({ house_id: house._id, name: 'Zone' })
   const node = await SensorNode.create({ device_id: `ESP32-FZ-${seq}`, zone_id: zone._id, status: 'ONLINE' })
-  const token = jwt.sign({ sub: String(owner._id), role: 'FARM_OWNER' }, process.env.JWT_ACCESS_SECRET!, { expiresIn: '15m' })
+  // Chỉ chuyên gia của farm chỉnh hệ số mờ
+  const { token } = await addFarmExpert(farm._id)
   return { farm, house, zone, node, token }
 }
 

@@ -143,7 +143,7 @@ export function useRejectCoefficientProposal() {
   });
 }
 
-// Áp dụng gợi ý trực tiếp khi Farm chưa có chuyên gia
+// Chuyên gia áp dụng gợi ý trực tiếp
 export function useApplySuggestion() {
   const queryClient = useQueryClient();
   return useMutation({

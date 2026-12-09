@@ -18,6 +18,11 @@ import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import type { Role } from '@/types'
 import { allowLegacyOwnerChanges } from '../helpers/legacyOwnerChange'
 
+// Mục duyệt cũ do Farm Owner mở qua route: route nay chỉ cho chuyên gia, test mở lại đường cũ cho Farm Owner
+jest.mock('@/middlewares/auth.middleware', () => {
+  const actual = jest.requireActual('@/middlewares/auth.middleware')
+  return { ...actual, requireRole: (...roles: string[]) => actual.requireRole(...roles, 'FARM_OWNER') }
+})
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/socket', () => ({
   emitAlertNew: jest.fn(), emitHouseAlertNew: jest.fn(), emitNotificationNew: jest.fn(),

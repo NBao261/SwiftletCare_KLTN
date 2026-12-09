@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   WORK_ORDER_STATUS_TONE, hasChecklist, needsDeviceRegistration, workOrderActions, type OwnerAction, type WorkOrderActor,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
-import { pendingChanges, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
+import { pendingChanges, saveOrder, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
 import { DEVICE_SETUP_PATH, installationSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
 import { useInstallationPlan } from '@/hooks/shared/useInstallationPlans';
 import { Badge, Button, ConfirmModal, LoadingSkeleton, type BadgeTone } from '@/components/ui';
@@ -74,11 +74,11 @@ export default function WorkOrderDetailDrawer({
   const actions = workOrder ? workOrderActions(workOrder, actor) : [];
   // Số giữ chữ số lẻ có thật, không thêm số 0 thừa
   const exact = (value: number): string => formatExactNumber(value, lang, 2);
-  // Người quyết đề xuất: chuyên gia, hoặc chủ nhà yến khi trang trại chưa có chuyên gia
+  // Người quyết đề xuất: chỉ chuyên gia
   const role = useAuthStore(state => state.user?.role);
   const { data: farms } = useFarms();
   const farm = farms?.find(item => item._id === workOrder?.farm_id);
-  const canDecideProposal = expertDecisionRights(role, farm).canDecide;
+  const canDecideProposal = expertDecisionRights(role, farm).canEditParameters;
   function replacementLine(replacement: WorkOrderReplacement): string {
     if (!replacement.allocated_at) return t('detail.replacementWaiting');
     if (replacement.device_id) return t('detail.replacementDevice', { device: replacement.device_id });
@@ -98,11 +98,11 @@ export default function WorkOrderDetailDrawer({
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
   const changes = workOrder ? pendingChanges(workOrder.checklist ?? [], draft) : [];
-  // Lưu lần lượt từng mục đổi (cùng một phiếu, tránh ghi đè nhau); lỗi thì dừng, mục đã lưu rời khỏi nháp, mục còn lại giữ để thử lại
+  // Lưu lần lượt từng mục đổi, mục Hỏng sau cùng; lỗi thì dừng, mục đã lưu rời khỏi nháp, mục còn lại giữ để thử lại
   async function saveChecklist(): Promise<void> {
     if (!workOrder) return;
     setIsDefectConfirmOpen(false);
-    for (const change of changes) {
+    for (const change of saveOrder(changes)) {
       try {
         await recordChecklist.mutateAsync({ workOrder, ...change });
       } catch (saveError) {

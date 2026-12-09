@@ -108,16 +108,10 @@ describe('EXPERT-FR-014 — prepare and approve a configuration profile', () => 
     expect((await call('post', '', t.expert, { farm_id: farm._id, name: 'x', speaker_schedule: { enabled: true, windows: [{ start: '07:00', end: '05:00' }] } })).status).toBe(400)
   })
 
-  it('the Farm Owner drafts and edits a profile; approving and archiving stay with the Domain Expert, even without one (BR-22)', async () => {
+  it('on a farm without an expert the Farm Owner cannot draft a profile either (BR-22)', async () => {
     const { farm, t, call } = await seed({ withExpert: false })
-    const created = await call('post', '', t.owner, { farm_id: farm._id, ...PROFILE })
-    expect(created.status).toBe(201)
-    expect(created.body.data.status).toBe('DRAFT')
-    const draftId = created.body.data._id
-    expect((await call('put', `/${draftId}`, t.owner, { ...PROFILE, name: 'Mùa khô' })).status).toBe(200)
-    expect((await call('post', `/${draftId}/approve`, t.owner)).status).toBe(403)
-    expect((await call('post', `/${draftId}/archive`, t.owner)).status).toBe(403)
-    expect((await call('get', `/${draftId}`, t.owner)).status).toBe(200)
+    expect((await call('post', '', t.owner, { farm_id: farm._id, ...PROFILE })).status).toBe(403)
+    expect((await call('get', `?farmId=${farm._id}`, t.owner)).body.data).toHaveLength(0)
   })
 
   it('on a farm with an expert the Farm Owner cannot draft or edit a profile, only apply an approved one (BR-22)', async () => {

@@ -108,10 +108,14 @@ interface SectionPlan {
   only?: string[] // chỉ giữ các mục có đường dẫn này; không ghi thì giữ cả nhóm
   with?: MenuGroup[] // gộp thêm mục của các nhóm này vào cuối
   title?: MenuGroup // lấy tên nhóm này làm tiêu đề thay cho tên của `group`
+  label?: string // tên nhóm riêng của vai trò này
 }
 
 // Nhóm việc chính của vai trò đứng đầu; dock điện thoại là 4 trang vai trò đó dùng nhiều nhất
 // hide: mục hoặc tab ẩn khỏi menu của vai trò này, ở mọi nhóm (trang vẫn mở được bằng đường dẫn)
+// Trang kiểm chứng cảnh báo mà chủ nhà yến làm thay ở trại chưa có chuyên gia
+export const OWNER_VERDICTS_PATH = '/domain-expert/alert-verdicts'
+
 const ROLE_PLAN: Record<Role, { sections: SectionPlan[]; dock: string[]; hide?: string[] }> = {
   ADMIN: {
     // Việc hằng ngày (tổng quan, cảnh báo thiết bị, thiết bị) một nhóm, việc quản trị hệ thống một nhóm
@@ -119,8 +123,14 @@ const ROLE_PLAN: Record<Role, { sections: SectionPlan[]; dock: string[]; hide?: 
     dock: ['/system/health', '/devices', '/alerts', '/users'],
   },
   FARM_OWNER: {
-    sections: [{ group: 'monitor' }, { group: 'operations' }, { group: 'manage' }, { group: 'expertise' }],
+    // Chủ nhà yến chỉ xem tham số; kiểm chứng cảnh báo thay chỉ khi có trại chưa có chuyên gia (App.tsx ẩn mục theo trại)
+    sections: [
+      { group: 'monitor' }, { group: 'operations' }, { group: 'manage' },
+      { group: 'expertise', label: 'Việc thay chuyên gia', only: [OWNER_VERDICTS_PATH] },
+      { group: 'expertise', readOnly: true, label: 'Tham số', only: ['/domain-expert/tuning', '/domain-expert/counting-schedule'] },
+    ],
     dock: ['/dashboard', '/alerts', '/vision', '/health'],
+    hide: ['/domain-expert/reviews'],
   },
   FARM_TECHNICIAN: {
     // Nhóm Chuyên môn là việc của chuyên gia (BR-22) nên thợ không có; phân tích, khuyến nghị cũng không cần ở menu
@@ -146,15 +156,17 @@ function itemFor(role: Role, item: MenuItem, hide: string[] = []): MenuItem | nu
 // Mọi mục của danh mục, không lọc theo role: header tra tên trang khi role mở bằng đường dẫn một trang không có trong menu của mình
 export const ALL_MENU_ITEMS: MenuItem[] = Object.values(CATALOG).flat()
 
-export function roleMenu(role: Role): { sections: MenuSection[]; dock: MenuItem[] } {
+// hidden: mục ẩn thêm theo dữ liệu lúc chạy (chủ nhà yến không có trại nào chưa có chuyên gia)
+export function roleMenu(role: Role, hidden: string[] = []): { sections: MenuSection[]; dock: MenuItem[] } {
   const plan = ROLE_PLAN[role]
+  const hide = [...(plan.hide ?? []), ...hidden]
   const sections = plan.sections
-    .map(({ group, readOnly, only, with: merged = [], title = group }) => ({
-      title: readOnly ? `${GROUP_TITLE[title]} (chỉ đọc)` : GROUP_TITLE[title],
+    .map(({ group, readOnly, only, with: merged = [], title = group, label = GROUP_TITLE[title] }) => ({
+      title: readOnly ? `${label} (chỉ đọc)` : label,
       collapsible: true,
       items: [group, ...merged].flatMap(name => CATALOG[name])
         .filter(item => !only || only.includes(item.path))
-        .map(item => itemFor(role, item, plan.hide))
+        .map(item => itemFor(role, item, hide))
         .filter((item): item is MenuItem => item !== null),
     }))
     .filter(section => section.items.length > 0)

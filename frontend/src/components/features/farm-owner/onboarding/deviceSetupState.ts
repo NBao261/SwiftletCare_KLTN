@@ -28,7 +28,7 @@ export function isDeviceSetupState(state: unknown): state is DeviceSetupState {
   return deviceType === 'CAMERA_NODE' || Boolean(location.zoneId)
 }
 
-// Phiếu lắp đặt → trạng thái mở thiết lập đúng thiết bị; chưa có dòng kế hoạch thì suy loại từ phiếu
+// Phiếu lắp đặt → thiết lập đúng thiết bị theo dòng kế hoạch; chưa có dòng thì phiếu không Zone là camera
 export function installationSetupState(
   order: Pick<WorkOrder, 'farm_id' | 'house_id' | 'zone_id'>,
   line?: Pick<InstallationPlanLine, 'kind' | 'device_id'> | null,

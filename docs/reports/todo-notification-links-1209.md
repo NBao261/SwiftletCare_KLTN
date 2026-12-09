@@ -1,6 +1,6 @@
 # G-43: notifications open their item in their own farm (09/12/2026)
 
-Branch `feat/notification-farm-scope`, owner Nguyễn Chí Bảo. Requirement: Report 3 4.9.2 (EXPERT-FR-007, FARM-FR-019, OPS-FR-007); design: Report 4 2.7.1; contract: `docs/api/api-spec.yaml` (`Notification`).
+Branch `feat/notification-farm-scope`, owner Nguyễn Chí Bảo. Requirement: Report 3 4.10.1 (EXPERT-FR-007, FARM-FR-019, OPS-FR-007); design: Report 4 2.7.2; contract: `docs/api/api-spec.yaml` (`Notification`).
 
 ## Problem
 

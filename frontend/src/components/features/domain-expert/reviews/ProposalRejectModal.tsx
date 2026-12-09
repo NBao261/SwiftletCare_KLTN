@@ -1,4 +1,4 @@
-// ProposalRejectModal.tsx: Modal từ chối đề xuất (hệ số mờ, sửa tham số) kèm lý do; chuyên gia hoặc chủ nhà yến (trại không có chuyên gia) dùng chung
+// ProposalRejectModal.tsx: Modal từ chối đề xuất (hệ số mờ, sửa tham số) kèm lý do; chuyên gia dùng
 
 import NoteActionModal from '@/components/ui/NoteActionModal';
 import { t } from '@/i18n';

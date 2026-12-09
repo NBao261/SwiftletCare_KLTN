@@ -28,7 +28,7 @@ export const healthDayApi = {
   downloadCsv: (scope: HealthDayScope & { lang: 'vi' | 'en' }) =>
     api.get<Blob>('/health-reports/days.csv', { params: scope, responseType: 'blob' }),
 
-  // mức chỉ số của nhà; ghi: Domain Expert, Farm Owner khi farm chưa có chuyên gia
+  // mức chỉ số của nhà; chỉ Domain Expert ghi
   getLevels: (houseId: string) => api.get<ApiResponse<HouseHealthLevels>>(`/farms/houses/${houseId}/health-levels`),
   updateLevels: (houseId: string, levels: Partial<HealthLevels>) =>
     api.put<ApiResponse<HouseHealthLevels>>(`/farms/houses/${houseId}/health-levels`, levels),

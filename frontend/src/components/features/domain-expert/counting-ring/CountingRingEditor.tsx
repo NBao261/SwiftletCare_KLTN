@@ -20,6 +20,8 @@ import { t } from '@/i18n'
 interface Props {
   camera: CameraNode
   houseId: string | undefined
+  // Chủ nhà yến, Kỹ thuật viên: chỉ xem vòng, không có nút vẽ, xoá
+  readOnly?: boolean
 }
 
 type Confirming = { kind: 'delete'; index: number } | { kind: 'default' } | null
@@ -28,7 +30,7 @@ type Confirming = { kind: 'delete'; index: number } | { kind: 'default' } | null
 const draftOf = (rings: CountingRing[]): CountingRing[] =>
   rings.map(ring => ({ points: ring.points, into_ring_is_exit: ring.into_ring_is_exit }))
 
-export default function CountingRingEditor({ camera, houseId }: Props) {
+export default function CountingRingEditor({ camera, houseId, readOnly = false }: Props) {
   const shown = shownRings(camera)
   const [draft, setDraft] = useState<RingDraft>(() => ({ rings: draftOf(shown.rings), activeIndex: 0, drawingIndex: null }))
   const { rings, activeIndex, drawingIndex } = draft
@@ -241,7 +243,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
                       {shown.isDefault ? t('Vòng mặc định') : t('{{n}} điểm', { n: ring.points.length })}
                     </span>
                   </span>
-                  <div className="flex gap-1">
+                  {!readOnly && <div className="flex gap-1">
                     <Button variant="icon" size="sm" onClick={() => handleRedraw(index)} disabled={mutation.isPending} aria-label={t('Vẽ lại')} title={t('Vẽ lại')}>
                       <Pencil className="w-4 h-4" />
                     </Button>
@@ -250,12 +252,12 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
                         <Trash2 className="w-4 h-4" />
                       </Button>
                     )}
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap justify-end gap-2">
+          {!readOnly && <div className="flex flex-wrap justify-end gap-2">
             {!shown.isDefault && (
               <Button variant="secondary" size="sm" onClick={() => setConfirming({ kind: 'default' })} disabled={mutation.isPending}>
                 <RotateCcw className="w-4 h-4" /> {t('Dùng lại vòng mặc định')}
@@ -266,7 +268,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
                 <Plus className="w-4 h-4" /> {shown.rings.length > 0 ? t('Vẽ thêm vòng') : t('Vẽ vòng đếm')}
               </Button>
             )}
-          </div>
+          </div>}
         </div>
       )}
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import type { NotificationFocusState } from '@/constants/notificationTargets';
 import { AlertTriangle } from 'lucide-react';
 import { useZoneStore } from '@/stores/zoneStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -70,7 +71,7 @@ const COEFFICIENT_PROPOSAL_STATUS: Record<Exclude<ProposalFilter, 'ALL'>, Coeffi
 };
 
 export default function DomainExpertReviewsPage() {
-  const { isExpert, canDecide } = useExpertDecisionRights();
+  const { isExpert, canEditParameters: canDecide } = useExpertDecisionRights();
   // Trang ở cấp farm: mục theo nhà, theo camera không có Zone nên không lọc theo Zone đang chọn
   const { selectedFarmId } = useZoneStore();
   const farmId = selectedFarmId || '';
@@ -85,26 +86,26 @@ export default function DomainExpertReviewsPage() {
   const pushToast = useToastStore((state) => state.push);
   const apiErrorMessage = useApiErrorMessage();
 
-  // Hàng đợi việc mở thẳng tab đề xuất bằng ?tab=proposals; thông báo gửi thêm mã mục qua history state
+  // Hàng đợi việc mở thẳng tab đề xuất bằng ?tab=proposals
   const [searchParams] = useSearchParams();
+  const opensProposals = searchParams.get('tab') === 'proposals';
+  const [activeTab, setActiveTab] = useState<ActiveTab>(opensProposals ? 'proposals' : 'reviews');
+  // Mở từ thông báo (mã qua history state): xem mọi trạng thái, vì mục đã quyết định không nằm trong "chờ duyệt"
   const location = useLocation();
-  const focusId = (location.state as { reviewId?: string } | null)?.reviewId ?? null;
-  const [activeTab, setActiveTab] = useState<ActiveTab>(searchParams.get('tab') === 'proposals' ? 'proposals' : 'reviews');
-  // Mở từ thông báo: xem mọi trạng thái, vì mục đã quyết định không nằm trong "chờ duyệt"
+  const focusId = (location.state as NotificationFocusState | null)?.reviewId ?? null;
   const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>(focusId ? 'ALL' : 'PENDING_REVIEW');
   const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>(focusId ? 'ALL' : 'PENDING');
-  // Đang ở trang này mà bấm thông báo khác: route không mount lại, nên đặt lại tab và bộ lọc theo mỗi lượt điều hướng
-  const tabParam = searchParams.get('tab');
+  // Bấm thông báo khi trang đang mở chỉ đổi location: đặt lại tab và bỏ lọc theo mỗi lần bấm
   useEffect(() => {
+    if (opensProposals) setActiveTab('proposals');
     if (!focusId) return;
     setReviewStatusFilter('ALL');
     setProposalStatusFilter('ALL');
-    setActiveTab(tabParam === 'proposals' ? 'proposals' : 'reviews');
-  }, [focusId, tabParam, location.key]);
-  // Mục của thông báo có thể cũ hơn 20 mục mới nhất: lấy 100, trần của backend
-  const focusLimit = focusId ? FOCUS_LIMIT : undefined;
+  }, [focusId, opensProposals, location.key]);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
+  // Mục của thông báo có thể cũ hơn 20 mục mới nhất: lấy 100, trần của backend
+  const focusLimit = focusId ? FOCUS_LIMIT : undefined;
   // 1. Data hooks với usePaginatedListQuery
   const {
     records: reviews,
@@ -250,23 +251,29 @@ export default function DomainExpertReviewsPage() {
     }
   };
 
-  // Mã của thông báo nằm ở tab Đề xuất (đề xuất sửa tham số hoặc đề xuất hệ số mờ) thì chuyển sang đó, một lần cho mỗi lượt điều hướng
-  const switchedFor = useRef<string>();
-  const isInProposals = Boolean(focusId) && (parameterProposals.some(review => review._id === focusId) || proposals.some(proposal => proposal._id === focusId));
+  // Đề xuất sửa tham số cũng mang thông báo parameter_review: mã nằm ở tab Đề xuất thì chuyển sang đó, một lần mỗi lần bấm
+  const switchedFor = useRef<string | null>(null);
   useEffect(() => {
-    if (!isInProposals || switchedFor.current === location.key) return;
+    if (!focusId || switchedFor.current === location.key || !parameterProposals.some(review => review._id === focusId)) return;
     switchedFor.current = location.key;
     setActiveTab('proposals');
-  }, [isInProposals, location.key]);
-  // Cuộn tới thẻ của thông báo khi nó đã hiện
-  const hasFocusedCard = Boolean(focusId) && (activeTab === 'reviews' ? reviews.some(review => review._id === focusId) : isInProposals);
+  }, [focusId, parameterProposals, location.key]);
+  // Cuộn tới thẻ của thông báo khi nó đã hiện, một lần mỗi lần bấm, không cuộn lại khi đổi tab
+  const hasFocusedCard = Boolean(focusId) && (activeTab === 'reviews'
+    ? reviews.some(review => review._id === focusId)
+    : proposals.some(proposal => proposal._id === focusId) || parameterProposals.some(review => review._id === focusId));
+  const scrolledFor = useRef<string | null>(null);
   useEffect(() => {
-    if (focusId && hasFocusedCard) document.getElementById(`review-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [focusId, hasFocusedCard, activeTab, location.key]);
+    if (!focusId || !hasFocusedCard || scrolledFor.current === location.key) return;
+    scrolledFor.current = location.key;
+    document.getElementById(`review-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusId, hasFocusedCard, location.key]);
   // Tải xong mà không thấy mục ở đâu: nói rõ thay vì để trang như không có gì
   const isFocusMissing = Boolean(focusId) && !isLoadingReviews && !isLoadingParameterProposals && !isLoadingProposals
     && !isReviewsError && !isParameterProposalsError && !isProposalsError
-    && !reviews.some(review => review._id === focusId) && !isInProposals;
+    && !reviews.some(review => review._id === focusId)
+    && !parameterProposals.some(review => review._id === focusId)
+    && !proposals.some(proposal => proposal._id === focusId);
   // Thẻ của thông báo được viền nổi bật
   const focusClass = (id: string): string => (id === focusId ? 'rounded-2xl ring-2 ring-climateOrange ring-offset-2' : '');
 

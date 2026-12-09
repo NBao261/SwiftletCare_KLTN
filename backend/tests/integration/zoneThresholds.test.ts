@@ -1,5 +1,4 @@
 import express from 'express'
-import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import request from 'supertest'
 import { MongoMemoryServer } from 'mongodb-memory-server'
@@ -14,6 +13,7 @@ import { User } from '@/models/user.model'
 import { publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { updateZoneThresholds } from '@/services/farm.service'
 import { DEFAULT_THRESHOLDS } from '@/utils/thresholds.util'
+import { addFarmExpert } from '../helpers/ownerFarm'
 
 jest.mock('@/mqtt/mqtt.client', () => ({
   ...jest.requireActual('@/mqtt/mqtt.client'),
@@ -54,9 +54,10 @@ async function seed() {
   const house = await House.create({ farm_id: farm._id, name: 'House' })
   const zone = await Zone.create({ house_id: house._id, name: 'Zone' })
   const node = await SensorNode.create({ device_id: 'ESP32-A', zone_id: zone._id, status: 'ONLINE' })
-  const actor = { _id: String(owner._id), role: 'FARM_OWNER' } as never
-  const token = jwt.sign({ sub: String(owner._id), role: 'FARM_OWNER' }, process.env.JWT_ACCESS_SECRET!, { expiresIn: '15m' })
-  return { owner, zone, node, actor, token }
+  // Chỉ chuyên gia của farm chỉnh ngưỡng
+  const expert = await addFarmExpert(farm._id)
+  const actor = expert.user as never
+  return { owner, zone, node, actor, token: expert.token }
 }
 
 const thresholdsOf = async (zoneId: unknown) => (await Zone.findById(zoneId))!.toObject().thresholds

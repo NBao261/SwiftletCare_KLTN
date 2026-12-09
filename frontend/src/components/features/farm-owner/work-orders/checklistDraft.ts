@@ -24,3 +24,8 @@ export function pendingChanges(checklist: WorkOrderChecklistItem[], draft: Check
     .sort((left, right) => Number(left.result === 'DEFECT') - Number(right.result === 'DEFECT') || left.itemIndex - right.itemIndex)
     .map(({ itemIndex, result }) => ({ itemIndex, result, note: checklist[itemIndex].note }))
 }
+
+// Thứ tự gửi: mục Hỏng đi sau, vì Hỏng ở phiếu lắp đặt chuyển phiếu sang chờ thiết bị và các mục sau bị từ chối
+export function saveOrder(changes: ChecklistChange[]): ChecklistChange[] {
+  return [...changes].sort((left, right) => Number(left.result === 'DEFECT') - Number(right.result === 'DEFECT'))
+}

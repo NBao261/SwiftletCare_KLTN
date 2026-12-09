@@ -6,7 +6,7 @@ import { syncControllerConfigs } from '@/services/configSync.service'
 import { publishZoneConfig } from '@/services/deviceConfig.service'
 import { reassignZone, recordHeartbeat } from '@/services/device.service'
 import { updateZoneThresholds } from '@/services/farm.service'
-import { seedOwnerFarm, useTestDb } from '../helpers/ownerFarm'
+import { addFarmExpert, seedOwnerFarm, useTestDb } from '../helpers/ownerFarm'
 import type { HeartbeatPayload } from '@/types'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
@@ -49,7 +49,8 @@ describe('Phiên bản cấu hình của Zone (ENV-FR-027)', () => {
   })
 
   it('TC-ST-28 APPLIED → PENDING: sửa ngưỡng gửi cấu hình kèm phiên bản mới, controller về PENDING', async () => {
-    const { zone, node, user } = await seedOwnerFarm()
+    const { farm, zone, node } = await seedOwnerFarm()
+    const { user } = await addFarmExpert(farm._id)
     await heartbeat(node.device_id, await zoneVersion(zone._id))
     expect(await syncOf(node._id)).toBe('APPLIED')
 
