@@ -113,7 +113,7 @@ export default function FarmOwnerFarmZoneDetailPage() {
 
   // Trạng thái tín hiệu theo nguồn số đo
   let liveLabel = t('zone.noSignal')
-  if (d.timestamp && live.isLive) liveLabel = `${t('zone.live')} · ${ago(d.timestamp)}`
+  if (d.timestamp && live.isLive) liveLabel = t('zone.live', { ago: ago(d.timestamp) })
   else if (d.timestamp && isStale) liveLabel = t('zone.stale', { time: dateTime(d.timestamp), ago: ago(d.timestamp) })
   else if (d.timestamp) liveLabel = t('zone.lastReading', { ago: ago(d.timestamp) })
 
@@ -136,7 +136,7 @@ export default function FarmOwnerFarmZoneDetailPage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-warmGray">
             <span>{houseLine}</span>
             <span className={cn('flex items-center gap-1.5', isStale && 'font-medium text-climateOrange')}>
-              <span className={cn('h-2 w-2 rounded-full', live.isLive ? 'animate-pulse bg-success' : 'bg-gray-400')} />
+              <span className={cn('h-2 w-2 rounded-full', live.isLive ? 'animate-pulse bg-success motion-reduce:animate-none' : 'bg-gray-400')} />
               {liveLabel}
             </span>
             {canViewHarvest && lastBatch && <span>{t('zone.harvestLine', { nests: lastBatch.nest_count, grams: lastBatch.weight_grams })}</span>}

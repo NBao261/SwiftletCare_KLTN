@@ -1,5 +1,5 @@
 import type { Dictionary } from '@/lib/i18n'
-import { prefixLabels, alertStatusDict, alertTypeDict } from '@/constants/enumLabels.i18n'
+import { prefixLabels, alertStatusDict, alertTypeDict, deviceStatusDict } from '@/constants/enumLabels.i18n'
 
 const vi = {
   'page.houseLabel': 'Chọn nhà yến để xem số liệu',
@@ -82,9 +82,9 @@ const vi = {
   'scope.lock.needHouse': 'Chọn nhà trước rồi mới chọn Zone',
   'env.pickHouse': 'Chọn 1 nhà yến ở bộ lọc góc trên để xem số liệu cảm biến',
   'env.live': 'Trực tiếp · cập nhật {ago}',
+  'env.polling': 'Tự làm mới · cập nhật {ago}',
   'env.offline': 'Mất kết nối · số đo cuối lúc {time} ({ago})',
   'control.offline': 'Mất kết nối · trạng thái cuối lúc {time} ({ago})',
-  'control.offlineBadge': 'Mất kết nối',
 
 
   'env.temperature': 'Nhiệt độ',
@@ -156,6 +156,7 @@ const vi = {
 
   'log.retry': 'Thử lại',
   ...prefixLabels('alertStatus.', alertStatusDict.vi),
+  ...prefixLabels('deviceStatus.', deviceStatusDict.vi),
   ...prefixLabels('alertType.', alertTypeDict.vi),
   'kpi.openAlerts': 'Cảnh báo chưa xử lý',
   'scada.manualUntil': 'Điều khiển tay tới {time}',
@@ -245,9 +246,9 @@ const en: Record<DashboardKey, string> = {
   'scope.lock.needHouse': 'Choose a house first, then a Zone',
   'env.pickHouse': 'Pick a house in the filter at the top to see sensor readings',
   'env.live': 'Live · updated {ago}',
-  'env.offline': 'Disconnected · last reading at {time} ({ago})',
-  'control.offline': 'Disconnected · last state at {time} ({ago})',
-  'control.offlineBadge': 'Disconnected',
+  'env.polling': 'Auto-refresh · updated {ago}',
+  'env.offline': 'Offline · last reading at {time} ({ago})',
+  'control.offline': 'Offline · last state at {time} ({ago})',
 
 
   'env.temperature': 'Temperature',
@@ -319,6 +320,7 @@ const en: Record<DashboardKey, string> = {
 
   'log.retry': 'Retry',
   ...prefixLabels('alertStatus.', alertStatusDict.en),
+  ...prefixLabels('deviceStatus.', deviceStatusDict.en),
   ...prefixLabels('alertType.', alertTypeDict.en),
   'kpi.openAlerts': 'Unresolved alerts',
   'scada.manualUntil': 'Manual until {time}',

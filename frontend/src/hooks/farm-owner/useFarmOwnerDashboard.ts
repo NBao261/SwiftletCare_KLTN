@@ -98,6 +98,8 @@ export function useZonesEnvironment(zones: AllZone[]) {
     [latest, live],
   )
   const control = useMemo(() => summarizeNodes(withLiveRelays(sensors, live)), [sensors, live])
+  // Số đo cũ chỉ khi đã có danh sách thiết bị: lúc đang tải hoặc tải lỗi thì chưa biết bộ điều khiển có online không
+  const staleSince = !isLoadingLatest && allSensors !== undefined && !isActive ? lastSyncedAt : undefined
 
   // Zone cần chú ý (thiết bị hư hoặc vượt ngưỡng của chính Zone): chấm cảnh báo ở ô chọn Zone
   const issueZoneIds = useMemo(() => {
@@ -123,6 +125,9 @@ export function useZonesEnvironment(zones: AllZone[]) {
     thresholds: zones[0]?.thresholds,
     isActive,
     lastSyncedAt,
+    staleSince,
+    // Socket đang nối: số đo trực tiếp; mất socket thì hỏi lại định kỳ
+    isLive,
     controlMode: control.controlMode,
     overrideExpiry: control.overrideExpiry,
     relayStates: control.relayStates,

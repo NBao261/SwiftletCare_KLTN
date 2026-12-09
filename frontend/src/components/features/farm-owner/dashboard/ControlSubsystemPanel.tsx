@@ -58,7 +58,7 @@ export default function ControlSubsystemPanel({ zoneName, relayStates, controlMo
             <p className="mt-1 text-small font-medium text-climateOrange">{t('control.offline', { time: dateTime(staleSince), ago: ago(staleSince) })}</p>
           )}
         </div>
-        {isStale && <Badge tone="neutral">{t('control.offlineBadge')}</Badge>}
+        {isStale && <Badge tone="neutral">{t('deviceStatus.OFFLINE')}</Badge>}
         {!isStale && controlMode && (
           <Badge tone={controlMode === 'AUTO' ? 'info' : 'warning'}>
             {t(controlMode === 'AUTO' ? 'scada.modeAuto' : 'scada.modeManual')}

@@ -33,10 +33,23 @@ interface EnvSensorPanelProps {
 export default function EnvSensorPanel({ zone, env: zoneEnv }: EnvSensorPanelProps) {
   const { t, num, ago, dateTime } = useTranslation(dashboardDict)
   const format = (value: number) => num(value, Number.isInteger(value) ? 0 : 1)
-  const { readings: env, thresholds, isActive, isLoading, lastSyncedAt } = zoneEnv
+  const { readings: env, thresholds, isActive, isLoading, lastSyncedAt, staleSince, isLive } = zoneEnv
   // Bộ điều khiển mất kết nối: vẫn hiện số cuối nhưng làm mờ và ghi rõ thời điểm, không để lẫn với số trực tiếp
-  const isStale = !isLoading && !isActive && !!lastSyncedAt
+  const isStale = staleSince !== undefined
   const anomalies = thresholds ? getAnomalies(env, thresholds) : undefined
+
+  // Dòng đồng bộ: mất kết nối, trực tiếp qua socket, hoặc mất socket nên tự làm mới định kỳ
+  let syncLabel = ''
+  let dotClass = 'bg-warmGray/40'
+  if (lastSyncedAt && isStale) {
+    syncLabel = t('env.offline', { time: dateTime(lastSyncedAt), ago: ago(lastSyncedAt) })
+    dotClass = 'bg-gray-400'
+  } else if (lastSyncedAt && isLive) {
+    syncLabel = t('env.live', { ago: ago(lastSyncedAt) })
+    dotClass = 'animate-pulse bg-success motion-reduce:animate-none'
+  } else if (lastSyncedAt) {
+    syncLabel = t('env.polling', { ago: ago(lastSyncedAt) })
+  }
 
   const readings: Reading[] = [
     { key: 'temp', labelKey: 'env.temperature', value: env.temperature, unit: '°C', decimals: 1, icon: ThermometerIcon, range: thresholds ? `${format(thresholds.temp_min)}–${format(thresholds.temp_max)}°C` : '', isAlertOnly: false, isAnomaly: anomalies?.temperature ?? false },
@@ -54,8 +67,8 @@ export default function EnvSensorPanel({ zone, env: zoneEnv }: EnvSensorPanelPro
         <p className="mt-1 text-sm text-warmGray">{zone ? t('env.subtitleZone', { zone: zone.name }) : t('env.pickHouse')}</p>
         {!isLoading && lastSyncedAt && (
           <p className={cn('mt-1 flex items-center gap-1.5 text-small font-medium', isStale ? 'text-climateOrange' : 'text-warmGray')}>
-            <span className={cn('h-2 w-2 shrink-0 rounded-full', isStale ? 'bg-gray-400' : 'animate-pulse bg-success')} aria-hidden />
-            {isStale ? t('env.offline', { time: dateTime(lastSyncedAt), ago: ago(lastSyncedAt) }) : t('env.live', { ago: ago(lastSyncedAt) })}
+            <span className={cn('h-2 w-2 shrink-0 rounded-full', dotClass)} aria-hidden />
+            {syncLabel}
           </p>
         )}
       </div>
