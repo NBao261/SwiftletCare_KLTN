@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { placePoint, removeRing, ringList, ringsOfCamera, shownRings } from '@/components/common/countingRing.utils'
+import {
+  canCloseRing, clearRing, closedRings, placePoint, removeRing, ringList, ringsOfCamera, selectRing, shownRings, tapPoint, undoPoint,
+  type RingDraft,
+} from '@/components/common/countingRing.utils'
 import type { CountingRing } from '@/types'
 
 const RING: CountingRing = { points: [[0.1, 0.1], [0.3, 0.1], [0.2, 0.3]], into_ring_is_exit: true }
@@ -34,36 +37,118 @@ describe('ringList', () => {
   })
 })
 
+const EMPTY: RingDraft = { rings: [], activeIndex: 0, drawingIndex: null }
+
+// Chạm lên khung n lần; một chạm bị từ chối thì dừng ở đó
+function tapFrame(draft: RingDraft, n: number): RingDraft {
+  let current = draft
+  for (let i = 0; i < n; i++) {
+    const next = placePoint(current, [0.1 * (i + 1), 0.5], true)
+    if (typeof next === 'string') throw new Error(next)
+    current = next
+  }
+  return current
+}
+
 describe('placePoint', () => {
-  const tap = (state: { rings: CountingRing[]; activeIndex: number }, extending = false) =>
-    placePoint(state.rings, state.activeIndex, [0.5, 0.5], extending, true)
-
-  it('đủ 4 đỉnh thì chạm tiếp sang vòng mới, cùng chiều đếm', () => {
-    let state = { rings: [] as CountingRing[], activeIndex: 0 }
-    for (let i = 0; i < 5; i++) state = tap(state)
-    expect(state.rings.map(ring => ring.points.length)).toEqual([4, 1])
-    expect(state.activeIndex).toBe(1)
-    expect(state.rings[1].into_ring_is_exit).toBe(true)
+  it('chạm bao nhiêu điểm cũng ở cùng một vòng tới khi khép, không tự sang vòng mới sau 4 điểm', () => {
+    const draft = tapFrame(EMPTY, 7)
+    expect(draft.rings.map(ring => ring.points.length)).toEqual([7])
+    expect(draft).toMatchObject({ activeIndex: 0, drawingIndex: 0 })
+    expect(draft.rings[0].into_ring_is_exit).toBe(true)
   })
 
-  it('chọn lại một vòng thì thêm đỉnh được tới 12', () => {
-    let state = { rings: [{ ...RING, points: Array(4).fill([0.1, 0.1]) }], activeIndex: 0 }
-    for (let i = 0; i < 10; i++) state = tap(state, true)
-    expect(state.rings.map(ring => ring.points.length)).toEqual([12, 2])
+  it('vòng đang vẽ đủ 12 điểm thì không nhận thêm', () => {
+    expect(placePoint(tapFrame(EMPTY, 12), [0.5, 0.5], true)).toBe('max-points')
   })
 
-  it('đủ 4 vòng thì không mở thêm', () => {
-    const full = Array(4).fill({ ...RING, points: Array(4).fill([0.1, 0.1]) })
-    expect(tap({ rings: full, activeIndex: 3 }).rings).toHaveLength(4)
+  it('đã khép vòng thì chạm tiếp mở vòng mới, cùng chiều đếm', () => {
+    const closed = tapPoint(tapFrame(EMPTY, 5), 0)
+    expect(closed.drawingIndex).toBeNull()
+    const next = tapFrame(closed, 1)
+    expect(next.rings.map(ring => ring.points.length)).toEqual([5, 1])
+    expect(next).toMatchObject({ activeIndex: 1, drawingIndex: 1 })
+  })
+
+  it('đủ 4 vòng đã khép thì không mở thêm', () => {
+    const full: RingDraft = { rings: Array(4).fill(RING), activeIndex: 3, drawingIndex: null }
+    expect(placePoint(full, [0.5, 0.5], true)).toBe('max-rings')
+  })
+})
+
+describe('tapPoint', () => {
+  it('chạm điểm đầu khi mới có 2 điểm thì xoá điểm đó, không khép', () => {
+    const draft = tapPoint(tapFrame(EMPTY, 2), 0)
+    expect(draft.rings[0].points).toEqual([[0.2, 0.5]])
+    expect(draft.drawingIndex).toBe(0)
+  })
+
+  it('chạm điểm khác điểm đầu thì xoá; vòng đã khép còn dưới 3 điểm thì mở lại', () => {
+    const open = tapPoint(tapFrame(EMPTY, 4), 2)
+    expect(open.rings[0].points).toHaveLength(3)
+    const reopened = tapPoint({ rings: [RING], activeIndex: 0, drawingIndex: null }, 1)
+    expect(reopened).toMatchObject({ drawingIndex: 0 })
+    expect(reopened.rings[0].points).toHaveLength(2)
+  })
+})
+
+describe('undoPoint và clearRing', () => {
+  it('đang vẽ thì bỏ điểm cuối; vòng đã khép thì mở lại, giữ nguyên điểm', () => {
+    expect(undoPoint(tapFrame(EMPTY, 3)).rings[0].points).toHaveLength(2)
+    const reopened = undoPoint({ rings: [RING], activeIndex: 0, drawingIndex: null })
+    expect(reopened).toEqual({ rings: [RING], activeIndex: 0, drawingIndex: 0 })
+  })
+
+  it('xoá hết điểm của vòng đang chọn rồi vẽ lại vòng đó', () => {
+    const cleared = clearRing({ rings: [RING, SECOND], activeIndex: 1, drawingIndex: null })
+    expect(cleared.rings[1].points).toEqual([])
+    expect(tapFrame(cleared, 1)).toMatchObject({ activeIndex: 1, drawingIndex: 1 })
   })
 })
 
 describe('removeRing', () => {
-  it('bỏ vòng 2 thì chạm tiếp mở vòng mới, không kéo dài vòng 1', () => {
-    const four = { ...RING, points: Array(4).fill([0.1, 0.1]) }
-    const removed = removeRing([four, SECOND], 1)
-    expect(removed).toEqual({ rings: [four], activeIndex: 0 })
-    const next = placePoint(removed.rings, removed.activeIndex, [0.5, 0.5], false, true)
-    expect(next.rings.map(ring => ring.points.length)).toEqual([4, 1])
+  it('bỏ vòng đang chọn; vòng đang vẽ phía sau giữ nguyên và vẫn nhận điểm', () => {
+    const draft = tapFrame({ rings: [RING, SECOND], activeIndex: 0, drawingIndex: null }, 2)
+    const removed = removeRing({ ...draft, activeIndex: 0 })
+    expect(removed).toMatchObject({ activeIndex: 1, drawingIndex: 1 })
+    expect(removed.rings.map(ring => ring.points.length)).toEqual([3, 2])
+  })
+
+  it('bỏ vòng đang vẽ thì chạm tiếp mở vòng mới', () => {
+    const removed = removeRing(tapFrame({ rings: [RING], activeIndex: 1, drawingIndex: null }, 2))
+    expect(removed).toEqual({ rings: [RING], activeIndex: 0, drawingIndex: null })
+  })
+})
+
+describe('closedRings', () => {
+  it('chỉ lưu được khi mọi vòng đã khép; vòng chưa chạm điểm nào thì bỏ qua', () => {
+    expect(closedRings({ rings: [RING, SECOND], activeIndex: 0, drawingIndex: null })).toEqual([RING, SECOND])
+    expect(closedRings(tapFrame({ rings: [RING], activeIndex: 1, drawingIndex: null }, 3))).toBeNull()
+    expect(closedRings({ rings: [RING, { ...SECOND, points: [] }], activeIndex: 1, drawingIndex: 1 })).toEqual([RING])
+    expect(closedRings(EMPTY)).toBeNull()
+  })
+})
+
+describe('selectRing', () => {
+  it('đang vẽ dở một vòng thì không chọn được vòng khác, nên vòng đã khép không bị xoá còn 2 điểm', () => {
+    // Vòng 1 đã khép, đang vẽ vòng 2 có 2 điểm
+    const drawing = tapFrame({ rings: [RING], activeIndex: 1, drawingIndex: null }, 2)
+    expect(selectRing(drawing, 0)).toBe(drawing)
+    const closed = tapPoint(tapFrame(drawing, 1), 0)
+    expect(closed.drawingIndex).toBeNull()
+    expect(closedRings(closed)?.map(ring => ring.points.length)).toEqual([3, 3])
+  })
+
+  it('không vẽ vòng nào thì chọn vòng khác; vòng đang vẽ chưa có điểm thì bị bỏ', () => {
+    const idle: RingDraft = { rings: [RING, SECOND], activeIndex: 1, drawingIndex: null }
+    expect(selectRing(idle, 0)).toEqual({ ...idle, activeIndex: 0 })
+    const emptyDrawing: RingDraft = { rings: [RING, { ...SECOND, points: [] }, SECOND], activeIndex: 1, drawingIndex: 1 }
+    expect(selectRing(emptyDrawing, 2)).toEqual({ rings: [RING, SECOND], activeIndex: 1, drawingIndex: null })
+  })
+
+  it('khép được khi vòng đang vẽ có từ 3 điểm', () => {
+    expect(canCloseRing(3, true)).toBe(true)
+    expect(canCloseRing(2, true)).toBe(false)
+    expect(canCloseRing(5, false)).toBe(false)
   })
 })
