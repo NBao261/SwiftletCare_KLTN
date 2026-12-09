@@ -4,13 +4,11 @@ import type { ChartOptions } from 'chart.js';
 import { format, parseISO } from 'date-fns';
 import { Button, ChartEmptyFrame, EmptyState, LoadingSkeleton } from '@/components/ui';
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame';
-import StatStrip from '@/components/common/StatStrip';
 import { BAR_MARK, CHART_FONT, CHART_LEGEND, SERIES_COLORS, X_AXIS_TICKS } from '@/components/features/farm-owner/analytics/analytics.constants';
 import { groupBucketsByHour } from '@/components/features/farm-owner/analytics/analyticsMetrics';
 import { analyticsDict } from '@/constants/analytics.i18n';
-import { NO_VALUE, approx } from '@/constants/display';
 import { useTranslation } from '@/hooks/common/useTranslation';
-import { useHousesBirdCountBuckets, useHousesBirdCountCurrent, useHousesBirdCountToday } from '@/hooks/farm-owner/useAnalytics';
+import { useHousesBirdCountBuckets } from '@/hooks/farm-owner/useAnalytics';
 import { baseChartOptions } from '@/lib/chartTheme';
 
 interface BirdHourlyCardProps {
@@ -19,14 +17,10 @@ interface BirdHourlyCardProps {
   scopeLabel: string;
 }
 
-// Chim ra, vào theo giờ trong 24 giờ qua và số đếm hôm nay của các nhà yến đang lọc
+// Chim ra, vào theo giờ trong 24 giờ qua; số đếm cả ngày nằm ở thẻ "Số đếm hôm nay"
 export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardProps): JSX.Element {
-  const { t, num, ago } = useTranslation(analyticsDict);
+  const { t } = useTranslation(analyticsDict);
   const buckets = useHousesBirdCountBuckets(houseIds);
-  const current = useHousesBirdCountCurrent(houseIds);
-  const today = current.today;
-  // Chim ra, vào cả ngày như số trên hình camera; tỷ lệ chim về vẫn theo phiên sáng, chiều
-  const { today: wholeDay, isError: wholeDayError } = useHousesBirdCountToday(houseIds);
 
   const hourlyCounts = useMemo(() => groupBucketsByHour(buckets.buckets), [buckets.buckets]);
 
@@ -48,34 +42,6 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
     },
   } as ChartOptions<'bar'>), []);
 
-  // Dòng phụ của ô hôm nay: mốc cập nhật hoặc báo chưa có số đếm
-  const todaySub = today?.updatedAt ? t('hourly.updated', { ago: ago(today.updatedAt) }) : t('hourly.noToday');
-  let wholeDaySub = wholeDay.hasData ? t('hourly.wholeDay') : t('hourly.noToday');
-  if (wholeDayError) wholeDaySub = t('common.loadError');
-
-  // Hôm nay chưa có tin đếm nào thì các ô hiện "_" thay cho số 0
-  const countText = (value: number): string => (wholeDay.hasData ? approx(num(value)) : NO_VALUE);
-
-  // 3 ô số đếm hôm nay
-  let todayTiles: JSX.Element | null = <LoadingSkeleton count={1} className="h-24 w-full" />;
-  if (!current.isLoading && today) {
-    todayTiles = (
-      <StatStrip
-        items={[
-          { label: t('hourly.exitToday'), value: countText(wholeDay.exit), sub: wholeDaySub },
-          { label: t('hourly.entryToday'), value: countText(wholeDay.entry), sub: wholeDaySub },
-          {
-            label: t('hourly.returnToday'),
-            value: today.returnRate === null ? NO_VALUE : num(today.returnRate, 1),
-            unit: today.returnRate === null ? undefined : '%',
-            sub: today.returnRate === null && today.updatedAt ? t('hourly.returnPending') : todaySub,
-          },
-        ]}
-      />
-    );
-  }
-  if (!current.isLoading && current.isError) todayTiles = null;
-
   // Biểu đồ theo trạng thái tải, lỗi, chưa có số đếm
   let chart = <LoadingSkeleton className="h-64 w-full" />;
   if (!buckets.isLoading && hourlyCounts.length === 0) chart = <ChartEmptyFrame message={t('hourly.empty')} className="h-64" />;
@@ -86,12 +52,12 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
       </div>
     );
   }
-  if (!buckets.isLoading && (buckets.isError || current.isError)) {
+  if (!buckets.isLoading && buckets.isError) {
     chart = (
       <EmptyState
         title={t('common.loadError')}
         action={(
-          <Button variant="secondary" size="sm" onClick={() => { void buckets.refetch(); void current.refetch(); }}>
+          <Button variant="secondary" size="sm" onClick={() => { void buckets.refetch(); }}>
             {t('common.retry')}
           </Button>
         )}
@@ -101,7 +67,6 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
 
   return (
     <FarmFrame title={t('hourly.title')} description={t('hourly.subtitle', { house: scopeLabel })}>
-      {todayTiles}
       {chart}
     </FarmFrame>
   );
