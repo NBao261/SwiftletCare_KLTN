@@ -177,21 +177,22 @@ def load_state(session: str, today: str, path: Path = STATE_FILE) -> Tuple[int, 
     return 0, 0
 
 
-def load_day_total(today: str, path: Path = STATE_FILE) -> int:
-    """Tổng chim qua vòng đã đếm trong ngày, để khởi động lại không đếm lại từ 0."""
+def load_day_counts(today: str, path: Path = STATE_FILE) -> Tuple[int, int]:
+    """Số chim vào, ra qua vòng đã đếm trong ngày, để khởi động lại không đếm lại từ 0."""
     try:
         s = json.loads(path.read_text(encoding="utf-8"))
         if s["date"] == today:
-            return int(s.get("day_total", 0))
+            return int(s.get("day_entry", 0)), int(s.get("day_exit", 0))
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return 0
+    return 0, 0
 
 
 def save_state(session: Optional[str], today: str, counter: MultiRingCounter, path: Path = STATE_FILE,
-               day_total: int = 0) -> None:
+               day: Tuple[int, int] = (0, 0)) -> None:
     path.write_text(json.dumps({"session": session, "date": today, "entry": counter.entry_count,
-                                "exit": counter.exit_count, "day_total": day_total}), encoding="utf-8")
+                                "exit": counter.exit_count, "day_entry": day[0], "day_exit": day[1]}),
+                    encoding="utf-8")
 
 
 def topic_base(env) -> str:
@@ -314,7 +315,7 @@ def main() -> None:
     session: Optional[str] = None
     counter: Optional[MultiRingCounter] = None
     day_counter: Optional[MultiRingCounter] = None  # đếm liên tục, làm nguồn cho số đếm 5 phút
-    day_date, day_base, day_mark = "", 0, 0         # tổng trong ngày = day_base + số đếm từ mốc day_mark
+    day_date, day_base, day_mark = "", (0, 0), (0, 0)   # (vào, ra) trong ngày = day_base + số đếm từ mốc day_mark
     buckets = BucketClock(cfg["mqtt"]["bucket_minutes"], time.time())
     started = False
     conf_sum, conf_n = 0.0, 0
@@ -358,13 +359,13 @@ def main() -> None:
         ids = track_ids(tracks)
         counter.update(ids, tracks.xyxy)
         day_counter.update(ids, tracks.xyxy)
-        day_now = day_counter.entry_count + day_counter.exit_count
+        day_now = (day_counter.entry_count, day_counter.exit_count)
         if today != day_date:                     # khởi động hoặc qua nửa đêm
-            day_date, day_base, day_mark = today, load_day_total(today) if live else 0, day_now
-        day_total = day_base + day_now - day_mark
+            day_date, day_base, day_mark = today, load_day_counts(today) if live else (0, 0), day_now
+        day = (day_base[0] + day_now[0] - day_mark[0], day_base[1] + day_now[1] - day_mark[1])
 
         # pipe.shown: vết chuyển động trễ 1 frame, vẽ lên đúng frame của chúng; chỉ vẽ vết được đếm
-        annotated = draw(pipe.shown.copy(), pipe.counted(tracks), day_counter, day_total, show_rings) \
+        annotated = draw(pipe.shown.copy(), pipe.counted(tracks), day_counter, day, show_rings) \
             if server.watching_boxes or pusher else None
         server.publish(annotated, frame)
         if pusher:
@@ -382,7 +383,7 @@ def main() -> None:
             if pub and session:
                 pub.bird_count(session, counter, conf_sum / max(conf_n, 1))
             if live:
-                save_state(session, today, counter, day_total=day_total)
+                save_state(session, today, counter, day=day)
         if live:
             done = buckets.roll(now, (day_counter.entry_count, day_counter.exit_count))
             if done and pub:

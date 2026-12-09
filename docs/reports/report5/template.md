@@ -7,9 +7,9 @@
 | Project code | FA26SE158 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 1.9.0 (Review 2, final scope) |
+| Document version | 1.7.1 (Review 2, final scope) |
 | Date | 09/12/2026 |
-| Requirements baseline | Report 3 – SRS 4.7.0; Design Brief (BM01) 2.4 sections 6–7 and Appendix A |
+| Requirements baseline | Report 3 – SRS 4.5.3; Design Brief (BM01) 2.3 sections 6–7 and Appendix A |
 
 This file is generated from the test-case list `docs/reports/report5/tc.py` by `docs/reports/report5/gen_report5.py`. Edit the list and regenerate; do not edit the tables by hand. The generator checks that every automated case names a test that exists; the "Actual result" column is filled only from a CI run on the tag named in Section 6.
 
@@ -162,6 +162,7 @@ Committed test cases that are not automated yet are written in Iteration 2 toget
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 1.7.1 | 09/12/2026 | Counts on the stream (SRS 4.5.3, VISION-FR-014): TC-F11-01 expects one bottom line of the day's exits, entries and total in Vietnamese with its accents, and no counting ring |
 | 1.9.0 | 09/12/2026 | The Domain Expert sets the parameters (SRS 4.7.0, BR-22, BM03 row 29): TC-F14-03 expects 403 for the Farm Owner on a farm with an expert; the 6.10 `PENDING_REVIEW` case comes from an accepted recommendation, the 6.11 `PROPOSED` case from the daily switching review and `SUPERSEDED` from the expert's own edit; DS-09 checks the owner's 403 and the expert applying the suggestion; TC-F14-02 expects 403 for the Farm Technician drawing the counting ring |
 | 1.8.0 | 08/12/2026 | Session recordings in the object storage (SRS 4.6.0, VISION-FR-021, BR-36): TC-F11-04 expects the kept segments moved to the storage, and TC-F11-05 checks the recordings list with its signed links instead of the playback check; both are automated now |
 | 1.7.0 | 08/12/2026 | Forecast warnings settled by the readings (SRS 4.5.0, ALERT-FR-011, BM03 row 28): TC-F09-01 expects no on-site check request, no place in the verdict queue and the outcome `NOT_REACHED` |
