@@ -60,3 +60,11 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
   if (target && !canAccessPath(role, target.path.split('?')[0])) return null
   return target
 }
+
+// Khung lọc farm, nhà cần đặt trước khi mở mục của thông báo; Administrator và lời mời không có khung này
+export function notificationScope(
+  notification: Pick<AppNotification, 'ref' | 'farm_id' | 'house_id'>, role: Role | undefined,
+): { farmId: string; houseId: string } | null {
+  if (!notification.farm_id || role === 'ADMIN' || notification.ref?.kind === 'invitation') return null
+  return { farmId: notification.farm_id, houseId: notification.house_id ?? '' }
+}

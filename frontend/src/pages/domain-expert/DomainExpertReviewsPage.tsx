@@ -37,6 +37,9 @@ import { t } from '@/i18n';
 
 type ActiveTab = 'reviews' | 'proposals';
 
+// Trần limit của backend, dùng khi mở một mục từ thông báo
+const FOCUS_LIMIT = 100;
+
 const REVIEW_STATUS_OPTIONS: SelectMenuOption<ParameterReviewStatus | 'ALL'>[] = [
   { value: 'ALL', label: 'Tất cả trạng thái' },
   { value: 'PENDING_REVIEW', label: 'Chờ duyệt' },
@@ -101,6 +104,8 @@ export default function DomainExpertReviewsPage() {
   }, [focusId, opensProposals, location.key]);
   const [processingId, setProcessingId] = useState<string | null>(null);
 
+  // Mục của thông báo có thể cũ hơn 20 mục mới nhất: lấy 100, trần của backend
+  const focusLimit = focusId ? FOCUS_LIMIT : undefined;
   // 1. Data hooks với usePaginatedListQuery
   const {
     records: reviews,
@@ -111,6 +116,7 @@ export default function DomainExpertReviewsPage() {
     farmId,
     kind: 'CHANGE',
     status: reviewStatusFilter === 'ALL' ? undefined : reviewStatusFilter,
+    limit: focusLimit,
   });
 
   const {
@@ -122,6 +128,7 @@ export default function DomainExpertReviewsPage() {
     farmId,
     kind: 'PROPOSAL',
     status: proposalStatusFilter === 'ALL' ? undefined : PARAMETER_PROPOSAL_STATUS[proposalStatusFilter],
+    limit: focusLimit,
   });
 
   const {
@@ -132,6 +139,7 @@ export default function DomainExpertReviewsPage() {
   } = useCoefficientProposals({
     farmId,
     status: proposalStatusFilter === 'ALL' ? undefined : COEFFICIENT_PROPOSAL_STATUS[proposalStatusFilter],
+    limit: focusLimit,
   });
 
   // Query đếm tổng số pending để hiển thị badge tab
@@ -260,6 +268,12 @@ export default function DomainExpertReviewsPage() {
     scrolledFor.current = location.key;
     document.getElementById(`review-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [focusId, hasFocusedCard, location.key]);
+  // Tải xong mà không thấy mục ở đâu: nói rõ thay vì để trang như không có gì
+  const isFocusMissing = Boolean(focusId) && !isLoadingReviews && !isLoadingParameterProposals && !isLoadingProposals
+    && !isReviewsError && !isParameterProposalsError && !isProposalsError
+    && !reviews.some(review => review._id === focusId)
+    && !parameterProposals.some(review => review._id === focusId)
+    && !proposals.some(proposal => proposal._id === focusId);
   // Thẻ của thông báo được viền nổi bật
   const focusClass = (id: string): string => (id === focusId ? 'rounded-2xl ring-2 ring-climateOrange ring-offset-2' : '');
 
@@ -411,6 +425,12 @@ export default function DomainExpertReviewsPage() {
         />
       )}
     >
+
+      {isFocusMissing && (
+        <p className="rounded-2xl bg-climateOrange/10 px-4 py-3 text-sm text-charcoal">
+          {t('Không thấy mục của thông báo này trong 100 mục mới nhất. Mục có thể đã bị xoá.')}
+        </p>
+      )}
 
       {/* Lọc trạng thái dàn thành hàng chip, mặc định "Chờ duyệt"; rê chuột vào chip khác thì tô đen */}
       {activeTab === 'reviews' ? (

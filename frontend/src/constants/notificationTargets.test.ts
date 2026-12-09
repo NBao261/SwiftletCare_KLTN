@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { notificationTarget } from '@/constants/notificationTargets'
+import { notificationScope, notificationTarget } from '@/constants/notificationTargets'
 import type { NotificationRefKind } from '@/types'
 
 const of = (kind: NotificationRefKind, id = 'x1') => ({ ref: { kind, id } })
@@ -54,5 +54,20 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
     for (const role of ['FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'] as const) {
       expect(notificationTarget(of('invitation', 'i1'), role)).toEqual({ path: '/invitations/received/i1' })
     }
+  })
+})
+
+describe('notificationScope: khung lọc đặt trước khi mở mục', () => {
+  const placed = { ref: { kind: 'work_order' as const, id: 'w1' }, farm_id: 'f1', house_id: 'h1' }
+
+  it('lấy farm và nhà của thông báo; không có nhà thì để trống', () => {
+    expect(notificationScope(placed, 'FARM_OWNER')).toEqual({ farmId: 'f1', houseId: 'h1' })
+    expect(notificationScope({ ...placed, house_id: null }, 'DOMAIN_EXPERT')).toEqual({ farmId: 'f1', houseId: '' })
+  })
+
+  it('không đặt khi không rõ nơi, với Administrator và với lời mời', () => {
+    expect(notificationScope({ ...placed, farm_id: null }, 'FARM_OWNER')).toBeNull()
+    expect(notificationScope(placed, 'ADMIN')).toBeNull()
+    expect(notificationScope({ ...placed, ref: { kind: 'invitation', id: 'i1' } }, 'FARM_OWNER')).toBeNull()
   })
 })

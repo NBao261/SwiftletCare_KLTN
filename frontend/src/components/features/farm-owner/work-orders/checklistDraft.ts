@@ -16,12 +16,12 @@ export function toggleDraft(draft: ChecklistDraft, itemIndex: number, result: Ch
   return next && next !== saved ? { ...rest, [itemIndex]: next } : rest
 }
 
-// Các mục đổi so với đã lưu, theo thứ tự mục; ghi chú cũ đi kèm vì backend xoá ghi chú khi không gửi
+// Mục đổi so với đã lưu: Đạt trước, Hỏng sau (Hỏng ở phiếu lắp đặt chuyển phiếu sang chờ thiết bị, mục sau đó bị 409); kèm ghi chú cũ vì backend xoá ghi chú khi không gửi
 export function pendingChanges(checklist: WorkOrderChecklistItem[], draft: ChecklistDraft): ChecklistChange[] {
   return Object.entries(draft)
     .map(([key, result]) => ({ itemIndex: Number(key), result }))
     .filter(({ itemIndex, result }) => checklist[itemIndex] !== undefined && checklist[itemIndex].result !== result)
-    .sort((left, right) => left.itemIndex - right.itemIndex)
+    .sort((left, right) => Number(left.result === 'DEFECT') - Number(right.result === 'DEFECT') || left.itemIndex - right.itemIndex)
     .map(({ itemIndex, result }) => ({ itemIndex, result, note: checklist[itemIndex].note }))
 }
 

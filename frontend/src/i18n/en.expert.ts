@@ -303,6 +303,7 @@ const enExpert: Record<string, string> = {
   'Không có đề xuất nào chờ duyệt': 'No proposals are waiting for review',
   'Các đề xuất đã duyệt hoặc đã từ chối vẫn được lưu lại.': 'Proposals already approved or rejected are still saved.',
   'Không có mục nào ở trạng thái này': 'No items in this status',
+  'Không thấy mục của thông báo này trong 100 mục mới nhất. Mục có thể đã bị xoá.': 'This notification\'s item is not among the 100 newest. It may have been deleted.',
   'Đổi bộ lọc hoặc xem mọi trạng thái.': 'Change the filter or view every status.',
   'Chưa có thay đổi tham số nào': 'No parameter changes yet',
   'Thay đổi ngưỡng, hệ số mờ của chủ nhà yến sẽ hiện ở đây để chuyên gia xem lại.': "The Farm Owner's changes of thresholds and fuzzy coefficients appear here for the Domain Expert to review.",

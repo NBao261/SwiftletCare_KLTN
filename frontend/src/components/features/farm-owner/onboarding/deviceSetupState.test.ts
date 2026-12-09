@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { clearSetupProgress, installationSetupState, isDeviceSetupState, loadSetupProgress, saveSetupProgress, type SetupProgress } from '@/components/features/farm-owner/onboarding/deviceSetupState'
+import { clearSetupProgress, installationSetupState, isDeviceSetupState, loadSetupProgress, resumeSetupState, saveSetupProgress, type SetupProgress } from '@/components/features/farm-owner/onboarding/deviceSetupState'
 
 describe('vị trí truyền từ trang Zone sang thiết lập thiết bị', () => {
   it('nhận khi có đủ trang trại, nhà và Zone', () => {
@@ -44,6 +44,23 @@ describe('phiếu lắp đặt mở thiết lập đúng thiết bị của phi�
     const sensor = installationSetupState(order)
     expect(sensor.deviceType).toBe('SENSOR_NODE')
     expect(sensor.deviceId).toBeUndefined()
+  })
+})
+
+describe('Thiết lập lại thiết bị đã đăng ký mà chưa kết nối', () => {
+  it('Bộ điều khiển: đúng nhà, Zone, mã máy và mã đã đăng ký', () => {
+    const state = resumeSetupState({ id: 'db1', deviceId: 'SC-0012', type: 'sensor', houseId: 'h1', zoneId: 'z1' }, 'f1')
+    expect(state).toEqual({
+      location: { farmId: 'f1', houseId: 'h1', zoneId: 'z1' }, deviceType: 'SENSOR_NODE', deviceId: 'SC-0012', deviceDbId: 'db1', returnTo: '/devices',
+    })
+    expect(isDeviceSetupState(state)).toBe(true)
+  })
+
+  it('camera: không Zone', () => {
+    const state = resumeSetupState({ id: 'db2', deviceId: 'CAM-0003', type: 'camera', houseId: 'h1' }, 'f1')
+    expect(state.location).toEqual({ farmId: 'f1', houseId: 'h1' })
+    expect(state.deviceType).toBe('CAMERA_NODE')
+    expect(isDeviceSetupState(state)).toBe(true)
   })
 })
 

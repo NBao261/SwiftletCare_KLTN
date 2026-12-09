@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.1 (Review 2, final scope) |
+| Document version | 2.7.2 (Review 2, final scope) |
 | Date | 09/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -814,7 +814,7 @@ erDiagram
     ObjectId user_id FK
     string title
     object ref "kind: alert | health_report | health_day | expert_decision | parameter_review | coefficient_proposal | work_order | device_action | weather_rules | config_profile | recommendation_rule | harvest_cycle | invitation; id"
-    ObjectId farm_id FK "place of a notification without ref, to remove it with the place"
+    ObjectId farm_id FK "place of a notification without ref, to remove it with the place; GET /notifications also returns the place found from ref"
     ObjectId house_id FK
     ObjectId zone_id FK
     date read_at
@@ -2099,6 +2099,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.2 | 09/12/2026 | `GET /notifications` returns `farm_id` and `house_id` for each notification: the stored place of a notification without ref, otherwise the place of the item its ref points to, found when the list is read in one query per kind (no stored field, no migration); the web application sets its farm and house filters to them before opening the item (Report 3 4.9.2, EXPERT-FR-007, G-43) |
 | 2.7.1 | 09/12/2026 | Only the Domain Expert sets the parameters, on every farm (Report 3 4.10.0, BR-22): D7 and the review item lifecycle no longer let the Farm Owner decide on a farm without an expert; a false-alert proposal waits for the expert |
 | 2.7.0 | 09/12/2026 | The Domain Expert sets the parameters (Report 3 4.7.0, BR-22, BM03 row 29): D7 rewritten, the Farm Owner reads groups A and B and the backend rejects its changes with 403; the owner-only proposal routes `POST /expert-activity/proposals` and `POST /farms/houses/{houseId}/weather-rules/proposal` are removed; review items now come from accepted recommendations, and items and proposals opened earlier are reviewed to the end; the Farm Technician no longer draws the counting ring and AD-03 loses its lane (Sections 4, 5.4, 6.1, 8.10, 8.11, 9.3, 9.5) |
 | 2.6.0 | 08/12/2026 | Session recordings in the object storage (Report 3 4.6.0): D26 and DF-20 move the kept segments to the R2 bucket and keep them 15 days; the replay plays the stored pieces with links of 1 h instead of the MediaMTX playback server, so `/playback` leaves the deployment (Sections 5.3, 5.4, 5.5, 6.3, 11) |
