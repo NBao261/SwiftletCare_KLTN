@@ -6,6 +6,8 @@ export type NotificationRefKind =
   | 'weather_rules' | 'config_profile' | 'recommendation_rule' | 'harvest_cycle'
   // lời mời vào trang trại gửi tới tài khoản đã có; id là lời mời
   | 'invitation'
+  // kế hoạch lắp đặt gửi tới Administrator; id là kế hoạch
+  | 'installation_plan'
 
 export interface AppNotification {
   _id: string

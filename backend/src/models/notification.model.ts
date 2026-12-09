@@ -1,7 +1,7 @@
 import { Schema, model, Document, Types } from 'mongoose'
 
 export type NotificationRefKind = 'alert' | 'health_report' | 'health_day' | 'expert_decision' | 'parameter_review' | 'coefficient_proposal' | 'work_order' | 'device_action'
-  | 'weather_rules' | 'config_profile' | 'recommendation_rule' | 'harvest_cycle' | 'invitation'
+  | 'weather_rules' | 'config_profile' | 'recommendation_rule' | 'harvest_cycle' | 'invitation' | 'installation_plan'
 
 // lưu để người offline vẫn thấy; realtime qua socket
 export interface INotification extends Document {
@@ -28,7 +28,7 @@ const notificationSchema = new Schema<INotification>(
     body:    { type: String, required: true },
     ref: {
       type: {
-        kind: { type: String, enum: ['alert', 'health_report', 'health_day', 'expert_decision', 'parameter_review', 'coefficient_proposal', 'work_order', 'device_action', 'weather_rules', 'config_profile', 'recommendation_rule', 'harvest_cycle', 'invitation'] satisfies NotificationRefKind[], required: true },
+        kind: { type: String, enum: ['alert', 'health_report', 'health_day', 'expert_decision', 'parameter_review', 'coefficient_proposal', 'work_order', 'device_action', 'weather_rules', 'config_profile', 'recommendation_rule', 'harvest_cycle', 'invitation', 'installation_plan'] satisfies NotificationRefKind[], required: true },
         id:   { type: Schema.Types.ObjectId, required: true },
         _id: false,
       },

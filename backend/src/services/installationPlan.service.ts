@@ -158,6 +158,7 @@ export async function submitPlan(id: string, user: CurrentUser) {
   await notifyAdmins({
     title: `Kế hoạch lắp đặt mới: nhà "${house.name}"`,
     body: `${updated.devices.filter(d => d.kind === 'SENSOR').length} Bộ điều khiển, ${updated.devices.filter(d => d.kind === 'CAMERA').length} Camera đếm chim cần cấp từ kho.`,
+    ref: { kind: 'installation_plan', id: String(updated._id) },
     scope: { farm_id: updated.farm_id, house_id: updated.house_id },
   })
   return presentPlan(updated)

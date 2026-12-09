@@ -1,5 +1,6 @@
 // ADMIN: Kế hoạch lắp đặt các nhà đã gửi (FARM-FR-017), cấp thiết bị từ kho; API /installation-plans
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Badge, SectionCard } from '@/components/ui'
 import DataTable, { type DataTableColumn } from '@/components/ui/DataTable'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
@@ -8,7 +9,8 @@ import StatusTabs from '@/components/common/StatusTabs'
 import InstallationPlanDrawer from '@/components/features/admin/installation-plans/InstallationPlanDrawer'
 import { installationPlanStatusDict } from '@/constants/enumLabels.i18n'
 import { NO_VALUE } from '@/constants/display'
-import { useInstallationPlansByStatus } from '@/hooks/shared/useInstallationPlans'
+import type { NotificationFocusState } from '@/constants/notificationTargets'
+import { useInstallationPlan, useInstallationPlansByStatus } from '@/hooks/shared/useInstallationPlans'
 import { formatDateTime } from '@/lib/i18n'
 import { useLanguageStore } from '@/stores/languageStore'
 import { t } from '@/i18n'
@@ -32,6 +34,17 @@ export default function AdminInstallationPlansPage() {
   const { plans, isLoading, isError, error, refetch } = useInstallationPlansByStatus(TAB_STATUSES[tab])
   const waiting = useInstallationPlansByStatus(TAB_STATUSES.waiting)
   // Ngăn kéo đọc kế hoạch từ danh sách để thấy ngay số thiết bị vừa cấp
+  // Bấm thông báo kế hoạch: chuyển sang tab của kế hoạch rồi mở ngăn, một lần cho mỗi lượt điều hướng
+  const location = useLocation()
+  const linkedPlanId = (location.state as NotificationFocusState | null)?.installationPlanId
+  const linkedPlan = useInstallationPlan(linkedPlanId).data
+  const handledKey = useRef<string>()
+  useEffect(() => {
+    if (!linkedPlan || handledKey.current === location.key) return
+    handledKey.current = location.key
+    setTab((Object.keys(TAB_STATUSES) as PlanTab[]).find(key => TAB_STATUSES[key].includes(linkedPlan.status)) ?? 'waiting')
+    setOpenId(linkedPlan._id)
+  }, [linkedPlan, location.key])
   const openPlan = useMemo(() => plans.find(plan => plan._id === openId) ?? null, [plans, openId])
 
   const columns: DataTableColumn<InstallationPlan>[] = [

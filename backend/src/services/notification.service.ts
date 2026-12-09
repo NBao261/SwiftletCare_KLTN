@@ -10,6 +10,7 @@ import { HouseHealthDay } from '@/models/houseHealthDay.model'
 import { ParameterReview } from '@/models/parameterReview.model'
 import { CoefficientProposal } from '@/models/coefficientProposal.model'
 import { HarvestCycle } from '@/models/harvestCycle.model'
+import { InstallationPlan } from '@/models/installationPlan.model'
 import { AuditLog } from '@/models/auditLog.model'
 import { ConfigProfile } from '@/models/configProfile.model'
 import { RecommendationRule } from '@/models/recommendationRule.model'
@@ -304,6 +305,7 @@ export async function purgeNotificationsOfPlace(place: DeletedPlace): Promise<nu
     owned('parameter_review', [...byFarm, ...byHouse, ...byZone], filter => ParameterReview.find(filter).distinct('_id')),
     owned('coefficient_proposal', [...byFarm, ...byZone], filter => CoefficientProposal.find(filter).distinct('_id')),
     owned('harvest_cycle', [...byFarm, ...byHouse, ...byZone], filter => HarvestCycle.find(filter).distinct('_id')),
+    owned('installation_plan', [...byFarm, ...byHouse], filter => InstallationPlan.find(filter).distinct('_id')),
     owned('device_action', byZone, filter => SensorNode.find(filter).distinct('_id')),
     owned('device_action', byHouse, filter => CameraNode.find(filter).distinct('_id')),
     owned('config_profile', byFarm, filter => ConfigProfile.find(filter).distinct('_id')),
