@@ -9,8 +9,9 @@ const ROLES: Role[] = ['ADMIN', 'FARM_OWNER', 'FARM_TECHNICIAN', 'DOMAIN_EXPERT'
 // Trang mở từ chỗ khác nên không có mục menu: lắp thiết bị (từ trang thiết bị), cài đặt (menu ảnh đại diện)
 const OPENED_ELSEWHERE = ['/devices/onboarding', '/settings'];
 
-// Vai trò vẫn mở được các trang này bằng đường dẫn nhưng menu cố ý không hiện: chuyên gia chỉ giữ việc chuyên môn và ba trang số liệu, kỹ thuật viên chỉ giữ việc tại nhà yến
+// Vai trò vẫn mở được các trang này bằng đường dẫn nhưng menu cố ý không hiện: chuyên gia chỉ giữ việc chuyên môn và ba trang số liệu, kỹ thuật viên chỉ giữ việc tại nhà yến, Chủ nhà yến chỉ giữ hai trang xem tham số
 const HIDDEN_FROM_MENU: Partial<Record<Role, string[]>> = {
+  FARM_OWNER: ['/domain-expert/reviews', '/domain-expert/alert-verdicts', '/domain-expert/recommendation-rules', '/domain-expert/history'],
   DOMAIN_EXPERT: ['/dashboard', '/work-orders', '/maintenance', '/recommendations', '/harvests', '/devices', '/farms'],
   FARM_TECHNICIAN: ['/analytics', '/recommendations', '/domain-expert/tuning', '/domain-expert/weather-rules', '/domain-expert/counting-schedule'],
 };

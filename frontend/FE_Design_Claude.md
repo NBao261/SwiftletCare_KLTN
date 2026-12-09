@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.21.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.20.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.22.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.21.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,14 @@
 ---
 
 ## 0. Changelog
+
+### v2.21.0 → v2.22.0 (chỉ chuyên gia chỉnh tham số, menu Chủ nhà yến gọn)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **12.0, BR-22 (SRS 4.10.0):** Farm Owner chỉ xem tham số, lịch đếm, vòng đếm, luật bù thời tiết, hồ sơ và luật khuyến nghị ở **mọi** farm (`canEditParameters` chỉ Domain Expert); trại chưa có chuyên gia thì Farm Owner chỉ kiểm chứng cảnh báo suy luận thay (`canDecide`). Đề xuất hệ số, đề xuất tham số, mục duyệt chỉ chuyên gia quyết. |
+| 2 | **Menu Farm Owner:** nhóm Chuyên môn thành **"Tham số (chỉ đọc)"** chỉ còn Tham số điều khiển (ngưỡng và hệ số mờ, hồ sơ cấu hình, phun sương theo thời tiết) và Cài đặt đếm chim (lịch đếm, vòng đếm); bỏ Duyệt & đề xuất, Kiểm chứng cảnh báo, Luật khuyến nghị, Lịch sử quyết định khỏi menu (vẫn mở bằng URL và từ thông báo). `SectionPlan.label` đặt tên nhóm theo role. |
+| 3 | Nút và nhãn: "Xem ngưỡng", "Xem hệ số mờ" cho người không chỉnh được; trình vẽ vòng đếm có `readOnly` (không nút vẽ, xoá); huy hiệu `ExpertReadOnlyBadge` chỉ hiện "Quyết định thay" ở trang kiểm chứng cảnh báo của trại chưa có chuyên gia. |
 
 ### v2.20.0 → v2.21.0 (số chim cả ngày, dấu ≈)
 
@@ -1124,16 +1132,16 @@ module.exports = {
 | Lịch sử quyết định của chuyên gia (EXPERT-FR-009) | R (xem, được báo từng quyết định) | R | – | – |
 | Trạng thái sức khỏe nhà yến theo ngày, đánh giá ngày từ quan sát của mình (MF-06) | R | R | R (nhà được giao) | – |
 | Báo cáo ngày/tuần/tháng, tải PDF/CSV | R | R | R (nhà được giao) | – |
-| Mức của chỉ số sức khỏe theo nhà yến (BR-28) | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | – | – |
+| Mức của chỉ số sức khỏe theo nhà yến (BR-28) | I (BR-22) | R | – | – |
 | Xem lại thay đổi tham số khi chủ farm chấp nhận khuyến nghị (EXPERT-FR-010) | I | R | – | – |
 | Thông báo ngoài ứng dụng (Telegram, push) | R | – (chỉ trong ứng dụng) | R (cảnh báo nhà được giao, nhận trước chủ nhà yến) | – |
 | Xác nhận (acknowledge) cảnh báo | R | – | R (nhà được giao, ghi nguyên nhân tại chỗ) | – |
 | Kiểm chứng cảnh báo suy luận, viết kết luận | I (đọc kết luận; kiểm chứng thay khi farm chưa có chuyên gia, BR-22) | R | R (trả lời kiểm tra tại chỗ, EXPERT-FR-021) | – |
 | Can thiệp tay relay có thời hạn | R | – | R (nhà được giao) | – |
-| Ngưỡng Zone, reset mặc định | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | I (nhà được giao) | I |
-| Hệ số logic mờ | I (farm có chuyên gia, BR-22); R khi farm chưa có (cả áp gợi ý) | R (áp gợi ý) | I (nhà được giao) | I |
-| Tham số phát hiện, vòng đếm, lịch đếm theo mùa | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | I | I |
-| Luật bù thời tiết, hồ sơ cấu hình (nháp), luật khuyến nghị | I (farm có chuyên gia: áp hồ sơ đã duyệt, chấp nhận khuyến nghị, BR-22); R khi farm chưa có, trừ duyệt hồ sơ | R (đặt luật, soạn và duyệt hồ sơ) | I (luật bù thời tiết, khuyến nghị của nhà được giao) | – |
+| Ngưỡng Zone, reset mặc định | I (BR-22) | R | I (nhà được giao) | I |
+| Hệ số logic mờ | I (BR-22) | R (áp gợi ý) | I (nhà được giao) | I |
+| Tham số phát hiện, vòng đếm, lịch đếm theo mùa | I (BR-22) | R | I | I |
+| Luật bù thời tiết, hồ sơ cấu hình (nháp), luật khuyến nghị | I (áp hồ sơ đã duyệt, chấp nhận khuyến nghị, BR-22) | R (đặt luật, soạn và duyệt hồ sơ) | I (luật bù thời tiết, khuyến nghị của nhà được giao) | – |
 | Đăng ký thiết bị bằng nhãn QR, gán Zone bằng mã QR tầng, dời, gỡ (SF-01) | R (farm mình) | – | – | – |
 | Lệnh từ xa, OTA, file loa | – (chỉ xem) | – | R khởi động lại (nhà được giao); I file loa | – |
 | Kho thiết bị: thêm, in nhãn QR, cấp lại/thu hồi khoá | – | – | – | R |
@@ -1146,7 +1154,7 @@ module.exports = {
 | Lịch loa của bộ điều khiển (BR-07) | R | – | I | – |
 | Lịch sử can thiệp tay, tỷ lệ thời gian tự động (ENV-FR-019, ANALYTICS-FR-011) | R | I | I (nhà được giao) | – |
 
-Nguồn: Report 3 §2.4. Technician là Farm Technician, nhân viên của chủ nhà yến, chỉ trên các nhà được giao (AUTH-FR-013); trên web có đủ các việc này từ G-33 (`docs/reports/todo-web-all-roles-1123.md`). Farm chưa có chuyên gia (BR-22): Farm Owner làm thay các việc R của Domain Expert ở bảng trên, trừ viết kết luận, duyệt thay đổi của chính mình và duyệt hồ sơ cấu hình. Farm có chuyên gia: Farm Owner nhắc chuyên gia một lần mỗi kết luận còn chờ.
+Nguồn: Report 3 §2.4. Technician là Farm Technician, nhân viên của chủ nhà yến, chỉ trên các nhà được giao (AUTH-FR-013); trên web có đủ các việc này từ G-33 (`docs/reports/todo-web-all-roles-1123.md`). Farm chưa có chuyên gia (BR-22, SRS 4.10.0): Farm Owner chỉ kiểm chứng cảnh báo suy luận thay chuyên gia; tham số, luật và hồ sơ giữ nguyên tới khi có chuyên gia. Farm có chuyên gia: Farm Owner nhắc chuyên gia một lần mỗi kết luận còn chờ.
 
 **b) Cây màn theo role** — màn nào dùng chung, màn nào riêng
 

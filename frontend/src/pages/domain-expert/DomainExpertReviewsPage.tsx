@@ -67,7 +67,7 @@ const COEFFICIENT_PROPOSAL_STATUS: Record<Exclude<ProposalFilter, 'ALL'>, Coeffi
 };
 
 export default function DomainExpertReviewsPage() {
-  const { isExpert, canDecide } = useExpertDecisionRights();
+  const { isExpert, canEditParameters: canDecide } = useExpertDecisionRights();
   // Trang ở cấp farm: mục theo nhà, theo camera không có Zone nên không lọc theo Zone đang chọn
   const { selectedFarmId } = useZoneStore();
   const farmId = selectedFarmId || '';

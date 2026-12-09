@@ -108,6 +108,7 @@ interface SectionPlan {
   only?: string[] // chỉ giữ các mục có đường dẫn này; không ghi thì giữ cả nhóm
   with?: MenuGroup[] // gộp thêm mục của các nhóm này vào cuối
   title?: MenuGroup // lấy tên nhóm này làm tiêu đề thay cho tên của `group`
+  label?: string // tên nhóm riêng của vai trò này
 }
 
 // Nhóm việc chính của vai trò đứng đầu; dock điện thoại là 4 trang vai trò đó dùng nhiều nhất
@@ -119,8 +120,14 @@ const ROLE_PLAN: Record<Role, { sections: SectionPlan[]; dock: string[]; hide?: 
     dock: ['/system/health', '/devices', '/alerts', '/users'],
   },
   FARM_OWNER: {
-    sections: [{ group: 'monitor' }, { group: 'operations' }, { group: 'manage' }, { group: 'expertise' }],
+    // Chỉ chuyên gia chỉnh tham số: chủ nhà yến chỉ xem tham số, lịch và vòng đếm, áp hồ sơ đã duyệt; việc duyệt, kiểm chứng,
+    // luật khuyến nghị và lịch sử của chuyên gia không nằm ở menu (thông báo vẫn mở được bằng đường dẫn)
+    sections: [
+      { group: 'monitor' }, { group: 'operations' }, { group: 'manage' },
+      { group: 'expertise', readOnly: true, label: 'Tham số', only: ['/domain-expert/tuning', '/domain-expert/counting-schedule'] },
+    ],
     dock: ['/dashboard', '/alerts', '/vision', '/health'],
+    hide: ['/domain-expert/reviews'],
   },
   FARM_TECHNICIAN: {
     // Nhóm Chuyên môn là việc của chuyên gia (BR-22) nên thợ không có; phân tích, khuyến nghị cũng không cần ở menu
@@ -149,8 +156,8 @@ export const ALL_MENU_ITEMS: MenuItem[] = Object.values(CATALOG).flat()
 export function roleMenu(role: Role): { sections: MenuSection[]; dock: MenuItem[] } {
   const plan = ROLE_PLAN[role]
   const sections = plan.sections
-    .map(({ group, readOnly, only, with: merged = [], title = group }) => ({
-      title: readOnly ? `${GROUP_TITLE[title]} (chỉ đọc)` : GROUP_TITLE[title],
+    .map(({ group, readOnly, only, with: merged = [], title = group, label = GROUP_TITLE[title] }) => ({
+      title: readOnly ? `${label} (chỉ đọc)` : label,
       collapsible: true,
       items: [group, ...merged].flatMap(name => CATALOG[name])
         .filter(item => !only || only.includes(item.path))

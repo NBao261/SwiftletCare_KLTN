@@ -22,7 +22,7 @@ export const INVITE_ROLE_LABEL: Record<Extract<Role, 'FARM_OWNER' | 'DOMAIN_EXPE
 // Chỉ Domain Expert; Farm Owner xem báo cáo ở /health
 export const EXPERT_ROLES: Role[] = ['DOMAIN_EXPERT']
 
-// Farm Owner cũng vào: ghi được khi farm chưa có chuyên gia (useExpertDecisionRights)
+// Farm Owner cũng vào: xem tham số, áp hồ sơ đã duyệt, kiểm chứng cảnh báo khi farm chưa có chuyên gia (useExpertDecisionRights)
 export const EXPERT_DECISION_ROLES: Role[] = ['DOMAIN_EXPERT', 'FARM_OWNER']
 
 // Điều khiển tay relay (/relay-control): Farm Owner, Kỹ thuật viên ở nhà được giao; Domain Expert không (Report 3 §2.4)

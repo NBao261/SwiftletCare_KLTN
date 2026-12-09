@@ -1,4 +1,4 @@
-// Chuyên gia vẽ vòng đếm (Farm Owner khi farm chưa có chuyên gia); người khác chỉ xem
+// Chỉ chuyên gia vẽ vòng đếm; người khác chỉ xem
 import { useState, useEffect } from 'react'
 import { Crosshair } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'
@@ -15,7 +15,6 @@ import { useExpertDecisionRights } from '@/hooks/domain-expert/useExpertDecision
 import { t } from '@/i18n'
 
 export default function DomainExpertCountingRingPage() {
-  // Chuyên gia vẽ vòng đếm; Farm Owner chỉ khi farm chưa có chuyên gia (BR-22)
   const { canEditParameters: canDrawRing } = useExpertDecisionRights()
   const { selectedHouseId } = useZoneStore()
   const houseId = selectedHouseId || undefined
@@ -63,10 +62,7 @@ export default function DomainExpertCountingRingPage() {
         {!isLoading && !isError && camera && (
           <div className="space-y-2">
             <SimulatedBadge simulated={camera.simulated} />
-            {/* Chuyên gia vẽ; Farm Owner chỉ khi farm chưa có chuyên gia (BR-22) */}
-            <fieldset disabled={!canDrawRing} className="contents">
-              <CountingRingEditor key={camera._id} camera={camera} houseId={houseId} />
-            </fieldset>
+            <CountingRingEditor key={camera._id} camera={camera} houseId={houseId} readOnly={!canDrawRing} />
           </div>
         )}
       </SectionCard>

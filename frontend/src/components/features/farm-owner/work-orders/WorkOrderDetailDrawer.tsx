@@ -74,11 +74,11 @@ export default function WorkOrderDetailDrawer({
   const actions = workOrder ? workOrderActions(workOrder, actor) : [];
   // Số giữ chữ số lẻ có thật, không thêm số 0 thừa
   const exact = (value: number): string => formatExactNumber(value, lang, 2);
-  // Người quyết đề xuất: chuyên gia, hoặc chủ nhà yến khi trang trại chưa có chuyên gia
+  // Người quyết đề xuất: chỉ chuyên gia
   const role = useAuthStore(state => state.user?.role);
   const { data: farms } = useFarms();
   const farm = farms?.find(item => item._id === workOrder?.farm_id);
-  const canDecideProposal = expertDecisionRights(role, farm).canDecide;
+  const canDecideProposal = expertDecisionRights(role, farm).canEditParameters;
   function replacementLine(replacement: WorkOrderReplacement): string {
     if (!replacement.allocated_at) return t('detail.replacementWaiting');
     if (replacement.device_id) return t('detail.replacementDevice', { device: replacement.device_id });

@@ -6,7 +6,7 @@ import { publishDeviceCompensation } from '@/mqtt/mqtt.client'
 import { logAction } from '@/services/auditLog.service'
 import { notifyExpertDecision } from '@/services/expertActivity.service'
 import { OPEN_METEO_URL, WEATHER_FETCH_TIMEOUT_MS } from '@/services/weather.service'
-import { assertExpertDecision, assertHouseAccess } from '@/utils/farmAccess.util'
+import { assertHouseAccess, assertParameterEditor } from '@/utils/farmAccess.util'
 import { ConflictError, ForbiddenError } from '@/utils/appError.util'
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import {
@@ -66,8 +66,8 @@ export async function setWeatherRules(
   what = 'đặt luật bù phun sương theo thời tiết',
 ) {
   const { house, farm } = await assertHouseAccess(houseId, user)
-  // Farm có chuyên gia thì chỉ chuyên gia đặt luật; đề xuất cũ của Farm Owner duyệt ở hàm khác
-  await assertExpertDecision(farm, user)
+  // Chỉ chuyên gia đặt luật; đề xuất cũ của Farm Owner duyệt ở hàm khác
+  assertParameterEditor(user)
   const next = buildRules(house, rules)
 
   const before = ruleView(house.weather_rules)

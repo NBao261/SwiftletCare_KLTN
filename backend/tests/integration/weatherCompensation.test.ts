@@ -209,9 +209,10 @@ describe('ENV-FR-030 — PUT /farms/houses/:houseId/weather-rules', () => {
     expect((await get(t.tech)).status).toBe(200)
   })
 
-  it('lets the Farm Owner set the rules on a farm without an expert (BR-22)', async () => {
-    const { put, t } = await seed({ withExpert: false })
-    expect((await put(t.owner, [HOT_RULE])).status).toBe(200)
+  it('refuses the Farm Owner on a farm without an expert too (BR-22)', async () => {
+    const { put, get, t } = await seed({ withExpert: false })
+    expect((await put(t.owner, [HOT_RULE])).status).toBe(403)
+    expect((await get(t.owner)).body.data.rules).toHaveLength(0)
   })
 })
 

@@ -48,3 +48,13 @@ export async function seedOwnerFarm() {
   const user: CurrentUser = { _id: String(owner._id), email: owner.email, role: 'FARM_OWNER' }
   return { owner, user, farm, zone, node, token, relay: `/devices/sensor-nodes/${node._id}` }
 }
+
+// Chuyên gia của farm: chỉ người này chỉnh ngưỡng, hệ số và tham số khác
+export async function addFarmExpert(farmId: unknown) {
+  seq++
+  const expert = await User.create({ email: `e${seq}@test.vn`, password_hash: 'password123', full_name: 'E', role: 'DOMAIN_EXPERT' })
+  await Farm.updateOne({ _id: farmId }, { $push: { members: { user_id: expert._id, role: 'DOMAIN_EXPERT' } } })
+  const token = jwt.sign({ sub: String(expert._id), role: 'DOMAIN_EXPERT' }, process.env.JWT_ACCESS_SECRET!, { expiresIn: '15m' })
+  const user: CurrentUser = { _id: String(expert._id), email: expert.email, role: 'DOMAIN_EXPERT' }
+  return { expert, user, token }
+}

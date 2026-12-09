@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { expertDecisionRights } from '@/hooks/domain-expert/expertDecisionRights'
 
-describe('expertDecisionRights (BR-22, Report 3 4.2.15)', () => {
+describe('expertDecisionRights (BR-22, Report 3 4.10.0)', () => {
   it('Domain Expert quyết định mọi việc của chuyên gia', () => {
     expect(expertDecisionRights('DOMAIN_EXPERT', { has_active_expert: true })).toEqual({
       canDecide: true, canEditParameters: true, ownerNeedsExpert: false, isExpert: true, ownerReadOnly: false, farmKnown: true,
     })
   })
 
-  it('Farm Owner của farm chưa có chuyên gia quyết định thay, nhưng không làm việc chỉ của chuyên gia', () => {
+  it('Farm Owner của farm chưa có chuyên gia chỉ kiểm chứng cảnh báo thay, không sửa tham số', () => {
     expect(expertDecisionRights('FARM_OWNER', { has_active_expert: false })).toEqual({
-      canDecide: true, canEditParameters: true, ownerNeedsExpert: false, isExpert: false, ownerReadOnly: false, farmKnown: true,
+      canDecide: true, canEditParameters: false, ownerNeedsExpert: false, isExpert: false, ownerReadOnly: false, farmKnown: true,
     })
   })
 

@@ -122,11 +122,10 @@ describe('EXPERT-FR-016 — rules', () => {
     expect((await call('get', `/rules?farmId=${farm._id}`, t.owner)).body.data[0]).toMatchObject({ value: NH3_RULE.value, active: false })
   })
 
-  it('on a farm without an expert the Farm Owner turns its own rule on (BR-22)', async () => {
+  it('on a farm without an expert the Farm Owner still cannot write a rule (BR-22)', async () => {
     const { farm, t, call } = await seed({ withExpert: false })
-    const created = await call('post', '/rules', t.owner, { farm_id: farm._id, ...NH3_RULE })
-    expect(created.status).toBe(201)
-    expect(created.body.data).toMatchObject({ active: true, pending_approval: false })
+    expect((await call('post', '/rules', t.owner, { farm_id: farm._id, ...NH3_RULE })).status).toBe(403)
+    expect((await call('get', `/rules?farmId=${farm._id}`, t.owner)).body.data).toHaveLength(0)
   })
 
   it('stores a rule of the Domain Expert; unsupported indicator 400; technician 403; list is paginated', async () => {

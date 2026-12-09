@@ -5,7 +5,7 @@ import { t, translated } from '@/i18n'
 import { switchingPredictions, type SwitchingMetric } from '@/lib/switchingPrediction'
 import type { FuzzySuggestionResponse, ExpertFuzzyTuning } from '@/types/expert.types'
 
-// Nút của gợi ý theo quyền: áp ngay (chuyên gia, Farm Owner ở farm chưa có chuyên gia); người khác chỉ xem
+// Nút của gợi ý theo quyền: áp ngay (chuyên gia); người khác chỉ xem
 export interface SuggestionAction {
   label: string
   loading: boolean

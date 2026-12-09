@@ -18,6 +18,7 @@ import {
   averageReturnRate, checkReturnRateDrops, claimDueHouses, computeHouseSessions, houseDailyCounts, ingestBirdCount,
 } from '@/services/birdCount.service'
 import { getBirdCountTrends, getEnvBirdCorrelation } from '@/services/analytics.service'
+import { updateCountingSchedule } from '@/services/countingSchedule.service'
 import { revertReview } from '@/services/expertReview.service'
 import { addDays, windowsOn } from '@/utils/countingSchedule.util'
 import { publishDeviceConfig } from '@/mqtt/mqtt.client'
@@ -158,7 +159,7 @@ describe('VISION-FR-019 — counting schedule', () => {
 
     // Mục duyệt cũ: Farm Owner bỏ khung riêng khi còn được sửa; chuyên gia hoàn tác thì khung riêng quay lại
     const legacy = allowLegacyOwnerChanges()
-    expect((await s.call('put', s.t.owner, { profiles: [], temporary: [] })).status).toBe(200)
+    await updateCountingSchedule(String(s.house._id), { _id: String(s.owner._id), email: s.owner.email, role: 'FARM_OWNER' as const }, { profiles: [], temporary: [] })
     legacy.mockRestore()
     const review = await ParameterReview.findOne({ target_id: s.house._id, group: 'counting_schedule', status: 'PENDING_REVIEW' }).lean()
     await revertReview(String(review!._id), { _id: String(s.expert._id), email: s.expert.email, role: 'DOMAIN_EXPERT' })
@@ -174,14 +175,15 @@ describe('VISION-FR-019 — counting schedule', () => {
     expect((await s.call('put', s.t.expert, { profiles: 'mùa mưa' })).status).toBe(422)
   })
 
-  it('BR-22: the Farm Owner sets it only on a farm without a Domain Expert, and no review item opens', async () => {
+  it('BR-22: the Farm Owner never sets it, with or without a Domain Expert, and no review item opens', async () => {
     const withExpert = await seed()
     const rainy = { temporary: [{ from: '2026-12-01', to: '2026-12-01', ...RAINY }] }
     expect((await withExpert.call('put', withExpert.t.owner, rainy)).status).toBe(403)
     expect((await House.findById(withExpert.house._id).lean())!.counting_schedule?.temporary ?? []).toHaveLength(0)
     expect(await ParameterReview.countDocuments({ target_id: withExpert.house._id })).toBe(0)
     const withoutExpert = await seed({ withExpert: false })
-    expect((await withoutExpert.call('put', withoutExpert.t.owner, { temporary: [] })).status).toBe(200)
+    expect((await withoutExpert.call('put', withoutExpert.t.owner, rainy)).status).toBe(403)
+    expect((await House.findById(withoutExpert.house._id).lean())!.counting_schedule?.temporary ?? []).toHaveLength(0)
     expect(await ParameterReview.countDocuments({ target_id: withoutExpert.house._id })).toBe(0)
   })
 })

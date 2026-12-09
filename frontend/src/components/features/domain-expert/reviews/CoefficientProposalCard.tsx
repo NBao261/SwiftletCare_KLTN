@@ -19,7 +19,7 @@ interface CoefficientProposalCardProps {
   onApprove: (proposalId: string) => Promise<void>;
   onReject: (proposalId: string, note: string) => Promise<boolean>;
   isProcessing?: boolean;
-  // Không có quyền quyết: chỉ xem (chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia, mới quyết)
+  // Không có quyền quyết: chỉ xem (chỉ chuyên gia quyết)
   readOnly?: boolean;
 }
 
