@@ -13,13 +13,15 @@ interface Props {
   value?: number
   isSaving: boolean
   isResetting: boolean
+  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  readOnly?: boolean
   onSave: (returnRateDropPct: number) => void
   // Trả về true khi khôi phục được: ô đang sửa dở cũng về mặc định theo
   onReset: () => Promise<boolean> | undefined
 }
 
 // mức giảm tỷ lệ chim về là tham số của cả nhà yến (camera ở cửa nhà), đặt riêng với 5 tham số của Zone
-export default function ReturnRateDropCard({ houseName, value, isSaving, isResetting, onSave, onReset }: Props) {
+export default function ReturnRateDropCard({ houseName, value, isSaving, isResetting, onSave, onReset, readOnly = false }: Props) {
   const base = value ?? DEFAULT_RETURN_RATE_DROP_PCT
   const [draft, setDraft] = useState(base)
   // Khôi phục mặc định xong thì ô đang sửa dở về đúng số đang áp dụng, kể cả khi số đang áp dụng không đổi (đã là mặc định)
@@ -39,19 +41,19 @@ export default function ReturnRateDropCard({ houseName, value, isSaving, isReset
       help={houseName
         ? <TuningRangeList hints={[{ label: t('Mức giảm tỷ lệ chim về'), range: 'Phạm vi: 5–50%', defaultValue: `Mặc định: ${DEFAULT_RETURN_RATE_DROP_PCT}%` }]} />
         : undefined}
-      action={houseName && (
+      action={houseName && !readOnly && (
         <Button variant="icon" size="sm" onClick={handleReset} disabled={isResetting} aria-label={t('Khôi phục mặc định')} title={t('Khôi phục mặc định')}>
             <ArrowCounterClockwiseIcon size={16} weight="bold" />
           </Button>
       )}
     >
       {houseName && (
-        <fieldset disabled={isSaving} className="contents">
+        <fieldset disabled={isSaving || readOnly} className="contents">
           <TuningStepperInput label={t('Mức giảm tỷ lệ chim về')} value={draft}
             onChange={setDraft} min={RETURN_RATE_DROP_LIMIT.min} max={RETURN_RATE_DROP_LIMIT.max} step={5} unit="%" />
         </fieldset>
       )}
-      {houseName && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={() => onSave(draft)} onCancel={() => setDraft(base)} />}
+      {houseName && !readOnly && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={() => onSave(draft)} onCancel={() => setDraft(base)} />}
     </SectionCard>
   )
 }

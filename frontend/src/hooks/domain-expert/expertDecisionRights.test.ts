@@ -15,9 +15,9 @@ describe('expertDecisionRights (BR-22, Report 3 4.2.15)', () => {
     })
   })
 
-  it('Farm Owner của farm có chuyên gia sửa tham số (chuyên gia duyệt sau), không kết luận cảnh báo', () => {
+  it('Farm Owner của farm có chuyên gia chỉ xem: không sửa tham số, không kết luận cảnh báo', () => {
     expect(expertDecisionRights('FARM_OWNER', { has_active_expert: true })).toEqual({
-      canDecide: false, canEditParameters: true, ownerNeedsExpert: true, isExpert: false, ownerReadOnly: true, farmKnown: true,
+      canDecide: false, canEditParameters: false, ownerNeedsExpert: true, isExpert: false, ownerReadOnly: true, farmKnown: true,
     })
   })
 

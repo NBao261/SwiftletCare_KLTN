@@ -7,10 +7,6 @@ export const getRules = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: await weatherCompensationService.getWeatherRules(req.params.houseId, req.user) })
 })
 
-export const proposeRules = asyncHandler(async (req: Request, res: Response) => {
-  res.status(201).json({ success: true, data: await weatherCompensationService.proposeWeatherRules(req.params.houseId, req.user, req.body.rules) })
-})
-
 export const approveProposal = asyncHandler(async (req: Request, res: Response) => {
   res.json({ success: true, data: await weatherCompensationService.approveWeatherRulesProposal(req.params.houseId, req.user, req.body.proposed_at) })
 })

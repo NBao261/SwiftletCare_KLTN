@@ -8,8 +8,6 @@ COPY frontend/ ./
 # Trang WHEP đi qua cùng tên miền ở /stream (Nginx chuyển tới MediaMTX), không cần tên miền riêng cho video
 ARG VITE_STREAM_URL=/stream
 ENV VITE_STREAM_URL=$VITE_STREAM_URL
-ARG VITE_PLAYBACK_URL=/playback
-ENV VITE_PLAYBACK_URL=$VITE_PLAYBACK_URL
 RUN npm run build
 
 FROM nginx:1.27-alpine

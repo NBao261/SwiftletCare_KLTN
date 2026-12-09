@@ -183,7 +183,7 @@ describe('Farm Technician chỉ trên nhà được giao (AUTH-FR-004, 013)', ()
     }
   })
 
-  it('overrides relays and draws the counting ring in the assigned house only', async () => {
+  it('overrides relays in the assigned house only and never draws the counting ring (BR-22)', async () => {
     const { house, house2, node, node2, tech, owner$, tech$ } = await seedFarmWithTechnician()
     await owner$.put(assignPath(house._id, tech.user._id)).expect(200)
 
@@ -194,7 +194,7 @@ describe('Farm Technician chỉ trên nhà được giao (AUTH-FR-004, 013)', ()
     const ring = { points: [[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]], into_ring_is_exit: true }
     const camera = await CameraNode.create({ device_id: 'CAM-1', house_id: house._id, status: 'ONLINE' })
     const camera2 = await CameraNode.create({ device_id: 'CAM-2', house_id: house2._id, status: 'ONLINE' })
-    await tech$.put(`/devices/camera-nodes/${camera._id}/counting-ring`, ring).expect(200)
+    await tech$.put(`/devices/camera-nodes/${camera._id}/counting-ring`, ring).expect(403)
     await tech$.put(`/devices/camera-nodes/${camera2._id}/counting-ring`, ring).expect(403)
   })
 

@@ -14,7 +14,7 @@ import { OPEN_STATUSES, resolveHouseAlerts } from '@/services/alert.service'
 import {
   hasFarmAccess, hasDeviceAccess, isPrimaryOwner, isFarmTechnician, canAccessHouse, listAssignedHouseIds,
   findFarmOrThrow, findZoneChainOrThrow, findHouseChainOrThrow, assertZoneAccess, assertHouseAccess,
-  farmHasActiveExpert,
+  farmHasActiveExpert, assertParameterEditor,
 } from '@/utils/farmAccess.util'
 import { logAction } from '@/services/auditLog.service'
 import { invitationMail, sendMail } from '@/services/mail.service'
@@ -731,8 +731,14 @@ export async function getZone(zoneId: string, user: CurrentUser): Promise<IZone>
   return zone
 }
 
-export async function updateZoneThresholds(zoneId: string, user: CurrentUser, updates: Partial<Thresholds>): Promise<IZone> {
+// followsExpertRule: Farm Owner chấp nhận khuyến nghị từ luật chuyên gia đã duyệt, không tự đặt giá trị
+export interface OwnerChangeOptions { followsExpertRule?: boolean }
+
+export async function updateZoneThresholds(
+  zoneId: string, user: CurrentUser, updates: Partial<Thresholds>, opts: OwnerChangeOptions = {},
+): Promise<IZone> {
   const chain = await assertZoneAccess(zoneId, user)
+  if (!opts.followsExpertRule) await assertParameterEditor(chain.farm, user)
 
   // null/chuỗi rỗng thành NaN để assert từ chối
   const picked = pickThresholds(updates as Record<string, unknown>)
@@ -744,13 +750,17 @@ export async function updateZoneThresholds(zoneId: string, user: CurrentUser, up
 
 export async function resetZoneThresholds(zoneId: string, user: CurrentUser): Promise<IZone> {
   const chain = await assertZoneAccess(zoneId, user)
+  await assertParameterEditor(chain.farm, user)
   const defaults = await getDefaultThresholds()
 
   return applyThresholdUpdate(chain, user, { thresholds: { ...defaults }, historyValues: defaults, source: 'RESET_TO_DEFAULT' })
 }
 
-export async function updateZoneFuzzyTuning(zoneId: string, user: CurrentUser, updates: Record<string, unknown>): Promise<IZone> {
+export async function updateZoneFuzzyTuning(
+  zoneId: string, user: CurrentUser, updates: Record<string, unknown>, opts: OwnerChangeOptions = {},
+): Promise<IZone> {
   const { zone, house, farm } = await assertZoneAccess(zoneId, user)
+  if (!opts.followsExpertRule) await assertParameterEditor(farm, user)
 
   const picked = pickFuzzyTuning(updates)
   if (Object.keys(picked).length === 0) throw BadRequestError('Không có hệ số nào để cập nhật')
@@ -805,6 +815,7 @@ export async function updateZoneDetectionTuning(
   zoneId: string, user: CurrentUser, updates: Record<string, unknown>, what = 'chỉnh tham số phát hiện', opts: ReviewApplyOptions = {},
 ): Promise<IZone> {
   const { zone, house, farm } = await assertZoneAccess(zoneId, user)
+  await assertParameterEditor(farm, user)
 
   assertOnlyKeys(DETECTION_TUNING_KEYS, updates, keys => (keys.includes('return_rate_drop_pct')
     ? ' — mức giảm tỷ lệ chim về chỉnh theo nhà: PUT /farms/houses/:houseId/bird-count-tuning' : ''))
@@ -843,9 +854,9 @@ export function resetZoneDetectionTuning(zoneId: string, user: CurrentUser): Pro
 // Backend dùng, không gửi thiết bị
 // can_edit dùng đúng luật của PUT để client khỏi tự đoán
 export async function getHouseHealthLevels(houseId: string, user: CurrentUser) {
-  const { house } = await assertHouseAccess(houseId, user)
-  // Route đã giới hạn vai trò
-  const canEdit = user.role === 'FARM_OWNER' || user.role === 'DOMAIN_EXPERT'
+  const { house, farm } = await assertHouseAccess(houseId, user)
+  // Route đã giới hạn vai trò; farm có chuyên gia thì Farm Owner chỉ xem
+  const canEdit = user.role === 'DOMAIN_EXPERT' || (user.role === 'FARM_OWNER' && !(await farmHasActiveExpert(farm)))
   return {
     house_id: String(house._id), health_levels: resolveHealthLevels(house.health_levels), defaults: DEFAULT_HEALTH_LEVELS,
     can_edit: canEdit,
@@ -856,6 +867,7 @@ export async function updateHouseHealthLevels(
   houseId: string, user: CurrentUser, updates: Record<string, unknown>, opts: ReviewApplyOptions = {},
 ) {
   const { house, farm } = await assertHouseAccess(houseId, user)
+  await assertParameterEditor(farm, user)
 
   const picked = pickHealthLevels(updates)
   if (Object.keys(picked).length === 0) throw BadRequestError('Không có mức nào để cập nhật')
@@ -907,6 +919,7 @@ export async function updateHouseBirdCountTuning(
   opts: ReviewApplyOptions = {},
 ): Promise<HouseListItem> {
   const { house, farm } = await assertHouseAccess(houseId, user)
+  await assertParameterEditor(farm, user)
 
   assertOnlyKeys(BIRD_COUNT_TUNING_KEYS, updates, () => ' — tham số phát hiện của Zone: PUT /farms/zones/:zoneId/detection-tuning')
   const picked = pickBirdCountTuning(updates)

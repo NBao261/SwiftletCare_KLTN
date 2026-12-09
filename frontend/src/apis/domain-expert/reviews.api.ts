@@ -33,10 +33,6 @@ export const reviewsApi = {
   listProposals: (parameters: CoefficientProposalsQueryParams) =>
     api.get<ApiResponse<CoefficientProposal[]>>('/expert-activity/proposals', { params: parameters }),
 
-  // Farm Owner gửi gợi ý hệ số cho Chuyên gia duyệt
-  submitProposal: (zoneId: string) =>
-    api.post<ApiResponse<CoefficientProposal>>('/expert-activity/proposals', { zoneId }),
-
   // Duyệt và áp dụng đề xuất hệ số: chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia
   approveProposal: (proposalId: string) =>
     api.put<ApiResponse<CoefficientProposal>>(`/expert-activity/proposals/${proposalId}/approve`),

@@ -1,4 +1,5 @@
 import fs from 'fs/promises'
+import { createReadStream } from 'fs'
 import path from 'path'
 import type S3 from 'aws-sdk/clients/s3'
 
@@ -65,6 +66,37 @@ export async function putObject(key: string, body: Buffer, contentType: string):
   const c = await s3()
   await ensureBucket(c)
   await c.putObject({ Bucket: bucket(), Key: key, Body: body, ContentType: contentType }).promise()
+}
+
+// Đẩy theo luồng: đoạn ghi hình cỡ trăm MB không nạp cả vào bộ nhớ
+export async function putFile(key: string, filePath: string, contentType: string): Promise<void> {
+  if (isLocalStorage()) {
+    const file = localPath(key)
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    await fs.copyFile(filePath, file)
+    return
+  }
+  const c = await s3()
+  await ensureBucket(c)
+  await c.upload({ Bucket: bucket(), Key: key, Body: createReadStream(filePath), ContentType: contentType }).promise()
+}
+
+// Key dưới một tiền tố (đủ mọi trang)
+export async function listKeys(prefix: string): Promise<string[]> {
+  if (isLocalStorage()) {
+    const dir = localPath(prefix.replace(/\/$/, ''))
+    const names = await fs.readdir(dir).catch(() => [] as string[])
+    return names.map(name => `${prefix.replace(/\/?$/, '/')}${name}`)
+  }
+  const c = await s3()
+  const keys: string[] = []
+  let token: string | undefined
+  do {
+    const page = await c.listObjectsV2({ Bucket: bucket(), Prefix: prefix, ContinuationToken: token }).promise()
+    keys.push(...(page.Contents ?? []).flatMap(item => item.Key ? [item.Key] : []))
+    token = page.IsTruncated ? page.NextContinuationToken : undefined
+  } while (token)
+  return keys
 }
 
 // Đọc cả file về bộ nhớ: dùng cho file nhỏ phải trả qua route có đăng nhập (ảnh cài đặt firmware)
