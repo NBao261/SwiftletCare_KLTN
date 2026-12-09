@@ -106,7 +106,7 @@ export default function FarmOwnerHealthPage(): JSX.Element {
       const linked = response.data.data;
       const farmName = scope.farms.find(farm => farm._id === linked.farm_id)?.name ?? '';
       setScopePath(linked.farm_id, farmName, linked.house_id, '');
-      setTab('table');
+      if (tab !== 'table') setTab('table');
       if (canRate && linked.my_rating_state === 'PENDING') setRatingDay(linked);
       else setViewDay(linked);
     }).catch(linkError => push(apiErrorMessage(linkError, t('page.errorTitle')), 'error'));

@@ -13,7 +13,7 @@ import { ParameterReview } from '@/models/parameterReview.model'
 import { RecommendationRule } from '@/models/recommendationRule.model'
 import { WorkOrder } from '@/models/workOrder.model'
 
-// Nơi một thông báo nói tới; client dùng để đặt khung lọc farm, nhà trước khi mở mục (EXPERT-FR-007)
+// Nơi một thông báo nói tới; client dùng để đặt khung lọc farm, nhà trước khi mở mục
 export interface NotificationPlace {
   farm_id: string | null
   house_id: string | null
@@ -28,6 +28,7 @@ interface Row {
   zone_id?: unknown
 }
 
+const OBJECT_ID = /^[0-9a-f]{24}$/i
 const NO_PLACE: NotificationPlace = { farm_id: null, house_id: null }
 const keyOf = (kind: string, id: unknown): string => `${kind}:${String(id)}`
 const text = (value: unknown): string | null => (value ? String(value) : null)
@@ -64,9 +65,11 @@ export async function placesOfRefs(refs: Ref[]): Promise<Map<string, Notificatio
 
   const rows = new Map<string, Row>()
   await Promise.all([...idsByKind].map(async ([kind, ids]) => {
+    // Id không phải ObjectId làm Mongoose ném CastError cho cả loại: bỏ riêng id đó, các thông báo khác vẫn có nơi
+    const valid = [...ids].filter(id => OBJECT_ID.test(id))
     const finders = SOURCES[kind]
-    if (!finders) return
-    const found = (await Promise.all(finders.map(find => find([...ids])))).flat()
+    if (!finders || valid.length === 0) return
+    const found = (await Promise.all(finders.map(find => find(valid)))).flat()
     for (const row of found) rows.set(keyOf(kind, row._id), row)
   }))
 

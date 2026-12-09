@@ -41,6 +41,11 @@ describe('pendingChanges', () => {
     ])
   })
 
+  it('Hỏng đứng sau mọi mục Đạt, để một Hỏng ở phiếu lắp đặt không làm hỏng các mục sau nó', () => {
+    const checklist = [item(null), item(null), item(null), item(null)]
+    expect(pendingChanges(checklist, { 0: 'DEFECT', 1: 'OK', 2: 'OK', 3: 'DEFECT' }).map(change => change.itemIndex)).toEqual([1, 2, 0, 3])
+  })
+
   it('bỏ mục trùng kết quả đã lưu và mục không còn trong danh sách', () => {
     expect(pendingChanges([item('OK')], { 0: 'OK', 5: 'OK' })).toEqual([])
   })

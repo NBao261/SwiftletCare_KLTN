@@ -7,6 +7,7 @@ export interface NotificationFocusState {
   workOrderId?: string
   deviceId?: string
   healthDayId?: string
+  reviewId?: string
 }
 
 export interface NotificationTarget {
@@ -33,9 +34,9 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
     target = { path: '/domain-expert/history' }
   } else if (ref.kind === 'parameter_review') {
     // trang tự chọn tab đúng loại và bỏ lọc "chờ duyệt" để mục đã quyết định vẫn hiện
-    target = { path: `/domain-expert/reviews?review=${ref.id}` }
+    target = { path: '/domain-expert/reviews', state: { reviewId: ref.id } }
   } else if (ref.kind === 'coefficient_proposal') {
-    target = { path: `/domain-expert/reviews?tab=proposals&review=${ref.id}` }
+    target = { path: '/domain-expert/reviews?tab=proposals', state: { reviewId: ref.id } }
   } else if (ref.kind === 'weather_rules') {
     // đề xuất luật của Farm Owner chờ duyệt; trang chọn nhà ở thanh lọc
     target = { path: '/domain-expert/weather-rules' }
@@ -60,8 +61,7 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
   return target
 }
 
-// Khung lọc farm, nhà cần đặt trước khi mở mục của thông báo, để mục không bị trang lọc ra khỏi danh sách
-// (EXPERT-FR-007). Administrator không có khung lọc farm; lời mời nói về farm mà người nhận chưa là thành viên
+// Khung lọc farm, nhà cần đặt trước khi mở mục của thông báo; Administrator và lời mời không có khung này
 export function notificationScope(
   notification: Pick<AppNotification, 'ref' | 'farm_id' | 'house_id'>, role: Role | undefined,
 ): { farmId: string; houseId: string } | null {

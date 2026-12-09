@@ -16,9 +16,9 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
   })
 
   it('mục duyệt, đề xuất, lịch sử quyết định mở khu chuyên gia khi role vào được', () => {
-    // mục duyệt mở đúng thẻ (?review=), đề xuất hệ số mở thẳng tab Đề xuất
-    expect(notificationTarget(of('parameter_review', 'p1'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews?review=p1' })
-    expect(notificationTarget(of('coefficient_proposal', 'c1'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews?tab=proposals&review=c1' })
+    // mục duyệt mở đúng thẻ (state reviewId), đề xuất hệ số mở thẳng tab Đề xuất
+    expect(notificationTarget(of('parameter_review', 'p1'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews', state: { reviewId: 'p1' } })
+    expect(notificationTarget(of('coefficient_proposal', 'c1'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews?tab=proposals', state: { reviewId: 'c1' } })
     expect(notificationTarget(of('expert_decision'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/history' })
   })
 

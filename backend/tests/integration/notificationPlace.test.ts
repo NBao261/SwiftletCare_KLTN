@@ -72,6 +72,9 @@ describe('GET /notifications trả nơi thông báo nói tới (EXPERT-FR-007)',
     const otherHouse = new Types.ObjectId()
     await Notification.create({ user_id: owner._id, title: 'stored', body: '-', farm_id: farm._id, house_id: otherHouse })
 
+    // id hỏng (không phải ObjectId) chỉ mất nơi của chính nó
+    await Notification.collection.insertOne({ user_id: owner._id, title: 'broken', body: '-', ref: { kind: 'alert', id: 'not-an-id' }, created_at: new Date() })
+
     const items = await inbox(owner._id)
     const here = { farm_id: String(farm._id), house_id: String(house._id) }
     expect(items.get('alert')).toMatchObject(here)
@@ -81,6 +84,7 @@ describe('GET /notifications trả nơi thông báo nói tới (EXPERT-FR-007)',
     expect(items.get('weather')).toMatchObject(here) // id là nhà
     expect(items.get('decision')).toMatchObject({ farm_id: String(farm._id), house_id: null }) // chỉ biết farm
     expect(items.get('gone')).toMatchObject({ farm_id: null, house_id: null }) // mục đã xoá
+    expect(items.get('broken')).toMatchObject({ farm_id: null, house_id: null })
     expect(items.get('stored')).toMatchObject({ farm_id: String(farm._id), house_id: String(otherHouse) })
   })
 })

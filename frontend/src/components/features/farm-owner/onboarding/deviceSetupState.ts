@@ -7,7 +7,7 @@ import type { WorkOrder } from '@/types/workOrder.types'
 // Trang thiết lập thiết bị; vị trí truyền qua history state, không đưa id lên URL (FE_Design 13.16)
 export const DEVICE_SETUP_PATH = '/devices/onboarding'
 
-// Mở từ trang Zone hay phiếu lắp đặt: điền sẵn trang trại, nhà, Zone (camera không có Zone), loại và mã thiết bị, bỏ qua bước chọn vị trí
+// Mở từ trang Zone hay phiếu lắp đặt: điền sẵn vị trí, loại và mã thiết bị, bỏ qua bước chọn vị trí
 export interface DeviceSetupState {
   location: Partial<FarmHouseZonePickerValue>
   // Không có = Bộ điều khiển (mở từ trang Zone)
@@ -28,8 +28,7 @@ export function isDeviceSetupState(state: unknown): state is DeviceSetupState {
   return deviceType === 'CAMERA_NODE' || Boolean(location.zoneId)
 }
 
-// Phiếu lắp đặt → trạng thái mở thiết lập đúng thiết bị của phiếu. Dòng kế hoạch cho biết loại và mã máy;
-// chưa tải được dòng thì suy từ phiếu: phiếu của camera không có Zone
+// Phiếu lắp đặt → trạng thái mở thiết lập đúng thiết bị; chưa có dòng kế hoạch thì suy loại từ phiếu
 export function installationSetupState(
   order: Pick<WorkOrder, 'farm_id' | 'house_id' | 'zone_id'>,
   line?: Pick<InstallationPlanLine, 'kind' | 'device_id'> | null,

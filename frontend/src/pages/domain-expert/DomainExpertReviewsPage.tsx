@@ -1,7 +1,7 @@
 // DomainExpertReviewsPage.tsx: Màn hình thẩm định thay đổi tham số, đề xuất sửa tham số và đề xuất hệ số mờ
 
-import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useZoneStore } from '@/stores/zoneStore';
 import { useToastStore } from '@/stores/toastStore';
@@ -35,6 +35,9 @@ import { useExpertDecisionRights } from '@/hooks/domain-expert/useExpertDecision
 import { t } from '@/i18n';
 
 type ActiveTab = 'reviews' | 'proposals';
+
+// Trần limit của backend, dùng khi mở một mục từ thông báo
+const FOCUS_LIMIT = 100;
 
 const REVIEW_STATUS_OPTIONS: SelectMenuOption<ParameterReviewStatus | 'ALL'>[] = [
   { value: 'ALL', label: 'Tất cả trạng thái' },
@@ -82,13 +85,24 @@ export default function DomainExpertReviewsPage() {
   const pushToast = useToastStore((state) => state.push);
   const apiErrorMessage = useApiErrorMessage();
 
-  // Hàng đợi việc mở thẳng tab đề xuất bằng ?tab=proposals
+  // Hàng đợi việc mở thẳng tab đề xuất bằng ?tab=proposals; thông báo gửi thêm mã mục qua history state
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const focusId = (location.state as { reviewId?: string } | null)?.reviewId ?? null;
   const [activeTab, setActiveTab] = useState<ActiveTab>(searchParams.get('tab') === 'proposals' ? 'proposals' : 'reviews');
-  // Mở từ thông báo (?review=<mã>): xem mọi trạng thái, vì mục đã quyết định không nằm trong "chờ duyệt"
-  const focusId = searchParams.get('review');
+  // Mở từ thông báo: xem mọi trạng thái, vì mục đã quyết định không nằm trong "chờ duyệt"
   const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>(focusId ? 'ALL' : 'PENDING_REVIEW');
   const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>(focusId ? 'ALL' : 'PENDING');
+  // Đang ở trang này mà bấm thông báo khác: route không mount lại, nên đặt lại tab và bộ lọc theo mỗi lượt điều hướng
+  const tabParam = searchParams.get('tab');
+  useEffect(() => {
+    if (!focusId) return;
+    setReviewStatusFilter('ALL');
+    setProposalStatusFilter('ALL');
+    setActiveTab(tabParam === 'proposals' ? 'proposals' : 'reviews');
+  }, [focusId, tabParam, location.key]);
+  // Mục của thông báo có thể cũ hơn 20 mục mới nhất: lấy 100, trần của backend
+  const focusLimit = focusId ? FOCUS_LIMIT : undefined;
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // 1. Data hooks với usePaginatedListQuery
@@ -101,6 +115,7 @@ export default function DomainExpertReviewsPage() {
     farmId,
     kind: 'CHANGE',
     status: reviewStatusFilter === 'ALL' ? undefined : reviewStatusFilter,
+    limit: focusLimit,
   });
 
   const {
@@ -112,6 +127,7 @@ export default function DomainExpertReviewsPage() {
     farmId,
     kind: 'PROPOSAL',
     status: proposalStatusFilter === 'ALL' ? undefined : PARAMETER_PROPOSAL_STATUS[proposalStatusFilter],
+    limit: focusLimit,
   });
 
   const {
@@ -122,6 +138,7 @@ export default function DomainExpertReviewsPage() {
   } = useCoefficientProposals({
     farmId,
     status: proposalStatusFilter === 'ALL' ? undefined : COEFFICIENT_PROPOSAL_STATUS[proposalStatusFilter],
+    limit: focusLimit,
   });
 
   // Query đếm tổng số pending để hiển thị badge tab
@@ -233,17 +250,23 @@ export default function DomainExpertReviewsPage() {
     }
   };
 
-  // Đề xuất sửa tham số cũng mang thông báo parameter_review: mã nằm ở tab Đề xuất thì chuyển sang đó
+  // Mã của thông báo nằm ở tab Đề xuất (đề xuất sửa tham số hoặc đề xuất hệ số mờ) thì chuyển sang đó, một lần cho mỗi lượt điều hướng
+  const switchedFor = useRef<string>();
+  const isInProposals = Boolean(focusId) && (parameterProposals.some(review => review._id === focusId) || proposals.some(proposal => proposal._id === focusId));
   useEffect(() => {
-    if (focusId && parameterProposals.some(review => review._id === focusId)) setActiveTab('proposals');
-  }, [focusId, parameterProposals]);
-  // Cuộn tới thẻ của thông báo khi nó đã hiện, một lần cho mỗi mã
-  const hasFocusedCard = Boolean(focusId) && (activeTab === 'reviews'
-    ? reviews.some(review => review._id === focusId)
-    : proposals.some(proposal => proposal._id === focusId) || parameterProposals.some(review => review._id === focusId));
+    if (!isInProposals || switchedFor.current === location.key) return;
+    switchedFor.current = location.key;
+    setActiveTab('proposals');
+  }, [isInProposals, location.key]);
+  // Cuộn tới thẻ của thông báo khi nó đã hiện
+  const hasFocusedCard = Boolean(focusId) && (activeTab === 'reviews' ? reviews.some(review => review._id === focusId) : isInProposals);
   useEffect(() => {
     if (focusId && hasFocusedCard) document.getElementById(`review-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [focusId, hasFocusedCard, activeTab]);
+  }, [focusId, hasFocusedCard, activeTab, location.key]);
+  // Tải xong mà không thấy mục ở đâu: nói rõ thay vì để trang như không có gì
+  const isFocusMissing = Boolean(focusId) && !isLoadingReviews && !isLoadingParameterProposals && !isLoadingProposals
+    && !isReviewsError && !isParameterProposalsError && !isProposalsError
+    && !reviews.some(review => review._id === focusId) && !isInProposals;
   // Thẻ của thông báo được viền nổi bật
   const focusClass = (id: string): string => (id === focusId ? 'rounded-2xl ring-2 ring-climateOrange ring-offset-2' : '');
 
@@ -395,6 +418,12 @@ export default function DomainExpertReviewsPage() {
         />
       )}
     >
+
+      {isFocusMissing && (
+        <p className="rounded-2xl bg-climateOrange/10 px-4 py-3 text-sm text-charcoal">
+          {t('Không thấy mục của thông báo này trong 100 mục mới nhất. Mục có thể đã bị xoá.')}
+        </p>
+      )}
 
       {/* Lọc trạng thái dàn thành hàng chip, mặc định "Chờ duyệt"; rê chuột vào chip khác thì tô đen */}
       {activeTab === 'reviews' ? (

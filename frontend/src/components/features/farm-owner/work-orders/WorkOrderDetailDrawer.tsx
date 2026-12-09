@@ -91,8 +91,10 @@ export default function WorkOrderDetailDrawer({
   const [draft, setDraft] = useState<ChecklistDraft>({});
   // Ghi Lỗi khi thiết bị lắp đặt chưa đăng ký là báo thiết bị hỏng: hỏi xác nhận trước khi lưu
   const [isDefectConfirmOpen, setIsDefectConfirmOpen] = useState(false);
+  // Đóng ngăn khi còn mục tick chưa lưu: hỏi trước khi bỏ
+  const [isDiscardOpen, setIsDiscardOpen] = useState(false);
   // Mở phiếu khác thì bỏ nháp của phiếu trước
-  useEffect(() => { setDraft({}); setIsDefectConfirmOpen(false); }, [workOrderId]);
+  useEffect(() => { setDraft({}); setIsDefectConfirmOpen(false); setIsDiscardOpen(false); }, [workOrderId]);
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
   const changes = workOrder ? pendingChanges(workOrder.checklist ?? [], draft) : [];
@@ -111,6 +113,10 @@ export default function WorkOrderDetailDrawer({
     }
     push(t('checklist.savedAll'));
   }
+  function requestClose(): void {
+    if (changes.length > 0) setIsDiscardOpen(true);
+    else onClose();
+  }
   function requestSave(): void {
     if (workOrder && needsDeviceRegistration(workOrder) && changes.some(change => change.result === 'DEFECT')) setIsDefectConfirmOpen(true);
     else void saveChecklist();
@@ -124,7 +130,7 @@ export default function WorkOrderDetailDrawer({
   }
 
   return (
-    <Drawer open={Boolean(workOrderId)} onClose={onClose} title={t('detail.title')}>
+    <Drawer open={Boolean(workOrderId)} onClose={requestClose} title={t('detail.title')}>
       {/* Drawer không tự cuộn: vùng cuộn đặt ở đây như HealthDayDrawer */}
       <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 pb-2 [&>*]:shrink-0">
         {isLoading ? (
@@ -405,6 +411,15 @@ export default function WorkOrderDetailDrawer({
         loading={recordChecklist.isPending}
         onCancel={() => setIsDefectConfirmOpen(false)}
         onConfirm={() => void saveChecklist()}
+      />
+      <ConfirmModal
+        open={isDiscardOpen}
+        title={t('checklist.discardTitle')}
+        description={t('checklist.discardDesc', { n: changes.length })}
+        confirmLabel={t('checklist.discardConfirm')}
+        danger
+        onCancel={() => setIsDiscardOpen(false)}
+        onConfirm={() => { setIsDiscardOpen(false); setDraft({}); onClose(); }}
       />
     </Drawer>
   );
