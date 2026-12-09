@@ -23,8 +23,9 @@ const BADGE_CLASS = 'min-w-5 rounded-full bg-safetyOrange px-1.5 text-center tex
 // Hàng tab trạng thái của các trang danh sách (Cảnh báo, Phiếu công việc, Kế hoạch bảo trì, Khuyến nghị): cuộn ngang trên điện thoại
 export default function StatusTabs<Id extends string>({ tabs, value, onChange, ariaLabel, variant = 'pill', fullWidth = false }: StatusTabsProps<Id>): JSX.Element {
   const isPill = variant === 'pill'
+  // shrink-0: overflow-x-auto cho phép co chiều cao trong cột flex, hàng tab bị ép còn một vệt mỏng
   return (
-    <div className={cn('max-w-full overflow-x-auto', isPill && !fullWidth && 'self-start')}>
+    <div className={cn('max-w-full shrink-0 overflow-x-auto', isPill && !fullWidth && 'self-start')}>
       <div className={cn(isPill ? cn('gap-1 rounded-full bg-warmGray/10 p-1', fullWidth ? 'flex w-full' : 'inline-flex') : 'flex min-w-max gap-6 border-b border-warmGray/15')} role="tablist" aria-label={ariaLabel}>
         {tabs.map(tab => {
           const isActive = value === tab.id
