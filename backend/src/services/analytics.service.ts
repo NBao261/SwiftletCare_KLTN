@@ -63,6 +63,8 @@ export async function getEnvSummary(user: CurrentUser, query: { zoneId: string; 
         _id: null,
         temp_min: { $min: '$temperature' }, temp_max: { $max: '$temperature' }, temp_avg: { $avg: '$temperature' },
         humidity_min: { $min: '$humidity' }, humidity_max: { $max: '$humidity' }, humidity_avg: { $avg: '$humidity' },
+        // Khí chỉ cảnh báo: số cao nhất của khoảng, vì biểu đồ trung bình theo bucket làm mất đợt vượt ngưỡng ngắn
+        nh3_max: { $max: '$nh3_ppm' }, co2_max: { $max: '$co2_ppm' },
         anomalyCount: { $sum: { $cond: ['$is_anomaly', 1, 0] } },
         total: { $sum: 1 },
       },
