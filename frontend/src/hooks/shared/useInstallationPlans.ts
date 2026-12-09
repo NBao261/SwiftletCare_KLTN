@@ -25,11 +25,12 @@ export function useInstallationPlan(planId: string | null | undefined) {
 
 // Một tab gộp nhiều trạng thái: mỗi trạng thái một lần gọi, mới gửi trước
 // ponytail: chỉ trang đầu 100 kế hoạch mỗi trạng thái, thêm phân trang khi một cài đặt có nhiều hơn
-export function useInstallationPlansByStatus(statuses: InstallationPlanStatus[]) {
+export function useInstallationPlansByStatus(statuses: InstallationPlanStatus[], options?: { enabled?: boolean; refetchInterval?: number }) {
   const results = useQueries({
     queries: statuses.map(status => ({
       queryKey: [KEY, 'list', { status, limit: PAGE_LIMIT }],
       queryFn: () => installationPlansApi.list({ status, limit: PAGE_LIMIT }).then(response => response.data.data),
+      ...options,
     })),
   })
   const plans = results.flatMap(result => result.data ?? [])
