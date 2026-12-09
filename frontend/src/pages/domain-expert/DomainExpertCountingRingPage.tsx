@@ -1,4 +1,4 @@
-// Chuyên gia, Farm Owner và Kỹ thuật viên (nhà được giao) vẽ vòng đếm, trên web như trên mobile
+// Chuyên gia vẽ vòng đếm (Farm Owner khi farm chưa có chuyên gia); người khác chỉ xem
 import { useState, useEffect } from 'react'
 import { Crosshair } from 'lucide-react'
 import EmptyState from '@/components/ui/EmptyState'

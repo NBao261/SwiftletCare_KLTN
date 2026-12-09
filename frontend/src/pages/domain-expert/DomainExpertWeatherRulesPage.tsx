@@ -202,7 +202,8 @@ export default function DomainExpertWeatherRulesPage() {
             rule={rule}
             onToggle={() => handleToggle(index)}
             onRemove={() => handleRemove(index)}
-            disabled={mutation.isPending}
+            // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá công tắc và nút xoá, nút (i) vẫn bấm được
+            disabled={mutation.isPending || !canEditParameters}
           />
         ))}
       </div>
@@ -219,8 +220,7 @@ export default function DomainExpertWeatherRulesPage() {
   }
 
   return (
-    // Farm có chuyên gia thì Farm Owner chỉ xem (BR-22)
-    <fieldset disabled={!canEditParameters} className="contents">
+    <>
     <div className="flex w-full flex-1 flex-col gap-6">
       {/* Khung giãn tới chân trang; khung trống bên trong giãn theo */}
       <SectionCard
@@ -290,6 +290,6 @@ export default function DomainExpertWeatherRulesPage() {
       loading={reject.isPending}
       onSubmit={note => rejectingAt && decide(reject.mutateAsync({ note, proposedAt: rejectingAt }), 'Đã từ chối đề xuất.')}
     />
-    </fieldset>
+    </>
   )
 }

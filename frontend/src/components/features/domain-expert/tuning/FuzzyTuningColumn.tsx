@@ -14,6 +14,8 @@ interface Props {
   data: ExpertFuzzyTuning | undefined
   isLoading: boolean
   isSaving: boolean
+  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  readOnly?: boolean
   onSave: (changed: Partial<ExpertFuzzyTuning>) => void
   suggestion?: FuzzySuggestionResponse
   isSuggestionLoading?: boolean
@@ -33,7 +35,7 @@ const ROWS: Array<{ key: NumericKey; label: string; step: number; decimals: numb
 ]
 
 // Hệ số mờ của Zone và gợi ý từ dữ liệu; chỉ gửi hệ số đã đổi để lịch sử ghi đúng phần thay đổi
-export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, suggestion, isSuggestionLoading = false, suggestionAction, showSuggestion = true }: Props) {
+export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, suggestion, isSuggestionLoading = false, suggestionAction, showSuggestion = true, readOnly = false }: Props) {
   const [form, setForm] = useState<ExpertFuzzyTuning>(DEFAULT_FUZZY_TUNING)
   const [suggestionDismissed, setSuggestionDismissed] = useState(false)
 
@@ -76,7 +78,8 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
         />
       )}
 
-      <fieldset disabled={isSaving} className="divide-y divide-warmGray/10">
+      <div className="divide-y divide-warmGray/10">
+      <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
         {ROWS.map(row => (
           <TuningStepperInput
             key={row.key}
@@ -91,6 +94,7 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
             unit={t(FUZZY_TUNING_LIMITS[row.key].unit)}
           />
         ))}
+      </fieldset>
 
         {/* Cờ lọc nhiễu đầu vào: cùng dạng hàng với các hệ số, giải thích đầy đủ trong nút (i) */}
         <div className="flex items-center justify-between gap-3 py-2.5">
@@ -105,10 +109,11 @@ export default function FuzzyTuningColumn({ data, isLoading, isSaving, onSave, s
             checked={form.fuzzy_input_filter}
             onChange={checked => setForm(previous => ({ ...previous, fuzzy_input_filter: checked }))}
             aria-label={t('Lọc nhiễu số đo')}
+            disabled={isSaving || readOnly}
           />
         </div>
-      </fieldset>
-      <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={() => setForm(base)} />
+      </div>
+      {!readOnly && <TuningSaveBar changedCount={dirtyCount} isSaving={isSaving} onSave={handleSave} onCancel={() => setForm(base)} />}
     </SectionCard>
   )
 }
