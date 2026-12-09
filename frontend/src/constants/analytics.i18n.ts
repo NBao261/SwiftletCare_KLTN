@@ -171,15 +171,6 @@ const vi = {
   'env.outdoorEmpty': 'Chưa có thời tiết ngoài trời cho khoảng này (hệ thống lấy mỗi giờ theo toạ độ trang trại)',
 
   // Dự báo
-  'forecast.title': 'Dự báo 60 phút tới',
-  'forecast.subtitle': 'Tính từ số đo trong nhà của 6 giờ qua (nét liền), nét đứt là 60 phút tới. Không dùng thời tiết ngoài trời và không điều khiển thiết bị, chỉ để báo sớm khi độ ẩm hoặc nhiệt độ sắp vượt ngưỡng.',
-  'forecast.measured': 'Đã đo',
-  'forecast.predicted': 'Dự báo',
-  'forecast.errorLine': 'Dự báo lệch trung bình {a} sau 30 phút, {b} sau 60 phút (đối chiếu với số đo thật)',
-  'forecast.empty': 'Chưa đủ dữ liệu để dự báo. Cần ít nhất 2 giờ dữ liệu liên tục và thiết bị còn gửi trong 15 phút gần nhất.',
-  'forecast.breachUp': '{metric} có thể lên {value} trong khoảng {minutes} phút nữa (ngưỡng {limit}).',
-  'forecast.breachDown': '{metric} có thể xuống {value} trong khoảng {minutes} phút nữa (ngưỡng {limit}).',
-  'forecast.noBreach': 'Không có chỉ số nào được dự báo vượt ngưỡng trong 60 phút tới.',
 
   // Chim ra, vào theo giờ
   'hourly.title': 'Chim ra, vào theo giờ',
@@ -415,15 +406,6 @@ const en: Record<AnalyticsKey, string> = {
   'env.outdoorNote': 'Dashed is the hourly outdoor weather at the farm coordinates, for comparison only · Rain in this range: {rain} mm',
   'env.outdoorEmpty': 'No outdoor weather for this range yet (fetched every hour from the farm coordinates)',
 
-  'forecast.title': 'Next 60 minutes forecast',
-  'forecast.subtitle': 'Computed from the indoor readings of the last 6 hours (solid); dashed is the next 60 minutes. It does not use the outdoor weather and drives no device; it only warns early when humidity or temperature is about to leave its range.',
-  'forecast.measured': 'Measured',
-  'forecast.predicted': 'Forecast',
-  'forecast.errorLine': 'The forecast is off by {a} on average after 30 minutes and {b} after 60 minutes (checked against real readings)',
-  'forecast.empty': 'Not enough data to forecast. At least 2 hours of continuous data and a reading within the last 15 minutes are required.',
-  'forecast.breachUp': '{metric} may rise to {value} in about {minutes} minutes (threshold {limit}).',
-  'forecast.breachDown': '{metric} may drop to {value} in about {minutes} minutes (threshold {limit}).',
-  'forecast.noBreach': 'No reading is forecast to cross a threshold in the next 60 minutes.',
 
   'hourly.title': 'Birds in and out by hour',
   'hourly.subtitle': '{house} · birds out and in, summed by hour over the last 24 hours',

@@ -10,16 +10,6 @@ import { birdCountDayWindows, mergeBirdCountBuckets, sumBucketsBetween, sumToday
 import type { AnalyticsRange, EnvCompareZone, RelayLogQuery } from '@/apis/farm-owner/analytics.api'
 import type { RelayOverrideLog } from '@/types'
 
-// dự báo 60 phút tới; tự làm mới 5 phút/lần (bằng 1 bucket dữ liệu)
-export function useForecast(zoneId: string | undefined) {
-  return useQuery({
-    queryKey: ['analytics', 'forecast', zoneId],
-    queryFn: () => analyticsApi.forecast(zoneId!).then(response => response.data.data),
-    enabled: !!zoneId,
-    refetchInterval: 5 * 60_000,
-  })
-}
-
 // hiệu quả bộ điều khiển mờ (dữ liệu để chỉnh hệ số)
 export function useControlPerformance(zoneId: string | undefined, range: AnalyticsRange) {
   return useQuery({

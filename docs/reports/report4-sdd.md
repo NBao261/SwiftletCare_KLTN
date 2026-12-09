@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.4 (Review 2, final scope) |
+| Document version | 2.7.5 (Review 2, final scope) |
 | Date | 10/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -1124,7 +1124,7 @@ The full contract (paths, parameters, bodies, responses, roles) is `docs/api/api
 | `/devices` | Sensor nodes (register, move and remove, by the Farm Owner or the Farm Technician of the house for SF-01; relay override, speaker schedule, audio tracks, remote commands, history), camera nodes (register, counting ring, stream token, recorded sessions of a day) |
 | `/telemetry` | Latest and history |
 | `/alerts` | List (by farm, house, zone, device `nodeId`), detail, acknowledge, verdict, verdict statistics, evidence of an inferred alert, on-site check request and answer (EXPERT-FR-021) |
-| `/analytics` | Charts (with the farm's hourly outdoor weather on the same buckets, ANALYTICS-FR-013), comparison, control performance, forecast, coefficient suggestion, autonomy, relay log and daily switching review (ANALYTICS-FR-018, 019), bird counts (current, daily, trends, buckets, correlation) |
+| `/analytics` | Charts (with the farm's hourly outdoor weather on the same buckets, ANALYTICS-FR-013), comparison, control performance, coefficient suggestion, autonomy, relay log and daily switching review (ANALYTICS-FR-018, 019), bird counts (current, daily, trends, buckets, correlation) |
 | `/health-reports` | Daily, weekly and monthly reports per house and conclusions; disagreeing days and house levels (EXPERT-FR-022); daily health statuses of a house; rating and skipping of a day; CSV of daily indicators (with the status, whether or not the caller has rated the day, BR-31) |
 | `/expert-activity` | Expert activity history of a farm (EXPERT-FR-009), review items, threshold and false-alert proposals and coefficient proposals (EXPERT-FR-010, 011, 023, OPS-FR-010), the Farm Owner's reminders to the expert (BR-22) |
 | `/notifications` | Inbox, mark read; push-token registration and removal (ALERT-FR-002) |
@@ -2098,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.5 | 10/12/2026 | The web `/analytics` page no longer shows the 60-minute forecast: the page looks back over past readings, and the `FORECAST_BREACH` alert already gives the expected minutes, the forecast value, the threshold and the forecast error when a crossing is near (ALERT-FR-011); the `forecast` job and `GET /analytics/forecast` stay (ANALYTICS-FR-009, NFR-11) |
 | 2.7.4 | 10/12/2026 | The evening check no longer marks a session incomplete from `EDGE_AI_DEGRADED`; a day with both sessions counted, birds out and birds back has a return rate (Report 3 4.11.0, VISION-FR-020); `BirdCountRecord.complete` and the day's `incomplete` are removed |
 | 2.7.3 | 10/12/2026 | Notifications to the Administrator about an installation plan carry `ref.kind = installation_plan` (`id` is the plan), and the replacement request one carries the Work Order, so the web opens the plan or the replacement page instead of the account deletion requests (Report 3 4.10.2) |
 | 2.7.2 | 09/12/2026 | `GET /notifications` returns `farm_id` and `house_id` for each notification: the stored place of a notification without ref, otherwise the place of the item its ref points to, found when the list is read in one query per kind (no stored field, no migration); the web application sets its farm and house filters to them before opening the item (Report 3 4.9.2, EXPERT-FR-007, G-43) |
