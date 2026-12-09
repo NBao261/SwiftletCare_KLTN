@@ -1164,7 +1164,7 @@ export async function updateCountingRing(
   if (!camera) throw NotFoundError('Không tìm thấy camera')
   assertInService(camera)
   const { house, farm } = await assertHouseAccess(String(camera.house_id), user)
-  await assertParameterEditor(farm, user)
+  assertParameterEditor(user)
 
   const before = ringsOf(camera)
   const after = ('rings' in input ? input.rings : [input.firstRing, ...before.slice(1)]).map(ringOf)

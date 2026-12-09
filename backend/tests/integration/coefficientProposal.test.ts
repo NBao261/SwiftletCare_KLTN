@@ -172,12 +172,13 @@ describe('áp gợi ý trực tiếp (EXPERT-FR-011, BR-22)', () => {
     expect(after.fuzzy_tuning_history.at(-1)!.source).toBe('SUGGESTION_APPROVED')
   })
 
-  it('farm chưa có chuyên gia: Farm Owner áp trực tiếp; không có gợi ý → 409', async () => {
+  it('farm chưa có chuyên gia: Farm Owner vẫn 403, hệ số giữ nguyên; không có gợi ý → 409 cho chuyên gia', async () => {
     const { zone, t, send } = await seed({ withExpert: false })
-    await send('post', `/farms/zones/${zone._id}/fuzzy-tuning/apply-suggestion`, t.owner).expect(200)
-    expect((await fuzzyOf(zone._id)).fuzzy_tuning).toMatchObject(SUGGESTION)
+    await send('post', `/farms/zones/${zone._id}/fuzzy-tuning/apply-suggestion`, t.owner).expect(403)
+    expect((await fuzzyOf(zone._id)).fuzzy_tuning.fuzzy_humidity_band).toBe(8)
 
     suggest(null, 'Hệ số hiện tại đã gần tốt nhất')
-    await send('post', `/farms/zones/${zone._id}/fuzzy-tuning/apply-suggestion`, t.owner).expect(409)
+    const withExpert = await seed()
+    await withExpert.send('post', `/farms/zones/${withExpert.zone._id}/fuzzy-tuning/apply-suggestion`, withExpert.t.expert).expect(409)
   })
 })

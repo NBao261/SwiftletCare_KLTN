@@ -36,7 +36,7 @@ export default function FarmOwnerDeviceSetupPage() {
   // Mở từ trang Zone: vị trí đã chọn sẵn nên vào thẳng bước xác thực, và làm xong thì quay lại trang đó
   const preset = isDeviceSetupState(state) ? state : undefined
   const [step, setStep] = useState(preset ? 1 : 0)
-  const [data, setData] = useState<OnboardingState>(preset ? { ...INITIAL_STATE, location: preset.location } : INITIAL_STATE)
+  const [data, setData] = useState<OnboardingState>(preset ? { ...INITIAL_STATE, location: preset.location, deviceType: preset.deviceType ?? INITIAL_STATE.deviceType, deviceId: preset.deviceId ?? '' } : INITIAL_STATE)
   const [returnTo, setReturnTo] = useState(preset?.returnTo)
   // Thiết bị của chính người này đã đăng ký mà chưa xong (tải lại trang, hay rời đi giữa chừng): hỏi nối lại hay làm mới, không tự nối
   const [unfinished, setUnfinished] = useState(() => loadSetupProgress(userId))

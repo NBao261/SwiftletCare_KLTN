@@ -1,5 +1,6 @@
 import HeaderTitleBadge from '@/components/layouts/HeaderTitleBadge';
 import InfoTip from '@/components/ui/InfoTip';
+import { useLocation } from 'react-router-dom';
 import { usePermission } from '@/hooks/common/usePermission';
 import { useExpertDecisionRights } from '@/hooks/domain-expert/useExpertDecisionRights';
 import { t } from '@/i18n';
@@ -21,6 +22,7 @@ export default function ExpertReadOnlyBadge() {
   const isOwner = usePermission('FARM_OWNER');
   const isTechnician = usePermission('FARM_TECHNICIAN');
   const { canDecide, farmKnown } = useExpertDecisionRights();
+  const { pathname } = useLocation();
   // Kỹ thuật viên chỉ đọc tham số, lịch đếm, luật thời tiết
   if (isTechnician) {
     return (
@@ -32,10 +34,12 @@ export default function ExpertReadOnlyBadge() {
   // Chưa biết farm có chuyên gia hay chưa (đang tải): không hiện gì kẻo nói sai
   if (!isOwner || !farmKnown) return null;
 
-  const label = canDecide ? t('Quyết định thay') : t('Chỉ xem');
-  const explanation = canDecide
-    ? t('Trang trại chưa có chuyên gia: bạn quyết định thay chuyên gia ở kiểm chứng cảnh báo, tham số phát hiện, lịch đếm, vòng đếm và luật thời tiết. Kết luận báo cáo, mùa vụ và duyệt hồ sơ chỉ chuyên gia làm.')
-    : t('Chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị, bạn xem để theo dõi. Kiểm chứng cảnh báo và kết luận do chuyên gia làm, bạn nhắc được.');
+  // Tham số chỉ chuyên gia chỉnh ở mọi trại; trại chưa có chuyên gia thì chủ nhà yến chỉ kiểm chứng cảnh báo thay
+  const actsOnVerdicts = canDecide && pathname.startsWith('/domain-expert/alert-verdicts');
+  const label = actsOnVerdicts ? t('Quyết định thay') : t('Chỉ xem');
+  let explanation = t('Chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị, bạn xem để theo dõi và áp dụng hồ sơ đã duyệt. Kiểm chứng cảnh báo và kết luận do chuyên gia làm, bạn nhắc được.');
+  if (actsOnVerdicts) explanation = t('Trang trại chưa có chuyên gia: bạn kiểm chứng cảnh báo suy luận thay chuyên gia. Tham số, luật và hồ sơ chỉ chuyên gia chỉnh.');
+  else if (canDecide) explanation = t('Chỉ chuyên gia chỉnh tham số, lịch đếm, vòng đếm, luật thời tiết, hồ sơ và luật khuyến nghị. Trang trại chưa có chuyên gia nên các giá trị giữ nguyên tới khi bạn mời chuyên gia.');
 
   return (
     <HeaderTitleBadge>

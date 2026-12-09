@@ -128,7 +128,7 @@ export async function getProfile(profileId: string, user: CurrentUser) {
 export async function createProfile(farmId: string, user: CurrentUser, input: ProfileInput) {
   const farm = await findFarmOrThrow(farmId)
   if (!hasFarmAccess(farm, user)) throw ForbiddenError('Không có quyền trên farm này')
-  await assertParameterEditor(farm, user)
+  assertParameterEditor(user)
   const content = parseProfileContent(input)
   const profile = await ConfigProfile.create({ farm_id: farm._id, author_id: user._id, name: input.name, ...content })
   await logAction(user._id, 'CONFIG_PROFILE_CREATED', 'config_profile', String(profile._id), { name: profile.name }, { farmId: String(farm._id) })
@@ -138,7 +138,7 @@ export async function createProfile(farmId: string, user: CurrentUser, input: Pr
 // Ghi có điều kiện: chuyên gia vừa duyệt thì 409
 export async function updateProfile(profileId: string, user: CurrentUser, input: ProfileInput) {
   const { profile, farm } = await loadProfile(profileId, user)
-  await assertParameterEditor(farm, user)
+  assertParameterEditor(user)
   assertStatus(profile, 'DRAFT', 'sửa')
   const content = parseProfileContent(input)
   // Nhóm không gửi thì bỏ

@@ -12,6 +12,7 @@ import { createAccountFromInvitation, removeFarm, updateZoneThresholds } from '@
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { migrateDataModel } from '@/scripts/migrate-data-model.script'
 import type { CurrentUser } from '@/types'
+import { addFarmExpert } from '../helpers/ownerFarm'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
 jest.mock('@/services/notification.service', () => ({
@@ -113,11 +114,11 @@ describe('xoá farm', () => {
 
 describe('threshold_history', () => {
   it(`giữ tối đa ${THRESHOLD_HISTORY_LIMIT} bản gần nhất`, async () => {
-    const { owner, zone } = await mkFarm()
+    const { owner, farm, zone } = await mkFarm()
     const entry = { changed_by: owner._id, changed_at: new Date(), old_values: {}, new_values: {}, source: 'MANUAL' }
     await Zone.updateOne({ _id: zone._id }, { $push: { threshold_history: { $each: Array(THRESHOLD_HISTORY_LIMIT).fill(entry) } } })
 
-    await updateZoneThresholds(String(zone._id), asUser(owner), { temp_max: 32 })
+    await updateZoneThresholds(String(zone._id), (await addFarmExpert(farm._id)).user, { temp_max: 32 })
     const history = (await Zone.findById(zone._id))!.threshold_history
     expect(history).toHaveLength(THRESHOLD_HISTORY_LIMIT)
     expect(history[history.length - 1].new_values).toEqual({ temp_max: 32 })

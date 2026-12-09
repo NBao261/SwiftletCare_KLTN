@@ -21,7 +21,7 @@ export type ExpertDecisionAction = typeof EXPERT_DECISION_ACTIONS[number]
 export const BR22_ACTIONS: ExpertDecisionAction[] = [
   'DETECTION_TUNING_UPDATED', 'BIRD_COUNT_TUNING_UPDATED', 'COUNTING_RING_UPDATED', 'ALERT_VERDICT_SET',
   'HEALTH_LEVELS_UPDATED', 'WEATHER_RULES_UPDATED', 'COUNTING_SCHEDULE_UPDATED',
-  // Đề xuất từ hiện trường: Chủ nhà yến quyết khi trang trại chưa có chuyên gia
+  // Đề xuất từ hiện trường Chủ nhà yến đã quyết trước khi chỉ chuyên gia chỉnh thông số
   'PROPOSAL_ACCEPTED', 'PARAMETER_PROPOSAL_REJECTED',
 ]
 

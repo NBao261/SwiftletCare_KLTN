@@ -3,7 +3,7 @@ import {
   ParameterReview, type FalseAlertEvidence, type IParameterReview, type ParameterGroup, type ParameterReviewSource,
 } from '@/models/parameterReview.model'
 import { User } from '@/models/user.model'
-import { createInAppNotification, findFarmExperts, findRecipients } from '@/services/notification.service'
+import { createInAppNotification, findFarmExperts } from '@/services/notification.service'
 import { farmHasActiveExpert } from '@/utils/farmAccess.util'
 import logger from '@/utils/logger.util'
 import type { IFarm } from '@/models/farm.model'
@@ -157,9 +157,7 @@ export async function proposeParameterChange(input: ParameterProposal, user?: Cu
 
   try {
     const [deciders, author] = await Promise.all([
-      (await farmHasActiveExpert(input.farm))
-        ? findFarmExperts(input.farm._id)
-        : findRecipients(String(input.farm._id)).then(users => users.map(u => String(u._id))),
+      findFarmExperts(input.farm._id),
       user ? User.findById(user._id).select('full_name').lean() : null,
     ])
     const place = houseLevel ? `Nhà "${input.house.name}"` : `Zone "${input.zone?.name}"`

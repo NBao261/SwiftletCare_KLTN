@@ -100,15 +100,17 @@ describe('BR-22 — Farm Owner làm thay chuyên gia', () => {
     expect(await Notification.countDocuments({ 'ref.kind': 'parameter_review' })).toBe(0)
   })
 
-  it('farm chưa có chuyên gia: Farm Owner làm được cả 4, mỗi quyết định ghi vai trò FARM_OWNER', async () => {
+  it('farm chưa có chuyên gia: Farm Owner chỉ kiểm chứng cảnh báo thay, 3 tham số vẫn 403 và giữ nguyên', async () => {
     const { alert, zone, house, camera, decisions } = await seed({ withExpert: false })
-    for (const decide of Object.values(decisions)) await decide().expect(200)
+    const { verdict, ...parameters } = decisions
+    await verdict().expect(200)
+    for (const decide of Object.values(parameters)) await decide().expect(403)
 
     expect((await Alert.findById(alert._id).lean())!).toMatchObject({ status: 'DISMISSED', expert_verdict: { role: 'FARM_OWNER' } })
-    expect((await Zone.findById(zone._id).lean())!.detection_tuning_history.at(-1)!.changed_by_role).toBe('FARM_OWNER')
-    expect((await House.findById(house._id).lean())!.bird_count_tuning_history.at(-1)!.changed_by_role).toBe('FARM_OWNER')
-    expect((await CameraNode.findById(camera._id).lean())!.counting_ring_history.at(-1)!.changed_by_role).toBe('FARM_OWNER')
-    expect(await AuditLog.countDocuments({ actor_role: 'FARM_OWNER' })).toBe(4)
+    expect((await Zone.findById(zone._id).lean())!.detection_tuning_history).toHaveLength(0)
+    expect((await House.findById(house._id).lean())!.bird_count_tuning_history).toHaveLength(0)
+    expect((await CameraNode.findById(camera._id).lean())!.counting_ring_history).toHaveLength(0)
+    expect(await AuditLog.countDocuments({ actor_role: 'FARM_OWNER' })).toBe(1)
   })
 
   it('Domain Expert vẫn làm được khi farm có chuyên gia', async () => {
@@ -148,11 +150,13 @@ describe('BR-22 — Farm Owner làm thay chuyên gia', () => {
     expect(await flagOf(asTech)).toBe(false)
   })
 
-  it('chuyên gia duy nhất bị khoá: Farm Owner làm thay cả 4 quyết định và nhận thông báo chờ kiểm chứng', async () => {
+  it('chuyên gia duy nhất bị khoá: Farm Owner kiểm chứng thay và nhận thông báo chờ kiểm chứng, tham số vẫn 403', async () => {
     const { owner, expert, farm, zone, alert, decisions } = await seed({ withExpert: true })
     await User.updateOne({ _id: expert._id }, { status: 'LOCKED' })
 
-    for (const decide of Object.values(decisions)) await decide().expect(200)
+    const { verdict, ...parameters } = decisions
+    await verdict().expect(200)
+    for (const decide of Object.values(parameters)) await decide().expect(403)
     expect((await Alert.findById(alert._id).lean())!.expert_verdict).toMatchObject({ role: 'FARM_OWNER' })
 
     await createAlert({ farmId: String(farm._id), zoneId: String(zone._id), type: 'SENSOR_ANOMALY', title: 'Cảm biến đứng số', message: 'm' })

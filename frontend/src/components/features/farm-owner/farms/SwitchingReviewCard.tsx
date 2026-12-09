@@ -22,7 +22,7 @@ const PROPOSALS_PATH = '/domain-expert/reviews?tab=proposals'
 function ProposalSummary({ proposal }: { proposal: CoefficientProposal }) {
   const { t, num, exact } = useTranslation(relayLogDict)
   const navigate = useNavigate()
-  const { canDecide } = useExpertDecisionRights()
+  const { canEditParameters } = useExpertDecisionRights()
   const keys = COEFFICIENT_KEYS.filter(key => typeof proposal.suggested_values[key] === 'number')
   const predicted = proposal.predicted
   const rows = switchingPredictions(predicted)
@@ -55,7 +55,7 @@ function ProposalSummary({ proposal }: { proposal: CoefficientProposal }) {
           {hasInRange && <span>{t('review.inRange')}: {exact(predicted!.inRangeNow!, 1)} % → <strong className="text-charcoal">{exact(predicted!.inRangeSuggested!, 1)} %</strong></span>}
         </div>
       )}
-      {proposal.status === 'PROPOSED' && (canDecide ? (
+      {proposal.status === 'PROPOSED' && (canEditParameters ? (
         <Button variant="secondary" size="sm" className="self-start" onClick={() => navigate(PROPOSALS_PATH)}>{t('review.openProposal')}</Button>
       ) : (
         <p className="text-xs text-warmGray">{t('review.readOnly')}</p>

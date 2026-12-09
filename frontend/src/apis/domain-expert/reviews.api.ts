@@ -33,7 +33,7 @@ export const reviewsApi = {
   listProposals: (parameters: CoefficientProposalsQueryParams) =>
     api.get<ApiResponse<CoefficientProposal[]>>('/expert-activity/proposals', { params: parameters }),
 
-  // Duyệt và áp dụng đề xuất hệ số: chuyên gia, hoặc Chủ nhà yến khi trang trại chưa có chuyên gia
+  // Duyệt và áp dụng đề xuất hệ số: chỉ chuyên gia
   approveProposal: (proposalId: string) =>
     api.put<ApiResponse<CoefficientProposal>>(`/expert-activity/proposals/${proposalId}/approve`),
 
@@ -41,7 +41,7 @@ export const reviewsApi = {
   rejectProposal: (proposalId: string, note: string) =>
     api.put<ApiResponse<CoefficientProposal>>(`/expert-activity/proposals/${proposalId}/reject`, { note }),
 
-  // Áp dụng gợi ý trực tiếp khi Farm chưa có chuyên gia hoặc do Chuyên gia trực tiếp thực hiện
+  // Chuyên gia áp dụng gợi ý trực tiếp
   applySuggestion: (zoneId: string) =>
     api.post<ApiResponse<unknown>>(`/farms/zones/${zoneId}/fuzzy-tuning/apply-suggestion`),
 };

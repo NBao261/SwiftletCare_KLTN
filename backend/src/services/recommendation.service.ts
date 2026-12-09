@@ -52,7 +52,7 @@ export async function listRules(farmId: string, user: CurrentUser, query: { page
 
 export async function createRule(user: CurrentUser, input: Record<string, unknown>) {
   const farm = await assertFarmAccess(String(input.farm_id), user)
-  await assertParameterEditor(farm, user)
+  assertParameterEditor(user)
   const parsed = parseRuleInput(input)
   const rule = await RecommendationRule.create({ ...parsed, farm_id: farm._id, author_id: user._id })
   await logAction(user._id, 'RECOMMENDATION_RULE_CREATED', 'recommendation_rule', String(rule._id), { ...parsed }, { farmId: String(farm._id) })
@@ -62,7 +62,7 @@ export async function createRule(user: CurrentUser, input: Record<string, unknow
 // Khuyến nghị đã mở giữ nguyên bằng chứng lúc mở
 export async function updateRule(ruleId: string, user: CurrentUser, input: Record<string, unknown>) {
   const { rule, farm } = await loadRule(ruleId, user)
-  await assertParameterEditor(farm, user)
+  assertParameterEditor(user)
   const parsed = parseRuleInput(input, rule.active)
   const before = rule.toObject()
   // Đề xuất cũ của Farm Owner còn chờ: chuyên gia chỉ sửa mà chưa bật thì vẫn chờ duyệt, không rơi khỏi hàng đợi việc

@@ -2,7 +2,8 @@ import { Suspense, lazy, useEffect, useMemo } from "react";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/stores/authStore";
 import AppShell from "@/components/layouts/AppShell";
-import { roleMenu } from "@/components/layouts/menuCatalog";
+import { OWNER_VERDICTS_PATH, roleMenu } from "@/components/layouts/menuCatalog";
+import { useFarms } from "@/hooks/shared/useFarms";
 import LoadingSkeleton from "@/components/ui/LoadingSkeleton";
 import { setNavigate } from "@/lib/navigation";
 import { getRoleHomePath } from "@/constants/roles";
@@ -38,8 +39,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 // URL không có tiền tố role (`/devices` dùng chung): một khung, menu theo vai trò từ danh mục chung (menuCatalog)
 function RoleLayout() {
   const role = useAuthStore((s) => s.user?.role);
+  const { data: farms } = useFarms();
+  // Chủ nhà yến chỉ kiểm chứng cảnh báo thay khi có trại chưa có chuyên gia
+  const hidesVerdicts = role === 'FARM_OWNER' && !farms?.some(farm => farm.has_active_expert === false);
   // Role lạ từ token cũ: vẫn dựng khung để Outlet render, chỉ chưa có menu
-  const menu = useMemo(() => (role ? roleMenu(role) : { sections: [], dock: [] }), [role]);
+  const menu = useMemo(() => (role ? roleMenu(role, hidesVerdicts ? [OWNER_VERDICTS_PATH] : []) : { sections: [], dock: [] }), [role, hidesVerdicts]);
   return <AppShell menuSections={menu.sections} dockItems={menu.dock} />;
 }
 
