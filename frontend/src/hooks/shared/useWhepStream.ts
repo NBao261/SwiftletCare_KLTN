@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react';
 
-import { streamApi } from '@/apis/shared/stream.api';
+import { streamApi, type StreamToken } from '@/apis/shared/stream.api';
 
 export type StreamStatus = 'idle' | 'connecting' | 'playing' | 'failed';
 
@@ -20,8 +20,15 @@ function waitIceGathering(peer: RTCPeerConnection): Promise<void> {
   });
 }
 
-// Xin token rồi mở WHEP tới MediaMTX; khung nhận diện đã vẽ sẵn trong hình
-export function useWhepStream(videoRef: RefObject<HTMLVideoElement>, cameraNodeId: string | undefined) {
+const requestStaffToken = async (cameraNodeId: string): Promise<StreamToken> => (await streamApi.token(cameraNodeId)).data.data;
+
+// Xin token rồi mở WHEP tới MediaMTX; khung nhận diện đã vẽ sẵn trong hình.
+// `requestToken` mặc định xin token của người đăng nhập; link khách truyền hàm khác (`cameraNodeId` là mã link)
+export function useWhepStream(
+  videoRef: RefObject<HTMLVideoElement>,
+  cameraNodeId: string | undefined,
+  requestToken: (cameraNodeId: string) => Promise<StreamToken> = requestStaffToken,
+) {
   const [status, setStatus] = useState<StreamStatus>('idle');
   // Tăng lên để mở lại kết nối (nút Thử lại)
   const [attempt, setAttempt] = useState(0);
@@ -49,7 +56,7 @@ export function useWhepStream(videoRef: RefObject<HTMLVideoElement>, cameraNodeI
     };
 
     void (async () => {
-      const { path, token } = (await streamApi.token(cameraNodeId)).data.data;
+      const { path, token } = await requestToken(cameraNodeId);
       await peer.setLocalDescription(await peer.createOffer());
       await waitIceGathering(peer);
       if (isCancelled) return;
@@ -70,7 +77,7 @@ export function useWhepStream(videoRef: RefObject<HTMLVideoElement>, cameraNodeI
       peer.close();
       if (video) video.srcObject = null;
     };
-  }, [cameraNodeId, attempt, videoRef]);
+  }, [cameraNodeId, attempt, videoRef, requestToken]);
 
   return { status, retry: () => setAttempt(current => current + 1) };
 }

@@ -10,6 +10,7 @@ const InvitationPage = lazy(() => import('@/pages/auth/InvitationPage'))
 const ReceivedInvitationPage = lazy(() => import('@/pages/auth/ReceivedInvitationPage'))
 const ForbiddenPage = lazy(() => import('@/pages/ForbiddenPage'))
 const PrivacyPage = lazy(() => import('@/pages/PrivacyPage'))
+const GuestLivePage = lazy(() => import('@/pages/GuestLivePage'))
 
 export const publicRoutes = (
   <>
@@ -24,5 +25,7 @@ export const publicRoutes = (
     <Route path="/invitations/received/:id" element={<ReceivedInvitationPage />} />
     <Route path="/403" element={<ForbiddenPage />} />
     <Route path="/privacy" element={<PrivacyPage />} />
+    {/* link khách của người hướng dẫn, không ghi vào Report 3 */}
+    <Route path="/live/:code" element={<GuestLivePage />} />
   </>
 )

@@ -28,6 +28,9 @@ export interface SessionRecordings {
 export const streamApi = {
   token: (cameraNodeId: string) =>
     api.get<ApiResponse<StreamToken>>(`/devices/camera-nodes/${cameraNodeId}/stream-token`),
+  // Link khách (không đăng nhập, cho người hướng dẫn): `code` lấy từ `npm run guest-link`
+  guestToken: async (code: string): Promise<StreamToken> =>
+    (await api.get<ApiResponse<StreamToken>>(`/public/live/${encodeURIComponent(code)}`)).data.data,
   recordings: (cameraNodeId: string, date: string) =>
     api.get<ApiResponse<SessionRecordings>>(`/devices/camera-nodes/${cameraNodeId}/recordings`, { params: { date } }),
 }
