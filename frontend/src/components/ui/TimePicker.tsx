@@ -9,6 +9,8 @@ const pad = (value: number): string => String(value).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, index) => pad(index));
 const MINUTES = Array.from({ length: 60 }, (_, index) => pad(index));
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+// Chiều cao bảng nổi (cột max-h-56 + đệm + khoảng cách với ô), để xét còn đủ chỗ phía dưới không
+const PANEL_HEIGHT = 250;
 
 // Chữ đang gõ (chỉ giữ số) → HH:mm, tự chèn dấu
 function maskTyping(text: string): string {
@@ -33,6 +35,7 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
   const minuteListRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState(value);
   const [isOpen, setIsOpen] = useState(false);
+  const [isOpenUp, setIsOpenUp] = useState(false);
   const [hour = '', minute = ''] = TIME_RE.test(value) ? value.split(':') : [];
 
   // Chọn trên bảng thì ô chữ đổi theo
@@ -40,11 +43,13 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
     if (value) setText(value);
   }, [value]);
 
-  // Mở bảng thì cuộn giờ, phút đang chọn lên đầu cột
+  // Mở bảng thì cuộn giờ, phút đang chọn lên đầu cột; chỉ cuộn trong cột (scrollIntoView cuộn cả trang làm trang nhảy lên)
   useEffect(() => {
     if (!isOpen) return;
-    hourListRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'start' });
-    minuteListRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'start' });
+    for (const list of [hourListRef.current, minuteListRef.current]) {
+      const selected = list?.querySelector<HTMLElement>('[aria-selected="true"]');
+      if (list && selected) list.scrollTop = selected.offsetTop - list.offsetTop;
+    }
   }, [isOpen]);
 
   // Bấm ra ngoài hoặc Esc thì đóng bảng
@@ -71,6 +76,16 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
     const masked = maskTyping(event.target.value);
     setText(masked);
     onChange(TIME_RE.test(masked) ? masked : '');
+  }
+
+  // Mở bảng: dưới ô không đủ chỗ mà phía trên rộng hơn thì xổ lên trên
+  function togglePanel(): void {
+    if (!isOpen && rootRef.current) {
+      const rect = rootRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      setIsOpenUp(spaceBelow < PANEL_HEIGHT && rect.top > spaceBelow);
+    }
+    setIsOpen(current => !current);
   }
 
   // Chọn giờ giữ phút đang có (chưa có thì 00); chọn phút giữ giờ đang có và đóng bảng
@@ -107,7 +122,7 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
           aria-label={t('Mở bảng chọn giờ')}
           aria-expanded={isOpen}
           disabled={disabled}
-          onClick={() => setIsOpen(current => !current)}
+          onClick={togglePanel}
           className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-charcoal hover:bg-warmGray/10 disabled:cursor-not-allowed disabled:text-warmGray/40"
         >
           <ClockIcon size={18} />
@@ -115,9 +130,9 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
       </div>
       {error && <FieldError id={id ? `${id}-error` : undefined}>{error}</FieldError>}
 
-      {/* Bảng nổi dưới ô: cột giờ 00–23 và cột phút 00–59, cuộn riêng từng cột */}
+      {/* Bảng nổi dưới ô (hoặc trên ô khi thiếu chỗ): cột giờ 00–23 và cột phút 00–59, cuộn riêng từng cột */}
       {isOpen && (
-        <div className="glass-panel absolute left-0 top-full z-20 mt-2 flex w-full min-w-[9rem] max-w-[12rem] gap-1 rounded-2xl border border-warmGray/15 bg-white p-2 shadow-popover">
+        <div className={cn('glass-panel absolute left-0 z-20 flex w-full min-w-[9rem] max-w-[12rem] gap-1 rounded-2xl border border-warmGray/15 bg-white p-2 shadow-popover', isOpenUp ? 'bottom-full mb-2' : 'top-full mt-2')}>
           <div ref={hourListRef} role="listbox" aria-label={t('Giờ')} className="flex max-h-56 flex-1 flex-col gap-0.5 overflow-y-auto pr-0.5">
             {HOURS.map(item => (
               <button key={item} type="button" role="option" aria-selected={item === hour} onClick={() => pickHour(item)} className={optionClass(item === hour)}>

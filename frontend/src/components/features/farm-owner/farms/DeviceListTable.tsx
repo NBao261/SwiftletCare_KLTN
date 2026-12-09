@@ -9,6 +9,7 @@ import { useTranslation } from '@/hooks/common/useTranslation'
 import { farmDict } from '@/constants/farmStructure.i18n'
 import { wifiQuality, type DeviceRow } from '@/components/features/farm-owner/farms/farmStructure'
 import { NO_VALUE } from '@/constants/display'
+import { versionLabel } from '@/lib/helpers'
 
 interface DeviceListTableProps {
   devices: DeviceRow[]
@@ -57,7 +58,7 @@ export default function DeviceListTable({ devices, zoneNameById, onSelect, onRem
             : <span className="text-charcoal">{device.rssi} dBm <span className="text-warmGray">· {t(`wifi.${q}`)}</span></span>
         },
       },
-      { key: 'fw', header: t('device.col.version'), className: 'w-[9%] whitespace-nowrap', render: device => <span title={device.firmware} className="block max-w-[9rem] truncate text-charcoal">{device.firmware ? (/^\d/.test(device.firmware) ? `v${device.firmware}` : device.firmware) : NO_VALUE}</span> },
+      { key: 'fw', header: t('device.col.version'), className: 'w-[9%] whitespace-nowrap', render: device => <span title={device.firmware} className="block max-w-[9rem] truncate text-charcoal">{device.firmware ? versionLabel(device.firmware) : NO_VALUE}</span> },
       { key: 'hb', header: t('device.col.lastSeen'), className: 'w-[12%] whitespace-nowrap', render: device => <span className="text-warmGray">{ago(device.lastHeartbeat)}</span> },
       {
         key: 'actions', header: '', align: 'right', className: onRemove ? 'w-[8%]' : 'w-[4%]',

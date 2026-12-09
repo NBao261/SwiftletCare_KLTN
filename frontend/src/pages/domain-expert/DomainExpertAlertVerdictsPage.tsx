@@ -128,7 +128,7 @@ export default function DomainExpertAlertVerdictsPage() {
 
       <SectionCard className="flex-1" description={t('Hệ thống suy luận cảnh báo từ số liệu; chuyên gia kết luận là sự cố thật hay báo động giả')}>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {zoneOptions.length > 1 && (
             <SelectMenu
               value={filterZoneId ?? 'ALL'}

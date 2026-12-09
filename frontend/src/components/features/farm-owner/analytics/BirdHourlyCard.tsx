@@ -8,9 +8,9 @@ import StatStrip from '@/components/common/StatStrip';
 import { BAR_MARK, CHART_FONT, CHART_LEGEND, SERIES_COLORS, X_AXIS_TICKS } from '@/components/features/farm-owner/analytics/analytics.constants';
 import { groupBucketsByHour } from '@/components/features/farm-owner/analytics/analyticsMetrics';
 import { analyticsDict } from '@/constants/analytics.i18n';
-import { NO_VALUE } from '@/constants/display';
+import { NO_VALUE, approx } from '@/constants/display';
 import { useTranslation } from '@/hooks/common/useTranslation';
-import { useHousesBirdCountBuckets, useHousesBirdCountCurrent } from '@/hooks/farm-owner/useAnalytics';
+import { useHousesBirdCountBuckets, useHousesBirdCountCurrent, useHousesBirdCountToday } from '@/hooks/farm-owner/useAnalytics';
 import { baseChartOptions } from '@/lib/chartTheme';
 
 interface BirdHourlyCardProps {
@@ -25,6 +25,8 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
   const buckets = useHousesBirdCountBuckets(houseIds);
   const current = useHousesBirdCountCurrent(houseIds);
   const today = current.today;
+  // Chim ra, vào cả ngày như số trên hình camera; tỷ lệ chim về vẫn theo phiên sáng, chiều
+  const { today: wholeDay, isError: wholeDayError } = useHousesBirdCountToday(houseIds);
 
   const hourlyCounts = useMemo(() => groupBucketsByHour(buckets.buckets), [buckets.buckets]);
 
@@ -48,10 +50,11 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
 
   // Dòng phụ của ô hôm nay: mốc cập nhật hoặc báo chưa có số đếm
   const todaySub = today?.updatedAt ? t('hourly.updated', { ago: ago(today.updatedAt) }) : t('hourly.noToday');
+  let wholeDaySub = wholeDay.hasData ? t('hourly.wholeDay') : t('hourly.noToday');
+  if (wholeDayError) wholeDaySub = t('common.loadError');
 
   // Hôm nay chưa có tin đếm nào thì các ô hiện "_" thay cho số 0
-  const hasToday = Boolean(today?.updatedAt);
-  const countText = (value: number): string => (hasToday ? num(value) : NO_VALUE);
+  const countText = (value: number): string => (wholeDay.hasData ? approx(num(value)) : NO_VALUE);
 
   // 3 ô số đếm hôm nay
   let todayTiles: JSX.Element | null = <LoadingSkeleton count={1} className="h-24 w-full" />;
@@ -59,8 +62,8 @@ export default function BirdHourlyCard({ houseIds, scopeLabel }: BirdHourlyCardP
     todayTiles = (
       <StatStrip
         items={[
-          { label: t('hourly.exitToday'), value: countText(today.morningExit), sub: todaySub },
-          { label: t('hourly.entryToday'), value: countText(today.eveningEntry), sub: todaySub },
+          { label: t('hourly.exitToday'), value: countText(wholeDay.exit), sub: wholeDaySub },
+          { label: t('hourly.entryToday'), value: countText(wholeDay.entry), sub: wholeDaySub },
           {
             label: t('hourly.returnToday'),
             value: today.returnRate === null ? NO_VALUE : num(today.returnRate, 1),

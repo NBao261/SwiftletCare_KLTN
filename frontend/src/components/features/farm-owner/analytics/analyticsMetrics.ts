@@ -122,6 +122,38 @@ export function mergeBirdCountBuckets(lists: BirdCountBucket[][]): BirdCountBuck
   return [...byStart.values()].sort((first, second) => first.bucket_start.localeCompare(second.bucket_start));
 }
 
+export interface DayBirdCount {
+  exit: number;
+  entry: number;
+  // Có ít nhất một số đếm 5 phút trong khoảng (0 con khác với chưa có tin)
+  hasData: boolean;
+}
+
+// Cộng số đếm 5 phút có mốc trong [from, to): như camera cộng số trên hình, tính cả ngày, không theo phiên
+const ONE_DAY_MS = 86_400_000;
+const VIETNAM_OFFSET_MS = 7 * 3_600_000;
+const COUNT_BUCKET_MS = 5 * 60_000;
+
+// Hôm nay từ 0 giờ Việt Nam (AI node và backend đặt lại số đếm lúc đó, dù trình duyệt ở múi giờ nào) tới đầu
+// khoảng 5 phút đang chạy (khoảng đó chưa gửi); cùng giờ hôm qua cắt ở cùng mốc để hai bên so được
+export function birdCountDayWindows(now: number): { today: { from: number; to: number }; yesterday: { from: number; to: number } } {
+  const dayStart = Math.floor((now + VIETNAM_OFFSET_MS) / ONE_DAY_MS) * ONE_DAY_MS - VIETNAM_OFFSET_MS;
+  const cut = Math.floor(now / COUNT_BUCKET_MS) * COUNT_BUCKET_MS;
+  return { today: { from: dayStart, to: cut }, yesterday: { from: dayStart - ONE_DAY_MS, to: cut - ONE_DAY_MS } };
+}
+
+export function sumBucketsBetween(buckets: BirdCountBucket[], from: number, to: number): DayBirdCount {
+  const day: DayBirdCount = { exit: 0, entry: 0, hasData: false };
+  for (const bucket of buckets) {
+    const start = Date.parse(bucket.bucket_start);
+    if (start < from || start >= to) continue;
+    day.exit += bucket.exit_count;
+    day.entry += bucket.entry_count;
+    day.hasData = true;
+  }
+  return day;
+}
+
 export interface TodayBirdCount {
   morningExit: number;
   eveningExit: number;

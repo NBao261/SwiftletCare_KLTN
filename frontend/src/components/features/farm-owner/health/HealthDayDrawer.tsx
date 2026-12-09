@@ -87,6 +87,7 @@ export default function HealthDayDrawer({ day, onClose, onChanged }: HealthDayDr
                 <span className="min-w-0 text-xs font-semibold text-graphite">{t('detail.computedAt', { time: dateTime(day.computed_at) })}</span>
                 <HealthStatusBadge status={day.current_status} />
               </div>
+              <p className="-mt-1 text-small text-warmGray">{t(`systemHint.${day.current_status}`)}</p>
               <ul className="flex flex-col gap-1 border-l-2 border-warmGray/30 pl-3 text-sm text-charcoal" aria-label={t('detail.reasons')}>
                 {(day.current_reasons ?? []).map((reason, index) => (
                   <li key={`${reason.code}-${reason.source ?? ''}-${index}`}>{formatHealthReason(reason, t, format)}</li>

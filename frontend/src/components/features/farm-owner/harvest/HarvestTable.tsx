@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { WarningCircleIcon } from '@phosphor-icons/react';
 
-import TableEmptyState from '@/components/common/TableEmptyState';
+import FilteredEmptyState from '@/components/common/FilteredEmptyState';
 import { Badge, Button, FilterChip, SelectMenu, type DataTableColumn } from '@/components/ui';
 import ActionsMenu from '@/components/ui/ActionsMenu';
 import FixedRowsTable from '@/components/ui/FixedRowsTable';
@@ -128,31 +128,39 @@ export default function HarvestTable({
         )}
       </div>
 
-      <FixedRowsTable
-        columns={columns}
-        rows={rows}
-        getRowKey={group => group.key}
-        onRowClick={onOpenDetail}
-        rowHeight={ROW_HEIGHT}
-        emptyNotice={emptyTitle}
-        emptyContent={<TableEmptyState title={emptyTitle} description={emptyHint} />}
-        mobileCard={group => (
-          <div className="flex flex-col gap-1.5">
-            <div className="flex items-start justify-between gap-3">
-              <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-charcoal">
-                {formatStandardDate(group.harvest_date)} · {zoneById.get(group.zone_id)?.houseName ?? NO_VALUE}
+      {/* Danh sách trống: khung viền đứt chuẩn như các trang danh sách khác, không giữ tiêu đề cột */}
+      {rows.length === 0 ? (
+        <FilteredEmptyState
+          title={emptyTitle}
+          description={emptyHint}
+          onShowAll={isFiltering ? () => { setNestTypeFilter(''); setIsPendingOnly(false); } : undefined}
+        />
+      ) : (
+        <FixedRowsTable
+          columns={columns}
+          rows={rows}
+          getRowKey={group => group.key}
+          onRowClick={onOpenDetail}
+          rowHeight={ROW_HEIGHT}
+          emptyNotice={emptyTitle}
+          mobileCard={group => (
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-start justify-between gap-3">
+                <p className="flex flex-wrap items-center gap-2 text-body font-semibold text-charcoal">
+                  {formatStandardDate(group.harvest_date)} · {zoneById.get(group.zone_id)?.houseName ?? NO_VALUE}
+                </p>
+                {group.pendingIds.length > 0 && <Badge tone="warning">{t('status.pending')}</Badge>}
+              </div>
+              <NestTypeStatus nestTypes={group.nestTypes} />
+              <p className="text-small text-warmGray">
+                {t('cell.nests', { n: num(group.nest_count) })} · {t('cell.kilograms', { kg: num(group.weight_grams / GRAMS_PER_KILOGRAM, KILOGRAM_DIGITS) })}
               </p>
-              {group.pendingIds.length > 0 && <Badge tone="warning">{t('status.pending')}</Badge>}
+              {/* Cùng nút xác nhận và menu với cột cuối */}
+              {columns[columns.length - 1].render(group, 0)}
             </div>
-            <NestTypeStatus nestTypes={group.nestTypes} />
-            <p className="text-small text-warmGray">
-              {t('cell.nests', { n: num(group.nest_count) })} · {t('cell.kilograms', { kg: num(group.weight_grams / GRAMS_PER_KILOGRAM, KILOGRAM_DIGITS) })}
-            </p>
-            {/* Cùng nút xác nhận và menu với cột cuối */}
-            {columns[columns.length - 1].render(group, 0)}
-          </div>
-        )}
-      />
+          )}
+        />
+      )}
     </div>
   );
 }

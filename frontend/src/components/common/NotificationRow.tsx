@@ -13,7 +13,10 @@ interface NotificationRowProps {
   deleteLabel?: string
 }
 
-// Một thông báo trong ứng dụng: chấm cam khi chưa đọc, mũi tên khi bấm sẽ mở trang liên quan
+// Mờ cả dòng khi đã đọc, rê chuột hoặc chọn bằng bàn phím thì rõ lại
+const READ_FADE = 'opacity-60 hover:opacity-100 focus-within:opacity-100'
+
+// Một thông báo trong ứng dụng: chưa đọc thì nền xám và tiêu đề đậm, đã đọc thì mờ; mũi tên khi bấm sẽ mở trang liên quan
 export default function NotificationRow({ notification, onOpen, onDelete, deleteLabel }: NotificationRowProps): JSX.Element {
   const role = useAuthStore(state => state.user?.role)
   const unread = !notification.read_at
@@ -25,12 +28,12 @@ export default function NotificationRow({ notification, onOpen, onDelete, delete
       type="button"
       onClick={() => onOpen(notification)}
       className={cn(
-        'flex w-full min-w-0 items-start gap-3 p-3.5 text-left transition-colors',
+        'flex w-full min-w-0 items-start gap-3 p-3.5 text-left transition',
         !canDelete && 'border-b',
+        !unread && !canDelete && READ_FADE,
         unread ? 'border-charcoal/10 bg-charcoal/5 hover:bg-charcoal/10' : 'border-charcoal/5 hover:bg-charcoal/5',
       )}
     >
-      <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', unread ? 'bg-safetyOrange' : 'bg-transparent')} />
       <span className="min-w-0 flex-1">
         <span className={cn('block whitespace-normal break-words text-sm', unread ? 'font-bold text-charcoal' : 'font-medium text-graphite')}>{notification.title}</span>
         <span className="mt-1 block whitespace-normal break-words text-xs text-graphite">{notification.body}</span>
@@ -43,7 +46,7 @@ export default function NotificationRow({ notification, onOpen, onDelete, delete
 
   // Nút xoá đứng cạnh hàng, không lồng trong nút mở thông báo
   return (
-    <div className="flex items-stretch border-b border-charcoal/5">
+    <div className={cn('flex items-stretch border-b border-charcoal/5 transition-opacity', READ_FADE)}>
       <div className="min-w-0 flex-1">{row}</div>
       <button
         type="button"

@@ -2,6 +2,7 @@
 import type { AlertEvidence, BirdCountBucket, InferredAlertItem, TelemetrySample } from '@/types/expert.types'
 import { formatHM } from '@/lib/helpers'
 import { formatExactNumber } from '@/lib/i18n'
+import { approx } from '@/constants/display'
 import { useLanguageStore } from '@/stores/languageStore'
 import { t } from '@/i18n'
 
@@ -222,8 +223,8 @@ export function buildBirdCountEvidenceSource(
 
   return {
     title: t('Số chim ra, vào (mỗi 5 phút)'),
-    badge1: t('Chim vào: {{n}} con', { n: totalEntry }),
-    badge2: t('Chim ra: {{n}} con', { n: totalExit }),
+    badge1: t('Chim vào: {{n}} con', { n: approx(evidenceNumber(totalEntry)) }),
+    badge2: t('Chim ra: {{n}} con', { n: approx(evidenceNumber(totalExit)) }),
     highlight: t('Tại mốc: {{n}} vào', { n: closestBucket.entry_count }),
     unit: ` ${t('con')}`,
     domain: [0, domainMax],

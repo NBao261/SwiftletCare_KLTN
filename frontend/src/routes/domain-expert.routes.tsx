@@ -37,10 +37,12 @@ function decision(page: JSX.Element): JSX.Element {
 function DomainExpertShell() {
   const scope = useScopeFilter();
   const { pathname } = useLocation();
+  // Luôn đủ 3 ô như trang Farm Owner: ô sâu hơn bậc trang dùng thì khoá xám kèm lý do
+  const depth = scopeDepthOf(pathname);
   return (
     <div className="mx-auto flex w-full max-w-screen-xl flex-1 flex-col gap-5">
       <HeaderActions>
-        <ScopeFilter scope={scope} depth={scopeDepthOf(pathname)} />
+        <ScopeFilter scope={scope} lockHouse={depth === 'farm'} lockZone={depth === 'house'} />
       </HeaderActions>
       <ExpertReadOnlyBadge />
       <Outlet />

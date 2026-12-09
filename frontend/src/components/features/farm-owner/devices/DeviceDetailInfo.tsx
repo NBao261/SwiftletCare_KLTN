@@ -10,7 +10,7 @@ import { NO_VALUE } from '@/constants/display';
 import { devicesDict } from '@/constants/devices.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { cn } from '@/lib/cn';
-import { wifiQuality } from '@/lib/helpers';
+import { versionLabel, wifiQuality } from '@/lib/helpers';
 
 const BYTES_PER_KILOBYTE = 1024;
 
@@ -35,7 +35,7 @@ export default function DeviceDetailInfo({ device, zoneName, items = NO_OPEN_ITE
       <DeviceWorkPanel device={device} items={items} />
       <InfoSection title={t('detail.sectionStatus')}>
         <InfoRow keep label={t('detail.location')} value={isSensor ? zoneName ?? NO_VALUE : t('detail.wholeHouse')} />
-        <InfoRow keep label={t(isSensor ? 'device.firmware' : 'device.model')} value={device.version ? `v${device.version}` : NO_VALUE} />
+        <InfoRow keep label={t(isSensor ? 'device.firmware' : 'device.model')} value={device.version ? versionLabel(device.version) : NO_VALUE} />
         <InfoRow label={t('detail.activated')} value={day(device.registeredAt)} />
         {!isSensor && (
           <InfoRow

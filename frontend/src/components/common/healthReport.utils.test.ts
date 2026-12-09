@@ -53,6 +53,8 @@ describe('reportDayRows', () => {
   it('xếp ngày cũ trước, ngày chưa đánh giá vẫn có trạng thái và tỷ lệ chim về (BR-31)', () => {
     const rows = reportDayRows(report, vi);
     expect(rows.map(row => row.date)).toEqual(['26/10/2026', '27/10/2026']);
+    // Ngày gốc giữ nguyên để màn hình tính thứ (ngày đã định dạng không tạo được Date)
+    expect(rows.map(row => row.isoDate)).toEqual(['2026-10-26', '2026-10-27']);
     expect(rows[1]).toMatchObject({ status: 'ACTION', statusText: 'Cần xử lý', returnRate: '60 % (thiếu phiên)' });
   });
 

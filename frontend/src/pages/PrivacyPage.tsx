@@ -8,7 +8,7 @@ import { useLanguageStore, type Lang } from '@/stores/languageStore';
 import { useDocumentTitle } from '@/hooks/common/useDocumentTitle'
 import { t } from '@/i18n'
 
-// Bản công khai; đã đăng nhập thì chuyển sang /settings/privacy
+// Bản công khai; đã đăng nhập thì chuyển sang tab Quyền riêng tư của Cài đặt
 export default function PrivacyPage(): JSX.Element | null {
   useDocumentTitle(t('Chính sách quyền riêng tư'))
   const isAuthenticated = useAuthStore(s => s.isAuthenticated);
@@ -17,11 +17,11 @@ export default function PrivacyPage(): JSX.Element | null {
   const setLang = useLanguageStore(s => s.setLang);
 
   if (!hasHydrated) return null;
-  if (isAuthenticated) return <Navigate to="/settings/privacy" replace />;
+  if (isAuthenticated) return <Navigate to="/settings?tab=privacy" replace />;
 
   return (
     <div className="min-h-screen bg-[url('/Background_auth.png')] bg-cover bg-fixed bg-center p-4 sm:p-8">
-      <article className="mx-auto max-w-3xl rounded-3xl bg-white px-6 py-6 shadow-popover sm:px-10 sm:py-8">
+      <article className="mx-auto max-w-6xl rounded-3xl bg-white px-6 py-6 shadow-popover sm:px-10 sm:py-8">
         <div className="mb-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <img src="/Logo_SCare_Icon.png" alt="" className="h-10 w-10 shrink-0 rounded-[10px] object-cover" />
