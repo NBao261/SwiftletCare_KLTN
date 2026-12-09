@@ -11,7 +11,7 @@ Source of form BM01. The Word file `design-brief/SEP490_R2_BM01_Design_Brief_Swi
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
 | Repository link (tag review-2) | https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2 |
-| Version | 2.4 (registration v3 final, BM03 1.9, SRS 4.6.0, SDD 2.6.0, BM02 1.0) |
+| Version | 2.4 (registration v3 final, BM03 1.9, SRS 4.7.0, SDD 2.7.0, BM02 1.0) |
 | Date | 09/12/2026 |
 
 ## 1. Scope

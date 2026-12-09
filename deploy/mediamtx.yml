@@ -19,7 +19,8 @@ rtspTransports: [tcp]                 # UDP không qua được NAT của Docker
 # truyền qua MTX_WEBRTCADDITIONALHOSTS (dev: 127.0.0.1 hoặc IP LAN; cloud: IP công khai của VPS).
 webrtcLocalUDPAddress: :8189
 
-# Xem lại phiên đếm: /list và /get ở :9996 (Nginx /playback/), cùng token 60 giây, backend kiểm action playback
+# /list ở :9996 chỉ cho backend trong mạng Docker (giờ kết thúc thật của đoạn khi chuyển lên kho file), token tự ký,
+# backend kiểm action playback. Người xem tải bản ghi thẳng từ kho file, không qua đây
 playback: yes
 playbackAddress: :9996
 
@@ -34,8 +35,9 @@ paths:
   "~-raw$":
     record: no
   # Mọi đường khác (cam-<device_id> do pipeline đẩy lên) — quyền do backend quyết.
-  # Ghi cả ngày theo đoạn 10 phút đúng luồng đang xem (không nén lại); job sessionRecording của backend
-  # xoá đoạn ngoài khung giờ đếm và xoá bản cũ nhất khi ổ còn dưới 10 GB. Tên file theo giờ máy (compose đặt TZ=UTC)
+  # Ghi cả ngày theo đoạn 10 phút đúng luồng đang xem (không nén lại); job sessionRecording của backend chuyển
+  # đoạn trong khung giờ đếm lên kho file, xoá đoạn ngoài khung, và xoá bản cũ nhất khi ổ còn dưới 10 GB (kho lỗi lâu).
+  # recordDeleteAfter chỉ dọn đoạn của camera đã gỡ. Tên file theo giờ máy (compose đặt TZ=UTC)
   all_others:
     record: yes
     recordPath: /recordings/%path/%Y-%m-%d_%H-%M-%S-%f

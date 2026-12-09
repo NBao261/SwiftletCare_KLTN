@@ -11,24 +11,31 @@ interface ThresholdMetricCardProps {
   range?: string
   // true = giá trị đang ngoài ngưỡng
   isAnomaly?: boolean
+  // true = số cuối trước khi mất kết nối, không phải số trực tiếp
+  isStale?: boolean
 }
 
 // 1 chỉ số của Zone
-export default function ThresholdMetricCard({ meta, value, range, isAnomaly }: ThresholdMetricCardProps) {
+export default function ThresholdMetricCard({ meta, value, range, isAnomaly, isStale }: ThresholdMetricCardProps) {
   const { t, num } = useTranslation(farmDict)
   const hasValue = value !== undefined && !Number.isNaN(value)
+  // Dòng dưới số: vượt ngưỡng, số cũ do mất kết nối, rồi mới tới khoảng an toàn
+  let caption = ''
+  if (isAnomaly) caption = t('metric.outOfRange')
+  else if (isStale && hasValue) caption = t('metric.stale')
+  else if (range) caption = t('metric.safe', { range })
 
   return (
     <div className={cn('rounded-2xl border p-4', isAnomaly ? 'border-climateOrange/40 bg-climateOrange/[0.06]' : 'border-warmGray/15 bg-white')}>
       <p className="label-caption mb-2">{t(meta.labelKey)}</p>
 
-      <div className={cn('text-2xl font-extrabold leading-none tracking-tight', !hasValue ? 'text-warmGray' : isAnomaly ? 'text-climateOrange' : 'text-charcoal')}>
+      <div className={cn('text-2xl font-extrabold leading-none tracking-tight', !hasValue || isStale ? 'text-warmGray' : isAnomaly ? 'text-climateOrange' : 'text-charcoal')}>
         {hasValue ? num(value, meta.decimals) : NO_VALUE}
         <span className="ml-1 text-xs font-medium text-warmGray">{meta.unit}</span>
       </div>
 
       <p className="mt-1.5 h-4 truncate text-caption font-medium tracking-normal text-warmGray">
-        {isAnomaly ? t('metric.outOfRange') : range ? t('metric.safe', { range }) : ''}
+        {caption}
       </p>
     </div>
   )

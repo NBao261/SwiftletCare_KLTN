@@ -74,7 +74,8 @@ services:
       # Nút AI đẩy hình bằng tài khoản riêng (mã cài đặt trả địa chỉ này); RTSPS của MediaMTX sau Nginx
       STREAM_PUBLISH_BASE: rtsps://${DOMAIN}:8322
       CAMERA_SOURCE_KEY: ${CAMERA_SOURCE_KEY}
-      # Playback server của MediaMTX trong mạng Docker (danh sách đoạn ghi) và thư mục ghi hình dùng chung
+      # Playback server của MediaMTX trong mạng Docker (giờ kết thúc thật của đoạn ghi) và thư mục ghi hình dùng chung;
+      # job sessionRecording chuyển đoạn trong khung giờ đếm lên kho file (cần STORAGE_DRIVER=s3 trên staging)
       MEDIAMTX_PLAYBACK_URL: http://mediamtx:9996
       RECORDINGS_DIR: /recordings
       # local: file ở volume backend_storage. s3 (hay giá trị nào khác local): kho S3 theo MINIO_* bên dưới
@@ -126,7 +127,7 @@ services:
       MTX_WEBRTCLOCALTCPADDRESS: ":8189"
       # Tên file ghi hình theo giờ máy chạy MediaMTX: giữ UTC, backend đọc tên file là giờ UTC
       TZ: UTC
-    # Cùng uid với user node của backend để job sessionRecording xoá được file ghi hình
+    # Cùng uid với user node của backend để job sessionRecording xoá được file ghi hình đã chuyển lên kho
     user: "1000:1000"
     ports:
       - "8189:8189/udp"

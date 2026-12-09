@@ -55,8 +55,9 @@ info:
       có thay đổi, cùng `ALERT_NEW`, `DEVICE_STATUS_CHANGE`, `RECOMMENDATION_NEW`; không kèm id hay dữ liệu,
       client tải lại qua API (Report 4 §7.3).
     - Live stream: `GET /devices/camera-nodes/{id}/stream-token`, `POST /internal/stream-auth` (MediaMTX).
-    - Xem lại phiên đếm (VISION-FR-021): `GET /devices/camera-nodes/{id}/recordings`, video qua playback server của MediaMTX
-      (`/playback/get`) với cùng token, MediaMTX hỏi `POST /internal/stream-auth` action `playback`.
+    - Xem lại phiên đếm (VISION-FR-021): `GET /devices/camera-nodes/{id}/recordings` trả các đoạn đã chuyển lên kho file
+      kèm link ký; trình duyệt tải video thẳng từ kho. Backend đọc `/list` của MediaMTX bằng token tự ký (action `playback`)
+      chỉ khi chuyển đoạn lên kho.
     - SRS v2.1.8 — camera đếm chim gắn **nhà yến (House)**, không gắn Zone: đăng ký bằng `house_id`,
       `/analytics/bird-count/*?houseId=` (`zoneId` cũ vẫn nhận, quy ra House chứa Zone), mới
       `GET /analytics/bird-count/current`, `PUT /farms/houses/{houseId}/bird-count-tuning`,
@@ -3913,10 +3914,11 @@ paths:
       summary: "Các phiên đếm đã ghi hình của 1 camera trong một ngày (VISION-FR-021) — FARM_OWNER/DOMAIN_EXPERT của farm, FARM_TECHNICIAN ở nhà được giao"
       description: |
         Hai phiên (sáng, chiều) theo lịch đếm của nhà trong ngày đó (giờ Việt Nam, có tính khung tạm), mỗi phiên kèm
-        `spans`: các đoạn có hình, cắt theo khung. Chỗ trống giữa các đoạn là lúc nút AI không đẩy hình (VISION-FR-020);
-        `spans` rỗng là không có bản ghi (chưa tới giờ, nút AI tắt, hoặc đã quá 7 ngày — BR-36). Backend hỏi `/list` của
-        playback server MediaMTX; video không đi qua backend: phát bằng token của `stream-token`.
-        Administrator không xem (Report 3 §2.4).
+        `spans`: các khoảng có hình, cắt theo khung. Chỗ trống giữa các khoảng là lúc nút AI không đẩy hình (VISION-FR-020);
+        `spans` rỗng là không có bản ghi (chưa tới giờ, nút AI tắt, đoạn chưa chuyển lên kho, hoặc đã quá 15 ngày — BR-36).
+        `segments`: các đoạn 10 phút đã chuyển lên kho file (job ghi hình chuyển mỗi 10 phút, nên phiên đang diễn ra chậm
+        10–20 phút), không cắt theo khung, mỗi đoạn kèm `url` ký hết hạn sau 1 giờ; video không đi qua backend, trình duyệt
+        tải thẳng từ kho. Administrator không xem (Report 3 §2.4).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: date, in: query, required: false, schema: { type: string, format: date, example: "2026-12-07" }, description: "Ngày giờ Việt Nam; thiếu thì hôm nay" }
@@ -3933,7 +3935,6 @@ paths:
                         type: object
                         properties:
                           date: { type: string, format: date }
-                          path: { type: string, example: cam-cam-zone1-01 }
                           sessions:
                             type: array
                             items:
@@ -3949,11 +3950,19 @@ paths:
                                     properties:
                                       start: { type: string, format: date-time }
                                       end: { type: string, format: date-time }
+                                segments:
+                                  type: array
+                                  items:
+                                    type: object
+                                    properties:
+                                      start: { type: string, format: date-time }
+                                      end: { type: string, format: date-time }
+                                      url: { type: string, description: "Link ký tới file fMP4 trên kho, hết hạn sau 1 giờ" }
         "400": { description: "device_id của camera không dùng được làm tên stream" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "422": { $ref: "#/components/responses/ValidationError" }
-        "503": { description: "Máy chủ video chưa cấu hình (STREAM_TOKEN_SECRET hoặc MEDIAMTX_PLAYBACK_URL trống) hoặc không phản hồi; chỉ trả sau khi đã kiểm quyền" }
+        "503": { description: "Máy chủ video chưa cấu hình (STREAM_TOKEN_SECRET trống) hoặc kho file không phản hồi; chỉ trả sau khi đã kiểm quyền" }
 
   /profiles:
     get:
@@ -9552,7 +9561,7 @@ components:
           nullable: true
           description: |
             VISION-FR-021 — phiên đếm đã ghi chứa lúc cảnh báo `NOISE_ANOMALY` (LOW_RETURN_RATE: phiên chiều của ngày xét, mở từ đầu khung);
-            null với `SENSOR_ANOMALY`, khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 7 ngày):
+            null với `SENSOR_ANOMALY`, khi nhà không có camera hay lúc cảnh báo ngoài khung giờ đếm. Bản ghi có thể đã bị xoá (quá 15 ngày):
             `GET /devices/camera-nodes/{id}/recordings` khi đó trả `spans` rỗng
           properties:
             farm_id: { type: string }

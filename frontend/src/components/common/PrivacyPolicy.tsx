@@ -1,8 +1,8 @@
 // Đổi nội dung thì sửa cả bản VI/EN, tăng POLICY_VERSION và ngày hiệu lực
 import { useLanguageStore, type Lang } from '@/stores/languageStore';
 
-const POLICY_VERSION = '1.2';
-const EFFECTIVE_DATE = '27/11/2026';
+const POLICY_VERSION = '1.3';
+const EFFECTIVE_DATE = '08/12/2026';
 
 interface PolicySection {
   title: string;
@@ -25,7 +25,7 @@ const SECTIONS_VI: PolicySection[] = [
       'Tài khoản: họ tên, e-mail, số điện thoại (nếu có), vai trò, các trang trại và nhà bạn được giao. Mật khẩu chỉ lưu dạng băm bcrypt, không lưu mật khẩu gốc.',
       'Dữ liệu nhà yến: số đo cảm biến (nhiệt độ, độ ẩm, ánh sáng, NH3, CO2, tiếng ồn), trạng thái rơ-le, thông tin và tình trạng thiết bị, cảnh báo và lịch sử thay đổi cấu hình.',
       'Công việc và đánh giá: phiếu công việc, kết quả kiểm tra và bảo trì, đánh giá sức khoẻ hằng ngày, các đợt thu hoạch và ảnh bạn đính kèm. Ảnh được lưu riêng và chỉ mở bằng liên kết tạm có hiệu lực 1 giờ.',
-      'Đếm chim: hình camera ở cửa nhà yến được xử lý trên máy đếm chim để đếm chim ra vào. Hệ thống chỉ lưu số đếm theo từng 5 phút và theo phiên sáng, chiều, không ghi lại video. Camera có thể quay cả người đi qua gần cửa; hệ thống không nhận dạng người. Địa chỉ camera và mật khẩu camera do chủ nhà yến nhập được mã hoá khi lưu và không hiện lại.',
+      'Đếm chim: hình camera ở cửa nhà yến được xử lý trên máy đếm chim để đếm chim ra vào. Hệ thống lưu số đếm theo từng 5 phút và theo phiên sáng, chiều, và ghi lại video đã vẽ khung trong giờ của hai phiên đếm để xem lại; ngoài giờ đó video không được lưu. Camera có thể quay cả người đi qua gần cửa; hệ thống không nhận dạng người. Địa chỉ camera và mật khẩu camera do chủ nhà yến nhập được mã hoá khi lưu và không hiện lại.',
       'Thông báo: thông báo trong ứng dụng; mã trò chuyện Telegram nếu bạn tự liên kết; mã nhận thông báo đẩy của điện thoại nếu bạn dùng ứng dụng di động và cho phép.',
       'Nhật ký: lần đăng nhập và mọi thay đổi quan trọng (người thực hiện, thời điểm, địa chỉ IP và loại thiết bị hoặc trình duyệt). Địa chỉ IP khi đăng nhập còn dùng để chặn đăng nhập sai liên tục.',
       'Vị trí: toạ độ trang trại do chủ nhà yến nhập, hoặc điền bằng nút lấy vị trí hiện tại khi tạo trang trại. Hệ thống không theo dõi vị trí của bạn.',
@@ -71,6 +71,7 @@ const SECTIONS_VI: PolicySection[] = [
   {
     title: '6. Thời gian lưu trữ',
     items: [
+      '15 ngày: video ghi lại của các phiên đếm chim.',
       '90 ngày: số đo cảm biến, số đếm chim theo 5 phút, thời tiết theo giờ và thông báo trong ứng dụng.',
       '180 ngày sau khi xử lý xong: cảnh báo.',
       'Suốt thời gian dùng hệ thống: số đếm theo phiên, đánh giá sức khoẻ hằng ngày và báo cáo, phiếu công việc kèm ảnh, kế hoạch và hồ sơ bảo trì, khuyến nghị, thu hoạch, lịch sử điều khiển tay, lịch sử thay đổi và nhật ký hệ thống.',
@@ -84,7 +85,7 @@ const SECTIONS_VI: PolicySection[] = [
       'Đăng nhập sai quá 10 lần trong 15 phút từ một địa chỉ IP sẽ bị chặn tạm thời.',
       'Quyền xem và sửa theo vai trò và theo nhà được giao; mọi thao tác quan trọng được ghi nhật ký.',
       'Mỗi thiết bị chỉ gửi và nhận trên kênh riêng của nó, thiết bị bị thu hồi thì không kết nối lại được.',
-      'Hình camera chỉ mở bằng mã xem có hạn 60 giây, cấp cho người có quyền xem camera của nhà đó.',
+      'Hình camera chỉ mở bằng mã xem có hạn 60 giây, video ghi lại chỉ mở bằng đường dẫn có hạn 1 giờ, cấp cho người có quyền xem camera của nhà đó.',
     ],
   },
   {
@@ -134,7 +135,7 @@ const SECTIONS_EN: PolicySection[] = [
       'Account: full name, e-mail, phone number (if given), role, and the farms and houses you are assigned to. The password is stored only as a bcrypt hash, never in plain text.',
       'Swiftlet house data: sensor readings (temperature, humidity, light, NH3, CO2, noise), relay states, device information and status, alerts and the history of configuration changes.',
       'Work and ratings: work orders, inspection and maintenance results, daily health ratings, harvests and the photos you attach. Photos are stored separately and opened only through a temporary link valid for 1 hour.',
-      'Bird counting: the camera at the house entrance is processed on an AI node to count birds going in and out. The system keeps only the counts per 5 minutes and per morning and afternoon session, and does not record video. The camera may film people passing the entrance; the system does not identify people. The camera address and password entered by the Farm Owner are encrypted when stored and never shown again.',
+      'Bird counting: the camera at the house entrance is processed on an AI node to count birds going in and out. The system keeps the counts per 5 minutes and per morning and afternoon session, and records the annotated video during the two counting sessions for replay; outside those hours no video is kept. The camera may film people passing the entrance; the system does not identify people. The camera address and password entered by the Farm Owner are encrypted when stored and never shown again.',
       'Notifications: in-app notifications; the Telegram chat ID if you link it yourself; the phone’s push token if you use the mobile app and allow it.',
       'Logs: sign-ins and every important change (who made it, when, the IP address and the type of device or browser). The IP address at sign-in is also used to block repeated failed sign-ins.',
       'Location: farm coordinates entered by the Farm Owner, or filled with the current-location button when a farm is created. The system does not track your location.',
@@ -180,6 +181,7 @@ const SECTIONS_EN: PolicySection[] = [
   {
     title: '6. Retention',
     items: [
+      '15 days: recorded video of the bird-counting sessions.',
       '90 days: sensor readings, 5-minute bird counts, hourly weather and in-app notifications.',
       '180 days after being resolved: alerts.',
       'For as long as the system is used: session counts, daily health ratings and reports, work orders with their photos, maintenance plans and records, recommendations, harvests, manual control history, change history and system logs.',
@@ -193,7 +195,7 @@ const SECTIONS_EN: PolicySection[] = [
       'More than 10 failed sign-ins within 15 minutes from one IP address are blocked for a while.',
       'Viewing and editing rights follow the role and the assigned houses; every important action is logged.',
       'Each device sends and receives only on its own channel, and a revoked device cannot connect again.',
-      'The camera view opens only with a 60-second viewing token, issued to a person who may view the camera of that house.',
+      'The camera view opens only with a 60-second viewing token and recorded video only with a link valid for 1 hour, issued to a person who may view the camera of that house.',
     ],
   },
   {

@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.19.0 · **Cập nhật:** 24/11/2026 · **Thay thế:** v2.18.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.20.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.19.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,12 @@
 ---
 
 ## 0. Changelog
+
+### v2.19.0 → v2.20.0 (số đo cũ khi mất kết nối, PR #407)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **2.6.1 b:** bộ điều khiển mất kết nối thì số đo cuối và relay hiện xám, ghi "Số đo cũ, không phải trực tiếp" và mốc thời gian, không còn charcoal kèm "An toàn …" hay relay BẬT màu `success`; dòng đồng bộ của khung cảm biến theo 5.5 (Trực tiếp · Tự làm mới · Mất kết nối). |
 
 ### v2.18.0 → v2.19.0 (menu đồng bộ giữa các vai trò)
 
@@ -465,10 +471,10 @@ Màu **không** gắn với loại cảm biến — gắn với **trạng thái 
 |---|---|---|---|---|---|
 | **Cam** — vượt ngưỡng | Thiết bị hoạt động **và** giá trị ngoài ngưỡng | Nền `climateOrange/[0.06]`, viền `climateOrange/40` | Nền `climateOrange` đặc, icon trắng | `climateOrange` | "Ngoài ngưỡng an toàn" |
 | **Xanh** — trong ngưỡng | Thiết bị hoạt động **và** giá trị trong ngưỡng | Nền trắng, viền `warmGray/15` | Nền `warmGray/10`, icon `success` (`#B5D32C`) | charcoal | "An toàn …" |
-| **Xám đen** — thiết bị không hoạt động | Không có SensorNode `ONLINE` (offline / chưa kết nối) | Nền trắng | Nền `warmGray/10`, icon charcoal | charcoal (số đo cuối, chỉ để tham khảo) | "An toàn …" |
+| **Xám** — số đo cũ, thiết bị không hoạt động | Đã có danh sách thiết bị và không có SensorNode `ONLINE` (offline / chưa kết nối); đang tải hoặc tải lỗi thì chưa coi là số cũ | Nền trắng | Nền `warmGray/10`, icon charcoal | `warmGray` (số đo cuối, chỉ để tham khảo) | "Số đo cũ, không phải trực tiếp" |
 | Không có dữ liệu | Chưa có số đo, đang tải, hoặc chọn "Tất cả nhà yến" | Nền trắng | Icon charcoal | `_` màu `warmGray` | Trống khi chọn "Tất cả" |
 
-Âm thanh không có ngưỡng nên icon luôn charcoal. Relay ở khung *Phân hệ điều khiển*: BẬT `success`, TẮT `warmGray`, "Quá nóng" (thông gió) `climateOrange`, không có dữ liệu hoặc chọn "Tất cả" hiện `_`. Hệ thống không có sưởi (Report 3 §8): nhãn "Quá lạnh (sưởi)" còn trong code là nợ 13.14, chỉ được gỡ.
+Âm thanh không có ngưỡng nên icon luôn charcoal. Dưới tiêu đề khung cảm biến có một dòng đồng bộ theo 5.5: "Trực tiếp · cập nhật …" (chấm `success` nhấp nháy, tắt khi người dùng bật giảm chuyển động), "Tự làm mới · cập nhật …" khi mất socket, hoặc "Mất kết nối · số đo cuối lúc …" màu `climateOrange` khi số đo cũ. Relay ở khung *Phân hệ điều khiển*: BẬT `success`, TẮT `warmGray`, "Quá nóng" (thông gió) `climateOrange`, không có dữ liệu hoặc chọn "Tất cả" hiện `_`; khi số đo cũ, relay giữ chữ BẬT/TẮT cuối nhưng vòng và chữ xám, khung có nhãn "Mất kết nối" và dòng "Mất kết nối · trạng thái cuối lúc …". Hệ thống không có sưởi (Report 3 §8): nhãn "Quá lạnh (sưởi)" còn trong code là nợ 13.14, chỉ được gỡ.
 
 Các mốc của điểm cân bằng Zone (`ZoneBalanceCard`: ≥ 90 "Rất tối ưu", ≥ 80 "Tối ưu" xanh, ≥ 65 "Bình thường" cam) **không có nguồn nuôi yến** — chỉ để tô màu, không phải ngưỡng cảnh báo; giao diện không tự đặt dải màu nào cho tỷ lệ chim về. Cảnh báo tỷ lệ chim về là `LOW_RETURN_RATE` theo `return_rate_drop_pct` của nhà yến (VISION-FR-011, BR-21). Các mốc này đã ghi ở Report 3 §4.5; đổi giá trị thì sửa cả ở đó.
 
