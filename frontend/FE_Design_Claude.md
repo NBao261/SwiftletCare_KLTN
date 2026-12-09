@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.22.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.21.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.23.0 · **Cập nhật:** 10/12/2026 · **Thay thế:** v2.22.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,12 @@
 ---
 
 ## 0. Changelog
+
+### v2.22.0 → v2.23.0 (giờ có giây)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **6.1, D.3:** thêm `formatHourMinuteSecond` (`lib/i18n.ts`, HH:mm:ss giờ Việt Nam, nhận ISO hoặc mốc ms) cho chỗ cần tới giây, VD tooltip thanh xem lại phiên đếm. |
 
 ### v2.21.0 → v2.22.0 (chỉ chuyên gia chỉnh tham số, menu Chủ nhà yến gọn)
 
@@ -828,7 +834,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 
 - **[Bắt buộc] Không hiện số `0` thay cho số chưa có.** `0` chỉ hiện khi đó là số đếm thật (0 thiết bị, 0 cảnh báo, 0 đợt thu). Tổng/trung bình tính trên tập rỗng (sản lượng tháng chưa có đợt thu, số chim hôm nay chưa có tin đếm, tỷ lệ chưa đủ phiên), số đo chưa về, trường backend trả `null`/thiếu → hiện `NO_VALUE` (`_`) và bỏ đơn vị (không ghi `_ kg`). Áp mọi màn Farm Owner, kể cả popup và drawer.
 - **[Bắt buộc]** Dùng hàm định dạng chung, không tự `toLocaleString` rải trong component:
-  - `lib/i18n.ts`: `formatStandardDate` (DD/MM/YYYY) · `formatHourMinute` (HH:mm) · `formatDateTime` (DD/MM/YYYY, HH:mm) · `formatTimestampsInText` (đổi mốc ISO trong chuỗi backend, VD ghi chú "hạn 2026-09-17T15:34:00.721Z" → "17/09/2026, 22:34"). Gọi được cả ngoài component (column builder).
+  - `lib/i18n.ts`: `formatStandardDate` (DD/MM/YYYY) · `formatHourMinute` (HH:mm) · `formatHourMinuteSecond` (HH:mm:ss, chỉ khi cần tới giây) · `formatDateTime` (DD/MM/YYYY, HH:mm) · `formatTimestampsInText` (đổi mốc ISO trong chuỗi backend, VD ghi chú "hạn 2026-09-17T15:34:00.721Z" → "17/09/2026, 22:34"). Gọi được cả ngoài component (column builder).
   - Trong component: `useTranslation` → `date`, `hourMinute`, `dateTime`, `num`, `ago`.
   - Ghi chú/nhật ký do backend tự sinh: đổi mốc ISO qua `formatTimestampsInText` (`lib/i18n.ts`) và bỏ mã yêu cầu SRS (VD `(ALERT-FR-015)`) trước khi hiện.
 - Nợ: `formatDate`/`formatDateOnly` (`lib/helpers.ts`) có giây hoặc không đệm số 0; `day` và `time` của `useTranslation` đang theo định dạng của ngôn ngữ (EN ra `M/D/YYYY`, có giây) — màn mới dùng `date`/`hourMinute`/`dateTime`; màn cũ đổi khi sửa (13.14).
@@ -1737,7 +1743,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 
 | Đường dẫn | Xuất ra | Mục |
 |---|---|---|
-| `lib/i18n.ts` | `Dictionary<K>` · `translate` · `formatStandardDate` · `formatHourMinute` · `formatDateTime` · `formatTimestampsInText` · `formatNumber` · `formatRelative` | 6, 6.1 |
+| `lib/i18n.ts` | `Dictionary<K>` · `translate` · `formatStandardDate` · `formatHourMinute` · `formatHourMinuteSecond` · `formatDateTime` · `formatTimestampsInText` · `formatNumber` · `formatRelative` | 6, 6.1 |
 | `i18n/index.ts` · `i18n/en.ts` · `i18n/en.expert.ts` | Hệ dịch 1 (Admin, Domain Expert, `ui/`): `t` · `tr` · `trChildren` · `translated` · `intlLocale` · `setLang` | 6 |
 | `lib/cn.ts` | `cn()` ghép class (tailwind-merge) | 13.7 |
 | `lib/deviceCommand.ts` | `restartBlockCode` · `restartBlockReason(node, say)` · `RESTART_SUPPORT_SINCE`: điều kiện khởi động lại từ xa (online, firmware từ 1.4.0), dùng ở trang Thiết bị của Quản trị viên và Kỹ thuật viên; nơi gọi tự dịch mã lý do | 6, 13.16 |

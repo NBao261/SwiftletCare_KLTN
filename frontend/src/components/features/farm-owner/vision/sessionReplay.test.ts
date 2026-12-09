@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { RecordedSession } from '@/apis/shared/stream.api'
-import { positionPct, replayDates, segmentFrom, timeAtPct, timelineParts } from './sessionReplay'
+import { formatHourMinuteSecond } from '@/lib/i18n'
+import { activityAt, activityBuckets, isRecordedAt, peaksOf, positionPct, replayDates, segmentFrom, timeAtPct, timelineParts } from './sessionReplay'
 
 // Phiên sáng 05:30–07:00 giờ VN; có hình 05:30–06:00 và 06:30–06:45, đoạn đầu bắt đầu trước khung
 const segment = (start: string, end: string) => ({ start, end, url: `https://r2.test/${start}.mp4?sig` })
@@ -53,5 +54,40 @@ describe('sessionReplay', () => {
     expect(positionPct(session, at('2026-12-06T23:15:00Z'))).toBe(50)
     expect(positionPct(session, at('2026-12-07T01:00:00Z'))).toBe(100)
     expect(timeAtPct(session, 50)).toBe(at('2026-12-06T23:15:00Z'))
+  })
+
+  // Số đếm 5 phút: 05:30 (5 con), 05:35 (0), 05:40 (40), 05:45 (12), 06:00 (25), 06:55 (3) và một mốc ngoài khung
+  const bucket = (iso: string, exit: number, entry: number) => ({ bucket_start: iso, exit_count: exit, entry_count: entry })
+  const counts = [
+    bucket('2026-12-06T22:30:00.000Z', 5, 0), bucket('2026-12-06T22:35:00.000Z', 0, 0), bucket('2026-12-06T22:40:00.000Z', 30, 10),
+    bucket('2026-12-06T22:45:00.000Z', 12, 0), bucket('2026-12-06T23:00:00.000Z', 20, 5), bucket('2026-12-06T23:55:00.000Z', 3, 0),
+    bucket('2026-12-07T00:00:00.000Z', 99, 99),
+  ]
+
+  it('số đếm 5 phút nằm đúng chỗ trên thanh, mốc ngoài khung bỏ, mức đông theo đoạn đông nhất', () => {
+    const activity = activityBuckets(session, counts)
+    expect(activity).toHaveLength(6)
+    expect(activity[2]).toMatchObject({ exit: 30, entry: 10, total: 40, level: 1 })
+    expect(Math.round(activity[2].leftPct * 10) / 10).toBe(11.1)
+    expect(Math.round(activity[2].widthPct * 10) / 10).toBe(5.6)
+    expect(activity[1].level).toBe(0)
+    expect(activityBuckets(session, [])).toEqual([])
+  })
+
+  it('đánh dấu ba đoạn đông nhất, bỏ đoạn không có chim, đông nhất trước', () => {
+    const activity = activityBuckets(session, counts)
+    expect(activity.filter(item => item.isPeak).map(item => item.total)).toEqual([40, 12, 25])
+    expect(peaksOf(activity).map(item => item.total)).toEqual([40, 25, 12])
+    expect(activityBuckets(session, [bucket('2026-12-06T22:30:00.000Z', 0, 0)])[0].isPeak).toBe(false)
+  })
+
+  it('tra số đếm và có hình tại một mốc, giờ Việt Nam có giây', () => {
+    const activity = activityBuckets(session, counts)
+    expect(activityAt(activity, at('2026-12-06T22:42:10Z'))?.total).toBe(40)
+    expect(activityAt(activity, at('2026-12-06T22:36:00Z'))?.total).toBe(0)
+    expect(activityAt(activity, at('2026-12-06T23:20:00Z'))).toBeUndefined()
+    expect(isRecordedAt(session, at('2026-12-06T22:50:00Z'))).toBe(true)
+    expect(isRecordedAt(session, at('2026-12-06T23:10:00Z'))).toBe(false)
+    expect(formatHourMinuteSecond(at('2026-12-06T22:42:10Z'))).toBe('05:42:10')
   })
 })
