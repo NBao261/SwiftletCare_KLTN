@@ -33,6 +33,7 @@
     "migrate:deleted-place-notifications": "tsx src/scripts/migrate-deleted-place-notifications.script.ts",
     "migrate:zone-reports": "tsx src/scripts/migrate-zone-reports.script.ts",
     "migrate:camera-source": "tsx src/scripts/migrate-camera-source.script.ts",
+    "migrate:recordings-faststart": "tsx src/scripts/migrate-recordings-faststart.script.ts",
     "db:script": "tsx src/scripts/export-db-script.script.ts",
     "build": "tsc",
     "build:check": "tsc --noEmit",

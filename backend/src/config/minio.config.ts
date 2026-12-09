@@ -107,6 +107,22 @@ export async function getObject(key: string): Promise<Buffer> {
   return Buffer.from(result.Body as Uint8Array)
 }
 
+// Chỉ phần đầu của file, không tải cả file
+export async function getObjectHead(key: string, bytes: number): Promise<Buffer> {
+  if (isLocalStorage()) {
+    const file = await fs.open(localPath(key), 'r')
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(bytes), 0, bytes, 0)
+      return buffer.subarray(0, bytesRead)
+    } finally {
+      await file.close()
+    }
+  }
+  const c = await s3()
+  const result = await c.getObject({ Bucket: bucket(), Key: key, Range: `bytes=0-${bytes - 1}` }).promise()
+  return Buffer.from(result.Body as Uint8Array)
+}
+
 export async function removeObject(key: string): Promise<void> {
   if (isLocalStorage()) {
     await fs.rm(localPath(key), { force: true })

@@ -3947,7 +3947,9 @@ paths:
         `spans` rỗng là không có bản ghi (chưa tới giờ, nút AI tắt, đoạn chưa chuyển lên kho, hoặc đã quá 15 ngày — BR-36).
         `segments`: các đoạn 10 phút đã chuyển lên kho file (job ghi hình chuyển mỗi 10 phút, nên phiên đang diễn ra chậm
         10–20 phút), không cắt theo khung, mỗi đoạn kèm `url` ký hết hạn sau 1 giờ; video không đi qua backend, trình duyệt
-        tải thẳng từ kho. Administrator không xem (Report 3 §2.4).
+        tải thẳng từ kho. Mỗi đoạn là MP4 có mục lục ở đầu (faststart), nên trình duyệt tua tới giữa đoạn mà không
+        tải hết. Ngày cũ hơn 15 ngày (tính cả hôm nay) có `segments` rỗng, kể cả khi kho còn giữ đoạn đó (BR-36).
+        Administrator không xem (Report 3 §2.4).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
         - { name: date, in: query, required: false, schema: { type: string, format: date, example: "2026-12-07" }, description: "Ngày giờ Việt Nam; thiếu thì hôm nay" }
