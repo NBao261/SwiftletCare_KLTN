@@ -34,6 +34,24 @@ export interface RingDraft {
 const withPoints = (rings: CountingRing[], index: number, points: CountingRing['points']) =>
   rings.map((ring, position) => (position === index ? { ...ring, points } : ring))
 
+// Vòng đang vẽ đủ đỉnh thì chạm lại đỉnh đầu là khép vòng
+export function canCloseRing(pointCount: number, isDrawing: boolean): boolean {
+  return isDrawing && pointCount >= MIN_POINTS
+}
+
+// Vòng đang vẽ có đỉnh thì phải khép hoặc hoàn tác trước khi chọn vòng khác, để chỉ một vòng mở và
+// mọi vòng khác luôn đủ đỉnh; vòng đang vẽ chưa có đỉnh nào thì bỏ nó đi
+export function canSelectOtherRing(draft: RingDraft): boolean {
+  return draft.drawingIndex === null || draft.rings[draft.drawingIndex].points.length === 0
+}
+
+export function selectRing(draft: RingDraft, index: number): RingDraft {
+  const { rings, activeIndex, drawingIndex } = draft
+  if (index === activeIndex || !rings[index] || !canSelectOtherRing(draft)) return draft
+  if (drawingIndex === null) return { ...draft, activeIndex: index }
+  return { rings: rings.filter((_, position) => position !== drawingIndex), activeIndex: index > drawingIndex ? index - 1 : index, drawingIndex: null }
+}
+
 // Chạm lên khung: thêm đỉnh vào vòng đang vẽ, hoặc mở vòng mới khi không có vòng nào đang vẽ
 export function placePoint(
   draft: RingDraft, point: [number, number], intoRingIsExit: boolean,
@@ -53,7 +71,7 @@ export function tapPoint(draft: RingDraft, pointIndex: number): RingDraft {
   const { rings, activeIndex, drawingIndex } = draft
   const active = rings[activeIndex]
   if (!active) return draft
-  if (activeIndex === drawingIndex && pointIndex === 0 && active.points.length >= MIN_POINTS) return { ...draft, drawingIndex: null }
+  if (pointIndex === 0 && canCloseRing(active.points.length, activeIndex === drawingIndex)) return { ...draft, drawingIndex: null }
   const points = active.points.filter((_, position) => position !== pointIndex)
   // Vòng đã khép còn dưới 3 đỉnh thì mở lại để chạm thêm
   const reopen = drawingIndex === null && points.length < MIN_POINTS

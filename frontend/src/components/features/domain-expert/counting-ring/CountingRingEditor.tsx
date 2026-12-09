@@ -11,7 +11,8 @@ import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useToastStore } from '@/stores/toastStore'
 import CountingRingCanvas from './CountingRingCanvas'
 import {
-  MAX_POINTS, MAX_RINGS, MIN_POINTS, clearRing, closedRings, placePoint, removeRing, shownRings, tapPoint, undoPoint, type RingDraft,
+  MAX_POINTS, MAX_RINGS, MIN_POINTS, canSelectOtherRing, clearRing, closedRings, placePoint, removeRing, selectRing, shownRings, tapPoint,
+  undoPoint, type RingDraft,
 } from '@/components/common/countingRing.utils'
 import type { CameraNode, CountingRing } from '@/types'
 import { t } from '@/i18n'
@@ -61,7 +62,7 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
   function handleAddPoint(point: [number, number]) {
     const next = placePoint(draft, point, intoRingIsExit)
     if (next === 'max-rings') {
-      pushToast(t('Đã đủ {{n}} vòng. Chọn một vòng để sửa hoặc bỏ bớt vòng.', { n: MAX_RINGS }), 'error')
+      pushToast(t('Đã đủ {{n}} vòng. Bỏ bớt một vòng, hoặc chọn một vòng rồi bấm Hoàn tác điểm để sửa.', { n: MAX_RINGS }), 'error')
       return
     }
     if (next === 'max-points') {
@@ -114,6 +115,9 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
   const drawnRings = closedRings(draft)?.map(ring => ({ ...ring, into_ring_is_exit: intoRingIsExit })) ?? null
   const canSave = drawnRings !== null && (knownDirection !== undefined || chosenDirection !== null)
   const drawingPoints = drawingIndex === null ? 0 : rings[drawingIndex].points.length
+  const otherRingsLocked = !canSelectOtherRing(draft)
+  // Đang chọn một vòng đã khép: chạm lên khung là mở vòng mới, nên nói cách sửa vòng này
+  const closedRingSelected = drawingIndex === null && activeIndex < rings.length
 
   return (
     <div className="space-y-3">
@@ -153,9 +157,10 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
               <button
                 key={index}
                 type="button"
-                onClick={() => setDraft({ ...draft, activeIndex: index })}
+                onClick={() => setDraft(selectRing(draft, index))}
+                disabled={otherRingsLocked && index !== activeIndex}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-sm',
+                  'rounded-full border px-3 py-1 text-sm disabled:opacity-40',
                   index === activeIndex ? 'border-charcoal bg-charcoal text-white' : 'border-warmGray/20 text-charcoal',
                 )}
               >
@@ -171,9 +176,10 @@ export default function CountingRingEditor({ camera, houseId }: Props) {
           </div>
 
           <p className="text-sm text-warmGray">
-            {drawingPoints >= MIN_POINTS
-              ? t('Chạm lại điểm đầu (chấm to) để khép vòng.')
-              : t('Chạm lên khung để đặt từng điểm quanh miệng lỗ ({{min}}–{{max}} điểm), rồi chạm lại điểm đầu để khép vòng. Khép xong, chạm tiếp lên khung để vẽ vòng mới (tối đa {{rings}} vòng). Chạm vào một điểm để xoá.', { min: MIN_POINTS, max: MAX_POINTS, rings: MAX_RINGS })}
+            {drawingPoints >= MIN_POINTS && t('Chạm lại điểm đầu (chấm to) để khép vòng.')}
+            {drawingPoints > 0 && drawingPoints < MIN_POINTS && t('Đặt đủ {{min}} điểm rồi chạm lại điểm đầu để khép vòng. Khép hoặc hoàn tác vòng này trước khi chọn vòng khác.', { min: MIN_POINTS })}
+            {closedRingSelected && t('Vòng {{n}} đã khép. Bấm Hoàn tác điểm để mở lại và thêm điểm, chạm một điểm để xoá điểm đó. Chạm chỗ trống trên khung để vẽ vòng mới.', { n: activeIndex + 1 })}
+            {drawingPoints === 0 && !closedRingSelected && t('Chạm lên khung để đặt từng điểm quanh miệng lỗ ({{min}}–{{max}} điểm), rồi chạm lại điểm đầu để khép vòng. Khép xong, chạm tiếp lên khung để vẽ vòng mới (tối đa {{rings}} vòng). Chạm vào một điểm để xoá.', { min: MIN_POINTS, max: MAX_POINTS, rings: MAX_RINGS })}
           </p>
 
           {knownDirection === undefined && (

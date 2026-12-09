@@ -2,6 +2,7 @@
 import { type MouseEvent, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
 import { t } from '@/i18n'
+import { canCloseRing } from '@/components/common/countingRing.utils'
 
 type Points = Array<[number, number]>
 
@@ -36,7 +37,7 @@ export default function CountingRingCanvas({ videoRef, rings, activeIndex, drawi
 
   const activePoints = rings[activeIndex] ?? []
   // Đỉnh đầu của vòng đang vẽ, đủ 3 đỉnh: chạm vào là khép vòng, nên to hơn để dễ trúng
-  const canClose = isEditing && activeIndex === drawingIndex && activePoints.length >= 3
+  const canClose = isEditing && canCloseRing(activePoints.length, activeIndex === drawingIndex)
 
   return (
     <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">

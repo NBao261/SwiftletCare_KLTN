@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  clearRing, closedRings, placePoint, removeRing, ringList, ringsOfCamera, shownRings, tapPoint, undoPoint, type RingDraft,
+  canCloseRing, clearRing, closedRings, placePoint, removeRing, ringList, ringsOfCamera, selectRing, shownRings, tapPoint, undoPoint,
+  type RingDraft,
 } from '@/components/common/countingRing.utils'
 import type { CountingRing } from '@/types'
 
@@ -125,5 +126,29 @@ describe('closedRings', () => {
     expect(closedRings(tapFrame({ rings: [RING], activeIndex: 1, drawingIndex: null }, 3))).toBeNull()
     expect(closedRings({ rings: [RING, { ...SECOND, points: [] }], activeIndex: 1, drawingIndex: 1 })).toEqual([RING])
     expect(closedRings(EMPTY)).toBeNull()
+  })
+})
+
+describe('selectRing', () => {
+  it('đang vẽ dở một vòng thì không chọn được vòng khác, nên vòng đã khép không bị xoá còn 2 điểm', () => {
+    // Vòng 1 đã khép, đang vẽ vòng 2 có 2 điểm
+    const drawing = tapFrame({ rings: [RING], activeIndex: 1, drawingIndex: null }, 2)
+    expect(selectRing(drawing, 0)).toBe(drawing)
+    const closed = tapPoint(tapFrame(drawing, 1), 0)
+    expect(closed.drawingIndex).toBeNull()
+    expect(closedRings(closed)?.map(ring => ring.points.length)).toEqual([3, 3])
+  })
+
+  it('không vẽ vòng nào thì chọn vòng khác; vòng đang vẽ chưa có điểm thì bị bỏ', () => {
+    const idle: RingDraft = { rings: [RING, SECOND], activeIndex: 1, drawingIndex: null }
+    expect(selectRing(idle, 0)).toEqual({ ...idle, activeIndex: 0 })
+    const emptyDrawing: RingDraft = { rings: [RING, { ...SECOND, points: [] }, SECOND], activeIndex: 1, drawingIndex: 1 }
+    expect(selectRing(emptyDrawing, 2)).toEqual({ rings: [RING, SECOND], activeIndex: 1, drawingIndex: null })
+  })
+
+  it('khép được khi vòng đang vẽ có từ 3 điểm', () => {
+    expect(canCloseRing(3, true)).toBe(true)
+    expect(canCloseRing(2, true)).toBe(false)
+    expect(canCloseRing(5, false)).toBe(false)
   })
 })
