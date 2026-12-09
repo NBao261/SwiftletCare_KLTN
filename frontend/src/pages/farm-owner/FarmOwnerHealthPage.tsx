@@ -69,12 +69,14 @@ export default function FarmOwnerHealthPage(): JSX.Element {
   const visibleTabs = TABS.filter(value => (value !== 'report' || !isExpert) && (value !== 'disagreements' || canReviewDisagreements));
   const tabParam = searchParams.get('tab');
   const tab: HealthTab = visibleTabs.find(value => value === tabParam) ?? 'table';
+  const { key: locationKey, state: locationState } = useLocation();
+  // giữ history state (liên kết quay lại Thông báo) khi đổi tab
   const setTab = (value: HealthTab) => setSearchParams(previous => {
     const next = new URLSearchParams(previous);
     if (value === 'table') next.delete('tab');
     else next.set('tab', value);
     return next;
-  }, { replace: true });
+  }, { replace: true, state: locationState });
 
   // N ngày trước + hôm nay: ngày hôm nay − N còn đánh giá được tới hết hôm nay (hạn D+7), không được rơi khỏi bảng
   const to = vietnamDate();
@@ -95,7 +97,6 @@ export default function FarmOwnerHealthPage(): JSX.Element {
   const openView = useCallback((day: HouseHealthDay) => setViewDay(day), []);
 
   // Bấm thông báo ngày đánh giá: lấy ngày theo mã, đưa bộ lọc về nhà của ngày đó, rồi mở hộp chấm (đang chờ chấm) hoặc ngăn xem
-  const { key: locationKey, state: locationState } = useLocation();
   const linkedDayId = (locationState as { healthDayId?: string } | null)?.healthDayId;
   const setScopePath = useZoneStore(state => state.setScopePath);
   const handledDayKey = useRef<string>();
