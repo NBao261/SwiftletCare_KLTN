@@ -28,7 +28,8 @@ test.describe('Trang quyết định của chuyên gia cho Farm Owner (BR-22)', 
     await page.goto('/domain-expert/tuning');
     await openBadgeExplanation(page, 'Chỉ xem');
     await expect(page.getByText('Trang trại chưa có chuyên gia nên các giá trị giữ nguyên', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toBeDisabled();
+    // Thẻ chỉ xem không có nút tăng giảm
+    await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toHaveCount(0);
   });
 
   test('farm có chuyên gia: Farm Owner chỉ xem tham số phát hiện, chuyên gia chỉnh', async ({ page, request }) => {
@@ -38,7 +39,8 @@ test.describe('Trang quyết định của chuyên gia cho Farm Owner (BR-22)', 
     await page.goto('/domain-expert/tuning');
     await openBadgeExplanation(page, 'Chỉ xem');
     await expect(page.getByText('Chuyên gia chỉnh tham số', { exact: false })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toBeDisabled();
+    // Thẻ chỉ xem không có nút tăng giảm
+    await expect(page.getByRole('button', { name: 'Tăng Mức ồn vượt nền' })).toHaveCount(0);
     await page.goto('/domain-expert/history');
     await expect(page).toHaveURL(/\/domain-expert\/history$/);
   });

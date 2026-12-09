@@ -1,15 +1,18 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { PlayIcon, VideoCameraSlashIcon } from '@phosphor-icons/react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CornersInIcon, CornersOutIcon, PauseIcon, PlayIcon, SpeakerHighIcon, SpeakerSlashIcon, VideoCameraSlashIcon } from '@phosphor-icons/react'
 import type { RecordedSession, RecordedSessionName } from '@/apis/shared/stream.api'
 import { Button, Card, SelectMenu } from '@/components/ui'
 import { dashboardDict } from '@/constants/dashboard.i18n'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { useHouseCameras } from '@/hooks/farm-owner/useHouseCameras'
+import { useSessionBirdBuckets } from '@/hooks/shared/useSessionBirdBuckets'
 import { useSessionRecordings } from '@/hooks/shared/useSessionRecordings'
 import { cn } from '@/lib/cn'
-import { formatHourMinute, formatStandardDate } from '@/lib/i18n'
+import { approx } from '@/constants/display'
+import { formatHourMinute, formatHourMinuteSecond, formatStandardDate } from '@/lib/i18n'
 import { RetryButton, StreamMessage } from './LiveCameraCard'
-import { positionPct, replayDates, segmentFrom, timeAtPct, timelineParts } from './sessionReplay'
+import ReplayTimeline, { type BirdCountState } from './ReplayTimeline'
+import { activityBuckets, peaksOf, replayDates, segmentFrom } from './sessionReplay'
 
 export interface ReplayTarget {
   cameraId?: string
@@ -21,10 +24,11 @@ export interface ReplayTarget {
 
 interface Playing { start: number; end: number }
 
-// Xem lại phiên đếm đã ghi của camera 1 nhà: chọn ngày và phiên, thanh thời gian có đoạn có hình và chỗ camera mất kết nối
+// Xem lại phiên đếm đã ghi của camera 1 nhà: thanh thời gian kiểu YouTube, rê chuột hiện giờ và số chim, đoạn đông nhất nổi màu cam
 export default function SessionReplayCard({ houseId, houseName, target }: { houseId: string; houseName: string; target?: ReplayTarget }) {
-  const { t } = useTranslation(dashboardDict)
+  const { t, num } = useTranslation(dashboardDict)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
   const { data: cameras, isLoading: isCamerasLoading } = useHouseCameras(houseId)
   const [pickedCameraId, setPickedCameraId] = useState(target?.cameraId ?? '')
   const camera = cameras?.find(item => item._id === pickedCameraId) ?? cameras?.[0]
@@ -35,16 +39,35 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   const [sessionName, setSessionName] = useState<RecordedSessionName>(target?.session ?? 'MORNING_EXIT')
   const { data, isLoading, isError, refetch } = useSessionRecordings(camera?._id, date)
   const session = data?.sessions.find(item => item.session === sessionName)
+  const { data: buckets, isLoading: isBirdsLoading, isError: isBirdsError } = useSessionBirdBuckets(houseId, session && session.spans.length > 0 ? session : undefined)
+  const activity = useMemo(() => (session && buckets ? activityBuckets(session, buckets) : []), [session, buckets])
+  const peaks = useMemo(() => peaksOf(activity), [activity])
+  let birds: BirdCountState = 'ready'
+  if (isBirdsError) birds = 'error'
+  else if (isBirdsLoading || !buckets) birds = 'loading'
 
   const [playing, setPlaying] = useState<Playing | null>(null)
   const [positionMs, setPositionMs] = useState<number | null>(null)
   const [status, setStatus] = useState<'idle' | 'opening' | 'playing' | 'failed' | 'ended'>('idle')
+  const [paused, setPaused] = useState(true)
+  const [muted, setMuted] = useState(true)
+  const [fullscreen, setFullscreen] = useState(false)
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
   // Mốc mở sẵn chỉ dùng một lần, khi danh sách bản ghi đã về
   const pendingAt = useRef(target?.at)
 
   // Đổi camera, ngày hay phiên thì dừng bản đang phát
   useEffect(() => {
-    videoRef.current?.removeAttribute('src')
+    const video = videoRef.current
+    // Gỡ src chưa đủ dừng: phải pause rồi load lại thì bản cũ mới tắt hẳn
+    video?.pause()
+    video?.removeAttribute('src')
+    video?.load()
     setPlaying(null)
     setPositionMs(null)
     setStatus('idle')
@@ -58,7 +81,10 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     const next = segmentFrom(current, atMs)
     const video = videoRef.current
     if (!next || !video) {
-      if (!next) setStatus('ended')
+      if (!next) {
+        video?.pause()
+        setStatus('ended')
+      }
       return
     }
     setStatus('opening')
@@ -89,10 +115,28 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session])
 
-  const onSeek = (event: MouseEvent<HTMLButtonElement>) => {
-    if (!session) return
-    const box = event.currentTarget.getBoundingClientRect()
-    void playFrom(session, timeAtPct(session, ((event.clientX - box.left) / box.width) * 100))
+  // Chưa phát hoặc đã hết thì phát từ mốc đang chọn (hết phiên thì từ đầu), đang phát thì dừng hoặc tiếp
+  const togglePlay = () => {
+    const video = videoRef.current
+    if (!video || !session) return
+    if (status !== 'playing') {
+      void playFrom(session, status === 'ended' || positionMs === null ? Date.parse(session.start) : positionMs)
+      return
+    }
+    if (video.paused) void video.play().catch(() => setStatus('failed'))
+    else video.pause()
+  }
+
+  // Safari iPhone không cho div toàn màn hình, khi đó mở toàn màn hình của chính video
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => undefined)
+      return
+    }
+    const frame = frameRef.current
+    // Trình duyệt từ chối (VD chưa cho phép) thì bỏ qua, nút vẫn như cũ
+    if (frame?.requestFullscreen) frame.requestFullscreen().catch(() => undefined)
+    else (videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.()
   }
 
   const windowLabel = (item: RecordedSession) => t(item.session === 'MORNING_EXIT' ? 'replay.morning' : 'replay.evening', {
@@ -159,57 +203,104 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
         </div>
       </div>
 
-      <div className="relative mx-auto aspect-video w-full overflow-hidden rounded-2xl bg-graphite">
-        <video
-          ref={videoRef}
-          muted
-          playsInline
-          controls={status === 'playing'}
-          onPlaying={() => setStatus('playing')}
-          // Trình duyệt bỏ qua #t=
-          onLoadedMetadata={event => {
-            if (event.currentTarget.currentTime < seekSec.current - 1) event.currentTarget.currentTime = seekSec.current
-          }}
-          onTimeUpdate={event => playing && setPositionMs(playing.start + event.currentTarget.currentTime * 1000)}
-          // Hết một đoạn thì sang đoạn kế, bỏ qua chỗ camera mất kết nối
-          onEnded={() => session && playing && void playFrom(session, playing.end)}
-          onError={() => playing && setStatus('failed')}
-          className={cn('absolute inset-0 h-full w-full object-contain', status !== 'playing' && 'invisible')}
-        />
-        {overlay && <div className="absolute inset-0 flex items-center justify-center p-6">{overlay}</div>}
+      <div ref={frameRef} className="group/player relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl bg-graphite">
+        <div className={cn('relative w-full', fullscreen ? 'min-h-0 flex-1' : 'aspect-video')}>
+          <video
+            ref={videoRef}
+            muted={muted}
+            playsInline
+            onClick={status === 'playing' ? togglePlay : undefined}
+            onPlay={() => setPaused(false)}
+            onPause={() => setPaused(true)}
+            onPlaying={() => setStatus('playing')}
+            // Trình duyệt bỏ qua #t=
+            onLoadedMetadata={event => {
+              if (event.currentTarget.currentTime < seekSec.current - 1) event.currentTarget.currentTime = seekSec.current
+            }}
+            onTimeUpdate={event => playing && setPositionMs(playing.start + event.currentTarget.currentTime * 1000)}
+            // Hết một đoạn thì sang đoạn kế, bỏ qua chỗ camera mất kết nối
+            onEnded={() => session && playing && void playFrom(session, playing.end)}
+            onError={() => playing && setStatus('failed')}
+            className={cn('absolute inset-0 h-full w-full object-contain', status !== 'playing' && 'invisible', status === 'playing' && 'cursor-pointer')}
+          />
+          {overlay && <div className="absolute inset-0 flex items-center justify-center p-6">{overlay}</div>}
+        </div>
+
+        {session && hasRecording && (
+          <div
+            className={cn(
+              // Màn hẹp: nằm dưới video để không che nút "Phát phiên", "Thử lại"; từ sm phủ lên đáy video, nền mờ không nhận bấm
+              'flex flex-col gap-1 px-3 pb-2 pt-2 text-white transition-opacity sm:pointer-events-none sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-black/75 sm:via-black/40 sm:to-transparent sm:pt-10',
+              // Đang phát thì ẩn, rê chuột hay bấm phím vào thì hiện; màn cảm ứng luôn hiện
+              status === 'playing' && !paused && 'sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover/player:opacity-100 [@media(hover:none)]:opacity-100',
+            )}
+          >
+            <div className="pointer-events-auto">
+              <ReplayTimeline session={session} activity={activity} birds={birds} positionMs={positionMs} onSeek={atMs => void playFrom(session, atMs)} />
+            </div>
+            <div className="pointer-events-auto flex items-center gap-1 text-sm">
+              <ControlButton label={status === 'playing' && !paused ? t('replay.pause') : t('replay.resume')} onClick={togglePlay} disabled={status === 'opening'}>
+                {status === 'playing' && !paused ? <PauseIcon size={20} weight="fill" /> : <PlayIcon size={20} weight="fill" />}
+              </ControlButton>
+              <ControlButton label={muted ? t('replay.unmute') : t('replay.mute')} onClick={() => setMuted(value => !value)}>
+                {muted ? <SpeakerSlashIcon size={20} weight="fill" /> : <SpeakerHighIcon size={20} weight="fill" />}
+              </ControlButton>
+              <span className="ml-1 tabular-nums">
+                {positionMs === null ? formatHourMinute(session.start) : formatHourMinuteSecond(positionMs)}
+                <span className="text-white/60"> / {formatHourMinute(session.end)}</span>
+              </span>
+              <span className="flex-1" />
+              <ControlButton label={fullscreen ? t('replay.exitFullscreen') : t('replay.fullscreen')} onClick={toggleFullscreen}>
+                {fullscreen ? <CornersInIcon size={20} weight="fill" /> : <CornersOutIcon size={20} weight="fill" />}
+              </ControlButton>
+            </div>
+          </div>
+        )}
       </div>
 
       {session && hasRecording && (
-        <div className="flex flex-col gap-2">
-          <button
-            type="button"
-            onClick={onSeek}
-            title={t('replay.seek')}
-            aria-label={t('replay.seek')}
-            className="relative h-4 w-full overflow-hidden rounded-full bg-gray-100"
-          >
-            {timelineParts(session).map(part => (
-              <span
-                key={part.leftPct}
-                className={cn('absolute inset-y-0', part.recorded ? 'bg-accent-600/70' : 'bg-gray-200')}
-                style={{ left: `${part.leftPct}%`, width: `${part.widthPct}%` }}
-              />
-            ))}
-            {positionMs !== null && (
-              <span className="absolute inset-y-0 w-0.5 bg-charcoal" style={{ left: `${positionPct(session, positionMs)}%` }} />
-            )}
-          </button>
-          <div className="flex items-center justify-between gap-3 text-xs text-warmGray">
-            <span>{formatHourMinute(session.start)}</span>
-            <span className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent-600/70" />{t('replay.recorded')}</span>
-              <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-gray-200" />{t('replay.gap')}</span>
-              {positionMs !== null && <span className="font-semibold text-charcoal">{formatHourMinute(new Date(positionMs).toISOString())}</span>}
-            </span>
-            <span>{formatHourMinute(session.end)}</span>
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-warmGray">
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent-400" />{t('replay.peak')}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-accent-700" />{t('replay.birdActivity')}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-gray-300" />{t('replay.recorded')}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-gray-100 ring-1 ring-gray-200" />{t('replay.gap')}</span>
+            {(cameras?.length ?? 0) > 1 && <span>{t('replay.houseWide', { count: cameras?.length ?? 0 })}</span>}
           </div>
+          {birds === 'error' && <p className="text-xs text-warmGray">{t('replay.tipError')}</p>}
+          {peaks.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-charcoal">{t('replay.peaks')}</span>
+              {peaks.map(peak => (
+                <button
+                  key={peak.startMs}
+                  type="button"
+                  onClick={() => void playFrom(session, peak.startMs)}
+                  className="rounded-full bg-accent-100 px-3 py-1 text-xs font-semibold tabular-nums text-charcoal transition-colors hover:bg-accent-200"
+                >
+                  {t('replay.peakChip', { time: formatHourMinute(new Date(peak.startMs).toISOString()), count: approx(num(peak.total)) })}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </Card>
+  )
+}
+
+// Nút tròn nhỏ trên thanh điều khiển của video
+function ControlButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-40"
+    >
+      {children}
+    </button>
   )
 }
