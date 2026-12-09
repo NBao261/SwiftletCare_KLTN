@@ -8,6 +8,7 @@ import { House, Zone } from '@/models/houseZone.model'
 import { HouseHealthDay } from '@/models/houseHealthDay.model'
 import { HouseHealthReport } from '@/models/houseHealthReport.model'
 import { Invitation } from '@/models/invitation.model'
+import { InstallationPlan } from '@/models/installationPlan.model'
 import type { NotificationRefKind } from '@/models/notification.model'
 import { ParameterReview } from '@/models/parameterReview.model'
 import { RecommendationRule } from '@/models/recommendationRule.model'
@@ -55,6 +56,7 @@ const SOURCES: Partial<Record<NotificationRefKind, Finder[]>> = {
   recommendation_rule: [ids => RecommendationRule.find({ _id: { $in: ids } }).select('farm_id').lean()],
   expert_decision: [ids => AuditLog.find({ _id: { $in: ids } }).select('farm_id').lean()],
   invitation: [ids => Invitation.find({ _id: { $in: ids } }).select('farm_id').lean()],
+  installation_plan: [ids => InstallationPlan.find({ _id: { $in: ids } }).select('farm_id house_id').lean()],
 }
 
 // Tra nơi của nhiều thông báo một lượt: mỗi loại ref một truy vấn, thêm tối đa hai truy vấn tra Zone và nhà.

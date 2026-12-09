@@ -745,6 +745,7 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
     await notifyAdmins({
       title: `Cần cấp thiết bị thay: ${kind === 'SENSOR' ? 'Bộ điều khiển' : 'Camera đếm chim'}`,
       body: `${await replacementPlace(updated)}: ${kind === 'SENSOR' ? 'Bộ điều khiển' : 'Camera đếm chim'} hỏng (${input.part?.trim()}). Cấp một thiết bị cùng loại từ kho.`,
+      ref: { kind: 'work_order', id: String(updated._id) },
       scope: { farm_id: updated.farm_id, house_id: updated.house_id },
     })
   }
@@ -1260,6 +1261,7 @@ export async function requestInstallationReplacement(
     title: `Cần cấp thiết bị thay cho kế hoạch lắp đặt: ${DEVICE_KIND_LABEL[line.kind]}`,
     body: `Nhà "${house?.name ?? ''}": thiết bị ${problem.kind === 'MISSING' ? 'không có trong hàng nhận' : 'hỏng khi nhận'}. Cấp một thiết bị cùng loại từ kho.`
       + (notRevoked ? ' Thiết bị hỏng chưa thu hồi được, thu hồi nó trong Kho thiết bị.' : ''),
+    ref: { kind: 'installation_plan', id: String(plan._id) },
     scope: { farm_id: plan.farm_id, house_id: plan.house_id },
   })
   const wo = line.work_order_id ? await WorkOrder.findById(line.work_order_id) : null
@@ -1282,7 +1284,7 @@ async function commissionInstallationLine(wo: IWorkOrder, now: Date): Promise<vo
   const house = await House.findById(plan.house_id).select('name').lean()
   const message = { title: `Nhà "${house?.name ?? ''}" đã vào vận hành`, body: 'Mọi thiết bị trong kế hoạch lắp đặt đã chạy đủ dữ liệu và được duyệt.' }
   await Promise.all((await ownerIdsOf(plan.farm_id)).map(id => notifyUser(id, { ...message, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })))
-  await notifyAdmins({ ...message, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })
+  await notifyAdmins({ ...message, ref: { kind: 'installation_plan', id: String(plan._id) }, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })
 }
 
 const READING_LABEL: Record<typeof RS485_FIELDS[number], string> = {

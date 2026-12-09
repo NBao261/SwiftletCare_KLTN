@@ -14,6 +14,8 @@ export interface EnvSummaryPoint {
 export interface EnvSummaryStats {
   temp_min?: number; temp_max?: number; temp_avg?: number
   humidity_min?: number; humidity_max?: number; humidity_avg?: number
+  // số đo khí cao nhất của khoảng (biểu đồ chỉ vẽ trung bình theo bucket)
+  nh3_max?: number; co2_max?: number
   anomalyCount: number; total: number
 }
 

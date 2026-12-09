@@ -28,7 +28,7 @@ interface Props {
   isLoading: boolean
   isSaving: boolean
   isResetting: boolean
-  // Chỉ xem (farm có chuyên gia, Kỹ thuật viên): khoá ô nhập, ẩn nút lưu và khôi phục; nút (i) vẫn bấm được
+  // Chỉ xem (Farm Owner, Kỹ thuật viên): hiện số đang áp dụng, không có ô nhập, nút lưu và khôi phục; nút (i) vẫn bấm được
   readOnly?: boolean
   onSave: (v: Partial<ExpertDetectionTuning>) => void
   // Trả về true khi khôi phục được: ô đang sửa dở cũng về mặc định theo
@@ -103,10 +103,10 @@ export default function DetectionColumn({ data, verdictStats, isLoading, isSavin
     >
       <VerdictStatsHint stats={verdictStats} />
 
-      <fieldset disabled={isSaving || readOnly} className="divide-y divide-warmGray/10">
+      <fieldset disabled={isSaving} className="divide-y divide-warmGray/10">
         {FIELDS.map(field => (
-          <TuningStepperInput key={field.key} label={t(field.label)} value={form[field.key] ?? DEFAULT_DETECTION[field.key]}
-            onChange={set(field.key)} min={field.min} max={field.max} step={field.step} decimals={field.decimals} unit={field.unit} />
+          <TuningStepperInput key={field.key} label={t(field.label)} value={(readOnly ? base[field.key] : form[field.key]) ?? DEFAULT_DETECTION[field.key]}
+            onChange={set(field.key)} min={field.min} max={field.max} step={field.step} decimals={field.decimals} unit={field.unit} readOnly={readOnly} />
         ))}
       </fieldset>
 

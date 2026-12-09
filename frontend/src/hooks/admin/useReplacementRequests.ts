@@ -5,12 +5,13 @@ import type { ReplacementRequest } from '@/types'
 
 const KEY = 'admin-replacement-requests'
 
-export function useReplacementRequests(query: ListReplacementRequestsQuery) {
+export function useReplacementRequests(query: ListReplacementRequestsQuery, options?: { enabled?: boolean; refetchInterval?: number }) {
   return usePaginatedListQuery<ReplacementRequest>(
     [KEY, query.status, query.page, query.limit],
     () => replacementRequestsApi.list(query),
     query.page ?? 1,
     query.limit ?? 10,
+    options,
   )
 }
 

@@ -1,6 +1,7 @@
-import mongoose from 'mongoose'
+import mongoose, { Types } from 'mongoose'
 import { MongoMemoryServer } from 'mongodb-memory-server'
 import { Farm } from '@/models/farm.model'
+import { Telemetry } from '@/models/telemetry.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { User } from '@/models/user.model'
 import { WeatherObservation } from '@/models/weatherObservation.model'
@@ -109,6 +110,20 @@ describe('GET /analytics/env/summary — thời tiết ngoài trời cạnh số
       { timestamp: new Date(lastHour - HOUR), temperature: 27, humidity: 85, precipitation_mm: 1.2 },
       { timestamp: new Date(lastHour), temperature: 28, humidity: null, precipitation_mm: null },
     ])
+  })
+
+  it('stats: NH3 và CO2 cao nhất của khoảng, không bị trung bình theo bucket', async () => {
+    const { zone, user } = await seedZone()
+    const base = { node_id: new Types.ObjectId(), zone_id: zone._id, temperature: 29, humidity: 85 }
+    await Telemetry.create([
+      { ...base, timestamp: new Date(Date.now() - 3 * HOUR), nh3_ppm: 10, co2_ppm: 900 },
+      { ...base, timestamp: new Date(Date.now() - HOUR), nh3_ppm: 30, co2_ppm: 1200 },
+    ])
+
+    const summary = await getEnvSummary(user, { zoneId: String(zone._id), range: '24h' })
+    await Telemetry.deleteMany({})
+
+    expect(summary.stats).toMatchObject({ nh3_max: 30, co2_max: 1200 })
   })
 
   it('1h: có giờ đã qua chứa `from` (bản ghi giờ H phủ [H, H+1h) và chỉ có khi giờ đó đã qua)', async () => {
