@@ -156,17 +156,17 @@ async function seedHouseCTelemetry(nodeId: unknown, zoneId: unknown, dates: stri
   }
 }
 
-async function seedSessions(cameraId: unknown, houseId: unknown, date: string, counts: { exit: number; entry: number; eveningComplete?: boolean }) {
+async function seedSessions(cameraId: unknown, houseId: unknown, date: string, counts: { exit: number; entry: number }) {
   const at = (hhmm: string) => new Date(`${date}T${hhmm}:00+07:00`)
   await BirdCountRecord.insertMany([
     {
       camera_node_id: cameraId, house_id: houseId, timestamp: at('07:00'), session_date: date, session_type: 'MORNING_EXIT',
-      exit_count: counts.exit, entry_count: 20, window_start: '05:30', window_end: '07:00', complete: true, computed_at: at('19:15'),
+      exit_count: counts.exit, entry_count: 20, window_start: '05:30', window_end: '07:00', computed_at: at('19:15'),
     },
     {
       camera_node_id: cameraId, house_id: houseId, timestamp: at('19:00'), session_date: date, session_type: 'EVENING_ENTRY',
       entry_count: counts.entry, exit_count: 15, window_start: '17:30', window_end: '19:00',
-      complete: counts.eveningComplete ?? true, computed_at: at('19:15'),
+      computed_at: at('19:15'),
     },
   ])
 }
@@ -245,11 +245,11 @@ async function seedDemo(): Promise<void> {
   // Nền tỷ lệ về ~97 %
   for (let n = 7; n >= 1; n--) await seedSessions(cameraB._id, houseB._id, day(n), { exit: 1200, entry: 1150 })
 
-  // Nền ~96 %; hai ngày trước về 65 % + độ ẩm SLIGHT → ACTION; hôm qua phiên chiều không đầy đủ
+  // Nền ~96 %; hai ngày trước về 65 % + độ ẩm SLIGHT → ACTION; hôm qua phiên chiều không đếm được chim về
   for (let n = 10; n >= 3; n--) await seedSessions(cameraC._id, houseC._id, day(n), { exit: 1000, entry: 960 })
   await seedSessions(cameraC._id, houseC._id, day(2), { exit: 1000, entry: 650 })
-  await seedSessions(cameraC._id, houseC._id, day(1), { exit: 1000, entry: 940, eveningComplete: false })
-  // Camera rớt quá 2 giờ thì ngày mới là thiếu dữ liệu; rớt ngắn hơn thì ngày vẫn được đánh giá
+  await seedSessions(cameraC._id, houseC._id, day(1), { exit: 1000, entry: 0 })
+  // Camera rớt suốt phiên chiều nên không có chim về: ngày thiếu dữ liệu đàn chim
   await Alert.create({
     farm_id: farmId, house_id: houseC._id, node_id: cameraC._id, type: 'EDGE_AI_DEGRADED', severity: 'MEDIUM', status: 'RESOLVED',
     title: 'Camera đếm chim mất kết nối', message: 'Camera đếm chim của nhà C mất kết nối từ 16:30 đến 19:00.',

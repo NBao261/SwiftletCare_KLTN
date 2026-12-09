@@ -6,7 +6,6 @@ import { House } from '@/models/houseZone.model'
 import { User } from '@/models/user.model'
 import { Alert } from '@/models/alert.model'
 import { CameraNode } from '@/models/device.model'
-import { BirdCountRecord } from '@/models/birdCountRecord.model'
 import { Telemetry } from '@/models/telemetry.model'
 import { vnDate } from '@/services/birdCount.service'
 import { addDays, assessAllHouses, assessHouseDay, computeHouseDay, recomputeForAlert, vnDayStart } from '@/services/healthAssessment.service'
@@ -204,25 +203,29 @@ describe('TC-F20-03 — thiếu dữ liệu (DS-22)', () => {
     status: 'RESOLVED', created_at: new Date(`${DATE}T${from}:00+07:00`), resolved_at: new Date(`${DATE}T${to}:00+07:00`),
   })
 
-  it('camera rớt 30 phút trong phiên chiều → đàn chim không so tỷ lệ nhưng ngày vẫn đánh giá, lý do nêu phiên không đầy đủ', async () => {
+  it('camera rớt 30 phút trong phiên chiều nhưng đủ hai phiên có số → đàn chim vẫn so tỷ lệ', async () => {
     const { house } = await scenario({ rates: [100, 100, 100, 30] })
-    await BirdCountRecord.updateMany({ house_id: house._id, session_date: DATE }, { complete: false })
     await cameraOffline(house, '18:10', '18:40')
     const a = await compute(house._id)
-    expect(a?.current_status).toBe('GOOD')
-    expect(a?.indicators.flock.level).toBeNull()
-    expect(a?.completeness.flock).toBe(false)
-    expect(a?.current_reasons).toContainEqual(reasonOf('MISSING_DATA', { source: 'flock', values: { missing: 'INCOMPLETE' } }))
+    expect(a?.completeness.flock).toBe(true)
+    expect(a?.indicators.flock).toMatchObject({ value: 70, level: 'CLEAR' })
+    expect(a?.current_status).toBe('WATCH')
   })
 
-  it('camera mất kết nối tổng quá 2 giờ trong ngày → INSUFFICIENT_DATA', async () => {
+  it('camera mất kết nối quá 2 giờ trong ngày nhưng đủ hai phiên có số → ngày vẫn đánh giá', async () => {
     const { house } = await scenario()
-    await BirdCountRecord.updateMany({ house_id: house._id, session_date: DATE }, { complete: false })
     await cameraOffline(house, '05:00', '06:30')
     await cameraOffline(house, '18:00', '18:45')
     const a = await compute(house._id)
+    expect(a?.completeness.flock).toBe(true)
+    expect(a?.current_status).toBe('GOOD')
+  })
+
+  it('phiên chiều không có chim về → INSUFFICIENT_DATA, lý do nêu phiên chiều không có chim về', async () => {
+    const { house } = await scenario({ rates: [100, 100, 100, 0] })
+    const a = await compute(house._id)
     expect(a?.current_status).toBe('INSUFFICIENT_DATA')
-    expect(a?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', { source: 'flock', values: { missing: 'INCOMPLETE' } }))
+    expect(a?.current_reasons[0]).toEqual(reasonOf('MISSING_DATA', { source: 'flock', values: { missing: 'NO_ARRIVALS' } }))
   })
 
   it('không có mẫu độ ồn → vẫn đánh giá, tiếng ồn không đánh giá và lý do ghi rõ', async () => {
