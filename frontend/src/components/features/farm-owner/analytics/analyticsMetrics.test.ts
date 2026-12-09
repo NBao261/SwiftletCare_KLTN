@@ -6,6 +6,7 @@ import {
   correlationStrength,
   groupBucketsByHour,
   mergeBirdCountBuckets,
+  sumBucketsBetween,
   sumTodayBirdCounts,
   isOutsideRange,
   metricThresholdRange,
@@ -103,6 +104,27 @@ describe('groupBucketsByHour', () => {
       { hourStart: firstHour.toISOString(), entryCount: 30, exitCount: 4 },
       { hourStart: secondHour.toISOString(), entryCount: 40, exitCount: 2 },
     ]);
+  });
+});
+
+describe('sumBucketsBetween', () => {
+  const bucket = (start: string, exit: number, entry: number) => ({ bucket_start: start, exit_count: exit, entry_count: entry });
+  const buckets = [
+    bucket('2026-12-08T16:55:00.000Z', 9, 9),
+    bucket('2026-12-08T17:00:00.000Z', 3, 1),
+    bucket('2026-12-09T01:00:00.000Z', 0, 0),
+    bucket('2026-12-09T10:00:00.000Z', 2, 7),
+  ];
+
+  it('cộng mọi số đếm 5 phút từ đầu tới cuối khoảng, không theo phiên; mốc cuối không tính', () => {
+    const from = Date.parse('2026-12-08T17:00:00.000Z');
+    expect(sumBucketsBetween(buckets, from, Date.parse('2026-12-09T17:00:00.000Z'))).toEqual({ exit: 5, entry: 8, hasData: true });
+    expect(sumBucketsBetween(buckets, from, Date.parse('2026-12-09T10:00:00.000Z'))).toEqual({ exit: 3, entry: 1, hasData: true });
+  });
+
+  it('khoảng chỉ có số đếm 0 con vẫn là có tin; không có số đếm nào là chưa có tin', () => {
+    expect(sumBucketsBetween(buckets, Date.parse('2026-12-09T00:00:00.000Z'), Date.parse('2026-12-09T02:00:00.000Z'))).toEqual({ exit: 0, entry: 0, hasData: true });
+    expect(sumBucketsBetween(buckets, Date.parse('2026-12-10T00:00:00.000Z'), Date.parse('2026-12-11T00:00:00.000Z'))).toEqual({ exit: 0, entry: 0, hasData: false });
   });
 });
 

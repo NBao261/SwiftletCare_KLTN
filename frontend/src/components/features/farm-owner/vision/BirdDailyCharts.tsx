@@ -6,7 +6,7 @@ import { Card, ChartEmptyFrame } from '@/components/ui'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import { X_AXIS_TICKS, CHART_FONT, CHART_LEGEND, LINE_LEGEND } from '@/components/features/farm-owner/analytics/analytics.constants'
 import { birdFlowDict } from '@/constants/birdFlow.i18n'
-import { NO_VALUE } from '@/constants/display'
+import { NO_VALUE, approx } from '@/constants/display'
 import { useTranslation } from '@/hooks/common/useTranslation'
 import { useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics'
 import { CHART_COLORS, baseChartOptions } from '@/lib/chartTheme'
@@ -176,8 +176,8 @@ export default function BirdDailyCharts({ houseIds }: { houseIds: string[] }) {
                 {[...records].reverse().map(record => (
                   <tr key={record.date} className="border-b border-warmGray/10 last:border-0">
                     <td className="py-2 pr-4 tabular-nums text-charcoal">{format(parseISO(record.date), 'dd/MM/yyyy')}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums text-charcoal">{record.has_morning === false ? NO_VALUE : num(record.morning_exit)}</td>
-                    <td className="py-2 pr-4 text-right tabular-nums text-charcoal">{record.has_evening === false ? NO_VALUE : num(record.evening_entry)}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums text-charcoal">{record.has_morning === false ? NO_VALUE : approx(num(record.morning_exit))}</td>
+                    <td className="py-2 pr-4 text-right tabular-nums text-charcoal">{record.has_evening === false ? NO_VALUE : approx(num(record.evening_entry))}</td>
                     <td className="py-2 pr-4 text-right tabular-nums text-charcoal">{record.return_rate === null ? NO_VALUE : `${num(record.return_rate, 1)} %`}</td>
                     <td className="py-2 text-small text-warmGray">
                       {[record.has_morning === false && t('daily.noteMorning'), record.has_evening === false && t('daily.noteEvening')].filter(Boolean).join(', ')}

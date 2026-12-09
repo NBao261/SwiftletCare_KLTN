@@ -2,9 +2,9 @@ import { ArrowDownIcon, ArrowUpIcon, MoonStarsIcon, RepeatIcon, SunHorizonIcon, 
 import { Badge, Card } from '@/components/ui'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import { birdFlowDict } from '@/constants/birdFlow.i18n'
-import { NO_VALUE } from '@/constants/display'
+import { NO_VALUE, approx } from '@/constants/display'
 import { useTranslation } from '@/hooks/common/useTranslation'
-import { useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics'
+import { useHousesBirdCountToday, useHousesBirdCountTrends } from '@/hooks/farm-owner/useAnalytics'
 import { cn } from '@/lib/cn'
 
 // Số ngày lấy để so với hôm qua và tính trung bình
@@ -23,18 +23,18 @@ function percentDelta(current: number, previous: number): number | null {
   return +(((current - previous) / previous) * 100).toFixed(1)
 }
 
-// Số đếm của ngày gần nhất: chim ra buổi sáng, chim về buổi chiều và tỷ lệ chim về
+// Số đếm hôm nay: chim ra, chim vào cả ngày (như số trên hình camera) và tỷ lệ chim về theo phiên
 export default function BirdTodayCard({ houseIds, houseName, horizontal = false }: BirdTodayCardProps) {
   const { t, num } = useTranslation(birdFlowDict)
   const { records, single, isLoading } = useHousesBirdCountTrends(houseIds, TREND_DAYS)
+  const counts = useHousesBirdCountToday(houseIds)
 
   const latest = records[records.length - 1]
-  const previous = records[records.length - 2]
-  // Ngày thiếu một buổi thì số buổi đó chưa đáng tin: ghi "_" và nói rõ buổi nào chưa có
-  const hasMorning = latest !== undefined && latest.has_morning !== false
-  const hasEvening = latest !== undefined && latest.has_evening !== false
-  const exitDelta = hasMorning && previous ? percentDelta(latest.morning_exit, previous.morning_exit) : null
-  const entryDelta = hasEvening && previous ? percentDelta(latest.evening_entry, previous.evening_entry) : null
+  const { today, sameTimeYesterday } = counts
+  // So với cùng giờ hôm qua: hôm nay chưa hết ngày nên không so với cả ngày hôm qua
+  const exitDelta = today.hasData && sameTimeYesterday.hasData ? percentDelta(today.exit, sameTimeYesterday.exit) : null
+  const entryDelta = today.hasData && sameTimeYesterday.hasData ? percentDelta(today.entry, sameTimeYesterday.entry) : null
+  const missing = today.hasData ? undefined : t('today.noCount')
 
   const rates = records.flatMap(record => (record.return_rate === null ? [] : [record.return_rate]))
   const averageRate = single?.avg_return_rate ?? (rates.length > 0 ? rates.reduce((sum, rate) => sum + rate, 0) / rates.length : null)
@@ -46,7 +46,7 @@ export default function BirdTodayCard({ houseIds, houseName, horizontal = false 
         <p className="mt-1 text-sm text-warmGray">{houseName ? t('today.scopeHouse', { house: houseName }) : t('today.scopeAll')}</p>
       </div>
 
-      {isLoading ? (
+      {isLoading || counts.isLoading ? (
         <LoadingSkeleton count={3} className="h-24 w-full" />
       ) : (
         <div className={cn('grid flex-1 grid-cols-1 gap-5', horizontal && 'md:grid-cols-3')}>
@@ -54,20 +54,20 @@ export default function BirdTodayCard({ houseIds, houseName, horizontal = false 
             icon={SunHorizonIcon}
             label={t('today.exit')}
             hint={t('today.exitHint')}
-            value={hasMorning ? num(latest.morning_exit) : NO_VALUE}
+            value={today.hasData ? approx(num(today.exit)) : NO_VALUE}
             unit={t('today.unit')}
             deltaPercent={exitDelta}
-            missing={latest && !hasMorning ? t('today.noMorning') : undefined}
+            missing={missing}
             horizontal={horizontal}
           />
           <Metric
             icon={MoonStarsIcon}
             label={t('today.entry')}
             hint={t('today.entryHint')}
-            value={hasEvening ? num(latest.evening_entry) : NO_VALUE}
+            value={today.hasData ? approx(num(today.entry)) : NO_VALUE}
             unit={t('today.unit')}
             deltaPercent={entryDelta}
-            missing={latest && !hasEvening ? t('today.noEvening') : undefined}
+            missing={missing}
             horizontal={horizontal}
           />
           <RateMetric

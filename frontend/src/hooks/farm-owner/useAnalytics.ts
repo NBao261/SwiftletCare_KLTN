@@ -1,12 +1,13 @@
 import { useEffect, useMemo } from 'react'
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { startOfDay, subDays } from 'date-fns'
 import { useSocket } from '@/hooks/common/useSocket'
 import { usePaginatedListQuery } from '@/hooks/common/usePaginatedListQuery'
 import { joinHouse, leaveHouse, onBirdCountUpdate } from '@/lib/socket'
 import { analyticsApi } from '@/apis/farm-owner/analytics.api'
 import { deviceApi } from '@/apis/shared/devices.api'
 import { mergeBirdCountRecords } from '@/components/features/farm-owner/dashboard/dashboardMetrics'
-import { mergeBirdCountBuckets, sumTodayBirdCounts } from '@/components/features/farm-owner/analytics/analyticsMetrics'
+import { mergeBirdCountBuckets, sumBucketsBetween, sumTodayBirdCounts } from '@/components/features/farm-owner/analytics/analyticsMetrics'
 import type { AnalyticsRange, EnvCompareZone, RelayLogQuery } from '@/apis/farm-owner/analytics.api'
 import type { RelayOverrideLog } from '@/types'
 
@@ -160,6 +161,33 @@ export function useHousesBirdCountBuckets(houseIds: string[]) {
   })
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// Số chim ra, vào cả ngày hôm nay (0 giờ tới giờ này, như số trên hình camera) và cùng giờ hôm qua để so,
+// cộng từ số đếm 5 phút của các nhà yến; làm mới 30 giây/lần
+export function useHousesBirdCountToday(houseIds: string[]) {
+  const dayStart = startOfDay(new Date())
+  const from = subDays(dayStart, 1).toISOString()
+  return useQueries({
+    queries: houseIds.map(houseId => ({
+      queryKey: ['analytics', 'bird-count-today', houseId, from],
+      queryFn: () => analyticsApi.houseBirdCountBuckets(houseId, { from }).then(response => response.data.data),
+      refetchInterval: 30_000,
+    })),
+    combine: results => {
+      const buckets = mergeBirdCountBuckets(results.map(result => result.data?.buckets ?? []))
+      const now = Date.now()
+      return {
+        isLoading: results.some(result => result.isLoading),
+        isError: results.some(result => result.isError),
+        refetch: () => results.forEach(result => void result.refetch()),
+        today: sumBucketsBetween(buckets, dayStart.getTime(), now + 1),
+        sameTimeYesterday: sumBucketsBetween(buckets, dayStart.getTime() - DAY_MS, now - DAY_MS + 1),
+      }
+    },
+  })
+}
+
 // số đếm hôm nay, cộng các nhà yến; làm mới 30 giây/lần, bằng nhịp AI node gửi số đếm phiên
 export function useHousesBirdCountCurrent(houseIds: string[]) {
   return useQueries({
@@ -188,7 +216,9 @@ export function useLiveBirdCount(houseId: string | undefined) {
     if (!houseId) return
     joinHouse(houseId)
     const off = onBirdCountUpdate(event => {
-      if (event.houseId === houseId) void queryClient.invalidateQueries({ queryKey: ['analytics', 'bird-count-current', houseId] })
+      if (event.houseId !== houseId) return
+      void queryClient.invalidateQueries({ queryKey: ['analytics', 'bird-count-current', houseId] })
+      void queryClient.invalidateQueries({ queryKey: ['analytics', 'bird-count-today', houseId] })
     })
     return () => {
       off()

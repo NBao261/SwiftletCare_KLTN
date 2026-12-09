@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.20.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.19.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.21.0 · **Cập nhật:** 09/12/2026 · **Thay thế:** v2.20.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,13 @@
 ---
 
 ## 0. Changelog
+
+### v2.20.0 → v2.21.0 (số chim cả ngày, dấu ≈)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **6.1:** số chim (ra, vào, trung bình) hiện kèm `≈` bằng `approx()` (`constants/display.ts`), vì camera đếm tự động không đúng tuyệt đối; tỷ lệ và giá trị trống `_` không kèm. |
+| 2 | Ô "hôm nay" của thẻ camera (Tổng quan, Chim ra vào), thẻ Số đếm hôm nay và thẻ Chim ra, vào theo giờ hiện chim ra, chim vào **cả ngày từ 0 giờ** (cộng số đếm 5 phút, `useHousesBirdCountToday`), khớp dòng số trên hình camera; tỷ lệ chim về, bảng và biểu đồ từng ngày vẫn theo phiên sáng, chiều (VISION-FR-012, SRS 4.9.0). |
 
 ### v2.19.0 → v2.20.0 (số đo cũ khi mất kết nối, PR #407)
 
@@ -800,7 +807,7 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Thời gian tương đối | `ago` của `useTranslation` cho sự kiện mới (cảnh báo, đồng bộ) | 9 ngày trước / 9 days ago |
 | Múi giờ | **Luôn `Asia/Ho_Chi_Minh`**, bất kể máy người dùng | — |
 | Số đo cảm biến | Tối đa 1 chữ số lẻ, số nguyên thì không lẻ; dấu thập phân theo ngôn ngữ (`num`) | 33,5 / 33.5 |
-| Số đếm, số lượng | Số nguyên, dấu phân cách hàng nghìn theo ngôn ngữ | 1.250 / 1,250 |
+| Số đếm, số lượng | Số nguyên, dấu phân cách hàng nghìn theo ngôn ngữ; số chim do camera đếm kèm `≈` (`approx`, `constants/display.ts`) | 1.250 / 1,250 · ≈ 585 |
 | Đơn vị | Đặt sau số, không dịch (°C, %, lux, ppm, dB, g) | 70 % |
 | Không có giá trị | **`_`** ở mọi nơi (ô KPI, bảng, chú thích, popup/drawer) — hằng số `NO_VALUE` (`constants/display.ts`), không viết tay ký tự. Hai giá trị trống đi cặp thì `_ · _` | _ |
 
@@ -1677,6 +1684,7 @@ Luồng e2e tối thiểu (khi cài Playwright): đăng nhập từng role và v
 | Nhãn mã backend VI/EN | `constants/enumLabels.i18n.ts` | `alertTypeDict` · `alertStatusDict` · `deviceStatusDict` · `roleDict` · `prefixLabels()` | 6.3 |
 | Ngưỡng cảm biến | `constants/thresholds.ts` | khoảng hợp lệ ngưỡng Zone | — |
 | Giá trị trống | `constants/display.ts` | `NO_VALUE` (`_`) — thông số chưa có dữ liệu | 6.1 |
+| Số chim xấp xỉ | `constants/display.ts` | `approx(text)` — thêm `≈` trước số chim do camera đếm, giữ nguyên `_` | 6.1 |
 | Nguyên nhân tại chỗ | `constants/siteCause.ts` | `SITE_CAUSES` · `CAUSE_ALERT_TYPES` (ALERT-FR-018) | — |
 | Nhóm role, trang chủ theo role, quyền menu | `constants/roles.ts` | `OPS_ROLES` · `FARM_OWNER_ONLY` · `HARVEST_ROLES` · `ADMIN_ONLY` · `ROLE_HOME` · `MENU_ACCESS` · `canAccessPath` | 12.0, 12.8 |
 | Nhãn hành động audit log | `constants/auditActions.ts` | nhãn hành động | — |

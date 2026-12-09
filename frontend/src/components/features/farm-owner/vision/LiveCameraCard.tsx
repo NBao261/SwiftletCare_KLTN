@@ -3,10 +3,10 @@ import { ArrowsInIcon, ArrowsOutIcon, HourglassIcon, VideoCameraSlashIcon, WifiS
 import SimulatedBadge from '@/components/common/SimulatedBadge'
 import StatusDot from '@/components/common/StatusDot'
 import { Button, Card, SelectMenu } from '@/components/ui'
-import { NO_VALUE } from '@/constants/display'
+import { NO_VALUE, approx } from '@/constants/display'
 import { dashboardDict } from '@/constants/dashboard.i18n'
 import { useTranslation } from '@/hooks/common/useTranslation'
-import { useHousesBirdCountCurrent, useLiveBirdCount } from '@/hooks/farm-owner/useAnalytics'
+import { useHousesBirdCountCurrent, useHousesBirdCountToday, useLiveBirdCount } from '@/hooks/farm-owner/useAnalytics'
 import { useHouseCameras } from '@/hooks/farm-owner/useHouseCameras'
 import { useWhepStream } from '@/hooks/shared/useWhepStream'
 import { cn } from '@/lib/cn'
@@ -39,6 +39,8 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
   const { data: cameras, isLoading, isError, refetch } = useHouseCameras(houseId)
   const showCounts = showTodayCounts
   const { today } = useHousesBirdCountCurrent(showCounts && houseId ? [houseId] : [])
+  // Chim ra, vào cả ngày như số trên hình camera; tỷ lệ chim về vẫn theo phiên sáng, chiều
+  const { today: wholeDay } = useHousesBirdCountToday(showCounts && houseId ? [houseId] : [])
   // Số VÀO/RA hiện ở thẻ, không vẽ lên video: cập nhật ngay khi nút AI gửi số mới
   useLiveBirdCount(showCounts ? houseId : undefined)
   const [pickedCameraId, setPickedCameraId] = useState('')
@@ -67,8 +69,8 @@ export default function LiveCameraCard({ houseId, houseName, expanded = false, o
   // Thông số camera + đếm hôm nay; mọi giá trị từ GET /devices/camera-nodes và /analytics/bird-count/current
   // Tổng quan chỉ cần hai số tổng của cả nhà: ra buổi sáng, vào buổi chiều. Trạng thái camera đã có ở lớp phủ trên hình
   const exitAndEntry: Array<{ label: string; value: ReactNode }> = showCounts ? [
-    { label: t('camera.paramExit'), value: hasToday ? num(today.morningExit) : NO_VALUE },
-    { label: t('camera.paramEntry'), value: hasToday ? num(today.eveningEntry) : NO_VALUE },
+    { label: t('camera.paramExit'), value: wholeDay.hasData ? approx(num(wholeDay.exit)) : NO_VALUE },
+    { label: t('camera.paramEntry'), value: wholeDay.hasData ? approx(num(wholeDay.entry)) : NO_VALUE },
   ] : []
   const params: Array<{ label: string; value: ReactNode }> = compact ? exitAndEntry : [
     { label: t('camera.paramStatus'), value: camera ? <StatusDot status={camera.status} /> : NO_VALUE },

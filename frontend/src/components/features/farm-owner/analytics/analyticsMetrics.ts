@@ -122,6 +122,26 @@ export function mergeBirdCountBuckets(lists: BirdCountBucket[][]): BirdCountBuck
   return [...byStart.values()].sort((first, second) => first.bucket_start.localeCompare(second.bucket_start));
 }
 
+export interface DayBirdCount {
+  exit: number;
+  entry: number;
+  // Có ít nhất một số đếm 5 phút trong khoảng (0 con khác với chưa có tin)
+  hasData: boolean;
+}
+
+// Cộng số đếm 5 phút có mốc trong [from, to): như camera cộng số trên hình, tính cả ngày, không theo phiên
+export function sumBucketsBetween(buckets: BirdCountBucket[], from: number, to: number): DayBirdCount {
+  const day: DayBirdCount = { exit: 0, entry: 0, hasData: false };
+  for (const bucket of buckets) {
+    const start = Date.parse(bucket.bucket_start);
+    if (start < from || start >= to) continue;
+    day.exit += bucket.exit_count;
+    day.entry += bucket.entry_count;
+    day.hasData = true;
+  }
+  return day;
+}
+
 export interface TodayBirdCount {
   morningExit: number;
   eveningExit: number;
