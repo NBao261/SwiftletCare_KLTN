@@ -50,7 +50,9 @@ function streamPathOf(deviceId: string): string {
   return path
 }
 
-const signViewerToken = (path: string, secret: string) => jwt.sign({ path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
+// guest: token của link khách, chỉ xem trực tiếp (action read), không xem lại bản ghi (playback)
+const signViewerToken = (path: string, secret: string, guest = false) =>
+  jwt.sign(guest ? { path, guest: true } : { path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
 
 // Cùng token cho live stream và xem lại bản ghi của camera đó
 export async function issueStreamToken(cameraNodeId: string, user: CurrentUser) {
@@ -80,7 +82,7 @@ export async function issueGuestStreamToken(code: string) {
   const node = await CameraNode.findOne({ _id: cameraNodeId, ...IN_SERVICE }).select('device_id').lean()
   if (!node) throw NotFoundError('Không tìm thấy camera')
   const path = streamPathOf(node.device_id)
-  return { path, token: signViewerToken(path, secret), expires_in: STREAM_TOKEN_TTL_SEC }
+  return { path, token: signViewerToken(path, secret, true), expires_in: STREAM_TOKEN_TTL_SEC }
 }
 
 export interface TimeSpanIso { start: string; end: string }
@@ -185,8 +187,8 @@ export async function authorizeStream(key: unknown, body: MediaMtxAuthRequest): 
     if (secret && !path.endsWith(RAW_SUFFIX)) {
       for (const token of viewerTokens(body)) {
         try {
-          const payload = jwt.verify(token, secret) as { path?: string }
-          if (payload.path === path) return
+          const payload = jwt.verify(token, secret) as { path?: string; guest?: boolean }
+          if (payload.path === path && !(payload.guest && body.action === 'playback')) return
         } catch { /* hết hạn hoặc sai chữ ký: thử cách truyền token khác */ }
       }
     }

@@ -42,6 +42,17 @@ describe('GET /public/live/:code (link khách của người hướng dẫn)', (
       .send({ action: 'read', path: 'cam-cam-house1', token: res.body.data.token }).expect(200)
   })
 
+  it('token khách chỉ xem trực tiếp: MediaMTX từ chối playback, token của nhân viên vẫn playback được', async () => {
+    const camera = await newCamera('cam-house1')
+    const { token } = (await live(guestCode(String(camera._id))).expect(200)).body.data
+    const staffToken = jwt.sign({ path: 'cam-cam-house1' }, STREAM_ENV.STREAM_TOKEN_SECRET, { expiresIn: 60 })
+    const ask = (action: string, t: string) => request(app).post(`/internal/stream-auth?key=${STREAM_ENV.STREAM_AUTH_KEY}`)
+      .send({ action, path: 'cam-cam-house1', query: `token=${t}` })
+    await ask('read', token).expect(200)
+    await ask('playback', token).expect(401)
+    await ask('playback', staffToken).expect(200)
+  })
+
   it('mã dùng được mãi, không hết hạn', async () => {
     const camera = await newCamera('cam-house1')
     const code = guestCode(String(camera._id))
