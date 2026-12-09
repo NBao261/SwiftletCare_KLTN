@@ -11,10 +11,13 @@ import { putFile } from '@/config/minio.config'
 import { recordedSpans } from '@/services/stream.service'
 import { archiveRecordings, closedSegments, segmentStart, trueEnd } from '@/services/sessionRecording.service'
 import { parseRecordingKey, recordingKey } from '@/utils/recordingKey.util'
+import { remuxForBrowser } from '@/utils/mp4Faststart.util'
 
 jest.mock('@/config/minio.config', () => ({ putFile: jest.fn(), isLocalStorage: () => process.env.STORAGE_DRIVER === 'local' }))
 jest.mock('@/services/stream.service', () => ({ recordedSpans: jest.fn() }))
+jest.mock('@/utils/mp4Faststart.util', () => ({ remuxForBrowser: jest.fn() }))
 const putFileMock = jest.mocked(putFile)
+const remuxMock = jest.mocked(remuxForBrowser)
 const spansMock = jest.mocked(recordedSpans)
 
 let mongod: MongoMemoryServer
@@ -31,6 +34,11 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'recordings-'))
   putFileMock.mockReset().mockResolvedValue()
   spansMock.mockReset().mockResolvedValue([])
+  // Bản đóng gói lại nằm cạnh file gốc, đuôi .faststart
+  remuxMock.mockReset().mockImplementation(async file => {
+    await fs.writeFile(`${file}.faststart`, 'y')
+    return `${file}.faststart`
+  })
 })
 afterEach(async () => {
   await fs.rm(root, { recursive: true, force: true })
@@ -110,8 +118,24 @@ describe('archiveRecordings', () => {
       `recordings/cam-cam1/2026-12-07/${at('2026-12-06T22:25:00')}-${at('2026-12-06T22:35:00')}.mp4`,
       `recordings/cam-cam1/2026-12-07/${at('2026-12-06T23:00:00')}-${at('2026-12-06T23:04:00')}.mp4`,
     ])
-    expect(putFileMock.mock.calls[0][1]).toBe(path.join(root, 'cam-cam1', segmentName('2026-12-06T22:25:00')))
+    // Tải bản đóng gói lại (mục lục ở đầu, trình duyệt tua được), rồi xoá cả bản đó lẫn file gốc
+    expect(putFileMock.mock.calls[0][1]).toBe(`${path.join(root, 'cam-cam1', segmentName('2026-12-06T22:25:00'))}.faststart`)
     expect(await files()).toEqual([segmentName('2026-12-07T03:10:00')])
+  })
+
+  it('không đóng gói lại được (thiếu ffmpeg, file hỏng) thì vẫn tải file gốc và xoá trên ổ', async () => {
+    const files = await cameraWithSegments('cam1', ['2026-12-06T22:40:00', '2026-12-06T22:50:00'])
+    remuxMock.mockRejectedValue(new Error('spawn ffmpeg ENOENT'))
+    expect(await archiveRecordings(root, 0)).toMatchObject({ archived: 1 })
+    expect(putFileMock.mock.calls[0][1]).toBe(path.join(root, 'cam-cam1', segmentName('2026-12-06T22:40:00')))
+    expect(await files()).toEqual([segmentName('2026-12-06T22:50:00')])
+  })
+
+  it('kho lỗi thì bản đóng gói lại cũng bị xoá, file gốc nằm lại trên ổ', async () => {
+    const files = await cameraWithSegments('cam1', ['2026-12-06T22:40:00', '2026-12-06T22:50:00'])
+    putFileMock.mockRejectedValue(new Error('ECONNRESET'))
+    await archiveRecordings(root, 0)
+    expect(await files()).toEqual([segmentName('2026-12-06T22:40:00'), segmentName('2026-12-06T22:50:00')])
   })
 
   it('dùng khung tạm của lịch đếm trong ngày đó', async () => {

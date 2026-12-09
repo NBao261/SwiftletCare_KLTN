@@ -8,6 +8,7 @@ import {
   addDays, scheduleOn, vnDateOf, windowInterval, windowsOn, type ScheduleVersion,
 } from '@/utils/countingSchedule.util'
 import logger from '@/utils/logger.util'
+import { remuxForBrowser } from '@/utils/mp4Faststart.util'
 import { recordingKey, recordingStorageAllowed } from '@/utils/recordingKey.util'
 
 // MediaMTX ghi cả ngày theo đoạn 10 phút trên VPS; đoạn chồng lên khung giờ đếm được chuyển sang kho file
@@ -118,11 +119,18 @@ async function archiveSegments(streamPath: string, closed: Segment[], latest: Se
   if (latest && latestSpan && latestSpan.end < Date.now() - SEGMENT_IDLE_MS) segments.push({ ...latest, end: latestSpan.end })
   let archived = 0
   for (const segment of segments) {
+    // Không đóng gói lại được (thiếu ffmpeg, file hỏng) thì vẫn tải bản gốc: phát được từ đầu đoạn, tua chậm
+    const playable = await remuxForBrowser(segment.file).catch((err: unknown) => {
+      logger.warn('Recording remux failed, uploading the recorded file', { file: segment.file, err })
+      return null
+    })
     try {
-      await putFile(recordingKey(streamPath, { start: segment.start, end: trueEnd(segment, spans) }), segment.file, 'video/mp4')
+      await putFile(recordingKey(streamPath, { start: segment.start, end: trueEnd(segment, spans) }), playable ?? segment.file, 'video/mp4')
     } catch (err) {
       logger.warn('Recording upload failed, kept on disk', { file: segment.file, err })
       return archived
+    } finally {
+      if (playable) await fs.rm(playable, { force: true })
     }
     await removeFile(segment.file)
     archived++
