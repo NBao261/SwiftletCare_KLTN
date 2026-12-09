@@ -10,6 +10,7 @@
     "seed:demo": "tsx src/scripts/seed-demo.script.ts",
     "job:run": "tsx src/scripts/run-job.script.ts",
     "mdns": "tsx src/scripts/mdns-responder.script.ts",
+    "guest-link": "tsx src/scripts/guest-link.script.ts",
     "migrate:retention": "tsx src/scripts/migrate-retention.script.ts",
     "migrate:remove-sales": "tsx src/scripts/migrate-remove-sales.script.ts",
     "migrate:data-model": "tsx src/scripts/migrate-data-model.script.ts",
