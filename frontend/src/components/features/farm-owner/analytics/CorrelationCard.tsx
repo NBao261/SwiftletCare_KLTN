@@ -1,17 +1,21 @@
-import { useMemo, useState } from 'react';
-import { Scatter } from 'react-chartjs-2';
-import type { ChartOptions } from 'chart.js';
+import { useCallback, useMemo, useState } from 'react';
+import { Bar } from 'react-chartjs-2';
+import type { ChartOptions, TooltipItem } from 'chart.js';
 
-import { Badge, ChartEmptyFrame, FilterChip, LoadingSkeleton } from '@/components/ui';
+import { Badge, ChartEmptyFrame, FilterChip, InfoTip, LoadingSkeleton } from '@/components/ui';
+import StatStrip, { type StatItem } from '@/components/common/StatStrip';
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame';
 import SegmentedChips from '@/components/features/farm-owner/analytics/SegmentedChips';
 import {
+  BAR_MARK,
+  CHART_LEGEND,
   CORRELATION_DAY_OPTIONS,
   SERIES_COLORS,
+  X_AXIS_TICKS,
   axisTitle,
   type CorrelationDayOption,
 } from '@/components/features/farm-owner/analytics/analytics.constants';
-import { correlationStrength, pearsonCorrelation } from '@/components/features/farm-owner/analytics/analyticsMetrics';
+import { correlationStrength, pearsonCorrelation, splitDaysByMetric, type MetricDayGroup } from '@/components/features/farm-owner/analytics/analyticsMetrics';
 import { analyticsDict } from '@/constants/analytics.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
 import { useCorrelation } from '@/hooks/farm-owner/useAnalytics';
@@ -22,57 +26,102 @@ import LoadError from '@/components/ui/LoadError'
 const CORRELATION_METRICS = ['humidity', 'temperature'] as const;
 type CorrelationMetric = typeof CORRELATION_METRICS[number];
 
+// Một ngày có đủ số đo môi trường và tỷ lệ chim về
+interface CorrelationDay {
+  date: string;
+  x: number;
+  y: number;
+}
+
 interface CorrelationCardProps {
   zoneId: string;
 }
 
-// Tương quan độ ẩm hoặc nhiệt độ trung bình ngày với tỷ lệ chim về cùng ngày
+// Độ ẩm hoặc nhiệt độ trung bình ngày so với tỷ lệ chim về: một câu kết luận, hai nhóm ngày, cột từng ngày xếp từ thấp đến cao
 export default function CorrelationCard({ zoneId }: CorrelationCardProps): JSX.Element {
-  const { t, num } = useTranslation(analyticsDict);
+  const { t, num, date } = useTranslation(analyticsDict);
   const [days, setDays] = useState<CorrelationDayOption>(30);
   const [metric, setMetric] = useState<CorrelationMetric>('humidity');
   const { data, isLoading, isError, error, refetch } = useCorrelation(zoneId, days);
 
   const dayOptions = CORRELATION_DAY_OPTIONS.map(value => ({ value, label: t('common.days', { n: value }) }));
   const metricUnit = metric === 'humidity' ? '%' : '°C';
+  const lowerName = t(`correlation.group.${metric}.lower`);
+  const upperName = t(`correlation.group.${metric}.upper`);
 
-  // Chỉ giữ ngày có cả số đo môi trường và tỷ lệ chim về
-  const points = useMemo(() => {
-    const result: Array<{ x: number; y: number }> = [];
+  // Chỉ giữ ngày có cả số đo môi trường và tỷ lệ chim về, xếp từ khô (mát) đến ẩm (nóng)
+  const sortedDays = useMemo(() => {
+    const result: CorrelationDay[] = [];
     for (const point of data?.points ?? []) {
       if (point.return_rate === null) continue;
-      const environmentValue = metric === 'humidity' ? point.avg_humidity : point.avg_temperature;
-      result.push({ x: environmentValue, y: point.return_rate });
+      result.push({ date: point.date, x: metric === 'humidity' ? point.avg_humidity : point.avg_temperature, y: point.return_rate });
     }
-    return result;
+    return result.sort((first, second) => first.x - second.x);
   }, [data, metric]);
 
   const coefficient = useMemo(
-    () => pearsonCorrelation(points.map(point => point.x), points.map(point => point.y)),
-    [points],
+    () => pearsonCorrelation(sortedDays.map(day => day.x), sortedDays.map(day => day.y)),
+    [sortedDays],
   );
+  const groups = useMemo(() => splitDaysByMetric(sortedDays), [sortedDays]);
+  const lowerCount = groups?.lower.count ?? 0;
 
+  const metricText = useCallback((value: number) => `${num(value, 1)}${metricUnit}`, [num, metricUnit]);
+
+  // Hai nhóm ngày hai màu, khớp với hai ô số ở trên
   const chartData = useMemo(() => ({
-    datasets: [{ label: t('chart.returnRate'), data: points, backgroundColor: SERIES_COLORS.entry, pointRadius: 5, pointBorderColor: '#FFFFFF', pointBorderWidth: 2 }],
-  }), [points, t]);
+    labels: sortedDays.map(day => metricText(day.x)),
+    datasets: [
+      { label: lowerName, data: sortedDays.map((day, index) => (index < lowerCount ? day.y : null)), backgroundColor: SERIES_COLORS.reference, skipNull: true, ...BAR_MARK },
+      { label: upperName, data: sortedDays.map((day, index) => (index >= lowerCount ? day.y : null)), backgroundColor: SERIES_COLORS.own, skipNull: true, ...BAR_MARK },
+    ],
+  }), [sortedDays, lowerCount, lowerName, upperName, metricText]);
 
   const chartOptions = useMemo(() => ({
     ...baseChartOptions,
-    scales: {
-      x: { ...baseChartOptions.scales.x, title: axisTitle(`${t(`metric.${metric}`)} (${metricUnit})`) },
-      y: { ...baseChartOptions.scales.y, title: axisTitle(t('chart.returnRate')) },
+    plugins: {
+      ...baseChartOptions.plugins,
+      legend: CHART_LEGEND,
+      tooltip: {
+        ...baseChartOptions.plugins.tooltip,
+        filter: (item: TooltipItem<'bar'>) => item.raw !== null,
+        callbacks: {
+          title: (items: TooltipItem<'bar'>[]) => (items[0] ? date(sortedDays[items[0].dataIndex].date) : ''),
+          label: (item: TooltipItem<'bar'>) => {
+            const day = sortedDays[item.dataIndex];
+            return [
+              t('correlation.tooltipMetric', { metric: t(`metric.${metric}`), value: metricText(day.x) }),
+              t('correlation.tooltipReturn', { value: num(day.y, 0) }),
+            ];
+          },
+        },
+      },
     },
-  } as ChartOptions<'scatter'>), [metric, metricUnit, t]);
+    scales: {
+      x: { ...baseChartOptions.scales.x, ticks: { ...baseChartOptions.scales.x.ticks, ...X_AXIS_TICKS }, title: axisTitle(t(`correlation.axisX.${metric}`)) },
+      y: { ...baseChartOptions.scales.y, min: 0, title: axisTitle(t('correlation.axisY')) },
+    },
+  } as ChartOptions<'bar'>), [sortedDays, metric, metricText, t, num, date]);
 
-  // Nhãn mức tương quan kèm chiều thuận hoặc nghịch
+  // Câu kết luận bằng lời thường; con số chuyên môn để trong nút (i)
+  let verdict = t(`correlation.verdict.flat.${metric}`);
   let strengthLabel = '';
   if (coefficient !== null) {
     const strength = correlationStrength(coefficient);
-    strengthLabel = t(`correlation.strength.${strength}`);
-    if (strength !== 'none') {
-      strengthLabel = `${strengthLabel} ${coefficient >= 0 ? t('correlation.positive') : t('correlation.negative')}`;
+    if (strength === 'none') {
+      verdict = t(`correlation.verdict.none.${metric}`);
+    } else {
+      verdict = t(coefficient > 0 ? 'correlation.verdict.more' : 'correlation.verdict.less', { group: upperName });
+      strengthLabel = t(`correlation.strength.${strength}`);
     }
   }
+
+  const groupItem = (name: string, group: MetricDayGroup): StatItem => ({
+    label: t('correlation.groupLabel', { group: name }),
+    value: num(group.averageReturnRate, 0),
+    unit: '%',
+    sub: t('correlation.groupSub', { metric: t(`metric.${metric}`), min: num(group.min, 1), max: `${num(group.max, 1)}${metricUnit}`, n: num(group.count) }),
+  });
 
   // Thân khung theo trạng thái tải, lỗi, chưa đủ dữ liệu
   let body = <LoadingSkeleton className="h-64 w-full" />;
@@ -81,24 +130,24 @@ export default function CorrelationCard({ zoneId }: CorrelationCardProps): JSX.E
       <LoadError title={t('common.loadError')} error={error} onRetry={() => void refetch()} />
     );
   }
-  if (!isLoading && !isError && points.length < 2) {
+  if (!isLoading && !isError && !groups) {
     body = <ChartEmptyFrame message={t('correlation.emptyDesc')} className="h-64" />;
   }
-  if (!isLoading && !isError && points.length >= 2) {
+  if (!isLoading && !isError && groups) {
     body = (
       <>
-        {coefficient !== null && (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm text-charcoal">
-              {t('correlation.coefficient', { value: `${coefficient >= 0 ? '+' : ''}${num(coefficient, 2)}` })}
-            </p>
-            <Badge tone="neutral">{strengthLabel}</Badge>
-          </div>
-        )}
-        <div className="h-64">
-          <Scatter data={chartData} options={chartOptions} />
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-body font-semibold text-charcoal">{verdict}</p>
+          {strengthLabel && <Badge tone="neutral">{strengthLabel}</Badge>}
+          {coefficient !== null && (
+            <InfoTip>{t('correlation.expertNote', { value: `${coefficient >= 0 ? '+' : ''}${num(coefficient, 2)}` })}</InfoTip>
+          )}
         </div>
-        <p className="text-small text-warmGray">{t('correlation.sample', { n: num(points.length), days })}</p>
+        <StatStrip items={[groupItem(lowerName, groups.lower), groupItem(upperName, groups.upper)]} />
+        <div className="h-64">
+          <Bar data={chartData} options={chartOptions} />
+        </div>
+        <p className="text-small text-warmGray">{t('correlation.sample', { n: num(sortedDays.length), days })}</p>
       </>
     );
   }
