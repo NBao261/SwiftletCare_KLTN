@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import jwt from 'jsonwebtoken'
+import { Types } from 'mongoose'
 import { CameraNode, IN_SERVICE } from '@/models/device.model'
 import { listKeys, presignedGetUrl } from '@/config/minio.config'
 import { House } from '@/models/houseZone.model'
@@ -39,20 +40,51 @@ async function viewableCamera(cameraNodeId: string, user: CurrentUser) {
   const secret = env('STREAM_TOKEN_SECRET')
   if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
 
-  const path = `cam-${node.device_id}`
+  return { node, path: streamPathOf(node.device_id), secret }
+}
+
+function streamPathOf(deviceId: string): string {
+  const path = `cam-${deviceId}`
   // "x-raw" trùng tên hình gốc của camera "x"
   if (!STREAM_PATH.test(path) || path.endsWith(RAW_SUFFIX)) {
     throw BadRequestError('device_id của camera không dùng được làm tên stream (chỉ chữ, số, "-", "_", không kết thúc bằng "-raw")')
   }
-  return { node, path, secret }
+  return path
 }
 
-const signViewerToken = (path: string, secret: string) => jwt.sign({ path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
+// guest: token của link khách, chỉ xem trực tiếp (action read), không xem lại bản ghi (playback)
+const signViewerToken = (path: string, secret: string, guest = false) =>
+  jwt.sign(guest ? { path, guest: true } : { path }, secret, { expiresIn: STREAM_TOKEN_TTL_SEC })
 
 // Cùng token cho live stream và xem lại bản ghi của camera đó
 export async function issueStreamToken(cameraNodeId: string, user: CurrentUser) {
   const { path, secret } = await viewableCamera(cameraNodeId, user)
   return { path, token: signViewerToken(path, secret), expires_in: STREAM_TOKEN_TTL_SEC }
+}
+
+// Link khách cho người hướng dẫn xem không cần đăng nhập: `<id camera>.<HMAC của id, khoá STREAM_TOKEN_SECRET>`.
+// Không hết hạn; thu hồi bằng cách đổi STREAM_TOKEN_SECRET (mọi link khách cũ hỏng, token 60 giây tự hết)
+const guestSignature = (cameraNodeId: string, secret: string) =>
+  crypto.createHmac('sha256', secret).update(`guest:${cameraNodeId}`).digest('base64url')
+
+export function guestCode(cameraNodeId: string): string {
+  const secret = env('STREAM_TOKEN_SECRET')
+  if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  return `${cameraNodeId}.${guestSignature(cameraNodeId, secret)}`
+}
+
+// Sai mã, camera đã gỡ hay không có: cùng một 404, không lộ camera nào tồn tại
+export async function issueGuestStreamToken(code: string) {
+  const secret = env('STREAM_TOKEN_SECRET')
+  if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
+  const [cameraNodeId, signature, ...extra] = code.split('.')
+  if (extra.length || !Types.ObjectId.isValid(cameraNodeId) || !safeEqual(signature, guestSignature(cameraNodeId, secret))) {
+    throw NotFoundError('Không tìm thấy camera')
+  }
+  const node = await CameraNode.findOne({ _id: cameraNodeId, ...IN_SERVICE }).select('device_id').lean()
+  if (!node) throw NotFoundError('Không tìm thấy camera')
+  const path = streamPathOf(node.device_id)
+  return { path, token: signViewerToken(path, secret, true), expires_in: STREAM_TOKEN_TTL_SEC }
 }
 
 export interface TimeSpanIso { start: string; end: string }
@@ -178,8 +210,8 @@ export async function authorizeStream(key: unknown, body: MediaMtxAuthRequest): 
     if (secret && !path.endsWith(RAW_SUFFIX)) {
       for (const token of viewerTokens(body)) {
         try {
-          const payload = jwt.verify(token, secret) as { path?: string }
-          if (payload.path === path) return
+          const payload = jwt.verify(token, secret) as { path?: string; guest?: boolean }
+          if (payload.path === path && !(payload.guest && body.action === 'playback')) return
         } catch { /* hết hạn hoặc sai chữ ký: thử cách truyền token khác */ }
       }
     }

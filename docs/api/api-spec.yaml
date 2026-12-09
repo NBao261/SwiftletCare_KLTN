@@ -3908,6 +3908,35 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { description: "Máy chủ video chưa được cấu hình (STREAM_TOKEN_SECRET trống); chỉ trả sau khi đã kiểm quyền, người không có quyền luôn nhận 403" }
 
+  /public/live/{code}:
+    get:
+      tags: [Devices]
+      summary: "Token xem live stream bằng link khách, không đăng nhập (cho người hướng dẫn)"
+      description: |
+        `code` = `<id camera>.<chữ ký>`, chữ ký là HMAC-SHA256 của id bằng `STREAM_TOKEN_SECRET`. Lấy bằng
+        `npm run guest-link` trong container backend. Không hết hạn; đổi `STREAM_TOKEN_SECRET` thì mọi link khách cũ hỏng.
+        Trả token 60 giây như `stream-token`, chỉ cho hình đã vẽ khung của camera đó (không có số liệu, không xem lại bản ghi).
+        Sai mã, camera đã gỡ hay không có đều 404.
+      security: []
+      parameters: [{ name: code, in: path, required: true, schema: { type: string, maxLength: 100 } }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/ApiSuccess"
+                  - properties:
+                      data:
+                        type: object
+                        properties:
+                          path: { type: string, example: cam-cam-zone1-01 }
+                          token: { type: string }
+                          expires_in: { type: integer, example: 60 }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { description: "Máy chủ video chưa được cấu hình (STREAM_TOKEN_SECRET trống)" }
+
   /devices/camera-nodes/{id}/recordings:
     get:
       tags: [Devices]
