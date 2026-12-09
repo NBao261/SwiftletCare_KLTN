@@ -8,6 +8,7 @@ const vi = {
   'Quản lý (chỉ đọc)': 'Quản lý (chỉ đọc)',
   'Theo dõi (chỉ đọc)': 'Theo dõi (chỉ đọc)',
   'Tham số (chỉ đọc)': 'Tham số (chỉ đọc)',
+  'Việc thay chuyên gia': 'Việc thay chuyên gia',
   'Hệ thống': 'Hệ thống',
   'Chuyên môn': 'Chuyên môn',
 
@@ -78,6 +79,7 @@ const en: Record<NavigationKey, string> = {
   'Quản lý (chỉ đọc)': 'Management (read-only)',
   'Theo dõi (chỉ đọc)': 'Monitoring (read-only)',
   'Tham số (chỉ đọc)': 'Parameters (read-only)',
+  'Việc thay chuyên gia': 'In place of the expert',
   'Hệ thống': 'System',
   'Chuyên môn': 'Expert work',
 

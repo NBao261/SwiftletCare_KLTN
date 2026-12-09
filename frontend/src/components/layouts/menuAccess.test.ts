@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roleMenu } from '@/components/layouts/menuCatalog';
+import { OWNER_VERDICTS_PATH, roleMenu } from '@/components/layouts/menuCatalog';
 import { MENU_ACCESS, canAccessPath } from '@/constants/roles';
 import { isNavigationKey } from '@/constants/navigation.i18n';
 import type { Role } from '@/types';
@@ -11,7 +11,7 @@ const OPENED_ELSEWHERE = ['/devices/onboarding', '/settings'];
 
 // Vai trò vẫn mở được các trang này bằng đường dẫn nhưng menu cố ý không hiện: chuyên gia chỉ giữ việc chuyên môn và ba trang số liệu, kỹ thuật viên chỉ giữ việc tại nhà yến, Chủ nhà yến chỉ giữ hai trang xem tham số
 const HIDDEN_FROM_MENU: Partial<Record<Role, string[]>> = {
-  FARM_OWNER: ['/domain-expert/reviews', '/domain-expert/alert-verdicts', '/domain-expert/recommendation-rules', '/domain-expert/history'],
+  FARM_OWNER: ['/domain-expert/reviews', '/domain-expert/recommendation-rules', '/domain-expert/history'],
   DOMAIN_EXPERT: ['/dashboard', '/work-orders', '/maintenance', '/recommendations', '/harvests', '/devices', '/farms'],
   FARM_TECHNICIAN: ['/analytics', '/recommendations', '/domain-expert/tuning', '/domain-expert/weather-rules', '/domain-expert/counting-schedule'],
 };
@@ -44,6 +44,11 @@ describe('menu theo vai trò từ danh mục chung', () => {
       expect(labels.filter(label => !isNavigationKey(label))).toEqual([]);
     });
   }
+
+  it('FARM_OWNER: mục kiểm chứng cảnh báo ẩn khi không có trại chưa có chuyên gia', () => {
+    expect(menuPaths('FARM_OWNER')).toContain(OWNER_VERDICTS_PATH);
+    expect(roleMenu('FARM_OWNER', [OWNER_VERDICTS_PATH]).sections.flatMap(section => section.items.map(item => item.path))).not.toContain(OWNER_VERDICTS_PATH);
+  });
 
   it('cùng một trang thì cùng tên và icon ở mọi vai trò', () => {
     const seen = new Map<string, { label: string; icon: unknown }>();

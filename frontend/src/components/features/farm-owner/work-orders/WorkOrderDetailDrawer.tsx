@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   WORK_ORDER_STATUS_TONE, hasChecklist, needsDeviceRegistration, workOrderActions, type OwnerAction, type WorkOrderActor,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
-import { pendingChanges, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
+import { pendingChanges, saveOrder, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
 import { DEVICE_SETUP_PATH, installationSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
 import { useInstallationPlan } from '@/hooks/shared/useInstallationPlans';
 import { Badge, Button, ConfirmModal, LoadingSkeleton, type BadgeTone } from '@/components/ui';
@@ -96,11 +96,11 @@ export default function WorkOrderDetailDrawer({
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
   const changes = workOrder ? pendingChanges(workOrder.checklist ?? [], draft) : [];
-  // Lưu lần lượt từng mục đổi (cùng một phiếu, tránh ghi đè nhau); lỗi thì dừng, mục đã lưu rời khỏi nháp, mục còn lại giữ để thử lại
+  // Lưu lần lượt từng mục đổi, mục Hỏng sau cùng; lỗi thì dừng, mục đã lưu rời khỏi nháp, mục còn lại giữ để thử lại
   async function saveChecklist(): Promise<void> {
     if (!workOrder) return;
     setIsDefectConfirmOpen(false);
-    for (const change of changes) {
+    for (const change of saveOrder(changes)) {
       try {
         await recordChecklist.mutateAsync({ workOrder, ...change });
       } catch (saveError) {

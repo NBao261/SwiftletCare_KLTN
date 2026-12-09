@@ -61,7 +61,7 @@
 | # | Thay đổi |
 |---|---|
 | 1 | **12.0, BR-22 (SRS 4.10.0):** Farm Owner chỉ xem tham số, lịch đếm, vòng đếm, luật bù thời tiết, hồ sơ và luật khuyến nghị ở **mọi** farm (`canEditParameters` chỉ Domain Expert); trại chưa có chuyên gia thì Farm Owner chỉ kiểm chứng cảnh báo suy luận thay (`canDecide`). Đề xuất hệ số, đề xuất tham số, mục duyệt chỉ chuyên gia quyết. |
-| 2 | **Menu Farm Owner:** nhóm Chuyên môn thành **"Tham số (chỉ đọc)"** chỉ còn Tham số điều khiển (ngưỡng và hệ số mờ, hồ sơ cấu hình, phun sương theo thời tiết) và Cài đặt đếm chim (lịch đếm, vòng đếm); bỏ Duyệt & đề xuất, Kiểm chứng cảnh báo, Luật khuyến nghị, Lịch sử quyết định khỏi menu (vẫn mở bằng URL và từ thông báo). `SectionPlan.label` đặt tên nhóm theo role. |
+| 2 | **Menu Farm Owner:** nhóm Chuyên môn thành **"Tham số (chỉ đọc)"** chỉ còn Tham số điều khiển (ngưỡng và hệ số mờ, hồ sơ cấu hình, phun sương theo thời tiết) và Cài đặt đếm chim (lịch đếm, vòng đếm); bỏ Duyệt & đề xuất, Luật khuyến nghị, Lịch sử quyết định khỏi menu (vẫn mở bằng URL và từ thông báo); Kiểm chứng cảnh báo (nhóm "Việc thay chuyên gia", kèm số chờ) chỉ hiện khi Chủ nhà yến có trại chưa có chuyên gia (`roleMenu(role, hidden)`, `App.tsx`). `SectionPlan.label` đặt tên nhóm theo role. |
 | 3 | Nút và nhãn: "Xem ngưỡng", "Xem hệ số mờ" cho người không chỉnh được; trình vẽ vòng đếm có `readOnly` (không nút vẽ, xoá); huy hiệu `ExpertReadOnlyBadge` chỉ hiện "Quyết định thay" ở trang kiểm chứng cảnh báo của trại chưa có chuyên gia. |
 
 ### v2.20.0 → v2.21.0 (số chim cả ngày, dấu ≈)

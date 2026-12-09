@@ -33,7 +33,7 @@ router.get('/reviews',
   ...pageQuery, validate, expertActivityController.listReviews)
 router.put('/reviews/:id/accept', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(), validate, expertActivityController.acceptReview)
 router.put('/reviews/:id/revert', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(), validate, expertActivityController.revertReview)
-// Đề xuất: chuyên gia quyết, Chủ nhà yến khi trang trại không có chuyên gia (service kiểm)
+// Đề xuất: chỉ chuyên gia quyết, ở mọi trang trại; trại chưa có chuyên gia thì đề xuất chờ
 router.put('/reviews/:id/apply', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(), body('values').optional().isObject(), validate, expertActivityController.applyProposal)
 router.put('/reviews/:id/reject', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(),
   body('note').isString().trim().notEmpty().withMessage('Từ chối đề xuất phải ghi lý do').isLength({ max: 1000 }),
@@ -42,7 +42,7 @@ router.put('/reviews/:id/reject', requireRole('DOMAIN_EXPERT'), param('id').isMo
 router.get('/proposals',
   ...farmScope, query('status').optional().isString().isIn(['PROPOSED', 'APPROVED', 'REJECTED', 'SUPERSEDED']),
   ...pageQuery, validate, expertActivityController.listProposals)
-// Trang trại chưa có chuyên gia thì Chủ nhà yến duyệt (service kiểm)
+// Chỉ chuyên gia duyệt đề xuất hệ số, ở mọi trang trại
 router.put('/proposals/:id/approve', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(), validate, expertActivityController.approveProposal)
 router.put('/proposals/:id/reject', requireRole('DOMAIN_EXPERT'), param('id').isMongoId(),
   body('note').isString().trim().notEmpty().withMessage('Từ chối đề xuất phải ghi lý do').isLength({ max: 1000 }),

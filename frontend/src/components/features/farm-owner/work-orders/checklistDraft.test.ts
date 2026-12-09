@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { pendingChanges, toggleDraft } from '@/components/features/farm-owner/work-orders/checklistDraft'
+import { pendingChanges, saveOrder, toggleDraft } from '@/components/features/farm-owner/work-orders/checklistDraft'
 import type { WorkOrderChecklistItem } from '@/types/workOrder.types'
 
 const item = (result: WorkOrderChecklistItem['result'], note: string | null = null): WorkOrderChecklistItem => (
@@ -43,5 +43,12 @@ describe('pendingChanges', () => {
 
   it('bỏ mục trùng kết quả đã lưu và mục không còn trong danh sách', () => {
     expect(pendingChanges([item('OK')], { 0: 'OK', 5: 'OK' })).toEqual([])
+  })
+})
+
+describe('saveOrder', () => {
+  it('gửi mục Đạt trước, mục Hỏng sau, giữ thứ tự mục trong mỗi nhóm', () => {
+    const change = (itemIndex: number, result: 'OK' | 'DEFECT') => ({ itemIndex, result, note: null })
+    expect(saveOrder([change(0, 'DEFECT'), change(1, 'OK'), change(2, 'DEFECT'), change(3, 'OK')]).map(c => c.itemIndex)).toEqual([1, 3, 0, 2])
   })
 })
