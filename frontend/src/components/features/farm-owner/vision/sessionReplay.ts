@@ -1,3 +1,4 @@
+import type { BirdCountBucket } from '@/apis/farm-owner/analytics.api'
 import type { RecordedSegment, RecordedSession } from '@/apis/shared/stream.api'
 
 // Bản ghi giữ 15 ngày (Report 3 BR-36): chỉ cho chọn 15 ngày gần nhất
@@ -57,3 +58,56 @@ export function timeAtPct(session: RecordedSession, pct: number): number {
   const window = rangeOf(session)
   return window.start + ((window.end - window.start) * Math.min(100, Math.max(0, pct))) / 100
 }
+
+// Số đếm gộp 5 phút của backend
+const ACTIVITY_BUCKET_MS = 5 * 60_000
+// Số đoạn đông nhất được đánh dấu trên thanh
+export const PEAK_COUNT = 3
+
+export interface ActivityBucket {
+  startMs: number
+  endMs: number
+  exit: number
+  entry: number
+  total: number
+  leftPct: number
+  widthPct: number
+  // Mức đông so với đoạn đông nhất của phiên (0–1)
+  level: number
+  isPeak: boolean
+}
+
+// Số chim ra, vào mỗi 5 phút của phiên đặt lên thanh thời gian; đoạn đông nhất được đánh dấu
+export function activityBuckets(session: RecordedSession, buckets: BirdCountBucket[]): ActivityBucket[] {
+  const window = rangeOf(session)
+  const length = window.end - window.start
+  if (length <= 0) return []
+  const items = buckets.flatMap(bucket => {
+    const bucketStart = Date.parse(bucket.bucket_start)
+    const startMs = Math.max(bucketStart, window.start)
+    const endMs = Math.min(bucketStart + ACTIVITY_BUCKET_MS, window.end)
+    if (!(endMs > startMs)) return []
+    return [{
+      startMs, endMs, exit: bucket.exit_count, entry: bucket.entry_count, total: bucket.exit_count + bucket.entry_count,
+      leftPct: ((startMs - window.start) / length) * 100, widthPct: ((endMs - startMs) / length) * 100,
+    }]
+  }).sort((a, b) => a.startMs - b.startMs)
+  const busiest = Math.max(0, ...items.map(item => item.total))
+  const peakStarts = new Set(
+    items.filter(item => item.total > 0).sort((a, b) => b.total - a.total || a.startMs - b.startMs).slice(0, PEAK_COUNT).map(item => item.startMs),
+  )
+  return items.map(item => ({ ...item, level: busiest > 0 ? item.total / busiest : 0, isPeak: peakStarts.has(item.startMs) }))
+}
+
+// Các đoạn đông nhất, đông nhất trước
+export const peaksOf = (activity: ActivityBucket[]): ActivityBucket[] =>
+  activity.filter(item => item.isPeak).sort((a, b) => b.total - a.total || a.startMs - b.startMs)
+
+export const activityAt = (activity: ActivityBucket[], atMs: number): ActivityBucket | undefined =>
+  activity.find(item => atMs >= item.startMs && atMs < item.endMs)
+
+export const isRecordedAt = (session: RecordedSession, atMs: number): boolean =>
+  spansOf(session).some(span => atMs >= span.start && atMs < span.end)
+
+// Giờ Việt Nam 'HH:mm:ss' của một mốc
+export const clockSeconds = (atMs: number): string => new Date(atMs + VN_OFFSET_MS).toISOString().slice(11, 19)
