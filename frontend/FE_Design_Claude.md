@@ -147,7 +147,7 @@
 | # | Thay đổi |
 |---|---|
 | 1 | **Căn cứ đổi sang Report 3/Report 4** (`docs/reports/`). Chỗ code còn lệch với Report 3/Report 4 ghi ở `docs/reports/project-tracking.md` §6. |
-| 2 | **12.0 viết lại theo Report 3 §2.4:** Farm Owner tự thiết lập thiết bị bằng QR (SF-01), Technician chỉ làm khi có ticket lắp đặt; Technician không sửa ngưỡng/hệ số mờ; Technician chỉ can thiệp tay và xác nhận cảnh báo khi đang giữ ticket; Admin không xác nhận cảnh báo, không can thiệp tay; farm chưa có chuyên gia thì Farm Owner quyết thay (BR-22); chuyên gia duyệt thay đổi của chủ farm (EXPERT-FR-010) và là người duy nhất áp gợi ý hệ số (EXPERT-FR-011); chủ farm xem lịch sử quyết định của chuyên gia (EXPERT-FR-009). |
+| 2 | **12.0 viết lại theo Report 3 §2.4:** Farm Owner tự thiết lập thiết bị bằng QR (SF-01), Technician chỉ làm khi có ticket lắp đặt; Technician không sửa ngưỡng/hệ số mờ; Technician chỉ can thiệp tay và xác nhận cảnh báo khi đang giữ ticket; Admin không xác nhận cảnh báo, không can thiệp tay; farm chưa có chuyên gia thì Farm Owner quyết thay (BR-22); farm có chuyên gia thì chỉ chuyên gia chỉnh tham số, luật và hồ sơ, chủ farm chỉ xem (BR-22, 09/12/2026); chuyên gia xem lại thay đổi tham số khi chủ farm chấp nhận khuyến nghị (EXPERT-FR-010) và là người duy nhất áp gợi ý hệ số (EXPERT-FR-011); chủ farm xem lịch sử quyết định của chuyên gia (EXPERT-FR-009). |
 | 3 | **12.8 nhóm role:** thêm `SETUP_ROLES` (Farm Owner · Technician); kiểm chứng cảnh báo, tham số phát hiện, vòng đếm, lịch đếm chuyển sang `FARM_SIDE_ROLES` (Farm Owner ghi khi farm chưa có chuyên gia); `EXPERT_ONLY` chỉ còn kết luận, duyệt thay đổi, duyệt đề xuất; `HARVEST_ROLES` đích bỏ Admin. |
 | 4 | **2.5, 2.6.1:** trạng thái thiết bị theo vòng đời Report 3 §6.6 (`ERROR`/`DEGRADED` không dùng); thêm trạng thái cảnh báo `DISMISSED` (Đã bác bỏ); NH3/CO2 là ngưỡng cảnh báo của Zone; bỏ "Quá lạnh (sưởi)"; mốc 20 giây của nhãn bộ điều khiển và các mốc của điểm cân bằng Zone là hằng số tự chọn của giao diện (Report 3 §4.5). |
 | 5 | **6.2 thuật ngữ** thêm nhóm thiết lập thiết bị, kiểm chứng, đồng bộ cấu hình, vòng đếm, lịch đếm; "Bộ điều khiển / Controller" thay chữ PLC; "Loa dẫn dụ / Attractant speaker" theo Report 3. |
@@ -1104,16 +1104,16 @@ module.exports = {
 | Lịch sử quyết định của chuyên gia (EXPERT-FR-009) | R (xem, được báo từng quyết định) | R | – | – |
 | Trạng thái sức khỏe nhà yến theo ngày, đánh giá ngày từ quan sát của mình (MF-06) | R | R | R (nhà được giao) | – |
 | Báo cáo ngày/tuần/tháng, tải PDF/CSV | R | R | R (nhà được giao) | – |
-| Mức của chỉ số sức khỏe theo nhà yến (BR-28) | R (farm có chuyên gia: mở mục duyệt, BR-22) | R (xem lại thay đổi của chủ farm) | – | – |
-| Duyệt thay đổi ngưỡng/hệ số của chủ farm (EXPERT-FR-010) | I | R | – | – |
+| Mức của chỉ số sức khỏe theo nhà yến (BR-28) | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | – | – |
+| Xem lại thay đổi tham số khi chủ farm chấp nhận khuyến nghị (EXPERT-FR-010) | I | R | – | – |
 | Thông báo ngoài ứng dụng (Telegram, push) | R | – (chỉ trong ứng dụng) | R (cảnh báo nhà được giao, nhận trước chủ nhà yến) | – |
 | Xác nhận (acknowledge) cảnh báo | R | – | R (nhà được giao, ghi nguyên nhân tại chỗ) | – |
 | Kiểm chứng cảnh báo suy luận, viết kết luận | I (đọc kết luận; kiểm chứng thay khi farm chưa có chuyên gia, BR-22) | R | R (trả lời kiểm tra tại chỗ, EXPERT-FR-021) | – |
 | Can thiệp tay relay có thời hạn | R | – | R (nhà được giao) | – |
-| Ngưỡng Zone, reset mặc định | R | R | I (nhà được giao) | I |
-| Hệ số logic mờ | R (áp gợi ý chỉ khi farm chưa có chuyên gia) | R (duyệt thay đổi của chủ farm, áp gợi ý) | I (nhà được giao) | I |
-| Tham số phát hiện, vòng đếm, lịch đếm theo mùa | R (farm có chuyên gia: mở mục duyệt, BR-22) | R (xem lại thay đổi của chủ farm) | R vòng đếm; I tham số phát hiện, lịch đếm | I |
-| Luật bù thời tiết, hồ sơ cấu hình (nháp), luật khuyến nghị | R (farm có chuyên gia: gửi đề xuất, chỉ có hiệu lực khi chuyên gia duyệt, BR-22) | R (duyệt đề xuất của chủ farm) | I (luật bù thời tiết, khuyến nghị của nhà được giao) | – |
+| Ngưỡng Zone, reset mặc định | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | I (nhà được giao) | I |
+| Hệ số logic mờ | I (farm có chuyên gia, BR-22); R khi farm chưa có (cả áp gợi ý) | R (áp gợi ý) | I (nhà được giao) | I |
+| Tham số phát hiện, vòng đếm, lịch đếm theo mùa | I (farm có chuyên gia, BR-22); R khi farm chưa có | R | I | I |
+| Luật bù thời tiết, hồ sơ cấu hình (nháp), luật khuyến nghị | I (farm có chuyên gia: áp hồ sơ đã duyệt, chấp nhận khuyến nghị, BR-22); R khi farm chưa có, trừ duyệt hồ sơ | R (đặt luật, soạn và duyệt hồ sơ) | I (luật bù thời tiết, khuyến nghị của nhà được giao) | – |
 | Đăng ký thiết bị bằng nhãn QR, gán Zone bằng mã QR tầng, dời, gỡ (SF-01) | R (farm mình) | – | – | – |
 | Lệnh từ xa, OTA, file loa | – (chỉ xem) | – | R khởi động lại (nhà được giao); I file loa | – |
 | Kho thiết bị: thêm, in nhãn QR, cấp lại/thu hồi khoá | – | – | – | R |
@@ -1133,7 +1133,7 @@ Nguồn: Report 3 §2.4. Technician là Farm Technician, nhân viên của chủ
 ```
 Farm Owner (luồng chính — UI MẪU)
 ├── Riêng:     /dashboard · /analytics · /vision · /harvests (ghi)
-├── Đích (Report 3): đọc kết luận + lịch sử quyết định của chuyên gia · gửi đề xuất hệ số cho chuyên gia
+├── Đích (Report 3): đọc kết luận + lịch sử quyết định của chuyên gia · xem tham số chuyên gia đặt (BR-22)
 ├── Thiết lập thiết bị (SF-01, mobile là chính; web là đích): quét nhãn, quét mã tầng, tiến trình setup, in mã tầng
 ├── Dùng chung với Domain Expert (Domain Expert chỉ đọc, ẩn nút ghi bằng usePermission):
 │              /dashboard · /analytics · /vision (live stream) · /harvests (xem) · báo cáo sức khỏe Zone (đích)
@@ -1337,14 +1337,14 @@ Trường hợp đặc biệt: hạ tầng không gắn nghiệp vụ nào (`use
    | Nhóm | Gồm | Dùng cho |
    |---|---|---|
    | `FARM_SIDE_ROLES` | Farm Owner · Domain Expert | So sánh nhà (`/analytics?tab=houses`, `/overview` chuyển sang đó) |
-   | `FARM_WORK_ROLES` | Farm Owner · Domain Expert · Farm Technician | Màn của nhà yến cho cả ba vai trò trại: tổng quan, phân tích, đếm chim, sức khoẻ và đánh giá ngày, phiếu công việc, bảo trì, khuyến nghị, vòng đếm, tham số chỉ đọc. Kỹ thuật viên chỉ thấy nhà được giao; nút backend trả 403 thì ẩn bằng `usePermission` |
+   | `FARM_WORK_ROLES` | Farm Owner · Domain Expert · Farm Technician | Màn của nhà yến cho cả ba vai trò trại: tổng quan, phân tích, đếm chim, sức khoẻ và đánh giá ngày, phiếu công việc, bảo trì, khuyến nghị, tham số chỉ đọc (vòng đếm thuộc `EXPERT_DECISION_ROLES`). Kỹ thuật viên chỉ thấy nhà được giao; nút backend trả 403 thì ẩn bằng `usePermission` |
    | `RELAY_CONTROL_ROLES` | Farm Owner · Farm Technician | Điều khiển tay relay (`/relay-control`) |
    | `HARVEST_ROLES` | Farm Owner · Domain Expert · Farm Technician | Thu hoạch: Farm Owner ghi và xác nhận, kỹ thuật viên ghi lần chờ xác nhận, chuyên gia chỉ xem |
    | `FARM_STRUCTURE_ROLES` | Farm Owner · Domain Expert · Farm Technician | Trang trại, nhà, Zone |
    | `DEVICE_LIST_ROLES` | Admin + `FARM_STRUCTURE_ROLES` | `/devices` (mỗi role một trang) |
    | `DEVICE_SETUP_ROLES` | Farm Owner | Lắp thiết bị (SF-01) |
    | `ALERT_ROLES` | Admin · Farm Owner · Farm Technician | `/alerts`; Domain Expert dùng trang kiểm chứng |
-   | `EXPERT_DECISION_ROLES` | Domain Expert · Farm Owner | Trang quyết định `/domain-expert/*` (Farm Owner ghi theo BR-22) |
+   | `EXPERT_DECISION_ROLES` | Domain Expert · Farm Owner | Trang quyết định `/domain-expert/*`, cả vòng đếm (Farm Owner chỉ xem trên farm có chuyên gia, quyết thay trên farm chưa có; BR-22) |
    | `EXPERT_ROLES` | Domain Expert | Hàng đợi việc, báo cáo và kết luận |
    | `ADMIN_ONLY` | Admin | Quản trị hệ thống, kho thiết bị và in nhãn |
 

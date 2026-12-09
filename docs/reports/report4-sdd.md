@@ -10,7 +10,7 @@
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
 | Document version | 2.6.0 (Review 2, final scope) |
 | Date | 09/12/2026 |
-| Requirements baseline | Report 3 – SRS 4.5.1 (`docs/reports/report3-srs.md`) |
+| Requirements baseline | Report 3 – SRS 4.6.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
 All diagrams in this document are written in Mermaid and kept in the repository with the text. The API contract is `docs/api/api-spec.yaml` (OpenAPI 3.0, served at `/api-docs`); the database script is `docs/database/init.mongo.js`.
@@ -344,7 +344,7 @@ Both clients follow the same pattern: TanStack Query for server state, Zustand f
 
 Domain Expert on the web: the expert reads the Farm Owner's operational pages (dashboard, analytics, vision, devices, harvests) in read-only mode, without a copy of them, and works in its own area for its decisions (work queue, alert verdicts, detection parameters, counting ring and schedule, thresholds and coefficients, reports and conclusions, activity history); those decision pages open to a Farm Owner, who reads them and reminds the expert (BR-22), the backend deciding who may act.
 
-Live stream (VISION-FR-013): the web plays WebRTC (WHEP) and the mobile app plays HLS with `expo-video`, both from MediaMTX with the same 60-second token. Session replay (VISION-FR-021): the vision page of the web and the camera screen of the mobile app list the recorded sessions of a day (morning, evening, temporary windows) with the gaps when the AI node was offline, and play one as fMP4 from the MediaMTX playback server, with a new 60-second token at each play or seek; the evidence of an inferred alert opens the recording at the alert time (ALERT-FR-014). The counting-ring editor draws the ring over a frame of the stream (web for the Domain Expert, mobile for the Farm Technician on site, VISION-FR-018).
+Live stream (VISION-FR-013): the web plays WebRTC (WHEP) and the mobile app plays HLS with `expo-video`, both from MediaMTX with the same 60-second token. Session replay (VISION-FR-021): the vision page of the web and the camera screen of the mobile app list the recorded sessions of a day (morning, evening, temporary windows) with the gaps when the AI node was offline, and play one as fMP4 from the MediaMTX playback server, with a new 60-second token at each play or seek; the evidence of an inferred alert opens the recording at the alert time (ALERT-FR-014). The counting-ring editor draws the ring over a frame of the stream (web and mobile, used by the Domain Expert, VISION-FR-018).
 
 Push (ALERT-FR-002): after sign-in the mobile app gets the FCM device token with `expo-notifications` and registers it with the API; sign-out removes it; the backend deletes a token that FCM reports invalid.
 
