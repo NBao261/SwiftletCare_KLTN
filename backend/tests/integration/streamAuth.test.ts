@@ -180,7 +180,12 @@ describe('POST /internal/stream-auth', () => {
 
 describe('GET /devices/camera-nodes/:id/recordings', () => {
   const listKeysMock = jest.mocked(listKeys)
-  afterEach(() => listKeysMock.mockReset())
+  // Hôm nay là 08/12/2026 (giờ VN) để ngày 07/12 của các ca còn trong 15 ngày lưu
+  beforeEach(() => { jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-08T05:00:00Z')) })
+  afterEach(() => {
+    listKeysMock.mockReset()
+    jest.restoreAllMocks()
+  })
   const list = (cameraId: unknown, bearer: string, date = '2026-12-07') =>
     request(app).get(`/devices/camera-nodes/${cameraId}/recordings?date=${date}`).set('Authorization', `Bearer ${bearer}`)
   const key = (deviceId: string, startUtc: string, minutes: number) => {
@@ -217,6 +222,17 @@ describe('GET /devices/camera-nodes/:id/recordings', () => {
         { session: 'EVENING_ENTRY', start: '2026-12-07T10:30:00.000Z', end: '2026-12-07T12:00:00.000Z', spans: [], segments: [] },
       ],
     })
+  })
+
+  it('ngày quá 15 ngày lưu (kể cả hôm nay) thì không liệt kê đoạn nào, dù kho còn giữ', async () => {
+    const { camera, t } = await seed()
+    listKeysMock.mockResolvedValue([key(camera.device_id, '2026-12-06T23:00:00Z', 10)])
+    // 24/11 là ngày thứ 15 tính cả hôm nay 08/12: còn liệt kê; 23/11 thì không hỏi kho nữa
+    await list(camera._id, t.owner, '2026-11-24').expect(200)
+    expect(listKeysMock).toHaveBeenCalledTimes(1)
+    const { data } = (await list(camera._id, t.owner, '2026-11-23').expect(200)).body
+    expect(data.sessions.map((session: { segments: unknown[] }) => session.segments)).toEqual([[], []])
+    expect(listKeysMock).toHaveBeenCalledTimes(1)
   })
 
   it('kho không phản hồi thì 503', async () => {

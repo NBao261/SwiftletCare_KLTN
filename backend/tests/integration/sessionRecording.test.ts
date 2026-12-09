@@ -131,6 +131,15 @@ describe('archiveRecordings', () => {
     expect(await files()).toEqual([segmentName('2026-12-06T22:50:00')])
   })
 
+  it('kho lỗi ở camera đầu thì các camera sau chờ lượt tới, không đóng gói lại vô ích', async () => {
+    await cameraWithSegments('cam1', ['2026-12-06T22:40:00', '2026-12-06T22:50:00'])
+    await cameraWithSegments('cam2', ['2026-12-06T22:40:00', '2026-12-06T22:50:00'])
+    putFileMock.mockRejectedValue(new Error('ECONNRESET'))
+    expect(await archiveRecordings(root, 0)).toMatchObject({ archived: 0 })
+    expect(remuxMock).toHaveBeenCalledTimes(1)
+    expect(putFileMock).toHaveBeenCalledTimes(1)
+  })
+
   it('kho lỗi thì bản đóng gói lại cũng bị xoá, file gốc nằm lại trên ổ', async () => {
     const files = await cameraWithSegments('cam1', ['2026-12-06T22:40:00', '2026-12-06T22:50:00'])
     putFileMock.mockRejectedValue(new Error('ECONNRESET'))

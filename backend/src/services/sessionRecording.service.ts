@@ -102,9 +102,11 @@ export function latestSegment(dir: string, fileNames: string[]): Segment | null 
 }
 
 // Chuyển lên kho rồi mới xoá trên ổ; lỗi thì để lại, lần chạy sau thử tiếp
-async function archiveSegments(streamPath: string, closed: Segment[], latest: Segment | null): Promise<number> {
+async function archiveSegments(
+  streamPath: string, closed: Segment[], latest: Segment | null,
+): Promise<{ archived: number; uploadFailed: boolean }> {
   const first = closed[0] ?? latest
-  if (!first) return 0
+  if (!first) return { archived: 0, uploadFailed: false }
   let spans: Array<{ start: number; end: number }>
   try {
     // Hỏi tới hiện tại chỉ khi cần biết đoạn mới nhất còn được ghi thêm không
@@ -112,7 +114,7 @@ async function archiveSegments(streamPath: string, closed: Segment[], latest: Se
     spans = await recordedSpans(streamPath, new Date(first.start), new Date(to))
   } catch (err) {
     logger.warn('Recording spans unavailable, upload postponed', { streamPath, err })
-    return 0
+    return { archived: 0, uploadFailed: false }
   }
   const segments = [...closed]
   const latestSpan = latest && spans.find(item => item.start <= latest.start + 1000 && latest.start < item.end)
@@ -128,14 +130,14 @@ async function archiveSegments(streamPath: string, closed: Segment[], latest: Se
       await putFile(recordingKey(streamPath, { start: segment.start, end: trueEnd(segment, spans) }), playable ?? segment.file, 'video/mp4')
     } catch (err) {
       logger.warn('Recording upload failed, kept on disk', { file: segment.file, err })
-      return archived
+      return { archived, uploadFailed: true }
     } finally {
       if (playable) await fs.rm(playable, { force: true })
     }
     await removeFile(segment.file)
     archived++
   }
-  return archived
+  return { archived, uploadFailed: false }
 }
 
 export async function archiveRecordings(root: string, minFreeBytes = RECORDING_MIN_FREE_BYTES) {
@@ -145,7 +147,8 @@ export async function archiveRecordings(root: string, minFreeBytes = RECORDING_M
 
   let outsideWindows = 0
   let archived = 0
-  const storageReady = recordingStorageAllowed()
+  // Kho lỗi một lần thì các camera sau chờ lượt tới: khỏi đóng gói lại 160 MB mỗi camera rồi bỏ
+  let storageReady = recordingStorageAllowed()
   if (!storageReady) logger.warn('Recordings kept on disk: STORAGE_DRIVER=local would serve them without sign-in')
   for (const name of cameraDirs) {
     const deviceId = name.slice('cam-'.length)
@@ -162,7 +165,11 @@ export async function archiveRecordings(root: string, minFreeBytes = RECORDING_M
     }
     const latest = latestSegment(path.join(root, name), fileNames)
     const latestInWindow = latest && overlapsSessionWindow(latest, schedules.get(deviceId)) ? latest : null
-    if (storageReady) archived += await archiveSegments(name, toArchive, latestInWindow)
+    if (storageReady) {
+      const result = await archiveSegments(name, toArchive, latestInWindow)
+      archived += result.archived
+      if (result.uploadFailed) storageReady = false
+    }
   }
 
   // Kho lỗi lâu và ổ sắp đầy: bỏ đoạn cũ nhất còn trên ổ của mọi camera, trừ đoạn đang ghi
