@@ -67,7 +67,7 @@ export async function updateRule(ruleId: string, user: CurrentUser, input: Recor
   const before = rule.toObject()
   // Đề xuất cũ của Farm Owner còn chờ: chuyên gia chỉ sửa mà chưa bật thì vẫn chờ duyệt, không rơi khỏi hàng đợi việc
   const stillPending = user.role === 'DOMAIN_EXPERT' && rule.pending_approval && !parsed.active
-  // Ghi có điều kiện: chuyên gia vừa bật/tắt thì 409, không để nội dung chưa duyệt chạy
+  // Luật vừa bị xoá giữa lúc đọc và ghi thì 404
   const saved = await RecommendationRule.findOneAndUpdate(
     { _id: rule._id }, { ...parsed, pending_approval: stillPending }, { new: true, runValidators: true },
   )
