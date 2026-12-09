@@ -1,6 +1,6 @@
 // DomainExpertReviewsPage.tsx: Màn hình thẩm định thay đổi tham số, đề xuất sửa tham số và đề xuất hệ số mờ
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle } from 'lucide-react';
 import { useZoneStore } from '@/stores/zoneStore';
@@ -85,8 +85,10 @@ export default function DomainExpertReviewsPage() {
   // Hàng đợi việc mở thẳng tab đề xuất bằng ?tab=proposals
   const [searchParams] = useSearchParams();
   const [activeTab, setActiveTab] = useState<ActiveTab>(searchParams.get('tab') === 'proposals' ? 'proposals' : 'reviews');
-  const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>('PENDING_REVIEW');
-  const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>('PENDING');
+  // Mở từ thông báo (?review=<mã>): xem mọi trạng thái, vì mục đã quyết định không nằm trong "chờ duyệt"
+  const focusId = searchParams.get('review');
+  const [reviewStatusFilter, setReviewStatusFilter] = useState<ParameterReviewStatus | 'ALL'>(focusId ? 'ALL' : 'PENDING_REVIEW');
+  const [proposalStatusFilter, setProposalStatusFilter] = useState<ProposalFilter>(focusId ? 'ALL' : 'PENDING');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // 1. Data hooks với usePaginatedListQuery
@@ -231,6 +233,20 @@ export default function DomainExpertReviewsPage() {
     }
   };
 
+  // Đề xuất sửa tham số cũng mang thông báo parameter_review: mã nằm ở tab Đề xuất thì chuyển sang đó
+  useEffect(() => {
+    if (focusId && parameterProposals.some(review => review._id === focusId)) setActiveTab('proposals');
+  }, [focusId, parameterProposals]);
+  // Cuộn tới thẻ của thông báo khi nó đã hiện, một lần cho mỗi mã
+  const hasFocusedCard = Boolean(focusId) && (activeTab === 'reviews'
+    ? reviews.some(review => review._id === focusId)
+    : proposals.some(proposal => proposal._id === focusId) || parameterProposals.some(review => review._id === focusId));
+  useEffect(() => {
+    if (focusId && hasFocusedCard) document.getElementById(`review-${focusId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [focusId, hasFocusedCard, activeTab]);
+  // Thẻ của thông báo được viền nổi bật
+  const focusClass = (id: string): string => (id === focusId ? 'rounded-2xl ring-2 ring-climateOrange ring-offset-2' : '');
+
   const isReviewFiltered = reviewStatusFilter !== 'ALL';
   const isProposalFiltered = proposalStatusFilter !== 'ALL';
 
@@ -274,15 +290,16 @@ export default function DomainExpertReviewsPage() {
     return (
       <div className="grid grid-cols-1 gap-4">
         {reviews.map((review) => (
-          <ParameterReviewCard
-            key={review._id}
-            review={review}
-            onAccept={handleAcceptReview}
-            onRevert={handleRevertReview}
-            isProcessing={processingId === review._id}
-            readOnly={!isExpert}
-            places={places}
-          />
+          <div key={review._id} id={`review-${review._id}`} className={focusClass(review._id)}>
+            <ParameterReviewCard
+              review={review}
+              onAccept={handleAcceptReview}
+              onRevert={handleRevertReview}
+              isProcessing={processingId === review._id}
+              readOnly={!isExpert}
+              places={places}
+            />
+          </div>
         ))}
       </div>
     );
@@ -331,26 +348,29 @@ export default function DomainExpertReviewsPage() {
     return (
       <div className="grid grid-cols-1 gap-4">
         {parameterProposals.map((review) => (
-          <ParameterProposalCard
-            // Backend cập nhật đề xuất cảnh báo giả tại chỗ: đổi key để ô nhập lấy lại giá trị mới
-            key={`${review._id}-${review.updated_at}`}
-            review={review}
-            places={places}
-            canDecide={canDecide}
-            onApply={handleApplyParameterProposal}
-            onReject={handleRejectParameterProposal}
-            isProcessing={processingId === review._id}
-          />
+          <div key={review._id} id={`review-${review._id}`} className={focusClass(review._id)}>
+            <ParameterProposalCard
+              // Backend cập nhật đề xuất cảnh báo giả tại chỗ: đổi key để ô nhập lấy lại giá trị mới
+              key={`${review._id}-${review.updated_at}`}
+              review={review}
+              places={places}
+              canDecide={canDecide}
+              onApply={handleApplyParameterProposal}
+              onReject={handleRejectParameterProposal}
+              isProcessing={processingId === review._id}
+            />
+          </div>
         ))}
         {proposals.map((proposal) => (
-          <CoefficientProposalCard
-            key={proposal._id}
-            proposal={proposal}
-            onApprove={handleApproveProposal}
-            onReject={handleRejectProposal}
-            isProcessing={processingId === proposal._id}
-            readOnly={!canDecide}
-          />
+          <div key={proposal._id} id={`review-${proposal._id}`} className={focusClass(proposal._id)}>
+            <CoefficientProposalCard
+              proposal={proposal}
+              onApprove={handleApproveProposal}
+              onReject={handleRejectProposal}
+              isProcessing={processingId === proposal._id}
+              readOnly={!canDecide}
+            />
+          </div>
         ))}
       </div>
     );

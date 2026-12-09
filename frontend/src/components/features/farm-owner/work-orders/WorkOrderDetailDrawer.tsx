@@ -1,9 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   WORK_ORDER_STATUS_TONE, hasChecklist, needsDeviceRegistration, workOrderActions, type OwnerAction, type WorkOrderActor,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
-import { DEVICE_SETUP_PATH, type DeviceSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
+import { pendingChanges, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
+import { DEVICE_SETUP_PATH, installationSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
+import { useInstallationPlan } from '@/hooks/shared/useInstallationPlans';
 import { Badge, Button, ConfirmModal, LoadingSkeleton, type BadgeTone } from '@/components/ui';
 import { Drawer } from '@/components/ui/Drawer';
 import { NO_VALUE } from '@/constants/display';
@@ -85,35 +87,40 @@ export default function WorkOrderDetailDrawer({
   const push = useToastStore(state => state.push);
   const navigate = useNavigate();
   const { recordChecklist } = useWorkOrderActions();
-  // Mục checklist chờ xác nhận ghi Lỗi khi thiết bị lắp đặt chưa đăng ký (là báo thiết bị hỏng)
-  const [pendingDefect, setPendingDefect] = useState<{ itemIndex: number; note?: string | null } | null>(null);
+  // Tick trước, lưu một lần: kết quả chọn chưa lưu nằm trong nháp, chỉ nút Lưu mới gọi backend
+  const [draft, setDraft] = useState<ChecklistDraft>({});
+  // Ghi Lỗi khi thiết bị lắp đặt chưa đăng ký là báo thiết bị hỏng: hỏi xác nhận trước khi lưu
+  const [isDefectConfirmOpen, setIsDefectConfirmOpen] = useState(false);
+  // Mở phiếu khác thì bỏ nháp của phiếu trước
+  useEffect(() => { setDraft({}); setIsDefectConfirmOpen(false); }, [workOrderId]);
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
-  // Đổi kết quả thì giữ ghi chú cũ, vì backend xoá ghi chú khi không gửi
-  function recordItem(itemIndex: number, result: ChecklistResult, current: { result: ChecklistResult | null; note?: string | null }): void {
-    if (!workOrder || current.result === result) return;
-    if (result === 'DEFECT' && needsDeviceRegistration(workOrder)) {
-      setPendingDefect({ itemIndex, note: current.note });
-      return;
-    }
-    saveItem(itemIndex, result, current.note);
-  }
-  function saveItem(itemIndex: number, result: ChecklistResult, note?: string | null): void {
+  const changes = workOrder ? pendingChanges(workOrder.checklist ?? [], draft) : [];
+  // Lưu lần lượt từng mục đổi (cùng một phiếu, tránh ghi đè nhau); lỗi thì dừng, mục đã lưu rời khỏi nháp, mục còn lại giữ để thử lại
+  async function saveChecklist(): Promise<void> {
     if (!workOrder) return;
-    recordChecklist.mutate(
-      { workOrder, itemIndex, result, note },
-      {
-        onSuccess: () => { push(t('checklist.saved')); setPendingDefect(null); },
-        onError: error => push(apiErrorMessage(error), 'error'),
-      },
-    );
+    setIsDefectConfirmOpen(false);
+    for (const change of changes) {
+      try {
+        await recordChecklist.mutateAsync({ workOrder, ...change });
+      } catch (saveError) {
+        push(apiErrorMessage(saveError), 'error');
+        return;
+      }
+      setDraft(previous => { const { [change.itemIndex]: _saved, ...rest } = previous; return rest; });
+    }
+    push(t('checklist.savedAll'));
   }
-  // Mở thiết lập thiết bị với nhà và Zone của phiếu điền sẵn; camera không có Zone thì tự chọn
+  function requestSave(): void {
+    if (workOrder && needsDeviceRegistration(workOrder) && changes.some(change => change.result === 'DEFECT')) setIsDefectConfirmOpen(true);
+    else void saveChecklist();
+  }
+  // Dòng kế hoạch của phiếu lắp đặt: cho biết đây là Bộ điều khiển hay camera và mã máy cần thiết lập
+  const installationPlan = useInstallationPlan(workOrder?.kind === 'INSTALLATION' ? workOrder.installation_plan_id : null);
+  const installationLine = installationPlan.data?.devices.find(line => line._id === workOrder?.installation_line_id);
+  // Mở thiết lập đúng thiết bị của phiếu: loại, mã máy, nhà (và Zone của Bộ điều khiển) điền sẵn
   function openDeviceSetup(order: WorkOrder): void {
-    const state: DeviceSetupState | undefined = order.zone_id
-      ? { location: { farmId: order.farm_id, houseId: order.house_id, zoneId: order.zone_id }, returnTo: '/work-orders' }
-      : undefined;
-    navigate(DEVICE_SETUP_PATH, { state });
+    navigate(DEVICE_SETUP_PATH, { state: installationSetupState(order, installationLine) });
   }
 
   return (
@@ -270,24 +277,31 @@ export default function WorkOrderDetailDrawer({
                       </div>
                       {entry.repair_work_order_id && <span className="text-xs font-semibold text-safetyOrange">{t('detail.checklistRepair')}</span>}
                       {canRecordChecklist && (
-                        <div className="flex gap-2 pt-1">
+                        <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1">
                           {/* Phiếu lắp đặt đã đăng ký thiết bị: thiết bị hỏng đi luồng thay thiết bị, backend từ chối Lỗi (409) */}
                           {(workOrder.kind === 'INSTALLATION' && workOrder.node_id ? ['OK'] as const : ['OK', 'DEFECT'] as const).map(result => (
-                            <Button
-                              key={result}
-                              size="sm"
-                              variant={entry.result === result ? 'primary' : 'secondary'}
-                              disabled={recordChecklist.isPending}
-                              onClick={() => recordItem(index, result, entry)}
-                            >
+                            <label key={result} className="flex cursor-pointer items-center gap-2 text-sm text-charcoal">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 rounded accent-charcoal"
+                                checked={(draft[index] ?? entry.result) === result}
+                                disabled={recordChecklist.isPending}
+                                onChange={() => setDraft(previous => toggleDraft(previous, index, result, entry.result))}
+                              />
                               {t(`checklist.${result}`)}
-                            </Button>
+                            </label>
                           ))}
                         </div>
                       )}
                     </li>
                   ))}
                 </ol>
+                {canRecordChecklist && (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="text-xs text-warmGray">{changes.length > 0 ? t('checklist.unsaved', { n: changes.length }) : t('checklist.hint')}</span>
+                    <Button size="sm" disabled={changes.length === 0} loading={recordChecklist.isPending} onClick={requestSave}>{t('checklist.save')}</Button>
+                  </div>
+                )}
               </section>
             )}
 
@@ -383,14 +397,14 @@ export default function WorkOrderDetailDrawer({
         </div>
       )}
       <ConfirmModal
-        open={Boolean(pendingDefect)}
+        open={isDefectConfirmOpen}
         title={t('checklist.defectConfirmTitle')}
         description={t('checklist.defectConfirmDesc')}
         confirmLabel={t('checklist.defectConfirm')}
         danger
         loading={recordChecklist.isPending}
-        onCancel={() => setPendingDefect(null)}
-        onConfirm={() => pendingDefect && saveItem(pendingDefect.itemIndex, 'DEFECT', pendingDefect.note)}
+        onCancel={() => setIsDefectConfirmOpen(false)}
+        onConfirm={() => void saveChecklist()}
       />
     </Drawer>
   );

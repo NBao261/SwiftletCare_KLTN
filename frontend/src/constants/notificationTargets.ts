@@ -2,9 +2,16 @@ import { canAccessPath } from '@/constants/roles'
 import { HEALTH_REPORT_PATH, type HealthReportState } from '@/components/common/healthReport.utils'
 import type { AppNotification, Role } from '@/types'
 
+// Việc trang đích mở sẵn khi vào từ thông báo; id đi qua history state, không lên URL (FE_Design 13.16)
+export interface NotificationFocusState {
+  workOrderId?: string
+  deviceId?: string
+  healthDayId?: string
+}
+
 export interface NotificationTarget {
   path: string
-  state?: HealthReportState
+  state?: HealthReportState | NotificationFocusState
 }
 
 // Trang mở ra khi bấm một thông báo trong ứng dụng; null = chỉ đánh dấu đã đọc
@@ -21,11 +28,14 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
   } else if (ref.kind === 'health_report') {
     target = { path: HEALTH_REPORT_PATH, state: { reportId: ref.id } }
   } else if (ref.kind === 'health_day') {
-    target = { path: '/health' }
+    target = { path: '/health', state: { healthDayId: ref.id } }
   } else if (ref.kind === 'expert_decision') {
     target = { path: '/domain-expert/history' }
-  } else if (ref.kind === 'parameter_review' || ref.kind === 'coefficient_proposal') {
-    target = { path: '/domain-expert/reviews' }
+  } else if (ref.kind === 'parameter_review') {
+    // trang tự chọn tab đúng loại và bỏ lọc "chờ duyệt" để mục đã quyết định vẫn hiện
+    target = { path: `/domain-expert/reviews?review=${ref.id}` }
+  } else if (ref.kind === 'coefficient_proposal') {
+    target = { path: `/domain-expert/reviews?tab=proposals&review=${ref.id}` }
   } else if (ref.kind === 'weather_rules') {
     // đề xuất luật của Farm Owner chờ duyệt; trang chọn nhà ở thanh lọc
     target = { path: '/domain-expert/weather-rules' }
@@ -35,11 +45,12 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
     target = { path: '/domain-expert/recommendation-rules' }
   } else if (ref.kind === 'harvest_cycle') {
     // Lời nhắc viết kết luận mùa vụ: chuyên gia viết ở trang báo cáo và kết luận
-    target = { path: '/domain-expert/reports' }
+    target = { path: '/domain-expert/reports?tab=harvest-cycles' }
   } else if (ref.kind === 'work_order') {
-    target = { path: '/work-orders' }
+    target = { path: '/work-orders', state: { workOrderId: ref.id } }
   } else if (ref.kind === 'device_action') {
-    target = { path: '/devices' }
+    // Trang Thiết bị của Administrator là bảng khác, không có ngăn chi tiết theo mã
+    target = role === 'ADMIN' ? { path: '/devices' } : { path: '/devices', state: { deviceId: ref.id } }
   } else if (ref.kind === 'invitation') {
     // tìm lời mời rồi mở trang chấp nhận / từ chối như link trong thư
     target = { path: `/invitations/received/${ref.id}` }

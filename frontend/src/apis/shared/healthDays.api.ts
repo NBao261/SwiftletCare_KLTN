@@ -14,6 +14,8 @@ export interface HealthDayScope {
 
 // trạng thái ngày, đánh giá sau khi xem trạng thái, CSV, mức chỉ số, báo cáo theo nhà
 export const healthDayApi = {
+  // Một ngày theo mã: thông báo ngày đánh giá mở tới đây, không phụ thuộc nhà đang lọc
+  get: (dayId: string) => api.get<ApiResponse<HouseHealthDay>>(`/health-reports/days/${dayId}`),
   list: (scope: HealthDayScope & { myRatingState?: HealthRatingState }) =>
     api.get<ApiResponse<HouseHealthDay[]>>('/health-reports/days', { params: scope }),
   rate: (dayId: string, input: { rating: HealthRatingValue; note?: string }) =>

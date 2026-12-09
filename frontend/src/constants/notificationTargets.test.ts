@@ -16,8 +16,9 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
   })
 
   it('mục duyệt, đề xuất, lịch sử quyết định mở khu chuyên gia khi role vào được', () => {
-    expect(notificationTarget(of('parameter_review'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews' })
-    expect(notificationTarget(of('coefficient_proposal'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews' })
+    // mục duyệt mở đúng thẻ (?review=), đề xuất hệ số mở thẳng tab Đề xuất
+    expect(notificationTarget(of('parameter_review', 'p1'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews?review=p1' })
+    expect(notificationTarget(of('coefficient_proposal', 'c1'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reviews?tab=proposals&review=c1' })
     expect(notificationTarget(of('expert_decision'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/history' })
   })
 
@@ -25,7 +26,7 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
     expect(notificationTarget(of('weather_rules'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/weather-rules' })
     expect(notificationTarget(of('config_profile'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/profiles' })
     expect(notificationTarget(of('recommendation_rule'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/recommendation-rules' })
-    expect(notificationTarget(of('harvest_cycle'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reports' })
+    expect(notificationTarget(of('harvest_cycle'), 'DOMAIN_EXPERT')).toEqual({ path: '/domain-expert/reports?tab=harvest-cycles' })
   })
 
   it('role không vào được trang đích thì chỉ đánh dấu đã đọc (null), không đưa về /403', () => {
@@ -33,13 +34,16 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
   })
 
   it('Work Order, thao tác thiết bị, ngày đánh giá', () => {
-    expect(notificationTarget(of('work_order'), 'FARM_OWNER')).toEqual({ path: '/work-orders' })
-    // Thợ làm phiếu trên web từ G-33: thông báo phiếu mở đúng trang
-    expect(notificationTarget(of('work_order'), 'FARM_TECHNICIAN')).toEqual({ path: '/work-orders' })
-    expect(notificationTarget(of('device_action'), 'FARM_OWNER')).toEqual({ path: '/devices' })
-    expect(notificationTarget(of('health_day'), 'FARM_OWNER')).toEqual({ path: '/health' })
+    // mở đúng phiếu, đúng thiết bị, đúng ngày: mã đi qua history state
+    expect(notificationTarget(of('work_order', 'w1'), 'FARM_OWNER')).toEqual({ path: '/work-orders', state: { workOrderId: 'w1' } })
+    // Thợ làm phiếu trên web từ G-33: thông báo phiếu mở đúng phiếu
+    expect(notificationTarget(of('work_order', 'w1'), 'FARM_TECHNICIAN')).toEqual({ path: '/work-orders', state: { workOrderId: 'w1' } })
+    expect(notificationTarget(of('device_action', 'd1'), 'FARM_OWNER')).toEqual({ path: '/devices', state: { deviceId: 'd1' } })
+    // trang Thiết bị của Administrator không có ngăn chi tiết theo mã
+    expect(notificationTarget(of('device_action', 'd1'), 'ADMIN')).toEqual({ path: '/devices' })
+    expect(notificationTarget(of('health_day', 'h1'), 'FARM_OWNER')).toEqual({ path: '/health', state: { healthDayId: 'h1' } })
     // Thợ đánh giá ngày trên web từ G-33
-    expect(notificationTarget(of('health_day'), 'FARM_TECHNICIAN')).toEqual({ path: '/health' })
+    expect(notificationTarget(of('health_day', 'h1'), 'FARM_TECHNICIAN')).toEqual({ path: '/health', state: { healthDayId: 'h1' } })
   })
 
   it('không có ref: Administrator mở yêu cầu tài khoản, role khác không mở trang nào', () => {

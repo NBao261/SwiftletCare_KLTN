@@ -14,6 +14,15 @@ export function useInstallationPlans(query: ListInstallationPlansQuery, options?
   })
 }
 
+// Một kế hoạch theo mã; chỉ tải khi có mã (phiếu lắp đặt mở thiết lập đúng máy của dòng)
+export function useInstallationPlan(planId: string | null | undefined) {
+  return useQuery({
+    queryKey: [KEY, 'one', planId],
+    queryFn: () => installationPlansApi.get(planId as string).then(response => response.data.data),
+    enabled: Boolean(planId),
+  })
+}
+
 // Một tab gộp nhiều trạng thái: mỗi trạng thái một lần gọi, mới gửi trước
 // ponytail: chỉ trang đầu 100 kế hoạch mỗi trạng thái, thêm phân trang khi một cài đặt có nhiều hơn
 export function useInstallationPlansByStatus(statuses: InstallationPlanStatus[]) {

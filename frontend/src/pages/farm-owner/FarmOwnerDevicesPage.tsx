@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PlusIcon } from '@phosphor-icons/react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 
 import ScopeFilter from '@/components/common/ScopeFilter';
 import ChoiceChips from '@/components/ui/ChoiceChips';
@@ -20,6 +20,7 @@ import { useTranslation } from '@/hooks/common/useTranslation';
 import { useDeviceInventory } from '@/hooks/farm-owner/useDeviceInventory';
 import { useDeviceOpenItems } from '@/hooks/farm-owner/useDeviceOpenItems';
 import { useScopeFilter } from '@/hooks/shared/useScopeFilter';
+import { useZoneStore } from '@/stores/zoneStore';
 import type { DeviceStatus } from '@/types';
 
 // Tab "Cần xử lý" đứng ngay sau "Tất cả": thiết bị mất kết nối, camera lỗi hoặc còn cảnh báo thiết bị mở
@@ -79,6 +80,27 @@ export default function FarmOwnerDevicesPage(): JSX.Element {
   // Bấm một dòng mở khung chi tiết bên phải; giữ id rồi tra lại dòng để khung theo số mới nhất, thiết bị gỡ đi thì khung tự đóng
   const [openDeviceId, setOpenDeviceId] = useState<string>();
   const openRow = useMemo(() => allRows.find(row => row.device.id === openDeviceId), [allRows, openDeviceId]);
+
+  // Bấm thông báo thao tác thiết bị: mở ngăn của thiết bị đó; thiết bị ngoài nhà đang lọc thì nới ra mọi trang trại một lần
+  const location = useLocation();
+  const linkedDeviceId = (location.state as { deviceId?: string } | null)?.deviceId;
+  const setScopeFarm = useZoneStore(state => state.setScopeFarm);
+  // Mỗi lượt điều hướng xử lý một lần: đóng ngăn rồi danh sách làm mới không mở lại
+  const handledKey = useRef<string>();
+  const widenedKey = useRef<string>();
+  useEffect(() => {
+    if (!linkedDeviceId || isLoadingScope || isLoading || handledKey.current === location.key) return;
+    if (allRows.some(row => row.device.id === linkedDeviceId)) {
+      handledKey.current = location.key;
+      setChosenTab('all');
+      setOpenDeviceId(linkedDeviceId);
+    } else if (widenedKey.current !== location.key) {
+      widenedKey.current = location.key;
+      setScopeFarm('', '');
+    } else {
+      handledKey.current = location.key;
+    }
+  }, [linkedDeviceId, location.key, allRows, isLoadingScope, isLoading, setScopeFarm]);
 
   let body = (
     <>
