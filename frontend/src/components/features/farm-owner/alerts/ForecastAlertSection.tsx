@@ -3,7 +3,8 @@ import { useMemo } from 'react';
 import LineChartPanel from '@/components/features/farm-owner/analytics/LineChartPanel';
 import { SERIES_COLORS } from '@/components/features/farm-owner/analytics/analytics.constants';
 import { forecastChartData } from '@/components/features/farm-owner/alerts/forecastAlert';
-import { LoadingSkeleton } from '@/components/ui';
+import { ChartEmptyFrame, LoadingSkeleton } from '@/components/ui';
+import LoadError from '@/components/ui/LoadError';
 import { alertsDict } from '@/constants/alerts.i18n';
 import { isAlertFinished } from '@/constants/severity';
 import { useTranslation } from '@/hooks/common/useTranslation';
@@ -19,7 +20,7 @@ const UNIT: Record<ForecastMetric, string> = { humidity: '%', temperature: '°C'
 export default function ForecastAlertSection({ alert }: { alert: Alert }): JSX.Element | null {
   const { t, exact } = useTranslation(alertsDict);
   const isOpen = !isAlertFinished(alert.status);
-  const { data, isLoading, isError } = useForecast(isOpen ? alert.zone_id : undefined);
+  const { data, isLoading, isError, error, refetch } = useForecast(isOpen ? alert.zone_id : undefined);
   const predictedAtAlert = alert.metadata?.predicted as { metric?: ForecastMetric } | undefined;
   const metric: ForecastMetric = predictedAtAlert?.metric === 'temperature' ? 'temperature' : 'humidity';
   const unit = UNIT[metric];
@@ -51,8 +52,8 @@ export default function ForecastAlertSection({ alert }: { alert: Alert }): JSX.E
 
   const withUnit = (value: number) => `${exact(value, 1)}${unit}`;
   let body = <LoadingSkeleton className="h-56 w-full" />;
-  if (!isLoading && isError) body = <p className="text-sm text-warmGray">{t('forecast.loadFailed')}</p>;
-  if (!isLoading && !isError && !chart) body = <p className="text-sm text-warmGray">{t('forecast.empty')}</p>;
+  if (!isLoading && isError) body = <LoadError title={t('forecast.loadFailed')} error={error} onRetry={() => void refetch()} />;
+  if (!isLoading && !isError && !chart) body = <ChartEmptyFrame message={t('forecast.empty')} className="h-52" />;
   if (!isLoading && !isError && chart && data) {
     const limits = data.thresholds[metric];
     const predicted = data.predicted?.metric === metric ? data.predicted : null;
