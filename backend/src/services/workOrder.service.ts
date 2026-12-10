@@ -1284,16 +1284,52 @@ async function commissionInstallationLine(wo: IWorkOrder, now: Date): Promise<vo
     { $set: { 'devices.$.commissioned_at': now } },
     { new: true },
   )
-  if (!plan || plan.status !== 'INSTALLING' || plan.devices.some(d => !d.commissioned_at)) return
+  if (plan) await settleInstallationPlan(plan, now)
+}
+
+const PLAN_EMPTIED_REASON = 'Mọi thiết bị trong kế hoạch đã gỡ khỏi nhà'
+
+// Đóng kế hoạch khi mọi thiết bị còn trong nhà đã vận hành. Thiết bị đã gỡ khỏi nhà không bao giờ chạy đủ dữ liệu:
+// chờ nó thì kế hoạch không đóng được và nhà không lập được kế hoạch mới
+async function settleInstallationPlan(plan: IInstallationPlan, now: Date): Promise<boolean> {
+  if (plan.status !== 'INSTALLING') return false
+  const gone = { _id: { $in: plan.devices.flatMap(d => d.node_id ?? []) }, decommissioned_at: { $ne: null } }
+  const removed = new Set((await Promise.all([SensorNode.find(gone).distinct('_id'), CameraNode.find(gone).distinct('_id')])).flat().map(String))
+  const rest = plan.devices.filter(d => !removed.has(String(d.node_id)))
+  if (rest.some(d => !d.commissioned_at)) return false
+  // Đóng phiếu trước: lỗi giữa chừng thì lượt sau còn làm lại được
+  const removedLines = plan.devices.filter(d => removed.has(String(d.node_id))).map(d => d._id)
+  for (const wo of await WorkOrder.find({ installation_plan_id: plan._id, installation_line_id: { $in: removedLines }, is_open: true })) {
+    await transition(wo, OPEN_WORK_ORDER_STATUSES, 'CANCELLED', { closed_at: now, cancel_reason: 'Thiết bị đã gỡ khỏi nhà' },
+      undefined, 'Thiết bị đã gỡ khỏi nhà')
+  }
+  const commissioned = rest.length > 0
   const done = await InstallationPlan.findOneAndUpdate(
-    { _id: plan._id, status: 'INSTALLING' }, { $set: { status: 'COMMISSIONED', commissioned_at: now } }, { new: true },
+    { _id: plan._id, status: 'INSTALLING' },
+    { $set: commissioned ? { status: 'COMMISSIONED', commissioned_at: now } : { status: 'CANCELLED', cancelled_at: now, cancel_reason: PLAN_EMPTIED_REASON } },
+    { new: true },
   )
-  if (!done) return
+  if (!done) return false
   const house = await House.findById(plan.house_id).select('name').lean()
-  const message = { title: `Nhà "${house?.name ?? ''}" đã vào vận hành`, body: 'Mọi thiết bị trong kế hoạch lắp đặt đã chạy đủ dữ liệu và được duyệt.' }
+  const message = commissioned
+    ? { title: `Nhà "${house?.name ?? ''}" đã vào vận hành`, body: 'Mọi thiết bị còn lắp trong kế hoạch đã chạy đủ dữ liệu và được duyệt.' }
+    : { title: `Kế hoạch lắp đặt nhà "${house?.name ?? ''}" đã đóng`, body: `${PLAN_EMPTIED_REASON}. Có thể lập kế hoạch mới.` }
   const target = { ref: { kind: 'installation_plan' as const, id: String(plan._id) }, scope: { farm_id: plan.farm_id, house_id: plan.house_id } }
   await Promise.all((await ownerIdsOf(plan.farm_id)).map(id => notifyUser(id, { ...message, ...target })))
   await notifyAdmins({ ...message, ...target })
+  return true
+}
+
+export async function closeSettledInstallationPlans(now = new Date()): Promise<number> {
+  let closed = 0
+  for (const plan of await InstallationPlan.find({ status: 'INSTALLING' })) {
+    try {
+      if (await settleInstallationPlan(plan, now)) closed++
+    } catch (err) {
+      if (!(err instanceof AppError && err.statusCode === 409)) logger.error('Đóng kế hoạch lắp đặt thất bại', { planId: String(plan._id), err })
+    }
+  }
+  return closed
 }
 
 const READING_LABEL: Record<typeof RS485_FIELDS[number], string> = {

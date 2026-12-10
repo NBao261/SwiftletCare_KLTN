@@ -16,7 +16,7 @@ import { WorkOrder } from '@/models/workOrder.model'
 import { notifyAdmins, notifyUser } from '@/services/notification.service'
 import * as provisionedDeviceService from '@/services/provisionedDevice.service'
 import { createProvisionedDevice } from '@/services/provisionedDevice.service'
-import { installationChecklist, verifyInstallationWorkOrders } from '@/services/workOrder.service'
+import { installationChecklist, closeSettledInstallationPlans, verifyInstallationWorkOrders } from '@/services/workOrder.service'
 import type { Role } from '@/types'
 import { seedOwnerFarm, useTestDb } from '../helpers/ownerFarm'
 
@@ -327,6 +327,42 @@ describe('kế hoạch lắp đặt', () => {
     const lineA = (await ctx.owner$.get(`/installation-plans/${idA}`).expect(200)).body.data.devices[0]
     expect(lineA.node._id).toBe(regA.body.data._id)
     expect(lineA.zone_id).toBe(String(ctx.zone._id))
+  })
+
+  it('thiết bị đã gỡ khỏi nhà không giữ kế hoạch mở: đóng theo thiết bị còn lại và lập được kế hoạch mới', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'cam-a' }).expect(200)
+    const cam = await ctx.tech$.post('/devices/camera-nodes/register', {
+      device_id: 'cam-a', house_id: String(ctx.house._id), secret_key: ctx.keys['cam-a'],
+    }).expect(201)
+    await InstallationPlan.updateOne({ _id: id }, { $set: { 'devices.0.commissioned_at': new Date(), 'devices.1.commissioned_at': new Date() } })
+
+    // Camera còn trong nhà mà chưa duyệt: kế hoạch vẫn mở
+    expect(await closeSettledInstallationPlans()).toBe(0)
+    await CameraNode.updateOne({ _id: cam.body.data._id }, { decommissioned_at: new Date() })
+    expect(await closeSettledInstallationPlans()).toBe(1)
+    expect((await InstallationPlan.findById(id).lean())!.status).toBe('COMMISSIONED')
+    expect((await workOrderOf(id, 2)).status).toBe('CANCELLED')
+    expect(await closeSettledInstallationPlans()).toBe(0)
+    await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 1, zones: [] }).expect(201)
+  })
+
+  it('mọi thiết bị trong kế hoạch đang lắp đã gỡ khỏi nhà thì kế hoạch bị huỷ', async () => {
+    const ctx = await seed()
+    const created = await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 1, zones: [] }).expect(201)
+    const id = created.body.data._id as string
+    await ctx.owner$.post(`/installation-plans/${id}/submit`).expect(200)
+    await ctx.admin$.post(`/installation-plans/${id}/allocate`, { items: [{ index: 0, provisioned_device_id: await ctx.stock('cam-a') }] }).expect(200)
+    await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'cam-a' }).expect(200)
+    const cam = await ctx.tech$.post('/devices/camera-nodes/register', {
+      device_id: 'cam-a', house_id: String(ctx.house._id), secret_key: ctx.keys['cam-a'],
+    }).expect(201)
+    await CameraNode.updateOne({ _id: cam.body.data._id }, { decommissioned_at: new Date() })
+    expect(await closeSettledInstallationPlans()).toBe(1)
+    const plan = (await InstallationPlan.findById(id).lean())!
+    expect(plan.status).toBe('CANCELLED')
+    expect(plan.cancel_reason).toContain('gỡ khỏi nhà')
   })
 
   it('mục checklist hỏng không xin được máy thay thì không được ghi', async () => {
