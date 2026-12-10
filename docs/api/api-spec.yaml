@@ -3644,7 +3644,8 @@ paths:
             (FARM-FR-008) — gỡ trong 24 giờ, `device_id` chưa đăng ký lại, chưa có thiết bị khác đang chạy thế chỗ;
             mỗi dòng kèm `restorable_until` (date-time). Cùng điều kiện với `POST …/{id}/restore`.
             `recordings` — cần `houseId`, cùng quyền với `GET …/{id}/recordings`: camera của nhà đã gỡ trong 15 ngày giữ bản ghi
-            (BR-36), để trang xem lại vẫn chọn được (VISION-FR-021); mới gỡ trước.
+            (BR-36), để trang xem lại vẫn chọn được (VISION-FR-021); mới gỡ trước. `device_id` là mã gốc (bản ghi của camera
+            đã đăng ký lại ở chỗ khác lưu `<mã>#retired-<ms>`, ở đây đã bỏ hậu tố). Thiếu `houseId` → 400.
       responses:
         "200":
           {
@@ -3690,8 +3691,11 @@ paths:
                   },
               },
           }
+        "400":
+          description: "removed=recordings mà thiếu houseId"
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
         "403":
-          description: "removed=recent khi không phải Farm Owner"
+          description: "removed=recent khi không phải Farm Owner hay Farm Technician; removed=recordings khi không xem lại được bản ghi của nhà (người ngoài farm, thợ không được giao nhà, Administrator)"
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
         "422": { $ref: "#/components/responses/ValidationError" }
 

@@ -3,7 +3,7 @@ import { vnDateOf } from '@/utils/countingSchedule.util'
 
 export interface StoredSegment { key: string; start: number; end: number }
 
-// Giữ 15 ngày kể cả hôm nay (BR-36); kho có thể còn đoạn cũ hơn (tải lại làm vòng đời của kho tính lại từ đầu) nhưng không liệt kê
+// Giữ 15 ngày kể cả hôm nay; kho có thể còn đoạn cũ hơn (tải lại làm vòng đời của kho tính lại từ đầu) nhưng không liệt kê
 export const RECORDING_RETENTION_DAYS = 15
 
 export function withinRetention(day: string): boolean {

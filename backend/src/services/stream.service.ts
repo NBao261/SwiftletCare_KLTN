@@ -33,7 +33,7 @@ function safeEqual(a: unknown, b: string | undefined): boolean {
 }
 
 // Quyền trước cấu hình: người không có quyền luôn nhận 403, không phải 503
-// removed: camera đã gỡ trong số ngày giữ bản ghi vẫn xem lại được (BR-36); xem trực tiếp thì không
+// removed: camera đã gỡ trong số ngày giữ bản ghi vẫn xem lại được; xem trực tiếp thì không
 async function viewableCamera(cameraNodeId: string, user: CurrentUser, removed = false) {
   const node = await CameraNode.findOne({ _id: cameraNodeId, ...(removed ? {} : IN_SERVICE) })
     .select('device_id house_id registered_at decommissioned_at').lean()

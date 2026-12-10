@@ -255,10 +255,18 @@ describe('GET /devices/camera-nodes/:id/recordings', () => {
     expect(starts((await list(again._id, t.owner).expect(200)).body)).toEqual(['2026-12-06T23:30:00.000Z'])
 
     // Danh sách camera đã gỡ còn bản ghi; xem trực tiếp thì không
-    const removed = await request(app).get(`/devices/camera-nodes?houseId=${camera.house_id}&removed=recordings`)
-      .set('Authorization', `Bearer ${t.expert}`).expect(200)
-    expect(removed.body.data.map((node: { _id: string }) => node._id)).toEqual([String(camera._id)])
+    const removedList = (bearer: string, query = `houseId=${camera.house_id}&removed=recordings`) =>
+      request(app).get(`/devices/camera-nodes?${query}`).set('Authorization', `Bearer ${bearer}`)
+    const removed = await removedList(t.expert).expect(200)
+    // device_id gốc, không có hậu tố retired
+    expect(removed.body.data.map((node: { _id: string; device_id: string }) => [node._id, node.device_id]))
+      .toEqual([[String(camera._id), camera.device_id]])
     await getToken(camera._id, t.owner).expect(404)
+    // Cùng quyền với xem lại: người ngoài farm và Administrator bị chặn; thiếu houseId thì 400
+    await removedList(t.stranger).expect(403)
+    const admin = await User.create({ email: `admin-rec${seq}@test.vn`, password_hash: 'password123', full_name: 'admin', role: 'ADMIN' })
+    await removedList(tokenFor(admin._id, 'ADMIN')).expect(403)
+    await removedList(t.owner, 'removed=recordings').expect(400)
 
     // Gỡ quá 15 ngày thì hết
     await CameraNode.updateOne({ _id: camera._id }, { decommissioned_at: new Date('2026-11-20T00:00:00Z') })

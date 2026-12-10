@@ -40,21 +40,28 @@ async function earlierVerdicts(alert: IAlert) {
 // Phiên đếm đã ghi của nhà chứa lúc cảnh báo (phiên chiều khi xét tỷ lệ chim về); có thể đã bị xoá, trang xem lại báo thiếu
 async function sessionRecording(houseId: unknown, at: Date, eveningOf?: string) {
   if (!houseId) return null
-  const [camera, house] = await Promise.all([
-    CameraNode.findOne({ house_id: houseId, ...IN_SERVICE }).sort({ _id: 1 }).select('_id').lean(),
-    House.findById(houseId).select('farm_id counting_schedule_history').lean(),
-  ])
-  if (!camera || !house) return null
+  const house = await House.findById(houseId).select('farm_id counting_schedule_history').lean()
+  if (!house) return null
   const date = eveningOf ?? vnDateOf(at)
   const windows = windowsOn(scheduleOn(house.counting_schedule_history, date), date)
   const sessions = [['MORNING_EXIT', windows.morning], ['EVENING_ENTRY', windows.evening]] as const
-  const place = { farm_id: String(house.farm_id), house_id: String(house._id), camera_node_id: String(camera._id), date }
+  let picked: { session: (typeof sessions)[number][0]; at: Date } | null = null
   for (const [session, window] of sessions) {
     const { start, end } = windowInterval(date, window)
-    if (eveningOf && session === 'EVENING_ENTRY') return { ...place, session, at: start.toISOString() }
-    if (!eveningOf && at >= start && at < end) return { ...place, session, at: at.toISOString() }
+    if (eveningOf && session === 'EVENING_ENTRY') picked = { session, at: start }
+    else if (!eveningOf && at >= start && at < end) picked = { session, at }
+    if (picked) break
   }
-  return null
+  if (!picked) return null
+  // Camera lắp ở nhà vào lúc đó: camera gỡ sau đó vẫn mở đúng bản ghi, camera lắp sau thì không có phần này
+  const camera = await CameraNode.findOne({
+    house_id: houseId, registered_at: { $lte: picked.at }, $or: [IN_SERVICE, { decommissioned_at: { $gt: picked.at } }],
+  }).sort({ _id: 1 }).select('_id').lean()
+  if (!camera) return null
+  return {
+    farm_id: String(house.farm_id), house_id: String(house._id), camera_node_id: String(camera._id), date,
+    session: picked.session, at: picked.at.toISOString(),
+  }
 }
 
 // chỉ trình bày, không kết luận. Quyền như getAlert

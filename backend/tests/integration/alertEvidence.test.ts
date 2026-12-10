@@ -56,7 +56,8 @@ async function seed() {
   const house = await House.create({ farm_id: farm._id, name: 'H' })
   const zone = await Zone.create({ house_id: house._id, farm_id: farm._id, name: 'Tầng 1' })
   const node = await SensorNode.create({ device_id: `ESP-${seq}`, zone_id: zone._id, status: 'ONLINE' })
-  const camera = await CameraNode.create({ device_id: `cam_${seq}`, house_id: house._id, status: 'ONLINE' })
+  // Lắp trước mọi cảnh báo của các ca
+  const camera = await CameraNode.create({ device_id: `cam_${seq}`, house_id: house._id, status: 'ONLINE', registered_at: new Date('2026-10-01T00:00:00Z') })
   const mkAlert = (type: AlertType, extra: object = {}) => Alert.create({
     farm_id: farm._id, zone_id: zone._id, type, severity: 'MEDIUM', title: 't', message: 'm', created_at: AT, ...extra,
   })
@@ -140,7 +141,7 @@ describe('GET /alerts/:id/evidence — LOW_RETURN_RATE (ngày của phiên)', ()
 })
 
 describe('GET /alerts/:id/evidence — bản ghi phiên đếm', () => {
-  it('cảnh báo theo zone trong khung giờ đếm trỏ tới phiên đó, ngoài khung hay nhà không có camera thì null', async () => {
+  it('cảnh báo theo zone trong khung giờ đếm trỏ tới phiên đó, ngoài khung hay chưa có camera lúc đó thì null', async () => {
     const { farm, house, camera, mkAlert, get } = await seed()
     const morning = await mkAlert('NOISE_ANOMALY', { created_at: new Date('2026-10-19T23:00:00Z') }) // 06:00 giờ VN ngày 20
     expect((await get(morning._id).expect(200)).body.data.recording).toEqual({
@@ -148,7 +149,12 @@ describe('GET /alerts/:id/evidence — bản ghi phiên đếm', () => {
     })
     const midday = await mkAlert('SENSOR_ANOMALY') // 10:00 giờ VN, ngoài khung
     expect((await get(midday._id).expect(200)).body.data.recording).toBeNull()
-    await CameraNode.updateOne({ _id: camera._id }, { decommissioned_at: new Date() })
+    // Camera gỡ sau lúc cảnh báo, nhà lắp camera mới: link vẫn trỏ camera lắp lúc đó (bản ghi của nó)
+    await CameraNode.updateOne({ _id: camera._id }, { decommissioned_at: new Date('2026-10-25T00:00:00Z') })
+    await CameraNode.create({ device_id: `cam_new_${String(camera._id)}`, house_id: house._id, registered_at: new Date('2026-10-26T00:00:00Z') })
+    expect((await get(morning._id).expect(200)).body.data.recording.camera_node_id).toBe(String(camera._id))
+    // Gỡ trước lúc cảnh báo thì lúc đó nhà không có camera
+    await CameraNode.updateOne({ _id: camera._id }, { decommissioned_at: new Date('2026-10-19T22:00:00Z') })
     expect((await get(morning._id).expect(200)).body.data.recording).toBeNull()
   })
 

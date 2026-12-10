@@ -209,12 +209,17 @@ describe('archiveRecordings', () => {
     expect(await files()).toHaveLength(3)
   })
 
-  it('camera vừa gỡ: đoạn ghi trước lúc gỡ còn chờ trên ổ vẫn lên kho để xem lại; gỡ quá 15 ngày thì không', async () => {
-    const files = await cameraWithSegments('cam-gone', ['2026-12-06T22:25:00', '2026-12-07T03:10:00'])
+  it('camera vừa gỡ: đoạn ghi trước lúc gỡ còn chờ trên ổ vẫn lên kho để xem lại, đoạn sau lúc gỡ thì xoá; gỡ quá 15 ngày thì không', async () => {
+    // Gỡ lúc 06:00 VN; nút AI chưa tắt nên còn đẩy đoạn 06:10 trong khung sáng
+    const files = await cameraWithSegments('cam-gone', ['2026-12-06T22:25:00', '2026-12-06T23:10:00', '2026-12-07T03:10:00'])
     const at = (utc: string) => Date.parse(`${utc}Z`)
-    spansMock.mockResolvedValue([{ start: at('2026-12-06T22:25:00'), end: at('2026-12-06T22:35:00') }])
-    await CameraNode.updateOne({ device_id: 'cam-gone' }, { decommissioned_at: new Date(Date.now() - 3_600_000) })
-    expect((await archiveRecordings(root, 0)).archived).toBe(1)
+    spansMock.mockResolvedValue([{ start: at('2026-12-06T22:25:00'), end: at('2026-12-06T23:20:00') }])
+    await CameraNode.updateOne({ device_id: 'cam-gone' }, { decommissioned_at: new Date(at('2026-12-06T23:00:00')) })
+    const result = await archiveRecordings(root, 0)
+    expect(result.archived).toBe(1)
+    // Chỉ đoạn 05:25 lên kho; đoạn 06:10 sau lúc gỡ bị xoá
+    expect(uploadedKeys()).toHaveLength(1)
+    expect(uploadedKeys()[0]).toMatch(new RegExp(`^recordings/cam-cam-gone/2026-12-07/${at('2026-12-06T22:25:00')}-`))
     expect(await files()).toEqual([segmentName('2026-12-07T03:10:00')])
 
     const old = await cameraWithSegments('cam-old', ['2026-12-06T22:25:00', '2026-12-07T03:10:00'])

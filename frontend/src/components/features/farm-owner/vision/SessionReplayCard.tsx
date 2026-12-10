@@ -30,12 +30,14 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   const videoRef = useRef<HTMLVideoElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const { data: cameras, isLoading: isInServiceLoading } = useHouseCameras(houseId)
-  // Camera đã gỡ vẫn xem lại được phần đã ghi trong 15 ngày giữ (BR-36)
-  const { data: removedCameras, isLoading: isRemovedLoading } = useRemovedRecordedCameras(houseId)
-  const isCamerasLoading = isInServiceLoading || isRemovedLoading
+  // Camera đã gỡ vẫn xem lại được phần đã ghi trong 15 ngày giữ
+  const removed = useRemovedRecordedCameras(houseId)
+  const removedCameras = removed.data
+  const isCamerasLoading = isInServiceLoading || removed.isLoading
   const choices = useMemo(() => [...(cameras ?? []), ...(removedCameras ?? [])], [cameras, removedCameras])
   const [pickedCameraId, setPickedCameraId] = useState(target?.cameraId ?? '')
-  const camera = choices.find(item => item._id === pickedCameraId) ?? choices[0]
+  // Chờ cả hai danh sách: link từ cảnh báo có thể trỏ camera đã gỡ, chọn sớm thì mốc mở sẵn rơi vào camera khác
+  const camera = isCamerasLoading ? undefined : choices.find(item => item._id === pickedCameraId) ?? choices[0]
   const dates = replayDates()
   // Link từ cảnh báo cũ hơn số ngày giữ vẫn mở đúng ngày đó, trang báo không còn bản ghi
   const dateOptions = target?.date && !dates.includes(target.date) ? [...dates, target.date] : dates
@@ -174,6 +176,12 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
         <div className="min-w-0">
           <h2 className="text-h2 text-charcoal">{t('replay.title')}</h2>
           <p className="mt-1 text-sm text-warmGray">{t('replay.subtitle', { house: houseName })}</p>
+          {removed.isError && (
+            <p className="mt-1 text-xs text-warmGray">
+              {t('replay.removedLoadError')}{' '}
+              <button type="button" className="font-semibold text-charcoal underline" onClick={() => void removed.refetch()}>{t('camera.retry')}</button>
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {(choices.length > 1 || (removedCameras?.length ?? 0) > 0) && (
@@ -182,7 +190,7 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
               value={camera?._id ?? ''}
               options={choices.map(item => ({
                 value: item._id,
-                label: item.decommissioned_at ? t('replay.removedCamera', { id: item.device_id.split('#')[0] }) : item.device_id,
+                label: item.decommissioned_at ? t('replay.removedCamera', { id: item.device_id }) : item.device_id,
               }))}
               onChange={setPickedCameraId}
               highlightFiltered={false}
