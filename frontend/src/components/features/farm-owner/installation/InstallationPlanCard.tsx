@@ -4,7 +4,6 @@ import { PlusIcon } from '@phosphor-icons/react'
 import { Badge, Button, ConfirmModal, DataTable, ErrorNotice, LoadError, LoadingSkeleton, NoteActionModal, type BadgeTone, type DataTableColumn } from '@/components/ui'
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
 import InstallationPlanFormModal from '@/components/features/farm-owner/installation/InstallationPlanFormModal'
-import InstallationReceiveModal from '@/components/features/farm-owner/installation/InstallationReceiveModal'
 import InstallationReportModal from '@/components/features/farm-owner/installation/InstallationReportModal'
 import { canReceiveLine, canReportLine, planActions, planProgress, splitPlans, type PlanActor, type PlanZone } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
@@ -38,7 +37,6 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
   const { open, lastClosed } = useMemo(() => splitPlans(data ?? []), [data])
   const [showOld, setShowOld] = useState(false)
   const [formPlan, setFormPlan] = useState<InstallationPlan | null | undefined>(undefined)
-  const [receivingId, setReceivingId] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<InstallationPlanLine | null>(null)
   const [reporting, setReporting] = useState<InstallationPlanLine | null>(null)
   const [cancelling, setCancelling] = useState(false)
@@ -116,7 +114,6 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
               {t('card.create')}
             </Button>
           )}
-          {open && actions.includes('receive') && <Button size="sm" onClick={() => setReceivingId(open._id)}>{t('action.receive')}</Button>}
           {open && actions.includes('edit') && (
             <Button variant="secondary" size="sm" onClick={() => setFormPlan(open)}>{t(open.return_reason ? 'action.editAndResend' : 'action.edit')}</Button>
           )}
@@ -167,7 +164,6 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
       )}
 
       {formPlan !== undefined && <InstallationPlanFormModal houseId={houseId} zones={zones} plan={formPlan} onClose={() => setFormPlan(undefined)} />}
-      <InstallationReceiveModal planId={receivingId} onClose={() => setReceivingId(null)} />
       <ConfirmModal
         open={confirming !== null && open !== null}
         title={t('receive.title')}

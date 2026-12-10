@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.7 (Review 2, final scope) |
+| Document version | 2.7.8 (Review 2, final scope) |
 | Date | 11/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -356,7 +356,7 @@ Farm location (FARM-FR-001): the web farm form shows a Vietmap map (`leaflet` wi
 
 Device setup (SF-01): the mobile app scans the device label and the floor code with `expo-camera`, fills in the registration, guides Wi-Fi provisioning in AP mode and shows the setup progress (FARM-FR-012) from the device status and the configuration sync state (SM-12). The Administrator's stock screen prints the label right after a device is added, because the API returns the activation key (and, for flashing, the broker credential) only then; the zone screen prints floor codes. Both QR codes are generated in the client with `qrcode` from values the API already returns, so there is no QR endpoint. Formats: `swiftletcare://claim?d=<device ID>&k=<activation key>` and `swiftletcare://zone?z=<zone ID>`; the web setup screen does not scan: it takes the label's QR text pasted or the device ID and activation key typed (FARM-FR-003), and shows the same three setup steps as the mobile app (registered, online, zone configuration applied).
 
-Installation (MF-09): on the web the Farm Owner writes the plan on the house page (counts per zone and AI nodes, extra checklist items) and follows its progress; the Administrator has an "Installation plans" page beside the stock, to allocate entries and return plans. The mobile app receives the devices by scanning their labels with `expo-camera`, reports missing or defective ones with a photo, and opens the registration of each device (SF-01 screens) from its installation Work Order; the web offers the same receipt with a typed device ID.
+Installation (MF-09): on the web the Farm Owner writes the plan on the house page (counts per zone and AI nodes, extra checklist items) and follows its progress; the Administrator has an "Installation plans" page beside the stock, to allocate entries and return plans. The mobile app receives the devices by scanning their labels with `expo-camera`, reports missing or defective ones with a photo, and opens the registration of each device (SF-01 screens) from its installation Work Order; the web offers the same receipt as a confirmation, on the plan line, that the ID shown is the one on the label.
 
 Work Order outcome (OPS-FR-010): the done step of a repair Work Order, on the web and in the mobile app, asks for one outcome and only the fields it needs (cause and photo; measured reading, photo and proposed threshold; damaged part, photo and replacement request; what was tried).
 
@@ -1502,11 +1502,11 @@ stateDiagram-v2
   SUBMITTED --> DRAFT : Administrator returns it with a reason (FARM-FR-017)
   SUBMITTED --> ALLOCATED : every planned device has a stock entry (FARM-FR-017)
   ALLOCATED --> INSTALLING : first device received (FARM-FR-018)
-  INSTALLING --> COMMISSIONED : last device commissioned (FARM-FR-020, BR-47)
+  INSTALLING --> COMMISSIONED : last device still in the house commissioned (FARM-FR-020, BR-47)
   DRAFT --> CANCELLED : owner cancels (FARM-FR-016)
   SUBMITTED --> CANCELLED : owner cancels, entries released (FARM-FR-016)
   ALLOCATED --> CANCELLED : owner cancels, entries released (FARM-FR-016)
-  INSTALLING --> CANCELLED : house deleted (FARM-FR-002)
+  INSTALLING --> CANCELLED : house deleted (FARM-FR-002), or every planned device removed (BR-47)
   COMMISSIONED --> [*]
   CANCELLED --> [*]
 ```
@@ -2098,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.8 | 11/12/2026 | Section 5.4 and SM-25: the web receives a device by confirmation on the plan; a plan closes by the devices still in the house (Report 3 4.11.6, BR-47) |
 | 2.7.7 | 11/12/2026 | Installation state diagram: a device is received by its label, scanned, typed or confirmed on the plan (FARM-FR-018) |
 | 2.7.6 | 10/12/2026 | Section 3.1, 5.4 and the technology table: the farm location map on the web uses Vietmap tiles with the browser key `VITE_VIETMAP_API_KEY` (OpenStreetMap without it); address suggestions stay on Photon (FARM-FR-001) |
 | 2.7.5 | 10/12/2026 | Section 5.2: birds side by side are split by YOLO, MOG2 ghosts are matched last, a track broken at the hole is continued across the ring (Report 3 4.11.1, VISION-FR-004) |
