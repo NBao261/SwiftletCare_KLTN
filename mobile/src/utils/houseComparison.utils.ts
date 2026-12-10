@@ -36,13 +36,20 @@ export const COMPARISON_SORT_OPTIONS: { key: ComparisonSortKey; label: string }[
   { key: 'last_cycle_yield_g', label: 'Sản lượng' },
 ]
 
-// Chạm lại chỉ số đang sắp thì đảo chiều; chỉ số mới: tên tăng dần, số liệu giảm dần (như web)
-export function getNextComparisonSort(
+// Chiều sắp khi chọn một tiêu chí: giữ chiều đang dùng nếu chọn lại tiêu chí đó; tiêu chí mới thì tên A → Z, số liệu cao → thấp
+// (như web)
+export function getComparisonSortSelection(
   current: { sort: ComparisonSortKey; order: SortOrder },
   key: ComparisonSortKey,
 ): { sort: ComparisonSortKey; order: SortOrder } {
-  if (key === current.sort) return { sort: key, order: current.order === 'asc' ? 'desc' : 'asc' }
+  if (key === current.sort) return current
   return { sort: key, order: key === 'name' ? 'asc' : 'desc' }
+}
+
+// Chiều sắp ghi bằng chữ thay cho mũi tên (user, 09/12/2026: "Tên nhà ↑" khó hiểu): tên theo A → Z, số liệu theo cao → thấp
+export function getComparisonOrderLabel(sort: ComparisonSortKey, order: SortOrder): string {
+  if (sort === 'name') return order === 'asc' ? 'A → Z' : 'Z → A'
+  return order === 'desc' ? t('Cao → thấp') : t('Thấp → cao')
 }
 
 // Một giá trị so sánh như bảng web; chưa có số thì "_"

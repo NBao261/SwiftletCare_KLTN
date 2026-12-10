@@ -31,6 +31,7 @@ describe('getVisibleSections', () => {
     expect(getVisibleSections('houses', TECHNICIAN).map(section => section.id)).toEqual(['harvest'])
     expect(getGroupLabel('houses', TECHNICIAN)).toBe('Sản lượng')
     expect(getGroupLabel('houses', OWNER)).toBe('So sánh nhà')
+    expect(getGroupLabel('ops', OWNER)).toBe('Thiết bị')
   })
 })
 

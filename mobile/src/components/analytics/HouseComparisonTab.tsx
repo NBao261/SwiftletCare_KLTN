@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { CaretDownIcon } from 'phosphor-react-native'
+import { ArrowsDownUpIcon, CaretDownIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { HouseComparisonCard } from '@/components/analytics/HouseComparisonCard'
 import { SectionHeader } from '@/components/analytics/SectionHeader'
@@ -12,20 +12,23 @@ import { Radius, Spacing } from '@/constants/theme'
 import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useHouseComparison } from '@/hooks/farm/useHouseComparison'
 import { usePalette } from '@/hooks/theme/usePalette'
-import type { ComparisonSortKey } from '@/types'
+import type { ComparisonSortKey, SortOrder } from '@/types'
 import { formatVietnamDateOf } from '@/utils/date.utils'
 import {
   COMPARISON_PERIODS,
   COMPARISON_SORT_OPTIONS,
   getComparisonLastDay,
-  getNextComparisonSort,
+  getComparisonOrderLabel,
+  getComparisonSortSelection,
   type ComparisonPeriod,
 } from '@/utils/houseComparison.utils'
 import { t } from '@/utils/i18n.utils'
 
 const SKELETON_COUNT = 3
 const SKELETON_HEIGHT = 240
-const BUTTON_HEIGHT = 32
+// Nút sắp xếp cao 44: đủ vùng chạm chuẩn (MOBILE_GUIDE 3.7)
+const BUTTON_HEIGHT = 44
+const SORT_ORDERS: readonly SortOrder[] = ['desc', 'asc']
 
 interface HouseComparisonTabProps {
   scope: AnalyticsScope
@@ -34,8 +37,9 @@ interface HouseComparisonTabProps {
 }
 
 // Mục "So sánh nhà" (MF-06, như nhóm "So sánh nhà" của trang Phân tích web): các nhà của farm đang xem trong kỳ 7/30/90
-// ngày, sắp theo một chỉ số; mỗi nhà một thẻ dọc thay cho bảng ngang. Kỳ và cách sắp gộp vào một nút ở góc tiêu đề
-// ("30 ngày · Tên nhà ↑ ▾") mở sheet, thay cho hai hàng chip
+// ngày, sắp theo một chỉ số; mỗi nhà một thẻ dọc thay cho bảng ngang. Dưới tiêu đề (user, 09/12/2026, thay nút gộp "30 ngày ·
+// Tên nhà ↑" khó hiểu): hàng chip kỳ 7 · 30 · 90 ngày, rồi nút "Sắp xếp: <tiêu chí> (<chiều bằng chữ>)" mở sheet chọn tiêu chí
+// và chiều
 export function HouseComparisonTab({ scope, onOpenHouse }: HouseComparisonTabProps) {
   const palette = usePalette()
   const sort = scope.comparisonSort
@@ -49,11 +53,10 @@ export function HouseComparisonTab({ scope, onOpenHouse }: HouseComparisonTabPro
   const rows = data?.rows ?? []
   const [isSheetOpen, setSheetOpen] = useState(false)
   const sortLabel = t(COMPARISON_SORT_OPTIONS.find(option => option.key === sort)?.label ?? 'Tên nhà')
-  const arrow = order === 'asc' ? '↑' : '↓'
-  const buttonLabel = `${t('{count} ngày', { count: scope.comparisonPeriod })} · ${sortLabel} ${arrow}`
+  const orderLabel = getComparisonOrderLabel(sort, order)
 
   const selectSort = (key: ComparisonSortKey) => {
-    const next = getNextComparisonSort({ sort, order }, key)
+    const next = getComparisonSortSelection({ sort, order }, key)
     scope.setComparisonSort(next.sort, next.order)
   }
 
@@ -65,45 +68,42 @@ export function HouseComparisonTab({ scope, onOpenHouse }: HouseComparisonTabPro
     }
     if (comparison.isError) {
       return (
-        <EmptyState
-          message={t('Không tải được bảng so sánh')}
-          actionLabel={t('Thử lại')}
-          onAction={() => comparison.refetch()}
-        />
+        <EmptyState message={t('Không tải được bảng so sánh')} actionLabel={t('Thử lại')} onAction={() => comparison.refetch()} />
       )
     }
     if (rows.length === 0) return <EmptyState message={t('Trang trại chưa có nhà yến')} />
     return rows.map(row => (
-      <HouseComparisonCard
-        key={row.house_id}
-        row={row}
-        sort={sort}
-        onPress={() => onOpenHouse(row.house_id)}
-      />
+      <HouseComparisonCard key={row.house_id} row={row} sort={sort} onPress={() => onOpenHouse(row.house_id)} />
     ))
   }
 
   return (
     <View style={styles.tab}>
-      <SectionHeader
-        title={t('So sánh các nhà yến')}
-        subtitle={t('Không có điểm tổng hay xếp hạng, mỗi chỉ số đọc riêng.')}
-        action={
-          <Pressable
-            onPress={() => setSheetOpen(true)}
-            // Nút thấp hơn 44 nên nới vùng chạm (MOBILE_GUIDE 3.7)
-            hitSlop={Spacing.sm}
-            style={[styles.button, { backgroundColor: palette.surface }]}
-            accessibilityRole="button"
-            accessibilityLabel={t('{label}, bấm để đổi kỳ và cách sắp', { label: buttonLabel })}
-          >
-            <Text variant="small" weight="semiBold">
-              {buttonLabel}
-            </Text>
-            <CaretDownIcon size={12} color={palette.text} weight="bold" />
-          </Pressable>
-        }
-      />
+      <SectionHeader title={t('So sánh các nhà yến')} subtitle={t('Không có điểm tổng hay xếp hạng, mỗi chỉ số đọc riêng.')} />
+      <View style={styles.controls}>
+        <ChoiceChips
+          isFullBleed
+          options={COMPARISON_PERIODS.map(days => ({ id: String(days), label: t('{count} ngày', { count: days }) }))}
+          selectedId={String(scope.comparisonPeriod)}
+          onSelect={id => scope.selectComparisonPeriod(Number(id) as ComparisonPeriod)}
+          accessibilityLabel={t('Chọn kỳ so sánh')}
+        />
+        <Pressable
+          onPress={() => setSheetOpen(true)}
+          style={[styles.button, { backgroundColor: palette.surface }]}
+          accessibilityRole="button"
+          accessibilityLabel={t('Sắp xếp theo {criterion}, {order}, bấm để đổi', { criterion: sortLabel, order: orderLabel })}
+        >
+          <ArrowsDownUpIcon size={16} color={palette.textSecondary} />
+          <Text variant="small" color={palette.textSecondary}>
+            {t('Sắp xếp:')}
+          </Text>
+          <Text variant="small" weight="semiBold" style={styles.flex} numberOfLines={1}>
+            {`${sortLabel} (${orderLabel})`}
+          </Text>
+          <CaretDownIcon size={14} color={palette.text} weight="bold" />
+        </Pressable>
+      </View>
       <View style={[styles.list, comparison.isFetching && !comparison.isLoading && styles.fetching]}>{renderBody()}</View>
       {data && rows.length > 0 && (
         <Text variant="small" color={palette.textSecondary}>
@@ -115,32 +115,28 @@ export function HouseComparisonTab({ scope, onOpenHouse }: HouseComparisonTabPro
           {t('Điện năng là số ước tính từ dòng đo của bơm và quạt, không phải số công tơ. Ô "_" là chưa có số.')}
         </Text>
       )}
-      {/* Kỳ ở đầu sheet, danh sách chỉ số để sắp bên dưới; chạm lại chỉ số đang sắp thì đảo chiều */}
+      {/* Chiều sắp ở đầu sheet (chữ, không mũi tên), danh sách tiêu chí bên dưới; chọn tiêu chí thì đóng sheet */}
       <OptionSheet
         visible={isSheetOpen}
-        title={t('Kỳ và cách sắp')}
+        title={t('Sắp xếp các nhà')}
         header={
           <View style={styles.sheetHeader}>
             <Text variant="small" color={palette.textSecondary}>
-              {t('Kỳ so sánh')}
+              {t('Thứ tự')}
             </Text>
             <ChoiceChips
-              options={COMPARISON_PERIODS.map(days => ({ id: String(days), label: t('{count} ngày', { count: days }) }))}
-              selectedId={String(scope.comparisonPeriod)}
-              onSelect={id => scope.selectComparisonPeriod(Number(id) as ComparisonPeriod)}
+              options={SORT_ORDERS.map(item => ({ id: item, label: getComparisonOrderLabel(sort, item) }))}
+              selectedId={order}
+              onSelect={item => scope.setComparisonSort(sort, item)}
               placement="card"
-              accessibilityLabel={t('Chọn kỳ so sánh')}
+              accessibilityLabel={t('Chọn thứ tự sắp xếp')}
             />
             <Text variant="small" color={palette.textSecondary}>
-              {t('Sắp theo (chạm lại để đảo chiều)')}
+              {t('Sắp theo')}
             </Text>
           </View>
         }
-        options={COMPARISON_SORT_OPTIONS.map(option => ({
-          id: option.key,
-          label: t(option.label),
-          caption: option.key === sort ? (order === 'asc' ? t('Tăng dần ↑') : t('Giảm dần ↓')) : undefined,
-        }))}
+        options={COMPARISON_SORT_OPTIONS.map(option => ({ id: option.key, label: t(option.label) }))}
         selectedId={sort}
         onSelect={key => {
           selectSort(key as ComparisonSortKey)
@@ -155,6 +151,7 @@ export function HouseComparisonTab({ scope, onOpenHouse }: HouseComparisonTabPro
 const styles = StyleSheet.create({
   tab: { gap: Spacing.md },
   sheetHeader: { gap: Spacing.sm, paddingTop: Spacing.sm },
+  controls: { gap: Spacing.sm },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -163,6 +160,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.full,
   },
+  flex: { flex: 1 },
   list: { gap: Spacing.md },
   fetching: { opacity: 0.6 },
 })
