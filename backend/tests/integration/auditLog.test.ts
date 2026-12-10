@@ -158,7 +158,7 @@ describe('DEVICE_REGISTERED audit', () => {
     const zone = await Zone.create({ house_id: house._id, name: 'Zone' })
     // Onboarding bắt buộc secretKey trên nhãn: cấp sẵn trong kho thiết bị
     await ProvisionedDevice.create([
-      { device_id: 'ESP32-A', kind: 'SENSOR', secret_key_hash: hashKey(KEY) },
+      { device_id: 'esp32-a', kind: 'SENSOR', secret_key_hash: hashKey(KEY) },
       { device_id: 'RPI-1', kind: 'CAMERA', secret_key_hash: hashKey(KEY) },
     ])
     return { actor: { _id: String(admin._id), role: 'ADMIN' } as never, zoneId: String(zone._id) }
@@ -166,12 +166,12 @@ describe('DEVICE_REGISTERED audit', () => {
 
   it('logs sensor node registration', async () => {
     const { actor, zoneId } = await seedZone()
-    const node = await registerSensorNode(actor, { device_id: 'ESP32-A', zone_id: zoneId, secret_key: KEY })
+    const node = await registerSensorNode(actor, { device_id: 'esp32-a', zone_id: zoneId, secret_key: KEY })
 
     const log = await AuditLog.findOne({ action: 'DEVICE_REGISTERED' })
     expect(log?.target_type).toBe('sensor_node')
     expect(String(log?.target_id)).toBe(String(node._id))
-    expect(log?.metadata).toMatchObject({ deviceId: 'ESP32-A', zoneId })
+    expect(log?.metadata).toMatchObject({ device_id: 'esp32-a', zone_id: zoneId })
   })
 
   it('logs camera node registration', async () => {
@@ -184,9 +184,9 @@ describe('DEVICE_REGISTERED audit', () => {
 
   it('does not log a rejected duplicate registration', async () => {
     const { actor, zoneId } = await seedZone()
-    await registerSensorNode(actor, { device_id: 'ESP32-A', zone_id: zoneId, secret_key: KEY })
+    await registerSensorNode(actor, { device_id: 'esp32-a', zone_id: zoneId, secret_key: KEY })
 
-    await expect(registerSensorNode(actor, { device_id: 'ESP32-A', zone_id: zoneId, secret_key: KEY })).rejects.toMatchObject({ statusCode: 409 })
+    await expect(registerSensorNode(actor, { device_id: 'esp32-a', zone_id: zoneId, secret_key: KEY })).rejects.toMatchObject({ statusCode: 409 })
     expect(await AuditLog.countDocuments({ action: 'DEVICE_REGISTERED' })).toBe(1)
   })
 })

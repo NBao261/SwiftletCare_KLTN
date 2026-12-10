@@ -72,7 +72,7 @@ export function describeAlertDetail(alert: Alert): string[] {
     const metric = BACKEND_METRICS[String(predicted?.metric)]
     const value = asNumber(predicted?.value)
     const limit = asNumber(predicted?.limit)
-    const minutes = asNumber(predicted?.minutesAhead)
+    const minutes = asNumber(predicted?.minutes_ahead)
     if (metric && value !== null && limit !== null && minutes !== null) {
       lines.push(
         t('Dự kiến {metric} {value} sau {minutes} phút, {direction} ngưỡng {limit}', {
@@ -125,14 +125,14 @@ export function describeAlertDetail(alert: Alert): string[] {
   }
 
   if (alert.type === 'LOW_RETURN_RATE') {
-    const rate = asNumber(metadata?.returnRate)
+    const rate = asNumber(metadata?.return_rate)
     const average = asNumber(metadata?.avg)
-    const drop = asNumber(metadata?.dropPct)
+    const drop = asNumber(metadata?.drop_pct)
     const limit = asNumber(metadata?.limit)
     if (rate !== null && average !== null) {
       lines.push(
         t('Ngày {date}: tỉ lệ về tổ {rate}%, trung bình các ngày trước {average}%', {
-          date: typeof metadata?.sessionDate === 'string' ? metadata.sessionDate : '_',
+          date: typeof metadata?.session_date === 'string' ? metadata.session_date : '_',
           rate: formatDecimal(rate, 1),
           average: formatDecimal(average, 1),
         }),

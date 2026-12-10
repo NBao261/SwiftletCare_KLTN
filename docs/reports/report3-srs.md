@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.11.3 (Review 2, final scope) |
+| Document version | 4.11.5 (Review 2, final scope) |
 | Date | 11/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -713,6 +713,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | --- | --- | --- |
 | Misting retry after a misting latch | 30 min | One false detection cannot stop misting for good (THREAT-FR-011, BR-11) |
 | Highest humidity still valid | 101 % | Sensor tolerance at saturation while misting (THREAT-FR-013) |
+| Device ID added to the stock; stored phone number | lowercase letters, digits and `-`; digits only, `+84` written as `0` | One value is stored in one form (NFR-10 d); IDs already flashed into devices keep their form |
 | Last valid temperature/humidity reused | 2 control cycles (20 s) | One failed RS485 read does not switch relays off (BR-18) |
 | Missed reads before `SENSOR_FAULT` | 10 consecutive read cycles of the same sensor (about 10 s at one read a second) | A missed Modbus reply on the RS485 bus raises no alert: before this the staging house raised `SENSOR_FAULT` 839 times on the light and temperature-humidity sensors while both kept reporting (checked 08/12/2026); shorter than the 20 s above, so the fault is named before the safe state stops the outputs. Chosen by the team (THREAT-FR-013) |
 | Repeat of an ongoing episodic alert | 15 min | The backend knows a `NOISE_ANOMALY` or `MISTING_INEFFECTIVE` episode is still going (BR-16) |
@@ -1274,6 +1275,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 | Version | Date | Change |
 | --- | --- | --- |
 | 4.11.4 | 11/12/2026 | FARM-FR-012: the setup of an AI node asks for the camera address right after registration and ends when the node reports camera status `OK` |
+| 4.11.5 | 11/12/2026 | Section 4.5: one stored form for new device IDs and phone numbers |
 | 4.11.3 | 11/12/2026 | FARM-FR-016, 019: the Farm Owner selects the default installation checklist items in the plan; a Work Order carries exactly the selected items plus the extra ones |
 | 4.11.2 | 11/12/2026 | FARM-FR-018: a planned device may also be received by confirming on the plan that the ID shown is the one on its label; the web shows a "Received" button on each allocated device |
 | 4.11.1 | 10/12/2026 | Section 4.5, motion tracking at the entrance: birds flying side by side are split by YOLO, the ghost MOG2 leaves where a bird just was is matched last, and a track broken at the hole is continued by the track born across the ring (VISION-FR-004, 005) |

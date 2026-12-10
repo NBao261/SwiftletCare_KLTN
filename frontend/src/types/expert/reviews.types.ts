@@ -53,19 +53,19 @@ export type CoefficientProposalStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED' | '
 
 // Dự đoán đóng cắt trong 24 giờ: mỗi relay và chu kỳ ngắn, hiện tại / gợi ý (BR-48)
 export interface SwitchingPredicted {
-  switchesMistingNow?: number;
-  switchesMistingSuggested?: number;
-  switchesVentilationNow?: number;
-  switchesVentilationSuggested?: number;
-  shortCyclesNow?: number;
-  shortCyclesSuggested?: number;
+  switches_misting_now?: number;
+  switches_misting_suggested?: number;
+  switches_ventilation_now?: number;
+  switches_ventilation_suggested?: number;
+  short_cycles_now?: number;
+  short_cycles_suggested?: number;
 }
 
 export interface FuzzyPredictedImpact extends SwitchingPredicted {
-  inRangeNow?: number;
-  inRangeSuggested?: number;
-  mistingNow?: number;
-  mistingSuggested?: number;
+  in_range_now?: number;
+  in_range_suggested?: number;
+  misting_now?: number;
+  misting_suggested?: number;
   in_range_pct?: number;
   fan_runtime_pct?: number;
   misting_runtime_pct?: number;

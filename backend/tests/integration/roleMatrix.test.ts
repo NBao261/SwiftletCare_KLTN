@@ -62,7 +62,7 @@ describe('Report 3 §2.4 — route từ chối role không có quyền (403)', (
   it('mỗi dòng của bảng quyền trả 403 cho role bị bỏ', async () => {
     const { farm, zone, node } = await seedOwnerFarm()
     const house = (await House.findOne({ farm_id: farm._id }))!
-    const camera = await CameraNode.create({ device_id: 'CAM-1', house_id: house._id, status: 'ONLINE' })
+    const camera = await CameraNode.create({ device_id: 'cam-1', house_id: house._id, status: 'ONLINE' })
     const alert = await Alert.create({
       farm_id: farm._id, zone_id: zone._id, type: 'THRESHOLD_BREACH', severity: 'MEDIUM', title: 't', message: 'm', status: 'ACTIVE',
     })
@@ -162,12 +162,12 @@ describe('Report 3 §2.4 — role được giữ quyền', () => {
   it('Farm Owner đăng ký thiết bị vào Zone của mình (201), không vào Zone farm khác (403)', async () => {
     const mine = await seedOwnerFarm()
     const other = await seedOwnerFarm()
-    const { secret_key } = await createProvisionedDevice(String(mine.owner._id), { device_id: 'ESP-NEW', kind: 'SENSOR' })
+    const { secret_key } = await createProvisionedDevice(String(mine.owner._id), { device_id: 'esp-new', kind: 'SENSOR' })
 
     await call('post', '/devices/sensor-nodes/register', mine.token,
-      { device_id: 'ESP-NEW', zone_id: String(other.zone._id), secret_key }).expect(403)
+      { device_id: 'esp-new', zone_id: String(other.zone._id), secret_key }).expect(403)
     const res = await call('post', '/devices/sensor-nodes/register', mine.token,
-      { device_id: 'ESP-NEW', zone_id: String((await Zone.create({ house_id: mine.zone.house_id, name: 'Z2' }))._id), secret_key }).expect(201)
+      { device_id: 'esp-new', zone_id: String((await Zone.create({ house_id: mine.zone.house_id, name: 'Z2' }))._id), secret_key }).expect(201)
     expect(String(res.body.data.registered_by)).toBe(String(mine.owner._id))
   })
 

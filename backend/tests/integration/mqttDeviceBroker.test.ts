@@ -53,38 +53,38 @@ describe('POST /internal/mqtt-auth (NFR-10 d)', () => {
     request(app).post(`/internal/mqtt-auth?key=${key}`).send({ username, password })
 
   it('thiết bị đúng mật khẩu thì allow, không bao giờ là superuser', async () => {
-    const { device_id, broker_secret } = await createProvisionedDevice(adminId, { device_id: 'node_1', kind: 'SENSOR' })
+    const { device_id, broker_secret } = await createProvisionedDevice(adminId, { device_id: 'node-1', kind: 'SENSOR' })
     const res = await auth(device_id, broker_secret).expect(200)
     expect(res.body).toEqual({ result: 'allow', is_superuser: false })
   })
 
   it('sai mật khẩu và thiết bị không có trong kho trả cùng một kết quả', async () => {
-    await createProvisionedDevice(adminId, { device_id: 'node_1', kind: 'SENSOR' })
-    expect((await auth('node_1', 'sai').expect(200)).body.result).toBe('deny')
-    expect((await auth('node_khong_co', 'sai').expect(200)).body.result).toBe('deny')
+    await createProvisionedDevice(adminId, { device_id: 'node-1', kind: 'SENSOR' })
+    expect((await auth('node-1', 'sai').expect(200)).body.result).toBe('deny')
+    expect((await auth('node-khong-co', 'sai').expect(200)).body.result).toBe('deny')
   })
 
   it('activation key trên nhãn không dùng được làm mật khẩu broker', async () => {
-    const { secret_key } = await createProvisionedDevice(adminId, { device_id: 'node_1', kind: 'SENSOR' })
-    expect((await auth('node_1', secret_key).expect(200)).body.result).toBe('deny')
+    const { secret_key } = await createProvisionedDevice(adminId, { device_id: 'node-1', kind: 'SENSOR' })
+    expect((await auth('node-1', secret_key).expect(200)).body.result).toBe('deny')
   })
 
   it('thiết bị đã thu hồi bị từ chối', async () => {
-    const { broker_secret } = await createProvisionedDevice(adminId, { device_id: 'node_1', kind: 'SENSOR' })
-    const stock = (await ProvisionedDevice.findOne({ device_id: 'node_1' }))!
+    const { broker_secret } = await createProvisionedDevice(adminId, { device_id: 'node-1', kind: 'SENSOR' })
+    const stock = (await ProvisionedDevice.findOne({ device_id: 'node-1' }))!
     await revokeProvisionedDevice(adminId, String(stock._id), 'mất')
-    expect((await auth('node_1', broker_secret).expect(200)).body.result).toBe('deny')
+    expect((await auth('node-1', broker_secret).expect(200)).body.result).toBe('deny')
   })
 
   it('thiết bị nhập kho trước G-07 chưa có mật khẩu thì bị từ chối, cấp mới thì nối được', async () => {
-    const created = await createProvisionedDevice(adminId, { device_id: 'node_1', kind: 'SENSOR' })
-    await ProvisionedDevice.updateOne({ device_id: 'node_1' }, { $unset: { broker_secret_hash: 1 } })
-    expect((await auth('node_1', '').expect(200)).body.result).toBe('deny')
+    const created = await createProvisionedDevice(adminId, { device_id: 'node-1', kind: 'SENSOR' })
+    await ProvisionedDevice.updateOne({ device_id: 'node-1' }, { $unset: { broker_secret_hash: 1 } })
+    expect((await auth('node-1', '').expect(200)).body.result).toBe('deny')
 
-    const stock = (await ProvisionedDevice.findOne({ device_id: 'node_1' }))!
+    const stock = (await ProvisionedDevice.findOne({ device_id: 'node-1' }))!
     const { broker_secret } = await rotateBrokerSecret(adminId, String(stock._id))
-    expect((await auth('node_1', broker_secret).expect(200)).body.result).toBe('allow')
-    expect((await auth('node_1', created.broker_secret).expect(200)).body.result).toBe('deny')
+    expect((await auth('node-1', broker_secret).expect(200)).body.result).toBe('allow')
+    expect((await auth('node-1', created.broker_secret).expect(200)).body.result).toBe('deny')
   })
 
   it('service account theo biến môi trường', async () => {
@@ -98,14 +98,14 @@ describe('POST /internal/mqtt-auth (NFR-10 d)', () => {
       await expect(createProvisionedDevice(adminId, { device_id: bad, kind: 'SENSOR' })).rejects.toMatchObject({ statusCode: 400 })
     }
     // Bản ghi lỡ có từ trước (nhập thẳng vào DB) vẫn bị từ chối dù đúng mật khẩu
-    const { broker_secret } = await createProvisionedDevice(adminId, { device_id: 'node_tam', kind: 'SENSOR' })
-    await ProvisionedDevice.updateOne({ device_id: 'node_tam' }, { device_id: '+' })
+    const { broker_secret } = await createProvisionedDevice(adminId, { device_id: 'node-tam', kind: 'SENSOR' })
+    await ProvisionedDevice.updateOne({ device_id: 'node-tam' }, { device_id: '+' })
     expect((await auth('+', broker_secret).expect(200)).body.result).toBe('deny')
     expect((await auth('a/#', broker_secret).expect(200)).body.result).toBe('deny')
   })
 
   it('sai key là bên gọi không phải EMQX: 401', async () => {
-    await auth('node_1', 'x', 'sai').expect(401)
+    await auth('node-1', 'x', 'sai').expect(401)
     await request(app).post('/internal/mqtt-auth').send({ username: 'a', password: 'b' }).expect(422)
   })
 })
@@ -115,30 +115,30 @@ describe('topic và tin của thiết bị (Report 4 §7.2)', () => {
   beforeEach(() => jest.clearAllMocks())
 
   it('chỉ nhận cây swiftletcare/dev/{deviceId} và các đường đã khai báo', () => {
-    expect(parseDeviceTopic('swiftletcare/dev/node_1/telemetry/buffered')).toEqual({ deviceId: 'node_1', uplink: 'telemetry/buffered' })
-    expect(parseDeviceTopic('swiftletcare/dev/cam_1/vision/bird-count')).toEqual({ deviceId: 'cam_1', uplink: 'vision/bird-count' })
-    expect(parseDeviceTopic('swiftletcare/dev/node_1/ota/progress')).toEqual({ deviceId: 'node_1', uplink: 'ota/progress' })
+    expect(parseDeviceTopic('swiftletcare/dev/node-1/telemetry/buffered')).toEqual({ deviceId: 'node-1', uplink: 'telemetry/buffered' })
+    expect(parseDeviceTopic('swiftletcare/dev/cam-1/vision/bird-count')).toEqual({ deviceId: 'cam-1', uplink: 'vision/bird-count' })
+    expect(parseDeviceTopic('swiftletcare/dev/node-1/ota/progress')).toEqual({ deviceId: 'node-1', uplink: 'ota/progress' })
     expect(parseDeviceTopic('swiftletcare/f1/h1/z1/telemetry')).toBeNull()
-    expect(parseDeviceTopic('swiftletcare/dev/node_1/cmd')).toBeNull()
+    expect(parseDeviceTopic('swiftletcare/dev/node-1/cmd')).toBeNull()
     expect(parseDeviceTopic('swiftletcare/dev//telemetry')).toBeNull()
   })
 
   it('chuyển tin đúng về handler, tin buffer dùng đường ingest thường', () => {
-    routeDeviceMessage('swiftletcare/dev/node_1/heartbeat', message('node_1'), false)
-    routeDeviceMessage('swiftletcare/dev/node_1/telemetry/buffered', message('node_1'), false)
+    routeDeviceMessage('swiftletcare/dev/node-1/heartbeat', message('node-1'), false)
+    routeDeviceMessage('swiftletcare/dev/node-1/telemetry/buffered', message('node-1'), false)
     expect(handleHeartbeat).toHaveBeenCalledTimes(1)
     expect(handleTelemetry).toHaveBeenCalledTimes(1)
   })
 
   it('bỏ tin có deviceId khác topic: thiết bị không nói thay được thiết bị khác', () => {
-    routeDeviceMessage('swiftletcare/dev/node_1/heartbeat', message('node_2'), false)
-    routeDeviceMessage('swiftletcare/dev/node_1/heartbeat', Buffer.from('{}'), false)
+    routeDeviceMessage('swiftletcare/dev/node-1/heartbeat', message('node-2'), false)
+    routeDeviceMessage('swiftletcare/dev/node-1/heartbeat', Buffer.from('{}'), false)
     expect(handleHeartbeat).not.toHaveBeenCalled()
   })
 
   it('không ingest tin retained và không làm hỏng khi JSON sai', () => {
-    routeDeviceMessage('swiftletcare/dev/node_1/heartbeat', message('node_1'), true)
-    routeDeviceMessage('swiftletcare/dev/node_1/heartbeat', Buffer.from('{oops'), false)
+    routeDeviceMessage('swiftletcare/dev/node-1/heartbeat', message('node-1'), true)
+    routeDeviceMessage('swiftletcare/dev/node-1/heartbeat', Buffer.from('{oops'), false)
     expect(handleHeartbeat).not.toHaveBeenCalled()
   })
 

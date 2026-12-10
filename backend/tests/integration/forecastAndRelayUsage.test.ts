@@ -79,7 +79,7 @@ describe('forecast (ANALYTICS-FR-009)', () => {
     expect(humidity.forecast).toHaveLength(12)
     expect(typeof humidity.mae60).toBe('number')
     expect(predicted).toMatchObject({ metric: 'humidity', direction: 'below', limit: 75 })
-    expect(predicted.minutesAhead).toBeLessThanOrEqual(60)
+    expect(predicted.minutes_ahead).toBeLessThanOrEqual(60)
   })
 
   it('does not forecast from stale data', async () => {
