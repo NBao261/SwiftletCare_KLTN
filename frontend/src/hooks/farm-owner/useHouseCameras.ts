@@ -18,3 +18,12 @@ export function useHouseCameras(houseId: string | undefined) {
     refetchInterval: query => (query.state.data?.some(camera => !READY_STATUSES.has(camera.status)) ? NOT_READY_POLL_MS : false),
   });
 }
+
+// Camera đã gỡ của 1 nhà còn bản ghi để xem lại (gỡ trong 15 ngày)
+export function useRemovedRecordedCameras(houseId: string | undefined) {
+  return useQuery({
+    queryKey: ['camera-nodes', 'house', houseId, 'removed-recordings'],
+    queryFn: () => cameraApi.listRemovedRecordedCameras(houseId!).then(response => response.data.data),
+    enabled: !!houseId,
+  });
+}

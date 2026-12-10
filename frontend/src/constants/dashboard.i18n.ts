@@ -170,6 +170,8 @@ const vi = {
   'replay.tipLoading': 'Đang tải số chim…',
   'replay.tipError': 'Không tải được số chim ra vào',
   'replay.houseWide': 'Số chim là của cả nhà ({count} camera)',
+  'replay.removedCamera': '{id} (đã gỡ)',
+  'replay.removedLoadError': 'Không tải được camera đã gỡ, nên chưa xem lại được bản ghi của chúng.',
 
 
   'log.retry': 'Thử lại',
@@ -352,6 +354,8 @@ const en: Record<DashboardKey, string> = {
   'replay.tipLoading': 'Loading bird counts…',
   'replay.tipError': 'Could not load the bird counts',
   'replay.houseWide': 'Bird counts are for the whole house ({count} cameras)',
+  'replay.removedCamera': '{id} (removed)',
+  'replay.removedLoadError': 'Could not load the removed cameras, so their recordings cannot be replayed yet.',
 
 
   'log.retry': 'Retry',

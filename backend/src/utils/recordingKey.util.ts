@@ -3,6 +3,16 @@ import { vnDateOf } from '@/utils/countingSchedule.util'
 
 export interface StoredSegment { key: string; start: number; end: number }
 
+// Giữ 15 ngày kể cả hôm nay; kho có thể còn đoạn cũ hơn (tải lại làm vòng đời của kho tính lại từ đầu) nhưng không liệt kê
+export const RECORDING_RETENTION_DAYS = 15
+
+export function withinRetention(day: string): boolean {
+  return day >= vnDateOf(new Date(Date.now() - (RECORDING_RETENTION_DAYS - 1) * 86_400_000))
+}
+
+// Mốc gỡ camera còn trong số ngày giữ: trước mốc này thì camera đã gỡ không còn bản ghi để xem lại
+export const removedWithinRetention = () => new Date(Date.now() - RECORDING_RETENTION_DAYS * 86_400_000)
+
 // Kho file: recordings/cam-<mã>/<ngày giờ VN>/<ms bắt đầu>-<ms kết thúc>.mp4. Thư mục theo ngày để danh sách
 // một ngày chỉ liệt kê một tiền tố; giờ trong tên vì liệt kê không trả metadata
 export const RECORDINGS_PREFIX = 'recordings'

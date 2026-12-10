@@ -9,7 +9,7 @@ import {
 } from '@/utils/countingSchedule.util'
 import logger from '@/utils/logger.util'
 import { remuxForBrowser } from '@/utils/mp4Faststart.util'
-import { recordingKey, recordingStorageAllowed } from '@/utils/recordingKey.util'
+import { recordingKey, recordingStorageAllowed, removedWithinRetention } from '@/utils/recordingKey.util'
 
 // MediaMTX ghi cả ngày theo đoạn 10 phút trên VPS; đoạn chồng lên khung giờ đếm được chuyển sang kho file
 // (luật vòng đời của bucket xoá sau số ngày giữ), đoạn khác bị xoá. Đoạn chưa chuyển được (kho lỗi) nằm lại
@@ -80,17 +80,27 @@ async function removeFile(file: string): Promise<number> {
   }
 }
 
-// Lịch đếm của nhà chứa từng camera; camera đã gỡ hay không còn nhà thì không có, đoạn của nó chờ MediaMTX xoá
-async function scheduleByCamera(deviceIds: string[]): Promise<Map<string, ScheduleVersion[] | undefined>> {
-  const cameras = await CameraNode.find({ device_id: { $in: deviceIds }, ...IN_SERVICE }).select('device_id house_id').lean()
+interface CameraRecording { history: ScheduleVersion[] | undefined; removedAt?: Date }
+
+// Lịch đếm của nhà chứa từng camera; camera không còn nhà thì không có, đoạn của nó chờ MediaMTX xoá.
+// Camera gỡ trong số ngày giữ vẫn tính: đoạn ghi trước lúc gỡ còn chờ trên ổ vẫn được chuyển lên kho để xem lại
+async function scheduleByCamera(deviceIds: string[]): Promise<Map<string, CameraRecording>> {
+  const cameras = await CameraNode.find({
+    device_id: { $in: deviceIds }, $or: [IN_SERVICE, { decommissioned_at: { $gte: removedWithinRetention() } }],
+  }).select('device_id house_id decommissioned_at').lean()
   const houses = await House.find({ _id: { $in: cameras.map(camera => camera.house_id) } }).select('counting_schedule_history').lean()
   const historyByHouse = new Map(houses.map(house => [String(house._id), house.counting_schedule_history]))
-  const result = new Map<string, ScheduleVersion[] | undefined>()
+  const result = new Map<string, CameraRecording>()
   for (const camera of cameras) {
-    if (historyByHouse.has(String(camera.house_id))) result.set(camera.device_id, historyByHouse.get(String(camera.house_id)))
+    if (!historyByHouse.has(String(camera.house_id))) continue
+    result.set(camera.device_id, { history: historyByHouse.get(String(camera.house_id)), removedAt: camera.decommissioned_at })
   }
   return result
 }
+
+// Giữ đoạn chồng lên khung giờ đếm; camera đã gỡ thì chỉ đoạn bắt đầu trước lúc gỡ (nút AI chưa tắt vẫn có thể đẩy tiếp)
+const keepSegment = (segment: Segment, camera: CameraRecording) =>
+  overlapsSessionWindow(segment, camera.history) && (!camera.removedAt || segment.start < camera.removedAt.getTime())
 
 // Đoạn mới nhất của một camera (đang ghi, hoặc đoạn cuối khi nút AI đã ngừng)
 export function latestSegment(dir: string, fileNames: string[]): Segment | null {
@@ -151,12 +161,12 @@ export async function archiveRecordings(root: string, minFreeBytes = RECORDING_M
   let storageReady = recordingStorageAllowed()
   if (!storageReady) logger.warn('Recordings kept on disk: STORAGE_DRIVER=local would serve them without sign-in')
   for (const name of cameraDirs) {
-    const deviceId = name.slice('cam-'.length)
-    if (!schedules.has(deviceId)) continue
+    const camera = schedules.get(name.slice('cam-'.length))
+    if (!camera) continue
     const fileNames = await fs.readdir(path.join(root, name))
     const toArchive: Segment[] = []
     for (const segment of closedSegments(path.join(root, name), fileNames)) {
-      if (overlapsSessionWindow(segment, schedules.get(deviceId))) {
+      if (keepSegment(segment, camera)) {
         toArchive.push(segment)
       } else {
         await removeFile(segment.file)
@@ -164,7 +174,7 @@ export async function archiveRecordings(root: string, minFreeBytes = RECORDING_M
       }
     }
     const latest = latestSegment(path.join(root, name), fileNames)
-    const latestInWindow = latest && overlapsSessionWindow(latest, schedules.get(deviceId)) ? latest : null
+    const latestInWindow = latest && keepSegment(latest, camera) ? latest : null
     if (storageReady) {
       const result = await archiveSegments(name, toArchive, latestInWindow)
       archived += result.archived
