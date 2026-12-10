@@ -394,14 +394,14 @@ export function getProposalImpactLines(proposal: Pick<CoefficientProposal, 'pred
   const predicted = proposal.predicted
   const percent = (value: number | undefined) => (value === undefined ? '_' : formatPercentValue(value, 0))
   const lines: string[] = []
-  if (predicted?.inRangeSuggested !== undefined) {
+  if (predicted?.in_range_suggested !== undefined) {
     lines.push(
-      t('Thời gian trong ngưỡng dự kiến {now} → {next}', { now: percent(predicted.inRangeNow), next: percent(predicted.inRangeSuggested) }),
+      t('Thời gian trong ngưỡng dự kiến {now} → {next}', { now: percent(predicted.in_range_now), next: percent(predicted.in_range_suggested) }),
     )
   }
-  if (predicted?.mistingSuggested !== undefined) {
+  if (predicted?.misting_suggested !== undefined) {
     lines.push(
-      t('Tần suất phun sương dự kiến {now} → {next}', { now: percent(predicted.mistingNow), next: percent(predicted.mistingSuggested) }),
+      t('Tần suất phun sương dự kiến {now} → {next}', { now: percent(predicted.misting_now), next: percent(predicted.misting_suggested) }),
     )
   }
   const legacyInRange = predicted?.in_range_pct ?? proposal.predicted_in_range_pct

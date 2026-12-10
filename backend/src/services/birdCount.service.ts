@@ -250,7 +250,7 @@ async function checkHouseReturnRate(houseId: string, sessionDate: string, from: 
     type: 'LOW_RETURN_RATE',
     title: `Tỷ lệ chim về giảm tại ${house.name}`,
     message: `Tỷ lệ chim về ${rate.toFixed(1)}%, giảm ${dropPct.toFixed(1)}% so với trung bình ${previous.length} ngày trước (${avg.toFixed(1)}%); ${rainText}`,
-    metadata: { sessionDate, returnRate: rate, avg: +avg.toFixed(2), dropPct: +dropPct.toFixed(1), limit, rainMm },
+    metadata: { session_date: sessionDate, return_rate: rate, avg: +avg.toFixed(2), drop_pct: +dropPct.toFixed(1), limit, rain_mm: rainMm },
   })
   return alert !== null
 }

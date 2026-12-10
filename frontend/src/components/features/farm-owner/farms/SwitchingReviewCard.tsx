@@ -26,7 +26,7 @@ function ProposalSummary({ proposal }: { proposal: CoefficientProposal }) {
   const keys = COEFFICIENT_KEYS.filter(key => typeof proposal.suggested_values[key] === 'number')
   const predicted = proposal.predicted
   const rows = switchingPredictions(predicted)
-  const hasInRange = typeof predicted?.inRangeNow === 'number' && typeof predicted?.inRangeSuggested === 'number'
+  const hasInRange = typeof predicted?.in_range_now === 'number' && typeof predicted?.in_range_suggested === 'number'
 
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-warmGray/20 p-3">
@@ -52,7 +52,7 @@ function ProposalSummary({ proposal }: { proposal: CoefficientProposal }) {
           {rows.map(row => (
             <span key={row.metric}>{t(`metric.${row.metric}`)}: {num(row.now)} → <strong className="text-charcoal">{num(row.suggested)}</strong></span>
           ))}
-          {hasInRange && <span>{t('review.inRange')}: {exact(predicted!.inRangeNow!, 1)} % → <strong className="text-charcoal">{exact(predicted!.inRangeSuggested!, 1)} %</strong></span>}
+          {hasInRange && <span>{t('review.inRange')}: {exact(predicted!.in_range_now!, 1)} % → <strong className="text-charcoal">{exact(predicted!.in_range_suggested!, 1)} %</strong></span>}
         </div>
       )}
       {proposal.status === 'PROPOSED' && (canEditParameters ? (

@@ -183,7 +183,7 @@ const houseSchema = new Schema<IHouse>(
       _id: false,
     }],
   },
-  { timestamps: { createdAt: 'created_at' } }
+  { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 )
 houseSchema.index({ 'technicians.user_id': 1 })
 
@@ -245,7 +245,7 @@ const zoneSchema = new Schema<IZone>(
     }],
     config_version: { type: Number, default: () => currentConfigVersion() },
   },
-  { timestamps: { createdAt: 'created_at' } }
+  { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 )
 
 houseSchema.index({ farm_id: 1 })

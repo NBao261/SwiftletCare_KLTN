@@ -56,10 +56,10 @@ export interface FuzzySuggestionResponse {
   current: ExpertFuzzyTuning
   model: { r2: number; samples: number; days: number } | null
   predicted?: SwitchingPredicted & {
-    inRangeNow: number
-    inRangeSuggested: number
-    mistingNow: number
-    mistingSuggested: number
+    in_range_now: number
+    in_range_suggested: number
+    misting_now: number
+    misting_suggested: number
   }
   suggestion: Partial<ExpertFuzzyTuning> | null
   reason: string | null

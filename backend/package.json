@@ -27,6 +27,7 @@
     "migrate:farm-technician": "tsx src/scripts/migrate-farm-technician.script.ts",
     "migrate:harvest-confirmed": "tsx src/scripts/migrate-harvest-confirmed.script.ts",
     "migrate:erd-fields": "tsx src/scripts/migrate-erd-fields.script.ts",
+    "migrate:db-format": "tsx src/scripts/migrate-db-format.script.ts",
     "migrate:review-targets": "tsx src/scripts/migrate-review-targets.script.ts",
     "migrate:alert-incidents": "tsx src/scripts/migrate-alert-incidents.script.ts",
     "migrate:quiet-hours-owner-only": "tsx src/scripts/migrate-quiet-hours-owner-only.script.ts",

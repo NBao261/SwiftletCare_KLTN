@@ -305,7 +305,7 @@ describe('checkReturnRateDrops (VISION-FR-011)', () => {
     expect(alert).toMatchObject({ severity: 'LOW', status: 'ACTIVE', house_id: house._id })
     expect(alert.zone_id).toBeUndefined()                  // gắn nhà, không gắn Zone hay camera
     expect(alert.node_id).toBeUndefined()
-    expect(alert.metadata).toMatchObject({ dropPct: 33.3, limit: 20 })
+    expect(alert.metadata).toMatchObject({ drop_pct: 33.3, limit: 20 })
     expect(emitHouseAlertNew).toHaveBeenCalledWith(String(house._id), expect.objectContaining({ type: 'LOW_RETURN_RATE' }))
 
     await eveningRates(camera._id, house._id, [['2026-10-16', 88]])
@@ -379,7 +379,7 @@ describe('checkReturnRateDrops (VISION-FR-011)', () => {
     expect(await checkReturnRateDrops('2026-10-15')).toBe(2)
     const alerts = await Alert.find({ type: 'LOW_RETURN_RATE' }).sort({ house_id: 1 }).lean()
     expect(alerts.map(a => String(a.house_id)).sort()).toEqual([String(house._id), String(second._id)].sort())
-    expect(alerts.find(a => String(a.house_id) === String(house._id))!.metadata).toMatchObject({ returnRate: 30, avg: 45 })
+    expect(alerts.find(a => String(a.house_id) === String(house._id))!.metadata).toMatchObject({ return_rate: 30, avg: 45 })
   })
 
   it('thiết bị không được tự gửi LOW_RETURN_RATE', async () => {

@@ -84,7 +84,7 @@ export function getForecastMinutesAhead(alerts: Alert[], metric: 'temperature' |
     if (alert.type !== 'FORECAST_BREACH') continue
     const predicted = alert.metadata?.predicted
     if (typeof predicted !== 'object' || predicted === null) continue
-    const { metric: predictedMetric, minutesAhead } = predicted as Record<string, unknown>
+    const { metric: predictedMetric, minutes_ahead: minutesAhead } = predicted as Record<string, unknown>
     if (predictedMetric !== metric || typeof minutesAhead !== 'number') continue
     if (earliest === null || minutesAhead < earliest) earliest = minutesAhead
   }

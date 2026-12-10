@@ -37,7 +37,7 @@ export async function scanSensorAnomalies(now = new Date()): Promise<{ raised: n
         type: 'SENSOR_ANOMALY',
         title: `Cảm biến bất thường tại ${zone.name}`,
         message: findings.map(f => f.detail).join('; '),
-        metadata: { findings, deviceId: node.device_id },
+        metadata: { findings, device_id: node.device_id },
       })
       if (alert) raised++
     } else {

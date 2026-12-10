@@ -41,7 +41,7 @@ const tokenFor = (id: unknown, role: Role) =>
 const mkUser = (email: string, role: Role, extra: object = {}) =>
   User.create({ email, password_hash: 'password123', full_name: email, role, ...extra })
 
-async function provision(deviceId = 'ESP-001') {
+async function provision(deviceId = 'esp-001') {
   const admin = await mkUser('admin@test.vn', 'ADMIN')
   const created = await createProvisionedDevice(String(admin._id), { device_id: deviceId, kind: 'SENSOR' })
   const doc = (await ProvisionedDevice.findOne({ device_id: deviceId }))!
@@ -57,19 +57,19 @@ describe('thu hồi thiết bị trong kho', () => {
     const doc = (await ProvisionedDevice.findById(id))!
     expect(doc.revoked_at).toBeInstanceOf(Date)
     expect(doc.revoke_reason).toBe('Mất nhãn ngoài kho')
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', secretKey)).rejects.toMatchObject({ statusCode: 409 })
+    await expect(verifyActivationKey('esp-001', 'SENSOR', secretKey)).rejects.toMatchObject({ statusCode: 409 })
     // Sai key thì vẫn chỉ là "mã không đúng": không lộ thiết bị đã bị thu hồi
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', 'AAAA-BBBB-CCCC')).rejects.toMatchObject({ statusCode: 400 })
+    await expect(verifyActivationKey('esp-001', 'SENSOR', 'AAAA-BBBB-CCCC')).rejects.toMatchObject({ statusCode: 400 })
     expect(await AuditLog.countDocuments({ action: 'DEVICE_PROVISION_REVOKED' })).toBe(1)
   })
 
   it('refuses a device still running at a farm, and a second revoke', async () => {
     const { adminId, id } = await provision()
-    await SensorNode.create({ device_id: 'ESP-001', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE' })
+    await SensorNode.create({ device_id: 'esp-001', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE' })
 
     await expect(revokeProvisionedDevice(adminId, id, 'x')).rejects.toMatchObject({ statusCode: 409 })
 
-    await SensorNode.updateOne({ device_id: 'ESP-001' }, { decommissioned_at: new Date() })
+    await SensorNode.updateOne({ device_id: 'esp-001' }, { decommissioned_at: new Date() })
     await revokeProvisionedDevice(adminId, id, 'Hỏng, đã gỡ')
     await expect(revokeProvisionedDevice(adminId, id, 'lần 2')).rejects.toMatchObject({ statusCode: 409 })
   })
@@ -88,32 +88,32 @@ describe('cấp lại secretKey', () => {
     const { secret_key: newKey } = await rotateProvisionedKey(adminId, id)
 
     expect(newKey).not.toBe(oldKey)
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', newKey)).resolves.toEqual({ simulated: false })
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', oldKey)).rejects.toMatchObject({ statusCode: 400 })
+    await expect(verifyActivationKey('esp-001', 'SENSOR', newKey)).resolves.toEqual({ simulated: false })
+    await expect(verifyActivationKey('esp-001', 'SENSOR', oldKey)).rejects.toMatchObject({ statusCode: 400 })
   })
 
   it('re-issues the key of a released device: the old label no longer registers it (BR-26)', async () => {
     const { adminId, id, secretKey: oldKey } = await provision()
     await ProvisionedDevice.updateOne({ _id: id }, { claimed_at: new Date() })
-    await SensorNode.create({ device_id: 'ESP-001', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE', decommissioned_at: new Date() })
+    await SensorNode.create({ device_id: 'esp-001', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE', decommissioned_at: new Date() })
 
     const { secret_key: newKey } = await rotateProvisionedKey(adminId, id)
 
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', newKey)).resolves.toEqual({ simulated: false })
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', oldKey)).rejects.toMatchObject({ statusCode: 400 })
+    await expect(verifyActivationKey('esp-001', 'SENSOR', newKey)).resolves.toEqual({ simulated: false })
+    await expect(verifyActivationKey('esp-001', 'SENSOR', oldKey)).rejects.toMatchObject({ statusCode: 400 })
     const audit = await AuditLog.findOne({ action: 'DEVICE_PROVISION_KEY_ROTATED' }).lean()
-    expect(audit?.metadata).toMatchObject({ deviceId: 'ESP-001', released: true })
+    expect(audit?.metadata).toMatchObject({ device_id: 'esp-001', released: true })
   })
 
   it('refuses a device in service or revoked', async () => {
     const { adminId, id, secretKey } = await provision()
     await ProvisionedDevice.updateOne({ _id: id }, { claimed_at: new Date() })
-    await SensorNode.create({ device_id: 'ESP-001', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE' })
+    await SensorNode.create({ device_id: 'esp-001', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE' })
     await request(app).post(`/admin/provisioned-devices/${id}/rotate-key`)
       .set('Authorization', `Bearer ${tokenFor(adminId, 'ADMIN')}`).expect(409)
-    await expect(verifyActivationKey('ESP-001', 'SENSOR', secretKey)).resolves.toEqual({ simulated: false })   // key cũ vẫn giữ
+    await expect(verifyActivationKey('esp-001', 'SENSOR', secretKey)).resolves.toEqual({ simulated: false })   // key cũ vẫn giữ
 
-    const other = await createProvisionedDevice(adminId, { device_id: 'ESP-002', kind: 'SENSOR' })
+    const other = await createProvisionedDevice(adminId, { device_id: 'esp-002', kind: 'SENSOR' })
     const otherId = String((await ProvisionedDevice.findOne({ device_id: other.device_id }))!._id)
     await revokeProvisionedDevice(adminId, otherId, 'Lỗi')
     await expect(rotateProvisionedKey(adminId, otherId)).rejects.toMatchObject({ statusCode: 409 })
@@ -122,23 +122,23 @@ describe('cấp lại secretKey', () => {
 
 describe('GET /admin/provisioned-devices — trạng thái nhãn (Report 3 §6.16)', () => {
   it('derives IN_STOCK, IN_SERVICE, RELEASED and REVOKED for controllers and cameras', async () => {
-    const { adminId } = await provision('IN-STOCK')
+    const { adminId } = await provision('in-stock')
     const add = (device_id: string, kind: 'SENSOR' | 'CAMERA') => createProvisionedDevice(adminId, { device_id, kind })
-    await Promise.all([add('SERVING', 'SENSOR'), add('RELEASED', 'SENSOR'), add('REVOKED', 'SENSOR'), add('CAM-SERVING', 'CAMERA')])
-    await ProvisionedDevice.updateMany({ device_id: { $in: ['SERVING', 'RELEASED', 'CAM-SERVING'] } }, { claimed_at: new Date() })
+    await Promise.all([add('serving', 'SENSOR'), add('released', 'SENSOR'), add('revoked', 'SENSOR'), add('cam-serving', 'CAMERA')])
+    await ProvisionedDevice.updateMany({ device_id: { $in: ['serving', 'released', 'cam-serving'] } }, { claimed_at: new Date() })
     await SensorNode.create([
-      { device_id: 'SERVING', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE' },
-      { device_id: 'RELEASED', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE', decommissioned_at: new Date() },
+      { device_id: 'serving', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE' },
+      { device_id: 'released', zone_id: new mongoose.Types.ObjectId(), status: 'ONLINE', decommissioned_at: new Date() },
     ])
-    await CameraNode.create({ device_id: 'CAM-SERVING', house_id: new mongoose.Types.ObjectId(), status: 'ONLINE' })
-    await revokeProvisionedDevice(adminId, String((await ProvisionedDevice.findOne({ device_id: 'REVOKED' }))!._id), 'Mất')
+    await CameraNode.create({ device_id: 'cam-serving', house_id: new mongoose.Types.ObjectId(), status: 'ONLINE' })
+    await revokeProvisionedDevice(adminId, String((await ProvisionedDevice.findOne({ device_id: 'revoked' }))!._id), 'Mất')
 
     const res = await request(app).get('/admin/provisioned-devices')
       .set('Authorization', `Bearer ${tokenFor(adminId, 'ADMIN')}`).expect(200)
 
     const status = Object.fromEntries((res.body.data as Array<{ device_id: string; stock_status: string }>).map(d => [d.device_id, d.stock_status]))
     expect(status).toEqual({
-      'IN-STOCK': 'IN_STOCK', SERVING: 'IN_SERVICE', RELEASED: 'RELEASED', REVOKED: 'REVOKED', 'CAM-SERVING': 'IN_SERVICE',
+      'in-stock': 'IN_STOCK', serving: 'IN_SERVICE', released: 'RELEASED', revoked: 'REVOKED', 'cam-serving': 'IN_SERVICE',
     })
   })
 })
@@ -217,8 +217,8 @@ describe('nạp thiết bị từ màn kho qua USB (FARM-FR-010)', () => {
   })
 
   it('không cấu hình địa chỉ broker thì broker_host null; thêm không kèm MAC vẫn được', async () => {
-    const { adminId } = await provision('ESP-NO-MAC')
-    const created = await createProvisionedDevice(adminId, { device_id: 'ESP-NO-MAC-2', kind: 'SENSOR' })
+    const { adminId } = await provision('esp-no-mac')
+    const created = await createProvisionedDevice(adminId, { device_id: 'esp-no-mac-2', kind: 'SENSOR' })
     expect(created).toMatchObject({ broker_host: null, chip_mac: null })
   })
 })

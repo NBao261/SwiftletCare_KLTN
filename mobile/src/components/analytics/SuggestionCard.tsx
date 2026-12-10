@@ -139,8 +139,8 @@ export function SuggestionCard({ zoneId, zoneName, farm }: SuggestionCardProps) 
         <Text variant="body">
           {data.predicted
             ? t('Có gợi ý giúp thời gian độ ẩm trong ngưỡng từ {now} lên {suggested}', {
-                now: formatPercentValue(data.predicted.inRangeNow),
-                suggested: formatPercentValue(data.predicted.inRangeSuggested),
+                now: formatPercentValue(data.predicted.in_range_now),
+                suggested: formatPercentValue(data.predicted.in_range_suggested),
               })
             : t('Có gợi ý hệ số mới')}
         </Text>
@@ -170,11 +170,11 @@ export function SuggestionCard({ zoneId, zoneName, farm }: SuggestionCardProps) 
             <>
               <StatRow
                 label={t('Độ ẩm trong ngưỡng (dự kiến)')}
-                value={`${formatPercentValue(data.predicted.inRangeNow)} → ${formatPercentValue(data.predicted.inRangeSuggested)}`}
+                value={`${formatPercentValue(data.predicted.in_range_now)} → ${formatPercentValue(data.predicted.in_range_suggested)}`}
               />
               <StatRow
                 label={t('Công suất phun sương TB (dự kiến)')}
-                value={`${formatPercentValue(data.predicted.mistingNow, 0)} → ${formatPercentValue(data.predicted.mistingSuggested, 0)}`}
+                value={`${formatPercentValue(data.predicted.misting_now, 0)} → ${formatPercentValue(data.predicted.misting_suggested, 0)}`}
               />
             </>
           )}

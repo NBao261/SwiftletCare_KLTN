@@ -334,7 +334,7 @@ describe('bảng chi tiết ở màn Hoạt động chuyên gia', () => {
 describe('getProposalImpactLines', () => {
   it('thời gian trong ngưỡng và tần suất phun sương hiện tại → khi áp gợi ý', () => {
     expect(
-      getProposalImpactLines({ predicted: { inRangeNow: 62, inRangeSuggested: 71, mistingNow: 30, mistingSuggested: 25 } }),
+      getProposalImpactLines({ predicted: { in_range_now: 62, in_range_suggested: 71, misting_now: 30, misting_suggested: 25 } }),
     ).toEqual(['Thời gian trong ngưỡng dự kiến 62% → 71%', 'Tần suất phun sương dự kiến 30% → 25%'])
   })
 
