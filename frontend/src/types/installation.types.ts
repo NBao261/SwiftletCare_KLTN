@@ -40,6 +40,8 @@ export interface InstallationPlan {
   return_reason: string | null
   cancel_reason: string | null
   extra_checklist: string[]
+  // Chỉ số mục mặc định bỏ chọn, theo loại thiết bị
+  skip_checklist?: { SENSOR: number[]; CAMERA: number[] }
   created_at: string
   submitted_at: string | null
   allocated_at: string | null

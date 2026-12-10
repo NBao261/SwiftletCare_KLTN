@@ -55,6 +55,8 @@ export interface PlanForm {
   cameras: string
   note: string
   extraChecklist: string[]
+  // Chỉ số mục mặc định bỏ chọn
+  skipped: { SENSOR: number[]; CAMERA: number[] }
 }
 
 export type PlanFormErrorCode = 'range' | 'length' | 'empty' | 'tooMany'
@@ -68,7 +70,7 @@ export interface PlanFormErrors {
 }
 
 export function emptyPlanForm(zoneIds: string[]): PlanForm {
-  return { controllers: Object.fromEntries(zoneIds.map(id => [id, false])), cameras: '0', note: '', extraChecklist: [] }
+  return { controllers: Object.fromEntries(zoneIds.map(id => [id, false])), cameras: '0', note: '', extraChecklist: [], skipped: { SENSOR: [], CAMERA: [] } }
 }
 
 // Điền form từ kế hoạch nháp. Zone đã có Bộ điều khiển (đăng ký sau khi lập nháp) bỏ chọn: không lắp thêm được
@@ -82,6 +84,7 @@ export function formFromPlan(plan: InstallationPlan, zoneIds: string[], takenZon
   form.cameras = String(plan.devices.filter(line => line.kind === 'CAMERA').length)
   form.note = plan.note ?? ''
   form.extraChecklist = [...plan.extra_checklist]
+  form.skipped = { SENSOR: [...(plan.skip_checklist?.SENSOR ?? [])], CAMERA: [...(plan.skip_checklist?.CAMERA ?? [])] }
   return form
 }
 
@@ -123,8 +126,22 @@ export function toPlanBody(form: PlanForm): InstallationPlanInput {
     zones,
     cameras: countOf(form.cameras),
     ...(note && { note }),
+    ...(form.skipped.SENSOR.length + form.skipped.CAMERA.length > 0 && { skip_checklist: form.skipped }),
     extra_checklist: form.extraChecklist.map(item => item.trim()).filter(Boolean),
   }
+}
+
+// Mục mặc định của phiếu lắp đặt, cùng thứ tự với INSTALLATION_CHECKLIST ở backend
+export const DEFAULT_CHECKLIST_KEYS = {
+  SENSOR: ['default.SENSOR.0', 'default.SENSOR.1', 'default.SENSOR.2', 'default.SENSOR.3'],
+  CAMERA: ['default.CAMERA.0', 'default.CAMERA.1', 'default.CAMERA.2'],
+} as const
+
+// Số mục Kỹ thuật viên sẽ thấy trên một phiếu của loại thiết bị đó: mục còn chọn cộng mục thêm, không lặp
+export function checklistCount(form: PlanForm, defaults: string[], kind: 'SENSOR' | 'CAMERA'): number {
+  const kept = defaults.filter((_, index) => !form.skipped[kind].includes(index))
+  const extras = form.extraChecklist.map(item => item.trim()).filter(Boolean)
+  return new Set([...kept, ...extras]).size
 }
 
 // Mục soạn sẵn theo docs/hardware/components-guide.md (mục 1–9, 14): chữ ở installationDict

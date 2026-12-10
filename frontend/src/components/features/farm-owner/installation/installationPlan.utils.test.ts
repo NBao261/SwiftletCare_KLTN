@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EXTRA_CHECKLIST_MAX_LENGTH, PRESET_CHECKLIST_KEYS, canReceiveLine, canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
+  EXTRA_CHECKLIST_MAX_LENGTH, PRESET_CHECKLIST_KEYS, canReceiveLine, canReportLine, checklistCount, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict } from '@/constants/installation.i18n'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
@@ -52,7 +52,7 @@ describe('form lập kế hoạch', () => {
   it('khoá khi không có máy nào; báo ô ngoài khoảng', () => {
     expect(validatePlanForm(emptyPlanForm(['z1'])).total).toBe('empty')
     expect(validatePlanForm({ ...emptyPlanForm(['z1']), controllers: { z1: true } }).total).toBeUndefined()
-    const errors = validatePlanForm({ controllers: { z1: false }, cameras: '3', note: '', extraChecklist: [] })
+    const errors = validatePlanForm({ controllers: { z1: false }, cameras: '3', note: '', extraChecklist: [], skipped: { SENSOR: [], CAMERA: [] } })
     expect(errors.cameras).toBe('range')
     expect(errors.total).toBeUndefined()
   })
@@ -65,10 +65,10 @@ describe('form lập kế hoạch', () => {
   })
 
   it('chỉ gửi Zone có Bộ điều khiển, bỏ dòng trống; điền lại form từ bản nháp', () => {
-    const body = toPlanBody({ controllers: { z1: true, z2: false }, cameras: '1', note: '  ', extraChecklist: [' Kiểm ống ', ''] })
+    const body = toPlanBody({ controllers: { z1: true, z2: false }, cameras: '1', note: '  ', extraChecklist: [' Kiểm ống ', ''], skipped: { SENSOR: [], CAMERA: [] } })
     expect(body).toEqual({ zones: [{ zone_id: 'z1', controllers: 1 }], cameras: 1, extra_checklist: ['Kiểm ống'] })
     const draft = plan({ devices: [line({}), line({ index: 2, kind: 'CAMERA', zone_id: null })], extra_checklist: ['Kiểm ống'] })
-    expect(formFromPlan(draft, ['z1', 'z2'])).toEqual({ controllers: { z1: true, z2: false }, cameras: '1', note: '', extraChecklist: ['Kiểm ống'] })
+    expect(formFromPlan(draft, ['z1', 'z2'])).toEqual({ controllers: { z1: true, z2: false }, cameras: '1', note: '', extraChecklist: ['Kiểm ống'], skipped: { SENSOR: [], CAMERA: [] } })
   })
 
   it('gợi ý checklist lấy từ kế hoạch trước, dùng nhiều đứng trước, không lặp mục đã chọn', () => {
@@ -107,5 +107,19 @@ describe('nút Đã nhận', () => {
     expect(canReceiveLine(allocated, 'SUBMITTED')).toBe(false)
     expect(canReceiveLine({ ...allocated, state: 'RECEIVED' }, 'INSTALLING')).toBe(false)
     expect(canReceiveLine({ state: 'ALLOCATED', device_id: null }, 'ALLOCATED')).toBe(false)
+  })
+})
+
+describe('mục kiểm Kỹ thuật viên sẽ thấy', () => {
+  const defaults = ['Ảnh vị trí', 'Ảnh dây', 'Nhãn']
+  const form = { ...emptyPlanForm(['z1']), skipped: { SENSOR: [1], CAMERA: [] }, extraChecklist: ['Thử quạt', ' ', 'Nhãn'] }
+
+  it('đếm mục còn chọn cộng mục thêm, bỏ ô trống và mục trùng', () => {
+    expect(checklistCount(form, defaults, 'SENSOR')).toBe(3)
+    expect(checklistCount(form, defaults, 'CAMERA')).toBe(4)
+  })
+  it('chỉ gửi skip_checklist khi có mục bỏ chọn', () => {
+    expect(toPlanBody(form).skip_checklist).toEqual({ SENSOR: [1], CAMERA: [] })
+    expect(toPlanBody(emptyPlanForm(['z1'])).skip_checklist).toBeUndefined()
   })
 })

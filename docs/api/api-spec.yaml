@@ -5603,7 +5603,8 @@ paths:
         Tạo ở `DRAFT`. Mỗi Zone ghi một lần, thuộc nhà này, 0–1 Bộ điều khiển; 0–2 Camera đếm chim; ít nhất 1 thiết bị;
         sai → 422. Nhà đã có kế hoạch chưa xong (`DRAFT`…`INSTALLING`) → 409. Zone đã có Bộ điều khiển đang chạy
         → 409 `ZONE_HAS_CONTROLLER` (cả khi sửa và gửi kế hoạch), câu lỗi nêu tên Zone. Mỗi thiết bị thành một dòng `devices[]`
-        theo thứ tự Zone rồi camera. `extra_checklist` được thêm vào checklist mặc định của mọi phiếu lắp đặt.
+        theo thứ tự Zone rồi camera. `extra_checklist` được thêm vào checklist mặc định của mọi phiếu lắp đặt;
+        `skip_checklist` bỏ các mục mặc định không chọn.
         Ghi audit `INSTALLATION_PLAN_CREATED`.
       requestBody:
         required: true
@@ -5744,7 +5745,7 @@ paths:
   /installation-plans/{id}/receive:
     post:
       tags: [InstallationPlans]
-      summary: "Nhận một máy bằng nhãn quét được (FARM-FR-018) — FARM_OWNER, FARM_TECHNICIAN của nhà"
+      summary: "Nhận một máy, bằng nhãn quét được hoặc xác nhận mã trên kế hoạch (FARM-FR-018) — FARM_OWNER, FARM_TECHNICIAN của nhà"
       description: |
         Kế hoạch `ALLOCATED` hoặc `INSTALLING` (khác → 409). Nhãn không phải máy đã cấp cho kế hoạch → 409
         `DEVICE_NOT_IN_PLAN`; quét lại máy đã nhận không đổi gì. Ghi `received_at`, kế hoạch sang `INSTALLING`, mở một
@@ -8804,7 +8805,7 @@ components:
           nullable: true
           description: "Đối tượng để client mở tới"
           properties:
-            kind: { type: string, enum: [alert, health_report, health_day, expert_decision, parameter_review, coefficient_proposal, work_order, device_action, weather_rules, config_profile, recommendation_rule, harvest_cycle, invitation, installation_plan], description: "`installation_plan`: kế hoạch lắp đặt gửi tới Administrator (gửi mới, thiết bị hỏng hoặc thiếu khi nhận, nhà vào vận hành), `id` là kế hoạch, mở ở `GET /installation-plans`; `work_order` gửi Administrator là phiếu cần thiết bị thay; `invitation`: lời mời vào trang trại gửi tới tài khoản đã có, `id` là lời mời, tìm ở `GET /invitations/received` (AUTH-FR-010); `weather_rules` (`id` là nhà), `config_profile`, `recommendation_rule`: việc Farm Owner gửi chuyên gia duyệt (BR-22); `alert`, `health_report`, `harvest_cycle` cũng dùng cho lời nhắc của Farm Owner (`POST /expert-activity/reminders`); `device_action`: Administrator hoặc Farm Technician vừa thao tác trên thiết bị của farm, `id` là thiết bị; `health_day`: ngày đánh giá mới của nhà yến, mở `GET /health-reports/days/{dayId}` để xem trạng thái và chấm; `expert_decision`: `id` là mục trong lịch sử hoạt động (EXPERT-FR-009); `parameter_review`, `coefficient_proposal`: mục duyệt / đề xuất mới cho chuyên gia (EXPERT-FR-007); `work_order`: Work Order được giao, cần duyệt, bị mở lại (OPS-FR-001…004); `alert` cũng dùng cho yêu cầu kiểm tra tại chỗ (EXPERT-FR-021)" }
+            kind: { type: string, enum: [alert, health_report, health_day, expert_decision, parameter_review, coefficient_proposal, work_order, device_action, weather_rules, config_profile, recommendation_rule, harvest_cycle, invitation, installation_plan], description: "`installation_plan`: `id` là kế hoạch lắp đặt, mở ở `GET /installation-plans`; gửi Administrator (gửi mới, thiết bị hỏng hoặc thiếu khi nhận, nhà vào vận hành) và gửi Farm Owner, Farm Technician (kế hoạch bị trả lại, đã cấp đủ thiết bị, lắp khác Zone, nhà vào vận hành), web mở trang nhà theo `farm_id`, `house_id`; `work_order` gửi Administrator là phiếu cần thiết bị thay; `invitation`: lời mời vào trang trại gửi tới tài khoản đã có, `id` là lời mời, tìm ở `GET /invitations/received` (AUTH-FR-010); `weather_rules` (`id` là nhà), `config_profile`, `recommendation_rule`: việc Farm Owner gửi chuyên gia duyệt (BR-22); `alert`, `health_report`, `harvest_cycle` cũng dùng cho lời nhắc của Farm Owner (`POST /expert-activity/reminders`); `device_action`: Administrator hoặc Farm Technician vừa thao tác trên thiết bị của farm, `id` là thiết bị; `health_day`: ngày đánh giá mới của nhà yến, mở `GET /health-reports/days/{dayId}` để xem trạng thái và chấm; `expert_decision`: `id` là mục trong lịch sử hoạt động (EXPERT-FR-009); `parameter_review`, `coefficient_proposal`: mục duyệt / đề xuất mới cho chuyên gia (EXPERT-FR-007); `work_order`: Work Order được giao, cần duyệt, bị mở lại (OPS-FR-001…004); `alert` cũng dùng cho yêu cầu kiểm tra tại chỗ (EXPERT-FR-021)" }
             id: { type: string }
         farm_id: { type: string, nullable: true, description: "Farm của mục thông báo nói tới: nơi lưu khi tạo thông báo, hoặc nơi của đối tượng `ref` tra lúc đọc danh sách; null khi không rõ (đối tượng đã xoá). Web đặt khung lọc farm theo đây trước khi mở mục (EXPERT-FR-007)" }
         house_id: { type: string, nullable: true, description: "Nhà của mục thông báo nói tới, tra như `farm_id`; null khi thông báo chỉ nói về cả farm hoặc không rõ" }
@@ -9678,7 +9679,7 @@ components:
         recommendation_id: { type: string, nullable: true, description: "Khuyến nghị đã chấp nhận thành Work Order này (EXPERT-FR-018)" }
         checklist:
           type: array
-          description: "Work Order phòng ngừa: checklist chép từ mẫu của kế hoạch (OPS-FR-007); phiếu lắp đặt: checklist mặc định của loại máy cộng `extra_checklist` của kế hoạch"
+          description: "Work Order phòng ngừa: checklist chép từ mẫu của kế hoạch (OPS-FR-007); phiếu lắp đặt: các mục mặc định còn chọn của loại máy cộng `extra_checklist` của kế hoạch"
           items: { $ref: "#/components/schemas/ChecklistItem" }
         title: { type: string }
         description: { type: string, nullable: true }
@@ -9762,6 +9763,13 @@ components:
         cameras: { type: integer, minimum: 0, maximum: 2, description: "Camera đếm chim của nhà" }
         note: { type: string, maxLength: 1000 }
         extra_checklist: { type: array, maxItems: 10, items: { type: string, maxLength: 200 } }
+        skip_checklist: { $ref: "#/components/schemas/SkipChecklist" }
+    SkipChecklist:
+      type: object
+      description: "Chỉ số (từ 0) các mục checklist mặc định Chủ nhà yến bỏ chọn, theo loại thiết bị; bỏ trống là giữ đủ"
+      properties:
+        SENSOR: { type: array, maxItems: 10, items: { type: integer, minimum: 0, maximum: 9 } }
+        CAMERA: { type: array, maxItems: 10, items: { type: integer, minimum: 0, maximum: 9 } }
     InstallationPlan:
       type: object
       description: "FARM-FR-016…021 — kế hoạch lắp đặt một nhà; chỉ cấu trúc, thiết bị và tiến độ, không số đo"
@@ -9776,6 +9784,7 @@ components:
         return_reason: { type: string, nullable: true, description: "Lý do Administrator trả lại lần gần nhất" }
         cancel_reason: { type: string, nullable: true }
         extra_checklist: { type: array, items: { type: string } }
+        skip_checklist: { $ref: "#/components/schemas/SkipChecklist" }
         created_at: { type: string, format: date-time }
         submitted_at: { type: string, format: date-time, nullable: true }
         allocated_at: { type: string, format: date-time, nullable: true }

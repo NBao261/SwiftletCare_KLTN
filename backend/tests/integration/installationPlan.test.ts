@@ -16,7 +16,7 @@ import { WorkOrder } from '@/models/workOrder.model'
 import { notifyAdmins, notifyUser } from '@/services/notification.service'
 import * as provisionedDeviceService from '@/services/provisionedDevice.service'
 import { createProvisionedDevice } from '@/services/provisionedDevice.service'
-import { verifyInstallationWorkOrders } from '@/services/workOrder.service'
+import { installationChecklist, verifyInstallationWorkOrders } from '@/services/workOrder.service'
 import type { Role } from '@/types'
 import { seedOwnerFarm, useTestDb } from '../helpers/ownerFarm'
 
@@ -152,6 +152,10 @@ describe('kế hoạch lắp đặt', () => {
   it('đi hết luồng: lập, gửi, cấp, nhận, đăng ký, kiểm vận hành, duyệt tới khi nhà vào vận hành', async () => {
     const ctx = await seed()
     const id = await allocatedPlan(ctx)
+    // Thông báo đã cấp đủ bấm mở được kế hoạch, không bảo quét nhãn (web nhận máy bằng nút)
+    expect(notifyUser).toHaveBeenCalledWith(String(ctx.owner._id), expect.objectContaining({
+      title: expect.stringContaining('Đã cấp đủ'), body: expect.not.stringContaining('Quét'), ref: { kind: 'installation_plan', id },
+    }))
 
     // Nhận máy: nhãn lạ bị từ chối, quét lại không mở thêm phiếu
     expect((await ctx.tech$.post(`/installation-plans/${id}/receive`, { deviceId: 'ghost' }).expect(409)).body.error.code).toBe('DEVICE_NOT_IN_PLAN')
@@ -490,5 +494,14 @@ describe('kế hoạch lắp đặt', () => {
     expect((await ctx.admin$.get('/installation-plans').expect(200)).body.data).toHaveLength(1)
     await ctx.admin$.post(`/installation-plans/${id}/return`, { reason: 'Thiếu ghi chú vị trí' }).expect(200)
     expect((await ctx.owner$.get(`/installation-plans/${id}`)).body.data).toMatchObject({ status: 'DRAFT', return_reason: 'Thiếu ghi chú vị trí' })
+  })
+})
+
+describe('mục checklist chọn trong kế hoạch', () => {
+  const plan = { extra_checklist: ['Thử quạt', 'Ảnh dây và nguồn'], skip_checklist: { SENSOR: [0, 2], CAMERA: [] } }
+
+  it('phiếu chỉ mang mục còn chọn cộng mục thêm, không lặp', () => {
+    expect(installationChecklist('SENSOR', plan)).toEqual(['Ảnh dây và nguồn', 'Nhãn thiết bị còn đọc được', 'Thử quạt'])
+    expect(installationChecklist('CAMERA', plan)).toHaveLength(5)
   })
 })
