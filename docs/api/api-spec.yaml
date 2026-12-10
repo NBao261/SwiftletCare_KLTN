@@ -3638,11 +3638,14 @@ paths:
           schema: { type: string }
         - name: removed
           in: query
-          schema: { type: string, enum: [recent] }
+          schema: { type: string, enum: [recent, recordings] }
           description: >-
-            Chỉ Farm Owner và Farm Technician, thợ chỉ thấy nhà được giao (role khác → 403): thay vì thiết bị đang dùng, trả thiết bị đã gỡ còn khôi phục được
+            `recent` — chỉ Farm Owner và Farm Technician, thợ chỉ thấy nhà được giao (role khác → 403): thay vì thiết bị đang dùng, trả thiết bị đã gỡ còn khôi phục được
             (FARM-FR-008) — gỡ trong 24 giờ, `device_id` chưa đăng ký lại, chưa có thiết bị khác đang chạy thế chỗ;
             mỗi dòng kèm `restorable_until` (date-time). Cùng điều kiện với `POST …/{id}/restore`.
+            `recordings` — cần `houseId`, cùng quyền với `GET …/{id}/recordings`: camera của nhà đã gỡ trong 15 ngày giữ bản ghi
+            (BR-36), để trang xem lại vẫn chọn được (VISION-FR-021); mới gỡ trước. `device_id` là mã gốc (bản ghi của camera
+            đã đăng ký lại ở chỗ khác lưu `<mã>#retired-<ms>`, ở đây đã bỏ hậu tố). Thiếu `houseId` → 400.
       responses:
         "200":
           {
@@ -3688,8 +3691,11 @@ paths:
                   },
               },
           }
+        "400":
+          description: "removed=recordings mà thiếu houseId"
+          content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
         "403":
-          description: "removed=recent khi không phải Farm Owner"
+          description: "removed=recent khi không phải Farm Owner hay Farm Technician; removed=recordings khi không xem lại được bản ghi của nhà (người ngoài farm, thợ không được giao nhà, Administrator)"
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
         "422": { $ref: "#/components/responses/ValidationError" }
 
@@ -3950,6 +3956,9 @@ paths:
         10–20 phút), không cắt theo khung, mỗi đoạn kèm `url` ký hết hạn sau 1 giờ; video không đi qua backend, trình duyệt
         tải thẳng từ kho. Mỗi đoạn là MP4 có mục lục ở đầu (faststart), nên trình duyệt tua tới giữa đoạn mà không
         tải hết. Ngày cũ hơn 15 ngày (tính cả hôm nay) có `segments` rỗng, kể cả khi kho còn giữ đoạn đó (BR-36).
+        Camera đã gỡ vẫn xem lại được tới hết 15 ngày tính từ ngày gỡ (quá hạn thì 404); chỉ liệt kê đoạn ghi trong thời
+        gian camera này lắp ở nhà (từ `registered_at` tới lúc gỡ), nên cùng `device_id` gỡ rồi lắp ở nhà khác thì mỗi bên
+        chỉ thấy phần của mình. Xem trực tiếp (`stream-token`) vẫn chỉ cho camera đang lắp.
         Administrator không xem (Report 3 §2.4).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }

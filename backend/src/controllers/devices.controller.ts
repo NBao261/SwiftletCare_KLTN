@@ -66,7 +66,7 @@ export const listCameraNodes = asyncHandler(async (req: Request, res: Response) 
   const nodes = await deviceService.listCameraNodes({
     houseId: req.query.houseId as string | undefined,
     zoneId:  req.query.zoneId as string | undefined,   // zoneId cũ: quy ra House chứa Zone
-    removed: req.query.removed as 'recent' | undefined,
+    removed: req.query.removed as 'recent' | 'recordings' | undefined,
   }, req.user)
   res.json({ success: true, data: nodes })
 })

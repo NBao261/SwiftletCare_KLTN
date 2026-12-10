@@ -334,5 +334,9 @@ cameraNodeSchema.index({ status: 1, registered_at: 1 })
 
 export const IN_SERVICE = { decommissioned_at: null } as const
 
+// Thiết bị đã gỡ mà device_id được đăng ký lại: bản ghi cũ đổi tên thành `<device_id>#retired-<ms>`
+export const RETIRED_SUFFIX = '#retired-'
+export const originalDeviceId = (deviceId: string): string => deviceId.split(RETIRED_SUFFIX)[0]
+
 export const SensorNode = model<ISensorNode>('SensorNode', sensorNodeSchema)
 export const CameraNode = model<ICameraNode>('CameraNode', cameraNodeSchema)
