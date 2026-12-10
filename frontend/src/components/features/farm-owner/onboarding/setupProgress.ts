@@ -57,7 +57,8 @@ export function evaluateSetup(input: SetupInput): SetupProgress {
   const configMismatch = input.configSync === 'MISMATCH'
 
   let verdict: SetupVerdict = 'waiting'
-  if (online && (isCamera || configApplied)) verdict = 'ready'
+  // Camera xong khi nút AI báo đã có hình (cùng điều kiện đưa vào vận hành, BR-47)
+  if (online && (isCamera ? input.cameraStatus === 'OK' : configApplied)) verdict = 'ready'
   else if (!isCamera && online && (configMismatch || timedOut)) verdict = 'config-stuck'
   else if (!online && timedOut) verdict = 'timed-out'
 

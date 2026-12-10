@@ -57,11 +57,15 @@ describe('tiến trình chờ thiết bị kết nối', () => {
   describe('camera đếm chim', () => {
     const camera: SetupInput = { ...base, isCamera: true, status: 'ONLINE' }
 
-    it('nút AI online là sẵn sàng; chưa nhập địa chỉ camera là việc còn phải làm, không phải lỗi', () => {
+    it('nút AI online mà chưa có hình thì còn chờ; chỉ xong khi camera báo OK', () => {
       const progress = evaluateSetup({ ...camera, cameraStatus: 'NO_SOURCE' })
-      expect(progress.verdict).toBe('ready')
+      expect(progress.verdict).toBe('waiting')
       expect(progress.steps[2]).toMatchObject({ state: 'pending' })
-      expect(progress.steps[2].detail).toContain('Nhập ở trang chi tiết thiết bị')
+      expect(progress.steps[2].detail).toContain('chưa nhận được địa chỉ camera')
+      for (const cameraStatus of [undefined, 'AUTH_FAILED', 'UNREACHABLE', 'NO_FRAMES'] as const) {
+        expect(evaluateSetup({ ...camera, cameraStatus }).verdict).toBe('waiting')
+      }
+      expect(evaluateSetup({ ...camera, cameraStatus: 'OK' }).verdict).toBe('ready')
     })
 
     it('nói đúng lý do khi camera IP không có hình', () => {
