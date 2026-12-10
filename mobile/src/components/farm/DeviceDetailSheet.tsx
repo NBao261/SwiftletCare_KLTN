@@ -1,22 +1,36 @@
 import { useState } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
-import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
+import { DeviceOpenWork } from '@/components/farm/DeviceOpenWork'
+import { DevicePartsList } from '@/components/farm/DevicePartsList'
+import { DeviceWifiSection } from '@/components/farm/DeviceWifiSection'
+import { OtaFailureNotice } from '@/components/farm/OtaFailureNotice'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
+import { useRefreshControllersWhile } from '@/hooks/device/useRefreshControllersWhile'
 import { useRestartController } from '@/hooks/device/useRestartController'
+import { useNow } from '@/hooks/time/useNow'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { getDeviceRestartErrorMessage } from '@/utils/apiError.utils'
 import { formatTimeAgo } from '@/utils/date.utils'
-import { formatFreeHeap, formatUptime, getConfigApplyStep } from '@/utils/device.utils'
+import {
+  formatFreeHeap,
+  formatUptime,
+  getConfigApplyStep,
+  getRestartBlockReason,
+  isWaitingForWifiChange,
+} from '@/utils/device.utils'
 import { getConfigApplyLabel, getDeviceStatusLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 import type { CameraNode, SensorNode } from '@/types'
+
+// Mỗi chừng này xem lại controller đang mở còn chờ kết quả đổi Wi-Fi hay cập nhật firmware không
+const REFRESH_CHECK_MS = 30_000
 
 // Thiết bị đang mở trong sheet chi tiết
 export type SelectedDevice = { kind: 'controller'; device: SensorNode } | { kind: 'camera'; device: CameraNode }
@@ -24,6 +38,8 @@ export type SelectedDevice = { kind: 'controller'; device: SensorNode } | { kind
 interface DeviceDetailSheetProps {
   selected: SelectedDevice | null
   onClose: () => void
+  // Màn của chủ trại truyền tên nhà: sheet có thêm bộ phận của bộ điều khiển và việc còn mở của thiết bị, như web
+  houseName?: string
 }
 
 interface DetailRow {
@@ -63,20 +79,28 @@ function getDetailRows(selected: SelectedDevice): DetailRow[] {
   ]
 }
 
-// Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013). Thiết lập, chuyển,
-// thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
-export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps) {
+// Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013). Chủ trại có thêm, như
+// web (10/12/2026): lần cập nhật firmware lỗi với nút "Cập nhật lại" và "Cài lại Wi-Fi" (đổi từ xa khi controller trực tuyến, firmware
+// từ 2.4.4; không thì hướng dẫn tại chỗ). Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
+export function DeviceDetailSheet({ selected, onClose, houseName }: DeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
   const [result, setResult] = useState<{ tone: 'error' | 'success'; message: string } | null>(null)
-  // Nhà yến đổi Wi-Fi: hướng dẫn cài lại ngay trong sheet
-  const [showWifiGuide, setShowWifiGuide] = useState(false)
+  // Đang chờ heartbeat báo kết quả đổi Wi-Fi hay cập nhật firmware thì hỏi lại danh sách controller (màn mở truyền bản mới vào)
+  const now = useNow(REFRESH_CHECK_MS)
+  const openController = selected?.kind === 'controller' ? selected.device : null
+  useRefreshControllersWhile(
+    openController !== null && (isWaitingForWifiChange(openController, now) || Boolean(openController.ota_pending)),
+  )
   if (!selected) return null
 
   const controller = selected.kind === 'controller' ? selected.device : null
   const canRestart = controller !== null && canPerform(user, 'restartController')
   const canReconfigureWifi = controller !== null && canPerform(user, 'reconfigureWifi')
+  const canRetryOta = controller !== null && canPerform(user, 'retryControllerOta')
+  // Đang ngoại tuyến hay firmware cũ hơn 1.4.0 thì backend không gửi lệnh: khoá nút và nói lý do, như web
+  const restartBlockReason = controller ? getRestartBlockReason(controller) : null
 
   // Khởi động lại controller
   const handleRestart = () => {
@@ -103,7 +127,6 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
   // Đóng sheet thì bỏ kết quả của lần khởi động trước
   const handleClose = () => {
     setResult(null)
-    setShowWifiGuide(false)
     onClose()
   }
 
@@ -113,9 +136,10 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
         {selected.device.device_id}
       </Text>
       <Text variant="small" color={palette.textSecondary}>
-        {selected.kind === 'controller' ? t('Controller') : t('Camera AI')}
+        {selected.kind === 'controller' ? t('Bộ điều khiển') : t('Camera AI')}
       </Text>
       <SimulatedBadge simulated={selected.device.simulated} />
+      {canRetryOta && controller && <OtaFailureNotice controller={controller} />}
       <View>
         {getDetailRows(selected).map((row, index) => (
           <View
@@ -141,26 +165,20 @@ export function DeviceDetailSheet({ selected, onClose }: DeviceDetailSheetProps)
             size="md"
             onPress={handleRestart}
             loading={restartController.isPending}
-            disabled={controller.status !== 'ONLINE'}
+            disabled={restartBlockReason !== null}
           />
-          {controller.status !== 'ONLINE' && (
+          {restartBlockReason && (
             <Text variant="small" color={palette.textSecondary}>
-              {t('Chỉ khởi động lại được khi thiết bị đang trực tuyến')}
+              {restartBlockReason}
             </Text>
           )}
           <FormMessage message={result?.message} tone={result?.tone} />
         </View>
       )}
-      {canReconfigureWifi && controller && (
-        <View style={styles.actions}>
-          <Button
-            label={showWifiGuide ? t('Ẩn hướng dẫn Wi-Fi') : t('Cài lại Wi-Fi')}
-            variant="outline"
-            size="md"
-            onPress={() => setShowWifiGuide(shown => !shown)}
-          />
-          {showWifiGuide && <DeviceWifiGuide deviceId={controller.device_id} afterWifiChange />}
-        </View>
+      {canReconfigureWifi && controller && <DeviceWifiSection key={controller._id} controller={controller} />}
+      {houseName !== undefined && controller && <DevicePartsList controller={controller} />}
+      {houseName !== undefined && (
+        <DeviceOpenWork nodeId={selected.device._id} houseName={houseName} onCloseSheet={handleClose} />
       )}
     </BottomSheet>
   )

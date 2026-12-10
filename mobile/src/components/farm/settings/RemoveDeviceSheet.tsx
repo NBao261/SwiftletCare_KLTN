@@ -12,6 +12,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { DeviceKind } from '@/services/api/device.api'
 import type { DeviceStatus } from '@/types'
 import { getDeviceRemoveErrorMessage, getDeviceRestoreErrorMessage } from '@/utils/apiError.utils'
+import { DEVICE_REASON_MAX_LENGTH } from '@/utils/device.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Thiết bị cần gỡ hoặc khôi phục; status chỉ cần khi gỡ (thiết bị đang trực tuyến phải gửi force)
@@ -117,6 +118,8 @@ export function RemoveDeviceSheet({ target, onClose, onDone }: RemoveDeviceSheet
                 label: t('Lý do'),
                 keyboardType: 'default' as const,
                 autoCapitalize: 'sentences',
+                // Backend nhận lý do tối đa chừng này ký tự (như web)
+                maxLength: DEVICE_REASON_MAX_LENGTH,
               },
               isFullWidth: true,
             },
