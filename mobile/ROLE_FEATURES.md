@@ -77,7 +77,7 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | Tab Cảnh báo | `(tabs)/alerts` | danh sách mặc định | `ExpertAlertsScreen` | danh sách mặc định (bảng Bộ lọc không có Trang trại) | **Chung FO + Tech**: thanh tab kéo ngang Chưa xử lý · Chờ duyệt · Đã xác nhận · Đã xử lý · Đã bác bỏ · Tất cả, dải mức, nút phễu mở bảng Bộ lọc; Expert riêng (tab kết luận gạch chân + nút phễu) |
 | Chi tiết cảnh báo | `alert/[alertId]` | `AlertDetailContent` | `ExpertAlertDetailContent` | `AlertDetailContent` | **Chung FO + Tech**, Expert riêng |
 | Kiểm chứng cảnh báo | `alert-verdicts` | ✅ | — (dùng tab Cảnh báo) | — | Chỉ FO |
-| Phân tích | `(tabs)/analytics` | 3 nhóm: Môi trường · Vận hành · So sánh nhà | `ExpertAnalyticsView` | — | Riêng FO / Expert |
+| Phân tích | `(tabs)/analytics` | 3 nhóm gạch chân: Môi trường · Vận hành · So sánh nhà, mục con chip bo tròn | Cùng màn FO, mở ở Kiểm chứng, nút Báo cáo | — | Chung FO / Expert (09/12) |
 | Lịch sử ghi đè relay | `override-history/[zoneId]` | — (thẻ trong Phân tích) | — (thẻ trong Phân tích) | `TechnicianOverrideHistoryScreen` | Chỉ Tech |
 | Công việc | `(tabs)/work` | — | — | `TechnicianWorkScreen` | Chỉ Tech |
 | Phiếu công việc | `work-orders` | màn mặc định | `ExpertWorkOrdersScreen` | `TechnicianWorkScreen` | Riêng cả 3 |
@@ -97,7 +97,7 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | Chi tiết thông báo | `notifications/[notificationId]` | ✅ | ✅ | ✅ | **Chung cả 3** |
 | Cài đặt thông báo | `notification-settings` | ✅ | — | ✅ | **Chung FO + Tech** |
 | Tài khoản | `(tabs)/profile` | trang đầy đủ | trang cơ bản | trang cơ bản | **Chung cả 3** (FO hiện thêm phần) |
-| Thành viên farm | `(tabs)/profile/members` | ✅ | — | — | Chỉ FO |
+| Thành viên farm | `(tabs)/profile/members`, `(tabs)/farms/farm-members` (từ khối "Chuyên gia của farm" ở Cài đặt trang trại, 10/12/2026) | ✅ | — | — | Chỉ FO |
 | Đổi mật khẩu | `(tabs)/profile/change-password` | ✅ | ✅ | ✅ | **Chung cả 3** |
 | Hoạt động của chuyên gia | `(tabs)/profile/expert-activity` | ✅ | ✅ (`ExpertDecisionList`, việc của chính mình) | — | Chung route, nội dung riêng |
 | Chính sách quyền riêng tư | `(tabs)/profile/privacy` | ✅ | ✅ | ✅ | **Chung cả 3** |
@@ -117,9 +117,11 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | A3 | Trang tài khoản cơ bản: ngôn ngữ, phiên bản, đăng xuất | ✅ | ✅ | ✅ | Ngôn ngữ lưu theo tài khoản; tài khoản chưa chọn dùng tiếng Việt |
 | A4 | Trang tài khoản đầy đủ: hồ sơ, lối tắt (báo cáo, sức khoẻ…) | ✅ | — | — | `viewOwnerProfile` |
 | A5 | Xem, mời, gỡ thành viên farm | ✅ᴾ | — | — | Đồng sở hữu chỉ xem |
-| A6 | Lịch sử quyết định của chuyên gia | 👁 | 👁 | — | FO: khối "Hoạt động chuyên gia" ở Trang chủ; màn đủ như web: lọc trang trại · nhà (mặc định Tất cả trang trại · Tất cả nhà), 3 tab ngắn Quyết định (nút Loại ▾, tổng số) · Tham số · Hệ số (nút Trạng thái ▾, mặc định Chờ duyệt, số mục); Expert xem việc của chính mình |
+| A9 | Giao kỹ thuật viên vào nhà, đặt thợ chính (AUTH-FR-013) | ✅ | — | — | ⚙ trên thẻ nhà › trang Thông tin nhà › "Kỹ thuật viên" (`HouseTechniciansSection`, 10/12/2026); chủ chính mời kỹ thuật viên ngay tại đó, nhận lời là được giao nhà. Như web: giao nhà không tự đặt thợ chính, có "Bỏ thợ chính", câu hỏi lại khi bỏ giao nói số ca trực sẽ bị xoá; ca trực mới mặc định là ca chính |
+| A10 | Lịch trực của nhà: thêm, sửa, xoá ca (AUTH-FR-014) | ✅ | — | 👁 | Cài đặt nhà › tab Nhà › "Lịch trực" (`HouseRosterSection`, `RosterShiftSheet`); Tech chỉ xem ca của mình (L2) |
+| A6 | Lịch sử quyết định của chuyên gia | 👁 / ✅\* | 👁 | — | FO: khối "Hoạt động chuyên gia" ở Trang chủ; màn đủ như web: lọc trang trại · nhà (mặc định Tất cả trang trại · Tất cả nhà), 3 tab ngắn Quyết định (nút Loại ▾, tổng số) · Tham số (thay đổi của chủ trại, `kind=CHANGE`, chỉ xem) · Đề xuất (10/12: đề xuất sửa thông số `kind=PROPOSAL` gộp gợi ý hệ số, như web; nút Trạng thái ▾ Chờ quyết định · Đã áp dụng · Đã từ chối · Tất cả). \*Đề xuất mở sheet quyết định: FO farm không có chuyên gia áp / bác ngay ở đây (BR-22), farm có chuyên gia chỉ xem; Expert xem việc của chính mình |
 | A7 | Chính sách quyền riêng tư | 👁 | 👁 | 👁 | |
-| A8 | Gửi, huỷ yêu cầu xoá tài khoản | ✅ | — | — | Report 3 AUTH-FR-012 cho **mọi người dùng**: trang Tài khoản cơ bản của Expert, Tech còn thiếu (`ROLE_REVIEW.md` mục 2) |
+| A8 | Gửi, huỷ yêu cầu xoá tài khoản | ✅ | ✅ | ✅ | Report 3 AUTH-FR-012 cho **mọi người dùng**: Expert, Tech ở nhóm Bảo mật của trang Tài khoản cơ bản (`ProfileBasicContent`, 09/12/2026) |
 
 ### B. Trang trại, nhà, khu vực
 
@@ -128,9 +130,9 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | B1 | Danh sách farm / nhà | 👁 | 👁 | 👁 | Tech: chỉ nhà được giao |
 | B2 | Tạo farm | ✅ | — | — | |
 | B3 | Sửa thông tin, toạ độ farm | ✅ | — | — | |
-| B4 | Xoá farm | ✅ᴾ | — | — | |
-| B5 | Tạo, sửa, xoá nhà | ✅ | — | — | Tạo ở danh sách nhà; sửa, xoá ở Thông tin nhà |
-| B6 | Tạo, đổi tên, xoá khu vực (zone) | ✅ | — | — | Ở Thông tin nhà, sửa chung form với nhà |
+| B4 | Xoá farm | ✅ᴾ | — | — | FO (10/12): nút khoá kèm số thiết bị còn dùng, như web |
+| B5 | Tạo, sửa, xoá nhà | ✅ | — | — | Tạo ở danh sách nhà (10/12, như web: số tầng để trống là 1, ô mô tả tuỳ chọn); sửa, xoá ở Thông tin nhà, nút xoá khoá khi nhà còn thiết bị |
+| B6 | Tạo, đổi tên, xoá khu vực (zone) | ✅ | — | — | Ở Thông tin nhà, sửa chung form với nhà; khu vực còn bộ điều khiển thì không có nút xoá (10/12) |
 | B7 | Đặt giai đoạn nhà (Đang dẫn dụ / Đã có chim) | ✅ | ✅ | 👁 | |
 | B8 | Tổng quan farm hôm nay trên thẻ nhà | 👁 | 👁 | — | |
 | B9 | Tên kỹ thuật viên phụ trách nhà | 👁 | — | — | Giao người làm ở web |
@@ -144,38 +146,40 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | C2 | Điều khiển tay relay (bơm, quạt…) | ✅ | 👁 | ✅ | |
 | C3 | Trả relay về tự động (AUTO) | ✅ | 👁 | ✅ | |
 | C4 | Lịch sử ghi đè relay, tỷ lệ thời gian tự động | 👁 | 👁 | 👁 | |
+| C5 | Nhật ký relay và thẻ rà soát đóng cắt (ENV-FR-031, ANALYTICS-FR-018, 019) | 👁 | 👁 | 👁 | Trang `relay-log/[zoneId]`, mở từ Phân tích › Điều khiển và phần relay của màn nhà (Tech: tab Thiết bị); "Xem đề xuất hệ số": Expert vào Việc chờ, FO vào Hoạt động chuyên gia, Tech không có nút |
 | C5 | Camera trực tiếp, số chim hôm nay | 👁 | 👁 | 👁 | |
-| C6 | Vẽ vòng đếm chim của camera | ✅ | ✅ | ✅ | Farm có Expert: vòng của FO áp ngay và mở mục duyệt |
+| C6 | Vẽ vòng đếm chim của camera | ✅\* | ✅ | — | Farm có Expert: FO chỉ xem vòng và lịch sử, các nút khoá kèm ghi chú (BR-22, Report 3 4.7.0). Expert mở ở chế độ xem, bấm "Sửa vòng đếm" mới chỉnh. Tech không thấy nút |
 
 ### D. Thiết bị
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
 | D1 | Danh sách thiết bị, trạng thái, đồng bộ cấu hình | 👁 | 👁 | 👁 | Expert: ở Cài đặt nhà, chạm mở chi tiết chẩn đoán (chỉ xem) |
-| D2 | Thiết lập controller bằng QR, dời tầng, thay, gỡ, khôi phục | ✅ | — | ✅ | SF-01, G-34; Expert chỉ thấy danh sách (D1) |
+| D2 | Thiết lập controller bằng QR, dời tầng, thay, gỡ, khôi phục | ✅ | — | ✅ | SF-01, G-34; Expert chỉ thấy danh sách (D1). FO (10/12, như web): khối "Đã gỡ trong 24 giờ" (`removed=recent`) với hạn còn lại và nút khôi phục; dời chọn Trang trại › Nhà › Zone, Zone đã có bộ điều khiển ghi rõ và không chọn được; mã thiết bị kiểm `[A-Za-z0-9_-]` tối đa 40, mã kích hoạt 128, lý do 500; sheet chi tiết có bộ phận của controller và cảnh báo, phiếu đang mở của thiết bị |
 | D3 | Đăng ký, gỡ camera AI; nhập địa chỉ camera IP | ✅ | — | ✅ | Expert chỉ thấy danh sách (D1) |
-| D4 | Khởi động lại controller | ✅ | — | ✅ | |
-| D5 | Cài lại Wi-Fi cho controller | ✅ | — | ✅ | |
+| D4 | Khởi động lại controller | ✅ | — | ✅ | FO (10/12): khoá kèm lý do khi firmware cũ hơn 1.4.0, như web |
+| D5 | Cài lại Wi-Fi cho controller | ✅ | — | ✅ | Tech (10/12): gửi Wi-Fi mới từ xa khi controller trực tuyến, firmware ≥ 2.4.4 (`TechnicianWifiSection`); còn lại hướng dẫn cài tại chỗ. FO (10/12) như vậy trong sheet thiết bị của mình (`DeviceWifiSection`) |
+| D7 | Gửi lại bản firmware cập nhật không thành công | ✅ | — | ✅ | Tech (10/12): lý do lỗi và nút "Cập nhật lại" trong chi tiết controller (`TechnicianOtaFailureNotice`, FARM-FR-013); FO (10/12) như vậy trong sheet thiết bị của mình (`OtaFailureNotice`), như web |
 | D6 | Loa ru: lịch, âm lượng, bài | ✅ | 👁 | 👁 | Expert: `ExpertLullabySection` (05/12) |
 
 ### E. Tham số và cấu hình
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
-| E1 | Ngưỡng môi trường của khu vực | ✅ | ✅ | 👁 | Farm có Expert: thay đổi của FO áp ngay và mở mục duyệt |
-| E2 | Hệ số fuzzy | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
-| E3 | Tham số phát hiện của khu vực | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
-| E4 | Mức giảm tỷ lệ chim về tổ của nhà | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
-| E5 | Lịch đếm chim | ✅ | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
-| E6 | Mức chỉ số sức khoẻ của nhà | ✅ | ✅ | — | |
+| E1 | Ngưỡng môi trường của khu vực | ✅\* | ✅ | 👁 | Farm có Expert: FO chỉ xem, chân mục ghi "Chuyên gia của farm chỉnh mục này" (G-42, 10/12) |
+| E2 | Hệ số fuzzy | ✅\* | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E3 | Tham số phát hiện của khu vực | ✅\* | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E4 | Mức giảm tỷ lệ chim về tổ của nhà | ✅\* | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E5 | Lịch đếm chim | ✅\* | ✅ | — | như trên; ẩn ở màn kỹ thuật viên (05/12) |
+| E6 | Mức chỉ số sức khoẻ của nhà | ✅\* | ✅ | — | |
 | E7 | Luật bù thời tiết cho phun sương | ✅\* | ✅ | — | Ẩn ở màn kỹ thuật viên (05/12) |
-| E8 | Gửi đề xuất luật thời tiết cho chuyên gia | ✅\*\* | — | — | |
-| E9 | Duyệt, từ chối đề xuất luật thời tiết | — | ✅ | — | |
+| E8 | Gửi đề xuất luật thời tiết cho chuyên gia | — | — | — | Bỏ từ 10/12 (G-42): backend đã gỡ route, farm có Expert thì FO chỉ xem |
+| E9 | Duyệt, từ chối đề xuất luật thời tiết | — | ✅ | — | Chỉ còn các đề xuất gửi trước G-42 |
 | E10 | Xem và áp gợi ý hệ số | ✅\* | ✅ | — | |
-| E11 | Hồ sơ cấu hình: xem, soạn bản nháp | ✅ | ✅ | — | |
+| E11 | Hồ sơ cấu hình: xem, soạn bản nháp | ✅\* (xem: ✅) | ✅ | — | |
 | E12 | Hồ sơ cấu hình: duyệt, lưu trữ | — | ✅ | — | |
 | E13 | Hồ sơ cấu hình: áp cho các nhà | ✅ | — | — | |
-| E14 | Luật khuyến nghị: xem, viết, sửa | ✅ | ✅ | — | |
+| E14 | Luật khuyến nghị: xem, viết, sửa | ✅\* (xem: ✅) | ✅ | — | |
 | E15 | Luật khuyến nghị: bật, tắt | ✅\* | ✅ | — | Farm có Expert: luật của FO tắt, chờ Expert bật |
 
 ### F. Cảnh báo và thông báo
@@ -206,6 +210,11 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | G5 | Xem kế hoạch bảo trì, đến hạn, lịch sử ghi | 👁 | 👁 | 👁 | |
 | G6 | Tạo, sửa, xoá kế hoạch bảo trì | ✅ | — | — | |
 | G7 | Góp ý kế hoạch bảo trì | — | ✅ | — | |
+| G8 | Kế hoạch lắp đặt: lập, sửa, gửi, huỷ (MF-09, FARM-FR-016, 017, 021) | ✅ | — | — | Trang `installation/[houseId]` |
+| G9 | Nhận máy bằng quét nhãn, báo máy thiếu / hỏng (FARM-FR-018, 019) | ✅ | — | ✅ | Tech: `TechnicianInstallationScreen` (09/12/2026), mở từ dòng Lắp đặt ở tab Việc của màn nhà; chỉ thấy kế hoạch đã gửi |
+| G10 | Phiếu lắp đặt: thiết lập thiết bị, checklist, kiểm tra đưa vào vận hành | ✅ | — | ✅ | Tech: `TechnicianInstallationDeviceCard`; "Thiết lập thiết bị" mở cài đặt nhà với `?setup=controller\|camera` |
+| G11 | Chờ thiết bị thay: nhận máy thay bằng quét nhãn (OPS-FR-011) | ✅ | — | ✅ | Tech: `TechnicianReplacementCard`, bộ lọc "Chờ thiết bị thay" ở danh sách phiếu |
+| G12 | Kết cục phiếu báo động giả, xem đề xuất sửa thông số | 👁 | 👁 | 👁 | Tech: `TechnicianWorkOrderOutcomeCard` chỉ xem, không có nút "Mở đề xuất" |
 
 ### H. Khuyến nghị
 
@@ -241,13 +250,15 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
-| K1 | Tab Phân tích: Môi trường, Vận hành thiết bị, So sánh nhà | 👁 | 👁 | — | Expert mở mặc định ở Kiểm chứng |
+| K1 | Tab Phân tích: Môi trường, Thiết bị, So sánh nhà | 👁 | 👁 | — | Expert mở mặc định ở Kiểm chứng |
 | K2 | Đàn chim: xu hướng, phiên sáng / tối | 👁 | 👁 | 👁 | Tech: xu hướng 7 ngày trong tab Lịch sử của màn nhà |
+| K3 | Xem lại video phiên đếm (VISION-FR-021) | 👁 | 👁 | 👁 | Trang `camera-replay`, mở từ màn nhà (Tech: dưới dải số chim ở tab Thiết bị) và nút "Xem lại video" trong bằng chứng cảnh báo (Tech không có bằng chứng, backend chỉ mở cho FO, Expert) |
 
 ### L. Việc chờ và ca trực
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
 | L1 | Hàng việc chờ chuyên gia: giữ / hoàn thay đổi của FO, duyệt gợi ý | — | ✅ | — | |
+| L4 | Áp / bác đề xuất sửa thông số từ hiện trường (OPS-FR-010, EXPERT-FR-023) | ✅\* | ✅ | — | `ParameterProposalSheet`: số đề xuất sửa được, bác cần lý do; mở từ Việc chờ, Duyệt nhanh, thông báo và thẻ Kết cục của phiếu báo động giả. FO trên farm có chuyên gia chỉ đọc |
 | L2 | Ca trực hôm nay | — | — | 👁 | |
 | L3 | Số việc đang chờ trên chip farm / nhà và chuông | 👁 | 👁 | 👁 | Mỗi role đếm việc của chính mình |
