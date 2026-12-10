@@ -53,6 +53,10 @@ describe('notificationTarget (EXPERT-FR-007, todo-audit-1118 W-03)', () => {
   it('Administrator: kế hoạch lắp đặt mở đúng kế hoạch, phiếu cần thiết bị thay mở trang cấp máy thay, không rơi vào yêu cầu xoá tài khoản', () => {
     expect(notificationTarget(of('installation_plan', 'p1'), 'ADMIN')).toEqual({ path: '/system/installation-plans', state: { installationPlanId: 'p1' } })
     expect(notificationTarget(of('work_order', 'w1'), 'ADMIN')).toEqual({ path: '/system/replacement-requests' })
+    // Chủ nhà yến, Kỹ thuật viên mở trang nhà của kế hoạch; không rõ nhà thì chỉ đánh dấu đã đọc
+    const placed = { ...of('installation_plan', 'p1'), farm_id: 'f1', house_id: 'h1' }
+    expect(notificationTarget(placed, 'FARM_OWNER')).toEqual({ path: '/farms/f1/houses/h1' })
+    expect(notificationTarget(placed, 'FARM_TECHNICIAN')).toEqual({ path: '/farms/f1/houses/h1' })
     expect(notificationTarget(of('installation_plan', 'p1'), 'FARM_OWNER')).toBeNull()
   })
 

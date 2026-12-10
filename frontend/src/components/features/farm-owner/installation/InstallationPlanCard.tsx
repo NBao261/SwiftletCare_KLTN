@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PlusIcon } from '@phosphor-icons/react'
-import { Badge, Button, DataTable, ErrorNotice, LoadError, LoadingSkeleton, NoteActionModal, type BadgeTone, type DataTableColumn } from '@/components/ui'
+import { Badge, Button, ConfirmModal, DataTable, ErrorNotice, LoadError, LoadingSkeleton, NoteActionModal, type BadgeTone, type DataTableColumn } from '@/components/ui'
 import FarmFrame from '@/components/features/farm-owner/farms/FarmFrame'
 import InstallationPlanFormModal from '@/components/features/farm-owner/installation/InstallationPlanFormModal'
 import InstallationReceiveModal from '@/components/features/farm-owner/installation/InstallationReceiveModal'
 import InstallationReportModal from '@/components/features/farm-owner/installation/InstallationReportModal'
-import { canReportLine, planActions, planProgress, splitPlans, type PlanActor, type PlanZone } from '@/components/features/farm-owner/installation/installationPlan.utils'
+import { canReceiveLine, canReportLine, planActions, planProgress, splitPlans, type PlanActor, type PlanZone } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
 import { NO_VALUE } from '@/constants/display'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
@@ -34,11 +34,12 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
   const apiErrorMessage = useApiErrorMessage()
   const push = useToastStore(state => state.push)
   const { data, isLoading, isError, error, refetch } = useInstallationPlans({ houseId })
-  const { cancel, submit } = useInstallationPlanActions()
+  const { cancel, receive, submit } = useInstallationPlanActions()
   const { open, lastClosed } = useMemo(() => splitPlans(data ?? []), [data])
   const [showOld, setShowOld] = useState(false)
   const [formPlan, setFormPlan] = useState<InstallationPlan | null | undefined>(undefined)
   const [receivingId, setReceivingId] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState<InstallationPlanLine | null>(null)
   const [reporting, setReporting] = useState<InstallationPlanLine | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -87,6 +88,9 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
             </span>
           )}
           {line.work_order && line.work_order.missing.length > 0 && <span className="text-warmGray">{t('line.missing', { items: line.work_order.missing.join(', ') })}</span>}
+          {shown && canReceiveLine(line, shown.status) && (
+            <Button size="sm" onClick={() => setConfirming(line)}>{t('action.received')}</Button>
+          )}
           {shown && canReportLine(line, shown.status) && (
             <Button variant="secondary" size="sm" onClick={() => setReporting(line)}>{t('action.report')}</Button>
           )}
@@ -102,7 +106,8 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
     <FarmFrame
       title={<>{t('card.title')}{shown && <Badge tone="neutral">{t(`status.${shown.status}`)}</Badge>}</>}
       help={t('card.help')}
-      description={progress && progress.total > 0 ? t('card.progress', { done: progress.commissioned, total: progress.total }) : undefined}
+      // Bọc <span>: chuỗi trần bị FarmFrame cắt còn một dòng trên điện thoại
+      description={progress && progress.total > 0 ? <span>{t('card.progress', { done: progress.commissioned, total: progress.total })}</span> : undefined}
       action={(
         <div className="flex flex-wrap justify-end gap-2">
           {!open && actor === 'owner' && !isLoading && !isError && (
@@ -140,10 +145,42 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
       {shown?.status === 'DRAFT' && shown.return_reason && <ErrorNotice>{t('card.returned', { reason: shown.return_reason })}</ErrorNotice>}
       {shown?.status === 'CANCELLED' && shown.cancel_reason && <p className="text-sm text-warmGray">{t('card.cancelReason', { reason: shown.cancel_reason })}</p>}
       {actionError && <ErrorNotice>{actionError}</ErrorNotice>}
-      {shown && <DataTable columns={columns} rows={shown.devices} getRowKey={line => line._id} />}
+      {shown && (
+        <DataTable
+          columns={columns}
+          rows={shown.devices}
+          getRowKey={line => line._id}
+          // Điện thoại: mỗi thiết bị một thẻ, trạng thái và nút thấy ngay, không phải vuốt ngang
+          mobileCard={line => (
+            <div className="flex flex-col gap-2 text-sm">
+              {columns.map((column, index) => (column.key === 'note' ? (
+                <div key={column.key}>{column.render(line, index)}</div>
+              ) : (
+                <div key={column.key} className="flex items-start justify-between gap-3">
+                  <span className="label-caption shrink-0">{column.header}</span>
+                  <div className="flex min-w-0 flex-col items-end text-right">{column.render(line, index)}</div>
+                </div>
+              )))}
+            </div>
+          )}
+        />
+      )}
 
       {formPlan !== undefined && <InstallationPlanFormModal houseId={houseId} zones={zones} plan={formPlan} onClose={() => setFormPlan(undefined)} />}
       <InstallationReceiveModal planId={receivingId} onClose={() => setReceivingId(null)} />
+      <ConfirmModal
+        open={confirming !== null && open !== null}
+        title={t('receive.title')}
+        description={t('receive.confirm', { device: confirming?.device_id ?? '' })}
+        confirmLabel={t('action.received')}
+        loading={receive.isPending}
+        onCancel={() => setConfirming(null)}
+        onConfirm={() => {
+          if (!open || !confirming?.device_id) return
+          const deviceId = confirming.device_id
+          void run(() => receive.mutateAsync({ id: open._id, deviceId }), 'receive.confirmed').then(isDone => { if (isDone) setConfirming(null) })
+        }}
+      />
       {open && <InstallationReportModal planId={open._id} line={reporting} onClose={() => setReporting(null)} />}
       <NoteActionModal
         open={cancelling && open !== null}

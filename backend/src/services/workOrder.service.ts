@@ -645,7 +645,7 @@ export async function completeWorkOrder(id: string, user: CurrentUser, input: Co
   const preventive = wo.kind !== 'REPAIR'
   const installation = wo.kind === 'INSTALLATION'
   if (preventive && input.outcome) throw unprocessable('Phiếu bảo trì hay lắp đặt báo xong bằng checklist, không ghi kết cục')
-  if (installation && !wo.node_id) throw unprocessable('Đăng ký thiết bị bằng hai lần quét trước khi báo xong lắp đặt')
+  if (installation && !wo.node_id) throw unprocessable('Thiết lập thiết bị trước khi báo xong lắp đặt')
   const outcome: VisitOutcome | undefined = preventive ? undefined : input.outcome ?? 'FIXED'
   const fixes = outcome === 'FIXED' || (outcome === 'DEVICE_DAMAGED' && input.replaced_on_site === true)
   if (fixes && !input.cause && wo.alert_type && AUTO_WORK_ORDER_TYPES.includes(wo.alert_type)) {
@@ -1153,7 +1153,7 @@ export async function allocateReplacement(user: CurrentUser, workOrderId: string
   await audit(user, 'REPLACEMENT_ALLOCATED', updated, { provisioned_device_id: String(device._id), device_id: device.device_id })
   const recipients = new Set([...await handlerIds(updated), ...await ownerIdsOf(updated.farm_id)])
   await notifyAll([...recipients], updated, `Đã cấp thiết bị thay: ${updated.title}`,
-    `${KIND_LABEL[device.kind]} ${device.device_id} đã được cấp. Quét nhãn thiết bị khi nhận để tiếp tục phiếu.`)
+    `${KIND_LABEL[device.kind]} ${device.device_id} đã được cấp. Khi nhận được, xác nhận trong phiếu để tiếp tục.`)
   return { work_order_id: updated._id, allocated_device_id: device.device_id, allocated_at: now }
 }
 
@@ -1180,6 +1180,14 @@ export const INSTALLATION_CHECKLIST = {
 
 type PlanLine = IInstallationPlan['devices'][number]
 
+// Đúng những mục kế hoạch chọn: mặc định của loại máy trừ mục bỏ chọn, thêm mục riêng, không lặp
+export function installationChecklist(
+  kind: PlanLine['kind'], plan: Pick<IInstallationPlan, 'extra_checklist' | 'skip_checklist'>,
+): string[] {
+  const skipped = plan.skip_checklist?.[kind] ?? []
+  return [...new Set([...INSTALLATION_CHECKLIST[kind].filter((_, i) => !skipped.includes(i)), ...plan.extra_checklist])]
+}
+
 // Thiết bị vừa nhận mở phiếu lắp đặt giao kỹ thuật viên đang trực của nhà (không có thì Chủ nhà yến)
 export async function openInstallationWorkOrder(
   plan: IInstallationPlan, line: PlanLine, deviceId: string, user: CurrentUser, id = new Types.ObjectId(),
@@ -1196,8 +1204,8 @@ export async function openInstallationWorkOrder(
     _id: id, farm_id: plan.farm_id, house_id: plan.house_id, zone_id: line.zone_id, node_id: line.node_id, kind: 'INSTALLATION', origin: 'INSTALLATION',
     installation_plan_id: plan._id, installation_line_id: line._id,
     title: `Lắp đặt: ${DEVICE_KIND_LABEL[line.kind]} ${deviceId}`,
-    description: `Lắp ${DEVICE_KIND_LABEL[line.kind]} ${deviceId} vào ${place} rồi đăng ký bằng hai lần quét.`,
-    checklist: [...INSTALLATION_CHECKLIST[line.kind], ...plan.extra_checklist].map(item => ({ item })),
+    description: `Lắp ${DEVICE_KIND_LABEL[line.kind]} ${deviceId} vào ${place} rồi thiết lập thiết bị.`,
+    checklist: installationChecklist(line.kind, plan).map(item => ({ item })),
     assignee_id: assignee ?? undefined, ...(assignee && { assigned_at: new Date() }), opened_by: user._id,
     history: [historyEntry(undefined, 'OPEN', user._id)],
   })
@@ -1283,8 +1291,9 @@ async function commissionInstallationLine(wo: IWorkOrder, now: Date): Promise<vo
   if (!done) return
   const house = await House.findById(plan.house_id).select('name').lean()
   const message = { title: `Nhà "${house?.name ?? ''}" đã vào vận hành`, body: 'Mọi thiết bị trong kế hoạch lắp đặt đã chạy đủ dữ liệu và được duyệt.' }
-  await Promise.all((await ownerIdsOf(plan.farm_id)).map(id => notifyUser(id, { ...message, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })))
-  await notifyAdmins({ ...message, ref: { kind: 'installation_plan', id: String(plan._id) }, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })
+  const target = { ref: { kind: 'installation_plan' as const, id: String(plan._id) }, scope: { farm_id: plan.farm_id, house_id: plan.house_id } }
+  await Promise.all((await ownerIdsOf(plan.farm_id)).map(id => notifyUser(id, { ...message, ...target })))
+  await notifyAdmins({ ...message, ...target })
 }
 
 const READING_LABEL: Record<typeof RS485_FIELDS[number], string> = {

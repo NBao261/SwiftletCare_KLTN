@@ -5,7 +5,7 @@ import DeviceWorkPanel from '@/components/features/farm-owner/devices/DeviceWork
 import { uptimeParts, type DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { NO_OPEN_ITEMS, type DeviceOpenItems } from '@/components/features/farm-owner/devices/deviceWork';
 import { isUnexpectedReset, resetReasonKey } from '@/components/features/farm-owner/devices/resetReason';
-import { CAMERA_STATUS_TONE } from '@/components/features/farm-owner/devices/CameraSourceModal';
+import { CAMERA_STATUS_TONE } from '@/components/features/farm-owner/devices/CameraSourceForm';
 import { NO_VALUE } from '@/constants/display';
 import { devicesDict } from '@/constants/devices.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';

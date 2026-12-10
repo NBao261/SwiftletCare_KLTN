@@ -6,6 +6,7 @@ export interface InstallationPlanInput {
   cameras: number
   note?: string
   extra_checklist?: string[]
+  skip_checklist?: { SENSOR: number[]; CAMERA: number[] }
 }
 
 export interface ListInstallationPlansQuery {
