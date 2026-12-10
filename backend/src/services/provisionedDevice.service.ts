@@ -179,14 +179,14 @@ async function findProvisionedOrThrow(id: string) {
 export async function revokeProvisionedDevice(adminId: string, id: string, reason: string) {
   const device = await findProvisionedOrThrow(id)
   if (await isInService(device)) {
-    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi')
+    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi', 'DEVICE_IN_SERVICE')
   }
   // Máy đã cấp thì thu lại trước; máy bị báo hỏng ở kế hoạch thì thu hồi được
   const [replacement, planned] = await Promise.all([
     WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': device._id }),
     InstallationPlan.exists({ status: { $in: OPEN_PLAN_STATUSES }, 'devices.provisioned_device_id': device._id }),
   ])
-  if (replacement || planned) throw ConflictError('Thiết bị đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt đang mở')
+  if (replacement || planned) throw ConflictError('Thiết bị đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt đang mở', 'DEVICE_RESERVED')
 
   device.revoked_at = new Date()
   device.revoke_reason = reason.trim()
@@ -201,7 +201,7 @@ export async function revokeProvisionedDevice(adminId: string, id: string, reaso
 export async function rotateProvisionedKey(adminId: string, id: string) {
   const device = await findProvisionedOrThrow(id)
   if (await isInService(device)) {
-    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới cấp lại mã kích hoạt')
+    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới cấp lại mã kích hoạt', 'DEVICE_IN_SERVICE')
   }
 
   const secretKey = generateSecretKey()

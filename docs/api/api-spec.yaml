@@ -1020,7 +1020,8 @@ paths:
         Mất/lộ nhãn, hàng lỗi. Từ đó kích hoạt bị từ chối: nhập đúng secretKey thì 409 "đã
         bị thu hồi", sai key vẫn chỉ là 400 "mã không đúng" (không lộ thiết bị nào bị thu
         hồi). Thiết bị đang chạy ở một farm phải gỡ trước (`.../decommission`) — thu hồi
-        không tắt được thiết bị đang hoạt động. Máy đã cấp làm máy thay cho một phiếu công việc đang mở → 409.
+        không tắt được thiết bị đang hoạt động (409 `DEVICE_IN_SERVICE`). Máy đã cấp làm máy thay cho một phiếu
+        công việc đang mở hay cho một kế hoạch lắp đặt đang mở → 409 `DEVICE_RESERVED`.
         Thu hồi là trạng thái cuối. Audit `DEVICE_PROVISION_REVOKED`.
       parameters:
         [{ name: id, in: path, required: true, schema: { type: string }, description: "_id trong kho (không phải device_id)" }]

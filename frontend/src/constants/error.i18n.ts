@@ -49,7 +49,9 @@ export type ApiErrorCode =
   | 'OTA_ROLLOUT_CANCELLED'
   | 'OTA_IMAGE_GONE'
   | 'OTA_IN_ROLLOUT'
-  | 'DEVICE_NOT_ONLINE';
+  | 'DEVICE_NOT_ONLINE'
+  | 'DEVICE_IN_SERVICE'
+  | 'DEVICE_RESERVED';
 
 const viCodes: Record<ApiErrorCode, string> = {
   INVALID_CURRENT_PASSWORD: 'Mật khẩu hiện tại chưa đúng.',
@@ -67,6 +69,8 @@ const viCodes: Record<ApiErrorCode, string> = {
   OTA_IMAGE_GONE: 'Bản firmware này không còn trên hệ thống. Nhờ Quản trị viên gửi bản mới.',
   OTA_IN_ROLLOUT: 'Bộ điều khiển đang trong một đợt cập nhật firmware khác. Chờ đợt đó xong rồi thử lại.',
   DEVICE_NOT_ONLINE: 'Bộ điều khiển đang mất kết nối. Chỉ gửi được khi bộ điều khiển đang kết nối.',
+  DEVICE_IN_SERVICE: 'Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị khỏi nhà yến trước rồi thử lại.',
+  DEVICE_RESERVED: 'Thiết bị đã được cấp cho một kế hoạch lắp đặt hoặc phiếu thay máy đang mở. Đổi sang máy khác hay đóng kế hoạch, phiếu đó trước rồi thử lại.',
 };
 
 const enCodes: Record<ApiErrorCode, string> = {
@@ -85,6 +89,8 @@ const enCodes: Record<ApiErrorCode, string> = {
   OTA_IMAGE_GONE: 'This firmware is no longer on the system. Ask the Administrator to send a new version.',
   OTA_IN_ROLLOUT: 'The controller is in another firmware rollout. Wait until it ends and try again.',
   DEVICE_NOT_ONLINE: 'The controller is offline. It can only be sent while the controller is connected.',
+  DEVICE_IN_SERVICE: 'The device is running on a farm. Remove it from its swiftlet house first, then try again.',
+  DEVICE_RESERVED: 'The device is allocated to an open installation plan or replacement work order. Switch to another device or close that plan or work order first, then try again.',
 };
 
 export const errorCodeDict: Dictionary<ApiErrorCode> = { vi: viCodes, en: enCodes };
