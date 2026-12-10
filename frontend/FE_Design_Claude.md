@@ -61,6 +61,7 @@
 | # | Thay đổi |
 |---|---|
 | 1 | **4.1:** từ `lg` chuông và menu avatar (thẻ tên + vai trò) nằm ở chân sidebar, bảng mở sang phải sidebar; dưới `lg` (không có sidebar) vẫn ở header. Header desktop còn tên trang, thanh phạm vi và VI/EN. |
+| 2 | **4.1:** mục menu thấp hơn 4px (`h-9`, mục đang mở `h-10`) để menu đủ nhóm của Chủ nhà yến vẫn không cuộn ở 1440×900; bảng chuông giới hạn chiều cao theo màn hình. |
 
 ### v2.22.0 → v2.23.0 (giờ có giây)
 
@@ -702,7 +703,7 @@ Chỉ dùng các tầng dưới đây (khớp code hiện tại); không thêm s
 | Nền | `z-0` | Lớp nền trang trí, gradient sau nội dung |
 | Nội dung nổi | `z-10` | Phần tử nổi trong card (nhãn đè ảnh, nút đè video) |
 | Khung app | `z-20` | `AppHeader`, `AppSidebar`, dock mobile |
-| Popover neo | `z-30` | `NotificationPopover`, popover gắn nút trên header |
+| Popover neo | `z-30` | `NotificationPopover`, popover gắn nút (header, chân sidebar) |
 | Lớp phủ | `z-40` | Nền mờ phía sau `Drawer` |
 | Lớp nổi | `z-50` | `Modal`, khung `Drawer`, `SelectMenu`, `ActionsMenu` (render qua portal) |
 | Thông báo | `z-[60]` | `Toast` — luôn trên cùng |
@@ -1347,7 +1348,7 @@ Trường hợp đặc biệt: hạ tầng không gắn nghiệp vụ nào (`use
 - `menuCatalog.ts` khai **một lần** mọi mục menu theo 4 nhóm cố định (Theo dõi · Vận hành · Chuyên môn · Hệ thống), mỗi mục `{ label, path, icon, tabs? }`: cùng một trang thì cùng tên, cùng icon Phosphor, cùng nhóm tab ở mọi vai trò (test `menuAccess.test.ts`). `tabs` gộp nhiều trang cùng một việc vào một mục menu (4.1); mỗi tab vẫn cần dòng `MENU_ACCESS` và nhãn trong `navigation.i18n.ts` (test bắt nhãn thiếu).
 - `ROLE_PLAN` chỉ chọn cho mỗi role: thứ tự nhóm (nhóm việc chính đứng đầu), nhóm nào chỉ đọc (`readOnly`: thêm "(chỉ đọc)" và thu gọn được) hay chỉ thu gọn (`collapsible`), và 4 mục dock điện thoại. Mục, tab role đó không vào được (theo `MENU_ACCESS`) tự rơi khỏi menu; mục chỉ còn một tab thì mở thẳng trang đó, không hiện tab.
 - Không có nhóm "Khác" hay mục Cài đặt trong menu: Cài đặt ở menu avatar (4.1).
-- `AppShell` giữ toàn bộ khung (sidebar + header + nội dung + Toast) và mount listener socket cảnh báo. `AppSidebar` thuần trình bày, render cùng menu ở 2 breakpoint (rail `w-64` desktop + dock nổi mobile). `AppHeader` giữ tên trang (`h1`) + khe thanh phạm vi + ngôn ngữ + chuông + menu avatar.
+- `AppShell` giữ toàn bộ khung (sidebar + header + nội dung + Toast) và mount listener socket cảnh báo. `AppSidebar` render cùng menu ở 2 breakpoint (rail `w-64` desktop + dock nổi mobile), chân rail là menu avatar + chuông. `AppHeader` giữ tên trang (`h1`) + khe thanh phạm vi + ngôn ngữ; dưới `lg` thêm chuông + menu avatar.
 - `RoleLayout` trong `App.tsx` dựng `AppShell` với `roleMenu(user.role)` **lúc chạy**, vì URL của SwiftletCare không có tiền tố role (`/devices` dùng chung 3 role) nên không gắn layout theo nhánh route được.
 - **Thêm trang vào menu:** thêm mục (hoặc tab) vào đúng nhóm trong `menuCatalog.ts`, dòng `MENU_ACCESS` trong `constants/roles.ts` cho các role được vào, và nhãn trong `navigation.i18n.ts`. Cho một role thấy hay không thấy một mục là đổi `MENU_ACCESS`, không sửa danh mục.
 

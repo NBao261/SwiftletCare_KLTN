@@ -23,8 +23,7 @@ const PAGE_SIZE = 10
 
 type PopoverTab = 'alerts' | 'inbox'
 
-// Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt
-// `sidebar`: chuông ở chân sidebar desktop, bảng neo theo chân sidebar (relative) mở sang phải
+// Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt (`sidebar`: chân sidebar, mở sang phải)
 export default function NotificationPopover({ placement = 'header' }: { placement?: 'header' | 'sidebar' }) {
   const { t, ago } = useTranslation(shellDict)
   const lang = useLanguageStore(state => state.lang)
@@ -181,7 +180,7 @@ export default function NotificationPopover({ placement = 'header' }: { placemen
           )}
 
           {tab === 'inbox' ? <NotificationInboxList onNavigate={closePopover} /> : (
-            <div ref={listRef} className="max-h-[380px] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
+            <div ref={listRef} className="max-h-[min(380px,calc(100vh-10rem))] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
               {isLoading && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.loading')}</p>}
               {!isLoading && pending.length + handled.length === 0 && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.empty')}</p>}
               {!isLoading && pending.length + handled.length > 0 && (
