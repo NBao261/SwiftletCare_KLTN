@@ -12,6 +12,7 @@ import type { Coordinates, Farm } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { formatDecimal } from '@/utils/number.utils'
 import {
+  ADDRESS_MAX_LENGTH,
   COORDINATE_RULES,
   NAME_MAX_LENGTH,
   parseCoordinatesDraft,
@@ -121,6 +122,8 @@ function FarmInfoEditor({ farm, editor, onSaved }: FarmInfoSectionProps) {
               keyboardType: 'default',
               autoCapitalize: 'sentences',
               multiline: true,
+              // Backend và web nhận địa chỉ tối đa chừng này ký tự
+              maxLength: ADDRESS_MAX_LENGTH,
             },
             error: addressError,
             isFullWidth: true,

@@ -1,6 +1,14 @@
 import { describe, expect, it } from '@jest/globals'
 import type { House, RosterShift } from '@/types'
-import { findCurrentAndNextShift, formatShiftDay, formatShiftLine, hasAnyShift, isOvernightShift } from '@/utils/roster.utils'
+import {
+  findCurrentAndNextShift,
+  formatShiftDay,
+  formatShiftLine,
+  getShiftDraftError,
+  hasAnyShift,
+  hasOverlappingShift,
+  isOvernightShift,
+} from '@/utils/roster.utils'
 
 // Mốc giờ Việt Nam: 03/12/2026 là thứ Năm, 05/12 thứ Bảy, 06/12 Chủ nhật
 const at = (localTime: string) => Date.parse(`${localTime}+07:00`)
@@ -70,5 +78,45 @@ describe('formatShiftDay', () => {
     expect(formatShiftDay(at('2026-12-03T23:45:00'), now)).toBe('hôm nay')
     expect(formatShiftDay(at('2026-12-04T07:00:00'), now)).toBe('ngày mai')
     expect(formatShiftDay(at('2026-12-06T07:00:00'), now)).toBe('CN')
+  })
+})
+
+describe('getShiftDraftError', () => {
+  const draft: RosterShift = { technician_id: 'tech', role: 'PRIMARY', weekdays: [1], start: '07:00', end: '17:00' }
+
+  it('bản nháp đủ thì không lỗi, ca qua đêm cũng được', () => {
+    expect(getShiftDraftError(draft)).toBeNull()
+    expect(getShiftDraftError({ ...draft, start: '22:00', end: '06:00' })).toBeNull()
+  })
+
+  it('thiếu người, thiếu ngày, giờ sai dạng hoặc bắt đầu bằng kết thúc thì báo lỗi', () => {
+    expect(getShiftDraftError({ ...draft, technician_id: '' })).toBe('Chọn kỹ thuật viên cho ca')
+    expect(getShiftDraftError({ ...draft, weekdays: [] })).toBe('Chọn ít nhất một ngày trong tuần')
+    expect(getShiftDraftError({ ...draft, end: '24:00' })).toBe('Chọn giờ bắt đầu và giờ kết thúc')
+    expect(getShiftDraftError({ ...draft, end: '07:0' })).toBe('Chọn giờ bắt đầu và giờ kết thúc')
+    expect(getShiftDraftError({ ...draft, end: '07:00' })).toBe('Giờ kết thúc phải khác giờ bắt đầu')
+  })
+})
+
+describe('hasOverlappingShift', () => {
+  const morning: RosterShift = { technician_id: 'a', role: 'PRIMARY', weekdays: [1, 2], start: '07:00', end: '12:00' }
+
+  it('cùng vai chồng giờ cùng ngày là chồng; khác vai, khác ngày hay nối tiếp thì không', () => {
+    const shifts = [morning]
+    expect(hasOverlappingShift(shifts, { ...morning, technician_id: 'b', start: '11:00', end: '15:00' }, null)).toBe(true)
+    expect(hasOverlappingShift(shifts, { ...morning, role: 'BACKUP', start: '11:00', end: '15:00' }, null)).toBe(false)
+    expect(hasOverlappingShift(shifts, { ...morning, weekdays: [3] }, null)).toBe(false)
+    expect(hasOverlappingShift(shifts, { ...morning, start: '12:00', end: '17:00' }, null)).toBe(false)
+  })
+
+  it('ca qua đêm thứ Hai chồng sáng thứ Ba; dòng đang sửa không tính', () => {
+    const night: RosterShift = { ...morning, weekdays: [1], start: '22:00', end: '08:00' }
+    expect(hasOverlappingShift([morning], night, null)).toBe(true)
+    expect(hasOverlappingShift([morning], { ...morning, end: '13:00' }, 0)).toBe(false)
+  })
+
+  it('ca qua đêm thứ Bảy tràn sang sáng Chủ nhật', () => {
+    const sundayMorning: RosterShift = { ...morning, weekdays: [0], start: '05:00', end: '09:00' }
+    expect(hasOverlappingShift([sundayMorning], { ...morning, weekdays: [6], start: '22:00', end: '06:00' }, null)).toBe(true)
   })
 })

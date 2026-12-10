@@ -61,3 +61,32 @@ export function getTimeRangeError(start: string, end: string): string | null {
   if (!isCompleteTime(start) || !isCompleteTime(end)) return null
   return start >= end ? t('Giờ kết thúc phải sau giờ bắt đầu') : null
 }
+
+// Buổi của giờ 12 tiếng trên ô chọn giờ (components/ui/time-field): AM 00:00–11:59, PM 12:00–23:59
+export type DayPeriod = 'AM' | 'PM'
+
+export interface Time12 {
+  // 1–12
+  hour: number
+  minute: number
+  period: DayPeriod
+}
+
+// "HH:mm" (24 giờ, dạng backend lưu) → giờ 12 tiếng: "00:15" → 12:15 AM, "12:00" → 12:00 PM, "22:30" → 10:30 PM; chưa đủ hay sai thì null
+export function toTime12(value: string): Time12 | null {
+  if (!isCompleteTime(value)) return null
+  const hour24 = Number(value.slice(0, 2))
+  return { hour: hour24 % 12 === 0 ? 12 : hour24 % 12, minute: Number(value.slice(3, 5)), period: hour24 < 12 ? 'AM' : 'PM' }
+}
+
+// Giờ 12 tiếng → "HH:mm" 24 giờ: 12 AM là 00, 12 PM là 12
+export function fromTime12({ hour, minute, period }: Time12): string {
+  const hour24 = (hour % 12) + (period === 'PM' ? 12 : 0)
+  return `${String(hour24).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
+}
+
+// "22:30" → "10:30 PM"; chưa đủ hay sai thì chuỗi rỗng
+export function formatTime12(value: string): string {
+  const time = toTime12(value)
+  return time ? `${time.hour}:${String(time.minute).padStart(2, '0')} ${time.period}` : ''
+}
