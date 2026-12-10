@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.23.0 · **Cập nhật:** 10/12/2026 · **Thay thế:** v2.22.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.24.0 · **Cập nhật:** 10/12/2026 · **Thay thế:** v2.23.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,12 @@
 ---
 
 ## 0. Changelog
+
+### v2.23.0 → v2.24.0 (chuông và avatar ở chân sidebar)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **4.1:** từ `lg` chuông và menu avatar (thẻ tên + vai trò) nằm ở chân sidebar, bảng mở sang phải sidebar; dưới `lg` (không có sidebar) vẫn ở header. Header desktop còn tên trang, thanh phạm vi và VI/EN. |
 
 ### v2.22.0 → v2.23.0 (giờ có giây)
 
@@ -608,8 +614,8 @@ Ticket, chat ticket, SLA và thanh tiến độ ticket đã gỡ (Report 3 §8, 
 
 Khung dùng chung 4 role (`components/layouts/`); menu của từng role lấy từ danh mục chung `menuCatalog.ts` (12.5).
 
-- **Sidebar** `w-64`: logo, rồi các nhóm menu (không khối chào, không nút đăng xuất). Menu không cuộn ở 1440×900; nhóm ít dùng hoặc chỉ đọc thu gọn được. Nhóm có `collapsible: true` thu gọn bằng mũi tên cạnh tiêu đề, nhớ trong `localStorage`; nhóm chứa trang đang mở luôn mở. Mục menu có `tabs`: sidebar chỉ hiện mục cha và sáng ở mọi trang con, header lấy tên mục cha, hàng tab pill (`common/SectionTabs`) nằm đầu vùng nội dung. Nhãn nhóm là chỗ duy nhất được in hoa.
-- **Header:** trái chỉ là tên trang (`<h1>`, điện thoại `text-xl` xuống tối đa 2 dòng); trang chi tiết không nối "/ nhà / Zone" (đã có ở thanh phạm vi), đi lên bằng nút "← Quay lại" (`usePageBack`), `usePageBreadcrumb` chỉ còn đặt tên tab trình duyệt; phải là VI/EN (cao 36px, không popup; dưới `sm` nằm trong menu avatar) · chuông · avatar. Khe `HeaderActions` (thanh phạm vi) cùng hàng từ 1280px, dưới 1280px xuống hàng riêng ngay dưới; `AppShell` đo chiều cao header để chừa đúng chỗ.
+- **Sidebar** `w-64`: logo, rồi các nhóm menu (không khối chào, không nút đăng xuất), chân sidebar là thẻ tài khoản (avatar, tên, vai trò; bấm mở menu avatar) và chuông, bảng của cả hai mở sang phải sidebar. Menu không cuộn ở 1440×900; nhóm ít dùng hoặc chỉ đọc thu gọn được. Nhóm có `collapsible: true` thu gọn bằng mũi tên cạnh tiêu đề, nhớ trong `localStorage`; nhóm chứa trang đang mở luôn mở. Mục menu có `tabs`: sidebar chỉ hiện mục cha và sáng ở mọi trang con, header lấy tên mục cha, hàng tab pill (`common/SectionTabs`) nằm đầu vùng nội dung. Nhãn nhóm là chỗ duy nhất được in hoa.
+- **Header:** trái chỉ là tên trang (`<h1>`, điện thoại `text-xl` xuống tối đa 2 dòng); trang chi tiết không nối "/ nhà / Zone" (đã có ở thanh phạm vi), đi lên bằng nút "← Quay lại" (`usePageBack`), `usePageBreadcrumb` chỉ còn đặt tên tab trình duyệt; phải là VI/EN (cao 36px, không popup; dưới `sm` nằm trong menu avatar), dưới `lg` thêm chuông · avatar (từ `lg` hai nút này ở chân sidebar). Khe `HeaderActions` (thanh phạm vi) cùng hàng từ 1280px, dưới 1280px xuống hàng riêng ngay dưới; `AppShell` đo chiều cao header để chừa đúng chỗ.
 - **Menu avatar** (mọi khổ màn): tên, email, vai trò · Cài đặt · Quyền riêng tư · Đăng xuất. Đây là chỗ duy nhất có Cài đặt và Đăng xuất; route `/settings` vẫn trong `MENU_ACCESS`.
 - **Dock điện thoại:** 4 mục (`dock` của role trong `menuCatalog.ts`) và mục "Thêm" (`Drawer side="bottom"`) mở các mục còn lại theo nhóm, kèm badge; chấm đỏ trên "Thêm" khi một mục bên trong có badge. Dock có "Thêm" thì mục đang mở chỉ tô nền, không hiện nhãn, để 5 nút vừa màn 360px.
 
