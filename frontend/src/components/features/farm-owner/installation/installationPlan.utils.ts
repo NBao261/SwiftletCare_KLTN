@@ -19,20 +19,19 @@ export function splitPlans(plans: InstallationPlan[]): { open: InstallationPlan 
 }
 
 export function planProgress(plan: Pick<InstallationPlan, 'devices'>): { commissioned: number; total: number } {
-  return { commissioned: plan.devices.filter(line => line.state === 'COMMISSIONED' && !line.node?.decommissioned_at).length, total: plan.devices.length }
+  // Thiết bị đã gỡ khỏi nhà không còn tính vào kế hoạch, như lúc backend đóng kế hoạch
+  const lines = plan.devices.filter(line => !line.node?.decommissioned_at)
+  return { commissioned: lines.filter(line => line.state === 'COMMISSIONED').length, total: lines.length }
 }
 
 export type PlanActor = 'owner' | 'technician'
-export type PlanAction = 'edit' | 'submit' | 'cancel' | 'receive'
+export type PlanAction = 'edit' | 'submit' | 'cancel'
 
-// Nút của cả kế hoạch: Chủ nhà yến lập, sửa, gửi, huỷ; ai của nhà cũng nhận máy khi đã cấp
+// Nút của cả kế hoạch, chỉ Chủ nhà yến có; nhận máy nằm ở từng dòng
 export function planActions(status: InstallationPlanStatus, actor: PlanActor): PlanAction[] {
-  const receive: PlanAction[] = status === 'ALLOCATED' || status === 'INSTALLING' ? ['receive'] : []
-  if (actor === 'technician') return receive
+  if (actor === 'technician') return []
   if (status === 'DRAFT') return ['edit', 'submit', 'cancel']
-  if (status === 'SUBMITTED') return ['cancel']
-  if (status === 'ALLOCATED') return ['receive', 'cancel']
-  return receive
+  return status === 'SUBMITTED' || status === 'ALLOCATED' ? ['cancel'] : []
 }
 
 // Báo thiếu hay hỏng: dòng đã cấp máy mà máy chưa đăng ký, kế hoạch đang nhận máy
@@ -40,9 +39,13 @@ export function canReportLine(line: Pick<InstallationPlanLine, 'state'>, status:
   return (status === 'ALLOCATED' || status === 'INSTALLING') && (line.state === 'ALLOCATED' || line.state === 'RECEIVED')
 }
 
-// Nút "Đã nhận" của dòng: máy đã cấp, chưa nhận, biết mã để đối chiếu với nhãn
-export function canReceiveLine(line: Pick<InstallationPlanLine, 'state' | 'device_id'>, status: InstallationPlanStatus): boolean {
-  return (status === 'ALLOCATED' || status === 'INSTALLING') && line.state === 'ALLOCATED' && Boolean(line.device_id)
+// Nút "Đã nhận" của dòng: máy đã cấp mà chưa nhận (kể cả đã đăng ký trước, dòng đã thành "đã lắp"), hoặc đã nhận mà
+// lỗi mở phiếu; biết mã để đối chiếu với nhãn
+type ReceivableLine = Pick<InstallationPlanLine, 'device_id' | 'received_at' | 'work_order' | 'node'>
+
+export function canReceiveLine(line: ReceivableLine, status: InstallationPlanStatus): boolean {
+  const waiting = (!line.received_at || !line.work_order) && !line.node?.decommissioned_at
+  return (status === 'ALLOCATED' || status === 'INSTALLING') && waiting && Boolean(line.device_id)
 }
 
 // Zone trong form; controllerId là Bộ điều khiển đang chạy ở đó (đã có thì không lắp thêm)

@@ -21,7 +21,6 @@ const vi = {
   'action.editAndResend': 'Sửa và gửi lại',
   'action.submit': 'Gửi Quản trị viên',
   'action.cancel': 'Huỷ kế hoạch',
-  'action.receive': 'Nhận thiết bị',
   'action.received': 'Đã nhận',
   'action.report': 'Báo thiếu hay hỏng',
   'action.openWorkOrder': 'Xem phiếu',
@@ -97,12 +96,6 @@ const vi = {
   'cancel.done': 'Đã huỷ kế hoạch',
 
   'receive.title': 'Nhận thiết bị',
-  'receive.label': 'Mã thiết bị trên nhãn',
-  'receive.placeholder': 'VD: ctl-101',
-  'receive.hint': 'Nhận xong, hệ thống tạo phiếu lắp đặt cho thiết bị đó.',
-  'receive.notInPlan': 'Thiết bị này không thuộc kế hoạch lắp đặt của nhà.',
-  'receive.done': 'Đã nhận thiết bị {device}',
-  'receive.required': 'Nhập mã trên nhãn.',
   'receive.confirm': 'Mã trên nhãn của thiết bị bạn đang cầm có đúng là {device} không? Nhận xong, hệ thống tạo phiếu lắp đặt.',
   'receive.confirmed': 'Đã nhận thiết bị',
 
@@ -140,7 +133,6 @@ const en: Record<InstallationKey, string> = {
   'action.editAndResend': 'Edit and send again',
   'action.submit': 'Send to the Administrator',
   'action.cancel': 'Cancel the plan',
-  'action.receive': 'Receive a device',
   'action.received': 'Received',
   'action.report': 'Report missing or defective',
   'action.openWorkOrder': 'View work order',
@@ -216,12 +208,6 @@ const en: Record<InstallationKey, string> = {
   'cancel.done': 'Plan cancelled',
 
   'receive.title': 'Receive a device',
-  'receive.label': 'Device ID on the label',
-  'receive.placeholder': 'E.g. ctl-101',
-  'receive.hint': 'Once received, the system opens an installation work order for the device.',
-  'receive.notInPlan': 'This device is not part of the installation plan of this house.',
-  'receive.done': 'Device {device} received',
-  'receive.required': 'Enter the code on the label.',
   'receive.confirm': 'Is {device} the code on the label of the device you are holding? Once received, the system opens an installation work order.',
   'receive.confirmed': 'Device received',
 

@@ -1,5 +1,7 @@
 import cron from 'node-cron'
-import { openWorkOrdersForLongBreaches, openWorkOrdersForOutages, verifyInstallationWorkOrders, verifyWorkOrders } from '@/services/workOrder.service'
+import {
+  closeSettledInstallationPlans, openWorkOrdersForLongBreaches, openWorkOrdersForOutages, verifyInstallationWorkOrders, verifyWorkOrders,
+} from '@/services/workOrder.service'
 import logger from '@/utils/logger.util'
 import { emitDataChanged } from '@/socket/dataChanged.util'
 
@@ -31,5 +33,10 @@ export function startRecoveryCheckJob(): void {
         if (count > 0) { logger.info(`${count} phiếu lắp đặt đủ dữ liệu, chờ Chủ nhà yến duyệt`); emitDataChanged('work-orders') }
       })
       .catch((err: Error) => logger.error('verifyInstallationWorkOrders failed', { err }))
+    closeSettledInstallationPlans()
+      .then(count => {
+        if (count > 0) { logger.info(`Đóng ${count} kế hoạch lắp đặt có thiết bị đã gỡ khỏi nhà`); emitDataChanged('installation-plans') }
+      })
+      .catch((err: Error) => logger.error('closeSettledInstallationPlans failed', { err }))
   })
 }

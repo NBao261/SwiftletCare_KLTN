@@ -27,21 +27,21 @@ describe('kế hoạch đang mở và tiến độ', () => {
   it('đếm máy đang vận hành trên tổng số máy', () => {
     expect(planProgress(plan({ devices: [line({ state: 'COMMISSIONED' }), line({ state: 'INSTALLED' })] }))).toEqual({ commissioned: 1, total: 2 })
     const removed = line({ state: 'COMMISSIONED', node: { _id: 'n1', device_id: 'node_1', status: 'OFFLINE', first_seen: null, decommissioned_at: '2026-12-10T00:00:00Z' } })
-    expect(planProgress(plan({ devices: [removed, line({ state: 'COMMISSIONED' })] }))).toEqual({ commissioned: 1, total: 2 })
+    expect(planProgress(plan({ devices: [removed, line({ state: 'COMMISSIONED' })] }))).toEqual({ commissioned: 1, total: 1 })
   })
 })
 
 describe('nút theo trạng thái và người xem', () => {
-  it('Chủ nhà yến sửa, gửi, huỷ khi nháp; nhận máy khi đã cấp; hết huỷ khi đang lắp', () => {
+  it('Chủ nhà yến sửa, gửi, huỷ khi nháp; hết huỷ khi đang lắp', () => {
     expect(planActions('DRAFT', 'owner')).toEqual(['edit', 'submit', 'cancel'])
-    expect(planActions('ALLOCATED', 'owner')).toEqual(['receive', 'cancel'])
-    expect(planActions('INSTALLING', 'owner')).toEqual(['receive'])
+    expect(planActions('ALLOCATED', 'owner')).toEqual(['cancel'])
+    expect(planActions('INSTALLING', 'owner')).toEqual([])
     expect(planActions('COMMISSIONED', 'owner')).toEqual([])
   })
 
-  it('Kỹ thuật viên chỉ nhận máy; báo thiếu hay hỏng chỉ ở dòng đã cấp hoặc đã nhận', () => {
+  it('Kỹ thuật viên không có nút của cả kế hoạch; báo thiếu hay hỏng chỉ ở dòng đã cấp hoặc đã nhận', () => {
     expect(planActions('DRAFT', 'technician')).toEqual([])
-    expect(planActions('INSTALLING', 'technician')).toEqual(['receive'])
+    expect(planActions('INSTALLING', 'technician')).toEqual([])
     expect(canReportLine(line({ state: 'RECEIVED' }), 'INSTALLING')).toBe(true)
     expect(canReportLine(line({ state: 'INSTALLED' }), 'INSTALLING')).toBe(false)
     expect(canReportLine(line({ state: 'ALLOCATED' }), 'SUBMITTED')).toBe(false)
@@ -101,12 +101,19 @@ describe('form lập kế hoạch', () => {
 
 describe('nút Đã nhận', () => {
   it('chỉ hiện ở dòng đã cấp máy, chưa nhận, khi kế hoạch đang nhận máy', () => {
-    const allocated = { state: 'ALLOCATED' as const, device_id: 'node_1' }
+    const allocated = line({ state: 'ALLOCATED', device_id: 'node_1' })
+    const workOrder = { _id: 'w1', status: 'OPEN' as const, photos: 0, missing: [] }
+    const node = { _id: 'n1', device_id: 'node_1', status: 'OFFLINE' as const, first_seen: null, decommissioned_at: null }
     expect(canReceiveLine(allocated, 'ALLOCATED')).toBe(true)
     expect(canReceiveLine(allocated, 'INSTALLING')).toBe(true)
     expect(canReceiveLine(allocated, 'SUBMITTED')).toBe(false)
-    expect(canReceiveLine({ ...allocated, state: 'RECEIVED' }, 'INSTALLING')).toBe(false)
-    expect(canReceiveLine({ state: 'ALLOCATED', device_id: null }, 'ALLOCATED')).toBe(false)
+    expect(canReceiveLine({ ...allocated, received_at: '2026-12-10T00:00:00Z', work_order: workOrder }, 'INSTALLING')).toBe(false)
+    expect(canReceiveLine({ ...allocated, received_at: '2026-12-10T00:00:00Z' }, 'INSTALLING')).toBe(true)
+    expect(canReceiveLine({ ...allocated, device_id: null }, 'ALLOCATED')).toBe(false)
+    // Đăng ký trước khi nhận: dòng đã "đã lắp" mà vẫn phải nhận được; máy đã gỡ thì thôi
+    const installed = line({ state: 'INSTALLED', device_id: 'node_1', node })
+    expect(canReceiveLine(installed, 'INSTALLING')).toBe(true)
+    expect(canReceiveLine({ ...installed, node: { ...node, decommissioned_at: '2026-12-10T00:00:00Z' } }, 'INSTALLING')).toBe(false)
   })
 })
 
