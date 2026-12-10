@@ -222,7 +222,10 @@ export async function receiveDevice(id: string, user: CurrentUser, deviceId: str
   const { plan } = await loadPlan(id, user)
   assertStatus(plan, ['ALLOCATED', 'INSTALLING'], 'nhận thiết bị')
   const entry = await ProvisionedDevice.findOne({ device_id: deviceId.trim() }).select('_id device_id').lean()
-  const index = entry ? plan.devices.findIndex(d => String(d.provisioned_device_id) === String(entry._id)) : -1
+  const same = (d: IInstallationPlan['devices'][number]) => !!entry && String(d.provisioned_device_id) === String(entry._id)
+  // Máy đã lắp, gỡ rồi được cấp lại cho dòng khác: nhận vào dòng chưa lắp; quét lại máy đã lắp thì vẫn là dòng cũ
+  const pending = plan.devices.findIndex(d => same(d) && !d.node_id)
+  const index = pending >= 0 ? pending : plan.devices.findIndex(same)
   if (index < 0) throw ConflictError(`Nhãn ${deviceId.trim()} không thuộc kế hoạch này`, 'DEVICE_NOT_IN_PLAN')
   const line = plan.devices[index]
   if (line.received_at && line.work_order_id) return presentPlan(plan)
@@ -280,8 +283,10 @@ export async function reportProblem(
 export async function assertNotReservedElsewhere(deviceId: string, houseId: unknown): Promise<void> {
   const entry = await ProvisionedDevice.findOne({ device_id: deviceId }).select('_id').lean()
   if (!entry) return
-  const plan = await InstallationPlan.findOne({ status: { $in: OPEN_PLAN_STATUSES }, 'devices.provisioned_device_id': entry._id })
-    .select('house_id').lean()
+  // Dòng đã lắp thôi giữ máy (như planReservedFilter): máy gỡ rồi cấp cho nhà khác thì đăng ký được ở đó
+  const plan = await InstallationPlan.findOne({
+    status: { $in: OPEN_PLAN_STATUSES }, devices: { $elemMatch: { provisioned_device_id: entry._id, node_id: null } },
+  }).select('house_id').lean()
   if (plan && String(plan.house_id) !== String(houseId)) {
     throw ConflictError('Thiết bị này đã được cấp cho kế hoạch lắp đặt của một nhà khác', 'DEVICE_RESERVED')
   }
@@ -295,8 +300,11 @@ export async function attachRegisteredDevice(
   try {
     const entry = await ProvisionedDevice.findOne({ device_id: deviceId }).select('_id').lean()
     if (!entry) return
-    const plan = await InstallationPlan.findOne({ status: { $in: OPEN_PLAN_STATUSES }, 'devices.provisioned_device_id': entry._id })
-    const line = plan?.devices.find(d => String(d.provisioned_device_id) === String(entry._id))
+    // Chỉ dòng chưa lắp: dòng cũ của máy đã gỡ giữ nguyên thiết bị đã lắp ở đó
+    const plan = await InstallationPlan.findOne({
+      status: { $in: OPEN_PLAN_STATUSES }, devices: { $elemMatch: { provisioned_device_id: entry._id, node_id: null } },
+    })
+    const line = plan?.devices.find(d => String(d.provisioned_device_id) === String(entry._id) && !d.node_id)
     if (!plan || !line) return
     const zoneId = place.zoneId ? new Types.ObjectId(String(place.zoneId)) : undefined
     const moved = !!zoneId && String(line.zone_id) !== String(zoneId)
@@ -336,8 +344,8 @@ async function presentPlan(plan: IInstallationPlan) {
     Zone.find({ _id: { $in: lines.map(d => d.zone_id).filter(Boolean) } }).select('name').lean(),
     ProvisionedDevice.find({ _id: { $in: lines.flatMap(d => [d.provisioned_device_id, d.problem?.provisioned_device_id]).filter(Boolean) } }).select('device_id').lean(),
     WorkOrder.find({ _id: { $in: lines.map(d => d.work_order_id).filter(Boolean) } }).select('status photos checklist commission_check').lean(),
-    SensorNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat').lean(),
-    CameraNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat').lean(),
+    SensorNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat decommissioned_at').lean(),
+    CameraNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat decommissioned_at').lean(),
   ])
   const zoneName = new Map(zones.map(z => [String(z._id), z.name]))
   const deviceId = new Map(entries.map(e => [String(e._id), e.device_id]))
@@ -365,7 +373,10 @@ async function presentPlan(plan: IInstallationPlan) {
           photos: wo.photos.length + wo.checklist.filter(item => item.photo).length,
           missing: wo.commission_check?.missing ?? [],
         } : null,
-        node: registered ? { _id: registered._id, device_id: registered.device_id, status: registered.status, first_seen: registered.last_heartbeat ?? null } : null,
+        node: registered ? {
+          _id: registered._id, device_id: registered.device_id, status: registered.status, first_seen: registered.last_heartbeat ?? null,
+          decommissioned_at: registered.decommissioned_at ?? null,
+        } : null,
         problem: line.problem ? {
           kind: line.problem.kind, note: line.problem.note ?? null, at: line.problem.at,
           photo_url: line.problem.photo ? problemPhoto.get(line.problem.photo) ?? null : null,

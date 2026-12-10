@@ -34,6 +34,7 @@ const vi = {
   'line.SENSOR': 'Bộ điều khiển',
   'line.CAMERA': 'Camera đếm chim',
   'line.photos': '{n} ảnh',
+  'line.removed': 'Đã gỡ khỏi nhà',
   'line.missing': 'Còn thiếu: {items}',
   'line.oldDevice': 'thiết bị cũ {device}',
 
@@ -139,6 +140,7 @@ const en: Record<InstallationKey, string> = {
   'line.SENSOR': 'Controller',
   'line.CAMERA': 'Bird-counting camera',
   'line.photos': '{n} photos',
+  'line.removed': 'Removed from the house',
   'line.missing': 'Still missing: {items}',
   'line.oldDevice': 'previous device {device}',
 

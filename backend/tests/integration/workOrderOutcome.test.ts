@@ -311,7 +311,8 @@ describe('kết cục của lần tới nhà', () => {
 
     const spare = await ProvisionedDevice.create({ device_id: 'ESP-SPARE-2', kind: 'SENSOR', secret_key_hash: 'x' })
     await admin$.post(`/admin/replacement-requests/${first._id}/allocate`, { provisionedDeviceId: String(spare._id) }).expect(200)
-    await admin$.put(`/admin/provisioned-devices/${spare._id}/revoke`, { reason: 'Lỗi' }).expect(409)
+    const refused = await admin$.put(`/admin/provisioned-devices/${spare._id}/revoke`, { reason: 'Lỗi' }).expect(409)
+    expect(refused.body.error.code).toBe('DEVICE_RESERVED')
     await other$.post(`/work-orders/${first._id}/replacement/receive`, { deviceId: 'ESP-SPARE-2' }).expect(403)
     await ProvisionedDevice.updateOne({ _id: spare._id }, { $set: { revoked_at: new Date() } })
     await tech$.post(`/work-orders/${first._id}/replacement/receive`, { deviceId: 'ESP-SPARE-2' }).expect(409)

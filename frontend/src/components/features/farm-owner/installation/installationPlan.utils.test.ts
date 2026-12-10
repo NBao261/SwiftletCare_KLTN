@@ -26,6 +26,8 @@ describe('kế hoạch đang mở và tiến độ', () => {
 
   it('đếm máy đang vận hành trên tổng số máy', () => {
     expect(planProgress(plan({ devices: [line({ state: 'COMMISSIONED' }), line({ state: 'INSTALLED' })] }))).toEqual({ commissioned: 1, total: 2 })
+    const removed = line({ state: 'COMMISSIONED', node: { _id: 'n1', device_id: 'node_1', status: 'OFFLINE', first_seen: null, decommissioned_at: '2026-12-10T00:00:00Z' } })
+    expect(planProgress(plan({ devices: [removed, line({ state: 'COMMISSIONED' })] }))).toEqual({ commissioned: 1, total: 2 })
   })
 })
 
