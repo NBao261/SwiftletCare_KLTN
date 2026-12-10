@@ -140,6 +140,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/nginx/Dockerfile
+      args:
+        VITE_VIETMAP_API_KEY: ${VITE_VIETMAP_API_KEY:-}
     restart: unless-stopped
     depends_on: [backend, emqx, mediamtx]
     environment:

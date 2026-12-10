@@ -65,7 +65,7 @@ const SECTIONS_VI: PolicySection[] = [
       'Firebase Cloud Messaging (Google): gửi thông báo đẩy tới ứng dụng điện thoại khi bạn cho phép.',
       'Dịch vụ thư điện tử: gửi mã đặt lại mật khẩu và lời mời tới địa chỉ e-mail của bạn.',
       'Open-Meteo: thời tiết theo giờ và dự báo; hệ thống chỉ gửi vĩ độ, kinh độ của trang trại.',
-      'OpenStreetMap: bản đồ để chọn vị trí trang trại. Trình duyệt tải ô bản đồ của vùng đang xem; khi gõ địa chỉ trang trại, phần đã gõ được gửi tới dịch vụ gợi ý địa chỉ Photon (komoot) để hiện gợi ý.',
+      'Vietmap: bản đồ để chọn vị trí trang trại. Trình duyệt tải ô bản đồ của vùng đang xem; khi gõ địa chỉ trang trại, phần đã gõ được gửi tới dịch vụ gợi ý địa chỉ Photon (komoot) để hiện gợi ý.',
       'Nơi lưu trữ: dữ liệu và ảnh được lưu trên máy chủ và kho tệp đám mây của bản cài đặt, có thể đặt ngoài lãnh thổ Việt Nam.',
     ],
     paragraphs: [
@@ -175,7 +175,7 @@ const SECTIONS_EN: PolicySection[] = [
       'Firebase Cloud Messaging (Google): sends push notifications to the mobile app when you allow it.',
       'E-mail service: sends password reset codes and invitations to your e-mail address.',
       'Open-Meteo: hourly weather and forecast; the system sends only the latitude and longitude of the farm.',
-      'OpenStreetMap: the map for choosing the farm location. The browser loads the map tiles of the area in view; while the farm address is typed, the typed text is sent to the Photon address service (komoot) to show suggestions.',
+      'Vietmap: the map for choosing the farm location. The browser loads the map tiles of the area in view; while the farm address is typed, the typed text is sent to the Photon address service (komoot) to show suggestions.',
       'Storage: data and photos are kept on the installation’s server and cloud file storage, which may be located outside Vietnam.',
     ],
     paragraphs: [
