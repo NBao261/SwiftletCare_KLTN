@@ -344,6 +344,9 @@ describe('kế hoạch lắp đặt', () => {
     expect(await closeSettledInstallationPlans()).toBe(1)
     expect((await InstallationPlan.findById(id).lean())!.status).toBe('COMMISSIONED')
     expect((await workOrderOf(id, 2)).status).toBe('CANCELLED')
+    // Người được giao phiếu bị huỷ được báo
+    expect(notifyUser).toHaveBeenCalledWith(String((await workOrderOf(id, 2)).assignee_id),
+      expect.objectContaining({ title: expect.stringContaining('đã huỷ') }))
     expect(await closeSettledInstallationPlans()).toBe(0)
     await ctx.owner$.post('/installation-plans', { house_id: String(ctx.house._id), cameras: 1, zones: [] }).expect(201)
   })
@@ -363,6 +366,21 @@ describe('kế hoạch lắp đặt', () => {
     const plan = (await InstallationPlan.findById(id).lean())!
     expect(plan.status).toBe('CANCELLED')
     expect(plan.cancel_reason).toContain('gỡ khỏi nhà')
+  })
+
+  it('Bộ điều khiển dời sang nhà khác cũng không giữ kế hoạch nhà cũ mở', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    const reg = await ctx.tech$.post('/devices/sensor-nodes/register', {
+      device_id: 'ctl-a', zone_id: String(ctx.zone._id), secret_key: ctx.keys['ctl-a'],
+    }).expect(201)
+    await InstallationPlan.updateOne({ _id: id }, {
+      $set: { status: 'INSTALLING', 'devices.1.commissioned_at': new Date(), 'devices.2.commissioned_at': new Date() },
+    })
+    expect(await closeSettledInstallationPlans()).toBe(0)
+    await SensorNode.updateOne({ _id: reg.body.data._id }, { zone_id: ctx.zoneY._id })
+    expect(await closeSettledInstallationPlans()).toBe(1)
+    expect((await InstallationPlan.findById(id).lean())!.status).toBe('COMMISSIONED')
   })
 
   it('mục checklist hỏng không xin được máy thay thì không được ghi', async () => {

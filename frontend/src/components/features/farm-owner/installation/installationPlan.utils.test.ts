@@ -101,13 +101,19 @@ describe('form lập kế hoạch', () => {
 
 describe('nút Đã nhận', () => {
   it('chỉ hiện ở dòng đã cấp máy, chưa nhận, khi kế hoạch đang nhận máy', () => {
-    const allocated = { state: 'ALLOCATED' as const, device_id: 'node_1', work_order: null }
+    const allocated = line({ state: 'ALLOCATED', device_id: 'node_1' })
+    const workOrder = { _id: 'w1', status: 'OPEN' as const, photos: 0, missing: [] }
+    const node = { _id: 'n1', device_id: 'node_1', status: 'OFFLINE' as const, first_seen: null, decommissioned_at: null }
     expect(canReceiveLine(allocated, 'ALLOCATED')).toBe(true)
     expect(canReceiveLine(allocated, 'INSTALLING')).toBe(true)
     expect(canReceiveLine(allocated, 'SUBMITTED')).toBe(false)
-    expect(canReceiveLine({ ...allocated, state: 'RECEIVED', work_order: { _id: 'w1', status: 'OPEN', photos: 0, missing: [] } }, 'INSTALLING')).toBe(false)
-    expect(canReceiveLine({ ...allocated, state: 'RECEIVED', work_order: null }, 'INSTALLING')).toBe(true)
+    expect(canReceiveLine({ ...allocated, received_at: '2026-12-10T00:00:00Z', work_order: workOrder }, 'INSTALLING')).toBe(false)
+    expect(canReceiveLine({ ...allocated, received_at: '2026-12-10T00:00:00Z' }, 'INSTALLING')).toBe(true)
     expect(canReceiveLine({ ...allocated, device_id: null }, 'ALLOCATED')).toBe(false)
+    // Đăng ký trước khi nhận: dòng đã "đã lắp" mà vẫn phải nhận được; máy đã gỡ thì thôi
+    const installed = line({ state: 'INSTALLED', device_id: 'node_1', node })
+    expect(canReceiveLine(installed, 'INSTALLING')).toBe(true)
+    expect(canReceiveLine({ ...installed, node: { ...node, decommissioned_at: '2026-12-10T00:00:00Z' } }, 'INSTALLING')).toBe(false)
   })
 })
 

@@ -1287,21 +1287,29 @@ async function commissionInstallationLine(wo: IWorkOrder, now: Date): Promise<vo
   if (plan) await settleInstallationPlan(plan, now)
 }
 
+const DEVICE_GONE_REASON = 'Thiết bị đã gỡ khỏi nhà'
 const PLAN_EMPTIED_REASON = 'Mọi thiết bị trong kế hoạch đã gỡ khỏi nhà'
 
-// Đóng kế hoạch khi mọi thiết bị còn trong nhà đã vận hành. Thiết bị đã gỡ khỏi nhà không bao giờ chạy đủ dữ liệu:
+// Đóng kế hoạch khi mọi thiết bị còn trong nhà đã vận hành. Thiết bị đã gỡ hay dời sang nhà khác không bao giờ chạy đủ dữ liệu ở đây:
 // chờ nó thì kế hoạch không đóng được và nhà không lập được kế hoạch mới
 async function settleInstallationPlan(plan: IInstallationPlan, now: Date): Promise<boolean> {
   if (plan.status !== 'INSTALLING') return false
-  const gone = { _id: { $in: plan.devices.flatMap(d => d.node_id ?? []) }, decommissioned_at: { $ne: null } }
-  const removed = new Set((await Promise.all([SensorNode.find(gone).distinct('_id'), CameraNode.find(gone).distinct('_id')])).flat().map(String))
+  const ids = { $in: plan.devices.flatMap(d => d.node_id ?? []) }
+  const zoneIds = await Zone.find({ house_id: plan.house_id }).distinct('_id')
+  const removed = new Set((await Promise.all([
+    SensorNode.find({ _id: ids, $or: [{ decommissioned_at: { $ne: null } }, { zone_id: { $nin: zoneIds } }] }).distinct('_id'),
+    CameraNode.find({ _id: ids, $or: [{ decommissioned_at: { $ne: null } }, { house_id: { $ne: plan.house_id } }] }).distinct('_id'),
+  ])).flat().map(String))
   const rest = plan.devices.filter(d => !removed.has(String(d.node_id)))
   if (rest.some(d => !d.commissioned_at)) return false
   // Đóng phiếu trước: lỗi giữa chừng thì lượt sau còn làm lại được
   const removedLines = plan.devices.filter(d => removed.has(String(d.node_id))).map(d => d._id)
   for (const wo of await WorkOrder.find({ installation_plan_id: plan._id, installation_line_id: { $in: removedLines }, is_open: true })) {
-    await transition(wo, OPEN_WORK_ORDER_STATUSES, 'CANCELLED', { closed_at: now, cancel_reason: 'Thiết bị đã gỡ khỏi nhà' },
-      undefined, 'Thiết bị đã gỡ khỏi nhà')
+    const updated = await transition(wo, OPEN_WORK_ORDER_STATUSES, 'CANCELLED', { closed_at: now, cancel_reason: DEVICE_GONE_REASON },
+      undefined, DEVICE_GONE_REASON)
+    if (updated.assignee_id) {
+      await notifyAll([String(updated.assignee_id)], updated, `Phiếu công việc đã huỷ: ${updated.title}`, DEVICE_GONE_REASON)
+    }
   }
   const commissioned = rest.length > 0
   const done = await InstallationPlan.findOneAndUpdate(

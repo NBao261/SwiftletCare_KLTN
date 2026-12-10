@@ -39,9 +39,12 @@ export function canReportLine(line: Pick<InstallationPlanLine, 'state'>, status:
   return (status === 'ALLOCATED' || status === 'INSTALLING') && (line.state === 'ALLOCATED' || line.state === 'RECEIVED')
 }
 
-// Nút "Đã nhận" của dòng: máy đã cấp, chưa nhận, biết mã để đối chiếu với nhãn; đã nhận mà lỗi mở phiếu thì bấm lại
-export function canReceiveLine(line: Pick<InstallationPlanLine, 'state' | 'device_id' | 'work_order'>, status: InstallationPlanStatus): boolean {
-  const waiting = line.state === 'ALLOCATED' || (line.state === 'RECEIVED' && !line.work_order)
+// Nút "Đã nhận" của dòng: máy đã cấp mà chưa nhận (kể cả đã đăng ký trước, dòng đã thành "đã lắp"), hoặc đã nhận mà
+// lỗi mở phiếu; biết mã để đối chiếu với nhãn
+type ReceivableLine = Pick<InstallationPlanLine, 'device_id' | 'received_at' | 'work_order' | 'node'>
+
+export function canReceiveLine(line: ReceivableLine, status: InstallationPlanStatus): boolean {
+  const waiting = (!line.received_at || !line.work_order) && !line.node?.decommissioned_at
   return (status === 'ALLOCATED' || status === 'INSTALLING') && waiting && Boolean(line.device_id)
 }
 
