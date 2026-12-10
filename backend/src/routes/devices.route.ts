@@ -98,7 +98,7 @@ router.post('/camera-nodes/register',        requireRole('FARM_OWNER','FARM_TECH
   secretKeyField(), validate, deviceController.registerCameraNode)
 router.get ('/camera-nodes',
   query('houseId').optional().isString().isMongoId(), query('zoneId').optional().isString().isMongoId(),
-  query('removed').optional().isString().isIn(['recent']), validate,
+  query('removed').optional().isString().isIn(['recent', 'recordings']), validate,
   deviceController.listCameraNodes)
 // 0–4 vòng, mỗi vòng đếm cả vào lẫn ra (rings: [] = dùng vòng mặc định); 3 đỉnh là vòng kín tối thiểu, 12 chống nhập nhầm.
 // Không gửi rings thì là body cũ một vòng của app mobile

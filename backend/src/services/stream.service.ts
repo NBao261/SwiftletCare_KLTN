@@ -1,13 +1,13 @@
 import crypto from 'crypto'
 import jwt from 'jsonwebtoken'
 import { Types } from 'mongoose'
-import { CameraNode, IN_SERVICE } from '@/models/device.model'
+import { CameraNode, IN_SERVICE, originalDeviceId } from '@/models/device.model'
 import { listKeys, presignedGetUrl } from '@/config/minio.config'
 import { House } from '@/models/houseZone.model'
 import { verifyBrokerCredential } from '@/services/provisionedDevice.service'
 import { scheduleOn, vnDateOf, windowInterval, windowsOn } from '@/utils/countingSchedule.util'
 import { assertHouseAccess } from '@/utils/farmAccess.util'
-import { parseRecordingKey, recordingDayPrefix, recordingStorageAllowed, type StoredSegment } from '@/utils/recordingKey.util'
+import { parseRecordingKey, recordingDayPrefix, recordingStorageAllowed, withinRetention, type StoredSegment } from '@/utils/recordingKey.util'
 import {
   BadRequestError, NotFoundError, ServiceUnavailableError, UnauthorizedError,
 } from '@/utils/appError.util'
@@ -33,14 +33,17 @@ function safeEqual(a: unknown, b: string | undefined): boolean {
 }
 
 // Quyền trước cấu hình: người không có quyền luôn nhận 403, không phải 503
-async function viewableCamera(cameraNodeId: string, user: CurrentUser) {
-  const node = await CameraNode.findOne({ _id: cameraNodeId, ...IN_SERVICE }).select('device_id house_id').lean()
-  if (!node) throw NotFoundError('Không tìm thấy camera')
+// removed: camera đã gỡ trong số ngày giữ bản ghi vẫn xem lại được (BR-36); xem trực tiếp thì không
+async function viewableCamera(cameraNodeId: string, user: CurrentUser, removed = false) {
+  const node = await CameraNode.findOne({ _id: cameraNodeId, ...(removed ? {} : IN_SERVICE) })
+    .select('device_id house_id registered_at decommissioned_at').lean()
+  if (!node || (node.decommissioned_at && !withinRetention(vnDateOf(node.decommissioned_at)))) throw NotFoundError('Không tìm thấy camera')
   await assertHouseAccess(String(node.house_id), user)
   const secret = env('STREAM_TOKEN_SECRET')
   if (!secret) throw ServiceUnavailableError('Máy chủ video chưa được cấu hình')
 
-  return { node, path: streamPathOf(node.device_id), secret }
+  // Đường stream theo device_id gốc: device_id đăng ký lại ở chỗ khác thì bản cũ mang hậu tố retired
+  return { node, path: streamPathOf(originalDeviceId(node.device_id)), secret }
 }
 
 function streamPathOf(deviceId: string): string {
@@ -131,12 +134,6 @@ export async function recordedSpans(path: string, from: Date, to: Date) {
 export const RECORDED_SESSIONS = ['MORNING_EXIT', 'EVENING_ENTRY'] as const
 // Link ký của một đoạn; hết hạn giữa chừng thì trang tải lại danh sách
 export const RECORDING_URL_TTL_SEC = 3600
-// Giữ 15 ngày kể cả hôm nay; kho có thể còn đoạn cũ hơn (tải lại làm vòng đời của kho tính lại từ đầu) nhưng không liệt kê
-export const RECORDING_RETENTION_DAYS = 15
-
-function withinRetention(day: string): boolean {
-  return day >= vnDateOf(new Date(Date.now() - (RECORDING_RETENTION_DAYS - 1) * 86_400_000))
-}
 
 async function storedSegments(path: string, day: string): Promise<StoredSegment[]> {
   if (!recordingStorageAllowed()) throw ServiceUnavailableError('Kho bản ghi chưa được cấu hình')
@@ -151,12 +148,17 @@ async function storedSegments(path: string, day: string): Promise<StoredSegment[
 // Các phiên của một ngày (giờ VN) theo lịch đếm của nhà, mỗi phiên kèm khoảng có hình và các đoạn đã lên kho
 // (link ký để trình duyệt tải thẳng từ kho, không qua VPS)
 export async function listRecordings(cameraNodeId: string, date: string | undefined, user: CurrentUser) {
-  const { node, path } = await viewableCamera(cameraNodeId, user)
+  const { node, path } = await viewableCamera(cameraNodeId, user, true)
   const day = date ?? vnDateOf(new Date())
   const house = await House.findById(node.house_id).select('counting_schedule_history').lean()
   const windows = windowsOn(scheduleOn(house?.counting_schedule_history, day), day)
   const intervals = [windowInterval(day, windows.morning), windowInterval(day, windows.evening)]
-  const stored = withinRetention(day) ? await storedSegments(path, day) : []
+  // Chỉ đoạn trong thời gian camera này lắp ở nhà: cùng device_id gỡ rồi lắp nhà khác thì mỗi nhà chỉ thấy phần của mình
+  const from = node.registered_at.getTime()
+  const until = node.decommissioned_at?.getTime() ?? Infinity
+  const stored = withinRetention(day)
+    ? (await storedSegments(path, day)).filter(segment => segment.end > from && segment.start < until)
+    : []
   const sessions = await Promise.all(RECORDED_SESSIONS.map(async (session, index) => {
     const [start, end] = [intervals[index].start.getTime(), intervals[index].end.getTime()]
     const inSession = stored.filter(segment => segment.start < end && segment.end > start)

@@ -1,5 +1,5 @@
 import { assertNotReservedElsewhere, attachRegisteredDevice } from '@/services/installationPlan.service'
-import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, CAMERA_STATUSES, OTA_STAGES, type CameraStatus, type OtaStage } from '@/models/device.model'
+import { SensorNode, CameraNode, ISensorNode, ICameraNode, IN_SERVICE, RETIRED_SUFFIX, CAMERA_STATUSES, OTA_STAGES, type CameraStatus, type OtaStage } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
 import { Farm } from '@/models/farm.model'
 import { Alert } from '@/models/alert.model'
@@ -18,6 +18,7 @@ import { notifyExpertDecision } from '@/services/expertActivity.service'
 import { trackParameterChange, type ReviewApplyOptions } from '@/services/parameterReview.service'
 import { findRecipients, notifyUser, type UserNotification } from '@/services/notification.service'
 import { verifyActivationKey, markClaimed } from '@/services/provisionedDevice.service'
+import { removedWithinRetention, withinRetention } from '@/utils/recordingKey.util'
 import {
   OTA_DEVICE_FAILURE, assertNotInRollout, firmwareSentNotice, isRolloutCancelled, notifyDeviceMembers, onControllerHeartbeat, onOtaFailed,
   otaFailureSentence, resendFailedTarget,
@@ -408,8 +409,15 @@ const CAMERA_PUBLIC_FIELDS = '-rtsp_url'
 
 // zoneId cũ: quy ra House chứa Zone
 export async function listCameraNodes(
-  params: { houseId?: string; zoneId?: string; removed?: 'recent' }, user: CurrentUser,
+  params: { houseId?: string; zoneId?: string; removed?: 'recent' | 'recordings' }, user: CurrentUser,
 ): Promise<Array<Omit<ICameraNode, 'rtsp_url'>>> {
+  // Camera đã gỡ còn bản ghi trong số ngày giữ (BR-36): trang xem lại vẫn chọn được; cùng quyền với xem lại (VISION-FR-021)
+  if (params.removed === 'recordings') {
+    const { house } = await assertHouseAccessByParams(params, user)
+    const removed = await CameraNode.find({ house_id: house._id, decommissioned_at: { $gte: removedWithinRetention() } })
+      .select(CAMERA_PUBLIC_FIELDS).sort({ decommissioned_at: -1 }).lean()
+    return removed.filter(node => withinRetention(vnDateOf(node.decommissioned_at as Date))) as unknown as ICameraNode[]
+  }
   let scope: Record<string, unknown>
   if (params.houseId || params.zoneId) {
     const { house } = await assertHouseAccessByParams(params, user, 'device')
@@ -726,7 +734,6 @@ export async function decommissionDevice(
 }
 
 export const RESTORE_WINDOW_MS = 24 * 60 * 60 * 1000
-const RETIRED_SUFFIX = '#retired-'
 
 // Cùng điều kiện với restoreDevice
 async function listRestorableDevices(kind: DeviceKind, scope: Record<string, unknown>, user: CurrentUser) {

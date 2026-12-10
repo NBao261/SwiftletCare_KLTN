@@ -209,6 +209,22 @@ describe('archiveRecordings', () => {
     expect(await files()).toHaveLength(3)
   })
 
+  it('camera vừa gỡ: đoạn ghi trước lúc gỡ còn chờ trên ổ vẫn lên kho để xem lại; gỡ quá 15 ngày thì không', async () => {
+    const files = await cameraWithSegments('cam-gone', ['2026-12-06T22:25:00', '2026-12-07T03:10:00'])
+    const at = (utc: string) => Date.parse(`${utc}Z`)
+    spansMock.mockResolvedValue([{ start: at('2026-12-06T22:25:00'), end: at('2026-12-06T22:35:00') }])
+    await CameraNode.updateOne({ device_id: 'cam-gone' }, { decommissioned_at: new Date(Date.now() - 3_600_000) })
+    expect((await archiveRecordings(root, 0)).archived).toBe(1)
+    expect(await files()).toEqual([segmentName('2026-12-07T03:10:00')])
+
+    const old = await cameraWithSegments('cam-old', ['2026-12-06T22:25:00', '2026-12-07T03:10:00'])
+    await CameraNode.updateOne({ device_id: 'cam-old' }, { decommissioned_at: new Date(Date.now() - 16 * 86_400_000) })
+    putFileMock.mockClear()
+    await archiveRecordings(root, 0)
+    expect(await old()).toHaveLength(2)
+    expect(putFileMock).not.toHaveBeenCalled()
+  })
+
   it('camera không còn dùng thì chờ MediaMTX tự xoá', async () => {
     const files = await writeSegments('cam-removed', ['2026-12-07T03:00:00', '2026-12-07T03:10:00'])
     await archiveRecordings(root, 0)

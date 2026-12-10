@@ -63,7 +63,8 @@ async function seed(deviceId?: string) {
   })
   const house = await House.create({ farm_id: farm._id, name: 'H' })
   const zone = await Zone.create({ house_id: house._id, name: 'Z' })
-  const camera = await CameraNode.create({ device_id: deviceId ?? `cam-house${seq}`, house_id: house._id })
+  // Lắp trước mọi đoạn ghi của các ca (bản ghi chỉ tính từ lúc camera lắp ở nhà)
+  const camera = await CameraNode.create({ device_id: deviceId ?? `cam-house${seq}`, house_id: house._id, registered_at: new Date('2026-11-01T00:00:00Z') })
   return {
     camera,
     t: {
@@ -233,6 +234,38 @@ describe('GET /devices/camera-nodes/:id/recordings', () => {
     const { data } = (await list(camera._id, t.owner, '2026-11-23').expect(200)).body
     expect(data.sessions.map((session: { segments: unknown[] }) => session.segments)).toEqual([[], []])
     expect(listKeysMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('camera đã gỡ còn xem lại được trong 15 ngày, chỉ phần đã ghi trước lúc gỡ; camera cùng mã lắp lại chỉ thấy phần sau', async () => {
+    const { camera, t } = await seed()
+    // Gỡ lúc 06:10 VN ngày 07/12 (23:10 UTC ngày 06/12), rồi mã đó được đăng ký lại ở nhà khác lúc 06:20
+    await CameraNode.updateOne({ _id: camera._id }, {
+      decommissioned_at: new Date('2026-12-06T23:10:00Z'), device_id: `${camera.device_id}#retired-1`,
+    })
+    const again = await CameraNode.create({ device_id: camera.device_id, house_id: camera.house_id, registered_at: new Date('2026-12-06T23:20:00Z') })
+    listKeysMock.mockResolvedValue([
+      key(camera.device_id, '2026-12-06T22:50:00Z', 10),
+      key(camera.device_id, '2026-12-06T23:30:00Z', 10),
+    ])
+    const starts = (body: { data: { sessions: Array<{ segments: Array<{ start: string }> }> } }) =>
+      body.data.sessions[0].segments.map(segment => segment.start)
+    const old = (await list(camera._id, t.owner).expect(200)).body
+    expect(listKeysMock).toHaveBeenLastCalledWith(`recordings/cam-${camera.device_id}/2026-12-07/`)
+    expect(starts(old)).toEqual(['2026-12-06T22:50:00.000Z'])
+    expect(starts((await list(again._id, t.owner).expect(200)).body)).toEqual(['2026-12-06T23:30:00.000Z'])
+
+    // Danh sách camera đã gỡ còn bản ghi; xem trực tiếp thì không
+    const removed = await request(app).get(`/devices/camera-nodes?houseId=${camera.house_id}&removed=recordings`)
+      .set('Authorization', `Bearer ${t.expert}`).expect(200)
+    expect(removed.body.data.map((node: { _id: string }) => node._id)).toEqual([String(camera._id)])
+    await getToken(camera._id, t.owner).expect(404)
+
+    // Gỡ quá 15 ngày thì hết
+    await CameraNode.updateOne({ _id: camera._id }, { decommissioned_at: new Date('2026-11-20T00:00:00Z') })
+    await list(camera._id, t.owner).expect(404)
+    const none = await request(app).get(`/devices/camera-nodes?houseId=${camera.house_id}&removed=recordings`)
+      .set('Authorization', `Bearer ${t.owner}`).expect(200)
+    expect(none.body.data).toEqual([])
   })
 
   it('kho không phản hồi thì 503', async () => {

@@ -4,7 +4,7 @@ import type { RecordedSession, RecordedSessionName } from '@/apis/shared/stream.
 import { Button, Card, SelectMenu } from '@/components/ui'
 import { dashboardDict } from '@/constants/dashboard.i18n'
 import { useTranslation } from '@/hooks/common/useTranslation'
-import { useHouseCameras } from '@/hooks/farm-owner/useHouseCameras'
+import { useHouseCameras, useRemovedRecordedCameras } from '@/hooks/farm-owner/useHouseCameras'
 import { useSessionBirdBuckets } from '@/hooks/shared/useSessionBirdBuckets'
 import { useSessionRecordings } from '@/hooks/shared/useSessionRecordings'
 import { cn } from '@/lib/cn'
@@ -29,9 +29,13 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   const { t, num } = useTranslation(dashboardDict)
   const videoRef = useRef<HTMLVideoElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
-  const { data: cameras, isLoading: isCamerasLoading } = useHouseCameras(houseId)
+  const { data: cameras, isLoading: isInServiceLoading } = useHouseCameras(houseId)
+  // Camera đã gỡ vẫn xem lại được phần đã ghi trong 15 ngày giữ (BR-36)
+  const { data: removedCameras, isLoading: isRemovedLoading } = useRemovedRecordedCameras(houseId)
+  const isCamerasLoading = isInServiceLoading || isRemovedLoading
+  const choices = useMemo(() => [...(cameras ?? []), ...(removedCameras ?? [])], [cameras, removedCameras])
   const [pickedCameraId, setPickedCameraId] = useState(target?.cameraId ?? '')
-  const camera = cameras?.find(item => item._id === pickedCameraId) ?? cameras?.[0]
+  const camera = choices.find(item => item._id === pickedCameraId) ?? choices[0]
   const dates = replayDates()
   // Link từ cảnh báo cũ hơn số ngày giữ vẫn mở đúng ngày đó, trang báo không còn bản ghi
   const dateOptions = target?.date && !dates.includes(target.date) ? [...dates, target.date] : dates
@@ -172,14 +176,17 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
           <p className="mt-1 text-sm text-warmGray">{t('replay.subtitle', { house: houseName })}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {(cameras?.length ?? 0) > 1 && (
+          {(choices.length > 1 || (removedCameras?.length ?? 0) > 0) && (
             <SelectMenu
               ariaLabel={t('camera.pick')}
               value={camera?._id ?? ''}
-              options={(cameras ?? []).map(item => ({ value: item._id, label: item.device_id }))}
+              options={choices.map(item => ({
+                value: item._id,
+                label: item.decommissioned_at ? t('replay.removedCamera', { id: item.device_id.split('#')[0] }) : item.device_id,
+              }))}
               onChange={setPickedCameraId}
               highlightFiltered={false}
-              className="h-9 w-40 justify-between"
+              className="h-9 w-48 justify-between"
             />
           )}
           <SelectMenu
