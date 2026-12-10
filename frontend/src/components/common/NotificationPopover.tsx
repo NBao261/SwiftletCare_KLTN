@@ -23,8 +23,8 @@ const PAGE_SIZE = 10
 
 type PopoverTab = 'alerts' | 'inbox'
 
-// Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt (`sidebar`: chân sidebar, mở sang phải)
-export default function NotificationPopover({ placement = 'header' }: { placement?: 'header' | 'sidebar' }) {
+// Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt
+export default function NotificationPopover() {
   const { t, ago } = useTranslation(shellDict)
   const lang = useLanguageStore(state => state.lang)
   const [open, setOpen] = useState(false)
@@ -109,15 +109,14 @@ export default function NotificationPopover({ placement = 'header' }: { placemen
   const toolbarLinkClass = 'shrink-0 text-xs text-warmGray underline transition-colors hover:text-charcoal disabled:opacity-50'
 
   return (
-    <div ref={containerRef} className={placement === 'sidebar' ? undefined : 'relative'}>
+    <div ref={containerRef} className="relative">
       <button
         onClick={() => (open ? closePopover() : setOpen(true))}
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-charcoal transition-colors',
-          placement === 'sidebar' ? 'hover:bg-warmGray/10' : 'hover:bg-white hover:shadow-icon',
-          open && (placement === 'sidebar' ? 'bg-warmGray/10' : 'bg-white shadow-icon'),
+          'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-charcoal transition-colors hover:bg-white hover:shadow-icon',
+          open && 'bg-white shadow-icon',
         )}
         aria-label={badgeCount > 0 ? t('notif.ariaUnread', { count: badgeCount }) : t('notif.title')}
       >
@@ -134,10 +133,7 @@ export default function NotificationPopover({ placement = 'header' }: { placemen
         <div
           role="menu"
           onWheel={e => e.stopPropagation()}
-          className={cn(
-            'absolute z-30 flex w-[360px] animate-fade-in flex-col overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover',
-            placement === 'sidebar' ? 'bottom-3 left-full ml-3' : 'right-0 mt-2',
-          )}
+          className="absolute right-0 z-30 mt-2 flex w-[360px] animate-fade-in flex-col overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover"
         >
           {/* Đầu: hai tab, hoặc tiêu đề khi role chỉ có hộp thông báo; không lặp chữ "Thông báo" ở hai chỗ */}
           <div className="shrink-0 border-b border-charcoal/10 px-3 py-2.5">
