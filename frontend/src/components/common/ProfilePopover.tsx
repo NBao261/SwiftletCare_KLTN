@@ -10,8 +10,8 @@ import Avatar from '@/components/ui/Avatar'
 import LanguageToggle from '@/components/common/LanguageToggle'
 import { ROLE_LABEL } from '@/constants/roles'
 
-// Popup tài khoản khi bấm avatar
-export default function ProfilePopover() {
+// Popup tài khoản khi bấm avatar; `sidebar`: thẻ tên + vai trò ở chân sidebar desktop, menu neo theo chân sidebar (relative) mở sang phải
+export default function ProfilePopover({ placement = 'header' }: { placement?: 'header' | 'sidebar' }) {
   const { t } = useTranslation(shellDict)
   const user = useAuthStore(s => s.user)
   const { logout } = useAuth()
@@ -43,29 +43,47 @@ export default function ProfilePopover() {
   }
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={placement === 'sidebar' ? 'flex min-w-0 flex-1' : 'relative'}>
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('profile.ariaUser', { name: user.full_name })}
-        className={cn(
+        className={placement === 'sidebar' ? cn(
+          'flex min-w-0 flex-1 items-center gap-2.5 rounded-2xl p-1.5 text-left transition-colors hover:bg-warmGray/10',
+          open && 'bg-warmGray/10',
+        ) : cn(
           // Từ md: nhãn vai trò cạnh avatar để biết đang dùng tài khoản nào; điện thoại chỉ còn avatar, vai trò xem trong menu
           'inline-flex items-center gap-2 rounded-full transition-shadow md:bg-white md:pl-3.5',
           // Viền xám nhạt chỉ khi đóng: class md: đứng sau sẽ đè màu xanh chanh của trạng thái đang mở
           open ? 'ring-2 ring-limeMist ring-offset-2 ring-offset-stone' : 'hover:ring-2 hover:ring-charcoal/15 md:ring-1 md:ring-warmGray/15 md:hover:ring-2 md:hover:ring-charcoal/15',
         )}
       >
-        <span className="hidden whitespace-nowrap text-small font-semibold text-graphite md:inline">{ROLE_LABEL[user.role]}</span>
-        <Avatar name={user.full_name} />
+        {placement === 'sidebar' ? (
+          <>
+            <Avatar name={user.full_name} />
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-bold text-charcoal">{user.full_name}</span>
+              <span className="block truncate text-small text-warmGray">{ROLE_LABEL[user.role]}</span>
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="hidden whitespace-nowrap text-small font-semibold text-graphite md:inline">{ROLE_LABEL[user.role]}</span>
+            <Avatar name={user.full_name} />
+          </>
+        )}
       </button>
 
       {open && (
         <div
           role="menu"
           aria-label={t('profile.aria')}
-          className="absolute right-0 z-30 mt-2 w-[260px] animate-fade-in overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover"
+          className={cn(
+            'absolute z-30 w-[260px] animate-fade-in overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover',
+            placement === 'sidebar' ? 'bottom-3 left-full ml-3' : 'right-0 mt-2',
+          )}
         >
           <div className="flex items-center gap-3 border-b border-gray-200 p-4">
             <Avatar name={user.full_name} />

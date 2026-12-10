@@ -23,8 +23,8 @@ const PAGE_SIZE = 10
 
 type PopoverTab = 'alerts' | 'inbox'
 
-// Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt
-export default function NotificationPopover() {
+// Popup chuông: tab Cảnh báo (bấm mở thẳng cảnh báo) và tab Thông báo (nơi duy nhất có đã đọc / chưa đọc); chân popup dẫn tới trang đầy đủ và cài đặt (`sidebar`: chân sidebar, mở sang phải)
+export default function NotificationPopover({ placement = 'header' }: { placement?: 'header' | 'sidebar' }) {
   const { t, ago } = useTranslation(shellDict)
   const lang = useLanguageStore(state => state.lang)
   const [open, setOpen] = useState(false)
@@ -109,14 +109,15 @@ export default function NotificationPopover() {
   const toolbarLinkClass = 'shrink-0 text-xs text-warmGray underline transition-colors hover:text-charcoal disabled:opacity-50'
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className={placement === 'sidebar' ? undefined : 'relative'}>
       <button
         onClick={() => (open ? closePopover() : setOpen(true))}
         aria-haspopup="menu"
         aria-expanded={open}
         className={cn(
-          'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-charcoal transition-colors hover:bg-white hover:shadow-icon',
-          open && 'bg-white shadow-icon',
+          'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-charcoal transition-colors',
+          placement === 'sidebar' ? 'hover:bg-warmGray/10' : 'hover:bg-white hover:shadow-icon',
+          open && (placement === 'sidebar' ? 'bg-warmGray/10' : 'bg-white shadow-icon'),
         )}
         aria-label={badgeCount > 0 ? t('notif.ariaUnread', { count: badgeCount }) : t('notif.title')}
       >
@@ -133,7 +134,10 @@ export default function NotificationPopover() {
         <div
           role="menu"
           onWheel={e => e.stopPropagation()}
-          className="absolute right-0 z-30 mt-2 flex w-[360px] animate-fade-in flex-col overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover"
+          className={cn(
+            'absolute z-30 flex w-[360px] animate-fade-in flex-col overflow-hidden rounded-2xl border border-warmGray/15 bg-white shadow-popover',
+            placement === 'sidebar' ? 'bottom-3 left-full ml-3' : 'right-0 mt-2',
+          )}
         >
           {/* Đầu: hai tab, hoặc tiêu đề khi role chỉ có hộp thông báo; không lặp chữ "Thông báo" ở hai chỗ */}
           <div className="shrink-0 border-b border-charcoal/10 px-3 py-2.5">
@@ -176,7 +180,7 @@ export default function NotificationPopover() {
           )}
 
           {tab === 'inbox' ? <NotificationInboxList onNavigate={closePopover} /> : (
-            <div ref={listRef} className="max-h-[380px] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
+            <div ref={listRef} className="max-h-[min(380px,calc(100vh-10rem))] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
               {isLoading && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.loading')}</p>}
               {!isLoading && pending.length + handled.length === 0 && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.empty')}</p>}
               {!isLoading && pending.length + handled.length > 0 && (

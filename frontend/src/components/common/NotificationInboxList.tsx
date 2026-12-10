@@ -17,7 +17,7 @@ export default function NotificationInboxList({ onNavigate }: { onNavigate: () =
   const notifications = inbox.data?.pages[0]?.data ?? []
 
   return (
-    <div className="max-h-[380px] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
+    <div className="max-h-[min(380px,calc(100vh-10rem))] overflow-y-auto [scrollbar-color:theme(colors.gray.300)_transparent] [scrollbar-width:thin]">
       {inbox.isLoading && <p className="px-4 py-8 text-center text-sm text-warmGray">{t('notif.loading')}</p>}
       {/* Lỗi tải: báo lỗi kèm thử lại, không hiện như hộp rỗng (FE_Design 13.5) */}
       {inbox.isError && (
