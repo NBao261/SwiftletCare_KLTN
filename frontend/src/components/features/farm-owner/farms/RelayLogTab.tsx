@@ -123,10 +123,12 @@ function HourlySection({ hourly }: { hourly: RelayLogHourly }) {
   return (
     <div className="flex flex-col gap-6">
       {BUDGET_RELAYS.map(relay => <RelayHourlyChart key={relay} relay={relay} chart={chart} budgetPerDay={hourly.budget_per_day[relay]} />)}
-      {/* Chú giải của đường trung bình và dải xám: Chart.js chỉ tự ghi các cột */}
+      {/* Chú giải của đường trung bình và dải xám (chỉ khi có giờ mất kết nối): Chart.js chỉ tự ghi các cột */}
       <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-warmGray">
         <span className="flex items-center gap-1.5"><span className="w-5 border-t-2 border-dashed border-warmGray" aria-hidden />{t('chart.average')}</span>
-        <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm bg-gray-300" aria-hidden />{t('chart.offline')}</span>
+        {chart.offline.some(devices => devices.length > 0) && (
+          <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: OFFLINE_FILL }} aria-hidden />{t('chart.offline')}</span>
+        )}
       </div>
     </div>
   )

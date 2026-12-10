@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BirdCountDailyRecord } from '@/apis/farm-owner/analytics.api';
 import {
   alignOutdoorWeather,
+  changingLabelIndexes,
   correlationStrength,
   birdCountDayWindows,
   groupBucketsByHour,
@@ -12,6 +13,7 @@ import {
   isOutsideRange,
   metricThresholdRange,
   pearsonCorrelation,
+  splitDaysByMetric,
   summarizeWeeklyReturnRates,
   totalRainfall,
 } from '@/components/features/farm-owner/analytics/analyticsMetrics';
@@ -222,5 +224,31 @@ describe('thời tiết ngoài trời cạnh số đo trong nhà (ANALYTICS-FR-0
     expect(totalRainfall([point('a', 1.2), point('b', null), point('c', 0.3)])).toBeCloseTo(1.5);
     expect(totalRainfall([point('a', null)])).toBeNull();
     expect(totalRainfall([])).toBeNull();
+  });
+});
+
+describe('splitDaysByMetric', () => {
+  it('chia đôi theo độ ẩm, ngày lẻ vào nửa cao', () => {
+    const days = [{ x: 65, y: 40 }, { x: 68, y: 90 }, { x: 69, y: 100 }, { x: 70, y: 300 }, { x: 71, y: 200 }];
+    expect(splitDaysByMetric(days)).toEqual({
+      lower: { min: 65, max: 68, averageReturnRate: 65, count: 2 },
+      upper: { min: 69, max: 71, averageReturnRate: 200, count: 3 },
+    });
+  });
+
+  it('dưới 2 ngày thì không chia', () => {
+    expect(splitDaysByMetric([{ x: 65, y: 40 }])).toBeNull();
+  });
+});
+
+describe('changingLabelIndexes', () => {
+  it('ghi mỗi ngày một lần dù nhiều điểm cùng ngày', () => {
+    const labels = ['03/12', '03/12', '03/12', '04/12', '04/12', '05/12'];
+    expect([...changingLabelIndexes(labels, 8)]).toEqual([0, 3, 5]);
+  });
+
+  it('nhiều nhãn hơn giới hạn thì cách đều', () => {
+    const labels = Array.from({ length: 10 }, (_, index) => `${index}:00`);
+    expect([...changingLabelIndexes(labels, 4)]).toEqual([0, 3, 6, 9]);
   });
 });

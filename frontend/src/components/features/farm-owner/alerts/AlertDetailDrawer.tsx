@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import AlertDetailsLine from '@/components/common/AlertDetailsLine';
 import OnsiteCheckSection from '@/components/common/OnsiteCheckSection';
+import ForecastAlertSection from '@/components/features/farm-owner/alerts/ForecastAlertSection';
 import SeverityBadge from '@/components/common/SeverityBadge';
 import { STATUS_BADGE_CLASS } from '@/components/features/farm-owner/dashboard/dashboardMetrics';
 import { Badge, Button, LoadingSkeleton } from '@/components/ui';
@@ -86,6 +87,9 @@ export default function AlertDetailDrawer({ alertId, locationOf, canAcknowledge,
             <p className="whitespace-pre-line text-sm text-warmGray">{alert.message}</p>
             <AlertDetailsLine alert={alert} />
           </DetailSection>
+
+          {/* Sắp vượt ngưỡng: dự báo ngay trong cảnh báo, lúc cần quyết định có ra nhà kiểm tra không */}
+          {alert.type === 'FORECAST_BREACH' && <ForecastAlertSection alert={alert} />}
 
           {onsiteChecks.length > 0 && (
             <section className="flex flex-col gap-2">

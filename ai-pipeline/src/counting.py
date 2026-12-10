@@ -22,6 +22,11 @@ class _Track:
     from_hole: bool = False                 # born in the ring, or came out of it in frames nobody detected
     first_side: float = 0.0                 # longer side of the first and the last box
     last_side: float = 0.0
+    max_side: float = 0.0                   # largest box of the whole track
+    first_frame: int = 0
+    born_inside: bool = False
+    claimed: bool = False                   # continues an earlier track lost across the ring (stitch)
+    joined_confirmed: bool = False          # that earlier track was confirmed
 
 
 class RingCounter:
@@ -35,17 +40,23 @@ class RingCounter:
     tracks YOLO never confirmed). Needs once_per_track, since confirmation may come after a crossing.
 
     max_side_px: with once_per_track, a track born or lost with a box larger than this does not count from that end:
-    a bird close to the lens covers the ring in the image without being at the hole."""
+    a bird close to the lens covers the ring in the image without being at the hole.
+
+    stitch_px, stitch_frames: with once_per_track, when a track ends it is handed to a track born on the other side
+    of the ring 0..stitch_frames frames after its last box and at most stitch_px away, which then counts the bird:
+    a fragment born and lost in the hole, then a bird flying into the room, or a bird from the room lost before
+    the hole, then a fragment in the hole. The blur at the hole breaks a track there."""
 
     def __init__(self, ring: Sequence[Sequence[float]], width: int, height: int,
                  into_ring_is_exit: bool = True, base_entry: int = 0, base_exit: int = 0, *,
                  lost_frames: int = 15, extrapolate_frames: int = 0, min_speed_px: float = 0.0,
                  once_per_track: bool = False, counts: Optional[Callable[[int], bool]] = None,
-                 max_side_px: Optional[float] = None):
+                 max_side_px: Optional[float] = None, stitch_px: float = 0.0, stitch_frames: int = 0):
         if counts is not None and not once_per_track:
             raise ValueError("counts needs once_per_track")
         self._counts = counts
         self._max_side = max_side_px
+        self._stitch_px, self._stitch_frames = stitch_px, stitch_frames
         self.entry_count = base_entry
         self.exit_count = base_exit
         self.ambiguous = 0
@@ -95,9 +106,11 @@ class RingCounter:
             t = self._tracks.get(int(tid))
             if t is None:
                 self._tracks[int(tid)] = _Track(inside, c, c, last_frame=self._frame, ever_outside=not inside,
-                                                from_hole=inside, first_side=side, last_side=side)
+                                                from_hole=inside, first_side=side, last_side=side,
+                                                first_frame=self._frame, born_inside=inside, max_side=side)
                 continue
             t.prev, t.last, t.last_frame, t.seen, t.last_side = t.last, c, self._frame, t.seen + 1, side
+            t.max_side = max(t.max_side, side)
             e = x = 0
             if inside != t.inside:                  # crossed the ring, either way
                 if not self._once:
@@ -112,9 +125,12 @@ class RingCounter:
             t.inside = inside
             t.ever_outside = t.ever_outside or not inside
 
-        for tid in [k for k, t in self._tracks.items() if self._frame - t.last_frame > self._lost_frames]:
+        lost = [k for k, t in self._tracks.items() if self._frame - t.last_frame > self._lost_frames]
+        for tid in sorted(lost, key=lambda k: (self._tracks[k].last_frame, k)):
             t = self._tracks.pop(tid)
-            if self._counts is not None and not self._counts(tid):
+            if self._once and self._stitch_frames > 0 and self._hand_over(tid, t):
+                continue
+            if self._counts is not None and not (self._counts(tid) or t.joined_confirmed):
                 continue
             if self._once:
                 e, x = self._finish_once(t)
@@ -130,6 +146,34 @@ class RingCounter:
                     entries, exits = entries + e, exits + x
         return entries, exits
 
+
+    def _hand_over(self, tid: int, old: _Track) -> bool:
+        """Hand a finished track to the track that continues it across the ring; True = handed, do not count it."""
+        fragment = old.inside and old.from_hole and not old.ever_outside     # born and lost in the hole
+        from_room = not old.inside and not old.from_hole                    # came from the room, lost outside
+        big = self._max_side if self._max_side is not None else float("inf")
+        if not (fragment or from_room) or old.max_side > big:
+            return False        # a bird close to the lens ends in small fragments next to the ring
+        if from_room and self._counts is not None and not (self._counts(tid) or old.joined_confirmed):
+            return False        # the bird from the room was seen by YOLO; small fragments near the ring are not
+        best: Optional[Tuple[float, _Track]] = None
+        for new in self._tracks.values():
+            gap_frames = new.first_frame - old.last_frame
+            if new.claimed or new.born_inside == old.inside or not 0 <= gap_frames <= self._stitch_frames:
+                continue
+            if (from_room and new.ever_outside) or new.max_side > big:   # out again: a bird coming in, not this one
+                continue
+            gap = float(np.hypot(new.first[0] - old.last[0], new.first[1] - old.last[1]))
+            if gap <= self._stitch_px and (best is None or gap < best[0]):
+                best = (gap, new)
+        if best is None:
+            return False
+        new = best[1]
+        new.claimed = True
+        new.from_hole, new.first_side = old.from_hole, old.first_side
+        new.ever_outside = new.ever_outside or old.ever_outside
+        new.joined_confirmed = old.joined_confirmed or (self._counts is not None and self._counts(tid))
+        return True
 
     def _finish_once(self, t: _Track) -> Tuple[int, int]:
         step = (t.last[0] - t.prev[0], t.last[1] - t.prev[1]) if t.prev is not None else (0.0, 0.0)

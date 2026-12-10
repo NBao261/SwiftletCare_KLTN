@@ -232,3 +232,46 @@ def test_a_huge_box_at_the_deciding_end_does_not_count():
     for _ in range(3):
         c.update([], [])
     assert (c.entry_count, c.exit_count) == (0, 1)
+
+
+def stitched(confirmed=(1, 2), **kw):
+    return once(**{"stitch_px": 250, "stitch_frames": 2, "counts": lambda tid: tid in confirmed, **kw})
+
+
+def frames(counter, *tracks):
+    """tracks: (tid, first frame, path); one counter.update per frame with every track seen in it."""
+    last = max(start + len(path) for _, start, path in tracks)
+    for n in range(last):
+        seen = [(tid, path[n - start]) for tid, start, path in tracks if start <= n < start + len(path)]
+        counter.update([t for t, _ in seen], [box(*p) for _, p in seen])
+    idle(counter)
+
+
+def test_fragment_in_the_hole_then_a_bird_into_the_room_is_one_entry():
+    # the blur at the hole: a fragment born and lost in the hole, then the bird slow enough not to extrapolate
+    for kw, expected in (({}, (1, 0, 0)), ({"stitch_frames": 0}, (0, 0, 0))):
+        c = stitched(confirmed=(2,), **kw)
+        frames(c, (1, 0, [(500, 500), (510, 500)]), (2, 1, [(620, 500), (650, 500), (680, 500)]))
+        assert (c.entry_count, c.exit_count, c.ambiguous) == expected
+
+
+def test_bird_lost_before_the_hole_then_a_fragment_in_the_hole_is_one_exit():
+    c = stitched(confirmed=(1,))
+    frames(c, (1, 0, [(200, 500), (250, 500), (300, 500)]), (2, 4, [(450, 500), (460, 500)]))
+    assert (c.entry_count, c.exit_count, c.ambiguous) == (0, 1, 0)
+
+
+def test_a_bird_coming_out_after_another_was_lost_outside_is_not_joined_to_it():
+    c = stitched()
+    frames(c, (1, 0, [(200, 500), (250, 500), (300, 500)]), (2, 4, [(450, 500), (650, 500), (750, 500)]))
+    assert (c.entry_count, c.exit_count) == (1, 0)
+
+
+def test_a_bird_close_to_the_lens_is_not_joined():
+    c = stitched(max_side_px=200)
+    c.update([1], [(250, 300, 340, 700)])          # 400 px: close to the lens
+    c.update([1], [box(320, 500)])                  # ends as a small fragment next to the ring
+    c.update([2], [box(450, 500)])
+    c.update([2], [box(460, 500)])
+    idle(c)
+    assert (c.entry_count, c.exit_count) == (0, 0)

@@ -9,7 +9,6 @@ import CompareZonesCard from '@/components/features/farm-owner/analytics/Compare
 import CorrelationCard from '@/components/features/farm-owner/analytics/CorrelationCard';
 import EnergyCard from '@/components/features/farm-owner/analytics/EnergyCard';
 import EnvVariationCard from '@/components/features/farm-owner/analytics/EnvVariationCard';
-import ForecastCard from '@/components/features/farm-owner/analytics/ForecastCard';
 import HealthReportCard from '@/components/features/farm-owner/analytics/HealthReportCard';
 import HouseComparisonSection from '@/components/features/farm-owner/analytics/HouseComparisonSection';
 import { Button, EmptyState, LoadingSkeleton } from '@/components/ui';
@@ -107,15 +106,13 @@ export default function FarmOwnerAnalyticsPage(): JSX.Element {
         <>
           {/* Trời ngoài nhà đang nắng hay mưa: bối cảnh để đọc biểu đồ trong nhà và ngoài trời bên dưới */}
           {zone && <CurrentWeather houseId={zone.house_id} compact />}
+          {/* Dự báo 60 phút không đặt ở đây: trang này xem lại số đã qua, cảnh báo "Sắp vượt ngưỡng" đã báo đủ khi cần */}
           {zone && (
-            <>
-              <EnvVariationCard
-                zoneId={zone._id}
-                thresholds={zoneDetail?.thresholds ?? zone.thresholds}
-                thresholdHistory={zoneDetail?.threshold_history ?? zone.threshold_history}
-              />
-              <ForecastCard zoneId={zone._id} />
-            </>
+            <EnvVariationCard
+              zoneId={zone._id}
+              thresholds={zoneDetail?.thresholds ?? zone.thresholds}
+              thresholdHistory={zoneDetail?.threshold_history ?? zone.threshold_history}
+            />
           )}
           <CompareZonesCard zones={zones} />
           {/* Môi trường ảnh hưởng tới tỷ lệ chim về: phân tích sâu nên đứng sau cùng */}

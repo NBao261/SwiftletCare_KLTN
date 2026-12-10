@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Chart } from 'react-chartjs-2';
 import { BarController, Chart as ChartJS, LineController, type ChartData, type ChartOptions } from 'chart.js';
 
-import { CHART_LEGEND, axisTitle } from '@/components/features/farm-owner/analytics/analytics.constants';
+import { LINE_LEGEND, axisTitle } from '@/components/features/farm-owner/analytics/analytics.constants';
 import { RECOMMENDATION_STATUS_TONE, ruleOf } from '@/components/features/farm-owner/recommendations/recommendations.constants';
 import { Badge, Button } from '@/components/ui';
 import { Drawer } from '@/components/ui/Drawer';
@@ -66,7 +66,7 @@ export default function RecommendationDetailDrawer({
 
   const chartOptions = useMemo(() => ({
     ...baseChartOptions,
-    plugins: { ...baseChartOptions.plugins, legend: CHART_LEGEND },
+    plugins: { ...baseChartOptions.plugins, legend: LINE_LEGEND },
     scales: { x: baseChartOptions.scales.x, y: { ...baseChartOptions.scales.y, min: 0, title: axisTitle(t('detail.evidenceAxis')) } },
   } as ChartOptions<'bar' | 'line'>), [t]);
 
