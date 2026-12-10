@@ -8,7 +8,6 @@ import { isMenuItemActive } from '@/lib/menuMatch'
 import { useNavigationLabel } from '@/hooks/common/useNavigationLabel'
 import { Drawer } from '@/components/ui/Drawer'
 import { useMenuBadges } from '@/hooks/common/useMenuBadges'
-import NotificationPopover from '@/components/common/NotificationPopover'
 import ProfilePopover from '@/components/common/ProfilePopover'
 
 // Mục menu sáng khi ở bất kỳ trang con nào của nó
@@ -160,10 +159,9 @@ export default function AppSidebar({
           />
         </div>
 
-        {/* Desktop: tài khoản + chuông ở chân sidebar; dưới lg vẫn ở header */}
-        <div className="relative flex shrink-0 items-center gap-1 border-t border-warmGray/15 px-3 py-2">
+        {/* Desktop: tài khoản ở chân sidebar; dưới lg ở header */}
+        <div className="relative flex shrink-0 items-center border-t border-warmGray/15 px-3 py-2">
           <ProfilePopover placement="sidebar" />
-          <NotificationPopover placement="sidebar" />
         </div>
       </aside>
 
