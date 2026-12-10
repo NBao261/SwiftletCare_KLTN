@@ -40,7 +40,13 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
     <div className="rounded-2xl border border-warmGray/15 p-4">
       <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3">
         <h4 className="text-sm font-semibold text-charcoal">{src.title}</h4>
-        {src.highlight && <span className="text-sm font-semibold text-alertRed">{src.highlight}</span>}
+        {/* Ô đỏ trước điểm nổi bật là chú giải của cột tô đỏ */}
+        {src.highlight && (
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-alertRed">
+            {src.data.some(entry => entry.isAnomaly) && <span className="h-2.5 w-2.5 rounded-[2px] bg-alertRed" aria-hidden />}
+            {src.highlight}
+          </span>
+        )}
       </div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
         <p className="text-warmGray">{src.badge1} · {src.badge2}</p>
@@ -64,17 +70,11 @@ function EvidenceBarCard({ src }: { src: EvidenceSource }) {
           {src.refY !== undefined && <ReferenceLine y={src.refY} stroke={CHART_COLORS.climateOrange} strokeDasharray="4 3" strokeWidth={1.5} />}
           <Bar dataKey="value" radius={[3, 3, 0, 0]}>
             {src.data.map((entry, index) => (
-              <Cell key={index} fill={entry.isAnomaly ? '#D53F35' : (src.barColor ?? '#D4D0CB')} />
+              <Cell key={index} fill={entry.isAnomaly ? CHART_COLORS.alertRed : (src.barColor ?? '#D4D0CB')} />
             ))}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
-      {src.refLabel && (
-        <p className="mt-1 flex items-center gap-1.5 text-xs text-warmGray">
-          <span aria-hidden className="w-4 border-t-2 border-dashed border-[#F59E0B]" />
-          {src.refLabel}
-        </p>
-      )}
     </div>
   )
 }
