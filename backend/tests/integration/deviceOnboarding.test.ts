@@ -105,7 +105,8 @@ describe('kho thiết bị (Admin)', () => {
     await request(app).post('/admin/provisioned-devices').set('Authorization', `Bearer ${adminToken}`)
       .send({ device_id: 'node-100', kind: 'SENSOR' }).expect(409)
     // device ID là username và đoạn topic trên broker: ký tự đại diện của MQTT bị chặn ở route
-    for (const device_id of ['+', 'node/#', 'node 7']) {
+    // mã thêm mới chỉ một kiểu: chữ hoa và _ cũng bị chặn ở route
+    for (const device_id of ['+', 'node/#', 'node 7', 'Node-1', 'CTL-1', 'node_1']) {
       await request(app).post('/admin/provisioned-devices').set('Authorization', `Bearer ${adminToken}`)
         .send({ device_id, kind: 'SENSOR' }).expect(422)
     }
