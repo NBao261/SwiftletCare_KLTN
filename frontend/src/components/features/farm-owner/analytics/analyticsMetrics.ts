@@ -204,6 +204,27 @@ export function totalRainfall(outdoor: OutdoorWeatherPoint[]): number | null {
   return total;
 }
 
+// Một nhóm ngày khi chia đôi theo độ ẩm hoặc nhiệt độ: khoảng giá trị, tỷ lệ chim về trung bình, số ngày
+export interface MetricDayGroup {
+  min: number;
+  max: number;
+  averageReturnRate: number;
+  count: number;
+}
+
+// Chia các ngày (đã xếp theo x tăng dần) làm đôi: nửa thấp hơn và nửa cao hơn; ngày lẻ ở giữa vào nửa cao
+export function splitDaysByMetric(sortedDays: Array<{ x: number; y: number }>): { lower: MetricDayGroup; upper: MetricDayGroup } | null {
+  if (sortedDays.length < 2) return null;
+  const half = Math.floor(sortedDays.length / 2);
+  const groupOf = (days: Array<{ x: number; y: number }>): MetricDayGroup => ({
+    min: days[0].x,
+    max: days[days.length - 1].x,
+    averageReturnRate: days.reduce((sum, day) => sum + day.y, 0) / days.length,
+    count: days.length,
+  });
+  return { lower: groupOf(sortedDays.slice(0, half)), upper: groupOf(sortedDays.slice(half)) };
+}
+
 // Vị trí ghi nhãn trục thời gian: chỉ chỗ nhãn đổi (7 ngày có nhiều điểm cùng "dd/MM"), tối đa `limit` nhãn cách đều
 export function changingLabelIndexes(labels: string[], limit: number): Set<number> {
   const changes = labels.flatMap((label, index) => (index === 0 || label !== labels[index - 1] ? [index] : []));
