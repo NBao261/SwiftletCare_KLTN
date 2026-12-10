@@ -26,26 +26,44 @@ interface ChecklistItemSheetProps {
   itemIndex: number
   onClose: () => void
   onDone: (message: string) => void
+  // Phiếu lắp đặt: Hỏng là xin thiết bị thay (phiếu chuyển Chờ thiết bị thay), không mở phiếu sửa chữa
+  isInstallation?: boolean
+  // Phiếu lắp đặt đã đăng ký thiết bị: chỉ có Đạt
+  isOkOnly?: boolean
 }
 
 // Ghi một mục checklist của Work Order phòng ngừa (OPS-FR-007): Đạt hoặc Hỏng (bắt buộc), ghi chú, một ảnh tuỳ chọn. Hỏng thì hệ
 // thống mở một Work Order sửa chữa cho nhà; ghi lại mục đã ghi thì thay kết quả, không mở thêm Work Order sửa chữa. Work Order vừa
 // đổi trạng thái (409) thì báo và đóng sheet (hook đã tải lại)
-export function ChecklistItemSheet({ workOrderId, item, itemIndex, onClose, onDone }: ChecklistItemSheetProps) {
+export function ChecklistItemSheet({
+  workOrderId,
+  item,
+  itemIndex,
+  onClose,
+  onDone,
+  isInstallation = false,
+  isOkOnly = false,
+}: ChecklistItemSheetProps) {
   const palette = usePalette()
   const record = useRecordChecklistItem(workOrderId)
   const [result, setResult] = useState<ChecklistResult | null>(item.result ?? null)
   const [note, setNote] = useState(item.note ?? '')
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
   // Mục mới ghi Hỏng lần đầu: báo trước là sẽ mở Work Order sửa chữa
-  const opensRepair = result === 'DEFECT' && !item.repair_work_order_id
+  const opensRepair = result === 'DEFECT' && !item.repair_work_order_id && !isInstallation
+  const requestsReplacement = result === 'DEFECT' && isInstallation
+  const results = isOkOnly ? RESULTS.filter(value => value === 'OK') : RESULTS
 
   const save = () => {
     if (!result) return
     record.mutate(
       { itemIndex, result, note: note.trim() || undefined, photo: photos[0] },
       {
-        onSuccess: () => onDone(opensRepair ? t('Đã ghi, phiếu công việc sửa chữa đã được mở') : t('Đã ghi mục checklist')),
+        onSuccess: () => {
+          if (opensRepair) onDone(t('Đã ghi, phiếu công việc sửa chữa đã được mở'))
+          else if (requestsReplacement) onDone(t('Đã ghi, đã xin Quản trị viên cấp thiết bị thay'))
+          else onDone(t('Đã ghi mục checklist'))
+        },
         onError: error => {
           if (readApiError(error).status === 409) onDone(t('Phiếu công việc đã đổi trạng thái, đã tải lại'))
         },
@@ -71,7 +89,7 @@ export function ChecklistItemSheet({ workOrderId, item, itemIndex, onClose, onDo
       </View>
       <View style={styles.body}>
         <ChoiceChips
-          options={RESULTS.map(value => ({ id: value, label: getChecklistResultLabel(value) }))}
+          options={results.map(value => ({ id: value, label: getChecklistResultLabel(value) }))}
           selectedId={result}
           onSelect={setResult}
           placement="card"
@@ -92,6 +110,11 @@ export function ChecklistItemSheet({ workOrderId, item, itemIndex, onClose, onDo
         {opensRepair && (
           <Text variant="small" color={palette.textSecondary}>
             {t('Ghi Hỏng thì hệ thống mở ngay một phiếu công việc sửa chữa cho nhà này.')}
+          </Text>
+        )}
+        {requestsReplacement && (
+          <Text variant="small" color={palette.textSecondary}>
+            {t('Ghi Hỏng thì hệ thống xin Quản trị viên cấp thiết bị thay; phiếu chờ thiết bị thay tới rồi làm tiếp.')}
           </Text>
         )}
       </View>

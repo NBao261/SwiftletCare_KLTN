@@ -99,6 +99,11 @@ export default function RootLayout() {
               <Stack.Screen name="report-preview/[reportId]" />
               {/* Kiểm chứng cảnh báo suy luận (MF-04), mở từ Trang chủ, ngoài các tab */}
               <Stack.Screen name="alert-verdicts/index" />
+              {/* Xem lại phiên đếm đã ghi của camera (VISION-FR-021), mở từ màn nhà và bằng chứng cảnh báo */}
+              <Stack.Screen name="camera-replay/index" />
+              {/* Kế hoạch lắp đặt của một nhà (FARM-FR-016…021, MF-09), mở từ màn nhà và Cài đặt nhà */}
+              <Stack.Screen name="installation/[houseId]" />
+              <Stack.Screen name="relay-log/[zoneId]" />
             </Stack>
             {/* Báo mất mạng / mất kết nối máy chủ trên mọi màn, nằm ngay dưới thanh trạng thái */}
             <ConnectionBanner />

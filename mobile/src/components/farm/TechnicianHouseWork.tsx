@@ -1,19 +1,29 @@
 import type { ReactNode } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { CaretRightIcon, ClockIcon, type Icon } from 'phosphor-react-native'
+import { CaretRightIcon, ClockIcon, PackageIcon, type Icon } from 'phosphor-react-native'
 import { HomeSection } from '@/components/home/HomeSection'
 import { WorkOrderRow } from '@/components/work-order/WorkOrderRow'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { useInstallationPlans } from '@/hooks/installation/useInstallationPlans'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
 import { useWorkOrders } from '@/hooks/work-order/useWorkOrders'
+import { useAuthStore } from '@/stores/authStore'
 import type { House } from '@/types'
 import { formatVietnamTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
+import {
+  getPlanProgress,
+  getPlanStatusLabel,
+  getTechnicianPlanActions,
+  isPlanShownToTechnician,
+  splitPlans,
+} from '@/utils/installationPlan.utils'
+import { canPerform } from '@/utils/permission.utils'
 import { findCurrentAndNextShift, formatShiftDay, formatShiftHours, getRosterRoleLabel } from '@/utils/roster.utils'
 
 // Ca đổi theo phút: cập nhật mỗi phút
@@ -69,14 +79,18 @@ function WorkLine({ icon: LineIcon, text, isUrgent = false, hasDivider, onPress,
   )
 }
 
-/** "Việc ở nhà này" ở tab Việc của màn nhà kỹ thuật viên: ca của tôi ở nhà (AUTH-FR-014) rồi các phiếu công việc đang mở của
- * nhà (OPS-FR-002). Cảnh báo chờ xác nhận là dòng nền cam phía trên, thiết bị ở tab Thiết bị (user, 03/12/2026) */
+/** "Việc ở nhà này" ở tab Việc của màn nhà kỹ thuật viên: ca của tôi ở nhà (AUTH-FR-014), kế hoạch lắp đặt đang mở khi có
+ * (MF-09, FARM-FR-019) rồi các phiếu công việc đang mở của nhà (OPS-FR-002). Cảnh báo chờ xác nhận là dòng nền cam phía trên, thiết bị ở tab Thiết bị (user, 03/12/2026) */
 export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
   const palette = usePalette()
   const now = useNow(CLOCK_INTERVAL_MS)
   const workOrdersQuery = useWorkOrders({ houseId: house._id, open: 'true' })
   const workOrders = workOrdersQuery.data?.pages.flatMap(page => page.data) ?? []
   const workOrderTotal = workOrdersQuery.data?.pages[0]?.meta?.total ?? workOrders.length
+  const user = useAuthStore(state => state.user)
+  const plansQuery = useInstallationPlans(canPerform(user, 'receiveInstallation') ? house._id : '')
+  const openPlan = splitPlans(plansQuery.data ?? []).open
+  const shownPlan = isPlanShownToTechnician(openPlan) ? openPlan : null
 
   // Ca của tôi ở nhà này: đang trong ca, ca kế tiếp, hoặc chưa xếp ca
   const shiftText = () => {
@@ -95,6 +109,27 @@ export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
       hours: formatShiftHours(next.shift),
       role: getRosterRoleLabel(next.shift.role),
     })
+  }
+
+  // Dòng lắp đặt: cam khi Quản trị viên đã cấp máy mà còn máy chưa nhận, việc đang chờ kỹ thuật viên
+  const renderInstallationLine = () => {
+    if (!shownPlan) return null
+    const progress = getPlanProgress(shownPlan)
+    const isWaitingReceive = getTechnicianPlanActions(shownPlan.status).includes('receive') && progress.received < progress.total
+    return (
+      <WorkLine
+        icon={PackageIcon}
+        text={t('{status} · đã nhận {received}/{total} thiết bị', {
+          status: getPlanStatusLabel(shownPlan.status),
+          received: progress.received,
+          total: progress.total,
+        })}
+        isUrgent={isWaitingReceive}
+        hasDivider
+        onPress={() => router.push({ pathname: '/installation/[houseId]', params: { houseId: house._id } })}
+        accessibilityHint={t('Mở kế hoạch lắp đặt của nhà')}
+      />
+    )
   }
 
   const openWorkTab = () => router.navigate({ pathname: '/(tabs)/work', params: { tab: 'orders', houseId: house._id } })
@@ -138,6 +173,7 @@ export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
     >
       <Card>
         <WorkLine icon={ClockIcon} text={shiftText()} hasDivider />
+        {renderInstallationLine()}
         <Text variant="small" weight="semiBold" style={styles.subtitle}>
           {workOrdersQuery.isLoading || workOrdersQuery.isError
             ? t('Phiếu đang mở')
