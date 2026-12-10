@@ -60,14 +60,14 @@ export default function AppHeader({ menuSections, elevated = false }: { menuSect
       {/* Thanh phạm vi: từ xl cùng hàng tên trang, dưới xl xuống hàng riêng */}
       <div ref={setHeaderSlot} className="order-3 flex basis-full empty:hidden xl:order-2 xl:basis-auto" />
 
-      {/* Menu avatar là nơi duy nhất có Cài đặt, Quyền riêng tư, Đăng xuất; từ lg chuông và avatar nằm ở chân sidebar */}
+      {/* Menu avatar là nơi duy nhất có Cài đặt, Quyền riêng tư, Đăng xuất; chuông luôn ở góc trên phải, từ lg avatar nằm ở chân sidebar */}
       <div className="order-2 flex shrink-0 items-center gap-3 xl:order-3">
         <div className="max-sm:hidden">
           <LanguageToggle />
         </div>
         {/* Mọi role có hộp thông báo; tab Cảnh báo chỉ cho role vào được /alerts */}
-        <div className="flex items-center gap-3 lg:hidden">
-          <NotificationPopover />
+        <NotificationPopover />
+        <div className="lg:hidden">
           <ProfilePopover />
         </div>
       </div>
