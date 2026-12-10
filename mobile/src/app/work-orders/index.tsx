@@ -56,6 +56,7 @@ const STATUS_FILTER_LABELS: Record<WorkOrderStatusFilter, string> = {
   open: 'Chưa đóng',
   OPEN: 'Chưa bắt đầu',
   IN_PROGRESS: 'Đang làm',
+  WAITING_PARTS: 'Chờ thiết bị thay',
   VERIFYING: 'Đang kiểm dữ liệu',
   AWAITING_APPROVAL: 'Chờ duyệt',
   CLOSED: 'Đã đóng',

@@ -18,6 +18,7 @@ export function WorkOrderStatusLabel({ status }: WorkOrderStatusLabelProps) {
   const dotColor: Record<WorkOrderStatus, string> = {
     OPEN: palette.statusNew,
     IN_PROGRESS: palette.statusInProgress,
+    WAITING_PARTS: palette.statusWait,
     VERIFYING: palette.statusWait,
     AWAITING_APPROVAL: palette.statusWait,
     CLOSED: palette.statusResolved,

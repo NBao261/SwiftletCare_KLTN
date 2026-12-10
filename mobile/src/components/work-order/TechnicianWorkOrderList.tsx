@@ -16,9 +16,9 @@ import { useWorkOrders } from '@/hooks/work-order/useWorkOrders'
 import type { WorkOrderListParams } from '@/services/api/workOrder.api'
 import { t } from '@/utils/i18n.utils'
 
-// Lọc theo bước làm của thợ: chưa đóng (mặc định), chưa bắt đầu, đang làm, chờ chủ trại duyệt, đã đóng, tất cả (gồm đang kiểm dữ liệu,
-// đã huỷ) — như các tab trạng thái của web
-type TechnicianWorkOrderFilter = 'open' | 'notStarted' | 'inProgress' | 'awaiting' | 'closed' | 'all'
+// Lọc theo bước làm của thợ: chưa đóng (mặc định), chưa bắt đầu, đang làm, chờ thiết bị thay (OPS-FR-011), chờ chủ trại duyệt, đã
+// đóng, tất cả (gồm đang kiểm dữ liệu, đã huỷ) — như các tab trạng thái của web
+type TechnicianWorkOrderFilter = 'open' | 'notStarted' | 'inProgress' | 'waitingParts' | 'awaiting' | 'closed' | 'all'
 const SKELETON_ROWS = 4
 const ROW_SKELETON_HEIGHT = 72
 
@@ -27,6 +27,7 @@ const FILTER_PARAMS: Record<TechnicianWorkOrderFilter, Omit<WorkOrderListParams,
   open: { open: 'true' },
   notStarted: { status: 'OPEN' },
   inProgress: { status: 'IN_PROGRESS' },
+  waitingParts: { status: 'WAITING_PARTS' },
   awaiting: { status: 'AWAITING_APPROVAL' },
   closed: { open: 'false' },
   all: {},
@@ -37,6 +38,7 @@ const EMPTY_MESSAGES: Record<TechnicianWorkOrderFilter, string> = {
   open: 'Không có phiếu công việc nào đang mở',
   notStarted: 'Không có phiếu nào chờ bắt đầu',
   inProgress: 'Không có phiếu nào đang làm',
+  waitingParts: 'Không có phiếu nào chờ thiết bị thay',
   awaiting: 'Không có phiếu nào chờ chủ trại duyệt',
   closed: 'Chưa có phiếu công việc đã đóng',
   all: 'Chưa có phiếu công việc nào',
@@ -141,6 +143,7 @@ export function TechnicianWorkOrderList({ bottomPadding, houseId }: TechnicianWo
               { id: 'open', label: t('Chưa đóng') },
               { id: 'notStarted', label: t('Chưa bắt đầu') },
               { id: 'inProgress', label: t('Đang làm') },
+              { id: 'waitingParts', label: t('Chờ thiết bị thay') },
               { id: 'awaiting', label: t('Chờ duyệt') },
               { id: 'closed', label: t('Đã đóng') },
               { id: 'all', label: t('Tất cả') },

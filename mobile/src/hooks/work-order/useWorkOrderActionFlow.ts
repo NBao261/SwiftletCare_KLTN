@@ -60,9 +60,11 @@ export function useWorkOrderActionFlow(onMessage: (message: string) => void) {
   const confirmApprove = (workOrder: WorkOrder) =>
     NativeAlert.alert(
       t('Duyệt phiếu công việc?'),
-      isApprovalUnverified(workOrder)
-        ? t('Dữ liệu chưa xác nhận sự cố đã hết. Chỉ duyệt khi bạn đã kiểm tại nhà. Duyệt xong phiếu và cảnh báo gắn kèm được đóng.')
-        : t('Duyệt xong phiếu và cảnh báo gắn kèm được đóng.'),
+      workOrder.kind === 'INSTALLATION'
+        ? t('Thiết bị đã đủ điều kiện vận hành. Duyệt là đưa thiết bị vào vận hành và đóng phiếu lắp đặt.')
+        : isApprovalUnverified(workOrder)
+          ? t('Dữ liệu chưa xác nhận sự cố đã hết. Chỉ duyệt khi bạn đã kiểm tại nhà. Duyệt xong phiếu và cảnh báo gắn kèm được đóng.')
+          : t('Duyệt xong phiếu và cảnh báo gắn kèm được đóng.'),
       [
         { text: t('Huỷ'), style: 'cancel' },
         {
