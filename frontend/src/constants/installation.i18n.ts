@@ -22,6 +22,7 @@ const vi = {
   'action.submit': 'Gửi Quản trị viên',
   'action.cancel': 'Huỷ kế hoạch',
   'action.receive': 'Nhận thiết bị',
+  'action.received': 'Đã nhận',
   'action.report': 'Báo thiếu hay hỏng',
   'action.openWorkOrder': 'Xem phiếu',
 
@@ -92,6 +93,8 @@ const vi = {
   'receive.notInPlan': 'Thiết bị này không thuộc kế hoạch lắp đặt của nhà.',
   'receive.done': 'Đã nhận thiết bị {device}',
   'receive.required': 'Nhập mã trên nhãn.',
+  'receive.confirm': 'Mã trên nhãn của thiết bị bạn đang cầm có đúng là {device} không? Nhận xong, hệ thống tạo phiếu lắp đặt.',
+  'receive.confirmed': 'Đã nhận thiết bị',
 
   'report.title': 'Báo thiếu hay hỏng',
   'report.problem': 'Vấn đề',
@@ -128,6 +131,7 @@ const en: Record<InstallationKey, string> = {
   'action.submit': 'Send to the Administrator',
   'action.cancel': 'Cancel the plan',
   'action.receive': 'Receive a device',
+  'action.received': 'Received',
   'action.report': 'Report missing or defective',
   'action.openWorkOrder': 'View work order',
 
@@ -198,6 +202,8 @@ const en: Record<InstallationKey, string> = {
   'receive.notInPlan': 'This device is not part of the installation plan of this house.',
   'receive.done': 'Device {device} received',
   'receive.required': 'Enter the code on the label.',
+  'receive.confirm': 'Is {device} the code on the label of the device you are holding? Once received, the system opens an installation work order.',
+  'receive.confirmed': 'Device received',
 
   'report.title': 'Report missing or defective',
   'report.problem': 'Problem',
