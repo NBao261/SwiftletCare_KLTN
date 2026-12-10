@@ -9,7 +9,7 @@ import yaml
 
 from counting import RingCounter
 from inference import Detection
-from motion import BigChange, Linker, merge
+from motion import BigChange, Linker, merge, merge_groups, split_by_birds
 from pipeline import FramePipeline
 from stream import make_counter
 
@@ -27,6 +27,17 @@ def test_fast_object_whose_boxes_never_overlap_keeps_one_id():
 def test_fragments_of_a_bird_close_to_the_lens_merge_but_two_small_birds_stay_apart():
     assert len(merge([(500, 300, 900, 600), (930, 350, 940, 360), (480, 620, 490, 630)], *MERGE)) == 1
     assert len(merge([(100, 100, 120, 120), (160, 100, 180, 120)], *MERGE)) == 2
+
+
+def test_two_birds_side_by_side_are_split_by_yolo_but_a_close_up_bird_stays_one():
+    two = merge_groups([(100, 100, 150, 140), (155, 100, 205, 140), (148, 110, 160, 125)], *MERGE)
+    assert len(two) == 1, "close enough to merge"
+    split = split_by_birds(two[0], [(98, 98, 152, 142), (154, 99, 206, 141)])
+    assert sorted(len(g) for g in split) == [1, 2], "each bird keeps its own parts, the stray fragment joins one"
+    close_up = merge_groups([(500, 300, 900, 600), (930, 350, 940, 360)], *MERGE)[0]
+    tile_copies = [(495, 295, 905, 605), (520, 310, 890, 590)]
+    assert split_by_birds(close_up, tile_copies) == [close_up], "one bird seen twice in the tile overlap"
+    assert split_by_birds(close_up, []) == [close_up]
 
 
 def test_still_object_does_not_steal_a_bird_flying_past():

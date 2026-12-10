@@ -98,14 +98,21 @@ class FramePipeline:
 
     def _track_motion(self, frame: np.ndarray) -> Tuple[sv.Detections, float, int]:
         masked = apply_mask(frame, self.mask)
-        flying = self.motion(masked)
         prev, self._prev = self._prev, (frame, masked)
+        found: List[List[Detection]] = []
+
+        def detect() -> List[Detection]:
+            """YOLO on the frame the boxes belong to, at most once per frame."""
+            if not found:
+                found.append(self.engine.infer_tiles(prev[1], self.tiles, self.tile_overlap)[0])
+            return found[0]
+        flying = self.motion(masked, (lambda: [d.bbox for d in detect()]) if prev is not None else None)
         self.frame_no += 1
         self.shown = prev[0] if prev else frame
         conf, n_dets = 0.0, 0
-        if prev is not None and any(tid not in self.confirmed for tid, _ in flying):
-            # YOLO only while some track is unconfirmed; on the frame the boxes belong to
-            dets, _ = self.engine.infer_tiles(prev[1], self.tiles, self.tile_overlap)
+        if prev is not None and (found or any(tid not in self.confirmed for tid, _ in flying)):
+            # YOLO while some track is unconfirmed (or already run to split merged birds)
+            dets = detect()
             conf, n_dets = float(sum(d.confidence for d in dets)), len(dets)
             p = self.confirm_pad
             for tid, b in flying:
