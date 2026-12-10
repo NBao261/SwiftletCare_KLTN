@@ -375,6 +375,7 @@ export function getOnsiteObservationLabel(observation: OnsiteObservation): strin
 const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
   OPEN: 'Chờ bắt đầu',
   IN_PROGRESS: 'Đang làm',
+  WAITING_PARTS: 'Chờ thiết bị thay',
   VERIFYING: 'Đang kiểm dữ liệu',
   AWAITING_APPROVAL: 'Chờ chủ trại duyệt',
   CLOSED: 'Đã đóng',
@@ -395,6 +396,7 @@ const WORK_ORDER_ORIGIN_LABELS: Record<WorkOrderOrigin, string> = {
   PLAN: 'Mở tự động: kế hoạch bảo trì đến hạn',
   CHECKLIST: 'Mục checklist bảo trì ghi hỏng',
   RECOMMENDATION: 'Chủ trại chấp nhận khuyến nghị',
+  INSTALLATION: 'Kế hoạch lắp đặt',
 }
 
 export function getWorkOrderOriginLabel(origin: WorkOrderOrigin): string {
@@ -459,6 +461,7 @@ const WORK_ORDER_RESULT_LABELS: Record<NonNullable<WorkOrder['result']>, string>
   REPAIRED: 'Đã sửa',
   SELF_RECOVERED: 'Tự phục hồi trước khi sửa',
   DONE: 'Đã bảo trì',
+  FALSE_ALERT: 'Báo động giả',
 }
 
 export function getWorkOrderResultLabel(result: NonNullable<WorkOrder['result']>): string {

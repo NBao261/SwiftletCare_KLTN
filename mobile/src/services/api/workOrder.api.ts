@@ -49,15 +49,36 @@ export const workOrderApi = {
 
   // IN_PROGRESS → VERIFYING (BR-41), không gắn cảnh báo thì AWAITING_APPROVAL. Có ảnh thì gửi multipart (field photos, tối đa 5),
   // không thì JSON; thiếu nguyên nhân của cảnh báo thiết bị thì 422 (ALERT-FR-018)
-  complete: (workOrderId: string, { cause, workNote, photos }: CompleteWorkOrderInput) => {
+  // Kết cục (OPS-FR-010) gửi kèm trường của nó; multipart gửi đề xuất dạng proposed[khoá], không gửi chuỗi JSON (api-spec)
+  complete: (workOrderId: string, input: CompleteWorkOrderInput) => {
     const url = ENDPOINTS.WORK_ORDER_DONE(workOrderId)
-    if (photos.length === 0) return apiClient.post<ApiResponse<WorkOrder>>(url, { cause, work_note: workNote })
+    const fields = {
+      outcome: input.outcome,
+      cause: input.cause,
+      work_note: input.workNote,
+      measured_value: input.measuredValue,
+      proposed: input.proposed,
+      part: input.part,
+      replaced_on_site: input.replacedOnSite,
+      tried_note: input.triedNote,
+    }
+    if (input.photos.length === 0) return apiClient.post<ApiResponse<WorkOrder>>(url, fields)
     const form = new FormData()
-    if (cause) form.append('cause', cause)
-    if (workNote) form.append('work_note', workNote)
-    photos.forEach((photo, index) => form.append('photos', buildPhotoPart(photo, `work-order-${index + 1}`)))
+    for (const [key, value] of Object.entries(fields)) {
+      if (value === undefined) continue
+      if (key === 'proposed' && typeof value === 'object') {
+        for (const [parameter, number] of Object.entries(value)) form.append(`proposed[${parameter}]`, String(number))
+      } else {
+        form.append(key, String(value))
+      }
+    }
+    input.photos.forEach((photo, index) => form.append('photos', buildPhotoPart(photo, `work-order-${index + 1}`)))
     return apiClient.post<ApiResponse<WorkOrder>>(url, form, { headers: { 'Content-Type': 'multipart/form-data' } })
   },
+
+  // Nhận máy thay bằng mã trên nhãn (OPS-FR-011): WAITING_PARTS → IN_PROGRESS; nhãn không phải máy đã cấp thì 409
+  receiveReplacement: (workOrderId: string, deviceId: string) =>
+    apiClient.post<ApiResponse<WorkOrder>>(ENDPOINTS.WORK_ORDER_REPLACEMENT_RECEIVE(workOrderId), { deviceId }),
 
   // Ghi một mục checklist của Work Order phòng ngừa đang IN_PROGRESS (OPS-FR-007): DEFECT mở một Work Order sửa chữa; ghi lại cùng
   // mục thì thay kết quả. Có ảnh thì gửi multipart (field photo), không thì JSON; trạng thái khác 409

@@ -14,6 +14,9 @@ import type {
   EnvCompareResult,
   EnvSummaryResult,
   ForecastResult,
+  RelayChange,
+  RelayHourlyResult,
+  SwitchingReviewResult,
 } from '@/types'
 
 // API phân tích (ANALYTICS-FR-*): đàn chim theo nhà, môi trường và điều khiển theo zone
@@ -47,8 +50,7 @@ export const analyticsApi = {
     apiClient.get<ApiResponse<AutonomyResult>>(ENDPOINTS.AUTONOMY, { params: { zoneId, range } }),
 
   // Dự báo nhiệt, ẩm 60 phút tới (ANALYTICS-FR-009)
-  getForecast: (zoneId: string) =>
-    apiClient.get<ApiResponse<ForecastResult>>(ENDPOINTS.FORECAST, { params: { zoneId } }),
+  getForecast: (zoneId: string) => apiClient.get<ApiResponse<ForecastResult>>(ENDPOINTS.FORECAST, { params: { zoneId } }),
 
   // Gợi ý hệ số bộ điều khiển fuzzy (ANALYTICS-FR-010), chỉ đọc
   getControlSuggestion: (zoneId: string) =>
@@ -59,6 +61,17 @@ export const analyticsApi = {
     apiClient.get<ApiResponse<EnvCompareResult>>(ENDPOINTS.ENV_COMPARE, { params: { zoneIds: zoneIds.join(','), range } }),
 
   // Điện năng ước tính của bơm và quạt theo tháng, 90 ngày gần nhất của một nhà (BR-45)
-  getEnergy: (houseId: string) =>
-    apiClient.get<ApiResponse<EnergyEstimate>>(ENDPOINTS.ENERGY, { params: { houseId } }),
+  getEnergy: (houseId: string) => apiClient.get<ApiResponse<EnergyEstimate>>(ENDPOINTS.ENERGY, { params: { houseId } }),
+
+  // Nhật ký relay của Zone, mới nhất trước, phân trang (ENV-FR-031); from/to là YYYY-MM-DD hoặc ngày giờ ISO, tối đa 7 ngày
+  getRelayLog: (zoneId: string, from: string, to: string, page: number, limit: number) =>
+    apiClient.get<ApiResponse<RelayChange[]>>(ENDPOINTS.RELAY_LOG, { params: { zoneId, from, to, page, limit } }),
+
+  // Số lần đóng cắt mỗi giờ của từng relay so với hạn mức mỗi ngày (ANALYTICS-FR-018, BR-48)
+  getRelayLogHourly: (zoneId: string, from: string, to: string) =>
+    apiClient.get<ApiResponse<RelayHourlyResult>>(ENDPOINTS.RELAY_LOG_HOURLY, { params: { zoneId, from, to } }),
+
+  // Rà soát đóng cắt một ngày giờ Việt Nam của Zone (ANALYTICS-FR-019)
+  getSwitchingReview: (zoneId: string, date: string) =>
+    apiClient.get<ApiResponse<SwitchingReviewResult>>(ENDPOINTS.SWITCHING_REVIEW, { params: { zoneId, date } }),
 }

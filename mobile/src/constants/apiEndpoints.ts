@@ -48,7 +48,7 @@ export const ENDPOINTS = {
   ZONE_THRESHOLDS: (zoneId: string) => `/farms/zones/${zoneId}/thresholds`,
   ZONE_THRESHOLDS_RESET: (zoneId: string) => `/farms/zones/${zoneId}/thresholds/reset`,
   ZONE_FUZZY_TUNING: (zoneId: string) => `/farms/zones/${zoneId}/fuzzy-tuning`,
-  // Áp gợi ý hệ số hiện tại do server tính (EXPERT-FR-011): chuyên gia; chủ trại khi farm chưa có chuyên gia (BR-22)
+  // Áp gợi ý hệ số hiện tại do server tính (EXPERT-FR-011): chỉ chuyên gia (Report 3 4.10.0)
   ZONE_APPLY_SUGGESTION: (zoneId: string) => `/farms/zones/${zoneId}/fuzzy-tuning/apply-suggestion`,
   ZONE_DETECTION_TUNING: (zoneId: string) => `/farms/zones/${zoneId}/detection-tuning`,
   // Về bộ mặc định của backend (EXPERT-FR-008); chủ trại trên farm có chuyên gia thì mở mục duyệt (BR-22)
@@ -57,10 +57,12 @@ export const ENDPOINTS = {
   HOUSE_BIRD_COUNT_TUNING_RESET: (houseId: string) => `/farms/houses/${houseId}/bird-count-tuning/reset`,
   // Giai đoạn nhà (FARM-FR-014, BR-46): Farm Owner, Domain Expert
   HOUSE_STAGE: (houseId: string) => `/farms/houses/${houseId}/stage`,
-  // Luật bù thời tiết (ENV-FR-030): chuyên gia đặt, Farm Owner đặt thẳng khi farm chưa có chuyên gia, có thì gửi đề xuất
+  // Giao kỹ thuật viên vào nhà, đặt thợ chính (AUTH-FR-013) và lịch trực của nhà (AUTH-FR-014): chủ trại
+  HOUSE_TECHNICIAN: (houseId: string, userId: string) => `/farms/houses/${houseId}/technicians/${userId}`,
+  HOUSE_ROSTER: (houseId: string) => `/farms/houses/${houseId}/roster`,
+  // Luật bù thời tiết (ENV-FR-030): chỉ chuyên gia đặt; Farm Owner, kỹ thuật viên đọc (Report 3 4.10.0)
   // (BR-22). Lịch đếm (VISION-FR-019), mức chỉ số sức khỏe (BR-28): chuyên gia và Farm Owner
   HOUSE_WEATHER_RULES: (houseId: string) => `/farms/houses/${houseId}/weather-rules`,
-  HOUSE_WEATHER_RULES_PROPOSAL: (houseId: string) => `/farms/houses/${houseId}/weather-rules/proposal`,
   HOUSE_WEATHER_RULES_PROPOSAL_APPROVE: (houseId: string) => `/farms/houses/${houseId}/weather-rules/proposal/approve`,
   HOUSE_WEATHER_RULES_PROPOSAL_REJECT: (houseId: string) => `/farms/houses/${houseId}/weather-rules/proposal/reject`,
   HOUSE_COUNTING_SCHEDULE: (houseId: string) => `/farms/houses/${houseId}/counting-schedule`,
@@ -78,6 +80,8 @@ export const ENDPOINTS = {
   SENSOR_NODE_REPLACE: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/replace`,
   // Lệnh từ xa (FARM-FR-013): Farm Owner, Farm Technician chỉ gửi được RESTART, thiết bị phải ONLINE
   SENSOR_NODE_COMMANDS: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/commands`,
+  SENSOR_NODE_WIFI: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/wifi`,
+  SENSOR_NODE_OTA_RETRY: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/ota/retry`,
   CAMERA_NODE_DECOMMISSION: (cameraId: string) => `/devices/camera-nodes/${cameraId}/decommission`,
   CAMERA_NODE_RESTORE: (cameraId: string) => `/devices/camera-nodes/${cameraId}/restore`,
   RELAY_CONTROL: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/relay`,
@@ -96,7 +100,9 @@ export const ENDPOINTS = {
     `/devices/sensor-nodes/${sensorNodeId}/audio-tracks/${trackId}/play-now`,
   AUDIO_STOP: (sensorNodeId: string) => `/devices/sensor-nodes/${sensorNodeId}/audio/stop`,
   CAMERA_STREAM_TOKEN: (cameraId: string) => `/devices/camera-nodes/${cameraId}/stream-token`,
-  // Vẽ vòng đếm của camera (VISION-FR-018): Domain Expert, Farm Technician nhà được giao, Farm Owner khi farm chưa có chuyên gia
+  // Các phiên đếm đã ghi hình của 1 camera trong một ngày (VISION-FR-021), ?date=YYYY-MM-DD giờ Việt Nam
+  CAMERA_RECORDINGS: (cameraId: string) => `/devices/camera-nodes/${cameraId}/recordings`,
+  // Vẽ vòng đếm của camera (VISION-FR-018): chỉ Domain Expert (Report 3 4.10.0); Farm Owner đọc
   CAMERA_COUNTING_RING: (cameraId: string) => `/devices/camera-nodes/${cameraId}/counting-ring`,
   // Địa chỉ camera IP của camera đếm chim và tình trạng camera (FARM-FR-004b): chỉ Farm Owner, không bao giờ trả mật khẩu
   CAMERA_SOURCE: (cameraId: string) => `/devices/camera-nodes/${cameraId}/source`,
@@ -116,6 +122,15 @@ export const ENDPOINTS = {
 
   // Work Order sửa chữa (OPS-FR-001…004, G-21): danh sách, chi tiết, bắt đầu, báo xong
   WORK_ORDERS: '/work-orders',
+  // Nhận máy thay bằng nhãn quét được (OPS-FR-011): WAITING_PARTS → IN_PROGRESS
+  WORK_ORDER_REPLACEMENT_RECEIVE: (workOrderId: string) => `/work-orders/${workOrderId}/replacement/receive`,
+  // Kế hoạch lắp đặt một nhà (FARM-FR-016…021): lập, sửa nháp, gửi, huỷ (chủ trại); nhận máy, báo thiếu hay hỏng (chủ trại, thợ)
+  INSTALLATION_PLANS: '/installation-plans',
+  INSTALLATION_PLAN: (planId: string) => `/installation-plans/${planId}`,
+  INSTALLATION_PLAN_SUBMIT: (planId: string) => `/installation-plans/${planId}/submit`,
+  INSTALLATION_PLAN_CANCEL: (planId: string) => `/installation-plans/${planId}/cancel`,
+  INSTALLATION_PLAN_RECEIVE: (planId: string) => `/installation-plans/${planId}/receive`,
+  INSTALLATION_PLAN_REPORT: (planId: string) => `/installation-plans/${planId}/report`,
   WORK_ORDER_DETAIL: (workOrderId: string) => `/work-orders/${workOrderId}`,
   WORK_ORDER_START: (workOrderId: string) => `/work-orders/${workOrderId}/start`,
   WORK_ORDER_DONE: (workOrderId: string) => `/work-orders/${workOrderId}/done`,
@@ -138,6 +153,9 @@ export const ENDPOINTS = {
   EXPERT_REVIEWS: '/expert-activity/reviews',
   EXPERT_REVIEW_ACCEPT: (itemId: string) => `/expert-activity/reviews/${itemId}/accept`,
   EXPERT_REVIEW_REVERT: (itemId: string) => `/expert-activity/reviews/${itemId}/revert`,
+  // Áp hoặc bác đề xuất sửa thông số từ hiện trường (OPS-FR-010)
+  EXPERT_REVIEW_APPLY: (itemId: string) => `/expert-activity/reviews/${itemId}/apply`,
+  EXPERT_REVIEW_REJECT: (itemId: string) => `/expert-activity/reviews/${itemId}/reject`,
   EXPERT_PROPOSALS: '/expert-activity/proposals',
   // Farm Owner nhắc chuyên gia việc chỉ chuyên gia làm, mỗi việc một lần (BR-22)
   EXPERT_REMINDERS: '/expert-activity/reminders',
@@ -162,6 +180,10 @@ export const ENDPOINTS = {
   ENV_COMPARE: '/analytics/env/compare',
   // Điện năng ước tính của bơm và quạt theo tháng, 90 ngày gần nhất (BR-45)
   ENERGY: '/analytics/energy',
+  // Nhật ký relay của Zone kèm nguyên nhân, số lần đóng cắt theo giờ, rà soát đóng cắt một ngày (ENV-FR-031, ANALYTICS-FR-018, 019)
+  RELAY_LOG: '/analytics/relay-log',
+  RELAY_LOG_HOURLY: '/analytics/relay-log/hourly',
+  SWITCHING_REVIEW: '/analytics/switching-review',
 
   // Thông báo trong ứng dụng (EXPERT-FR-006/007)
   NOTIFICATIONS: '/notifications',

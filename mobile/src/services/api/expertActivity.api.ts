@@ -8,6 +8,7 @@ import type {
   ExpertReminder,
   ExpertReminderKind,
   ParameterReview,
+  ParameterReviewKind,
 } from '@/types'
 
 // Tham số trang chung của các danh sách hoạt động chuyên gia (api-spec Page, Limit)
@@ -20,9 +21,11 @@ export interface ExpertActivityPageParams {
   type?: string
   // Một nhà (chỉ GET /expert-activity nhận houseId)
   houseId?: string
+  // Loại mục duyệt của GET /expert-activity/reviews: thay đổi của chủ trại (CHANGE) hay đề xuất từ hiện trường (PROPOSAL)
+  kind?: ParameterReviewKind
 }
 
-function toQuery({ farmId, page, limit, status, type, houseId }: ExpertActivityPageParams): Record<string, string> {
+function toQuery({ farmId, page, limit, status, type, houseId, kind }: ExpertActivityPageParams): Record<string, string> {
   return {
     farmId,
     ...(page ? { page: String(page) } : {}),
@@ -30,6 +33,7 @@ function toQuery({ farmId, page, limit, status, type, houseId }: ExpertActivityP
     ...(status ? { status } : {}),
     ...(type ? { type } : {}),
     ...(houseId ? { houseId } : {}),
+    ...(kind ? { kind } : {}),
   }
 }
 
@@ -47,10 +51,6 @@ export const expertActivityApi = {
   listProposals: (params: ExpertActivityPageParams) =>
     apiClient.get<ApiResponse<CoefficientProposal[]>>(ENDPOINTS.EXPERT_PROPOSALS, { params: toQuery(params) }),
 
-  // Farm Owner gửi gợi ý hiện tại của zone cho chuyên gia; server tự tính gợi ý. Farm chưa có chuyên gia hoặc không có
-  // gợi ý thì 409
-  submitProposal: (zoneId: string) => apiClient.post<ApiResponse<CoefficientProposal>>(ENDPOINTS.EXPERT_PROPOSALS, { zoneId }),
-
   // Farm Owner nhắc chuyên gia một việc chỉ chuyên gia làm (BR-22), mỗi việc một lần. Việc đã xong, chu kỳ còn mở, farm chưa có
   // chuyên gia hoặc đã nhắc thì 409
   remindExpert: (kind: ExpertReminderKind, id: string) =>
@@ -62,6 +62,14 @@ export const expertActivityApi = {
   // Chuyên gia chấp nhận hoặc hoàn nguyên thay đổi của chủ trại; mục đã đóng thì 409
   acceptReview: (reviewId: string) => apiClient.put<ApiResponse<ParameterReview>>(ENDPOINTS.EXPERT_REVIEW_ACCEPT(reviewId)),
   revertReview: (reviewId: string) => apiClient.put<ApiResponse<ParameterReview>>(ENDPOINTS.EXPERT_REVIEW_REVERT(reviewId)),
+
+  // Áp đề xuất sửa thông số (OPS-FR-010): values là số người quyết sửa lại, không gửi thì dùng số đề xuất; đề xuất của rà soát
+  // báo động giả không kèm số nên phải gửi values. Đã quyết thì 409
+  applyReviewProposal: (reviewId: string, values?: Record<string, number>) =>
+    apiClient.put<ApiResponse<ParameterReview>>(ENDPOINTS.EXPERT_REVIEW_APPLY(reviewId), values ? { values } : {}),
+  // Bác đề xuất sửa thông số, lý do bắt buộc
+  rejectReviewProposal: (reviewId: string, note: string) =>
+    apiClient.put<ApiResponse<ParameterReview>>(ENDPOINTS.EXPERT_REVIEW_REJECT(reviewId), { note }),
 
   // Chuyên gia duyệt hoặc từ chối (ghi chú bắt buộc) gợi ý hệ số chủ trại đã gửi; đề xuất đã đóng thì 409
   approveProposal: (proposalId: string) =>

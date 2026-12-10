@@ -29,6 +29,8 @@ export interface ReceivedInvitation {
 export interface InviteMemberPayload {
   email: string
   role: InvitedRole
+  // Chỉ với FARM_TECHNICIAN: nhận lời mời xong là được giao luôn các nhà này (AUTH-FR-013, tối đa 50 nhà của farm)
+  house_ids?: string[]
 }
 
 // Một quyết định trong lịch sử hoạt động của farm (EXPERT-FR-009, api-spec ExpertActivityEntry, GET /expert-activity).
@@ -50,6 +52,20 @@ export interface ExpertActivityEntry {
 
 // Mục duyệt thay đổi của Farm Owner trên farm có chuyên gia (EXPERT-FR-010, api-spec ParameterReview)
 export type ChangeReviewStatus = 'PENDING_REVIEW' | 'ACCEPTED' | 'REVERTED' | 'ADJUSTED'
+// Trạng thái của mục duyệt: thêm PROPOSED, REJECTED cho đề xuất chưa áp (OPS-FR-010)
+export type ParameterReviewStatus = ChangeReviewStatus | 'PROPOSED' | 'REJECTED'
+// CHANGE: thay đổi đã áp (mục cũ không có trường này); PROPOSAL: đề xuất từ hiện trường chưa áp
+export type ParameterReviewKind = 'CHANGE' | 'PROPOSAL'
+// Ai mở đề xuất: chủ trại, kỹ thuật viên (báo động giả lúc tới nhà) hoặc hệ thống (rà soát báo động giả, EXPERT-FR-023)
+export type ParameterReviewSource = 'OWNER' | 'TECHNICIAN' | 'FALSE_ALERT_REVIEW'
+// Một cảnh báo đã đếm của rà soát báo động giả; false_by trống là cảnh báo không giả
+export interface ParameterReviewEvidence {
+  alert_id: string
+  at: string
+  title: string
+  false_by?: 'REJECTED' | 'NOTHING_UNUSUAL' | 'FALSE_ALERT' | null
+  reading?: Record<string, unknown> | null
+}
 
 // Nhóm tham số của mục duyệt (BR-22, Report 3 4.2.15): theo Zone (thresholds, fuzzy, detection), theo nhà (return_rate_drop,
 // health_levels, counting_schedule), theo camera (counting_ring) — khớp PARAMETER_GROUPS của backend
@@ -76,8 +92,17 @@ export interface ParameterReview {
   group: ParameterReviewGroup
   old_values: Record<string, unknown>
   new_values: Record<string, unknown>
-  status: ChangeReviewStatus
-  changed_by: string
+  status: ParameterReviewStatus
+  kind?: ParameterReviewKind
+  source?: ParameterReviewSource | null
+  // Phiếu công việc mà đề xuất đến từ đó (báo động giả lúc tới nhà)
+  work_order_id?: string | null
+  alert_id?: string | null
+  evidence?: ParameterReviewEvidence[] | null
+  // Lý do bác đề xuất
+  note?: string | null
+  // Trống khi hệ thống mở đề xuất
+  changed_by?: string | null
   reviewed_by?: string | null
   reviewed_at?: string | null
   created_at: string
@@ -87,11 +112,18 @@ export interface ParameterReview {
 // Gợi ý hệ số Farm Owner gửi chuyên gia (EXPERT-FR-011, api-spec CoefficientProposal)
 export type ProposalStatus = 'PROPOSED' | 'APPROVED' | 'REJECTED' | 'SUPERSEDED'
 
+export type CoefficientProposalSource = 'OWNER' | 'SWITCHING_REVIEW'
+
 export interface CoefficientProposal {
   _id: string
   zone_id: string
   farm_id: string
-  submitted_by: string | { _id: string; full_name?: string }
+  // Trống khi rà soát đóng cắt mở đề xuất
+  submitted_by: string | { _id: string; full_name?: string } | null
+  // Bản ghi cũ không có là OWNER; SWITCHING_REVIEW: rà soát đóng cắt mở (ANALYTICS-FR-019)
+  source?: CoefficientProposalSource | null
+  // SWITCHING_REVIEW: ngày được rà soát, YYYY-MM-DD giờ Việt Nam
+  review_date?: string | null
   suggested_values: Record<string, number | unknown>
   current_values: Record<string, number | unknown>
   predicted?: {
@@ -100,7 +132,14 @@ export interface CoefficientProposal {
     mistingNow?: number
     mistingSuggested?: number
     in_range_pct?: number
-  }
+    // Số lần bật tắt mỗi ngày và chu kỳ ngắn dự kiến, hiện tại / gợi ý (BR-48)
+    switchesMistingNow?: number
+    switchesMistingSuggested?: number
+    switchesVentilationNow?: number
+    switchesVentilationSuggested?: number
+    shortCyclesNow?: number
+    shortCyclesSuggested?: number
+  } | null
   r_squared?: number
   predicted_in_range_pct?: number
   status: ProposalStatus
