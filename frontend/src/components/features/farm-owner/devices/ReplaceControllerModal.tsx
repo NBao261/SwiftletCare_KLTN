@@ -47,7 +47,8 @@ export default function ReplaceControllerModal({ device, onClose }: ReplaceContr
           push(t('replace.done', { old: device.deviceId, new: newId }));
           onClose();
         },
-        onError: error => push(apiErrorMessage(error, t('replace.failed')), 'error'),
+        // Câu chung của DEVICE_RESERVED nói về kho; ở đây máy mới thuộc kế hoạch của nhà khác
+        onError: error => push(apiErrorMessage(error, t('replace.failed'), { DEVICE_RESERVED: t('replace.reserved') }), 'error'),
       },
     );
   }

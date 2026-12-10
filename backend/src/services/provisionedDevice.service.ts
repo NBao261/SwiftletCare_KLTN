@@ -118,23 +118,26 @@ export async function listProvisionedDevices(query: {
   return { records: records.map(r => ({ ...r, stock_status: stockStatus(r) })), total, page, limit }
 }
 
-// Máy đã cấp cho kế hoạch lắp đặt đang mở hay phiếu chờ máy thay, hoặc bị báo thiếu, hỏng khi nhận: chưa tới tay ai nhưng không cấp lại
+// Máy đã cấp cho kế hoạch lắp đặt đang mở hay phiếu chờ máy thay, hoặc bị báo thiếu, hỏng khi nhận: chưa tới tay ai nhưng không cấp lại.
+// Dòng đã lắp (có node_id) thôi giữ máy: từ đó máy theo thiết bị đã đăng ký (isInService), gỡ rồi thì cấp lại hay thu hồi được
 const planReservedFilter = (entryId: Types.ObjectId, exceptLineId?: Types.ObjectId) => ({
   status: { $in: OPEN_PLAN_STATUSES },
   $or: [
-    { devices: { $elemMatch: { provisioned_device_id: entryId, ...(exceptLineId && { _id: { $ne: exceptLineId } }) } } },
+    { devices: { $elemMatch: { provisioned_device_id: entryId, node_id: null, ...(exceptLineId && { _id: { $ne: exceptLineId } }) } } },
     { 'devices.problem.provisioned_device_id': entryId },
   ],
 })
 
 async function reservedStockIds(): Promise<Types.ObjectId[]> {
-  const open = { status: { $in: OPEN_PLAN_STATUSES } }
-  const [allocated, reported, waiting] = await Promise.all([
-    InstallationPlan.distinct('devices.provisioned_device_id', open),
-    InstallationPlan.distinct('devices.problem.provisioned_device_id', open),
+  const [plans, waiting] = await Promise.all([
+    InstallationPlan.find({ status: { $in: OPEN_PLAN_STATUSES } })
+      .select('devices.provisioned_device_id devices.node_id devices.problem.provisioned_device_id').lean(),
     WorkOrder.distinct('replacement.provisioned_device_id', { is_open: true }),
   ])
-  return [...allocated, ...reported, ...waiting].filter(Boolean)
+  const lines = plans.flatMap(plan => plan.devices)
+  const allocated = lines.filter(line => !line.node_id).map(line => line.provisioned_device_id)
+  const reported = lines.map(line => line.problem?.provisioned_device_id)
+  return [...allocated, ...reported, ...waiting].filter((id): id is Types.ObjectId => !!id)
 }
 
 // Dòng kế hoạch hay phiếu đang được cấp thì không tính là nơi khác
@@ -179,14 +182,14 @@ async function findProvisionedOrThrow(id: string) {
 export async function revokeProvisionedDevice(adminId: string, id: string, reason: string) {
   const device = await findProvisionedOrThrow(id)
   if (await isInService(device)) {
-    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi')
+    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới thu hồi', 'DEVICE_IN_SERVICE')
   }
   // Máy đã cấp thì thu lại trước; máy bị báo hỏng ở kế hoạch thì thu hồi được
   const [replacement, planned] = await Promise.all([
     WorkOrder.exists({ is_open: true, 'replacement.provisioned_device_id': device._id }),
-    InstallationPlan.exists({ status: { $in: OPEN_PLAN_STATUSES }, 'devices.provisioned_device_id': device._id }),
+    InstallationPlan.exists({ status: { $in: OPEN_PLAN_STATUSES }, devices: { $elemMatch: { provisioned_device_id: device._id, node_id: null } } }),
   ])
-  if (replacement || planned) throw ConflictError('Thiết bị đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt đang mở')
+  if (replacement || planned) throw ConflictError('Thiết bị đã được cấp cho một phiếu công việc hay kế hoạch lắp đặt đang mở', 'DEVICE_RESERVED')
 
   device.revoked_at = new Date()
   device.revoke_reason = reason.trim()
@@ -201,7 +204,7 @@ export async function revokeProvisionedDevice(adminId: string, id: string, reaso
 export async function rotateProvisionedKey(adminId: string, id: string) {
   const device = await findProvisionedOrThrow(id)
   if (await isInService(device)) {
-    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới cấp lại mã kích hoạt')
+    throw ConflictError('Thiết bị đang hoạt động ở một trang trại. Gỡ thiết bị trước rồi mới cấp lại mã kích hoạt', 'DEVICE_IN_SERVICE')
   }
 
   const secretKey = generateSecretKey()

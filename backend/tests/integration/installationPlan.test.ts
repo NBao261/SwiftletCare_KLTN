@@ -277,6 +277,54 @@ describe('kế hoạch lắp đặt', () => {
     expect(await WorkOrder.countDocuments({ installation_plan_id: id })).toBe(1)
   })
 
+  it('máy đã lắp rồi bị gỡ khỏi nhà: kế hoạch ghi đã gỡ, máy thôi bị giữ và thu hồi được', async () => {
+    const ctx = await seed()
+    const id = await allocatedPlan(ctx)
+    const reg = await ctx.tech$.post('/devices/sensor-nodes/register', {
+      device_id: 'ctl_a', zone_id: String(ctx.zone._id), secret_key: ctx.keys.ctl_a,
+    }).expect(201)
+    const revoke = async (deviceId: string, status: number) =>
+      (await ctx.admin$.putForm(`/admin/provisioned-devices/${await ctx.stock(deviceId)}/revoke`).send({ reason: 'Thay nhãn' }).expect(status)).body
+    expect((await revoke('ctl_a', 409)).error.code).toBe('DEVICE_IN_SERVICE')
+    // ctl_b đã cấp mà chưa lắp: vẫn bị kế hoạch giữ
+    expect((await revoke('ctl_b', 409)).error.code).toBe('DEVICE_RESERVED')
+
+    await SensorNode.updateOne({ _id: reg.body.data._id }, { decommissioned_at: new Date() })
+    const line0 = (await ctx.owner$.get(`/installation-plans/${id}`).expect(200)).body.data.devices[0]
+    expect(line0.node.decommissioned_at).not.toBeNull()
+    const free = (await ctx.admin$.get('/admin/provisioned-devices?available=true&kind=SENSOR').expect(200)).body.data
+    expect(free.map((d: { device_id: string }) => d.device_id)).toContain('ctl_a')
+    await revoke('ctl_a', 200)
+  })
+
+  it('máy gỡ khỏi nhà A khi kế hoạch A còn mở được cấp, nhận và lắp ở kế hoạch nhà B', async () => {
+    const ctx = await seed()
+    const idA = await allocatedPlan(ctx)
+    const regA = await ctx.tech$.post('/devices/sensor-nodes/register', {
+      device_id: 'ctl_a', zone_id: String(ctx.zone._id), secret_key: ctx.keys.ctl_a,
+    }).expect(201)
+    await SensorNode.updateOne({ _id: regA.body.data._id }, { decommissioned_at: new Date() })
+
+    const created = await ctx.owner$.post('/installation-plans', {
+      house_id: String(ctx.house2._id), cameras: 0, zones: [{ zone_id: String(ctx.zoneY._id), controllers: 1 }],
+    }).expect(201)
+    const idB = created.body.data._id as string
+    await ctx.owner$.post(`/installation-plans/${idB}/submit`).expect(200)
+    await ctx.admin$.post(`/installation-plans/${idB}/allocate`, { items: [{ index: 0, provisioned_device_id: await ctx.stock('ctl_a') }] }).expect(200)
+    await ctx.other$.post(`/installation-plans/${idB}/receive`, { deviceId: 'ctl_a' }).expect(200)
+    const regB = await ctx.other$.post('/devices/sensor-nodes/register', {
+      device_id: 'ctl_a', zone_id: String(ctx.zoneY._id), secret_key: ctx.keys.ctl_a,
+    }).expect(201)
+
+    const lineB = (await ctx.owner$.get(`/installation-plans/${idB}`).expect(200)).body.data.devices[0]
+    expect(lineB.node._id).toBe(regB.body.data._id)
+    expect(lineB.state).toBe('INSTALLED')
+    // Dòng cũ ở kế hoạch A giữ thiết bị đã lắp và gỡ ở đó
+    const lineA = (await ctx.owner$.get(`/installation-plans/${idA}`).expect(200)).body.data.devices[0]
+    expect(lineA.node._id).toBe(regA.body.data._id)
+    expect(lineA.zone_id).toBe(String(ctx.zone._id))
+  })
+
   it('mục checklist hỏng không xin được máy thay thì không được ghi', async () => {
     const ctx = await seed()
     const id = await allocatedPlan(ctx)
