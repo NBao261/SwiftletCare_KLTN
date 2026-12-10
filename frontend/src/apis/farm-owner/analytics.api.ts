@@ -146,7 +146,7 @@ export interface ForecastResponse {
   humidity: MetricForecast | null
   temperature: MetricForecast | null
   thresholds: Record<'humidity' | 'temperature', { min: number; max: number }>
-  predicted: { metric: 'humidity' | 'temperature'; direction: 'above' | 'below'; limit: number; value: number; minutesAhead: number } | null
+  predicted: { metric: 'humidity' | 'temperature'; direction: 'above' | 'below'; limit: number; value: number; minutes_ahead: number } | null
 }
 
 // Một lần đổi relay của Zone (ENV-FR-031), mới nhất trước

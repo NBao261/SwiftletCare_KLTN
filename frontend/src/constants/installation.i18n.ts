@@ -98,7 +98,7 @@ const vi = {
 
   'receive.title': 'Nhận thiết bị',
   'receive.label': 'Mã thiết bị trên nhãn',
-  'receive.placeholder': 'VD: node_101',
+  'receive.placeholder': 'VD: ctl-101',
   'receive.hint': 'Nhận xong, hệ thống tạo phiếu lắp đặt cho thiết bị đó.',
   'receive.notInPlan': 'Thiết bị này không thuộc kế hoạch lắp đặt của nhà.',
   'receive.done': 'Đã nhận thiết bị {device}',
@@ -217,7 +217,7 @@ const en: Record<InstallationKey, string> = {
 
   'receive.title': 'Receive a device',
   'receive.label': 'Device ID on the label',
-  'receive.placeholder': 'E.g. node_101',
+  'receive.placeholder': 'E.g. ctl-101',
   'receive.hint': 'Once received, the system opens an installation work order for the device.',
   'receive.notInPlan': 'This device is not part of the installation plan of this house.',
   'receive.done': 'Device {device} received',

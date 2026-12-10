@@ -63,16 +63,16 @@ async function stockKey(deviceId: string, kind: 'SENSOR' | 'CAMERA') {
 describe('Kỹ thuật viên đăng ký thiết bị ở nhà được giao (FARM-FR-003, 004)', () => {
   it('đăng ký controller vào Zone của nhà được giao: PENDING, ghi audit và báo Farm Owner; Zone nhà khác → 403', async () => {
     const { techToken, tech, secondZone, otherZone } = await seed()
-    const key = await stockKey('tech_node_1', 'SENSOR')
+    const key = await stockKey('tech-node-1', 'SENSOR')
 
     const denied = await request(app).post('/devices/sensor-nodes/register').set(auth(techToken))
-      .send({ device_id: 'tech_node_1', zone_id: String(otherZone._id), secret_key: key }).expect(403)
+      .send({ device_id: 'tech-node-1', zone_id: String(otherZone._id), secret_key: key }).expect(403)
     expect(denied.body.success).toBe(false)
     expect(denied.body.error.code).toBe('SETUP_LOCATION_NOT_ALLOWED')
-    expect(await SensorNode.findOne({ device_id: 'tech_node_1' })).toBeNull()
+    expect(await SensorNode.findOne({ device_id: 'tech-node-1' })).toBeNull()
 
     const res = await request(app).post('/devices/sensor-nodes/register').set(auth(techToken))
-      .send({ device_id: 'tech_node_1', zone_id: String(secondZone._id), secret_key: key }).expect(201)
+      .send({ device_id: 'tech-node-1', zone_id: String(secondZone._id), secret_key: key }).expect(201)
     expect(res.body.data.status).toBe('PENDING')
     expect(String(res.body.data.registered_by)).toBe(String(tech._id))
     expect(await AuditLog.countDocuments({ action: 'DEVICE_REGISTERED' })).toBe(1)
@@ -82,18 +82,18 @@ describe('Kỹ thuật viên đăng ký thiết bị ở nhà được giao (FAR
   it('thợ không được giao nhà nào, hoặc không thuộc farm → 403', async () => {
     const { techToken, zone, house } = await seed()
     await House.updateOne({ _id: house._id }, { technicians: [] })
-    const key = await stockKey('tech_node_2', 'SENSOR')
+    const key = await stockKey('tech-node-2', 'SENSOR')
     await request(app).post('/devices/sensor-nodes/register').set(auth(techToken))
-      .send({ device_id: 'tech_node_2', zone_id: String(zone._id), secret_key: key }).expect(403)
+      .send({ device_id: 'tech-node-2', zone_id: String(zone._id), secret_key: key }).expect(403)
   })
 
   it('đăng ký camera đếm chim vào nhà được giao, nhà khác → 403', async () => {
     const { techToken, house, otherHouse } = await seed()
-    const key = await stockKey('tech_cam_1', 'CAMERA')
+    const key = await stockKey('tech-cam-1', 'CAMERA')
     await request(app).post('/devices/camera-nodes/register').set(auth(techToken))
-      .send({ device_id: 'tech_cam_1', house_id: String(otherHouse._id), secret_key: key }).expect(403)
+      .send({ device_id: 'tech-cam-1', house_id: String(otherHouse._id), secret_key: key }).expect(403)
     const res = await request(app).post('/devices/camera-nodes/register').set(auth(techToken))
-      .send({ device_id: 'tech_cam_1', house_id: String(house._id), secret_key: key }).expect(201)
+      .send({ device_id: 'tech-cam-1', house_id: String(house._id), secret_key: key }).expect(201)
     expect(res.body.data.status).toBe('PENDING')
   })
 
@@ -103,9 +103,9 @@ describe('Kỹ thuật viên đăng ký thiết bị ở nhà được giao (FAR
     farm.members.push({ user_id: expert._id, role: 'DOMAIN_EXPERT' } as never)
     await farm.save()
     const token = jwt.sign({ sub: String(expert._id), role: 'DOMAIN_EXPERT' }, process.env.JWT_ACCESS_SECRET!, { expiresIn: '15m' })
-    const key = await stockKey('tech_node_3', 'SENSOR')
+    const key = await stockKey('tech-node-3', 'SENSOR')
     await request(app).post('/devices/sensor-nodes/register').set(auth(token))
-      .send({ device_id: 'tech_node_3', zone_id: String(zone._id), secret_key: key }).expect(403)
+      .send({ device_id: 'tech-node-3', zone_id: String(zone._id), secret_key: key }).expect(403)
   })
 })
 
@@ -160,9 +160,9 @@ describe('Kỹ thuật viên dời, gỡ, thay và khôi phục (FARM-FR-007b, 0
     const foreignCam = await CameraNode.create({ device_id: 'foreign_cam', house_id: otherHouse._id, status: 'OFFLINE' })
     await request(app).post(`/devices/camera-nodes/${foreignCam._id}/decommission`).set(auth(techToken)).send({ reason: 'x' }).expect(403)
 
-    const key = await stockKey('tech_node_new', 'SENSOR')
+    const key = await stockKey('tech-node-new', 'SENSOR')
     const res = await request(app).post(`/devices/sensor-nodes/${node._id}/replace`).set(auth(techToken))
-      .send({ new_device_id: 'tech_node_new', secret_key: key, reason: 'Hỏng' }).expect(201)
+      .send({ new_device_id: 'tech-node-new', secret_key: key, reason: 'Hỏng' }).expect(201)
     expect(String(res.body.data.newNode.zone_id)).toBe(String(node.zone_id))
     expect((await SensorNode.findById(node._id))!.decommissioned_at).toBeInstanceOf(Date)
   })
@@ -174,26 +174,26 @@ describe('mỗi lý do đăng ký thất bại có mã lỗi riêng để màn t
 
   it('sai mã kích hoạt, thiết bị bị thu hồi', async () => {
     const { techToken, zone } = await seed()
-    const key = await stockKey('code_node_1', 'SENSOR')
+    const key = await stockKey('code-node-1', 'SENSOR')
 
-    const wrong = await registerAs(techToken, 'code_node_1', zone._id, 'AAAA-BBBB-CCCC').expect(400)
+    const wrong = await registerAs(techToken, 'code-node-1', zone._id, 'AAAA-BBBB-CCCC').expect(400)
     expect(wrong.body.error.code).toBe('INVALID_DEVICE_LABEL')
 
-    await ProvisionedDevice.updateOne({ device_id: 'code_node_1' }, { revoked_at: new Date() })
-    const revoked = await registerAs(techToken, 'code_node_1', zone._id, key).expect(409)
+    await ProvisionedDevice.updateOne({ device_id: 'code-node-1' }, { revoked_at: new Date() })
+    const revoked = await registerAs(techToken, 'code-node-1', zone._id, key).expect(409)
     expect(revoked.body.error.code).toBe('DEVICE_REVOKED')
   })
 
   it('đã đăng ký ở chính trang trại này, hoặc đang dùng ở trang trại khác', async () => {
     const { techToken, zone, secondZone } = await seed()
-    const key = await stockKey('code_node_2', 'SENSOR')
-    await registerAs(techToken, 'code_node_2', secondZone._id, key).expect(201)
+    const key = await stockKey('code-node-2', 'SENSOR')
+    await registerAs(techToken, 'code-node-2', secondZone._id, key).expect(201)
 
-    const sameFarm = await registerAs(techToken, 'code_node_2', zone._id, key).expect(409)
+    const sameFarm = await registerAs(techToken, 'code-node-2', zone._id, key).expect(409)
     expect(sameFarm.body.error.code).toBe('DEVICE_ALREADY_REGISTERED')
 
     const other = await seedOwnerFarm()
-    const otherFarm = await registerAs(other.token, 'code_node_2', other.zone._id, key).expect(409)
+    const otherFarm = await registerAs(other.token, 'code-node-2', other.zone._id, key).expect(409)
     expect(otherFarm.body.error.code).toBe('DEVICE_IN_OTHER_FARM')
   })
 })

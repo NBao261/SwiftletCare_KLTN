@@ -80,7 +80,7 @@ async function seed() {
 
   // Admin cấp thiết bị qua API: secret_key chỉ xuất hiện trong response này
   const provisioned = await request(app).post('/admin/provisioned-devices')
-    .set('Authorization', `Bearer ${adminToken}`).send({ device_id: 'node_100', kind: 'SENSOR' }).expect(201)
+    .set('Authorization', `Bearer ${adminToken}`).send({ device_id: 'node-100', kind: 'SENSOR' }).expect(201)
 
   return {
     owner, ownerToken: tokenFor(owner._id, 'FARM_OWNER'), adminToken, a, b,
@@ -96,16 +96,17 @@ describe('kho thiết bị (Admin)', () => {
     const { adminToken, secretKey } = await seed()
     expect(secretKey).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/)
 
-    const stored = await ProvisionedDevice.findOne({ device_id: 'node_100' }).select('+secret_key_hash').lean()
+    const stored = await ProvisionedDevice.findOne({ device_id: 'node-100' }).select('+secret_key_hash').lean()
     expect(stored!.secret_key_hash).not.toContain(secretKey)
 
     const list = await request(app).get('/admin/provisioned-devices').set('Authorization', `Bearer ${adminToken}`).expect(200)
     expect(list.body.data[0]).not.toHaveProperty('secret_key_hash')
 
     await request(app).post('/admin/provisioned-devices').set('Authorization', `Bearer ${adminToken}`)
-      .send({ device_id: 'node_100', kind: 'SENSOR' }).expect(409)
+      .send({ device_id: 'node-100', kind: 'SENSOR' }).expect(409)
     // device ID là username và đoạn topic trên broker: ký tự đại diện của MQTT bị chặn ở route
-    for (const device_id of ['+', 'node/#', 'node 7']) {
+    // mã thêm mới chỉ một kiểu: chữ hoa và _ cũng bị chặn ở route
+    for (const device_id of ['+', 'node/#', 'node 7', 'Node-1', 'CTL-1', 'node_1']) {
       await request(app).post('/admin/provisioned-devices').set('Authorization', `Bearer ${adminToken}`)
         .send({ device_id, kind: 'SENSOR' }).expect(422)
     }
@@ -115,18 +116,18 @@ describe('kho thiết bị (Admin)', () => {
 describe('POST /devices/sensor-nodes/register', () => {
   it('đúng secretKey → PENDING, đánh dấu đã kích hoạt; không phân biệt hoa/thường', async () => {
     const { ownerToken, a, secretKey, owner } = await seed()
-    const res = await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey.toLowerCase() }).expect(201)
+    const res = await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id), secret_key: secretKey.toLowerCase() }).expect(201)
 
     expect(res.body.data.status).toBe('PENDING')
     expect(res.body.data.registered_by).toBe(String(owner._id))
-    expect((await ProvisionedDevice.findOne({ device_id: 'node_100' }))!.claimed_at).toBeInstanceOf(Date)
+    expect((await ProvisionedDevice.findOne({ device_id: 'node-100' }))!.claimed_at).toBeInstanceOf(Date)
   })
 
   it('thiếu secretKey → 422; sai key hoặc device_id lạ → 400 cùng 1 thông báo', async () => {
     const { ownerToken, a } = await seed()
-    await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id) }).expect(422)
+    await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id) }).expect(422)
 
-    const wrong = await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: 'AAAA-BBBB-CCCC' }).expect(400)
+    const wrong = await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id), secret_key: 'AAAA-BBBB-CCCC' }).expect(400)
     const unknown = await register(ownerToken, { device_id: 'ghost', zone_id: String(a.zone._id), secret_key: 'AAAA-BBBB-CCCC' }).expect(400)
     expect(wrong.body.error.message).toBe(unknown.body.error.message)
     expect(await SensorNode.countDocuments()).toBe(0)
@@ -139,46 +140,46 @@ describe('POST /devices/sensor-nodes/register', () => {
     const registerCam = (body: object) =>
       request(app).post('/devices/camera-nodes/register').set('Authorization', `Bearer ${ownerToken}`).send(body)
 
-    const byHouse = await registerCam({ device_id: 'cam_1', house_id: String(a.zone.house_id), secret_key: await keyFor('cam_1') }).expect(201)
+    const byHouse = await registerCam({ device_id: 'cam-1', house_id: String(a.zone.house_id), secret_key: await keyFor('cam-1') }).expect(201)
     expect(byHouse.body.data).toMatchObject({ house_id: String(a.zone.house_id), status: 'PENDING' })
     expect(byHouse.body.data).not.toHaveProperty('zone_id')
 
-    const byZone = await registerCam({ device_id: 'cam_2', zone_id: String(a.zone._id), secret_key: await keyFor('cam_2') }).expect(201)
+    const byZone = await registerCam({ device_id: 'cam-2', zone_id: String(a.zone._id), secret_key: await keyFor('cam-2') }).expect(201)
     expect(byZone.body.data.house_id).toBe(String(a.zone.house_id))
 
-    await registerCam({ device_id: 'cam_3', secret_key: await keyFor('cam_3') }).expect(422)     // thiếu cả house_id lẫn zone_id
-    expect(await AuditLog.countDocuments({ action: 'DEVICE_REGISTERED', 'metadata.houseId': String(a.zone.house_id) })).toBe(2)
+    await registerCam({ device_id: 'cam-3', secret_key: await keyFor('cam-3') }).expect(422)     // thiếu cả house_id lẫn zone_id
+    expect(await AuditLog.countDocuments({ action: 'DEVICE_REGISTERED', 'metadata.house_id': String(a.zone.house_id) })).toBe(2)
     expect(await CameraNode.countDocuments({ house_id: b.zone.house_id })).toBe(0)
   })
 
   it('sensor key không dùng để đăng ký camera', async () => {
     const { ownerToken, a, secretKey } = await seed()
     await request(app).post('/devices/camera-nodes/register').set('Authorization', `Bearer ${ownerToken}`)
-      .send({ device_id: 'node_100', house_id: String(a.zone.house_id), secret_key: secretKey }).expect(400)
+      .send({ device_id: 'node-100', house_id: String(a.zone.house_id), secret_key: secretKey }).expect(400)
   })
 
   it('thiết bị đã thuộc Farm khác → 409 báo rõ (Flow 1 case 3a)', async () => {
     const { ownerToken, a, b, secretKey } = await seed()
-    await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)
+    await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)
 
-    const res = await register(ownerToken, { device_id: 'node_100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(409)
+    const res = await register(ownerToken, { device_id: 'node-100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(409)
     expect(res.body.error.message).toBe('Thiết bị đã thuộc về Farm khác')
-    const same = await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(409)
+    const same = await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(409)
     expect(same.body.error.message).toBe('device_id đã được đăng ký')
   })
 
   it('mỗi Zone một Bộ điều khiển: Zone đã có thiết bị đang chạy → 409 ZONE_HAS_CONTROLLER, thiết bị đã gỡ không tính', async () => {
     const { ownerToken, owner, a, secretKey } = await seed()
-    await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)
-    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_101', kind: 'SENSOR' })
+    await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node-101', kind: 'SENSOR' })
 
-    const res = await register(ownerToken, { device_id: 'node_101', zone_id: String(a.zone._id), secret_key }).expect(409)
+    const res = await register(ownerToken, { device_id: 'node-101', zone_id: String(a.zone._id), secret_key }).expect(409)
     expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
-    expect(res.body.error.message).toContain('node_100')
-    expect(await SensorNode.countDocuments({ device_id: 'node_101' })).toBe(0)
+    expect(res.body.error.message).toContain('node-100')
+    expect(await SensorNode.countDocuments({ device_id: 'node-101' })).toBe(0)
 
-    await SensorNode.updateOne({ device_id: 'node_100' }, { decommissioned_at: new Date() })
-    await register(ownerToken, { device_id: 'node_101', zone_id: String(a.zone._id), secret_key }).expect(201)
+    await SensorNode.updateOne({ device_id: 'node-100' }, { decommissioned_at: new Date() })
+    await register(ownerToken, { device_id: 'node-101', zone_id: String(a.zone._id), secret_key }).expect(201)
   })
 })
 
@@ -190,13 +191,13 @@ describe('markOverdueActivations (Flow 1 case 8a)', () => {
     await SensorNode.create({ device_id: 'fresh', zone_id: a.zone._id })
     await SensorNode.create({ device_id: 'online', zone_id: a.zone._id, status: 'ONLINE', registered_at: old })
     // Camera chưa có kênh heartbeat (ai-pipeline chưa deploy) nên không bị báo quá hạn
-    await CameraNode.create({ device_id: 'cam_late', house_id: a.zone.house_id, registered_at: old, registered_by: owner._id })
+    await CameraNode.create({ device_id: 'cam-late', house_id: a.zone.house_id, registered_at: old, registered_by: owner._id })
 
     expect(await markOverdueActivations()).toBe(1)
     expect((await SensorNode.findById(late._id))!.activation_overdue_at).toBeInstanceOf(Date)
     expect(await AuditLog.countDocuments({ action: 'DEVICE_ACTIVATION_OVERDUE' })).toBe(1)
     expect(await markOverdueActivations()).toBe(0)
-    expect((await CameraNode.findOne({ device_id: 'cam_late' }))!.activation_overdue_at).toBeUndefined()
+    expect((await CameraNode.findOne({ device_id: 'cam-late' }))!.activation_overdue_at).toBeUndefined()
 
     await recordHeartbeat({ deviceId: 'late' } as never)
     const healed = (await SensorNode.findById(late._id))!
@@ -208,7 +209,7 @@ describe('markOverdueActivations (Flow 1 case 8a)', () => {
 describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
   async function installed() {
     const ctx = await seed()
-    const res = await register(ctx.ownerToken, { device_id: 'node_100', zone_id: String(ctx.a.zone._id), secret_key: ctx.secretKey }).expect(201)
+    const res = await register(ctx.ownerToken, { device_id: 'node-100', zone_id: String(ctx.a.zone._id), secret_key: ctx.secretKey }).expect(201)
     return { ...ctx, nodeId: res.body.data._id as string }
   }
   const post = (path: string, token: string, body: object) =>
@@ -224,7 +225,7 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     const list = await request(app).get('/devices/sensor-nodes').set('Authorization', `Bearer ${ownerToken}`).expect(200)
     expect(list.body.data).toHaveLength(0)
 
-    await expect(recordHeartbeat({ deviceId: 'node_100' } as never)).rejects.toThrow()
+    await expect(recordHeartbeat({ deviceId: 'node-100' } as never)).rejects.toThrow()
     // Relay chỉ Farm Owner bật được: thiết bị đã gỡ thì 409 thay vì gửi lệnh
     await post(`/devices/sensor-nodes/${nodeId}/relay`, ownerToken, { relayName: 'misting', state: true }).expect(409)
     await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'lần 2' }).expect(409)
@@ -234,12 +235,12 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
   it('thay thế: node mới cùng zone, chép lịch loa, node cũ trỏ replaced_by', async () => {
     const { ownerToken, nodeId, owner, a } = await installed()
     await SensorNode.updateOne({ _id: nodeId }, { speaker_schedule: { enabled: false, windows: [{ start: '05:00', end: '06:00' }] } })
-    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_200', kind: 'SENSOR' })
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node-200', kind: 'SENSOR' })
 
-    await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, { new_device_id: 'node_200', secret_key: 'WRONG-KEY', reason: 'x' }).expect(400)
+    await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, { new_device_id: 'node-200', secret_key: 'WRONG-KEY', reason: 'x' }).expect(400)
     expect((await SensorNode.findById(nodeId))!.decommissioned_at).toBeUndefined() // key sai → node cũ còn nguyên
 
-    const res = await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, { new_device_id: 'node_200', secret_key, reason: 'Cảm biến chết' }).expect(201)
+    const res = await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, { new_device_id: 'node-200', secret_key, reason: 'Cảm biến chết' }).expect(201)
     const { oldNode, newNode } = res.body.data
     expect(newNode.zone_id).toBe(String(a.zone._id))
     expect(newNode.status).toBe('PENDING')
@@ -252,9 +253,9 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     const { ownerToken, nodeId, secretKey, b } = await installed()
     await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Chuyển farm' }).expect(200)
 
-    const res = await register(ownerToken, { device_id: 'node_100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(201)
+    const res = await register(ownerToken, { device_id: 'node-100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(201)
     expect(res.body.data._id).not.toBe(nodeId)
-    expect((await SensorNode.findById(nodeId))!.device_id).toMatch(/^node_100#retired-/)
+    expect((await SensorNode.findById(nodeId))!.device_id).toMatch(/^node-100#retired-/)
   })
 
   it('thiết bị đang chạy chỉ gỡ được khi gửi force; Farm Owner tự gỡ thì không tự báo mình', async () => {
@@ -271,7 +272,7 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Hết hợp đồng, thu hồi', force: true }).expect(200)
     expect((await SensorNode.findById(nodeId))!.decommissioned_at).toBeInstanceOf(Date)
     const audit = await AuditLog.findOne({ action: 'DEVICE_DECOMMISSIONED' }).lean()
-    expect(audit!.metadata).toMatchObject({ forcedWhileOnline: true })
+    expect(audit!.metadata).toMatchObject({ forced_while_online: true })
     // Gỡ/đăng ký/dời chỉ còn của Farm Owner: không còn ai ngoài farm làm thay để phải báo
     expect(notifyUser).not.toHaveBeenCalled()
   })
@@ -289,8 +290,8 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     expect(await AuditLog.countDocuments({ action: 'DEVICE_RESTORED' })).toBe(1)
 
     const list = await request(app).get('/devices/sensor-nodes').set('Authorization', `Bearer ${ownerToken}`).expect(200)
-    expect(list.body.data.map((n: { device_id: string }) => n.device_id)).toContain('node_100')
-    await recordHeartbeat({ deviceId: 'node_100' } as never) // heartbeat được nhận lại
+    expect(list.body.data.map((n: { device_id: string }) => n.device_id)).toContain('node-100')
+    await recordHeartbeat({ deviceId: 'node-100' } as never) // heartbeat được nhận lại
     expect((await SensorNode.findById(nodeId))!.status).toBe('ONLINE')
 
     await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'lần 2' }).expect(409)
@@ -299,11 +300,11 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
   it('đăng ký lại vào Zone đã có máy bị 409 mà thiết bị gỡ nhầm vẫn khôi phục được', async () => {
     const { ownerToken, nodeId, secretKey, b } = await installed()
     await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Bấm nhầm' }).expect(200)
-    await SensorNode.create({ device_id: 'node_600', zone_id: b.zone._id, status: 'ONLINE' })
+    await SensorNode.create({ device_id: 'node-600', zone_id: b.zone._id, status: 'ONLINE' })
 
-    const res = await register(ownerToken, { device_id: 'node_100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(409)
+    const res = await register(ownerToken, { device_id: 'node-100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(409)
     expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
-    expect((await SensorNode.findById(nodeId))!.device_id).toBe('node_100')
+    expect((await SensorNode.findById(nodeId))!.device_id).toBe('node-100')
 
     await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Gỡ nhầm' }).expect(200)
   })
@@ -311,8 +312,8 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
   it('không khôi phục được khi Zone đã có Bộ điều khiển khác lắp vào', async () => {
     const { ownerToken, nodeId, owner, a } = await installed()
     await post(`/devices/sensor-nodes/${nodeId}/decommission`, ownerToken, { reason: 'Bấm nhầm' }).expect(200)
-    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_500', kind: 'SENSOR' })
-    await register(ownerToken, { device_id: 'node_500', zone_id: String(a.zone._id), secret_key }).expect(201)
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node-500', kind: 'SENSOR' })
+    await register(ownerToken, { device_id: 'node-500', zone_id: String(a.zone._id), secret_key }).expect(201)
 
     const res = await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Gỡ nhầm' }).expect(409)
     expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')
@@ -327,7 +328,7 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Gỡ nhầm thiết bị' }).expect(200)
 
     expect((await SensorNode.findById(nodeId))!.status).toBe('OFFLINE')
-    await recordHeartbeat({ deviceId: 'node_100' } as never)
+    await recordHeartbeat({ deviceId: 'node-100' } as never)
     expect((await SensorNode.findById(nodeId))!.status).toBe('ONLINE')
   })
 
@@ -366,7 +367,7 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
 
     // Đăng ký lại device_id cho farm khác → bản ghi cũ đổi tên, không khôi phục được nữa
     await SensorNode.updateOne({ _id: nodeId }, { decommissioned_at: new Date() })
-    await register(ownerToken, { device_id: 'node_100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(201)
+    await register(ownerToken, { device_id: 'node-100', zone_id: String(b.zone._id), secret_key: secretKey }).expect(201)
     const taken = await post(`/devices/sensor-nodes/${nodeId}/restore`, ownerToken, { reason: 'Thử lại' }).expect(409)
     expect(taken.body.error.message).toContain('đã được đăng ký lại')
   })
@@ -393,8 +394,8 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
 
     // Đã có thiết bị khác đang chạy thế chỗ → restore trả 409 nên không liệt kê
     await SensorNode.updateOne({ _id: nodeId }, { decommissioned_at: null })
-    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_400', kind: 'SENSOR' })
-    await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, { new_device_id: 'node_400', secret_key, reason: 'Thay' }).expect(201)
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node-400', kind: 'SENSOR' })
+    await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, { new_device_id: 'node-400', secret_key, reason: 'Thay' }).expect(201)
     expect((await recent(ownerToken).expect(200)).body.data).toEqual([])
   })
 
@@ -402,15 +403,15 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
     const { ownerToken, owner, a } = await seed()
     const justNow = new Date()
     await CameraNode.create({
-      device_id: 'cam_1', house_id: a.zone.house_id, registered_at: justNow, registered_by: owner._id,
+      device_id: 'cam-1', house_id: a.zone.house_id, registered_at: justNow, registered_by: owner._id,
       decommissioned_at: justNow, rtsp_url: 'rtsp://secret@cam', status: 'OFFLINE',
     })
     // Bản ghi cũ đã đổi tên khi device_id được đăng ký lại: restore trả 409 nên không liệt kê
-    await SensorNode.create({ device_id: 'node_9#retired-1', zone_id: a.zone._id, status: 'OFFLINE', decommissioned_at: justNow })
+    await SensorNode.create({ device_id: 'node-9#retired-1', zone_id: a.zone._id, status: 'OFFLINE', decommissioned_at: justNow })
 
     const cameras = (await request(app).get('/devices/camera-nodes?removed=recent')
       .set('Authorization', `Bearer ${ownerToken}`).expect(200)).body.data
-    expect(cameras.map((node: { device_id: string }) => node.device_id)).toEqual(['cam_1'])
+    expect(cameras.map((node: { device_id: string }) => node.device_id)).toEqual(['cam-1'])
     expect(cameras[0]).not.toHaveProperty('rtsp_url')
     expect(cameras[0].restorable_until).toBeDefined()
     const sensors = await request(app).get('/devices/sensor-nodes?removed=recent').set('Authorization', `Bearer ${ownerToken}`).expect(200)
@@ -430,10 +431,10 @@ describe('gỡ bỏ / thay thế thiết bị (FARM-FR-008)', () => {
   it('thay thiết bị đang chạy không cần force riêng', async () => {
     const { ownerToken, nodeId, owner } = await installed()
     await SensorNode.updateOne({ _id: nodeId }, { status: 'ONLINE', last_heartbeat: new Date() })
-    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node_300', kind: 'SENSOR' })
+    const { secret_key } = await createProvisionedDevice(String(owner._id), { device_id: 'node-300', kind: 'SENSOR' })
 
     await post(`/devices/sensor-nodes/${nodeId}/replace`, ownerToken, {
-      new_device_id: 'node_300', secret_key, reason: 'Nâng cấp đời máy',
+      new_device_id: 'node-300', secret_key, reason: 'Nâng cấp đời máy',
     }).expect(201)
     expect((await SensorNode.findById(nodeId))!.decommissioned_at).toBeInstanceOf(Date)
   })
@@ -446,7 +447,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
 
   async function onlineNode() {
     const ctx = await seed()
-    const node = await SensorNode.create({ device_id: 'node_100', zone_id: ctx.a.zone._id, status: 'ONLINE', firmware_version: '1.4.0' })
+    const node = await SensorNode.create({ device_id: 'node-100', zone_id: ctx.a.zone._id, status: 'ONLINE', firmware_version: '1.4.0' })
     return { ...ctx, node }
   }
 
@@ -454,10 +455,10 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     const { adminToken, node, a } = await onlineNode()
     await send(adminToken, node._id, { command: 'PUSH_CONFIG' }).expect(202)
     const [deviceId, payload] = (publishDeviceConfig as jest.Mock).mock.calls[0]
-    expect(deviceId).toBe('node_100')
+    expect(deviceId).toBe('node-100')
     // Thiết bị lệch hệ số mờ/lịch loa thì lệnh "đẩy lại cấu hình" phải sửa được cả phần đó
     expect(payload).toMatchObject({
-      deviceId: 'node_100',
+      deviceId: 'node-100',
       temp_min: expect.any(Number), co2_max: expect.any(Number),
       fuzzy_humidity_band: expect.any(Number), fuzzy_window_sec: expect.any(Number),
       noise_margin_db: expect.any(Number), pump_dry_on_sec: expect.any(Number),
@@ -474,9 +475,9 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     expect(publishDeviceCommand).toHaveBeenCalledWith(node.device_id, 'OTA', OTA)
     expect((await SensorNode.findById(node._id))!.ota_pending!.version).toBe('1.4.1')
 
-    await recordHeartbeat({ deviceId: 'node_100', firmwareVersion: '1.4.0' } as never) // chưa lên bản mới
+    await recordHeartbeat({ deviceId: 'node-100', firmwareVersion: '1.4.0' } as never) // chưa lên bản mới
     expect((await SensorNode.findById(node._id))!.ota_pending).toBeDefined()
-    await recordHeartbeat({ deviceId: 'node_100', firmwareVersion: '1.4.1' } as never)
+    await recordHeartbeat({ deviceId: 'node-100', firmwareVersion: '1.4.1' } as never)
     const done = (await SensorNode.findById(node._id))!
     expect(done.ota_pending).toBeUndefined()
     expect(done.firmware_version).toBe('1.4.1')
@@ -487,7 +488,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
     const { adminToken, node } = await onlineNode()
     await send(adminToken, node._id, { command: 'RESTART' }).expect(202)
     const audit = await AuditLog.findOne({ action: 'DEVICE_COMMAND_SENT' }).lean()
-    expect(audit!.metadata).toMatchObject({ deviceId: node.device_id, command: 'RESTART' })
+    expect(audit!.metadata).toMatchObject({ device_id: node.device_id, command: 'RESTART' })
 
     await SensorNode.updateOne({ _id: node._id }, { status: 'OFFLINE' })
     await send(adminToken, node._id, { command: 'RESTART' }).expect(409)
@@ -559,7 +560,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
 
     // PUSH_CONFIG không phụ thuộc trường `command` nên firmware cũ vẫn hiểu
     await send(adminToken, node._id, { command: 'PUSH_CONFIG' }).expect(202)
-    expect(publishDeviceConfig).toHaveBeenCalledWith('node_100', expect.anything())
+    expect(publishDeviceConfig).toHaveBeenCalledWith('node-100', expect.anything())
 
     // Bản mới hơn 1.4.0 (kể cả 1.10.0, so theo số chứ không theo chuỗi) thì gửi được
     await SensorNode.updateOne({ _id: node._id }, { firmware_version: '1.10.0' })
@@ -570,7 +571,7 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
 describe('gỡ thiết bị thì dọn cảnh báo của nó (FARM-FR-008)', () => {
   it('cảnh báo còn mở chuyển RESOLVED và không bị gửi lại', async () => {
     const { ownerToken, a, secretKey } = await seed()
-    const nodeId = (await register(ownerToken, { device_id: 'node_100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)).body.data._id
+    const nodeId = (await register(ownerToken, { device_id: 'node-100', zone_id: String(a.zone._id), secret_key: secretKey }).expect(201)).body.data._id
 
     const stale = new Date(Date.now() - 2 * 60 * 60_000) // quá ngưỡng gửi lại NODE_OFFLINE (1 giờ)
     const alert = await Alert.create({
@@ -585,7 +586,7 @@ describe('gỡ thiết bị thì dọn cảnh báo của nó (FARM-FR-008)', () 
     expect((await Alert.findById(alert._id))!.resolved_at).toBeInstanceOf(Date)
 
     const audit = await AuditLog.findOne({ action: 'DEVICE_DECOMMISSIONED' }).lean()
-    expect(audit!.metadata).toMatchObject({ closedAlerts: 1 })
+    expect(audit!.metadata).toMatchObject({ closed_alerts: 1 })
 
     // Cảnh báo cũ còn sót của thiết bị đã gỡ cũng không được gửi lại
     await Alert.updateOne({ _id: alert._id }, { status: 'ACTIVE' })
@@ -598,7 +599,7 @@ describe('thiết bị đã gỡ không còn nhận lệnh (FARM-FR-008)', () =>
   it('gỡ thiết bị trả override về AUTO; lịch loa/relay-override bị chặn; job hết hạn override bỏ qua', async () => {
     const { ownerToken, a } = await seed()
     const node = await SensorNode.create({
-      device_id: 'node_300', zone_id: a.zone._id, status: 'ONLINE',
+      device_id: 'node-300', zone_id: a.zone._id, status: 'ONLINE',
       control_mode: 'MANUAL', override_expiry: new Date(Date.now() + 10 * 60_000),
       relays: { misting: { mode: 'MANUAL', override_expiry: new Date(Date.now() + 10 * 60_000) } },
     })
@@ -627,7 +628,7 @@ describe('thiết bị đã gỡ không còn nhận lệnh (FARM-FR-008)', () =>
 describe('dời zone (FARM-FR-007b)', () => {
   it('đóng cảnh báo còn mở ở farm cũ và gửi reassign kèm deviceId', async () => {
     const { ownerToken, a, b } = await seed()
-    const node = await SensorNode.create({ device_id: 'node_400', zone_id: a.zone._id, status: 'ONLINE' })
+    const node = await SensorNode.create({ device_id: 'node-400', zone_id: a.zone._id, status: 'ONLINE' })
     const alert = await Alert.create({
       farm_id: a.farm._id, zone_id: a.zone._id, node_id: node._id, type: 'SPEAKER_FAILURE', severity: 'HIGH',
       title: 'Loa hỏng', message: 'x', status: 'ACTIVE',
@@ -637,7 +638,7 @@ describe('dời zone (FARM-FR-007b)', () => {
       .set('Authorization', `Bearer ${ownerToken}`).send({ newZoneId: String(b.zone._id) }).expect(200)
 
     expect((await Alert.findById(alert._id))!.status).toBe('RESOLVED')
-    expect(publishDeviceConfig).toHaveBeenCalledWith('node_400', expect.objectContaining({ deviceId: 'node_400' }))
+    expect(publishDeviceConfig).toHaveBeenCalledWith('node-400', expect.objectContaining({ deviceId: 'node-400' }))
   })
 
   const reassign = (token: string, nodeId: unknown, newZoneId: unknown) =>
@@ -646,17 +647,17 @@ describe('dời zone (FARM-FR-007b)', () => {
 
   it('không cho dời về chính Zone đang ở (thiết bị sẽ khởi động lại vô ích)', async () => {
     const { ownerToken, a } = await seed()
-    const node = await SensorNode.create({ device_id: 'node_401', zone_id: a.zone._id, status: 'ONLINE' })
+    const node = await SensorNode.create({ device_id: 'node-401', zone_id: a.zone._id, status: 'ONLINE' })
     await reassign(ownerToken, node._id, a.zone._id).expect(400)
     expect(publishDeviceCommand).not.toHaveBeenCalled()
   })
 
   it('thiết bị ONLINE và OFFLINE đều dời được: cấu hình retained chờ thiết bị kết nối lại', async () => {
     const { ownerToken, a, b } = await seed()
-    const online = await SensorNode.create({ device_id: 'node_402', zone_id: a.zone._id, status: 'ONLINE' })
+    const online = await SensorNode.create({ device_id: 'node-402', zone_id: a.zone._id, status: 'ONLINE' })
     await reassign(ownerToken, online._id, b.zone._id).expect(200)
 
-    const offline = await SensorNode.create({ device_id: 'node_403', zone_id: a.zone._id, status: 'OFFLINE' })
+    const offline = await SensorNode.create({ device_id: 'node-403', zone_id: a.zone._id, status: 'OFFLINE' })
     const free = await Zone.create({ house_id: b.zone.house_id, name: 'Z2' })
     await reassign(ownerToken, offline._id, free._id).expect(200)
     expect(String((await SensorNode.findById(offline._id))!.zone_id)).toBe(String(free._id))
@@ -664,8 +665,8 @@ describe('dời zone (FARM-FR-007b)', () => {
 
   it('không dời vào Zone đã có Bộ điều khiển đang chạy', async () => {
     const { ownerToken, a, b } = await seed()
-    const node = await SensorNode.create({ device_id: 'node_404', zone_id: a.zone._id, status: 'ONLINE' })
-    await SensorNode.create({ device_id: 'node_405', zone_id: b.zone._id, status: 'ONLINE' })
+    const node = await SensorNode.create({ device_id: 'node-404', zone_id: a.zone._id, status: 'ONLINE' })
+    await SensorNode.create({ device_id: 'node-405', zone_id: b.zone._id, status: 'ONLINE' })
 
     const res = await reassign(ownerToken, node._id, b.zone._id).expect(409)
     expect(res.body.error.code).toBe('ZONE_HAS_CONTROLLER')

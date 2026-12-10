@@ -102,8 +102,8 @@ describe('rà soát đóng cắt mỗi ngày', () => {
     expect(proposal).toMatchObject({ status: 'PROPOSED', source: 'SWITCHING_REVIEW', review_date: DAY })
     expect(proposal.submitted_by).toBeUndefined()
     const p = proposal.predicted!
-    expect(p.switchesMistingSuggested + p.switchesVentilationSuggested).toBeLessThan(p.switchesMistingNow + p.switchesVentilationNow)
-    expect(p.inRangeSuggested).toBeGreaterThanOrEqual(p.inRangeNow - 2)
+    expect(p.switches_misting_suggested + p.switches_ventilation_suggested).toBeLessThan(p.switches_misting_now + p.switches_ventilation_now)
+    expect(p.in_range_suggested).toBeGreaterThanOrEqual(p.in_range_now - 2)
     expect((await Zone.findById(ctx.zone._id).lean())!.fuzzy_tuning).toEqual(before)
 
     // Job chạy trễ (hay chạy tay) vài ngày sau vẫn gắn đúng ngày được rà

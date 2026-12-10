@@ -91,11 +91,11 @@ export async function suggestTuning(
   const predictedOf = (sim: SimResult) => {
     const [now_, suggested] = [wear(currentSim), wear(sim)]
     return {
-      inRangeNow: round1(currentSim.inRangePct), inRangeSuggested: round1(sim.inRangePct),
-      mistingNow: Math.round(currentSim.mistingAvgPct), mistingSuggested: Math.round(sim.mistingAvgPct),
-      switchesMistingNow: now_.switchesMisting, switchesMistingSuggested: suggested.switchesMisting,
-      switchesVentilationNow: now_.switchesVentilation, switchesVentilationSuggested: suggested.switchesVentilation,
-      shortCyclesNow: now_.shortCycles, shortCyclesSuggested: suggested.shortCycles,
+      in_range_now: round1(currentSim.inRangePct), in_range_suggested: round1(sim.inRangePct),
+      misting_now: Math.round(currentSim.mistingAvgPct), misting_suggested: Math.round(sim.mistingAvgPct),
+      switches_misting_now: now_.switchesMisting, switches_misting_suggested: suggested.switchesMisting,
+      switches_ventilation_now: now_.switchesVentilation, switches_ventilation_suggested: suggested.switchesVentilation,
+      short_cycles_now: now_.shortCycles, short_cycles_suggested: suggested.shortCycles,
     }
   }
   const suggestionOf = (tuning: Tuning, withWindow: boolean): Partial<FuzzyTuning> => ({

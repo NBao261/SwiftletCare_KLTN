@@ -89,8 +89,8 @@ export default function FuzzySuggestionBox({ suggestion, isLoading, action, onDi
     )
   }
 
-  const inRangeDelta = predicted ? (predicted.inRangeSuggested - predicted.inRangeNow).toFixed(1) : null
-  const mistingDelta = predicted ? predicted.mistingSuggested - predicted.mistingNow : null
+  const inRangeDelta = predicted ? (predicted.in_range_suggested - predicted.in_range_now).toFixed(1) : null
+  const mistingDelta = predicted ? predicted.misting_suggested - predicted.misting_now : null
   const mistingSign = mistingDelta !== null && mistingDelta > 0 ? '+' : ''
   const switchingRows = switchingPredictions(predicted)
 
@@ -114,12 +114,12 @@ export default function FuzzySuggestionBox({ suggestion, isLoading, action, onDi
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-medium text-accent-900">{t('Thời gian trong ngưỡng:')}</span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-xs font-bold text-charcoal border border-accent-600">
-            {predicted.inRangeNow}% → <span className="text-accent-900">{predicted.inRangeSuggested}%</span>
+            {predicted.in_range_now}% → <span className="text-accent-900">{predicted.in_range_suggested}%</span>
             {inRangeDelta && <span className="text-accent-600 font-bold ml-0.5">(+{inRangeDelta}%)</span>}
           </span>
           <span className="text-xs font-medium text-accent-900 ml-1">{t('Tỷ lệ thời gian phun sương:')}</span>
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white text-xs font-bold text-charcoal border border-accent-600">
-            {predicted.mistingNow}% → <span className="text-accent-900">{predicted.mistingSuggested}%</span>
+            {predicted.misting_now}% → <span className="text-accent-900">{predicted.misting_suggested}%</span>
             {mistingDelta !== null && <span className="text-accent-900 font-bold ml-0.5">({mistingSign}{mistingDelta}%)</span>}
           </span>
         </div>

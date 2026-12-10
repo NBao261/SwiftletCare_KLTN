@@ -705,7 +705,7 @@ paths:
               type: object
               required: [device_id, kind]
               properties:
-                device_id: { type: string, pattern: "^[A-Za-z0-9_-]+$", maxLength: 40, example: node_101, description: "Chỉ chữ, số, `_`, `-` (NFR-10 d): device ID là username và một đoạn topic trên broker, nên `+`, `#`, `/` hay khoảng trắng → 422; tối đa 40 ký tự như firmware nhận khi nạp qua USB" }
+                device_id: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*$", maxLength: 40, example: ctl-101, description: "Mã thêm mới chỉ gồm chữ thường, số và `-` (mã đã có trong kho giữ nguyên; NFR-10 d): device ID là username và một đoạn topic trên broker, nên `+`, `#`, `/` hay khoảng trắng → 422; tối đa 40 ký tự như firmware nhận khi nạp qua USB" }
                 kind: { type: string, enum: [SENSOR, CAMERA] }
                 simulated: { type: boolean, default: false, description: "SYSTEM-FR-004 — thiết bị của bộ giả lập; controller/camera đăng ký từ mục kho này mang cờ simulated" }
                 chip_mac: { type: string, pattern: "^[0-9A-Fa-f]{12}$", example: A1B2C3D4E5F6, description: "MAC của chip khi nạp qua USB; lưu chữ hoa; chip đã có trong kho → 409, trừ khi mục đó đã thu hồi (mục cũ nhả MAC)" }
@@ -6210,7 +6210,7 @@ paths:
                               direction: { type: string, enum: [above, below] }
                               limit: { type: number }
                               value: { type: number }
-                              minutesAhead: { type: integer }
+                              minutes_ahead: { type: integer }
 
   /analytics/control/suggestion:
     get:
@@ -6242,16 +6242,16 @@ paths:
                           predicted:
                             type: object
                             properties:
-                              inRangeNow: { type: number }
-                              inRangeSuggested: { type: number }
-                              mistingNow: { type: number }
-                              mistingSuggested: { type: number }
-                              switchesMistingNow: { type: integer, description: "Số lần đóng cắt phun sương dự đoán trong 24 giờ" }
-                              switchesMistingSuggested: { type: integer }
-                              switchesVentilationNow: { type: integer }
-                              switchesVentilationSuggested: { type: integer }
-                              shortCyclesNow: { type: integer, description: "Xung ngắn hơn `short_cycle_sec` (BR-48)" }
-                              shortCyclesSuggested: { type: integer }
+                              in_range_now: { type: number }
+                              in_range_suggested: { type: number }
+                              misting_now: { type: number }
+                              misting_suggested: { type: number }
+                              switches_misting_now: { type: integer, description: "Số lần đóng cắt phun sương dự đoán trong 24 giờ" }
+                              switches_misting_suggested: { type: integer }
+                              switches_ventilation_now: { type: integer }
+                              switches_ventilation_suggested: { type: integer }
+                              short_cycles_now: { type: integer, description: "Xung ngắn hơn `short_cycle_sec` (BR-48)" }
+                              short_cycles_suggested: { type: integer }
                           model:
                             type: object
                             nullable: true

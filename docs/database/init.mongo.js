@@ -716,7 +716,7 @@ ensureCollection("farms", {
     "created_at": {
       "bsonType": ["date", "null"]
     },
-    "updatedAt": {
+    "updated_at": {
       "bsonType": ["date", "null"]
     }
   },
@@ -1633,7 +1633,7 @@ ensureCollection("houses", {
     "created_at": {
       "bsonType": ["date", "null"]
     },
-    "updatedAt": {
+    "updated_at": {
       "bsonType": ["date", "null"]
     }
   },
@@ -3533,7 +3533,7 @@ ensureCollection("zones", {
     "created_at": {
       "bsonType": ["date", "null"]
     },
-    "updatedAt": {
+    "updated_at": {
       "bsonType": ["date", "null"]
     }
   },

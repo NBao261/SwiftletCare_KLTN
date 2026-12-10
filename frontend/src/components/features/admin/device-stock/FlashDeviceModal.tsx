@@ -9,6 +9,7 @@ import { isWebSerialSupported, nextDeviceId, requestSerialPort, suggestDeviceId 
 import { buildIdentityNvs, openFlashSession, withIdentity, type FlashSession } from '@/lib/firmwareFlasher'
 import { deviceLabelCode, printQrLabels, qrDataUrl } from '@/lib/qrCode'
 import { useToastStore } from '@/stores/toastStore'
+import { NEW_DEVICE_ID_MESSAGE, NEW_DEVICE_ID_PATTERN } from '@/validations/common/deviceId.validation'
 import { t } from '@/i18n'
 import type { IssuedDeviceSecrets, ProvisionedDevice } from '@/types'
 
@@ -153,6 +154,7 @@ export default function FlashDeviceModal({ open, onClose, target = null, issuedS
         secret = issuedSecret?.broker_secret && entry._id === target?._id ? issuedSecret : await rotateBroker.mutateAsync(entry._id)
         flashed = { deviceId: trimmedId, mac, secretKey: retry?.secretKey }
       } else {
+        if (!NEW_DEVICE_ID_PATTERN.test(trimmedId)) throw new Error(t(NEW_DEVICE_ID_MESSAGE))
         const issued = await add.mutateAsync({ device_id: trimmedId, kind: 'SENSOR', chip_mac: mac })
         secret = issued
         flashed = { deviceId: trimmedId, mac, secretKey: issued.secret_key }

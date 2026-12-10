@@ -20,6 +20,7 @@ import { photoUrls } from '@/services/workOrder.service'
 import type { SiteCause } from '@/models/workOrder.model'
 import { parseDeviceAlertText } from '@/utils/deviceInput.util'
 import logger from '@/utils/logger.util'
+import { snakeKeys } from '@/utils/dbKeys.util'
 import { ALERT_TYPE_LABEL } from '@/utils/displayLabel.util'
 import type { DwelledBreach } from '@/utils/breachDwell.util'
 import type {
@@ -140,6 +141,9 @@ export async function createAlert(input: CreateAlertInput): Promise<IAlert | nul
 
   // Farm đã xoá mềm mà thiết bị vẫn chạy: không sinh cảnh báo không ai mở được
   if (!(await Farm.exists({ _id: input.farmId }))) return null
+
+  // Cả đường gộp lẫn đường tạo mới đều lưu tên trường snake_case, kể cả payload gốc của thiết bị
+  input = { ...input, metadata: snakeKeys(input.metadata) }
 
   const incidentKey = incidentKeyOf({
     type: input.type, farm_id: input.farmId, zone_id: input.zoneId, house_id: input.houseId, node_id: input.nodeId,

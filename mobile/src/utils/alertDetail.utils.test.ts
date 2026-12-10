@@ -34,7 +34,7 @@ describe('getAutoCloseText và describeAlertDetail', () => {
     const rate = describeAlertDetail(
       buildAlert('b', {
         type: 'LOW_RETURN_RATE',
-        metadata: { sessionDate: '2026-11-01', returnRate: 70, avg: 90, dropPct: 22.2, limit: 20 },
+        metadata: { session_date: '2026-11-01', return_rate: 70, avg: 90, drop_pct: 22.2, limit: 20 },
       }),
     )
     expect(rate).toHaveLength(2)

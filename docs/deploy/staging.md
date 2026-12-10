@@ -209,6 +209,7 @@ sh deploy/staging-backup.sh                 # bản ngay trước khi triển kh
 $C build backend && $C run --rm backend npm run migrate:review-targets
 $C up -d --build
 $C exec backend npm run migrate:retention   # và các migrate:* còn chờ
+$C exec backend npm run migrate:db-format       # một lần: tên trường về snake_case, số điện thoại chỉ còn chữ số
 $C exec backend npm run migrate:camera-source   # một lần, sau khi đặt CAMERA_SOURCE_KEY: chuyển rtsp_url cũ lưu không mã hoá sang dạng mã hoá
 ```
 

@@ -95,10 +95,10 @@ export interface CoefficientProposal {
   suggested_values: Record<string, number | unknown>
   current_values: Record<string, number | unknown>
   predicted?: {
-    inRangeNow?: number
-    inRangeSuggested?: number
-    mistingNow?: number
-    mistingSuggested?: number
+    in_range_now?: number
+    in_range_suggested?: number
+    misting_now?: number
+    misting_suggested?: number
     in_range_pct?: number
   }
   r_squared?: number
