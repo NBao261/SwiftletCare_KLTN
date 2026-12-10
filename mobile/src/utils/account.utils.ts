@@ -23,7 +23,7 @@ import {
 } from '@/utils/label.utils'
 import { formatDayWindowsInline } from '@/utils/countingSchedule.utils'
 import { formatDateTime } from '@/utils/date.utils'
-import { formatPercentValue } from '@/utils/number.utils'
+import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 import { formatStoredNumber } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -408,7 +408,35 @@ export function getProposalImpactLines(proposal: Pick<CoefficientProposal, 'pred
   if (lines.length === 0 && legacyInRange !== undefined) {
     lines.push(t('Thời gian trong ngưỡng dự kiến {next}', { next: percent(legacyInRange) }))
   }
-  return lines
+  return [...lines, ...getSwitchingPredictionLines(predicted)]
+}
+
+type SwitchingMetric = 'switchesMisting' | 'switchesVentilation' | 'shortCycles'
+const SWITCHING_METRICS: SwitchingMetric[] = ['switchesMisting', 'switchesVentilation', 'shortCycles']
+// Dịch lúc gọi, theo ngôn ngữ đang chọn
+const getSwitchingLabels = (): Record<SwitchingMetric, string> => ({
+  switchesMisting: t('Lần bật tắt phun sương mỗi ngày'),
+  switchesVentilation: t('Lần bật tắt quạt mỗi ngày'),
+  shortCycles: t('Chu kỳ ngắn'),
+})
+
+// Dự đoán đóng cắt của đề xuất hệ số như web (BR-48, switchingPrediction.ts): chỉ chỉ số có đủ số hiện tại và gợi ý
+export function getSwitchingPredictionLines(predicted: CoefficientProposal['predicted']): string[] {
+  if (!predicted) return []
+  const labels = getSwitchingLabels()
+  return SWITCHING_METRICS.flatMap(metric => {
+    const now = predicted[`${metric}Now`]
+    const next = predicted[`${metric}Suggested`]
+    if (typeof now !== 'number' || typeof next !== 'number') return []
+    return [`${labels[metric]} ${formatDecimal(now)} → ${formatDecimal(next)}`]
+  })
+}
+
+// Người gửi đề xuất hệ số như web: tên chủ trại, rà soát đóng cắt mở thì là Hệ thống
+export function getProposalSenderName(proposal: Pick<CoefficientProposal, 'submitted_by' | 'source'>): string {
+  if (proposal.source === 'SWITCHING_REVIEW' || !proposal.submitted_by) return t('Hệ thống')
+  if (typeof proposal.submitted_by === 'object' && proposal.submitted_by.full_name) return proposal.submitted_by.full_name
+  return t('Chủ nhà yến')
 }
 
 // Bảng chi tiết một gợi ý hệ số chủ trại đã gửi chuyên gia (EXPERT-FR-011)

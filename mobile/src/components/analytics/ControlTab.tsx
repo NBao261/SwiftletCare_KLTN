@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
+import { CaretRightIcon } from 'phosphor-react-native'
 import { RangePickerButton } from '@/components/analytics/RangePickerButton'
 import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { StatRow } from '@/components/analytics/StatRow'
@@ -17,6 +18,7 @@ import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useAutonomies } from '@/hooks/analytics/useAutonomies'
 import { useControlPerformances } from '@/hooks/analytics/useControlPerformances'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useParameterEditAccess } from '@/hooks/farm/useParameterEditAccess'
 import { useAuthStore } from '@/stores/authStore'
 import type { AnalyticsRange, FuzzyTuning, LoadUsage, TuningChange } from '@/types'
 import { getAxisBounds, isUsageDue, summarizeValues } from '@/utils/analytics.utils'
@@ -51,7 +53,7 @@ function formatUsage(label: string, usage: LoadUsage, limit: LoadUsage): string 
   })
 }
 
-// Mục "Vận hành tự động" của nhóm Vận hành thiết bị (theo Zone, đặc tả §6), như thẻ "Hiệu quả vận hành tự động" của web:
+// Mục "Vận hành tự động" của nhóm Thiết bị (theo Zone, đặc tả §6), như thẻ "Hiệu quả vận hành tự động" của web:
 // bốn số tóm tắt, độ ẩm chồng mức chạy phun sương, quạt với mốc đổi hệ số, thời gian chạy từ lần bảo trì trước so với mốc,
 // hệ số mờ đang áp kèm nút "Chỉnh hệ số mờ"
 export function ControlTab({ scope }: ControlTabProps) {
@@ -60,6 +62,8 @@ export function ControlTab({ scope }: ControlTabProps) {
   const zone = scope.focusZone
   const zoneId = zone?._id ?? ''
   const houseId = scope.house?._id ?? ''
+  // Farm có chuyên gia thì chủ trại chỉ xem hệ số, không có nút chỉnh (BR-22, G-42)
+  const { canEdit: canEditTuning } = useParameterEditAccess('editFuzzyTuning', scope.house?.farm_id ?? '')
   const performances = useControlPerformances(zoneId ? [zoneId] : [], scope.range)
   const autonomies = useAutonomies(zoneId ? [zoneId] : [], scope.range)
   const [openChange, setOpenChange] = useState<TuningChange | null>(null)
@@ -74,9 +78,7 @@ export function ControlTab({ scope }: ControlTabProps) {
   const changes = performance?.tuning_changes ?? []
   const tuning = performance?.fuzzy_tuning
   // Mốc đổi hệ số: điểm đầu tiên từ lúc đổi trở đi
-  const markerIndexes = changes
-    .map(change => times.findIndex(time => time >= change.changed_at))
-    .filter(index => index >= 0)
+  const markerIndexes = changes.map(change => times.findIndex(time => time >= change.changed_at)).filter(index => index >= 0)
   const humiditySummary = summarizeValues(humidity)
   // Người đổi lấy từ lịch sử của zone (chỉ có vai trò, không có tên)
   const openHistory = openChange
@@ -154,9 +156,7 @@ export function ControlTab({ scope }: ControlTabProps) {
             autonomies.refetch()
           }}
           emptyMessage={t('Chưa có dữ liệu điều khiển trong khoảng này. Bộ điều khiển cần đang gửi số đo.')}
-          emptyAction={
-            scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined
-          }
+          emptyAction={scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined}
           legend={[
             { label: t('Độ ẩm'), color: palette.houseHealthy },
             { label: t('Phun sương %'), color: palette.text },
@@ -214,7 +214,8 @@ export function ControlTab({ scope }: ControlTabProps) {
           </Text>
           {performance.relay_usage.map(usage => {
             const limits = performance.service_limits
-            const isPumpDue = isUsageDue(usage.misting.hours, limits.misting.hours) || isUsageDue(usage.misting.switches, limits.misting.switches)
+            const isPumpDue =
+              isUsageDue(usage.misting.hours, limits.misting.hours) || isUsageDue(usage.misting.switches, limits.misting.switches)
             const isFanDue =
               isUsageDue(usage.ventilation.hours, limits.ventilation.hours) ||
               isUsageDue(usage.ventilation.switches, limits.ventilation.switches)
@@ -259,9 +260,23 @@ export function ControlTab({ scope }: ControlTabProps) {
             )}
             {stats ? ` · ${t('{count} mẫu', { count: formatDecimal(stats.sampleCount, 0) })}` : ''}
           </Text>
-          {canPerform(user, 'editFuzzyTuning') && (
+          {canEditTuning && (
             <Button label={t('Chỉnh hệ số mờ')} variant="outline" size="md" onPress={openTuning} />
           )}
+        </View>
+      )}
+
+      {/* Nhật ký relay của Zone (ENV-FR-031, ANALYTICS-FR-018, 019): từng lần đổi kèm nguyên nhân, rà soát đóng cắt — chỗ web đặt
+          relayLogPath */}
+      {canPerform(user, 'viewRelayLog') && (
+        <View style={[styles.block, styles.divided, { borderTopColor: palette.divider }]}>
+          <Button
+            label={t('Xem nhật ký relay')}
+            variant="link"
+            size="sm"
+            trailingIcon={CaretRightIcon}
+            onPress={() => router.push({ pathname: '/relay-log/[zoneId]', params: { zoneId, zoneName: zone.name } })}
+          />
         </View>
       )}
 

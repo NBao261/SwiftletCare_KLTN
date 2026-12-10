@@ -1,4 +1,5 @@
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
+import { CaretRightIcon } from 'phosphor-react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { CollapsibleSection } from '@/components/common/CollapsibleSection'
 import { TechnicianRelayRow } from '@/components/farm/TechnicianRelayRow'
@@ -24,6 +25,8 @@ interface TechnicianActuatorSectionProps {
   telemetry: TelemetryRecord | null
   zoneAlerts: Alert[]
   onSelectRelay: (controller: SensorNode, relay: RelayName) => void
+  // Mở nhật ký relay của Zone (ENV-FR-031, ANALYTICS-FR-018); không truyền thì không có liên kết
+  onOpenRelayLog?: () => void
 }
 
 // Phần % công suất của relay, chỉ phun sương và quạt có; chưa có số thì null
@@ -36,7 +39,13 @@ function getPowerText(relay: RelayName, telemetry: TelemetryRecord | null): stri
 // không đổi màn kỹ thuật viên, và ngược lại
 // Khối "Thiết bị chấp hành" (thu gọn mặc định): mỗi relay một dòng có nút gạt BẬT/TẮT cho kỹ thuật viên của nhà, chế độ và hạn riêng
 // của từng relay (BR-20); controller có từ 2 relay điều khiển tay thì thêm nút trả tất cả về AUTO
-export function TechnicianActuatorSection({ controllers, telemetry, zoneAlerts, onSelectRelay }: TechnicianActuatorSectionProps) {
+export function TechnicianActuatorSection({
+  controllers,
+  telemetry,
+  zoneAlerts,
+  onSelectRelay,
+  onOpenRelayLog,
+}: TechnicianActuatorSectionProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const canControl = canPerform(user, 'controlRelay')
@@ -125,6 +134,9 @@ export function TechnicianActuatorSection({ controllers, telemetry, zoneAlerts, 
           </View>
         )
       })}
+      {onOpenRelayLog && (
+        <Button label={t('Xem nhật ký relay')} variant="link" size="sm" trailingIcon={CaretRightIcon} onPress={onOpenRelayLog} />
+      )}
     </CollapsibleSection>
   )
 }
