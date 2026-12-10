@@ -40,6 +40,11 @@ export function canReportLine(line: Pick<InstallationPlanLine, 'state'>, status:
   return (status === 'ALLOCATED' || status === 'INSTALLING') && (line.state === 'ALLOCATED' || line.state === 'RECEIVED')
 }
 
+// Nút "Đã nhận" của dòng: máy đã cấp, chưa nhận, biết mã để đối chiếu với nhãn
+export function canReceiveLine(line: Pick<InstallationPlanLine, 'state' | 'device_id'>, status: InstallationPlanStatus): boolean {
+  return (status === 'ALLOCATED' || status === 'INSTALLING') && line.state === 'ALLOCATED' && Boolean(line.device_id)
+}
+
 // Zone trong form; controllerId là Bộ điều khiển đang chạy ở đó (đã có thì không lắp thêm)
 export interface PlanZone { _id: string; name: string; controllerId?: string }
 

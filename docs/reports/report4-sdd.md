@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.6 (Review 2, final scope) |
-| Date | 10/12/2026 |
+| Document version | 2.7.7 (Review 2, final scope) |
+| Date | 11/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -1517,7 +1517,7 @@ stateDiagram-v2
 stateDiagram-v2
   [*] --> PLANNED : plan created (FARM-FR-016)
   PLANNED --> ALLOCATED : stock entry allocated (FARM-FR-017)
-  ALLOCATED --> RECEIVED : label scanned, installation Work Order opened (FARM-FR-018, 019)
+  ALLOCATED --> RECEIVED : received by its label, installation Work Order opened (FARM-FR-018, 019)
   ALLOCATED --> REPLACEMENT_REQUESTED : missing or defective on arrival (FARM-FR-018)
   RECEIVED --> REPLACEMENT_REQUESTED : checklist item defect (FARM-FR-019)
   REPLACEMENT_REQUESTED --> ALLOCATED : another entry allocated (OPS-FR-011)
@@ -2098,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.7 | 11/12/2026 | Installation state diagram: a device is received by its label, scanned, typed or confirmed on the plan (FARM-FR-018) |
 | 2.7.6 | 10/12/2026 | Section 3.1, 5.4 and the technology table: the farm location map on the web uses Vietmap tiles with the browser key `VITE_VIETMAP_API_KEY` (OpenStreetMap without it); address suggestions stay on Photon (FARM-FR-001) |
 | 2.7.5 | 10/12/2026 | Section 5.2: birds side by side are split by YOLO, MOG2 ghosts are matched last, a track broken at the hole is continued across the ring (Report 3 4.11.1, VISION-FR-004) |
 | 2.7.4 | 10/12/2026 | The evening check no longer marks a session incomplete from `EDGE_AI_DEGRADED`; a day with both sessions counted, birds out and birds back has a return rate (Report 3 4.11.0, VISION-FR-020); `BirdCountRecord.complete` and the day's `incomplete` are removed |

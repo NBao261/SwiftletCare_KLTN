@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EXTRA_CHECKLIST_MAX_LENGTH, PRESET_CHECKLIST_KEYS, canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
+  EXTRA_CHECKLIST_MAX_LENGTH, PRESET_CHECKLIST_KEYS, canReceiveLine, canReportLine, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors, planActions, planProgress, splitPlans, toPlanBody, validatePlanForm,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict } from '@/constants/installation.i18n'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
@@ -96,5 +96,16 @@ describe('form lập kế hoạch', () => {
   it('Zone đã có Bộ điều khiển (đăng ký sau khi lập nháp) bị bỏ chọn khi sửa bản nháp', () => {
     const draft = plan({ devices: [line({})] })
     expect(formFromPlan(draft, ['z1', 'z2'], new Set(['z1'])).controllers).toEqual({ z1: false, z2: false })
+  })
+})
+
+describe('nút Đã nhận', () => {
+  it('chỉ hiện ở dòng đã cấp máy, chưa nhận, khi kế hoạch đang nhận máy', () => {
+    const allocated = { state: 'ALLOCATED' as const, device_id: 'node_1' }
+    expect(canReceiveLine(allocated, 'ALLOCATED')).toBe(true)
+    expect(canReceiveLine(allocated, 'INSTALLING')).toBe(true)
+    expect(canReceiveLine(allocated, 'SUBMITTED')).toBe(false)
+    expect(canReceiveLine({ ...allocated, state: 'RECEIVED' }, 'INSTALLING')).toBe(false)
+    expect(canReceiveLine({ state: 'ALLOCATED', device_id: null }, 'ALLOCATED')).toBe(false)
   })
 })
