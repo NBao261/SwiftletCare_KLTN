@@ -22,7 +22,8 @@ export interface InstallationPlanLine {
   received_at: string | null
   // missing: điều còn thiếu ở lần kiểm gần nhất, chữ backend viết sẵn cho người đọc
   work_order: { _id: string; status: WorkOrderStatus; photos: number; missing: string[] } | null
-  node: { _id: string; device_id: string; status: DeviceStatus; first_seen: string | null } | null
+  // decommissioned_at: thiết bị của dòng đã bị gỡ khỏi nhà sau khi lắp
+  node: { _id: string; device_id: string; status: DeviceStatus; first_seen: string | null; decommissioned_at: string | null } | null
   problem: { kind: InstallationProblem; note: string | null; at: string; device_id: string | null } | null
   replacement_requested_at: string | null
   commissioned_at: string | null

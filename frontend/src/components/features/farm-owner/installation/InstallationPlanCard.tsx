@@ -61,7 +61,13 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
     { key: 'kind', header: t('line.kind'), className: 'w-[16%]', render: line => t(`line.${line.kind}`) },
     { key: 'zone', header: t('line.zone'), className: 'w-[14%]', render: line => line.zone_name ?? NO_VALUE },
     { key: 'device', header: t('line.device'), className: 'w-[14%]', render: line => line.node?.device_id ?? line.device_id ?? NO_VALUE },
-    { key: 'state', header: t('line.state'), className: 'w-[18%]', render: line => <Badge tone={STATE_TONE[line.state]}>{t(`state.${line.state}`)}</Badge> },
+    {
+      key: 'state', header: t('line.state'), className: 'w-[18%]',
+      // Đã lắp rồi bị gỡ khỏi nhà: không còn vận hành dù dòng đã duyệt
+      render: line => (line.node?.decommissioned_at
+        ? <Badge tone="neutral">{t('line.removed')}</Badge>
+        : <Badge tone={STATE_TONE[line.state]}>{t(`state.${line.state}`)}</Badge>),
+    },
     {
       key: 'workOrder', header: t('line.workOrder'), className: 'w-[16%]',
       render: line => (line.work_order ? (

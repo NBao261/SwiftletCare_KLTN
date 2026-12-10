@@ -19,7 +19,7 @@ export function splitPlans(plans: InstallationPlan[]): { open: InstallationPlan 
 }
 
 export function planProgress(plan: Pick<InstallationPlan, 'devices'>): { commissioned: number; total: number } {
-  return { commissioned: plan.devices.filter(line => line.state === 'COMMISSIONED').length, total: plan.devices.length }
+  return { commissioned: plan.devices.filter(line => line.state === 'COMMISSIONED' && !line.node?.decommissioned_at).length, total: plan.devices.length }
 }
 
 export type PlanActor = 'owner' | 'technician'

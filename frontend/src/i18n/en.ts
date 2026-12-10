@@ -585,6 +585,7 @@ const en: Record<string, string> = {
   'Trong kho': 'In stock',
   'Đang dùng': 'In service',
   'Đã gỡ khỏi trang trại': 'Released',
+  'Đã gỡ khỏi nhà': 'Removed from the house',
   'Đã thu hồi': 'Revoked',
   'Cấp lại mã kích hoạt': 'Re-issue activation key',
   'Cấp lại mật khẩu kết nối': 'Re-issue connection password',

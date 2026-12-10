@@ -9804,6 +9804,7 @@ components:
                   device_id: { type: string }
                   status: { type: string, enum: [PENDING, ONLINE, OFFLINE] }
                   first_seen: { type: string, format: date-time, nullable: true, description: "Heartbeat gần nhất" }
+                  decommissioned_at: { type: string, format: date-time, nullable: true, description: "Thiết bị đã bị gỡ khỏi nhà sau khi lắp (dòng không còn vận hành, máy kho thôi bị kế hoạch giữ)" }
               problem:
                 type: object
                 nullable: true

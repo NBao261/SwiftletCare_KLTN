@@ -336,8 +336,8 @@ async function presentPlan(plan: IInstallationPlan) {
     Zone.find({ _id: { $in: lines.map(d => d.zone_id).filter(Boolean) } }).select('name').lean(),
     ProvisionedDevice.find({ _id: { $in: lines.flatMap(d => [d.provisioned_device_id, d.problem?.provisioned_device_id]).filter(Boolean) } }).select('device_id').lean(),
     WorkOrder.find({ _id: { $in: lines.map(d => d.work_order_id).filter(Boolean) } }).select('status photos checklist commission_check').lean(),
-    SensorNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat').lean(),
-    CameraNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat').lean(),
+    SensorNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat decommissioned_at').lean(),
+    CameraNode.find({ _id: { $in: lines.map(d => d.node_id).filter(Boolean) } }).select('device_id status last_heartbeat decommissioned_at').lean(),
   ])
   const zoneName = new Map(zones.map(z => [String(z._id), z.name]))
   const deviceId = new Map(entries.map(e => [String(e._id), e.device_id]))
@@ -365,7 +365,10 @@ async function presentPlan(plan: IInstallationPlan) {
           photos: wo.photos.length + wo.checklist.filter(item => item.photo).length,
           missing: wo.commission_check?.missing ?? [],
         } : null,
-        node: registered ? { _id: registered._id, device_id: registered.device_id, status: registered.status, first_seen: registered.last_heartbeat ?? null } : null,
+        node: registered ? {
+          _id: registered._id, device_id: registered.device_id, status: registered.status, first_seen: registered.last_heartbeat ?? null,
+          decommissioned_at: registered.decommissioned_at ?? null,
+        } : null,
         problem: line.problem ? {
           kind: line.problem.kind, note: line.problem.note ?? null, at: line.problem.at,
           photo_url: line.problem.photo ? problemPhoto.get(line.problem.photo) ?? null : null,

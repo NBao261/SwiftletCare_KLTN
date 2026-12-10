@@ -91,7 +91,9 @@ export default function InstallationPlanDrawer({ plan, onClose }: { plan: Instal
                       {t(line.kind === 'SENSOR' ? 'Bộ điều khiển' : 'Camera đếm chim')}
                       {line.zone_name && <span className="font-normal text-warmGray"> · {line.zone_name}</span>}
                     </span>
-                    <Badge tone={line.state === 'REPLACEMENT_REQUESTED' ? 'warning' : 'neutral'}>{installationLineStateDict[lang][line.state]}</Badge>
+                    <Badge tone={line.state === 'REPLACEMENT_REQUESTED' ? 'warning' : 'neutral'}>
+                      {line.node?.decommissioned_at ? t('Đã gỡ khỏi nhà') : installationLineStateDict[lang][line.state]}
+                    </Badge>
                   </div>
                   {line.device_id && <span className="text-small text-graphite">{t('Thiết bị đã cấp: {{id}}', { id: line.device_id })}</span>}
                   {line.problem && (
