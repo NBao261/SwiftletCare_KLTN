@@ -68,6 +68,18 @@ describe('tiến trình chờ thiết bị kết nối', () => {
       expect(evaluateSetup({ ...camera, cameraStatus: 'OK' }).verdict).toBe('ready')
     })
 
+    it('online quá 15 phút mà vẫn chưa có hình thì kết thúc chờ, không kẹt ở 00:00', () => {
+      const late = { ...camera, now: registeredMs + SETUP_TIMEOUT_MS + 1000 }
+      expect(evaluateSetup({ ...late, cameraStatus: 'AUTH_FAILED' }).verdict).toBe('no-video')
+      expect(evaluateSetup({ ...late, cameraStatus: 'OK' }).verdict).toBe('ready')
+    })
+
+    it('vừa sửa địa chỉ (mở lại màn chờ) thì được chờ lại đủ 15 phút', () => {
+      const progress = evaluateSetup({ ...camera, cameraStatus: 'AUTH_FAILED', startedAt: registeredMs + SETUP_TIMEOUT_MS, now: registeredMs + SETUP_TIMEOUT_MS + 1000 })
+      expect(progress.verdict).toBe('waiting')
+      expect(progress.remainingMs).toBe(SETUP_TIMEOUT_MS - 1000)
+    })
+
     it('nói đúng lý do khi camera IP không có hình', () => {
       expect(evaluateSetup({ ...camera, cameraStatus: 'AUTH_FAILED' }).steps[2]).toMatchObject({ state: 'failed', detail: 'Sai tài khoản hoặc mật khẩu camera' })
       expect(evaluateSetup({ ...camera, cameraStatus: 'UNREACHABLE' }).steps[2].detail).toBe('Không kết nối được camera')

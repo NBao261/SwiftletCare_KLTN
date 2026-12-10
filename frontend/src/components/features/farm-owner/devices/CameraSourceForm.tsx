@@ -98,12 +98,11 @@ export default function CameraSourceForm({ cameraId, update, submitLabel, onSave
         <>
           {showStatus && (
             <>
-            <p className="flex flex-wrap items-center gap-2 text-sm text-charcoal">
-              <span className="text-warmGray">{t('source.status')}:</span>
-              <Badge tone={status ? CAMERA_STATUS_TONE[status] : 'neutral'}>{t(status ? `cameraStatus.${status}` : 'cameraStatus.unknown')}</Badge>
-              {source.data.camera_status_at && <span className="text-xs text-warmGray">{dateTime(source.data.camera_status_at)}</span>}
-            </p>
-
+              <p className="flex flex-wrap items-center gap-2 text-sm text-charcoal">
+                <span className="text-warmGray">{t('source.status')}:</span>
+                <Badge tone={status ? CAMERA_STATUS_TONE[status] : 'neutral'}>{t(status ? `cameraStatus.${status}` : 'cameraStatus.unknown')}</Badge>
+                {source.data.camera_status_at && <span className="text-xs text-warmGray">{dateTime(source.data.camera_status_at)}</span>}
+              </p>
               {status !== 'NO_SOURCE' && <CameraSourceHelp status={status} />}
             </>
           )}

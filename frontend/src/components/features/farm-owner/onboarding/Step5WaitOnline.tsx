@@ -149,6 +149,29 @@ export function Step5WaitOnline({ data, onSuccess, onRetry, leaveLabel: leaveLab
     )
   }
 
+  // Camera đếm chim đã online mà chưa có hình: sửa địa chỉ, hoặc rời trang và làm tiếp sau
+  const videoActions = (
+    <div className="flex w-full max-w-xs flex-col gap-2">
+      <Button variant="secondary" onClick={onRetry} className="w-full justify-center">{t('wait.editSource')}</Button>
+      <button type="button" onClick={onSuccess} className="text-sm text-warmGray hover:text-charcoal">{t('wait.skip')}</button>
+    </div>
+  )
+
+  if (verdict === 'no-video') {
+    return (
+      <div className="flex flex-col items-center gap-5 text-center">
+        {failureIcon}
+        <div>
+          <h2 className="text-lg font-bold text-charcoal">{t('wait.noVideoTitle')}</h2>
+          <p className="mt-1 text-sm text-warmGray">{t('wait.noVideoHint')}</p>
+        </div>
+        <StepList steps={steps} />
+        <CameraSourceHelp status={camera?.camera_status} className="w-full max-w-sm text-left" />
+        {videoActions}
+      </div>
+    )
+  }
+
   if (verdict === 'timed-out') {
     return (
       <div className="flex flex-col items-center gap-5 text-center">
@@ -216,10 +239,10 @@ export function Step5WaitOnline({ data, onSuccess, onRetry, leaveLabel: leaveLab
 
       {/* Camera đếm chim đã online mà chưa có hình: nói việc cần kiểm và cho sửa địa chỉ */}
       {isCamera && online && (
-        <div className="flex w-full max-w-sm flex-col gap-2 text-left">
-          {camera?.camera_status && camera.camera_status !== 'NO_SOURCE' && <CameraSourceHelp status={camera.camera_status} />}
-          <Button variant="secondary" size="sm" className="self-center" onClick={onRetry}>{t('wait.editSource')}</Button>
-        </div>
+        <>
+          {camera?.camera_status && camera.camera_status !== 'NO_SOURCE' && <CameraSourceHelp status={camera.camera_status} className="w-full max-w-sm text-left" />}
+          {videoActions}
+        </>
       )}
     </div>
   )
