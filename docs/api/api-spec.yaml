@@ -728,7 +728,7 @@ paths:
         - { name: kind, in: query, schema: { type: string, enum: [SENSOR, CAMERA] } }
         - { name: claimed, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa kích hoạt" }
         - { name: revoked, in: query, schema: { type: string, enum: ["true", "false"] }, description: "Đã/chưa bị thu hồi" }
-        - { name: available, in: query, schema: { type: string, enum: ["true"] }, description: "Chỉ máy cấp được (màn cấp máy cho kế hoạch lắp đặt và phiếu chờ máy thay): chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho dòng của kế hoạch mở hay phiếu chờ máy thay, không bị báo thiếu hay hỏng ở kế hoạch mở; đi cùng `deviceId`, `revoked` thì vẫn giữ các điều kiện này" }
+        - { name: available, in: query, schema: { type: string, enum: ["true"] }, description: "Chỉ máy cấp được (màn cấp máy cho kế hoạch lắp đặt và phiếu chờ máy thay): chưa thu hồi, không đang dùng ở nhà yến nào, chưa cấp cho dòng chưa lắp của kế hoạch mở (dòng đã lắp rồi gỡ thì máy rảnh lại) hay phiếu chờ máy thay, không bị báo thiếu hay hỏng ở kế hoạch mở; đi cùng `deviceId`, `revoked` thì vẫn giữ các điều kiện này" }
         - { name: deviceId, in: query, schema: { type: string, pattern: "^[A-Za-z0-9_-]+$" }, description: "Đúng một mã: màn nạp tìm mục kho của bo mạch đang cắm" }
         - { name: chipMac, in: query, schema: { type: string, pattern: "^[0-9A-Fa-f]{12}$" }, description: "MAC của chip: bo đã nạp mà mất mã (nạp lại toàn bộ chip) vẫn tìm được mục kho" }
         - { $ref: "#/components/parameters/Page" }
@@ -1046,7 +1046,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "Thiết bị đang hoạt động ở một farm, hoặc đã bị thu hồi"
+          description: "`DEVICE_IN_SERVICE`: thiết bị đang hoạt động ở một farm; `DEVICE_RESERVED`: đã cấp cho dòng chưa lắp của kế hoạch lắp đặt hay cho phiếu thay máy đang mở; hoặc đã bị thu hồi"
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
         "422": { $ref: "#/components/responses/ValidationError" }
 
@@ -1073,7 +1073,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "Thiết bị đang dùng ở một farm (gỡ trước rồi mới cấp lại), hoặc đã bị thu hồi"
+          description: "`DEVICE_IN_SERVICE`: thiết bị đang dùng ở một farm (gỡ trước rồi mới cấp lại); hoặc đã bị thu hồi"
           content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } }
 
   /admin/provisioned-devices/{id}/setup-code:
