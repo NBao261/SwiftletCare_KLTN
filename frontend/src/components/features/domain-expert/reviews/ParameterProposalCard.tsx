@@ -36,7 +36,8 @@ const GROUP_TITLE: Record<ProposalGroup, string> = translated({
 });
 
 const SOURCE_LABEL: Record<ParameterReviewSource, string> = translated({
-  OWNER: 'Chủ nhà yến',
+  // Chủ nhà yến không còn đề xuất tham số (từ 09/12/2026); nhãn chỉ cho đề xuất cũ
+  OWNER: 'Chủ nhà yến (đề xuất cũ)',
   TECHNICIAN: 'Kỹ thuật viên',
   FALSE_ALERT_REVIEW: 'Hệ thống, cảnh báo giả lặp lại',
 });

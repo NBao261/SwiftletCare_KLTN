@@ -8,6 +8,9 @@ COPY frontend/ ./
 # Trang WHEP đi qua cùng tên miền ở /stream (Nginx chuyển tới MediaMTX), không cần tên miền riêng cho video
 ARG VITE_STREAM_URL=/stream
 ENV VITE_STREAM_URL=$VITE_STREAM_URL
+# Khoá Vietmap nằm trong bản build (khoá phía trình duyệt); trống thì bản đồ dùng OpenStreetMap
+ARG VITE_VIETMAP_API_KEY=
+ENV VITE_VIETMAP_API_KEY=$VITE_VIETMAP_API_KEY
 RUN npm run build
 
 FROM nginx:1.27-alpine

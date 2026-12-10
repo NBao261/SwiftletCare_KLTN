@@ -120,7 +120,7 @@ export default function DomainExpertQueuePage() {
         {rows.length === 0 ? (
           <FilteredEmptyState
             title={t('Không có việc gì đang chờ')}
-            description={t('Cảnh báo cần kết luận, thay đổi và đề xuất của chủ nhà yến sẽ hiện ở đây.')}
+            description={t('Cảnh báo cần kết luận, thay đổi tham số cần duyệt và đề xuất sẽ hiện ở đây.')}
             onShowAll={tab !== 'all' && total > 0 ? () => setTab('all') : undefined}
           />
         ) : (

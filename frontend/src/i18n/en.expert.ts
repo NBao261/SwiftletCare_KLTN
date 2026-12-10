@@ -231,7 +231,7 @@ const enExpert: Record<string, string> = {
   'Loại việc': 'Task type',
   'Nhà': 'House',
   'còn {{n}} việc': '{{n}} more',
-  'Cảnh báo cần kết luận, thay đổi và đề xuất của chủ nhà yến sẽ hiện ở đây.': 'Alerts to give a verdict on, and changes and proposals from the Farm Owner, will show up here.',
+  'Cảnh báo cần kết luận, thay đổi tham số cần duyệt và đề xuất sẽ hiện ở đây.': 'Alerts to give a verdict on, parameter changes to review and proposals will show up here.',
   'Chọn trang trại ở thanh trên để xem việc đang chờ': 'Choose a farm in the bar above to see the pending tasks',
 
   // Hồ sơ cấu hình
@@ -306,7 +306,7 @@ const enExpert: Record<string, string> = {
   'Không thấy mục của thông báo này trong 100 mục mới nhất. Mục có thể đã bị xoá.': 'This notification\'s item is not among the 100 newest. It may have been deleted.',
   'Đổi bộ lọc hoặc xem mọi trạng thái.': 'Change the filter or view every status.',
   'Chưa có thay đổi tham số nào': 'No parameter changes yet',
-  'Thay đổi ngưỡng, hệ số mờ của chủ nhà yến sẽ hiện ở đây để chuyên gia xem lại.': "The Farm Owner's changes of thresholds and fuzzy coefficients appear here for the Domain Expert to review.",
+  'Thay đổi ngưỡng, hệ số mờ đã áp khi chủ nhà yến chấp nhận khuyến nghị sẽ hiện ở đây để chuyên gia xem lại.': 'Threshold and fuzzy coefficient changes applied when the Farm Owner accepts a recommendation appear here for the Domain Expert to review.',
   'Chưa có đề xuất hệ số mờ nào': 'No fuzzy coefficient proposals yet',
   'Báo cáo & kết luận': 'Reports & conclusions',
   'Viết kết luận gửi chủ nhà yến': 'Write conclusions for the Farm Owner',
@@ -391,7 +391,7 @@ const enExpert: Record<string, string> = {
   'Duyệt thay đổi tham số': 'Parameter change review',
   'Lọc theo trạng thái duyệt tham số': 'Filter by review status',
   'Lọc theo trạng thái đề xuất hệ số': 'Filter by proposal status',
-  'Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.': "Accept or revert the Farm Owner's changes of thresholds and fuzzy coefficients.",
+  'Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ đã áp khi chủ nhà yến chấp nhận khuyến nghị.': 'Accept or revert the threshold and fuzzy coefficient changes applied when the Farm Owner accepts a recommendation.',
   'Duyệt hoặc từ chối đề xuất hệ số mờ chủ nhà yến gửi lên.': 'Approve or reject the fuzzy coefficient proposals sent by the Farm Owner.',
 
   // Ngưỡng & hệ số mờ
@@ -642,6 +642,7 @@ const enExpert: Record<string, string> = {
   'Chờ quyết định': 'Awaiting a decision',
   'Đã áp dụng': 'Applied',
   'Hệ thống, cảnh báo giả lặp lại': 'System, repeated false alerts',
+  'Chủ nhà yến (đề xuất cũ)': 'Farm Owner (earlier proposal)',
   'Chuyên gia từ chối': 'Rejected by the expert',
   'Kiểm tại chỗ không thấy bất thường': 'Nothing unusual found on site',
   'Kỹ thuật viên báo động giả': 'False alarm reported by the technician',
@@ -669,8 +670,8 @@ const enExpert: Record<string, string> = {
   'Số đo tại chỗ': 'Value measured on site',
   'Xem phiếu công việc': 'View the work order',
   'Nhiều cảnh báo của nhóm này được kết luận là giả. Xem lại tham số.': 'Many alerts of this group were found to be false. Review the parameters.',
-  'Áp dụng hoặc từ chối đề xuất sửa tham số và đề xuất hệ số mờ.': 'Apply or reject parameter proposals and fuzzy coefficient proposals.',
-  'Đề xuất sửa tham số từ phiếu công việc và đề xuất hệ số mờ sẽ hiện ở đây.': 'Parameter proposals from work orders and fuzzy coefficient proposals appear here.',
+  'Áp dụng hoặc từ chối đề xuất sửa tham số của kỹ thuật viên, của hệ thống và đề xuất hệ số mờ.': 'Apply or reject parameter proposals from Farm Technicians and from the system, and fuzzy coefficient proposals.',
+  'Đề xuất của kỹ thuật viên khi báo cảnh báo nhầm, đề xuất của hệ thống và đề xuất hệ số mờ sẽ hiện ở đây.': 'Proposals from Farm Technicians who report a false alert, proposals from the system and fuzzy coefficient proposals appear here.',
   // Rà soát đóng cắt (ANALYTICS-FR-019, BR-48)
   'Rà soát bật tắt': 'Switching review',
   'Rà soát ngày {{date}}': 'Review of {{date}}',

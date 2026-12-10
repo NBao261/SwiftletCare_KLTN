@@ -17,6 +17,18 @@ const VIETNAM_VIEW: { center: L.LatLngTuple; zoom: number } = { center: [16.0, 1
 // Có vị trí: đủ gần để thấy từng mái nhà
 const PIN_ZOOM = 17;
 
+// Ô bản đồ Vietmap (nhãn tiếng Việt); chưa đặt khoá thì dùng OpenStreetMap
+const VIETMAP_API_KEY = import.meta.env.VITE_VIETMAP_API_KEY;
+const TILES = VIETMAP_API_KEY
+  ? {
+      url: `https://maps.vietmap.vn/tm/{z}/{x}/{y}{r}.png?apikey=${VIETMAP_API_KEY}`,
+      attribution: '&copy; <a href="https://vietmap.vn" target="_blank" rel="noreferrer">VIETMAP</a>',
+    }
+  : {
+      url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
+    };
+
 const PIN_ICON = L.divIcon({
   className: '',
   html: '<span class="block h-5 w-5 rounded-full border-[3px] border-white bg-charcoal shadow-lg"></span>',
@@ -24,7 +36,7 @@ const PIN_ICON = L.divIcon({
   iconAnchor: [10, 10],
 });
 
-// chọn vị trí farm trên bản đồ OpenStreetMap: bấm vào bản đồ hoặc kéo ghim
+// chọn vị trí farm trên bản đồ: bấm vào bản đồ hoặc kéo ghim
 export default function FarmLocationMap({ value, focusRequest, onPick }: FarmLocationMapProps): JSX.Element {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -37,10 +49,7 @@ export default function FarmLocationMap({ value, focusRequest, onPick }: FarmLoc
   useEffect(() => {
     if (!containerRef.current) return;
     const map = L.map(containerRef.current, { center: VIETNAM_VIEW.center, zoom: VIETNAM_VIEW.zoom });
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
-    }).addTo(map);
+    L.tileLayer(TILES.url, { maxZoom: 19, attribution: TILES.attribution }).addTo(map);
     map.on('click', event => onPickRef.current({ lat: event.latlng.lat, lng: event.latlng.lng }));
     // Modal mở có hiệu ứng: khung đổi cỡ thì Leaflet tính lại, không thì ô bản đồ bị xám một phần
     const observer = new ResizeObserver(() => map.invalidateSize());
