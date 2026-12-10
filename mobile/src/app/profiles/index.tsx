@@ -33,12 +33,14 @@ import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useLoadAllPages } from '@/hooks/ui/useLoadAllPages'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
+import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useAuthStore } from '@/stores/authStore'
 import type { ConfigProfile, ConfigProfileStatus } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
+import { getExpertOwnedNote } from '@/utils/settingsSection.utils'
 import {
   createProfileDraft,
   getConfigProfileStatusLabel,
@@ -60,7 +62,8 @@ function getProfileErrorMessage(error: unknown): string {
 }
 
 /** Hồ sơ cấu hình của trang trại (EXPERT-FR-014, 015): bộ ngưỡng, hệ số, tham số phát hiện và lịch loa mẫu để áp cho nhiều nhà cùng
- * lúc. Chủ trại và chuyên gia soạn bản nháp (soạn nhanh bằng "Lấy giá trị từ khu vực…"); chỉ chuyên gia duyệt và lưu trữ; chỉ chủ
+ * lúc. Chỉ chuyên gia soạn bản nháp (soạn nhanh bằng "Lấy giá trị từ khu vực…"), ở mọi farm (BR-22, Report 3 4.10.0);
+ * chỉ chuyên gia duyệt và lưu trữ; chỉ chủ
  * trại áp hồ sơ đã duyệt cho các nhà. Bản nháp chờ duyệt có nút "Duyệt" ngay trên dòng với chuyên gia. Mở từ thẻ "Chuyên môn của
  * trang trại" (tab Trang trại của chuyên gia), Cài đặt farm (chủ trại), hàng việc chờ và thông báo config_profile (?profileId) */
 export default function ConfigProfilesScreen() {
@@ -107,6 +110,8 @@ export default function ConfigProfilesScreen() {
   const [openedId, setOpenedId] = useState<string | null>(params.profileId ?? null)
   const openedQuery = useConfigProfile(openedId ?? undefined)
   const opened = profiles.find(profile => profile._id === openedId) ?? openedQuery.data ?? null
+  const currentFarmHasExpert = useFarmHasExpert(farmId)
+  const openedFarmHasExpert = useFarmHasExpert(opened?.farm_id ?? '')
   // Form soạn: null đóng; key mới mỗi lần mở để form bắt đầu từ bản nháp mới
   // profileId: sửa bản nháp đó; replacesId: bản mới thay một hồ sơ đã duyệt (chuyên gia duyệt xong thì lưu trữ bản cũ)
   const [form, setForm] = useState<{ draft: ProfileDraft; profileId?: string; replacesId?: string; key: number } | null>(null)
@@ -117,7 +122,10 @@ export default function ConfigProfilesScreen() {
   const applyProfile = useApplyConfigProfile()
 
   const canView = canPerform(user, 'viewConfigProfiles')
-  const canEdit = canPerform(user, 'editConfigProfileDraft')
+  // Soạn, sửa bản nháp: chỉ chuyên gia, ở mọi farm (BR-22, Report 3 4.10.0, backend 403 với chủ trại)
+  const canEdit = canPerform(user, 'editConfigProfileDraft', { farmHasExpert: currentFarmHasExpert })
+  const canEditOpened = canPerform(user, 'editConfigProfileDraft', { farmHasExpert: openedFarmHasExpert })
+  const lockedNote = getExpertOwnedNote(user?.role, currentFarmHasExpert)
   const canDecide = canPerform(user, 'decideConfigProfile')
   const canApply = canPerform(user, 'applyConfigProfile')
   if (!canView) return <Redirect href="/(tabs)/home" />
@@ -334,6 +342,11 @@ export default function ConfigProfilesScreen() {
             accessibilityLabel={t('Lọc hồ sơ theo trạng thái')}
           />
           <Card>{renderList()}</Card>
+          {lockedNote && (
+            <Text variant="small" color={palette.textSecondary}>
+              {lockedNote}
+            </Text>
+          )}
           <Text variant="small" color={palette.textSecondary}>
             {t(
               'Hồ sơ là bộ ngưỡng, hệ số và tham số mẫu. Bản nháp cần chuyên gia duyệt; hồ sơ đã duyệt thì chủ trại áp cho nhiều nhà một lần.',
@@ -343,7 +356,7 @@ export default function ConfigProfilesScreen() {
       </View>
       <ProfileDetailSheet
         profile={form || applyTarget ? null : opened}
-        canEdit={canEdit}
+        canEdit={canEditOpened}
         canDecide={canDecide}
         canApply={canApply}
         isDeciding={decideProfile.isPending}

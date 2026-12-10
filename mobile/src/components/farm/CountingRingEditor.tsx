@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Circle, G, Polygon, Text as SvgText } from 'react-native-svg'
 import { useEvent } from 'expo'
 import { VideoView, type VideoPlayer } from 'expo-video'
-import { CaretRightIcon, PlusIcon, TrashIcon } from 'phosphor-react-native'
+import { CaretRightIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ChangeHistorySheet } from '@/components/common/ChangeHistorySheet'
 import { AppHeader } from '@/components/layout/AppHeader'
@@ -58,8 +58,10 @@ interface CountingRingEditorProps {
   player: VideoPlayer
   // Câu báo khi chưa có hình (camera mất kết nối, không mở được luồng…); vẫn chỉnh được vòng đang lưu
   videoMessage: string | null
-  // Chủ trại trên farm có chuyên gia: dòng "chuyên gia sẽ xem lại" (BR-22 nhóm A); null thì không hiện
-  reviewNote: string | null
+  // Được vẽ, chỉnh, lưu vòng (BR-22, Report 3 4.10.0: chỉ chuyên gia); false là chủ trại: chỉ xem, các nút khoá
+  canEdit: boolean
+  // Mở ở chế độ xem, bấm "Sửa vòng đếm" mới chỉnh được (chuyên gia, user 09/12/2026); false thì chỉnh được ngay
+  startsInViewMode: boolean
   onClose: () => void
 }
 
@@ -67,8 +69,16 @@ interface CountingRingEditorProps {
 // ô vòng chim ra (chim bay vào vòng là ra khỏi nhà) nét lime, ô vòng chim về nét xanh — lưu lên backend thành 2 vòng như api-spec.
 // Kéo từng điểm cho ôm sát miệng lỗ ra vào; hai điểm ở cạnh giữa dùng chung nên kéo thì cả hai ô cùng đổi. Tối đa 2 khung (4 vòng).
 // Vòng lẻ vẽ trên web vẫn sửa được, kéo độc lập. Camera chưa có vòng riêng thì mở sẵn một khung; vòng mặc định của camera đếm chim
-// hiện nét đứt để tham khảo
-export function CountingRingEditor({ camera, player, videoMessage, reviewNote, onClose }: CountingRingEditorProps) {
+// hiện nét đứt để tham khảo. Không được chỉnh (canEdit false) thì vẫn xem vòng và lịch sử, không kéo được và các nút khoá;
+// startsInViewMode thì cũng khoá như vậy cho tới khi bấm "Sửa vòng đếm"
+export function CountingRingEditor({
+  camera,
+  player,
+  videoMessage,
+  canEdit,
+  startsInViewMode,
+  onClose,
+}: CountingRingEditorProps) {
   const palette = usePalette()
   const insets = useSafeAreaInsets()
   const { width: windowWidth } = useWindowDimensions()
@@ -79,9 +89,11 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
   const frameHeight = frameWidth / aspectRatio
   const savedRings = useMemo(() => (camera ? ringsOfCamera(camera) : []), [camera])
   const defaultRings = camera?.default_rings ?? []
-  // Chưa có vòng riêng thì mở sẵn một khung đôi ở giữa khung hình
+  // Đang ở chế độ chỉnh: kéo điểm, thêm, bỏ, lưu được
+  const [isEditing, setEditing] = useState(canEdit && !startsInViewMode)
+  // Chưa có vòng riêng thì mở sẵn một khung đôi ở giữa khung hình; đang xem thì chỉ hiện vòng đang lưu
   const [rings, setRings] = useState<CountingRing[]>(() =>
-    savedRings.length > 0 ? savedRings : createRingPair(pickFreePairCenter([]), aspectRatio),
+    savedRings.length > 0 || !isEditing ? savedRings : createRingPair(pickFreePairCenter([]), aspectRatio),
   )
   const [activeIndex, setActiveIndex] = useState(0)
   // Người dùng đã chạm vào bản nháp chưa: chỉ hỏi "bỏ thay đổi" khi đã chỉnh, không hỏi khi chỉ mở ra xem
@@ -113,7 +125,8 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
     runOnJS: true,
     minDistance: 0,
     onBegin: event => {
-      const vertex = findNearestVertex(rings, { x: event.x, y: event.y }, frame, TOUCH_RADIUS, activeIndex)
+      // Chỉ xem: không bắt góc để kéo, chạm khung vẫn chọn được vòng
+      const vertex = isEditing ? findNearestVertex(rings, { x: event.x, y: event.y }, frame, TOUCH_RADIUS, activeIndex) : null
       if (vertex) {
         dragStart.current = {
           vertices: findLinkedVertices(rings, vertex),
@@ -137,6 +150,12 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
       dragStart.current = null
     },
   })
+
+  // Bấm "Sửa vòng đếm": mở khoá chỉnh; camera chưa có vòng riêng thì dựng sẵn khung gợi ý như khi vào thẳng chế độ chỉnh
+  const startEditing = () => {
+    setEditing(true)
+    if (rings.length === 0) setRings(createRingPair(pickFreePairCenter([]), aspectRatio))
+  }
 
   // Thêm một khung đôi (2 vòng) ở chỗ còn trống; còn chỗ cho 2 vòng nữa mới thêm được
   const canAddFrame = canAddRingFrame(rings)
@@ -249,7 +268,7 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
     <Modal visible={camera !== null} animationType="slide" statusBarTranslucent onRequestClose={requestClose}>
       {/* Modal là cây giao diện riêng: cử chỉ kéo góc chỉ chạy khi có GestureHandlerRootView trong đó */}
       <GestureHandlerRootView style={[styles.screen, { backgroundColor: palette.background }]}>
-        <AppHeader title={t('Vẽ vòng đếm của camera')} onBack={requestClose} />
+        <AppHeader title={isEditing ? t('Vẽ vòng đếm của camera') : t('Vòng đếm của camera')} onBack={requestClose} />
         {/* Khung hình nằm ngoài vùng cuộn: kéo góc không làm cuộn trang, cuộn xuống phần nút vẫn thấy khung */}
         <View style={{ width: frameWidth, height: frameHeight, backgroundColor: palette.inverse }}>
           {videoMessage ? (
@@ -285,16 +304,22 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
             <View
               style={StyleSheet.absoluteFill}
               accessible
-              accessibilityLabel={t('Khung hình camera: kéo các góc của khung để chỉnh vòng đếm')}
+              accessibilityLabel={
+                isEditing
+                  ? t('Khung hình camera: kéo các góc của khung để chỉnh vòng đếm')
+                  : t('Khung hình camera: chạm một khung để chọn vòng')
+              }
             />
           </GestureDetector>
         </View>
         <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }} showsVerticalScrollIndicator={false}>
           <View style={styles.content}>
             <Text variant="small" color={palette.textSecondary}>
-              {t(
-                'Mỗi camera chỉ một khung gồm 2 ô liền nhau: ô chim ra và ô chim về. Kéo các điểm cho ôm sát miệng lỗ ra vào; hai điểm ở giữa dùng chung cho hai ô.',
-              )}
+              {isEditing
+                ? t(
+                    'Mỗi camera chỉ một khung gồm 2 ô liền nhau: ô chim ra và ô chim về. Kéo các điểm cho ôm sát miệng lỗ ra vào; hai điểm ở giữa dùng chung cho hai ô.',
+                  )
+                : t('Mỗi camera chỉ một khung gồm 2 ô liền nhau: ô chim ra và ô chim về.')}
             </Text>
             <View style={styles.legend}>
               <View style={styles.legendItem}>
@@ -322,7 +347,7 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
                   selectedId={String(activeIndex)}
                   onSelect={id => setActiveIndex(Number(id))}
                   placement="card"
-                  accessibilityLabel={t('Chọn vòng để sửa')}
+                  accessibilityLabel={isEditing ? t('Chọn vòng để sửa') : t('Chọn vòng để xem')}
                 />
               ) : (
                 <Text variant="body" weight="semiBold">
@@ -336,6 +361,7 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
                   color={palette.alert}
                   trailingIcon={TrashIcon}
                   onPress={removeActiveFrame}
+                  disabled={!isEditing}
                   style={styles.start}
                 />
               )}
@@ -344,10 +370,10 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
                 variant="outline"
                 size="sm"
                 trailingIcon={PlusIcon}
-                disabled={!canAddFrame}
+                disabled={!isEditing || !canAddFrame}
                 onPress={addFrame}
               />
-              {!canAddFrame && (
+              {isEditing && !canAddFrame && (
                 <Text variant="small" color={palette.textSecondary}>
                   {t('Camera đã có vòng đếm. Bỏ hết vòng để vẽ khung mới.')}
                 </Text>
@@ -382,20 +408,26 @@ export function CountingRingEditor({ camera, player, videoMessage, reviewNote, o
               entries={ringHistory}
               emptyText={t('Chưa đổi vòng đếm lần nào')}
             />
-            {reviewNote && (
-              <Text variant="small" color={palette.textSecondary}>
-                {reviewNote}
-              </Text>
-            )}
             <FormMessage message={updateRing.error ? getCountingRingErrorMessage(updateRing.error) : null} />
             <FormMessage tone="success" message={savedMessage} />
-            <Button label={t('Lưu vòng đếm')} onPress={save} disabled={!canSave} loading={updateRing.isPending} />
+            {canEdit && !isEditing ? (
+              <Button label={t('Sửa vòng đếm')} trailingIcon={PencilSimpleIcon} onPress={startEditing} />
+            ) : (
+              <Button label={t('Lưu vòng đếm')} onPress={save} disabled={!isEditing || !canSave} loading={updateRing.isPending} />
+            )}
+            {!canEdit && (
+              <Text variant="small" color={palette.textSecondary}>
+                {t(
+                  'Chỉ chuyên gia được chỉnh vòng đếm. Bạn vẫn xem được các vòng đang dùng và lịch sử thay đổi.',
+                )}
+              </Text>
+            )}
             {savedRings.length > 0 && (
               <Button
                 label={t('Dùng lại vòng mặc định')}
                 variant="link"
                 onPress={confirmUseDefault}
-                disabled={updateRing.isPending}
+                disabled={!isEditing || updateRing.isPending}
                 style={styles.centerButton}
               />
             )}

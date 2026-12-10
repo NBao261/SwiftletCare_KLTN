@@ -2,14 +2,13 @@ import { SlidersHorizontalIcon } from 'phosphor-react-native'
 import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSection'
 import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateFuzzyTuning } from '@/hooks/farm/useUpdateFuzzyTuning'
 import { useAuthStore } from '@/stores/authStore'
 import type { Zone } from '@/types'
 import { getFuzzyTuningLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { FUZZY_TUNING_RULES, type FuzzyNumberKey } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -28,7 +27,6 @@ interface FuzzyTuningSectionProps {
 export function ExpertFuzzyTuningSection({ zone, farmId, editor, onSaved }: FuzzyTuningSectionProps) {
   const user = useAuthStore(state => state.user)
   const updateFuzzyTuning = useUpdateFuzzyTuning()
-  const reviewNote = useExpertReviewNote(farmId)
   const pendingText = useSectionPendingText(farmId)('fuzzy', { zoneId: zone._id })
 
   return (
@@ -39,7 +37,7 @@ export function ExpertFuzzyTuningSection({ zone, farmId, editor, onSaved }: Fuzz
       pendingText={pendingText}
       subtitle={t('Cách phun sương và quạt phản ứng quanh ngưỡng')}
       scopeLabel={zone.name}
-      footerNote={joinFooterNotes(t('Lưu xong áp dụng ngay cho khu vực'), reviewNote)}
+      footerNote={t('Lưu xong áp dụng ngay cho khu vực')}
       keys={FUZZY_KEYS}
       rules={FUZZY_TUNING_RULES}
       values={zone.fuzzy_tuning}
@@ -60,7 +58,7 @@ export function ExpertFuzzyTuningSection({ zone, farmId, editor, onSaved }: Fuzz
           onDone={onSaved}
         />
       }
-      onSaved={message => onSaved(withExpertReviewMessage(message, reviewNote))}
+      onSaved={onSaved}
     />
   )
 }

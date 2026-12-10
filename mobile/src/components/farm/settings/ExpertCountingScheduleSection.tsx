@@ -14,7 +14,6 @@ import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { useCountingSchedule } from '@/hooks/farm/useCountingSchedule'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateCountingSchedule } from '@/hooks/farm/useUpdateCountingSchedule'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -34,7 +33,7 @@ import {
 } from '@/utils/countingSchedule.utils'
 import { getCountingWindowSourceLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { t } from '@/utils/i18n.utils'
 
 const SECTION_SKELETON_HEIGHT = 72
@@ -245,9 +244,7 @@ export function ExpertCountingScheduleSection({ house, editor, onSaved }: Counti
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const canEdit = canPerform(user, 'editCountingSchedule')
-  const reviewNote = useExpertReviewNote(house.farm_id)
   const pendingText = useSectionPendingText(house.farm_id)('counting_schedule', { houseId: house._id })
-  const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
   const scheduleQuery = useCountingSchedule(house._id)
   const id = getSettingsSectionId('counting-schedule')
   const isEditing = editor.isEditing(id)
@@ -289,10 +286,10 @@ export function ExpertCountingScheduleSection({ house, editor, onSaved }: Counti
       onToggle={() => editor.toggle(id)}
       onEdit={canEdit ? () => editor.startEditing(id) : undefined}
       isEditing={isEditing}
-      footerNote={canEdit ? joinFooterNotes(t('Lịch mới áp từ ngày mai; các phiên hôm nay giữ khung cũ'), reviewNote) : undefined}
+      footerNote={canEdit ? t('Lịch mới áp từ ngày mai; các phiên hôm nay giữ khung cũ') : undefined}
     >
       {isEditing ? (
-        <CountingScheduleEditor house={house} view={view} editor={editor} onSaved={showSaved} startWith={startWith} />
+        <CountingScheduleEditor house={house} view={view} editor={editor} onSaved={onSaved} startWith={startWith} />
       ) : (
         <>
           <ScheduleTables schedule={view.schedule} view={view} />

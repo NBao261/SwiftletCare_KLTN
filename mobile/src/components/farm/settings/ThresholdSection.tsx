@@ -11,15 +11,13 @@ import {
 } from '@/components/farm/settings/SettingsTable'
 import { useResetThresholds } from '@/hooks/farm/useResetThresholds'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
+import { useParameterEditAccess } from '@/hooks/farm/useParameterEditAccess'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateThresholds } from '@/hooks/farm/useUpdateThresholds'
-import { useAuthStore } from '@/stores/authStore'
 import type { Thresholds, Zone } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { getMetricLabel, getMetricUnit } from '@/utils/label.utils'
-import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import {
   formatStoredNumber,
   hasDraftErrors,
@@ -142,12 +140,8 @@ function ThresholdEditor({ zone, editor, onSaved }: Omit<ThresholdSectionProps, 
 // Mục "Ngưỡng môi trường" của một zone (ENV-FR-006): xem các ngưỡng (THRESHOLD_KEYS); chủ trại và chuyên gia bấm "Sửa" để chỉnh,
 // ô vuông ở chân card đặt lại mặc định hệ thống (ENV-FR-020)
 export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSectionProps) {
-  const user = useAuthStore(state => state.user)
-  const canEdit = canPerform(user, 'editThresholds')
-  const reviewNote = useExpertReviewNote(farmId)
+  const { canEdit, lockedNote } = useParameterEditAccess('editThresholds', farmId)
   const pendingText = useSectionPendingText(farmId)('thresholds', { zoneId: zone._id })
-  // Chủ trại trên farm có chuyên gia: câu báo đã lưu kèm lời nhắc chuyên gia sẽ xem lại (BR-22 nhóm A)
-  const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
   const resetThresholds = useResetThresholds()
   const id = getSettingsSectionId('thresholds', zone._id)
   const isEditing = editor.isEditing(id)
@@ -166,7 +160,7 @@ export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSec
           style: 'destructive',
           onPress: () =>
             resetThresholds.mutate(zone._id, {
-              onSuccess: () => showSaved(t('Đã đặt lại ngưỡng mặc định')),
+              onSuccess: () => onSaved(t('Đã đặt lại ngưỡng mặc định')),
               onError: error => NativeAlert.alert(t('Không đặt lại được'), getSettingsErrorMessage(error)),
             }),
         },
@@ -197,7 +191,7 @@ export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSec
       onToggle={() => editor.toggle(id)}
       onEdit={canEdit ? () => editor.startEditing(id) : undefined}
       isEditing={isEditing}
-      footerNote={canEdit ? joinFooterNotes(t('Lưu xong áp dụng ngay cho khu vực'), reviewNote) : undefined}
+      footerNote={canEdit ? t('Lưu xong áp dụng ngay cho khu vực') : (lockedNote ?? undefined)}
       footerTile={
         canEdit && !isEditing
           ? {
@@ -210,7 +204,7 @@ export function ThresholdSection({ zone, farmId, editor, onSaved }: ThresholdSec
       }
     >
       {isEditing ? (
-        <ThresholdEditor zone={zone} editor={editor} onSaved={showSaved} />
+        <ThresholdEditor zone={zone} editor={editor} onSaved={onSaved} />
       ) : (
         <>
           <SettingsTable columns={getColumns()} rows={viewRows} />

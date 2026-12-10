@@ -3,16 +3,14 @@ import { ArrowCounterClockwiseIcon, BirdIcon } from 'phosphor-react-native'
 import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSection'
 import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
+import { useParameterEditAccess } from '@/hooks/farm/useParameterEditAccess'
 import { useResetBirdCountTuning } from '@/hooks/farm/useResetBirdCountTuning'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateBirdCountTuning } from '@/hooks/farm/useUpdateBirdCountTuning'
-import { useAuthStore } from '@/stores/authStore'
 import type { BirdCountTuning, House } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { getBirdCountTuningLabel } from '@/utils/label.utils'
-import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { BIRD_COUNT_TUNING_RULES } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -25,15 +23,12 @@ interface BirdCountTuningSectionProps {
 }
 
 // Mục "Mức giảm tỷ lệ về tổ" của cả nhà (EXPERT-FR-008): giảm quá mức này so với kỳ trước thì báo LOW_RETURN_RATE. Chuyên gia và
-// chủ trại sửa, ô góc dưới đưa về mặc định 20 %. Farm có chuyên gia thì thay đổi của chủ trại áp ngay và mở mục duyệt (BR-22)
+// chủ trại sửa, ô góc dưới đưa về mặc định 20 %. Farm có chuyên gia thì chủ trại chỉ xem (BR-22, G-42)
 export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuningSectionProps) {
-  const user = useAuthStore(state => state.user)
-  const canEdit = canPerform(user, 'editBirdCountTuning')
-  const reviewNote = useExpertReviewNote(house.farm_id)
+  const { canEdit, lockedNote } = useParameterEditAccess('editBirdCountTuning', house.farm_id)
   const pendingText = useSectionPendingText(house.farm_id)('return_rate_drop', { houseId: house._id })
   const updateBirdCountTuning = useUpdateBirdCountTuning()
   const resetBirdCountTuning = useResetBirdCountTuning()
-  const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
 
   const confirmReset = () =>
     NativeAlert.alert(
@@ -46,7 +41,7 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
           style: 'destructive',
           onPress: () =>
             resetBirdCountTuning.mutate(house._id, {
-              onSuccess: () => showSaved(t('Đã khôi phục mức giảm tỷ lệ về tổ mặc định')),
+              onSuccess: () => onSaved(t('Đã khôi phục mức giảm tỷ lệ về tổ mặc định')),
               onError: error => NativeAlert.alert(t('Không khôi phục được'), getSettingsErrorMessage(error)),
             }),
         },
@@ -61,7 +56,7 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
       pendingText={pendingText}
       subtitle={t('Giảm quá mức này so với 7 ngày trước thì cảnh báo')}
       scopeLabel={t('Nhà')}
-      footerNote={canEdit ? joinFooterNotes(t('Áp dụng cho cả nhà'), reviewNote) : undefined}
+      footerNote={canEdit ? t('Áp dụng cho cả nhà') : (lockedNote ?? undefined)}
       footerTile={
         canEdit
           ? {
@@ -89,7 +84,7 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
           onDone={onSaved}
         />
       }
-      onSaved={showSaved}
+      onSaved={onSaved}
     />
   )
 }

@@ -116,7 +116,7 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
   }
   const statusText = camera ? withSimulatedLabel(getCameraStatusBadge(camera.status), camera.simulated) : '_'
 
-  // Mở trình vẽ vòng đếm; camera đang chờ bấm phát thì phát luôn để vẽ trên hình thật
+  // Mở màn vòng đếm; camera đang chờ bấm phát thì phát luôn để vẽ hoặc xem trên hình thật
   const openRingEditor = () => {
     if (autoplay.isWaitingForPlay) autoplay.playOnce()
     setRingEditorKey(key => key + 1)
@@ -124,13 +124,24 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
   }
   // Câu thay cho hình trong trình vẽ: chưa có luồng (đang hỏi dữ liệu di động) thì nói rõ, vẫn chỉnh được vòng đang lưu
   const ringEditorMessage = message?.text ?? (autoplay.shouldStream ? null : t('Camera chưa phát nên chưa thấy hình'))
+  // Nhãn nút vòng đếm: "Vẽ" khi mở ra là chỉnh được ngay, "Xem" khi mở ở chế độ xem (chuyên gia, chủ trại bị khoá)
+  const isDrawingOnOpen = ringAccess.canDraw && !ringAccess.startsInViewMode
+  const ringButtonLabel = isDrawingOnOpen ? t('Vẽ vòng đếm của camera') : t('Xem vòng đếm của camera')
   const cameraControls: CameraControl[] = [
     { icon: CaretUpIcon, label: t('Thu gọn camera'), onPress: () => setCollapsed(true) },
     { icon: MagnifyingGlassPlusIcon, label: t('Phóng to'), onPress: withControlsKept(zoom.zoomIn) },
     { icon: MagnifyingGlassMinusIcon, label: t('Thu nhỏ'), onPress: withControlsKept(zoom.zoomOut) },
     { icon: ArrowsOutIcon, label: t('Toàn màn hình'), onPress: withControlsKept(() => setFullscreen(true)) },
-    // Vẽ vòng đếm (VISION-FR-018): chuyên gia, chủ trại, kỹ thuật viên của nhà
-    ...(camera && ringAccess.canDraw ? [{ icon: PolygonIcon, label: t('Vẽ vòng đếm của camera'), onPress: openRingEditor }] : []),
+    // Vòng đếm (VISION-FR-018, BR-22): chuyên gia vẽ (mở ở chế độ xem, bấm Sửa); chủ trại chỉ xem, ở mọi farm (Report 3 4.10.0)
+    ...(camera && ringAccess.canView
+      ? [
+          {
+            icon: PolygonIcon,
+            label: ringButtonLabel,
+            onPress: openRingEditor,
+          },
+        ]
+      : []),
   ]
 
   if (isCollapsed) {
@@ -252,7 +263,8 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
         camera={isRingEditorOpen ? camera : null}
         player={player}
         videoMessage={ringEditorMessage}
-        reviewNote={ringAccess.reviewNote}
+        canEdit={ringAccess.canDraw}
+        startsInViewMode={ringAccess.startsInViewMode}
         onClose={() => setRingEditorOpen(false)}
       />
     </Animated.View>
