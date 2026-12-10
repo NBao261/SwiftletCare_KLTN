@@ -114,6 +114,7 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
   );
 
   // Biểu đồ khí: dải là "dưới mức cảnh báo", đoạn trên mức cảnh báo tô cam; NH3, CO2 không điều khiển quạt
+  // Đường là trung bình mỗi khoảng nên chú giải ghi rõ, đỉnh ngắn chỉ thấy ở ô "cao nhất trong kỳ"
   const gasChart = (gas: 'NH3' | 'CO2', values: Array<number | null>, max: number | undefined) => {
     if (!values.some(value => value !== null)) {
       return <ChartEmptyFrame message={t('env.gasEmpty', { gas })} className="h-48" />;
@@ -121,7 +122,7 @@ export default function EnvVariationCard({ zoneId, thresholds, thresholdHistory 
     const band = max === undefined ? undefined : { min: 0, max, label: t('env.gasBand', { max }) };
     return (
       // Nồng độ không âm: đáy trục giữ ở 0, không để khoảng nới 8% của trục kéo xuống số âm
-      <LineChartPanel title={t('env.gasTitle', { gas })} unit="ppm" yMin={0} labels={model.labels} series={[{ label: t('chart.indoor'), data: values, color: SERIES_COLORS.own }]} band={band} outOfRange={band && gasOver} formatValue={gas === 'NH3' ? oneDecimal : whole} heightClass="h-48" />
+      <LineChartPanel title={t('env.gasTitle', { gas })} unit="ppm" yMin={0} labels={model.labels} series={[{ label: t('chart.indoorAverage'), data: values, color: SERIES_COLORS.own }]} band={band} outOfRange={band && gasOver} formatValue={gas === 'NH3' ? oneDecimal : whole} heightClass="h-48" />
     );
   };
   const whole = (value: number) => exact(value, 0);

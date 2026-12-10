@@ -203,3 +203,10 @@ export function totalRainfall(outdoor: OutdoorWeatherPoint[]): number | null {
   }
   return total;
 }
+
+// Vị trí ghi nhãn trục thời gian: chỉ chỗ nhãn đổi (7 ngày có nhiều điểm cùng "dd/MM"), tối đa `limit` nhãn cách đều
+export function changingLabelIndexes(labels: string[], limit: number): Set<number> {
+  const changes = labels.flatMap((label, index) => (index === 0 || label !== labels[index - 1] ? [index] : []));
+  const step = Math.max(1, Math.ceil(changes.length / Math.max(1, limit)));
+  return new Set(changes.filter((_, order) => order % step === 0));
+}
