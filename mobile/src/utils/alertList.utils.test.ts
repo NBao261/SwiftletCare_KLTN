@@ -56,8 +56,9 @@ describe('resolveVerdictFilter', () => {
   })
 })
 describe('isInferredAlert', () => {
-  it('4 loại suy luận như backend', () => {
-    expect(isInferredAlert({ type: 'FORECAST_BREACH' })).toBe(true)
+  it('3 loại suy luận như backend; dự báo vượt ngưỡng do số đo quyết, không còn là suy luận (G-41)', () => {
+    expect(isInferredAlert({ type: 'SENSOR_ANOMALY' })).toBe(true)
+    expect(isInferredAlert({ type: 'FORECAST_BREACH' })).toBe(false)
     expect(isInferredAlert({ type: 'THRESHOLD_BREACH' })).toBe(false)
   })
 })
@@ -346,7 +347,7 @@ describe('isAlertHandled, splitHandledAlerts', () => {
   const acknowledgedDevice = buildAlert('a', { type: 'SENSOR_FAULT', status: 'ACKNOWLEDGED' })
   const resolvedDevice = buildAlert('r', { type: 'SENSOR_FAULT', status: 'RESOLVED' })
   // Suy luận đã tự đóng mà chưa kết luận vẫn là việc của chuyên gia
-  const closedPending = buildAlert('x', { type: 'FORECAST_BREACH', status: 'RESOLVED' })
+  const closedPending = buildAlert('x', { type: 'SENSOR_ANOMALY', status: 'RESOLVED' })
 
   it('suy luận: đã xử lý khi có kết luận; loại khác: khi không còn chờ xác nhận', () => {
     expect([pending, concluded, closedPending, openDevice, acknowledgedDevice, resolvedDevice].map(isAlertHandled)).toEqual([

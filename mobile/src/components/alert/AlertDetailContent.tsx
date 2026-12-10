@@ -30,7 +30,14 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { findHouseScreenBelow, getBirdTrendTarget } from '@/utils/navigation.utils'
 import type { Alert, RelayName } from '@/types'
-import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, isEnvironmentAlert } from '@/utils/alertDetail.utils'
+import {
+  buildAlertTimeline,
+  describeAlertDetail,
+  getAutoCloseText,
+  getForecastOutcome,
+  getForecastOutcomeLabel,
+  isEnvironmentAlert,
+} from '@/utils/alertDetail.utils'
 import { isInferredAlert } from '@/utils/alertList.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { withSimulatedLabel } from '@/utils/device.utils'
@@ -104,6 +111,8 @@ export function AlertDetailContent({ alertId, initialAlert, isReady, onLeave, on
   const canControl = canPerform(user, 'controlRelay') && isEnvironmentAlert(alert) && controllers.length > 0
   const selectedController = controllers.find(node => node._id === relaySelection?.controllerId) ?? null
   const detailLines = describeAlertDetail(alert)
+  // Cảnh báo "Sắp vượt ngưỡng" đã tự đóng: số đo cho biết dự báo trúng hay trượt (ALERT-FR-011, G-41)
+  const forecastOutcome = getForecastOutcome(alert)
   const occurrences = alert.occurrence_count ?? 1
   const lastSeen = alert.last_seen_at ?? alert.created_at
   const verdict = alert.expert_verdict
@@ -167,6 +176,13 @@ export function AlertDetailContent({ alertId, initialAlert, isReady, onLeave, on
           <StatRow label={t('Vị trí')} value={placeText} />
           {location?.deviceName && <StatRow label={t('Thiết bị')} value={location.deviceName} />}
           <StatRow label={t('Tự đóng')} value={getAutoCloseText(alert.type)} />
+          {forecastOutcome && (
+            <StatRow
+              label={t('Kết quả dự báo')}
+              value={getForecastOutcomeLabel(forecastOutcome)}
+              isWarning={forecastOutcome === 'REACHED'}
+            />
+          )}
           {alert.resolved_at && <StatRow label={t('Đã đóng lúc')} value={formatDateTime(alert.resolved_at)} />}
           {alert.escalated_at && <StatRow label={t('Đã báo chủ trại')} value={formatDateTime(alert.escalated_at)} isWarning />}
         </Card>
@@ -327,6 +343,10 @@ export function AlertDetailContent({ alertId, initialAlert, isReady, onLeave, on
         key={verdictResult ?? 'verdict-closed'}
         alertId={alert._id}
         result={verdictResult}
+        // Mở lại cùng kết luận thì ghi chú cũ có sẵn để sửa, như web
+        initialNote={verdict && verdict.result === verdictResult ? (verdict.note ?? '') : ''}
+        // Đổi bác bỏ sang đúng: cảnh báo trở lại trạng thái trước khi bị bác bỏ, như web
+        restoreStatus={alert.status === 'DISMISSED' && verdictResult === 'CONFIRMED' ? (alert.previous_status ?? 'ACTIVE') : null}
         onClose={() => setVerdictResult(null)}
         onDone={needsVisit => {
           setVerdictResult(null)

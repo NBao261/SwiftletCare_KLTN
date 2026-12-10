@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native'
 import { StatRow } from '@/components/analytics/StatRow'
+import { SessionReplayButton } from '@/components/camera-replay/SessionReplayButton'
 import { ChartFrame } from '@/components/charts/ChartFrame'
 import { MetricLineChart } from '@/components/charts/MetricLineChart'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -139,6 +140,7 @@ export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
             </View>
           ))
         )}
+        {evidence.recording && <SessionReplayButton recording={evidence.recording} isLowReturn />}
         <AlertList
           title={t('Tiếng ồn lạ của nhà trong ngày')}
           alerts={evidence.noise_alerts ?? []}
@@ -208,49 +210,53 @@ export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
           </ChartFrame>
         )
       })}
-      <ChartFrame
-        title={t('Chim ra / về 5 phút của nhà')}
-        summary={t('Chim ra, chim về 5 phút quanh lúc cảnh báo')}
-        height={MINI_CHART_HEIGHT}
-        isLoading={false}
-        isError={false}
-        isEmpty={buckets.length === 0}
-        emptyMessage={t('Thiếu dữ liệu (camera không gửi số đếm trong khoảng này)')}
-        onRetry={() => evidenceQuery.refetch()}
-        legend={[
-          { label: t('Ra'), color: palette.houseHealthy },
-          { label: t('Về'), color: palette.text },
-        ]}
-      >
-        {width => (
-          <MetricLineChart
-            width={width}
-            height={MINI_CHART_HEIGHT}
-            times={buckets.map(bucket => bucket.bucket_start)}
-            formatTime={formatVietnamTime}
-            series={[
-              {
-                key: 'exit',
-                label: t('Ra'),
-                color: palette.houseHealthy,
-                values: buckets.map(bucket => bucket.exit_count),
-              },
-              { key: 'entry', label: t('Về'), color: palette.text, values: buckets.map(bucket => bucket.entry_count) },
-            ]}
-            axis={{
-              base: 0,
-              top: getAxisBounds(
-                buckets.flatMap(bucket => [bucket.exit_count, bucket.entry_count]),
-                [0],
-              ).top,
-            }}
-            decimals={0}
-            unit=""
-            markerTime={alert.created_at}
-            fillArea={false}
-          />
-        )}
-      </ChartFrame>
+      {/* Số chim ra vào chỉ nói lên điều gì với tiếng ồn lạ (G-41): cảnh báo cảm biến không có số chim */}
+      {alert.type === 'NOISE_ANOMALY' && (
+        <ChartFrame
+          title={t('Chim ra / về 5 phút của nhà')}
+          summary={t('Chim ra, chim về 5 phút quanh lúc cảnh báo')}
+          height={MINI_CHART_HEIGHT}
+          isLoading={false}
+          isError={false}
+          isEmpty={buckets.length === 0}
+          emptyMessage={t('Thiếu dữ liệu (camera không gửi số đếm trong khoảng này)')}
+          onRetry={() => evidenceQuery.refetch()}
+          legend={[
+            { label: t('Ra'), color: palette.houseHealthy },
+            { label: t('Về'), color: palette.text },
+          ]}
+        >
+          {width => (
+            <MetricLineChart
+              width={width}
+              height={MINI_CHART_HEIGHT}
+              times={buckets.map(bucket => bucket.bucket_start)}
+              formatTime={formatVietnamTime}
+              series={[
+                {
+                  key: 'exit',
+                  label: t('Ra'),
+                  color: palette.houseHealthy,
+                  values: buckets.map(bucket => bucket.exit_count),
+                },
+                { key: 'entry', label: t('Về'), color: palette.text, values: buckets.map(bucket => bucket.entry_count) },
+              ]}
+              axis={{
+                base: 0,
+                top: getAxisBounds(
+                  buckets.flatMap(bucket => [bucket.exit_count, bucket.entry_count]),
+                  [0],
+                ).top,
+              }}
+              decimals={0}
+              unit=""
+              markerTime={alert.created_at}
+              fillArea={false}
+            />
+          )}
+        </ChartFrame>
+      )}
+      {evidence.recording && <SessionReplayButton recording={evidence.recording} isLowReturn={false} />}
       <AlertList
         title={t('Cảnh báo thiết bị chưa xử lý của khu vực')}
         alerts={deviceAlerts}
@@ -258,7 +264,9 @@ export function AlertEvidence({ alert, enabled }: AlertEvidenceProps) {
       />
       {earlierVerdicts}
       <Text variant="small" color={palette.textSecondary}>
-        {t('Số đo, số đếm chim và cảnh báo do hệ thống ghi lại; vạch cam là lúc cảnh báo.')}
+        {alert.type === 'NOISE_ANOMALY'
+          ? t('Số đo, số đếm chim và cảnh báo do hệ thống ghi lại; vạch cam là lúc cảnh báo.')
+          : t('Số đo và cảnh báo do hệ thống ghi lại; vạch cam là lúc cảnh báo.')}
       </Text>
     </View>
   )

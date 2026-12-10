@@ -30,7 +30,7 @@ import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import type { AlertSeverity, AlertType } from '@/types'
-import { buildVerdictStatsSummary, type InferredAlertFilter } from '@/utils/alertList.utils'
+import { INFERRED_ALERT_TYPES, buildVerdictStatsSummary, type InferredAlertFilter } from '@/utils/alertList.utils'
 import { getAlertTypeLabel, getSeverityLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
@@ -51,8 +51,6 @@ const VERDICT_TAB_LABELS: Record<VerdictTab, string> = {
   any: 'Tất cả',
 }
 
-// 4 loại cảnh báo suy luận, cùng thứ tự với web
-const INFERRED_TYPES: readonly AlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY', 'FORECAST_BREACH', 'LOW_RETURN_RATE']
 // Cảnh báo suy luận chỉ ở mức Trung bình và Thấp (BR-15)
 const INFERRED_SEVERITIES: readonly AlertSeverity[] = ['MEDIUM', 'LOW']
 
@@ -321,7 +319,7 @@ export default function AlertVerdictsScreen() {
         title={t('Loại cảnh báo')}
         options={[
           { id: ALL, label: t('Tất cả loại') },
-          ...INFERRED_TYPES.map(item => ({ id: item, label: getAlertTypeLabel(item) })),
+          ...INFERRED_ALERT_TYPES.map(item => ({ id: item, label: getAlertTypeLabel(item) })),
         ]}
         selectedId={type ?? ALL}
         onSelect={id => {

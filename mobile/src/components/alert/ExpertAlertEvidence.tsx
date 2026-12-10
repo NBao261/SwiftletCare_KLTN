@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { EarlierVerdictList } from '@/components/alert/EarlierVerdictList'
 import { StatRow } from '@/components/analytics/StatRow'
+import { SessionReplayButton } from '@/components/camera-replay/SessionReplayButton'
 import { ChartFrame } from '@/components/charts/ChartFrame'
 import { MetricLineChart } from '@/components/charts/MetricLineChart'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -162,6 +163,7 @@ export function ExpertAlertEvidence({ alert, enabled }: AlertEvidenceProps) {
             </View>
           ))
         )}
+        {evidence.recording && <SessionReplayButton recording={evidence.recording} isLowReturn />}
         <AlertList
           title={t('Tiếng ồn lạ của nhà trong ngày')}
           alerts={evidence.noise_alerts ?? []}
@@ -267,6 +269,7 @@ export function ExpertAlertEvidence({ alert, enabled }: AlertEvidenceProps) {
           )}
         </ChartFrame>
       )}
+      {evidence.recording && <SessionReplayButton recording={evidence.recording} isLowReturn={false} />}
       <OpenDeviceAlertsBox alerts={deviceAlerts} />
       {earlierVerdicts}
       <Text variant="small" color={palette.textSecondary}>
