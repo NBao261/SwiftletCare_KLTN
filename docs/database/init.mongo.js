@@ -1674,6 +1674,23 @@ ensureCollection("installationplans", {
         "bsonType": "string"
       }
     },
+    "skip_checklist": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "SENSOR": {
+          "bsonType": ["array", "null"],
+          "items": {
+            "bsonType": "number"
+          }
+        },
+        "CAMERA": {
+          "bsonType": ["array", "null"],
+          "items": {
+            "bsonType": "number"
+          }
+        }
+      }
+    },
     "devices": {
       "bsonType": ["array", "null"],
       "items": {

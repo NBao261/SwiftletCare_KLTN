@@ -33,6 +33,8 @@ export interface IInstallationPlan extends Document {
   return_reason?: string
   cancel_reason?: string
   extra_checklist: string[]
+  // Chỉ số các mục mặc định Chủ nhà yến bỏ chọn, theo loại thiết bị
+  skip_checklist?: Partial<Record<ProvisionedDeviceKind, number[]>>
   devices: Types.DocumentArray<IPlannedDevice & Types.Subdocument>
   submitted_at?: Date
   allocated_at?: Date
@@ -52,6 +54,10 @@ const installationPlanSchema = new Schema<IInstallationPlan>(
     return_reason: { type: String },
     cancel_reason: { type: String },
     extra_checklist: { type: [String], default: [] },
+    skip_checklist: {
+      SENSOR: { type: [Number], default: [] },
+      CAMERA: { type: [Number], default: [] },
+    },
     devices: [{
       kind:                  { type: String, enum: ['SENSOR', 'CAMERA'] satisfies ProvisionedDeviceKind[], required: true },
       zone_id:               { type: Schema.Types.ObjectId, ref: 'Zone' },

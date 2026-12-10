@@ -106,7 +106,8 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
     <FarmFrame
       title={<>{t('card.title')}{shown && <Badge tone="neutral">{t(`status.${shown.status}`)}</Badge>}</>}
       help={t('card.help')}
-      description={progress && progress.total > 0 ? t('card.progress', { done: progress.commissioned, total: progress.total }) : undefined}
+      // Bọc <span>: chuỗi trần bị FarmFrame cắt còn một dòng trên điện thoại
+      description={progress && progress.total > 0 ? <span>{t('card.progress', { done: progress.commissioned, total: progress.total })}</span> : undefined}
       action={(
         <div className="flex flex-wrap justify-end gap-2">
           {!open && actor === 'owner' && !isLoading && !isError && (
@@ -144,7 +145,26 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
       {shown?.status === 'DRAFT' && shown.return_reason && <ErrorNotice>{t('card.returned', { reason: shown.return_reason })}</ErrorNotice>}
       {shown?.status === 'CANCELLED' && shown.cancel_reason && <p className="text-sm text-warmGray">{t('card.cancelReason', { reason: shown.cancel_reason })}</p>}
       {actionError && <ErrorNotice>{actionError}</ErrorNotice>}
-      {shown && <DataTable columns={columns} rows={shown.devices} getRowKey={line => line._id} />}
+      {shown && (
+        <DataTable
+          columns={columns}
+          rows={shown.devices}
+          getRowKey={line => line._id}
+          // Điện thoại: mỗi thiết bị một thẻ, trạng thái và nút thấy ngay, không phải vuốt ngang
+          mobileCard={line => (
+            <div className="flex flex-col gap-2 text-sm">
+              {columns.map((column, index) => (column.key === 'note' ? (
+                <div key={column.key}>{column.render(line, index)}</div>
+              ) : (
+                <div key={column.key} className="flex items-start justify-between gap-3">
+                  <span className="label-caption shrink-0">{column.header}</span>
+                  <div className="flex min-w-0 flex-col items-end text-right">{column.render(line, index)}</div>
+                </div>
+              )))}
+            </div>
+          )}
+        />
+      )}
 
       {formPlan !== undefined && <InstallationPlanFormModal houseId={houseId} zones={zones} plan={formPlan} onClose={() => setFormPlan(undefined)} />}
       <InstallationReceiveModal planId={receivingId} onClose={() => setReceivingId(null)} />
@@ -158,7 +178,7 @@ export default function InstallationPlanCard({ houseId, zones, actor }: Installa
         onConfirm={() => {
           if (!open || !confirming?.device_id) return
           const deviceId = confirming.device_id
-          void run(() => receive.mutateAsync({ id: open._id, deviceId }), 'receive.confirmed').then(() => setConfirming(null))
+          void run(() => receive.mutateAsync({ id: open._id, deviceId }), 'receive.confirmed').then(isDone => { if (isDone) setConfirming(null) })
         }}
       />
       {open && <InstallationReportModal planId={open._id} line={reporting} onClose={() => setReporting(null)} />}
