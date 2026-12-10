@@ -133,6 +133,22 @@ export interface ControlPerformanceResponse {
   }>
 }
 
+// dự báo 60 phút tới (Holt trend tắt dần), sai số đánh giá lùi
+export interface MetricForecast {
+  history: Array<{ timestamp: string; value: number }>
+  forecast: Array<{ timestamp: string; value: number }>
+  alpha: number; beta: number
+  mae30: number | null; mae60: number | null
+}
+
+export interface ForecastResponse {
+  horizonMinutes: number; bucketMinutes: number
+  humidity: MetricForecast | null
+  temperature: MetricForecast | null
+  thresholds: Record<'humidity' | 'temperature', { min: number; max: number }>
+  predicted: { metric: 'humidity' | 'temperature'; direction: 'above' | 'below'; limit: number; value: number; minutesAhead: number } | null
+}
+
 // Một lần đổi relay của Zone (ENV-FR-031), mới nhất trước
 export interface RelayLogEntry {
   _id: string; node_id: string; device_id: string | null; at: string
@@ -188,6 +204,8 @@ export const analyticsApi = {
     api.get<ApiResponse<SwitchingReview>>('/analytics/switching-review', { params: { zoneId, date } }),
   autonomy: (zoneId: string, range: AnalyticsRange) =>
     api.get<ApiResponse<AutonomyResponse>>('/analytics/autonomy', { params: { zoneId, range } }),
+  forecast: (zoneId: string) =>
+    api.get<ApiResponse<ForecastResponse>>('/analytics/forecast', { params: { zoneId } }),
   controlPerformance: (zoneId: string, range: AnalyticsRange) =>
     api.get<ApiResponse<ControlPerformanceResponse>>('/analytics/control/performance', { params: { zoneId, range } }),
   envSummary: (zoneId: string, range: AnalyticsRange) =>
