@@ -314,7 +314,7 @@ export default function DomainExpertReviewsPage() {
       if (isReviewFiltered) {
         return <FilteredEmptyState title={t('Không có mục nào ở trạng thái này')} description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')} onShowAll={() => setReviewStatusFilter('ALL')} />;
       }
-      return <FilteredEmptyState title={t('Chưa có thay đổi tham số nào')} description={t('Thay đổi ngưỡng, hệ số mờ của chủ nhà yến sẽ hiện ở đây để chuyên gia xem lại.')} />;
+      return <FilteredEmptyState title={t('Chưa có thay đổi tham số nào')} description={t('Thay đổi ngưỡng, hệ số mờ đã áp khi chủ nhà yến chấp nhận khuyến nghị sẽ hiện ở đây để chuyên gia xem lại.')} />;
     }
 
     return (
@@ -372,7 +372,7 @@ export default function DomainExpertReviewsPage() {
       if (isProposalFiltered) {
         return <FilteredEmptyState title={t('Không có mục nào ở trạng thái này')} description={t('Đổi bộ lọc hoặc xem mọi trạng thái.')} onShowAll={() => setProposalStatusFilter('ALL')} />;
       }
-      return <FilteredEmptyState title={t('Chưa có đề xuất nào')} description={t('Đề xuất sửa tham số từ phiếu công việc và đề xuất hệ số mờ sẽ hiện ở đây.')} />;
+      return <FilteredEmptyState title={t('Chưa có đề xuất nào')} description={t('Đề xuất của kỹ thuật viên khi báo cảnh báo nhầm, đề xuất của hệ thống và đề xuất hệ số mờ sẽ hiện ở đây.')} />;
     }
 
     return (
@@ -410,8 +410,8 @@ export default function DomainExpertReviewsPage() {
     <SectionCard
       className="flex-1"
       description={activeTab === 'reviews'
-        ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ của chủ nhà yến.')
-        : t('Áp dụng hoặc từ chối đề xuất sửa tham số và đề xuất hệ số mờ.')}
+        ? t('Giữ hoặc hoàn tác thay đổi ngưỡng, hệ số mờ đã áp khi chủ nhà yến chấp nhận khuyến nghị.')
+        : t('Áp dụng hoặc từ chối đề xuất sửa tham số của kỹ thuật viên, của hệ thống và đề xuất hệ số mờ.')}
       // Hai tab nằm góc trên phải của khung, ngang dòng mô tả
       action={(
         <StatusTabs
