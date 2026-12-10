@@ -7,6 +7,7 @@ import { describeReviewChanges, getProposalLines } from '@/utils/account.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
+import { getReviewRowTitle, isParameterProposal } from '@/utils/review.utils'
 
 interface SectionPendingReviewsProps {
   farmId: string
@@ -32,7 +33,7 @@ export function SectionPendingReviews({ farmId, houseId, group, target, onDone }
         {reviews.map((review, index) => (
           <SettingsListRow
             key={review._id}
-            title={t('Thay đổi của chủ trại chờ duyệt')}
+            title={isParameterProposal(review) ? getReviewRowTitle(review) : t('Thay đổi của chủ trại chờ duyệt')}
             caption={[formatDateTime(review.updated_at || review.created_at), describeReviewChanges(review)[0]]
               .filter(Boolean)
               .join('\n')}
