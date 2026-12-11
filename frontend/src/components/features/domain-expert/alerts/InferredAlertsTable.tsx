@@ -12,18 +12,17 @@ import FixedRowsTable from '@/components/ui/FixedRowsTable'
 import LoadingSkeleton from '@/components/ui/LoadingSkeleton'
 import type { DataTableColumn } from '@/components/ui/DataTable'
 import { t } from '@/i18n'
+import { formatHM, vnDayLabel } from '@/lib/helpers'
 
 const ROW_HEIGHT = 72
 
-// Giờ:phút · hôm nay, hoặc giờ:phút · ngày/tháng; dưới 1 giờ ghi "n phút trước"
+// Giờ:phút · Hôm nay / Hôm qua / ngày (giờ VN); dưới 1 giờ ghi "n phút trước"
 function formatRelativeTime(dateStr: string): string {
-  const date = new Date(dateStr)
-  const diffMin = Math.floor((Date.now() - date.getTime()) / 60_000)
+  const diffMin = Math.floor((Date.now() - new Date(dateStr).getTime()) / 60_000)
   if (diffMin < 2) return t('Vừa xong')
   if (diffMin < 60) return t('{{n}} phút trước', { n: diffMin })
-  const clock = `${date.getHours().toString().padStart(2, '0')}:${date.getMinutes().toString().padStart(2, '0')}`
-  if (Math.floor(diffMin / 60) < 24) return `${clock} · ${t('Hôm nay')}`
-  return `${clock} · ${date.getDate()}/${date.getMonth() + 1}`
+  // Theo ngày lịch, không theo 24 giờ: 20:15 tối qua xem sáng nay là "Hôm qua"
+  return `${formatHM(dateStr)} · ${vnDayLabel(dateStr)}`
 }
 
 // Kết luận của chuyên gia: chờ, xác nhận là sự cố thật, hoặc bác bỏ là báo động giả

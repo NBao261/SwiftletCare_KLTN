@@ -72,7 +72,7 @@ const enExpert: Record<string, string> = {
   'Kiểm chứng': 'Give verdict',
   'Không có cảnh báo nào phù hợp bộ lọc.': 'No alerts match the filters.',
   'Giá trị:': 'Value:',
-  'Tỷ lệ thời gian trong ngưỡng của từng Zone hôm nay': 'Share of time within thresholds per Zone today',
+  'Tỷ lệ thời gian trong ngưỡng của từng Zone trong ngày': 'Share of time within thresholds per Zone on that day',
   'Thiếu dữ liệu': 'No data',
   'Nhiệt độ:': 'Temperature:',
   'Độ ẩm:': 'Humidity:',
