@@ -46,10 +46,10 @@ import {
   reportToQueueItem,
 } from '@/utils/expertQueue.utils'
 import { PENDING_KIND_ORDER, QUEUE_GROUPS, getQueueGroupOf, type QueueGroupId } from '@/utils/pendingWork.utils'
-import { getParameterReviewGroupLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
 import { flattenUniquePages } from '@/utils/pagination.utils'
+import { getReviewRowTitle, getReviewSourceLabel, isParameterProposal } from '@/utils/review.utils'
 
 const SKELETON_HEIGHT = 160
 const LIST_SKELETON_HEIGHT = 120
@@ -135,6 +135,8 @@ export function ExpertQueueSections({ farmIds, onDone, returnTo, houseId = null,
       }
     : singleQueueQuery
   const singleReviewsQuery = useParameterReviewList(farmId, !isCombined, 'PENDING_REVIEW')
+  // Đề xuất sửa thông số chưa áp (OPS-FR-010): cùng nhóm "thay đổi chờ duyệt" như hàng việc chờ của backend
+  const singleProposedReviewsQuery = useParameterReviewList(farmId, !isCombined, 'PROPOSED')
   const singleProposalsQuery = useProposalList(farmId, !isCombined, 'PROPOSED')
   const combinedDecisions = useFarmsPendingDecisions(farmIds, isCombined)
   const reviewsQuery = isCombined
@@ -142,11 +144,12 @@ export function ExpertQueueSections({ farmIds, onDone, returnTo, houseId = null,
         isLoading: combinedDecisions.isReviewsLoading,
         isError: combinedDecisions.isReviewsError,
         refetch: combinedDecisions.refetchReviews,
-        hasNextPage: false,
-        isFetchingNextPage: false,
-        fetchNextPage: () => undefined,
       }
-    : singleReviewsQuery
+    : {
+        isLoading: singleReviewsQuery.isLoading || singleProposedReviewsQuery.isLoading,
+        isError: singleReviewsQuery.isError || singleProposedReviewsQuery.isError,
+        refetch: () => Promise.all([singleReviewsQuery.refetch(), singleProposedReviewsQuery.refetch()]),
+      }
   const proposalsQuery = isCombined
     ? {
         isLoading: combinedDecisions.isProposalsLoading,
@@ -182,6 +185,7 @@ export function ExpertQueueSections({ farmIds, onDone, returnTo, houseId = null,
   // cuộn bên trong (CappedList)
   useLoadAllPages(pendingReportsQuery, !isCombined && needsAllReports)
   useLoadAllPages(singleReviewsQuery, !isCombined)
+  useLoadAllPages(singleProposedReviewsQuery, !isCombined)
   useLoadAllPages(singleProposalsQuery, !isCombined)
   // Cảnh báo chờ kết luận đầy đủ (tối đa 50 mỗi farm, cùng khoá với usePendingWork nên không gọi thêm), kể cả cảnh báo đã đóng
   const verdictsQuery = useAllFarmsPendingVerdicts(farmIds, true)
@@ -201,7 +205,11 @@ export function ExpertQueueSections({ farmIds, onDone, returnTo, houseId = null,
   }
 
   const groups = queueQuery.data.groups
-  const reviews = isCombined ? combinedDecisions.reviews : flattenUniquePages(singleReviewsQuery.data?.pages)
+  const reviews = isCombined
+    ? combinedDecisions.reviews
+    : [...flattenUniquePages(singleReviewsQuery.data?.pages), ...flattenUniquePages(singleProposedReviewsQuery.data?.pages)].sort(
+        (first, second) => second.created_at.localeCompare(first.created_at),
+      )
   const proposals = isCombined ? combinedDecisions.proposals : flattenUniquePages(singleProposalsQuery.data?.pages)
   // Nhà theo tên (tên nhà không trùng trong một farm; gộp nhiều farm thì hai farm trùng tên nhà hiếm gặp, lấy nhà gặp trước): hàng
   // việc chỉ trả tên nhà
@@ -401,8 +409,12 @@ export function ExpertQueueSections({ farmIds, onDone, returnTo, houseId = null,
                 <ProfileRow
                   key={review._id}
                   icon={SlidersHorizontalIcon}
-                  label={getParameterReviewGroupLabel(review.group)}
-                  caption={[formatDateTime(review.updated_at || review.created_at), getScopeText(review.zone_id, review.house_id)]
+                  label={getReviewRowTitle(review)}
+                  caption={[
+                    formatDateTime(review.updated_at || review.created_at),
+                    getScopeText(review.zone_id, review.house_id),
+                    isParameterProposal(review) ? getReviewSourceLabel(review.source) : null,
+                  ]
                     .filter(Boolean)
                     .join('\n')}
                   details={getDetailPreview(describeReviewChanges(review))}

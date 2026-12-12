@@ -1,6 +1,6 @@
 import type { AnalyticsRange } from '@/types'
 
-// Ba nhóm của trang Phân tích, giống web: Môi trường · Vận hành thiết bị · So sánh nhà
+// Ba nhóm của trang Phân tích: Môi trường · Thiết bị (web gọi là Vận hành thiết bị; tên ngắn trên mobile, user 09/12/2026) · So sánh nhà
 export type AnalyticsGroup = 'env' | 'ops' | 'houses'
 
 // Mục con của một nhóm: mỗi lần chỉ hiện một mục. Giữ các id cũ (birds, env, control, harvest, reports, verdicts, houses)
@@ -111,7 +111,7 @@ export function getGroupEntrySection(
 // Nhãn nhóm: kỹ thuật viên không có So sánh nhà nên nhóm thứ ba chỉ còn Sản lượng
 export function getGroupLabel(group: AnalyticsGroup, permissions: SectionPermissions): string {
   if (group === 'env') return 'Môi trường'
-  if (group === 'ops') return 'Vận hành thiết bị'
+  if (group === 'ops') return 'Thiết bị'
   return permissions.canCompareHouses ? 'So sánh nhà' : 'Sản lượng'
 }
 

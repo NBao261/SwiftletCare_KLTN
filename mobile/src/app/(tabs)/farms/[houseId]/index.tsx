@@ -4,7 +4,7 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { ChartLineIcon, GearSixIcon } from 'phosphor-react-native'
+import { ChartLineIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
 import { ActuatorSection } from '@/components/farm/ActuatorSection'
 import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
@@ -12,7 +12,9 @@ import { HouseWorkPanel } from '@/components/farm/HouseWorkPanel'
 import { HouseZoneFilterBar } from '@/components/farm/HouseZoneFilterBar'
 import { LiveSensorPanel } from '@/components/farm/LiveSensorPanel'
 import { RelayControlSheet } from '@/components/farm/RelayControlSheet'
+import { HomeLinkRow } from '@/components/home/HomeLinkRow'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -117,6 +119,15 @@ function HouseOperationsView() {
       pathname: '/(tabs)/analytics',
       params: { houseId, zoneId: detail.zone?._id ?? '', returnTo: buildHouseReturnTo(houseId), ...params },
     })
+  // Xem lại phiên đếm đã ghi của camera nhà này (VISION-FR-021): dòng ngay dưới dải đàn chim, nhà chưa có camera thì không hiện
+  const user = useAuthStore(state => state.user)
+  const canReplay = canPerform(user, 'viewCameraReplay') && detail.cameras.length > 0
+  const openReplay = () => router.push({ pathname: '/camera-replay', params: { houseId } })
+  // Nhật ký relay của Zone đang chọn (ENV-FR-031), cuối phần relay
+  const canViewRelayLog = canPerform(user, 'viewRelayLog')
+  const relayLogZone = detail.zone
+  const openRelayLog = (zone: { _id: string; name: string }) =>
+    router.push({ pathname: '/relay-log/[zoneId]', params: { zoneId: zone._id, zoneName: zone.name } })
   // Cài đặt nhà mở với Zone đang chọn ở hàng lọc: các mục ngưỡng, hệ số, tham số phát hiện, bộ điều khiển là của Zone đó
   const openSettings = () =>
     router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId, zoneId: detail.zone?._id ?? '' } })
@@ -213,6 +224,17 @@ function HouseOperationsView() {
             }
           >
             <BirdCountStrip today={detail.today} onPress={() => openAnalytics({ tab: 'birds' })} />
+            {canReplay && (
+              <Card style={styles.linkCard}>
+                <HomeLinkRow
+                  icon={ClockCounterClockwiseIcon}
+                  title={t('Xem lại phiên đếm')}
+                  summary={t('Video phiên sáng và chiều của 15 ngày gần nhất')}
+                  onPress={openReplay}
+                  accessibilityHint={t('Mở trang xem lại video phiên đếm')}
+                />
+              </Card>
+            )}
             {/* Khối Môi trường (user, 05/12/2026): chọn Zone ▾ nằm ngay trên 6 ô số đo; tổng cảnh báo của nhà ở tab Việc & cảnh báo */}
             <View style={styles.environment}>
               <View style={styles.environmentHeader}>
@@ -236,6 +258,7 @@ function HouseOperationsView() {
               telemetry={detail.telemetry}
               zoneAlerts={detail.zoneAlerts}
               onSelectRelay={(controller, relay) => setRelaySelection({ controllerId: controller._id, relay })}
+              onOpenRelayLog={canViewRelayLog && relayLogZone ? () => openRelayLog(relayLogZone) : undefined}
             />
           </ScrollView>
         </>
@@ -269,6 +292,7 @@ function HouseOperationsView() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  linkCard: { padding: 0, overflow: 'hidden' },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   tabBar: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
   // Khối Môi trường: tiêu đề + chọn Zone ở bên phải, rồi cảnh báo của tầng và các ô cảm biến

@@ -9,6 +9,8 @@ import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
 import { TechnicianWorkOrderDetail } from '@/components/work-order/TechnicianWorkOrderDetail'
 import { WorkOrderActionSheets } from '@/components/work-order/WorkOrderActionSheets'
+import { WorkOrderOutcomeCard } from '@/components/work-order/WorkOrderOutcomeCard'
+import { WorkOrderReplacementCard } from '@/components/work-order/WorkOrderReplacementCard'
 import { WorkOrderStatusLabel } from '@/components/work-order/WorkOrderStatusLabel'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -20,6 +22,7 @@ import { Toast } from '@/components/ui/toast'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useFarmDetail } from '@/hooks/farm/useFarmDetail'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
+import { useInstallationPlans } from '@/hooks/installation/useInstallationPlans'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePushOrBack } from '@/hooks/navigation/usePushOrBack'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
@@ -39,14 +42,18 @@ import {
   getWorkOrderStatusLabel,
 } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
+import { getInstallationDeviceId } from '@/utils/installationPlan.utils'
 import { getChecklistProgress } from '@/utils/maintenance.utils'
+import { buildWorkOrderReturnTo } from '@/utils/navigation.utils'
 import {
   getDeviceLeftLabel,
   getWorkOrderActions,
   getWorkOrderMilestones,
   getWorkOrderPersonNames,
   getWorkOrderTitle,
+  hasChecklist,
   isApprovalUnverified,
+  needsDeviceRegistration,
   type WorkOrderAction,
 } from '@/utils/workOrder.utils'
 import { t } from '@/utils/i18n.utils'
@@ -85,6 +92,9 @@ function WorkOrderDetailScreen() {
   const workOrder = detailQuery.data ?? null
   // Tên người trong diễn biến từ thành viên farm; kỹ thuật viên không đọc được farm (backend 403) nên chỉ có tên của chính phiếu
   const farmQuery = useFarmDetail(workOrder && actor !== 'technician' ? workOrder.farm_id : '')
+  // Phiếu lắp đặt: mã trên nhãn của máy phải lắp nằm ở dòng kế hoạch, điền sẵn vào bảng thêm thiết bị
+  const plansQuery = useInstallationPlans(workOrder?.kind === 'INSTALLATION' ? workOrder.house_id : '')
+  const installationDeviceId = workOrder ? getInstallationDeviceId(plansQuery.data ?? [], workOrder) : ''
   const actions = workOrder ? getWorkOrderActions(workOrder, actor) : []
   // Phiếu phòng ngừa chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
   const checklistProgress = getChecklistProgress(workOrder?.checklist)
@@ -120,8 +130,15 @@ function WorkOrderDetailScreen() {
     }
     return (
       <>
-        <StatRow label={t('Nguyên nhân')} value={item.cause ? getSiteCauseLabel(item.cause) : '_'} />
-        <StatRow label={t('Kết quả')} value={item.result ? getWorkOrderResultLabel(item.result) : '_'} />
+        {/* Lắp đặt không có nguyên nhân hỏng; kết quả chỉ có khi đã duyệt, như web */}
+        {item.kind === 'INSTALLATION' ? (
+          item.result && <StatRow label={t('Kết quả')} value={t('Đã lắp đặt')} />
+        ) : (
+          <>
+            <StatRow label={t('Nguyên nhân')} value={item.cause ? getSiteCauseLabel(item.cause) : '_'} />
+            <StatRow label={t('Kết quả')} value={item.result ? getWorkOrderResultLabel(item.result) : '_'} />
+          </>
+        )}
         {item.work_note ? (
           <View style={styles.note}>
             <Text variant="small" color={palette.textSecondary}>
@@ -174,6 +191,61 @@ function WorkOrderDetailScreen() {
         </View>
       )
     })
+  }
+
+  // Phiếu lắp đặt (FARM-FR-019): thiết bị đã đăng ký chưa, nút mở bảng thêm thiết bị ở Cài đặt nhà; đang kiểm tra vận hành thì các
+  // điều còn thiếu hệ thống báo (commission_check), như khối Thiết bị của web
+  const renderInstallationDevice = (item: WorkOrder) => {
+    const canSetUp =
+      needsDeviceRegistration(item) && actor !== 'reader' && (item.status === 'OPEN' || item.status === 'IN_PROGRESS')
+    const missing = item.commission_check?.missing ?? []
+    // Cài đặt nhà nằm trong tab, phiếu ở stack gốc: returnTo để ‹ gỡ bộ tab vừa mở và về đúng phiếu này, không về Trang chủ
+    const openSetup = () =>
+      router.push({
+        pathname: '/(tabs)/farms/[houseId]/settings',
+        params: {
+          houseId: item.house_id,
+          zoneId: item.zone_id ?? '',
+          setup: item.zone_id ? 'controller' : 'camera',
+          deviceId: installationDeviceId,
+          returnTo: buildWorkOrderReturnTo(item._id),
+        },
+      })
+    return (
+      <Card style={styles.gap}>
+        <Text variant="body" weight="semiBold">
+          {t('Thiết bị')}
+        </Text>
+        <Text variant="small" color={palette.textSecondary}>
+          {item.node_id
+            ? t('Đã thiết lập thiết bị cho phiếu này.')
+            : t('Chưa thiết lập thiết bị. Thiết lập thiết bị trước khi báo xong.')}
+        </Text>
+        {canSetUp && <Button variant="outline" size="sm" label={t('Thiết lập thiết bị')} onPress={openSetup} />}
+        {item.status === 'VERIFYING' && (
+          <View style={[styles.commission, { borderTopColor: palette.divider }]}>
+            <Text variant="small" weight="semiBold">
+              {t('Kiểm tra vận hành')}
+            </Text>
+            {item.commission_check && missing.length > 0 && (
+              <>
+                <Text variant="small" color={palette.textSecondary}>
+                  {t('Kiểm lần gần nhất lúc {time}. Còn thiếu:', { time: formatDateTime(item.commission_check.checked_at) })}
+                </Text>
+                {missing.map(text => (
+                  <Text key={text} variant="small">
+                    {`• ${translateNotificationText(text)}`}
+                  </Text>
+                ))}
+              </>
+            )}
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Hệ thống kiểm mỗi phút. Hết thiếu thì phiếu chuyển sang Chờ duyệt.')}
+            </Text>
+          </View>
+        )}
+      </Card>
+    )
   }
 
   const renderBody = () => {
@@ -240,13 +312,21 @@ function WorkOrderDetailScreen() {
           </Card>
         )}
 
-        {/* Work Order phòng ngừa (G-22): checklist chép từ kế hoạch bảo trì, ghi từng mục khi đang làm */}
-        {workOrder.kind === 'PREVENTIVE' && (workOrder.checklist?.length ?? 0) > 0 && (
+        {/* Kết cục lần tới nhà và máy thay từ kho (OPS-FR-010, 011) */}
+        <WorkOrderOutcomeCard workOrder={workOrder} onMessage={toast.show} />
+        <WorkOrderReplacementCard workOrder={workOrder} canAct={actor !== 'reader'} onMessage={toast.show} />
+
+        {workOrder.kind === 'INSTALLATION' && renderInstallationDevice(workOrder)}
+
+        {/* Work Order phòng ngừa (G-22) và lắp đặt: checklist chép từ kế hoạch, ghi từng mục khi đang làm */}
+        {hasChecklist(workOrder) && (workOrder.checklist?.length ?? 0) > 0 && (
           <ChecklistSection
             workOrderId={workOrder._id}
             checklist={workOrder.checklist ?? []}
             isEditable={workOrder.status === 'IN_PROGRESS' && actor !== 'reader'}
             onMessage={toast.show}
+            isInstallation={workOrder.kind === 'INSTALLATION'}
+            isOkOnly={workOrder.kind === 'INSTALLATION' && Boolean(workOrder.node_id)}
           />
         )}
 
@@ -274,6 +354,30 @@ function WorkOrderDetailScreen() {
               {t('Phiếu bảo trì không huỷ được. Nếu không cần bảo trì nữa, hãy xoá kế hoạch ở màn Bảo trì.')}
             </Text>
           )}
+
+        {/* Phiếu lắp đặt không huỷ riêng: câu hướng dẫn thay nút huỷ, chỉ cho chủ trại, như web */}
+        {actor === 'owner' &&
+          workOrder.kind === 'INSTALLATION' &&
+          (workOrder.status === 'OPEN' || workOrder.status === 'IN_PROGRESS' || workOrder.status === 'WAITING_PARTS') && (
+            <Text variant="small" color={palette.textSecondary}>
+              {workOrder.node_id
+                ? t(
+                    'Phiếu lắp đặt không huỷ riêng được. Thiết bị đã thiết lập mà hỏng thì thay thiết bị ở Cài đặt nhà; không lắp nữa thì huỷ kế hoạch lắp đặt.',
+                  )
+                : t(
+                    'Phiếu lắp đặt không huỷ riêng được. Thiết bị hỏng thì ghi Hỏng ở một mục checklist; không lắp nữa thì huỷ kế hoạch lắp đặt.',
+                  )}
+            </Text>
+          )}
+
+        {workOrder.installation_plan_id && canPerform(user, 'manageInstallationPlan') && (
+          <Button
+            label={t('Xem kế hoạch lắp đặt')}
+            variant="secondary"
+            // Trang kế hoạch đúng là màn ngay trước (kế hoạch → phiếu) thì quay lại, không mở chồng thêm một trang kế hoạch
+            onPress={() => pushOrBack({ pathname: '/installation/[houseId]', params: { houseId: workOrder.house_id } })}
+          />
+        )}
 
         {workOrder.plan_id && (
           <Button label={t('Xem kế hoạch bảo trì')} variant="secondary" onPress={() => router.push('/maintenance')} />
@@ -387,6 +491,7 @@ const styles = StyleSheet.create({
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: Radius.sm },
   historyRow: { gap: Spacing.xs, paddingTop: Spacing.sm },
+  commission: { gap: Spacing.xs, paddingTop: Spacing.sm, borderTopWidth: BorderWidth.hairline },
   actions: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.lg, borderTopWidth: BorderWidth.hairline },
   flex: { flex: 1 },
   warning: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },

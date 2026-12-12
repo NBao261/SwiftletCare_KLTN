@@ -11,6 +11,8 @@ import { buildZoneChanges, type ZoneDraft } from '@/components/farm/settings/Zon
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
+import { useCameraNodes } from '@/hooks/device/useCameraNodes'
+import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { useDeleteHouse } from '@/hooks/farm/useDeleteHouse'
 import { useFarmDetail } from '@/hooks/farm/useFarmDetail'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
@@ -115,6 +117,9 @@ function HouseInfoEditor({
 }: HouseInfoSectionProps) {
   const palette = usePalette()
   const deleteZone = useConfirmDeleteZone()
+  // Khu vực còn Bộ điều khiển đang dùng thì backend không cho xoá (409): khoá nút và nói lý do, như web
+  const sensorNodesQuery = useSensorNodes()
+  const zoneIdsWithController = new Set((sensorNodesQuery.data?.data ?? []).map(node => node.zone_id))
   const updateHouse = useUpdateHouse()
   const updateZone = useUpdateZone()
   const [draft, setDraft] = useState<HouseDraft>({
@@ -286,7 +291,12 @@ function HouseInfoEditor({
                   },
                 ]}
               />
-              {onZoneDeleted && (
+              {onZoneDeleted && zoneIdsWithController.has(zone._id) && (
+                <Text variant="small" color={palette.textSecondary} style={styles.end}>
+                  {t('Khu vực còn bộ điều khiển. Gỡ thiết bị trước khi xoá')}
+                </Text>
+              )}
+              {onZoneDeleted && !zoneIdsWithController.has(zone._id) && (
                 <Button
                   label={t('Xoá khu vực')}
                   variant="link"
@@ -329,6 +339,13 @@ export function HouseInfoSection(props: HouseInfoSectionProps) {
   const isEditing = editor.isEditing(SECTION_ID)
   const canEdit = canPerform(user, 'editHouse')
   const canDelete = canPerform(user, 'deleteHouse')
+  // Nhà còn thiết bị đang dùng thì backend không cho xoá (409 HAS_ACTIVE_DEVICES): khoá nút và nói lý do, như web
+  const sensorNodesQuery = useSensorNodes()
+  const cameraNodesQuery = useCameraNodes()
+  const zoneIds = new Set(zones.map(zone => zone._id))
+  const activeDeviceCount =
+    (sensorNodesQuery.data?.data ?? []).filter(node => zoneIds.has(node.zone_id)).length +
+    (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === house._id).length
   const canViewTechnicians = canPerform(user, 'viewHouseTechnicians')
   const farmQuery = useFarmDetail(canViewTechnicians ? house.farm_id : '')
   const technicians = getHouseTechnicianNames(house, farmQuery.data?.data.members ?? [])
@@ -416,6 +433,11 @@ export function HouseInfoSection(props: HouseInfoSectionProps) {
               <HouseLocationBlock farmCoordinates={farmCoordinates} />
             </>
           )}
+          {canDelete && activeDeviceCount > 0 && (
+            <Text variant="small" color={palette.textSecondary} style={styles.center}>
+              {t('Nhà còn {count} thiết bị đang dùng. Gỡ các thiết bị trước khi xoá nhà', { count: activeDeviceCount })}
+            </Text>
+          )}
           {canDelete && (
             <Button
               label={t('Xoá nhà')}
@@ -423,6 +445,7 @@ export function HouseInfoSection(props: HouseInfoSectionProps) {
               color={palette.alert}
               onPress={confirmDelete}
               loading={deleteHouse.isPending}
+              disabled={activeDeviceCount > 0}
               style={styles.center}
             />
           )}

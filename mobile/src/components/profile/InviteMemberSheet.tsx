@@ -22,13 +22,15 @@ interface InviteMemberSheetProps {
   farmName: string
   // Farm chưa có chuyên gia thì chọn sẵn "Chuyên gia"
   defaultRole: InvitedRole
+  // Mở từ một nhà (Thông tin nhà › Kỹ thuật viên): mời kỹ thuật viên thì nhận lời xong là được giao luôn nhà này (AUTH-FR-013)
+  house?: { _id: string; name: string }
   onInvited: (email: string) => void
   onClose: () => void
 }
 
 // Sheet mời thành viên (AUTH-FR-005, EXPERT-FR-001): email và vai trò (đồng sở hữu, chuyên gia, kỹ thuật viên nhà yến — G-20); lời mời hết hạn sau 7 ngày (§6.4).
 // Token lời mời trong phản hồi không ra khỏi hook mời; sheet chỉ biết mời xong hay lỗi
-export function InviteMemberSheet({ visible, farmId, farmName, defaultRole, onInvited, onClose }: InviteMemberSheetProps) {
+export function InviteMemberSheet({ visible, farmId, farmName, defaultRole, house, onInvited, onClose }: InviteMemberSheetProps) {
   const palette = usePalette()
   const invite = useInviteFarmMember(farmId)
   const [email, setEmail] = useState('')
@@ -44,8 +46,10 @@ export function InviteMemberSheet({ visible, farmId, farmName, defaultRole, onIn
       setEmailError(t('Email không hợp lệ'))
       return
     }
+    // house_ids chỉ hợp lệ với kỹ thuật viên (backend trả 400 với vai trò khác)
+    const houseIds = house && role === 'FARM_TECHNICIAN' ? { house_ids: [house._id] } : {}
     invite.mutate(
-      { email: trimmedEmail, role },
+      { email: trimmedEmail, role, ...houseIds },
       {
         onSuccess: () => onInvited(trimmedEmail),
         onError: error =>
@@ -102,6 +106,11 @@ export function InviteMemberSheet({ visible, farmId, farmName, defaultRole, onIn
         <Text variant="small" color={palette.textSecondary}>
           {getInvitedRoleDescription(role)}
         </Text>
+        {house && role === 'FARM_TECHNICIAN' && (
+          <Text variant="small" weight="semiBold">
+            {t('Nhận lời xong, người này được giao luôn {house}.', { house: house.name })}
+          </Text>
+        )}
       </View>
       <FormMessage message={formError} />
       <Button label={t('Gửi lời mời')} onPress={handleSubmit} loading={invite.isPending} />

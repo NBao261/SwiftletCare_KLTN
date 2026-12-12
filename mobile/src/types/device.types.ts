@@ -60,6 +60,29 @@ export interface AudioTrack {
   uploaded_at?: string
 }
 
+// Lần đổi Wi-Fi từ xa: PENDING tới khi heartbeat báo Wi-Fi mới (APPLIED) hoặc thiết bị báo không vào được (FAILED)
+export interface WifiChange {
+  ssid: string
+  status: 'PENDING' | 'APPLIED' | 'FAILED'
+  requested_at: string
+  requested_by?: string
+  finished_at?: string
+}
+
+export interface OtaPending {
+  version: string
+  requested_at?: string
+}
+
+// reason: TIMEOUT (quá 30 phút chưa xác nhận) hoặc lý do firmware ≥ 2.4.10 báo (BAD_URL, CONNECT, HTTP_<mã>, NO_LENGTH, NO_SPACE,
+// INCOMPLETE, SHA_MISMATCH, WRITE_FAILED); bản ghi cũ không có
+export interface OtaFailure {
+  version: string
+  failed_at?: string
+  running_version?: string
+  reason?: string
+}
+
 export interface SensorNode {
   _id: string
   device_id: string
@@ -76,6 +99,12 @@ export interface SensorNode {
   free_heap?: number
   reset_reason?: string
   ip?: string
+  // FARM-FR-003b — tên Wi-Fi đang dùng (heartbeat firmware ≥ 2.4.4) và lần đổi Wi-Fi từ xa gần nhất (không có mật khẩu)
+  wifi_ssid?: string
+  wifi_change?: WifiChange
+  // FARM-FR-013 — bản firmware đã gửi đang chờ heartbeat xác nhận, và bản không lên được (thiết bị vẫn chạy bản cũ)
+  ota_pending?: OtaPending | null
+  ota_failed?: OtaFailure | null
   relay_states: RelayStates
   // Tóm tắt cả controller: MANUAL khi có ít nhất một relay đang điều khiển tay, hạn là hạn sớm nhất — chế độ thật của từng
   // relay nằm trong relays (BR-20); dữ liệu cũ chưa có relays thì dùng hai trường này cho mọi relay
@@ -100,6 +129,7 @@ export interface SensorNode {
   activation_overdue_at?: string | null
   // FARM-FR-008 — thời điểm gỡ (danh sách chỉ trả thiết bị đang dùng, trường này có ở bản ghi gỡ/khôi phục trả về) và node lắp thay
   decommissioned_at?: string | null
+  decommission_reason?: string | null
   replaced_by?: string | null
   // SYSTEM-FR-004 — thiết bị của bộ giả lập (simulator/), chép từ kho lúc đăng ký; màn nào hiện thiết bị cũng ghi rõ
   simulated?: boolean
@@ -176,6 +206,7 @@ export interface CameraNode {
   activation_overdue_at?: string | null
   // FARM-FR-008 — thời điểm gỡ, có ở bản ghi gỡ/khôi phục trả về
   decommissioned_at?: string | null
+  decommission_reason?: string | null
   // SYSTEM-FR-004 — camera của bộ giả lập, chép từ kho lúc đăng ký
   simulated?: boolean
 }
@@ -201,6 +232,32 @@ export interface RelayOverrideLog {
   alert_confirmed?: boolean
 }
 
+// Phiên đếm đã ghi hình (VISION-FR-021): sáng (chim ra) hoặc chiều (chim về)
+export type RecordedSessionName = 'MORNING_EXIT' | 'EVENING_ENTRY'
+
+export interface RecordedTimeRange {
+  start: string
+  end: string
+}
+
+// Một đoạn 10 phút trên kho file; url ký hết hạn sau 1 giờ
+export interface RecordedSegment extends RecordedTimeRange {
+  url: string
+}
+
+// Một phiên của ngày: khung giờ theo lịch đếm, spans là các khoảng có hình (chỗ trống = camera không đẩy hình), segments là các đoạn
+// đã lên kho — khớp GET /devices/camera-nodes/{id}/recordings
+export interface RecordedSession extends RecordedTimeRange {
+  session: RecordedSessionName
+  spans: RecordedTimeRange[]
+  segments: RecordedSegment[]
+}
+
+export interface SessionRecordingsDay {
+  date: string
+  sessions: RecordedSession[]
+}
+
 // Token xem live stream 60 giây của một camera (VISION-FR-013) — khớp GET /devices/camera-nodes/{id}/stream-token
 export interface StreamToken {
   // Tên stream trên MediaMTX: cam-<device_id>
@@ -208,3 +265,6 @@ export interface StreamToken {
   token: string
   expires_in: number
 }
+
+// FARM-FR-008 — thiết bị đã gỡ còn khôi phục được (GET …?removed=recent): kèm hạn chót khôi phục (gỡ lúc + 24 giờ)
+export type RestorableDevice<Device> = Device & { restorable_until: string }

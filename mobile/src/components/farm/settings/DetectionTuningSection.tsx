@@ -4,16 +4,14 @@ import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSect
 import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { SensitivityNote } from '@/components/farm/settings/SensitivityNote'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
+import { useParameterEditAccess } from '@/hooks/farm/useParameterEditAccess'
 import { useResetDetectionTuning } from '@/hooks/farm/useResetDetectionTuning'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateDetectionTuning } from '@/hooks/farm/useUpdateDetectionTuning'
-import { useAuthStore } from '@/stores/authStore'
 import type { DetectionTuning, Zone } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { getDetectionTuningLabel } from '@/utils/label.utils'
-import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { DETECTION_TUNING_RULES } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -28,15 +26,12 @@ interface DetectionTuningSectionProps {
 }
 
 // Mục "Tham số phát hiện" của một zone (EXPERT-FR-008): chuyên gia và chủ trại sửa, ô góc dưới đưa về bộ mặc định của backend.
-// Farm có chuyên gia thì thay đổi của chủ trại áp ngay và mở mục duyệt cho chuyên gia (BR-22 nhóm A)
+// Farm có chuyên gia thì chủ trại chỉ xem, dưới mục ghi chuyên gia chỉnh (BR-22, G-42)
 export function DetectionTuningSection({ zone, farmId, editor, onSaved }: DetectionTuningSectionProps) {
-  const user = useAuthStore(state => state.user)
-  const canEdit = canPerform(user, 'editDetectionTuning')
-  const reviewNote = useExpertReviewNote(farmId)
+  const { canEdit, lockedNote } = useParameterEditAccess('editDetectionTuning', farmId)
   const pendingText = useSectionPendingText(farmId)('detection', { zoneId: zone._id })
   const updateDetectionTuning = useUpdateDetectionTuning()
   const resetDetectionTuning = useResetDetectionTuning()
-  const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
 
   const confirmReset = () =>
     NativeAlert.alert(
@@ -49,7 +44,7 @@ export function DetectionTuningSection({ zone, farmId, editor, onSaved }: Detect
           style: 'destructive',
           onPress: () =>
             resetDetectionTuning.mutate(zone._id, {
-              onSuccess: () => showSaved(t('Đã khôi phục tham số phát hiện mặc định')),
+              onSuccess: () => onSaved(t('Đã khôi phục tham số phát hiện mặc định')),
               onError: error => NativeAlert.alert(t('Không khôi phục được'), getSettingsErrorMessage(error)),
             }),
         },
@@ -64,7 +59,7 @@ export function DetectionTuningSection({ zone, farmId, editor, onSaved }: Detect
       pendingText={pendingText}
       subtitle={t('Khi nào báo tiếng ồn lạ, phun sương không hiệu quả, loa hỏng')}
       scopeLabel={zone.name}
-      footerNote={canEdit ? joinFooterNotes(t('Lưu xong áp dụng ngay cho khu vực'), reviewNote) : undefined}
+      footerNote={canEdit ? t('Lưu xong áp dụng ngay cho khu vực') : (lockedNote ?? undefined)}
       footerTile={
         canEdit
           ? {
@@ -96,7 +91,7 @@ export function DetectionTuningSection({ zone, farmId, editor, onSaved }: Detect
       editor={editor}
       save={values => updateDetectionTuning.mutateAsync({ zoneId: zone._id, tuning: values })}
       savedMessage={t('Đã lưu tham số phát hiện')}
-      onSaved={showSaved}
+      onSaved={onSaved}
     />
   )
 }

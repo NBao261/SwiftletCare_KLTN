@@ -16,6 +16,20 @@ function buildUser(role: Role): User {
 }
 
 describe('canPerform', () => {
+  it('cả 3 role xem lại phiên đếm và nhật ký relay', () => {
+    for (const action of ['viewCameraReplay', 'viewRelayLog'] as const) {
+      expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(true)
+      expect(canPerform(buildUser('DOMAIN_EXPERT'), action)).toBe(true)
+      expect(canPerform(buildUser('FARM_TECHNICIAN'), action)).toBe(true)
+    }
+  })
+
+  it('kỹ thuật viên nhận máy của kế hoạch lắp đặt nhưng không lập kế hoạch', () => {
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'receiveInstallation')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'manageInstallationPlan')).toBe(false)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'receiveInstallation')).toBe(false)
+  })
+
   it('chỉ Farm Owner được thiết lập thiết bị bằng QR (SF-01)', () => {
     expect(canPerform(buildUser('FARM_OWNER'), 'setupDevice')).toBe(true)
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'setupDevice')).toBe(true)
@@ -46,7 +60,7 @@ describe('canPerform', () => {
     }
   })
 
-  it('nhóm A của BR-22: chủ trại sửa dù farm có chuyên gia hay chưa, chuyên gia sửa, kỹ thuật viên không', () => {
+  it('tham số của BR-22: chỉ chuyên gia sửa, ở mọi farm; chủ trại, kỹ thuật viên không (Report 3 4.10.0)', () => {
     const groupAActions = [
       'editThresholds',
       'editFuzzyTuning',
@@ -54,18 +68,25 @@ describe('canPerform', () => {
       'editBirdCountTuning',
       'editCountingSchedule',
       'editHealthLevels',
+      'editConfigProfileDraft',
+      'editRecommendationRules',
+      'activateRecommendationRule',
+      'editWeatherRules',
+      'drawCountingRing',
+      'applyCoefficientSuggestion',
+      'decideParameterProposal',
     ] as const
     for (const action of groupAActions) {
-      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: true })).toBe(true)
-      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: false })).toBe(true)
-      expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(true)
-      expect(canPerform(buildUser('DOMAIN_EXPERT'), action)).toBe(true)
+      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: true })).toBe(false)
+      expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: false })).toBe(false)
+      expect(canPerform(buildUser('FARM_OWNER'), action)).toBe(false)
+      expect(canPerform(buildUser('DOMAIN_EXPERT'), action, { farmHasExpert: true })).toBe(true)
       expect(canPerform(buildUser('FARM_TECHNICIAN'), action)).toBe(false)
     }
   })
 
-  it('gửi đề xuất luật thời tiết, nhắc chuyên gia: chỉ chủ trại trên farm có chuyên gia (BR-22 nhóm B, C)', () => {
-    for (const action of ['proposeWeatherRules', 'remindExpert'] as const) {
+  it('nhắc chuyên gia: chỉ chủ trại trên farm có chuyên gia (BR-22 nhóm C)', () => {
+    for (const action of ['remindExpert'] as const) {
       expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: true })).toBe(true)
       expect(canPerform(buildUser('FARM_OWNER'), action, { farmHasExpert: false })).toBe(false)
       // Chưa biết farm có chuyên gia hay không thì không mở nút
@@ -75,19 +96,15 @@ describe('canPerform', () => {
     }
   })
 
-  it('gợi ý hệ số: chuyên gia luôn áp dụng; chủ trại chỉ khi farm chưa có chuyên gia (BR-22)', () => {
-    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'applyCoefficientSuggestion', { farmHasExpert: true })).toBe(true)
-    expect(canPerform(buildUser('FARM_OWNER'), 'applyCoefficientSuggestion', { farmHasExpert: false })).toBe(true)
-    expect(canPerform(buildUser('FARM_OWNER'), 'applyCoefficientSuggestion', { farmHasExpert: true })).toBe(false)
-    // Chưa biết farm có chuyên gia hay không thì không mở nút
-    expect(canPerform(buildUser('FARM_OWNER'), 'applyCoefficientSuggestion')).toBe(false)
-  })
-
-  it('vòng đếm: chuyên gia, kỹ thuật viên và chủ trại vẽ; farm có chuyên gia thì vòng của chủ trại mở mục duyệt (VISION-FR-018, BR-22)', () => {
-    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'drawCountingRing')).toBe(true)
-    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'drawCountingRing')).toBe(true)
-    expect(canPerform(buildUser('FARM_OWNER'), 'drawCountingRing', { farmHasExpert: false })).toBe(true)
-    expect(canPerform(buildUser('FARM_OWNER'), 'drawCountingRing', { farmHasExpert: true })).toBe(true)
+  it('vòng đếm: chỉ chuyên gia vẽ; chủ trại chỉ xem; kỹ thuật viên không thấy (VISION-FR-018, Report 3 4.10.0)', () => {
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'drawCountingRing', { farmHasExpert: true })).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'drawCountingRing', { farmHasExpert: false })).toBe(false)
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewCountingRing', { farmHasExpert: false })).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'viewCountingRing')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewCountingRing')).toBe(false)
+    // Chuyên gia mở màn ở chế độ xem, bấm Sửa mới chỉnh
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'editCountingRingAfterTap')).toBe(true)
+    expect(canPerform(buildUser('FARM_OWNER'), 'editCountingRingAfterTap')).toBe(false)
   })
 
   it('chỉ chuyên gia viết kết luận báo cáo', () => {
@@ -192,10 +209,10 @@ describe('canPerform', () => {
     expect(canPerform(null, 'viewPendingWork')).toBe(false)
   })
 
-  it('hồ sơ cấu hình: cả hai soạn, chỉ chuyên gia duyệt, chỉ chủ trại áp; kỹ thuật viên không vào', () => {
+  it('hồ sơ cấu hình: chỉ chuyên gia soạn và duyệt, chỉ chủ trại áp; kỹ thuật viên không vào', () => {
     const owner = buildUser('FARM_OWNER')
     const expert = buildUser('DOMAIN_EXPERT')
-    expect(canPerform(owner, 'editConfigProfileDraft')).toBe(true)
+    expect(canPerform(owner, 'editConfigProfileDraft', { farmHasExpert: false })).toBe(false)
     expect(canPerform(expert, 'editConfigProfileDraft')).toBe(true)
     expect(canPerform(expert, 'decideConfigProfile')).toBe(true)
     expect(canPerform(owner, 'decideConfigProfile', { farmHasExpert: false })).toBe(false)
@@ -204,11 +221,8 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewConfigProfiles')).toBe(false)
   })
 
-  it('luật khuyến nghị: chủ trại chỉ bật / tắt khi farm chưa có chuyên gia (BR-22 nhóm B)', () => {
-    const owner = buildUser('FARM_OWNER')
-    expect(canPerform(owner, 'editRecommendationRules')).toBe(true)
-    expect(canPerform(owner, 'activateRecommendationRule', { farmHasExpert: true })).toBe(false)
-    expect(canPerform(owner, 'activateRecommendationRule', { farmHasExpert: false })).toBe(true)
+  it('luật khuyến nghị: chỉ chuyên gia viết và bật / tắt; chủ trại chỉ xem (Report 3 4.10.0)', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'viewRecommendationRules')).toBe(true)
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'activateRecommendationRule')).toBe(true)
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'viewRecommendationRules')).toBe(false)
   })
@@ -262,10 +276,8 @@ describe('canPerform', () => {
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'decideRecommendation')).toBe(false)
   })
 
-  it('đặt thẳng luật thời tiết: chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22 nhóm B)', () => {
+  it('luật thời tiết: chỉ chuyên gia đặt (Report 3 4.10.0)', () => {
     expect(canPerform(buildUser('DOMAIN_EXPERT'), 'editWeatherRules', { farmHasExpert: true })).toBe(true)
-    expect(canPerform(buildUser('FARM_OWNER'), 'editWeatherRules', { farmHasExpert: false })).toBe(true)
-    expect(canPerform(buildUser('FARM_OWNER'), 'editWeatherRules', { farmHasExpert: true })).toBe(false)
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'editWeatherRules', { farmHasExpert: false })).toBe(false)
   })
 

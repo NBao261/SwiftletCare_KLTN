@@ -34,10 +34,10 @@ Cột cuối so với code hiện tại.
 | Farm | C R U, D (chủ chính) | R | R | Khớp |
 | Nhà yến | C R U D | R, U giai đoạn nhà | R | Khớp |
 | Khu vực (zone) | C R U D | R | R | Khớp |
-| Thành viên farm | C (mời) R D (chủ chính) | — | — | Khớp (giao nhà, ca trực làm ở web) |
+| Thành viên farm | C (mời) R D (chủ chính) | — | — | Khớp; giao kỹ thuật viên vào nhà và thợ chính ở trang Thông tin nhà (⚙ trên thẻ nhà), lịch trực ở Cài đặt nhà, tab Nhà, từ 10/12/2026 (trước đó chỉ trên web) |
 | Controller (QR, dời, thay, gỡ, restart) | C R U D | R | C R U D | Khớp |
 | Camera AI, địa chỉ camera IP | C R U D | R | C R U D | Khớp |
-| Vòng đếm chim | C R U D (expert duyệt sau) | C R U D | C R U D | Khớp |
+| Vòng đếm chim | C R U D khi farm chưa có expert; có expert: R | C R U D | — | Khớp (09/12, Report 3 4.7.0) |
 | Lệnh tay relay | U | R | U | Khớp |
 | **Lịch loa ru** | R U | **R** | R | ✔ Đã khớp (05/12): `viewLullaby` có `DOMAIN_EXPERT` |
 | Ngưỡng, hệ số fuzzy, tham số phát hiện, lịch đếm | R U (expert duyệt sau) | R U ✔ | R | Khớp |
@@ -53,9 +53,9 @@ Cột cuối so với code hiện tại.
 | Báo cáo sức khoẻ | R, tải, nhắc expert | R, tải, ✔ kết luận | R, tải | ✔ Khớp (06/12): chi tiết báo cáo của FO và Tech có Chia sẻ CSV · Xem trước PDF (trước đó ghi "tải trên bản web") |
 | Thu hoạch | C R U D ✔ xác nhận | R, ✔ kết luận mùa vụ | C, U D bản nháp của mình | Khớp |
 | Cài đặt thông báo | R U, giờ yên lặng | — | R U | Khớp |
-| Yêu cầu xoá tài khoản (AUTH-FR-012, "All users") | C, huỷ | C, huỷ | C, huỷ | **Lệch** (06/12): chỉ trang Tài khoản của FO có; trang cơ bản của Expert, Tech chưa có (backend `POST`/`DELETE /auth/delete-request` mở cho mọi role) |
+| Yêu cầu xoá tài khoản (AUTH-FR-012, "All users") | C, huỷ | C, huỷ | C, huỷ | ✔ Khớp (09/12): trang Tài khoản cơ bản của Expert, Tech có Gửi / Huỷ yêu cầu ở nhóm Bảo mật |
 
-**Code khớp Report 3 ở 22/23 dòng** (rà 06/12/2026). Dòng lịch loa ru đã khớp từ 05/12; còn lệch "Yêu cầu xoá tài khoản" của Expert, Tech. Đây là chỗ cần **thêm**, không phải ẩn.
+**Code khớp Report 3 ở 23/23 dòng** (rà 06/12/2026, dòng cuối khớp từ 09/12/2026). Dòng lịch loa ru đã khớp từ 05/12; "Yêu cầu xoá tài khoản" của Expert, Tech đã thêm ngày 09/12.
 
 Rà lại ngày 06/12/2026: 5 dòng ghi "Khớp" (hồ sơ cấu hình, luật khuyến nghị, kế hoạch bảo trì, ngày sức khoẻ, báo cáo sức khoẻ) thật ra còn thiếu trên mobile; đã bổ sung cùng ngày, ghi ở cột cuối từng dòng.
 
@@ -95,8 +95,8 @@ FO tương ứng Owner / Manager của thị trường, nên thấy mọi màn. 
 
 | Farm | Nút FO thấy | Nút FO không thấy |
 |---|---|---|
-| Chưa có Expert | Phán quyết cảnh báo suy luận, áp gợi ý hệ số, bật / tắt luật khuyến nghị, sửa luật thời tiết | Nhắc chuyên gia, gửi đề xuất |
-| Có Expert | Nhắc chuyên gia, gửi đề xuất luật thời tiết | Phán quyết, áp gợi ý, bật luật (chỉ xem trạng thái chờ Expert) |
+| Chưa có Expert | Phán quyết cảnh báo suy luận, áp gợi ý hệ số, bật / tắt luật khuyến nghị, sửa luật thời tiết, ngưỡng, hệ số, tham số phát hiện, lịch đếm, mức chỉ số, hồ sơ, luật khuyến nghị | Nhắc chuyên gia |
+| Có Expert | Nhắc chuyên gia; các mục tham số chỉ xem, ghi "Chuyên gia của farm chỉnh mục này" (G-42, 10/12/2026) | Phán quyết, áp gợi ý, sửa mọi tham số, luật, hồ sơ |
 
 Một gợi ý UX nhỏ, không phải ẩn: trên farm có Expert, các khối FO chỉ được xem (kết quả kiểm tra tại chỗ, kết luận báo cáo, kết luận mùa vụ) nên hiện dạng nhãn trạng thái, không vẽ thành khung nhập bị khoá.
 
@@ -107,7 +107,7 @@ Một gợi ý UX nhỏ, không phải ẩn: trên farm có Expert, các khối 
 | Phán quyết cảnh báo suy luận | `alert/AlertDetailContent` (`setAlertVerdict`) | Chỉ hiện khi farm chưa có Expert |
 | Áp gợi ý hệ số | `analytics/SuggestionCard` (`applyCoefficientSuggestion`) | Chỉ hiện khi farm chưa có Expert; có Expert thì ghi trạng thái chờ |
 | Bật / tắt luật khuyến nghị | `app/recommendation-rules` (`activateRecommendationRule`) | Có Expert: luật FO lưu xong ở trạng thái tắt, dòng ghi "Chờ chuyên gia bật" |
-| Sửa / gửi đề xuất luật thời tiết | `farm/settings/WeatherRulesSection` (`editWeatherRules`, `proposeWeatherRules`) | Sửa khi chưa có Expert, gửi đề xuất khi có |
+| Sửa luật thời tiết và các mục tham số | `farm/settings/*Section`, `useParameterEditAccess` (`FARM_OWNER_WITHOUT_EXPERT`) | Sửa khi chưa có Expert, chỉ xem khi có (G-42: route gửi đề xuất đã bỏ) |
 | Nhắc chuyên gia | chi tiết cảnh báo, báo cáo, chu kỳ thu hoạch (`remindExpert`) | Chỉ hiện khi farm có Expert |
 | Kết quả kiểm tra tại chỗ, kết luận báo cáo, kết luận mùa vụ | `alert/OnsiteCheckCard`, `analytics/HouseReportDetail`, `harvest/HarvestCycleCard` | Đã là chữ / nhãn trạng thái, không có ô nhập bị khoá |
 
@@ -125,7 +125,7 @@ Khi chưa biết farm có Expert hay không (đang tải), mọi nút của hai 
 | 4 | ✔ Đã ẩn hệ số fuzzy, tham số phát hiện, mức giảm tỷ lệ về tổ, luật thời tiết, lịch đếm | Tech | Không ("read" là được phép, không bắt buộc) |
 | 5 | ✔ Đã gọn thẻ "Ngưỡng môi trường" (bỏ mô tả) | Tech | Không |
 | 6 | Báo cáo tuần / tháng và tải PDF / CSV của Tech | Tech | **Có:** hỏi BA trước khi ẩn |
-| 7 | Thêm "Yêu cầu xoá tài khoản" vào trang Tài khoản cơ bản (`ProfileBasicContent`) | Expert, Tech | Không. Làm cho code khớp AUTH-FR-012 |
+| 7 | ✔ Đã thêm "Yêu cầu xoá tài khoản" vào trang Tài khoản cơ bản (`ProfileBasicContent`, 09/12/2026) | Expert, Tech | Không. Làm cho code khớp AUTH-FR-012 |
 
 Theo luật trong `mobile/CLAUDE.md`, các việc ở Expert (1–3) nằm trong file `Expert…` / `HouseExpert…`, còn các việc ở Tech (4–5) nằm trong file `Technician…` / `HouseTechnician…`. Không việc nào phải sửa màn của FO.
 

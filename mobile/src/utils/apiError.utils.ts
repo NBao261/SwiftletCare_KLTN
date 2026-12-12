@@ -109,6 +109,10 @@ export function getDeviceRegisterErrorMessage(error: unknown): string {
 
 // Câu báo lỗi khi dời controller sang khu vực khác (FARM-FR-007b): 400 trùng khu vực đang ở, 409 thiết bị đã gỡ
 export function getDeviceMoveErrorMessage(error: unknown): string {
+  // Zone vừa có Bộ điều khiển khác lắp vào trong lúc sheet mở, như câu của web
+  if (readApiError(error).code === 'ZONE_HAS_CONTROLLER') {
+    return t('Zone này vừa có Bộ điều khiển khác lắp vào. Mỗi Zone chỉ lắp một bộ, chọn Zone khác')
+  }
   return getSettingsErrorMessage(error, {
     400: t('Thiết bị đang ở khu vực này rồi'),
     409: t('Thiết bị đã bị gỡ, không dời được'),
@@ -124,6 +128,10 @@ export function getDeviceRemoveErrorMessage(error: unknown): string {
 
 // Câu báo lỗi khi khôi phục thiết bị vừa gỡ (FARM-FR-008): 409 quá 24 giờ, mã đã đăng ký lại, hoặc thiết bị thay thế còn đang dùng
 export function getDeviceRestoreErrorMessage(error: unknown): string {
+  // Zone của thiết bị đã lắp Bộ điều khiển khác sau khi gỡ, như câu của web
+  if (readApiError(error).code === 'ZONE_HAS_CONTROLLER') {
+    return t('Không khôi phục được: Zone của thiết bị đã có Bộ điều khiển khác. Mỗi Zone chỉ lắp một bộ, gỡ bộ đó trước')
+  }
   return getSettingsErrorMessage(error, {
     409: t('Không khôi phục được: đã quá 24 giờ, thiết bị đã được đăng ký lại hoặc đã có thiết bị thay'),
   })
@@ -134,6 +142,36 @@ export function getDeviceRestartErrorMessage(error: unknown): string {
   return getSettingsErrorMessage(error, {
     409: t('Thiết bị đang không trực tuyến nên chưa nhận được lệnh. Thử lại khi thiết bị kết nối'),
     403: t('Chỉ chủ trại hoặc kỹ thuật viên được giao nhà này mới khởi động lại được'),
+  })
+}
+
+// Câu báo lỗi khi đổi Wi-Fi từ xa (FARM-FR-003b); 409 là thiết bị vừa mất kết nối, màn mở luôn hướng dẫn cài lại tại chỗ
+export function getWifiChangeErrorMessage(error: unknown): string {
+  return getSettingsErrorMessage(error, {
+    409: t('Bộ điều khiển vừa mất kết nối nên chưa nhận được Wi-Fi mới. Làm theo các bước bên dưới.'),
+    501: t('Firmware của bộ điều khiển chưa nhận lệnh đổi Wi-Fi từ xa. Cài lại Wi-Fi tại chỗ theo các bước bên dưới.'),
+    503: t('Máy chủ chưa gửi được lệnh xuống thiết bị. Thử lại sau ít phút.'),
+    422: t('Tên hoặc mật khẩu Wi-Fi không hợp lệ.'),
+    403: t('Chỉ chủ trại hoặc kỹ thuật viên được giao nhà này mới đổi được Wi-Fi'),
+  })
+}
+
+// Câu báo lỗi khi gửi lại bản firmware không lên được (FARM-FR-013): 409 nói lý do bằng error.code
+export function getOtaRetryErrorMessage(error: unknown): string {
+  const { code } = readApiError(error)
+  if (code === 'OTA_ALREADY_ON_VERSION') return t('Bộ điều khiển đã chạy bản này rồi, không cần gửi lại.')
+  if (code === 'DEVICE_NOT_ONLINE') {
+    return t('Thiết bị đang không trực tuyến nên chưa nhận được lệnh. Thử lại khi thiết bị kết nối')
+  }
+  if (code === 'OTA_NOTHING_TO_RETRY') return t('Không còn bản cập nhật nào để gửi lại.')
+  if (code === 'OTA_ROLLOUT_CANCELLED' || code === 'OTA_IMAGE_GONE') {
+    return t('Bản cập nhật này đã bị huỷ hoặc không còn trong kho. Nhờ Quản trị viên gửi bản khác.')
+  }
+  if (code === 'OTA_IN_ROLLOUT') return t('Bộ điều khiển đang trong một đợt cập nhật khác. Chờ đợt đó xong.')
+  return getSettingsErrorMessage(error, {
+    409: t('Bản cập nhật vừa thay đổi. Tải lại rồi thử lại.'),
+    503: t('Máy chủ chưa gửi được lệnh xuống thiết bị. Thử lại sau ít phút.'),
+    403: t('Chỉ chủ trại hoặc kỹ thuật viên được giao nhà này mới gửi lại được'),
   })
 }
 

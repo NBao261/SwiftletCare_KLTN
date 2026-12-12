@@ -2,24 +2,33 @@ import { describe, expect, it } from '@jest/globals'
 import {
   formatComparisonValue,
   getComparisonLastDay,
-  getNextComparisonSort,
+  getComparisonOrderLabel,
+  getComparisonSortSelection,
   isComparisonWarning,
 } from '@/utils/houseComparison.utils'
 
-describe('getNextComparisonSort', () => {
-  it('chạm lại chỉ số đang sắp thì đảo chiều', () => {
-    expect(getNextComparisonSort({ sort: 'energy_kwh', order: 'desc' }, 'energy_kwh')).toEqual({
+describe('getComparisonSortSelection', () => {
+  it('chọn lại tiêu chí đang sắp thì giữ chiều', () => {
+    expect(getComparisonSortSelection({ sort: 'energy_kwh', order: 'asc' }, 'energy_kwh')).toEqual({
       sort: 'energy_kwh',
       order: 'asc',
     })
-    expect(getNextComparisonSort({ sort: 'name', order: 'asc' }, 'name')).toEqual({ sort: 'name', order: 'desc' })
   })
-  it('chỉ số mới: tên tăng dần, số liệu giảm dần', () => {
-    expect(getNextComparisonSort({ sort: 'energy_kwh', order: 'asc' }, 'name')).toEqual({ sort: 'name', order: 'asc' })
-    expect(getNextComparisonSort({ sort: 'name', order: 'asc' }, 'alerts_open')).toEqual({
+  it('tiêu chí mới: tên A → Z, số liệu cao → thấp', () => {
+    expect(getComparisonSortSelection({ sort: 'energy_kwh', order: 'asc' }, 'name')).toEqual({ sort: 'name', order: 'asc' })
+    expect(getComparisonSortSelection({ sort: 'name', order: 'asc' }, 'alerts_open')).toEqual({
       sort: 'alerts_open',
       order: 'desc',
     })
+  })
+})
+
+describe('getComparisonOrderLabel', () => {
+  it('ghi chiều bằng chữ: tên theo chữ cái, số liệu theo cao thấp', () => {
+    expect(getComparisonOrderLabel('name', 'asc')).toBe('A → Z')
+    expect(getComparisonOrderLabel('name', 'desc')).toBe('Z → A')
+    expect(getComparisonOrderLabel('energy_kwh', 'desc')).toBe('Cao → thấp')
+    expect(getComparisonOrderLabel('energy_kwh', 'asc')).toBe('Thấp → cao')
   })
 })
 

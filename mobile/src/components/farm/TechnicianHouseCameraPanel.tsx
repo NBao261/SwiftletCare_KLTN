@@ -11,11 +11,9 @@ import {
   MagnifyingGlassPlusIcon,
   PauseIcon,
   PlayIcon,
-  PolygonIcon,
   VideoCameraIcon,
 } from 'phosphor-react-native'
 import { CameraControlColumn, type CameraControl } from '@/components/farm/CameraControlColumn'
-import { TechnicianCountingRingEditor } from '@/components/farm/TechnicianCountingRingEditor'
 import { CameraFullscreenModal } from '@/components/farm/CameraFullscreenModal'
 import { CellularPlaybackPrompt } from '@/components/farm/CellularPlaybackPrompt'
 import { ZoomableView } from '@/components/common/ZoomableView'
@@ -26,7 +24,6 @@ import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { useAutoHideControls } from '@/hooks/device/useAutoHideControls'
 import { useCameraAutoplay } from '@/hooks/device/useCameraAutoplay'
-import { useCountingRingAccess } from '@/hooks/device/useCountingRingAccess'
 import { useCameraStreamUrl } from '@/hooks/device/useCameraStreamUrl'
 import { useVideoZoom } from '@/hooks/device/useVideoZoom'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
@@ -71,9 +68,6 @@ export function TechnicianHouseCameraPanel({
   const setCameraCollapsed = useFarmPrefsStore(state => state.setCameraCollapsed)
   const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null)
   const [isFullscreen, setFullscreen] = useState(false)
-  // Trình vẽ vòng đếm đang mở; key mới mỗi lần mở để bản nháp lấy lại vòng đang lưu
-  const [isRingEditorOpen, setRingEditorOpen] = useState(false)
-  const [ringEditorKey, setRingEditorKey] = useState(0)
 
   // Camera online đứng trước để mặc định mở được ngay
   const sortedCameras = [...cameras].sort(
@@ -83,7 +77,6 @@ export function TechnicianHouseCameraPanel({
   const cameraIndex = camera ? cameras.findIndex(item => item._id === camera._id) : -1
   const isCollapsed = prefs.isCameraCollapsed
   const isOnline = camera?.status === 'ONLINE'
-  const ringAccess = useCountingRingAccess(camera?.house_id ?? null)
   const autoplay = useCameraAutoplay({ canPlay: isActive && !isCollapsed && isOnline })
   const streamQuery = useCameraStreamUrl(autoplay.shouldStream && camera ? camera._id : null)
   const player = useVideoPlayer(streamQuery.data ?? null, videoPlayer => {
@@ -126,21 +119,12 @@ export function TechnicianHouseCameraPanel({
   }
   const statusText = camera ? withSimulatedLabel(getCameraStatusBadge(camera.status), camera.simulated) : '_'
 
-  // Mở trình vẽ vòng đếm; camera đang chờ bấm phát thì phát luôn để vẽ trên hình thật
-  const openRingEditor = () => {
-    if (autoplay.isWaitingForPlay) autoplay.playOnce()
-    setRingEditorKey(key => key + 1)
-    setRingEditorOpen(true)
-  }
-  // Câu thay cho hình trong trình vẽ: chưa có luồng (đang hỏi dữ liệu di động) thì nói rõ, vẫn chỉnh được vòng đang lưu
-  const ringEditorMessage = message?.text ?? (autoplay.shouldStream ? null : t('Camera chưa phát nên chưa thấy hình'))
   const cameraControls: CameraControl[] = [
     { icon: CaretUpIcon, label: t('Thu gọn camera'), onPress: () => setCollapsed(true) },
     { icon: MagnifyingGlassPlusIcon, label: t('Phóng to'), onPress: withControlsKept(zoom.zoomIn) },
     { icon: MagnifyingGlassMinusIcon, label: t('Thu nhỏ'), onPress: withControlsKept(zoom.zoomOut) },
     { icon: ArrowsOutIcon, label: t('Toàn màn hình'), onPress: withControlsKept(() => setFullscreen(true)) },
-    // Vẽ vòng đếm (VISION-FR-018): chuyên gia, chủ trại, kỹ thuật viên của nhà
-    ...(camera && ringAccess.canDraw ? [{ icon: PolygonIcon, label: t('Vẽ vòng đếm của camera'), onPress: openRingEditor }] : []),
+    // Không có nút vòng đếm: kỹ thuật viên không xem, không vẽ vòng đếm (VISION-FR-018, BR-22, Report 3 4.7.0)
   ]
 
   if (isCollapsed) {
@@ -167,8 +151,8 @@ export function TechnicianHouseCameraPanel({
       layout={LinearTransition.reduceMotion(ReduceMotion.System)}
       style={[styles.frame, { width: frameWidth, height: frameWidth * ASPECT_RATIO, backgroundColor: palette.inverse }]}
     >
-      {/* Video hoặc câu báo trạng thái; đang xem toàn màn hoặc đang vẽ vòng thì màn đó giữ player */}
-      {!isFullscreen && !isRingEditorOpen && (autoplay.shouldStream || message) && (
+      {/* Video hoặc câu báo trạng thái; đang xem toàn màn thì màn đó giữ player */}
+      {!isFullscreen && (autoplay.shouldStream || message) && (
         <CameraVideoSurface
           player={player}
           message={message?.text ?? null}
@@ -264,14 +248,6 @@ export function TechnicianHouseCameraPanel({
         message={message?.text ?? null}
         onRetry={message?.onRetry}
         onClose={() => setFullscreen(false)}
-      />
-      <TechnicianCountingRingEditor
-        key={`ring-${ringEditorKey}`}
-        camera={isRingEditorOpen ? camera : null}
-        player={player}
-        videoMessage={ringEditorMessage}
-        reviewNote={ringAccess.reviewNote}
-        onClose={() => setRingEditorOpen(false)}
       />
     </Animated.View>
   )

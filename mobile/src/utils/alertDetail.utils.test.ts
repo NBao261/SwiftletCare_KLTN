@@ -1,6 +1,14 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Alert } from '@/types'
-import { buildAlertTimeline, describeAlertDetail, getAutoCloseText, getEvidenceMetrics, getAlertMetrics } from '@/utils/alertDetail.utils'
+import {
+  buildAlertTimeline,
+  describeAlertDetail,
+  getAutoCloseText,
+  getEvidenceMetrics,
+  getAlertMetrics,
+  getForecastOutcome,
+  getForecastOutcomeLabel,
+} from '@/utils/alertDetail.utils'
 
 // Cảnh báo tối thiểu cho test
 function buildAlert(id: string, overrides: Partial<Alert> = {}): Alert {
@@ -165,5 +173,21 @@ describe('getAlertMetrics', () => {
   it('không đọc được chỉ số nào thì null', () => {
     expect(getAlertMetrics(buildAlert('x', { type: 'SENSOR_ANOMALY', metadata: {} }))).toBeNull()
     expect(getAlertMetrics(buildAlert('y', { type: 'LOW_RETURN_RATE' }))).toBeNull()
+  })
+})
+
+describe('getForecastOutcome', () => {
+  it('đọc kết quả dự báo lúc tự đóng; chưa đóng hoặc loại khác thì null', () => {
+    expect(getForecastOutcome(buildAlert('r', { type: 'FORECAST_BREACH', metadata: { outcome: 'REACHED' } }))).toBe('REACHED')
+    expect(getForecastOutcome(buildAlert('n', { type: 'FORECAST_BREACH', metadata: { outcome: 'NOT_REACHED' } }))).toBe(
+      'NOT_REACHED',
+    )
+    expect(getForecastOutcome(buildAlert('o', { type: 'FORECAST_BREACH', metadata: {} }))).toBeNull()
+    expect(getForecastOutcome(buildAlert('t', { type: 'THRESHOLD_BREACH', metadata: { outcome: 'REACHED' } }))).toBeNull()
+  })
+
+  it('nhãn kết quả', () => {
+    expect(getForecastOutcomeLabel('REACHED')).toBe('Đã vượt ngưỡng như dự báo')
+    expect(getForecastOutcomeLabel('NOT_REACHED')).toBe('Không vượt ngưỡng')
   })
 })

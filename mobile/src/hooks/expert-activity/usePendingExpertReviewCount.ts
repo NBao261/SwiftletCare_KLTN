@@ -13,12 +13,14 @@ export interface PendingExpertReviewCount {
 // nên mỗi loại tải 1 dòng
 // Đếm của một farm, dùng chung cho hook một farm và hook nhiều farm (cùng key nên dùng lại cache)
 export async function fetchPendingExpertReviewCount(farmId: string): Promise<PendingExpertReviewCount> {
-  const [reviews, proposals] = await Promise.all([
-    expertActivityApi.listReviews({ farmId, status: 'PENDING_REVIEW', limit: 1 }),
+  const [reviews, parameterProposals, proposals] = await Promise.all([
+    expertActivityApi.listReviews({ farmId, status: 'PENDING_REVIEW', kind: 'CHANGE', limit: 1 }),
+    expertActivityApi.listReviews({ farmId, status: 'PROPOSED', kind: 'PROPOSAL', limit: 1 }),
     expertActivityApi.listProposals({ farmId, status: 'PROPOSED', limit: 1 }),
   ])
   const reviewCount = reviews.data.meta?.total ?? 0
-  const proposalCount = proposals.data.meta?.total ?? 0
+  // Tab Đề xuất gộp đề xuất sửa thông số và gợi ý hệ số còn chờ, như số trên tab của web
+  const proposalCount = (parameterProposals.data.meta?.total ?? 0) + (proposals.data.meta?.total ?? 0)
   return { reviews: reviewCount, proposals: proposalCount, total: reviewCount + proposalCount }
 }
 

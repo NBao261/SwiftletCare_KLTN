@@ -18,13 +18,13 @@ import type {
   FuzzyTuning,
   House,
   PinnedHouses,
+  RosterShift,
   HouseStage,
   CountingSchedule,
   CountingScheduleView,
   HealthLevels,
   HouseHealthLevelsView,
   WeatherRule,
-  WeatherRulesProposal,
   WeatherRulesView,
   Thresholds,
   UpdateFarmPayload,
@@ -109,6 +109,15 @@ export const farmApi = {
   // Giai đoạn nhà (FARM-FR-014): đổi được lưu lịch sử, đánh giá ngày tiếp theo theo giai đoạn mới (BR-46)
   setHouseStage: (houseId: string, stage: HouseStage) =>
     apiClient.put<ApiResponse<House>>(ENDPOINTS.HOUSE_STAGE(houseId), { stage }),
+  // Giao kỹ thuật viên vào nhà hoặc chỉ đổi thợ chính (AUTH-FR-013): mỗi nhà một thợ chính, giao thợ chính mới thì người cũ thành phụ
+  setHouseTechnician: (houseId: string, userId: string, primary: boolean) =>
+    apiClient.put<ApiResponse<House>>(ENDPOINTS.HOUSE_TECHNICIAN(houseId, userId), { primary }),
+  // Bỏ giao: phiếu đang mở của người đó ở nhà chuyển cho chủ trại, các ca của người đó bị bỏ
+  removeHouseTechnician: (houseId: string, userId: string) =>
+    apiClient.delete<ApiResponse<House>>(ENDPOINTS.HOUSE_TECHNICIAN(houseId, userId)),
+  // Thay cả lịch trực của nhà (AUTH-FR-014); mảng rỗng là bỏ lịch
+  updateRoster: (houseId: string, shifts: RosterShift[]) =>
+    apiClient.put<ApiResponse<{ house_id: string; roster: RosterShift[] }>>(ENDPOINTS.HOUSE_ROSTER(houseId), { shifts }),
 
   // Tổng quan farm hôm nay (ANALYTICS-FR-015): giai đoạn, trạng thái ngày, cảnh báo và phiếu đang mở của từng nhà
   getOverview: (farmId: string) => apiClient.get<ApiResponse<FarmOverview>>(ENDPOINTS.FARM_OVERVIEW(farmId)),
@@ -126,10 +135,6 @@ export const farmApi = {
   updateWeatherRules: (houseId: string, rules: WeatherRule[]) =>
     // PUT chỉ trả house_id và rules (api-spec), không kèm last_compensation
     apiClient.put<ApiResponse<Omit<WeatherRulesView, 'last_compensation'>>>(ENDPOINTS.HOUSE_WEATHER_RULES(houseId), { rules }),
-  // Farm Owner trên farm có chuyên gia gửi bộ luật để chuyên gia duyệt (BR-22, BR-38); luật đang chạy không đổi, gửi lại thì thay
-  // đề xuất cũ. Farm chưa có chuyên gia thì 409
-  proposeWeatherRules: (houseId: string, rules: WeatherRule[]) =>
-    apiClient.post<ApiResponse<WeatherRulesProposal>>(ENDPOINTS.HOUSE_WEATHER_RULES_PROPOSAL(houseId), { rules }),
   // Chuyên gia duyệt (áp bộ luật đề xuất) hoặc từ chối (ghi chú bắt buộc) đề xuất của chủ trại — POST theo api-spec; proposed_at là
   // bản chuyên gia đã xem,
   // đề xuất đổi hoặc đã xử lý trong lúc đó thì 409

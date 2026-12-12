@@ -13,5 +13,8 @@ export interface TelemetryRecord {
   // % phun sương và % quạt do bộ điều khiển fuzzy tính (firmware ≥ 1.1.0)
   misting_pct?: number | null
   ventilation_pct?: number | null
+  // THREAT-FR-014 — dòng đo của bơm và quạt (A); chỉ controller có đo dòng gửi
+  pump_current_a?: number | null
+  fan_current_a?: number | null
   is_anomaly: boolean
 }

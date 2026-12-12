@@ -4,7 +4,7 @@ import { SectionPendingReviews } from '@/components/farm/settings/SectionPending
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
+import { useParameterEditAccess } from '@/hooks/farm/useParameterEditAccess'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useHealthLevels } from '@/hooks/farm/useHealthLevels'
 import { useUpdateHealthLevels } from '@/hooks/farm/useUpdateHealthLevels'
@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/authStore'
 import type { HealthLevels, House } from '@/types'
 import { getHealthLevelLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { HEALTH_LEVEL_RULES, validateHealthLevelsDraft } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -26,7 +26,7 @@ interface HealthLevelsSectionProps {
 }
 
 // Mục "Mức chỉ số sức khỏe" của nhà (BR-28, EXPERT-FR-022): mỗi chỉ số có mức "nhẹ" và "rõ" mà đánh giá ngày dùng. Chuyên gia
-// và chủ trại sửa; farm có chuyên gia thì thay đổi của chủ trại áp ngay và mở mục duyệt (BR-22 nhóm A). Ai sửa được theo cờ can_edit
+// sửa, ở mọi farm; chủ trại chỉ xem (BR-22, Report 3 4.10.0). Ai sửa được theo cờ can_edit
 // của backend (api-spec: client dùng cờ này, không tự đoán từ thành viên — danh sách thành viên còn tính chuyên gia đã bị khoá).
 // Kỹ thuật viên không thấy mục này (backend 403)
 export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSectionProps) {
@@ -36,7 +36,8 @@ export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSect
   const updateHealthLevels = useUpdateHealthLevels()
   // Sửa được theo can_edit của backend, không AND với farmHasExpert của app
   const canEdit = canView && Boolean(levelsQuery.data?.can_edit)
-  const reviewNote = useExpertReviewNote(house.farm_id)
+  // Chủ trại: dòng chân nói chỉ chuyên gia chỉnh mục này (có hay chưa có chuyên gia, Report 3 4.10.0)
+  const { lockedNote } = useParameterEditAccess('editHealthLevels', house.farm_id)
   const pendingText = useSectionPendingText(house.farm_id)('health_levels', { houseId: house._id })
 
   if (!canView) return null
@@ -59,7 +60,7 @@ export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSect
       pendingText={pendingText}
       subtitle={t('Ngưỡng nhẹ và rõ mà đánh giá ngày dùng')}
       scopeLabel={t('Nhà')}
-      footerNote={canEdit ? joinFooterNotes(t('Mức mới áp từ lần đánh giá tiếp theo'), reviewNote) : undefined}
+      footerNote={canEdit ? t('Mức mới áp từ lần đánh giá tiếp theo') : (lockedNote ?? undefined)}
       keys={HEALTH_LEVEL_KEYS}
       rules={HEALTH_LEVEL_RULES}
       validate={validateHealthLevelsDraft}
@@ -78,7 +79,7 @@ export function HealthLevelsSection({ house, editor, onSaved }: HealthLevelsSect
           onDone={onSaved}
         />
       }
-      onSaved={message => onSaved(withExpertReviewMessage(message, reviewNote))}
+      onSaved={onSaved}
     />
   )
 }

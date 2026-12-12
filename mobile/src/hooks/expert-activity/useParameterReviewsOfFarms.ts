@@ -1,19 +1,19 @@
 import { useQueries } from '@tanstack/react-query'
 import { expertActivityApi } from '@/services/api/expertActivity.api'
-import type { ParameterReview } from '@/types'
+import type { ParameterReview, ParameterReviewKind } from '@/types'
 import { getFarmLoadErrors } from '@/utils/expertActivity.utils'
 import { fetchAllPages, MAX_PAGE_LIMIT } from '@/utils/pagination.utils'
 
-// Thay đổi tham số của chủ trại chờ / đã qua chuyên gia duyệt ở nhiều farm (EXPERT-FR-010), mỗi farm tải đủ mọi trang, gộp lại mới
-// nhất trước; status một trạng thái, bỏ trống là mọi trạng thái
-export function useParameterReviewsOfFarms(farmIds: string[], enabled: boolean, status?: string) {
+// Mục duyệt của nhiều farm (EXPERT-FR-010, OPS-FR-010), mỗi farm tải đủ mọi trang, gộp lại mới nhất trước. kind: thay đổi của chủ
+// trại (CHANGE) hay đề xuất sửa thông số từ hiện trường (PROPOSAL), như web; status một trạng thái, bỏ trống là mọi trạng thái
+export function useParameterReviewsOfFarms(farmIds: string[], enabled: boolean, kind: ParameterReviewKind, status?: string) {
   return useQueries({
     queries: farmIds.map(farmId => ({
-      queryKey: ['expert-activity', 'reviews-all', farmId, status ?? 'all'],
+      queryKey: ['expert-activity', 'reviews-all', farmId, kind, status ?? 'all'],
       queryFn: () =>
         fetchAllPages(page =>
           expertActivityApi
-            .listReviews({ farmId, page, limit: MAX_PAGE_LIMIT, status })
+            .listReviews({ farmId, page, limit: MAX_PAGE_LIMIT, status, kind })
             .then(response => ({ items: response.data.data, total: response.data.meta?.total ?? 0 })),
         ),
       enabled,

@@ -22,7 +22,7 @@ const AUTO_CLOSE_TEXTS: Partial<Record<AlertType, string>> = {
   MISTING_INEFFECTIVE: 'Tự đóng sau 60 phút không lặp lại',
   NODE_OFFLINE: 'Tự đóng khi thiết bị kết nối lại',
   EDGE_AI_DEGRADED: 'Tự đóng khi camera kết nối lại',
-  FORECAST_BREACH: 'Tự đóng khi dự báo không còn vượt ngưỡng',
+  FORECAST_BREACH: 'Tự đóng khi số đo vượt ngưỡng hoặc dự báo không còn vượt',
   SENSOR_ANOMALY: 'Tự đóng khi dữ liệu cảm biến bình thường lại',
   LOW_RETURN_RATE: 'Tự đóng khi tỉ lệ về tổ trở lại trong giới hạn',
   MAINTENANCE_DUE: 'Đóng khi chủ trại xác nhận đã bảo trì (bộ đếm giờ chạy về 0)',
@@ -35,6 +35,20 @@ const ANOMALY_KIND_LABELS: Record<string, string> = {
 // Câu tự đóng của một loại; backend không tự đóng thì nói đóng khi sự cố được xử lý
 export function getAutoCloseText(type: AlertType): string {
   return t(AUTO_CLOSE_TEXTS[type] ?? 'Đóng khi sự cố được xử lý')
+}
+
+// Kết quả của cảnh báo "Sắp vượt ngưỡng" khi tự đóng (ALERT-FR-011, G-41): số đo quyết, backend ghi metadata.outcome —
+// REACHED số đo đã vượt ngưỡng (cảnh báo vượt ngưỡng tiếp quản), NOT_REACHED dự báo không còn vượt; chưa đóng thì null
+export type ForecastOutcome = 'REACHED' | 'NOT_REACHED'
+
+export function getForecastOutcome(alert: Pick<Alert, 'type' | 'metadata'>): ForecastOutcome | null {
+  if (alert.type !== 'FORECAST_BREACH') return null
+  const outcome = alert.metadata?.outcome
+  return outcome === 'REACHED' || outcome === 'NOT_REACHED' ? outcome : null
+}
+
+export function getForecastOutcomeLabel(outcome: ForecastOutcome): string {
+  return outcome === 'REACHED' ? t('Đã vượt ngưỡng như dự báo') : t('Không vượt ngưỡng')
 }
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null

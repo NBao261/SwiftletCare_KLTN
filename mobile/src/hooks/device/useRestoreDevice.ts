@@ -14,7 +14,8 @@ export function useRestoreDevice() {
   return useMutation({
     mutationFn: ({ kind, deviceRecordId, reason }: RestoreDeviceInput) =>
       deviceApi.restore(kind, deviceRecordId, reason).then(response => response.data.data),
-    onSuccess: (_device, input) =>
+    // Cả khi lỗi: 409 nghĩa là thiết bị không còn khôi phục được, danh sách đã gỡ phải bỏ nó đi (như web)
+    onSettled: (_device, _error, input) =>
       queryClient.invalidateQueries({
         queryKey: ['devices', input.kind === 'camera' ? 'camera-nodes' : 'sensor-nodes'],
       }),

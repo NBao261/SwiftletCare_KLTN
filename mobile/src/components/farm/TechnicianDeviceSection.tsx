@@ -111,7 +111,7 @@ export function TechnicianDeviceSection({ house, zones, onOpenDevice, onManage }
 
   // Dòng phụ của một thiết bị: loại, tầng (bộ điều khiển), tín hiệu gần nhất
   const getCaption = ({ kind, device }: TechnicianSelectedDevice): string => {
-    const typeLabel = kind === 'controller' ? (zoneById.get(device.zone_id)?.name ?? t('Controller')) : t('Camera AI')
+    const typeLabel = kind === 'controller' ? (zoneById.get(device.zone_id)?.name ?? t('Bộ điều khiển')) : t('Camera AI')
     const heartbeat = device.last_heartbeat
       ? t('tín hiệu {elapsed} trước', { elapsed: formatElapsed(now - new Date(device.last_heartbeat).getTime()) })
       : t('chưa có tín hiệu')

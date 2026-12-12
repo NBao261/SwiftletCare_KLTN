@@ -2,16 +2,21 @@ import { useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, View } from 'react-native'
 import { Image } from 'expo-image'
 import { CameraView, useCameraPermissions } from 'expo-camera'
+import { launchImageLibraryAsync } from 'expo-image-picker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { CameraIcon, XIcon } from 'phosphor-react-native'
+import { CameraIcon, ImagesIcon, XIcon } from 'phosphor-react-native'
 import { BUTTON_HEIGHTS, Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FormMessage } from '@/components/ui/form-message'
 import { IconButton } from '@/components/ui/icon-button'
 import { Text } from '@/components/ui/text'
 import { Colors, Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useAuthStore } from '@/stores/authStore'
 import type { LocalPhoto } from '@/types'
 import { t } from '@/utils/i18n.utils'
+import { canPerform } from '@/utils/permission.utils'
+import { splitPickedPhotos } from '@/utils/workOrder.utils'
 
 const THUMBNAIL_SIZE = 64
 const SHUTTER_SIZE = 72
@@ -30,7 +35,8 @@ interface PhotoCaptureFieldProps {
 }
 
 // Ô ảnh của form tại chỗ (ALERT-FR-018, EXPERT-FR-021): chụp bằng camera sau (expo-camera), xem ảnh nhỏ, bỏ ảnh; chưa cấp quyền
-// camera thì hỏi ngay trong khung chụp. Ảnh chỉ nằm ở file tạm trên máy tới khi form gửi đi
+// camera thì hỏi ngay trong khung chụp. Chủ trại còn chọn được ảnh có sẵn trong thư viện (expo-image-picker, như ô chọn file của
+// web: JPEG/PNG/WebP, tối đa 5 MB mỗi ảnh). Ảnh chỉ nằm ở file tạm trên máy tới khi form gửi đi
 export function PhotoCaptureField({ photos, onChange, maxPhotos, disabled = false }: PhotoCaptureFieldProps) {
   const palette = usePalette()
   const insets = useSafeAreaInsets()
@@ -39,7 +45,32 @@ export function PhotoCaptureField({ photos, onChange, maxPhotos, disabled = fals
   const [isCameraOpen, setCameraOpen] = useState(false)
   const [isCapturing, setCapturing] = useState(false)
   const [captureError, setCaptureError] = useState<string | null>(null)
+  const [pickMessage, setPickMessage] = useState<string | null>(null)
+  const canPickFromLibrary = canPerform(useAuthStore(state => state.user), 'pickPhotoFromLibrary')
   const canAddMore = photos.length < maxPhotos
+  const remainingSlots = maxPhotos - photos.length
+
+  // Mở thư viện ảnh của máy (Android 13+ dùng bộ chọn ảnh của hệ thống, không cần xin quyền); chọn tối đa số chỗ còn lại
+  const pickFromLibrary = async () => {
+    setPickMessage(null)
+    try {
+      const result = await launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: remainingSlots > 1,
+        selectionLimit: remainingSlots,
+        quality: PHOTO_QUALITY,
+      })
+      if (result.canceled) return
+      const { accepted, rejectedCount } = splitPickedPhotos(result.assets)
+      onChange([...photos, ...accepted].slice(0, maxPhotos))
+      if (rejectedCount > 0) {
+        setPickMessage(t('{n} ảnh không dùng được: chỉ nhận JPEG, PNG, WebP, tối đa 5 MB mỗi ảnh', { n: rejectedCount }))
+      }
+    } catch (error) {
+      console.warn('Không mở được thư viện ảnh', error)
+      setPickMessage(t('Không mở được thư viện ảnh. Vui lòng thử lại'))
+    }
+  }
 
   const openCamera = () => {
     setCaptureError(null)
@@ -126,16 +157,30 @@ export function PhotoCaptureField({ photos, onChange, maxPhotos, disabled = fals
         ))}
       </View>
       {canAddMore && (
-        <Button
-          label={photos.length === 0 ? t('Chụp ảnh') : t('Chụp thêm ({n}/{max})', { n: photos.length, max: maxPhotos })}
-          variant="outline"
-          size="sm"
-          trailingIcon={CameraIcon}
-          onPress={openCamera}
-          disabled={disabled}
-          style={styles.addButton}
-        />
+        <View style={styles.row}>
+          <Button
+            label={photos.length === 0 ? t('Chụp ảnh') : t('Chụp thêm ({n}/{max})', { n: photos.length, max: maxPhotos })}
+            variant="outline"
+            size="sm"
+            trailingIcon={CameraIcon}
+            onPress={openCamera}
+            disabled={disabled}
+            style={styles.addButton}
+          />
+          {canPickFromLibrary && (
+            <Button
+              label={t('Chọn từ thư viện')}
+              variant="outline"
+              size="sm"
+              trailingIcon={ImagesIcon}
+              onPress={pickFromLibrary}
+              disabled={disabled}
+              style={styles.addButton}
+            />
+          )}
+        </View>
       )}
+      <FormMessage message={pickMessage} />
       <Modal visible={isCameraOpen} animationType="slide" onRequestClose={() => setCameraOpen(false)}>
         <View style={[styles.camera, { backgroundColor: Colors.raw.ink }]}>
           {renderCamera()}

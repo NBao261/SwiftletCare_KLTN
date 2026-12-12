@@ -12,11 +12,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useCountingSchedule } from '@/hooks/farm/useCountingSchedule'
-import { useExpertReviewNote } from '@/hooks/farm/useExpertReviewNote'
+import { useParameterEditAccess } from '@/hooks/farm/useParameterEditAccess'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateCountingSchedule } from '@/hooks/farm/useUpdateCountingSchedule'
 import { usePalette } from '@/hooks/theme/usePalette'
-import { useAuthStore } from '@/stores/authStore'
 import type {
   CountingAppliedDay,
   CountingDayWindows,
@@ -41,8 +40,7 @@ import {
 } from '@/utils/countingSchedule.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { getCountingWindowSourceLabel, getRoleLabel } from '@/utils/label.utils'
-import { canPerform } from '@/utils/permission.utils'
-import { getSettingsSectionId, joinFooterNotes, withExpertReviewMessage } from '@/utils/settingsSection.utils'
+import { getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { t } from '@/utils/i18n.utils'
 
 const SECTION_SKELETON_HEIGHT = 72
@@ -445,14 +443,10 @@ function CountingScheduleEditor({
 
 // Mục "Lịch đếm chim" của nhà (VISION-FR-019, BR-13), như trang Lịch đếm chim của web: khung đang áp hôm nay (và từ mai khi khác) kèm
 // nguồn; khung mặc định của nhà (khung hệ thống hoặc khung riêng); hai tab hồ sơ theo mùa / khung tạm có số đang có trên tối đa; lịch
-// sử các lần sửa. Chuyên gia và chủ trại sửa, farm có chuyên gia thì lịch của chủ trại áp ngay và mở mục duyệt (BR-22 nhóm A); kỹ thuật
-// viên chỉ xem
+// sử các lần sửa. Chỉ chuyên gia sửa, ở mọi farm; chủ trại và kỹ thuật viên chỉ xem (BR-22, Report 3 4.10.0)
 export function CountingScheduleSection({ house, editor, onSaved }: CountingScheduleSectionProps) {
   const palette = usePalette()
-  const user = useAuthStore(state => state.user)
-  const canEdit = canPerform(user, 'editCountingSchedule')
-  const reviewNote = useExpertReviewNote(house.farm_id)
-  const showSaved = (message: string) => onSaved(withExpertReviewMessage(message, reviewNote))
+  const { canEdit, lockedNote } = useParameterEditAccess('editCountingSchedule', house.farm_id)
   const scheduleQuery = useCountingSchedule(house._id)
   const id = getSettingsSectionId('counting-schedule')
   const isEditing = editor.isEditing(id)
@@ -484,7 +478,7 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
       onToggle={() => editor.toggle(id)}
       onEdit={canEdit ? () => editor.startEditing(id) : undefined}
       isEditing={isEditing}
-      footerNote={canEdit ? joinFooterNotes(t('Lịch mới áp từ ngày mai; các phiên hôm nay giữ khung cũ'), reviewNote) : undefined}
+      footerNote={canEdit ? t('Lịch mới áp từ ngày mai; các phiên hôm nay giữ khung cũ') : (lockedNote ?? undefined)}
     >
       <AppliedDays view={view} />
       {isEditing ? (
@@ -492,7 +486,7 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
           house={house}
           view={view}
           editor={editor}
-          onSaved={showSaved}
+          onSaved={onSaved}
           startWith={startWith}
           listTab={listTab}
           onChangeTab={setListTab}
@@ -506,7 +500,7 @@ export function CountingScheduleSection({ house, editor, onSaved }: CountingSche
             onChangeTab={setListTab}
             onAdd={canEdit ? startAdding : undefined}
           />
-          {!canEdit && (
+          {!canEdit && !lockedNote && (
             <Text variant="small" color={palette.textSecondary}>
               {t('Bạn chỉ xem mục này')}
             </Text>

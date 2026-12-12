@@ -8,6 +8,9 @@ import { StatRow } from '@/components/analytics/StatRow'
 import { PhotoViewerModal } from '@/components/common/PhotoViewerModal'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
+import { TechnicianInstallationDeviceCard } from '@/components/work-order/TechnicianInstallationDeviceCard'
+import { TechnicianReplacementCard } from '@/components/work-order/TechnicianReplacementCard'
+import { TechnicianWorkOrderOutcomeCard } from '@/components/work-order/TechnicianWorkOrderOutcomeCard'
 import { WorkOrderDoneSheet } from '@/components/work-order/WorkOrderDoneSheet'
 import { WorkOrderStatusLabel } from '@/components/work-order/WorkOrderStatusLabel'
 import { Button } from '@/components/ui/button'
@@ -46,13 +49,16 @@ import {
   getWorkOrderMilestones,
   getWorkOrderPersonNames,
   getWorkOrderTitle,
+  hasChecklist,
+  needsDeviceRegistration,
 } from '@/utils/workOrder.utils'
 
 const DETAIL_SKELETON_HEIGHT = 240
 const PHOTO_SIZE = 96
 
 /** Chi tiết phiếu công việc của kỹ thuật viên (OPS-FR-002, ALERT-FR-018): đầu màn là bước tiếp theo, rồi nhà, người tạo, cảnh báo
- * gốc, các mốc, checklist (phiếu phòng ngừa), kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — chạm để xem lớn) và lịch sử có
+ * gốc, các mốc, thiết bị của phiếu lắp đặt (MF-09), checklist (phiếu phòng ngừa, lắp đặt), kết cục và thiết bị thay từ kho (quét nhãn
+ * nhận máy, OPS-FR-010, 011), kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — chạm để xem lớn) và lịch sử có
  * tên người làm, như chi tiết phiếu của web; thanh dưới chỉ có "Bắt đầu làm" hoặc "Báo đã làm xong". Không có duyệt, mở lại, huỷ,
  * giao lại — việc của chủ trại (OPS-FR-004). Sang nhà yến, kế hoạch bảo trì bằng dismissTo: quay về màn đã có, không chồng thêm một
  * bộ tab. Màn riêng của kỹ thuật viên */
@@ -76,8 +82,10 @@ export function TechnicianWorkOrderDetail() {
   const workOrder = detailQuery.data ?? null
   // Kỹ thuật viên chỉ có một việc mỗi trạng thái: bắt đầu (mới mở) hoặc báo xong (đang làm)
   const action = workOrder ? (getWorkOrderActions(workOrder, 'technician')[0] ?? null) : null
-  // Phiếu phòng ngừa chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
+  // Phiếu phòng ngừa, lắp đặt chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
   const checklistProgress = getChecklistProgress(workOrder?.checklist)
+  // Phiếu lắp đặt chưa thiết lập thiết bị thì chưa báo xong được (FARM-FR-019, backend 422)
+  const isDeviceMissing = workOrder ? needsDeviceRegistration(workOrder) : false
   const stepHint = workOrder ? getTechnicianStepHint(workOrder) : null
 
   const handleRefresh = async () => {
@@ -162,14 +170,24 @@ export function TechnicianWorkOrderDetail() {
           )}
         </Card>
 
-        {workOrder.kind === 'PREVENTIVE' && (workOrder.checklist?.length ?? 0) > 0 && (
+        {/* Phiếu lắp đặt: thiết bị của phiếu, kiểm tra vận hành (MF-09) */}
+        {workOrder.kind === 'INSTALLATION' && <TechnicianInstallationDeviceCard workOrder={workOrder} />}
+
+        {/* Phiếu phòng ngừa và lắp đặt: checklist ghi từng mục khi đang làm; lắp đặt đã có thiết bị thì chỉ có Đạt */}
+        {hasChecklist(workOrder) && (workOrder.checklist?.length ?? 0) > 0 && (
           <ChecklistSection
             workOrderId={workOrder._id}
             checklist={workOrder.checklist ?? []}
             isEditable={workOrder.status === 'IN_PROGRESS'}
             onMessage={toast.show}
+            isInstallation={workOrder.kind === 'INSTALLATION'}
+            isOkOnly={workOrder.kind === 'INSTALLATION' && Boolean(workOrder.node_id)}
           />
         )}
+
+        {/* Kết cục đã báo và thiết bị thay từ kho (OPS-FR-010, 011): quét nhãn nhận máy ngay trên phiếu */}
+        <TechnicianWorkOrderOutcomeCard workOrder={workOrder} />
+        <TechnicianReplacementCard workOrder={workOrder} onMessage={toast.show} />
 
         {workOrder.description ? (
           <Card>
@@ -317,15 +335,17 @@ export function TechnicianWorkOrderDetail() {
             ) : (
               <Button
                 label={
-                  checklistProgress.isComplete
-                    ? t('Báo đã làm xong')
-                    : t('Ghi đủ checklist để báo xong ({done}/{total})', {
-                        done: checklistProgress.done,
-                        total: checklistProgress.total,
-                      })
+                  isDeviceMissing
+                    ? t('Thiết lập thiết bị để báo xong')
+                    : checklistProgress.isComplete
+                      ? t('Báo đã làm xong')
+                      : t('Ghi đủ checklist để báo xong ({done}/{total})', {
+                          done: checklistProgress.done,
+                          total: checklistProgress.total,
+                        })
                 }
                 onPress={() => setDoneOpen(true)}
-                disabled={!checklistProgress.isComplete}
+                disabled={isDeviceMissing || !checklistProgress.isComplete}
               />
             )}
           </View>
