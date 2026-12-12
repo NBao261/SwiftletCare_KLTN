@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatRelativeTime, formatDuration, lastPage, alertSensorText, localizeAlertTitle, localizeWorkOrderTitle, versionLabel } from '@/lib/helpers'
+import { formatRelativeTime, formatDuration, lastPage, alertSensorText, localizeAlertTitle, localizeWorkOrderTitle, versionLabel, vnDayLabel } from '@/lib/helpers'
 
 describe('formatRelativeTime', () => {
   const now = Date.parse('2026-09-22T12:00:00Z')
@@ -71,5 +71,14 @@ describe('versionLabel', () => {
   it('prefixes a numeric firmware version and keeps a model name', () => {
     expect(versionLabel('2.4.11')).toBe('v2.4.11')
     expect(versionLabel('yolov8n-swiftlet-v2')).toBe('yolov8n-swiftlet-v2')
+  })
+})
+
+describe('vnDayLabel', () => {
+  it('đi theo ngày lịch giờ VN: tối qua chưa đủ 24 giờ vẫn là hôm qua', () => {
+    // 07:44 ngày 11/12 giờ VN xem cảnh báo 20:15 ngày 10/12
+    const now = new Date('2026-12-11T00:44:00Z')
+    expect(vnDayLabel('2026-12-10T13:15:00Z', now)).toBe('Hôm qua')
+    expect(vnDayLabel('2026-12-10T17:00:00Z', now)).toBe('Hôm nay')
   })
 })
