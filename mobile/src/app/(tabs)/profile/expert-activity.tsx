@@ -87,8 +87,8 @@ function getEmptyText(isPendingFilter: boolean, isAll: boolean, pendingText: str
  * gồm cả quyết định chủ trại làm thay khi farm chưa có chuyên gia, BR-22; lọc loại, tổng số), Thay đổi tham số của chủ trại
  * (EXPERT-FR-010, kind=CHANGE, chỉ xem: giữ / hoàn tác là việc của chuyên gia) và Đề xuất (10/12/2026, như web: đề xuất sửa thông số
  * từ hiện trường — OPS-FR-010, kind=PROPOSAL — gộp với gợi ý hệ số, EXPERT-FR-011), mỗi tab lọc trạng thái, mặc định mục còn chờ, số
- * cam là mục còn chờ. Một đề xuất mở sheet quyết định: chủ trại farm không có chuyên gia áp / bác ngay tại đây (BR-22), farm có chuyên
- * gia thì sheet chỉ đọc. Chuyên gia mở màn này chỉ thấy quyết định của mình, không có tab và hàng lọc. Danh sách tải hết các trang
+ * cam là mục còn chờ. Một đề xuất mở sheet quyết định, chỉ đọc với chủ trại ở mọi farm: chỉ chuyên gia áp / bác, farm chưa có
+ * chuyên gia thì đề xuất chờ (BR-22, Report 3 4.10.0). Chuyên gia mở màn này chỉ thấy quyết định của mình, không có tab và hàng lọc. Danh sách tải hết các trang
  * (meta); đếm và lọc nằm ở các hook useExpertActivity…
  */
 export default function ExpertActivityScreen() {

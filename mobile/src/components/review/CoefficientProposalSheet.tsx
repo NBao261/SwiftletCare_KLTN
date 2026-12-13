@@ -19,7 +19,7 @@ interface CoefficientProposalSheetProps {
   proposal: CoefficientProposal | null
   // Nhà › Zone của gợi ý
   scopeText: string
-  // Người xem quyết được không (chuyên gia; chủ trại khi farm không có chuyên gia, BR-22): không thì chỉ đọc, không có nút
+  // Người xem quyết được không (chỉ chuyên gia, BR-22): không thì chỉ đọc, không có nút
   canDecide: boolean
   isApproving: boolean
   error?: string | null

@@ -29,7 +29,7 @@ interface ParameterProposalSheetProps {
   review: ParameterReview | null
   // Nhà › Zone của đề xuất
   scopeText: string
-  // Người xem quyết được không (chuyên gia; chủ trại khi farm không có chuyên gia): không thì chỉ đọc
+  // Người xem quyết được không (chỉ chuyên gia, BR-22; farm chưa có chuyên gia thì đề xuất chờ): không thì chỉ đọc
   canDecide: boolean
   isApplying: boolean
   error?: string | null

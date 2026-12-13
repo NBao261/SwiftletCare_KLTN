@@ -3,7 +3,6 @@ import { ReasonSheet } from '@/components/common/ReasonSheet'
 import { CoefficientProposalSheet } from '@/components/review/CoefficientProposalSheet'
 import { ParameterProposalSheet } from '@/components/review/ParameterProposalSheet'
 import { ParameterReviewSheet } from '@/components/review/ParameterReviewSheet'
-import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useAuthStore } from '@/stores/authStore'
 import {
@@ -95,12 +94,10 @@ export function ReviewDecisionSheets({
   const user = useAuthStore(state => state.user)
   // Mục đang mở là đề xuất chưa áp: sheet riêng (áp, bác) thay cho sheet giữ / hoàn nguyên
   const isProposalReview = review !== null && isParameterProposal(review)
-  // Chủ trại chỉ quyết khi farm không có chuyên gia (BR-22); không quyết được thì sheet chỉ đọc
-  const farmHasExpert = useFarmHasExpert(review?.farm_id ?? '')
-  const canDecideProposal = canPerform(user, 'decideParameterProposal', { farmHasExpert })
-  // Gợi ý hệ số: chuyên gia, hoặc chủ trại khi farm không có chuyên gia (BR-22)
-  const coefficientFarmHasExpert = useFarmHasExpert(proposal?.farm_id ?? '')
-  const canDecideCoefficient = canPerform(user, 'applyCoefficientSuggestion', { farmHasExpert: coefficientFarmHasExpert })
+  // Đề xuất sửa thông số và gợi ý hệ số chỉ chuyên gia quyết, ở mọi farm (BR-22, Report 3 4.10.0): farm chưa có chuyên gia thì
+  // mục chờ tới khi có; người khác thấy sheet chỉ đọc
+  const canDecideProposal = canPerform(user, 'decideParameterProposal')
+  const canDecideCoefficient = canPerform(user, 'applyCoefficientSuggestion')
 
   // Nhà › Zone của một mục, tra tên từ danh sách đã tải
   const getScopeText = (zoneId?: string | null, houseId?: string | null): string => {

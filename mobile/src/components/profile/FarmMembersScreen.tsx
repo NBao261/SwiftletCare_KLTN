@@ -209,7 +209,7 @@ export function FarmMembersScreen({ isFarmFixed = false }: FarmMembersScreenProp
           </Text>
         )}
 
-        {/* Farm chưa có chuyên gia thì chủ trại tự quyết thay (BR-22); gợi ý mời chuyên gia */}
+        {/* Farm chưa có chuyên gia thì tham số giữ nguyên, chủ trại chỉ kết luận cảnh báo suy luận (BR-22); gợi ý mời chuyên gia */}
         {farm && !hasExpert && (
           <Card style={styles.hint}>
             <View style={[styles.hintIcon, { backgroundColor: palette.surfaceStrong }]}>
