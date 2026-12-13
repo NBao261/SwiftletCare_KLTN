@@ -44,6 +44,12 @@ export interface InstallationPlanLine {
   commissioned_at?: string | null
 }
 
+// Chỉ số (từ 0) các mục checklist mặc định bị bỏ, theo loại thiết bị; mảng rỗng là giữ đủ
+export interface SkipChecklist {
+  SENSOR: number[]
+  CAMERA: number[]
+}
+
 export interface InstallationPlan {
   _id: string
   farm_id: string
@@ -55,6 +61,8 @@ export interface InstallationPlan {
   return_reason?: string | null
   cancel_reason?: string | null
   extra_checklist: string[]
+  // Mục checklist mặc định chủ trại bỏ chọn (chọn trên web); kế hoạch cũ có thể không có
+  skip_checklist?: SkipChecklist
   created_at: string
   submitted_at?: string | null
   allocated_at?: string | null
@@ -68,6 +76,8 @@ export interface InstallationPlanInput {
   cameras: number
   note?: string
   extra_checklist: string[]
+  // Gửi lại đúng danh sách đang có: backend ghi đè cả trường khi sửa
+  skip_checklist: SkipChecklist
 }
 
 // Thân POST /installation-plans/{id}/report (multipart): máy hỏng cần một ảnh

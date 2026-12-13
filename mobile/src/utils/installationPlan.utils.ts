@@ -5,6 +5,7 @@ import type {
   InstallationPlanLine,
   InstallationPlanStatus,
   InstallationProblem,
+  SkipChecklist,
 } from '@/types'
 import { t } from '@/utils/i18n.utils'
 
@@ -131,15 +132,23 @@ export function isLineWaitingForUser(state: InstallationLineState): boolean {
   return state === 'ALLOCATED' || state === 'RECEIVED' || state === 'REPLACEMENT_REQUESTED'
 }
 
-// Form lập hoặc sửa kế hoạch: Zone nào lắp Bộ điều khiển, số camera, ghi chú, mục checklist thêm
+// Form lập hoặc sửa kế hoạch: Zone nào lắp Bộ điều khiển, số camera, ghi chú, mục checklist thêm. skipChecklist không có ô trên
+// mobile (chọn trên web) nhưng phải giữ, vì backend ghi đè cả trường khi lưu
 export interface PlanForm {
   controllerZoneIds: string[]
   cameras: number
   note: string
   extraChecklist: string[]
+  skipChecklist: SkipChecklist
 }
 
-export const EMPTY_PLAN_FORM: PlanForm = { controllerZoneIds: [], cameras: 0, note: '', extraChecklist: [] }
+export const EMPTY_PLAN_FORM: PlanForm = {
+  controllerZoneIds: [],
+  cameras: 0,
+  note: '',
+  extraChecklist: [],
+  skipChecklist: { SENSOR: [], CAMERA: [] },
+}
 
 // Mục checklist soạn sẵn, cùng chữ với web (frontend/src/constants/installation.i18n.ts preset.1…11, lấy từ
 // docs/hardware/components-guide.md mục 1–9, 14); dịch qua t() khi hiện
@@ -188,6 +197,7 @@ export function getFormFromPlan(plan: InstallationPlan, takenZoneIds: ReadonlySe
     cameras: plan.devices.filter(line => line.kind === 'CAMERA').length,
     note: plan.note ?? '',
     extraChecklist: [...plan.extra_checklist],
+    skipChecklist: { SENSOR: [...(plan.skip_checklist?.SENSOR ?? [])], CAMERA: [...(plan.skip_checklist?.CAMERA ?? [])] },
   }
 }
 
@@ -202,7 +212,7 @@ export function validatePlanForm(form: PlanForm): string | null {
   return null
 }
 
-// Dữ liệu gửi: chỉ Zone có Bộ điều khiển, bỏ dòng checklist trống
+// Dữ liệu gửi: chỉ Zone có Bộ điều khiển, bỏ dòng checklist trống, giữ nguyên mục mặc định đã bỏ chọn
 export function toPlanInput(form: PlanForm): InstallationPlanInput {
   const note = form.note.trim()
   return {
@@ -210,5 +220,6 @@ export function toPlanInput(form: PlanForm): InstallationPlanInput {
     cameras: form.cameras,
     ...(note ? { note } : {}),
     extra_checklist: form.extraChecklist.map(item => item.trim()).filter(Boolean),
+    skip_checklist: form.skipChecklist,
   }
 }

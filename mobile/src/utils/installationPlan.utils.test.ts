@@ -110,11 +110,35 @@ describe('form kế hoạch', () => {
   })
 
   it('gửi Zone có Bộ điều khiển, bỏ mục checklist trống và ghi chú trống', () => {
-    expect(toPlanInput({ controllerZoneIds: ['z1'], cameras: 2, note: '  ', extraChecklist: [' Ảnh ống nước ', ''] })).toEqual({
+    expect(
+      toPlanInput({
+        ...EMPTY_PLAN_FORM,
+        controllerZoneIds: ['z1'],
+        cameras: 2,
+        note: '  ',
+        extraChecklist: [' Ảnh ống nước ', ''],
+      }),
+    ).toEqual({
       zones: [{ zone_id: 'z1', controllers: 1 }],
       cameras: 2,
       extra_checklist: ['Ảnh ống nước'],
+      skip_checklist: { SENSOR: [], CAMERA: [] },
     })
+  })
+
+  it('sửa ghi chú bản nháp trên mobile vẫn gửi lại mục mặc định đã bỏ chọn trên web', () => {
+    const plan = buildPlan('p', {
+      note: 'Gọi trước',
+      skip_checklist: { SENSOR: [2, 5], CAMERA: [1] },
+      devices: [buildLine(0, { zone_id: 'z1' })],
+    })
+    const form = { ...getFormFromPlan(plan, new Set()), note: 'Gọi trước 30 phút' }
+    expect(toPlanInput(form).skip_checklist).toEqual({ SENSOR: [2, 5], CAMERA: [1] })
+  })
+
+  it('kế hoạch cũ không có danh sách bỏ chọn thì gửi giữ đủ checklist', () => {
+    const plan = buildPlan('p', { devices: [buildLine(0, { zone_id: 'z1' })] })
+    expect(toPlanInput(getFormFromPlan(plan, new Set())).skip_checklist).toEqual({ SENSOR: [], CAMERA: [] })
   })
 
   it('điền từ kế hoạch nháp, bỏ Zone đã có Bộ điều khiển', () => {
@@ -132,6 +156,7 @@ describe('form kế hoạch', () => {
       cameras: 1,
       note: 'Gọi trước',
       extraChecklist: ['Ảnh'],
+      skipChecklist: { SENSOR: [], CAMERA: [] },
     })
   })
 })

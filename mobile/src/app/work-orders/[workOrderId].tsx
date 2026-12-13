@@ -92,8 +92,9 @@ function WorkOrderDetailScreen() {
   const workOrder = detailQuery.data ?? null
   // Tên người trong diễn biến từ thành viên farm; kỹ thuật viên không đọc được farm (backend 403) nên chỉ có tên của chính phiếu
   const farmQuery = useFarmDetail(workOrder && actor !== 'technician' ? workOrder.farm_id : '')
-  // Phiếu lắp đặt: mã trên nhãn của máy phải lắp nằm ở dòng kế hoạch, điền sẵn vào bảng thêm thiết bị
-  const plansQuery = useInstallationPlans(workOrder?.kind === 'INSTALLATION' ? workOrder.house_id : '')
+  // Phiếu lắp đặt: mã trên nhãn của máy phải lắp nằm ở dòng kế hoạch, điền sẵn vào bảng thêm thiết bị. Người chỉ xem (chuyên gia)
+  // không thiết lập thiết bị và không đọc được kế hoạch (backend 403) nên không tải
+  const plansQuery = useInstallationPlans(workOrder?.kind === 'INSTALLATION' && actor !== 'reader' ? workOrder.house_id : '')
   const installationDeviceId = workOrder ? getInstallationDeviceId(plansQuery.data ?? [], workOrder) : ''
   const actions = workOrder ? getWorkOrderActions(workOrder, actor) : []
   // Phiếu phòng ngừa chỉ báo xong khi mọi mục checklist đã có kết quả (BR-41, backend 422 nếu thiếu)
