@@ -14,8 +14,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
-import { useRelayLog } from '@/hooks/analytics/useRelayLog'
-import { useRelayLogHourly } from '@/hooks/analytics/useRelayLogHourly'
+import { relayLogQuery, useRelayLog } from '@/hooks/analytics/useRelayLog'
+import { relayLogHourlyQuery, useRelayLogHourly } from '@/hooks/analytics/useRelayLogHourly'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -68,11 +68,23 @@ export function RelayLogScreen({ zoneId, zoneName, initialDate }: RelayLogScreen
   const total = log.data?.pages[0]?.total ?? 0
   const chartWidth = width - Spacing.lg * 4
 
+  // Ngày đã qua: khoảng không đổi nên tải lại đúng khoá đang xem. Hôm nay: khoảng kéo tới bây giờ là khoá mới, tải xong rồi mới
+  // chuyển sang để vòng quay chỉ tắt khi số liệu mới đã có; khoá cũ không còn ai xem, cache tự bỏ khi hết hạn
   const handleRefresh = async () => {
     setRefreshing(true)
     try {
-      selectDate(date)
-      await queryClient.invalidateQueries({ queryKey: ['analytics', 'switching-review', zoneId, date] })
+      const nextRange = getDayRange(date)
+      const review = queryClient.invalidateQueries({ queryKey: ['analytics', 'switching-review', zoneId, date] })
+      if (nextRange.to === range.to) {
+        await Promise.all([review, hourly.refetch(), log.refetch()])
+      } else {
+        await Promise.all([
+          review,
+          queryClient.prefetchQuery(relayLogHourlyQuery(zoneId, nextRange.from, nextRange.to)),
+          queryClient.prefetchInfiniteQuery(relayLogQuery(zoneId, nextRange.from, nextRange.to)),
+        ])
+        setSelection({ date, range: nextRange })
+      }
     } finally {
       setRefreshing(false)
     }

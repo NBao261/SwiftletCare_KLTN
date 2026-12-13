@@ -34,10 +34,16 @@ export function useSessionReplayPlayer(session: RecordedSession | undefined, res
   const pendingSeekSec = useRef(0)
   // Đoạn đang phát cho các sự kiện của trình phát: sự kiện tới giữa hai lần render vẫn đọc đúng đoạn vừa mở
   const playingRef = useRef<PlayingSegment | null>(null)
+  // Số lượt mở đoạn: mở đoạn mất vài giây, trong lúc đó người dùng có thể chọn mốc khác, đổi phiên hay rời màn; lượt nào không
+  // còn là lượt mới nhất thì bỏ kết quả, không phát đoạn cũ
+  const openAttempt = useRef(0)
+  // Màn còn hiện không, đọc sau khi mở đoạn xong: rời màn giữa chừng thì không tự phát
+  const isActiveRef = useRef(isActive)
 
   // Phát một đoạn từ mốc atMs; không còn đoạn nào sau mốc thì báo hết phiên
   const playFrom = async (atMs: number, sessionToPlay: RecordedSession | undefined = session) => {
     if (!sessionToPlay) return
+    const attempt = ++openAttempt.current
     const next = findSegmentFrom(sessionToPlay, atMs)
     if (!next) {
       player.pause()
@@ -51,9 +57,11 @@ export function useSessionReplayPlayer(session: RecordedSession | undefined, res
     setPositionMs(next.start + next.offsetSec * 1000)
     try {
       await player.replaceAsync({ uri: next.segment.url })
-      player.play()
+      if (attempt !== openAttempt.current) return
+      if (isActiveRef.current) player.play()
+      else setStatus('paused')
     } catch {
-      setStatus('failed')
+      if (attempt === openAttempt.current) setStatus('failed')
     }
   }
 
@@ -79,15 +87,20 @@ export function useSessionReplayPlayer(session: RecordedSession | undefined, res
     if (current) void playFrom(current.end)
   })
 
-  // Đổi camera, ngày hay phiên: dừng trình phát; trạng thái đã đặt lại lúc render ở trên
+  // Đổi camera, ngày hay phiên: dừng trình phát; trạng thái đã đặt lại lúc render ở trên. Đổi tiếp hoặc rời màn thì lượt mở
+  // đang chờ thành lượt cũ
   useEffect(() => {
     player.pause()
     playingRef.current = null
     pendingSeekSec.current = 0
+    return () => {
+      openAttempt.current += 1
+    }
   }, [player, resetKey])
 
   // Rời màn hoặc mở sheet: tạm dừng
   useEffect(() => {
+    isActiveRef.current = isActive
     if (!isActive) player.pause()
   }, [player, isActive])
 
