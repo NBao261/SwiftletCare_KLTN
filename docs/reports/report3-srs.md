@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.11.6 (Review 2, final scope) |
-| Date | 11/12/2026 |
+| Document version | 4.11.7 (Review 2, final scope) |
+| Date | 15/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -784,6 +784,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Size of the detection test set | at least 200 labelled frames per lighting condition | Enough boxes for Precision and Recall per lighting (NFR-09) |
 | Size of one installation | 5 farms, 20 houses, 120 zones, 120 controllers (one per zone), 20 AI nodes, 50 accounts | Sizing of the staging server and of the NFR-03 load test (A-7) |
 | Escalation time (`escalation_min`) | 15 min, from the alert, or for a Work Order from its assignment | First recipient's window before the Farm Owners are told (BR-40); value agreed by the team, not from a field source |
+| Escalation and recovery checks | every 15 s | The Farm Owners are told, and a Work Order reaches `AWAITING_APPROVAL`, within 60 s of the deadline (NFR-15); checked once a minute with samples stored every 10 s, the recovery check took up to 66.5 s on staging (15/12/2026); chosen by the team (A-4) |
 | Recovery verification (`recovery_verify_min`) | 10 min | A repair counts only after the data stay recovered (BR-41) |
 | Weather compensation limits | ±10 percentage points; at most 2 h; 0 offline after 2 h | Keeps the forecast a small correction of the fuzzy output (BR-38) |
 | Weather compensation rules | At most 10 rules per house; condition entered within 0–50 °C, 0–100 % outdoor humidity, 0.1–50 mm of rain over the next 2 h | Input limits against typing errors (ENV-FR-030), not farming advice |
@@ -1276,6 +1277,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.11.7 | 15/12/2026 | Section 4.5: the escalation and recovery checks run every 15 s, so NFR-15 keeps a margin under 60 s |
 | 4.11.6 | 11/12/2026 | BR-47, FARM-FR-018, FARM-FR-020, MF-09, Sections 6.19, 6.25: a device removed from the house, replaced or moved to another house no longer holds its installation plan open; the receipt is by label scan or confirmation on the plan |
 | 4.11.5 | 11/12/2026 | Section 4.5: one stored form for new device IDs and phone numbers |
 | 4.11.4 | 11/12/2026 | FARM-FR-012: the setup of an AI node asks for the camera address right after registration and ends when the node reports camera status `OK` |

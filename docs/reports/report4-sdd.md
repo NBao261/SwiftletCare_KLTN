@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.8 (Review 2, final scope) |
-| Date | 11/12/2026 |
+| Document version | 2.7.9 (Review 2, final scope) |
+| Date | 15/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -138,7 +138,7 @@ Redis is started by `docker-compose.yml` but no module uses it yet (reserved); i
 | DF-10 | Daily health assessment (MF-06) | After the evening return-rate check: per house, environment in range (telemetry of each zone), air-quality hours and noise episodes (alerts, dismissed ones excluded), return-rate drop (counts), completeness per source and the day's rain → levels of the house (BR-28) → status with reasons (BR-29, 30) → `househealthdays` (current status) → daily report → in-app notification → each assessor rates the day before seeing the status; the status shown is stored with the rating (BR-31) | Late data and later verdicts recompute the current status only; weekly and monthly reports aggregate the stored days; the field evaluation reads the snapshots (ANALYTICS-FR-014) |
 | DF-11 | Weather | Hourly job → Open-Meteo by farm coordinates → `weatherobservations` → charts and DF-10 | Only coordinates leave the system; used only by BR-30 and for display (C-6). The current sky (sunny or rainy, ANALYTICS-FR-013) is read on request from the same API and kept for 10 minutes per place; it is shown, never stored or used to decide |
 | DF-12 | Weather compensation | Hourly job (minute 10, its own Open-Meteo request) → forecast of the next 2 h × active rules of the house (ENV-FR-030) → offset and expiry (BR-38) → retained `…/{deviceId}/compensation` of every controller of the house → controller adds it to the misting demand | 0 after the expiry or 2 h offline; never ventilation (C-6) |
-| DF-13 | Routing, escalation and Work Orders | `createAlert()` → recipients by the house's technician on duty (ALERT-FR-017) → escalation job every minute → Farm Owners after `escalation_min`; an alert of BR-39 opens a Work Order → technician's record → recovery check every minute (BR-41) → `AWAITING_APPROVAL` → Farm Owner closes | An escalation reaches the Farm Owners by push and Telegram; a new, reopened, reassigned, unstarted or awaiting-approval Work Order reaches its people as an in-app notification (`NOTIFICATION_NEW` to `user:<id>`); MTTA/MTTR from the timestamps |
+| DF-13 | Routing, escalation and Work Orders | `createAlert()` → recipients by the house's technician on duty (ALERT-FR-017) → escalation check every 15 s → Farm Owners after `escalation_min`; an alert of BR-39 opens a Work Order → technician's record → recovery check every 15 s (BR-41) → `AWAITING_APPROVAL` → Farm Owner closes | An escalation reaches the Farm Owners by push and Telegram; a new, reopened, reassigned, unstarted or awaiting-approval Work Order reaches its people as an in-app notification (`NOTIFICATION_NEW` to `user:<id>`); MTTA/MTTR from the timestamps |
 | DF-14 | Preventive maintenance | Relay state, confirmed by the load current where measured → run hours and switch counts per load (BR-45) → hourly due check of the plans → `MAINTENANCE_DUE` + preventive Work Order → technician's checklist → counter reset | Calendar plans checked daily at 07:00 |
 | DF-15 | Recommendations | Daily job after the daily assessment → active rules per house (BR-42) → recommendation with its evidence → Farm Owner accepts (Work Order or review item) or rejects → effect job 7 days after acceptance | Rule statistics for the Domain Expert |
 | DF-16 | Harvest cycles | Farm Technician enters a harvest (`DRAFT`) → Farm Owner confirms → cycle of the zone closed with yield, comparisons and the health of the cycle (BR-43) → expert's season conclusion | Cycles opened at the first controller of a zone |
@@ -325,8 +325,8 @@ Background jobs:
 
 | Module | Services and jobs | Requirements |
 | --- | --- | --- |
-| Routing | `alertRouting.service` (recipients by house assignment and duty roster); `alertEscalation.job` every minute (escalation after `escalation_min`, repeat of ALERT-FR-015) | ALERT-FR-015, 017 |
-| Work Orders | `workOrder.service` (open, start, done with its outcome, approve, reopen, cancel, replacement requests and `WAITING_PARTS`; cause and photos in MinIO); `recoveryCheck.job` every minute (BR-41, and the commissioning check of BR-47) | OPS-FR-001…004, 010, 011, ALERT-FR-018 |
+| Routing | `alertRouting.service` (recipients by house assignment and duty roster); `alertEscalation.job`: escalation after `escalation_min` checked every 15 s, repeat of ALERT-FR-015 every minute | ALERT-FR-015, 017 |
+| Work Orders | `workOrder.service` (open, start, done with its outcome, approve, reopen, cancel, replacement requests and `WAITING_PARTS`; cause and photos in MinIO); `recoveryCheck.job`: recovery check of BR-41 every 15 s, commissioning check of BR-47 every minute | OPS-FR-001…004, 010, 011, ALERT-FR-018 |
 | Installation | `installationPlan.service` (plan, submission, allocation from the stock, receipt by label, progress; the reservation check is called by `device.service` at registration); installation Work Orders through `workOrder.service` | FARM-FR-016…021, BR-47 |
 | Relay log and switching review | `relayEvent.service` (rows written from `relayStatus.handler`); `switchingReview.job` daily at 00:20 Asia/Ho_Chi_Minh: switching per relay (BR-48), suggestion through `tuningSuggestion` and `fuzzyModel.util` (BR-06), then the false-alert count (BR-49) | ENV-FR-031, ANALYTICS-FR-018, 019, EXPERT-FR-023 |
 | Maintenance | `maintenance.service` (plans, checklists, records, calibration); run hours counted by `relayUsage.job` (above); `maintenanceDue.job` hourly and at 07:00 for calendar plans | OPS-FR-005…008, ALERT-FR-016 |
@@ -2098,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.9 | 15/12/2026 | DF-13 and Section 5.3: the escalation and the recovery check of BR-41 run every 15 s (Report 3 4.11.7, NFR-15) |
 | 2.7.8 | 11/12/2026 | Section 5.4 and SM-25: the web receives a device by confirmation on the plan; a plan closes by the devices still in the house (Report 3 4.11.6, BR-47) |
 | 2.7.7 | 11/12/2026 | Installation state diagram: a device is received by its label, scanned, typed or confirmed on the plan (FARM-FR-018) |
 | 2.7.6 | 10/12/2026 | Section 3.1, 5.4 and the technology table: the farm location map on the web uses Vietmap tiles with the browser key `VITE_VIETMAP_API_KEY` (OpenStreetMap without it); address suggestions stay on Photon (FARM-FR-001) |
