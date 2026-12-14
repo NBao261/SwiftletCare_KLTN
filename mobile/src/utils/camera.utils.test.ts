@@ -40,9 +40,9 @@ describe('getCameraCountSummary', () => {
 })
 
 describe('formatBirdCountRows', () => {
-  it('phiên chưa có thì ghi _', () => {
+  it('có số thì ghi ≈ trước số (ước đếm); phiên chưa có thì ghi _', () => {
     expect(formatBirdCountRows(buildDay({ has_morning: true, net_exit: 128 }))).toEqual({
-      exitText: 'Chim ra: 128',
+      exitText: 'Chim ra: ≈128',
       entryText: 'Chim vào: _',
     })
   })
@@ -74,6 +74,6 @@ describe('formatBirdDayFigures', () => {
       has_morning: true,
       has_evening: true,
     }
-    expect(formatBirdDayFigures(day)).toEqual({ exitText: '1.000', entryText: '920', rateText: '92%' })
+    expect(formatBirdDayFigures(day)).toEqual({ exitText: '≈1.000', entryText: '≈920', rateText: '92%' })
   })
 })

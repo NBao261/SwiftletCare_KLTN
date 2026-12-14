@@ -239,7 +239,7 @@ export interface HealthLevels {
   noise_slight: number
   noise_clear: number
 }
-// GET /farms/houses/{houseId}/health-levels: can_edit do backend quyết (chuyên gia, chủ trại khi farm chưa có chuyên gia — BR-22)
+// GET /farms/houses/{houseId}/health-levels: can_edit do backend quyết (chỉ chuyên gia — BR-22, Report 3 4.10.0)
 export interface HouseHealthLevelsView {
   house_id: string
   health_levels: HealthLevels

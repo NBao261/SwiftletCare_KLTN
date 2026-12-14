@@ -4,11 +4,16 @@ import { useLanguageStore } from '@/stores/languageStore'
 import {
   buildPhotoPart,
   getReassignCandidates,
+  getRepairJobChoice,
+  getRepairJobTitle,
+  REPAIR_JOB_CAUSES,
+  REPAIR_JOB_TITLES,
   getTechnicianStepHint,
   getStatusFilterQuery,
   isApprovalUnverified,
   getPendingOnsiteCheck,
   getRemainingPhotoSlots,
+  canReceiveReplacement,
   getWorkOrderActions,
   getWorkOrderMilestones,
   getWorkOrderPersonNames,
@@ -18,7 +23,36 @@ import {
   isCauseAlertType,
   isOnsiteCheckAnswered,
   isWorkOrderOpen,
+  needsDeviceRegistration,
+  isEvidencePhotoMissing,
+  PHOTO_MAX_BYTES,
+  splitPickedPhotos,
 } from '@/utils/workOrder.utils'
+
+describe('việc cần làm khi mở phiếu (OPS-FR-001)', () => {
+  it('việc trong danh sách lấy đúng câu tiếng Việt như web', () => {
+    expect(getRepairJobTitle('FAN', '')).toBe('Kiểm tra và sửa quạt thông gió')
+    expect(REPAIR_JOB_CAUSES.map(cause => REPAIR_JOB_TITLES[cause])).toHaveLength(7)
+  })
+
+  it('chưa chọn hoặc "Việc khác" chưa nhập thì chưa có tiêu đề', () => {
+    expect(getRepairJobTitle('', 'bất kỳ')).toBe('')
+    expect(getRepairJobTitle('OTHER', '   ')).toBe('')
+  })
+
+  it('"Việc khác" lấy chữ người tạo nhập, bỏ khoảng trắng hai đầu', () => {
+    expect(getRepairJobTitle('OTHER', '  Thay bóng đèn  ')).toBe('Thay bóng đèn')
+  })
+
+  it('mở từ cảnh báo: tiêu đề trùng danh sách thì chọn việc đó, khác thì là "Việc khác" giữ nguyên tiêu đề', () => {
+    expect(getRepairJobChoice('Kiểm tra và sửa béc phun')).toEqual({ choice: 'NOZZLE', otherTitle: '' })
+    expect(getRepairJobChoice('Sửa chữa: Cảm biến độ ẩm không trả số đo')).toEqual({
+      choice: 'OTHER',
+      otherTitle: 'Sửa chữa: Cảm biến độ ẩm không trả số đo',
+    })
+    expect(getRepairJobChoice(undefined)).toEqual({ choice: '', otherTitle: '' })
+  })
+})
 
 describe('isCauseAlertType (ALERT-FR-018)', () => {
   it('chỉ cảnh báo thiết bị phải ghi nguyên nhân tại chỗ; Work Order không gắn cảnh báo thì không bắt buộc', () => {
@@ -116,8 +150,11 @@ describe('getWorkOrderMilestones (SM-19)', () => {
     const verifiedAt = '2026-11-13T01:40:00.000Z'
     // Phiếu sửa chữa gắn cảnh báo kiểm được dữ liệu (BR-41); phiếu phòng ngừa cũng gắn MAINTENANCE_DUE nhưng không kiểm
     const repair = {
-      ...workOrder, status: 'AWAITING_APPROVAL' as const, verified_at: verifiedAt,
-      alert_id: 'alert-1', alert_type: 'MISTING_INEFFECTIVE' as const,
+      ...workOrder,
+      status: 'AWAITING_APPROVAL' as const,
+      verified_at: verifiedAt,
+      alert_id: 'alert-1',
+      alert_type: 'MISTING_INEFFECTIVE' as const,
     }
     expect(getWorkOrderMilestones(repair)[3].label).toBe('Dữ liệu đã phục hồi')
     expect(getWorkOrderMilestones({ ...repair, kind: 'PREVENTIVE', origin: 'PLAN' })[3].label).toBe('Chuyển chờ duyệt')
@@ -135,7 +172,9 @@ describe('hasRecoveryCheck (BR-41)', () => {
 
   it('thiết bị của phiếu đã bị gỡ, thay, dời: không kiểm được, kể cả loại kiểm được bằng dữ liệu', () => {
     for (const kind of ['REMOVED', 'REPLACED', 'MOVED'] as const) {
-      expect(hasRecoveryCheck({ alert_id: 'alert-1', alert_type: 'SENSOR_FAULT', device_left: { kind, at: '2026-11-29T01:00:00Z' } })).toBe(false)
+      expect(
+        hasRecoveryCheck({ alert_id: 'alert-1', alert_type: 'SENSOR_FAULT', device_left: { kind, at: '2026-11-29T01:00:00Z' } }),
+      ).toBe(false)
     }
     expect(hasRecoveryCheck({ alert_id: 'alert-1', alert_type: 'SENSOR_FAULT', device_left: null })).toBe(true)
   })
@@ -165,6 +204,44 @@ describe('buildPhotoPart', () => {
     expect(buildPhotoPart({ uri: 'file:///cache/b.PNG' }, 'onsite-check').type).toBe('image/png')
     expect(buildPhotoPart({ uri: 'file:///cache/c.webp?x=1' }, 'onsite-check').name).toBe('onsite-check.webp')
     expect(buildPhotoPart({ uri: 'content://media/42' }, 'onsite-check').type).toBe('image/jpeg')
+  })
+})
+
+describe('ảnh chọn từ thư viện', () => {
+  it('kiểu ảnh thư viện báo được ưu tiên khi gửi', () => {
+    expect(buildPhotoPart({ uri: 'content://media/42', type: 'image/png' }, 'work-order-1')).toEqual({
+      uri: 'content://media/42',
+      name: 'work-order-1.png',
+      type: 'image/png',
+    })
+  })
+
+  it('nhận JPEG/PNG/WebP tối đa 5 MB như web, bỏ ảnh khác kiểu hoặc quá lớn', () => {
+    const result = splitPickedPhotos([
+      { uri: 'file:///a.jpg', mimeType: 'image/jpeg', fileSize: 1000 },
+      { uri: 'file:///b.heic', mimeType: 'image/heic', fileSize: 1000 },
+      { uri: 'file:///c.png', mimeType: 'image/png', fileSize: PHOTO_MAX_BYTES + 1 },
+      { uri: 'file:///d.webp' },
+    ])
+    expect(result.accepted).toEqual([
+      { uri: 'file:///a.jpg', type: 'image/jpeg' },
+      { uri: 'file:///d.webp', type: 'image/webp' },
+    ])
+    expect(result.rejectedCount).toBe(2)
+  })
+})
+
+describe('isEvidencePhotoMissing (OPS-FR-008, FARM-FR-019)', () => {
+  it('phiếu bảo trì, lắp đặt cần ít nhất 1 ảnh: ảnh phiếu, ảnh checklist hoặc ảnh mới', () => {
+    expect(isEvidencePhotoMissing({ kind: 'PREVENTIVE', photo_urls: [], checklist: [] }, 0)).toBe(true)
+    expect(isEvidencePhotoMissing({ kind: 'INSTALLATION' }, 1)).toBe(false)
+    expect(isEvidencePhotoMissing({ kind: 'PREVENTIVE', photo_urls: ['a'] }, 0)).toBe(false)
+    const checklist = [{ item: 'Vệ sinh', result: 'OK' as const, photo_url: 'https://x/1.jpg' }]
+    expect(isEvidencePhotoMissing({ kind: 'PREVENTIVE', checklist }, 0)).toBe(false)
+  })
+
+  it('phiếu sửa chữa không bắt ảnh', () => {
+    expect(isEvidencePhotoMissing({ kind: 'REPAIR' }, 0)).toBe(false)
   })
 })
 
@@ -199,9 +276,16 @@ describe('isApprovalUnverified', () => {
     expect(isApprovalUnverified({ ...repair, device_left: { kind: 'REPLACED', at: '2026-11-29T01:00:00Z' } })).toBe(true)
   })
 
+  it('kết luận báo động giả thì không có dữ liệu phục hồi để kiểm, như web', () => {
+    expect(isApprovalUnverified({ ...repair, outcome: 'FALSE_ALERT' })).toBe(true)
+    expect(isApprovalUnverified({ ...repair, outcome: 'FIXED' })).toBe(false)
+  })
+
   it('dữ liệu đã kiểm, phiếu phòng ngừa, hay chưa tới bước duyệt thì không cảnh báo', () => {
     expect(isApprovalUnverified(repair)).toBe(false)
     expect(isApprovalUnverified({ ...repair, kind: 'PREVENTIVE', alert_id: null, alert_type: null })).toBe(false)
+    // Phiếu lắp đặt chỉ chờ duyệt khi hệ thống đã kiểm vận hành xong
+    expect(isApprovalUnverified({ ...repair, kind: 'INSTALLATION', alert_id: null, alert_type: null })).toBe(false)
     expect(isApprovalUnverified({ ...repair, status: 'IN_PROGRESS', alert_type: 'ACTUATOR_FAULT' })).toBe(false)
   })
 })
@@ -219,22 +303,32 @@ describe('getWorkOrderTitle', () => {
 
   it('tiếng Việt giữ nguyên tiêu đề backend', () => {
     setLanguage('vi')
-    expect(getWorkOrderTitle({ title: 'Sửa chữa: Camera đếm chim cam_001 mất kết nối', kind: 'REPAIR', alert_type: 'NODE_OFFLINE' })).toBe(
-      'Sửa chữa: Camera đếm chim cam_001 mất kết nối',
-    )
+    expect(
+      getWorkOrderTitle({ title: 'Sửa chữa: Camera đếm chim cam_001 mất kết nối', kind: 'REPAIR', alert_type: 'NODE_OFFLINE' }),
+    ).toBe('Sửa chữa: Camera đếm chim cam_001 mất kết nối')
   })
 
   it('tiếng Anh dựng lại phần hệ thống viết, giữ chữ người dùng gõ', () => {
     setLanguage('en')
-    expect(getWorkOrderTitle({ title: 'Sửa chữa: Phun sương không tăng độ ẩm', kind: 'REPAIR', alert_type: 'MISTING_INEFFECTIVE' })).toMatch(/^Repair: /)
-    expect(getWorkOrderTitle({ title: 'Sửa chữa: Tháo và ngâm béc phun', kind: 'REPAIR', alert_type: null })).toBe('Repair: Tháo và ngâm béc phun')
+    expect(
+      getWorkOrderTitle({ title: 'Sửa chữa: Phun sương không tăng độ ẩm', kind: 'REPAIR', alert_type: 'MISTING_INEFFECTIVE' }),
+    ).toMatch(/^Repair: /)
+    expect(getWorkOrderTitle({ title: 'Sửa chữa: Tháo và ngâm béc phun', kind: 'REPAIR', alert_type: null })).toBe(
+      'Repair: Tháo và ngâm béc phun',
+    )
     expect(getWorkOrderTitle({ title: 'Đến hạn béc phun · A · Nhà điều khiển', kind: 'PREVENTIVE', alert_type: null })).toBe(
       'Nozzle cleaning due · A · Nhà điều khiển',
     )
-    expect(getWorkOrderTitle({ title: 'Đến hạn bảo trì bơm phun sương, quạt thông gió · esp32_01', kind: 'PREVENTIVE', alert_type: null })).toBe(
-      'Misting pump service due · esp32_01',
+    expect(
+      getWorkOrderTitle({
+        title: 'Đến hạn bảo trì bơm phun sương, quạt thông gió · esp32_01',
+        kind: 'PREVENTIVE',
+        alert_type: null,
+      }),
+    ).toBe('Misting pump service due · esp32_01')
+    expect(getWorkOrderTitle({ title: 'Kiểm tra hệ thống phun sương', kind: 'REPAIR', alert_type: null })).toBe(
+      'Kiểm tra hệ thống phun sương',
     )
-    expect(getWorkOrderTitle({ title: 'Kiểm tra hệ thống phun sương', kind: 'REPAIR', alert_type: null })).toBe('Kiểm tra hệ thống phun sương')
     setLanguage('vi')
   })
 
@@ -246,21 +340,55 @@ describe('getWorkOrderTitle', () => {
     )
     expect(getTechnicianStepHint({ status: 'AWAITING_APPROVAL', kind: 'REPAIR' })).toBe('Đã báo xong. Đang chờ chủ trại duyệt.')
     expect(getTechnicianStepHint({ status: 'CLOSED', kind: 'REPAIR' })).toBeNull()
+    expect(getTechnicianStepHint({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null })).toBe(
+      'Thiết lập thiết bị của phiếu, ghi checklist lắp đặt rồi báo đã làm xong.',
+    )
+    expect(getTechnicianStepHint({ status: 'VERIFYING', kind: 'INSTALLATION' })).toBe(
+      'Đã báo xong. Hệ thống đang chờ thiết bị gửi đủ dữ liệu.',
+    )
+    expect(getTechnicianStepHint({ status: 'WAITING_PARTS', kind: 'REPAIR' })).toBe('Đang chờ Quản trị viên cấp thiết bị thay.')
+    expect(
+      getTechnicianStepHint({
+        status: 'WAITING_PARTS',
+        kind: 'REPAIR',
+        replacement: { kind: 'SENSOR', requested_at: '2026-12-09T01:00:00.000Z', allocated_at: '2026-12-09T02:00:00.000Z' },
+      }),
+    ).toBe('Quản trị viên đã cấp thiết bị thay: quét nhãn nhận máy ở khối Thiết bị thay từ kho.')
     expect(getTechnicianStepHint({ status: 'CANCELLED', kind: 'PREVENTIVE' })).toBeNull()
   })
 })
 
 describe('getWorkOrderPersonNames', () => {
   it('lấy tên thành viên farm, thêm người làm và người tạo của phiếu; bỏ người không có tên', () => {
-    const names = getWorkOrderPersonNames(
-      { assignee: { _id: 'tech', full_name: 'Thợ An' }, opened_by: { _id: 'owner' } },
-      [
-        { user_id: 'owner', full_name: 'Chủ Bình' },
-        { user_id: 'expert' },
-      ],
-    )
+    const names = getWorkOrderPersonNames({ assignee: { _id: 'tech', full_name: 'Thợ An' }, opened_by: { _id: 'owner' } }, [
+      { user_id: 'owner', full_name: 'Chủ Bình' },
+      { user_id: 'expert' },
+    ])
     expect(names.get('owner')).toBe('Chủ Bình')
     expect(names.get('tech')).toBe('Thợ An')
     expect(names.has('expert')).toBe(false)
+  })
+})
+
+describe('phiếu lắp đặt và chờ máy thay (G-37, G-38, như web)', () => {
+  it('phiếu lắp đặt không huỷ riêng được; chưa đăng ký thiết bị thì chưa báo xong', () => {
+    expect(getWorkOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null }, 'owner')).toEqual(['reassign'])
+    expect(getWorkOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: 'n1' }, 'owner')).toEqual([
+      'done',
+      'reassign',
+    ])
+    expect(getWorkOrderActions({ status: 'IN_PROGRESS', kind: 'INSTALLATION', node_id: null }, 'technician')).toEqual([])
+    expect(needsDeviceRegistration({ kind: 'INSTALLATION', node_id: null })).toBe(true)
+    expect(needsDeviceRegistration({ kind: 'REPAIR', node_id: null })).toBe(false)
+  })
+
+  it('chờ máy thay: giao lại, huỷ; nhận máy khi đã cấp mà chưa nhận', () => {
+    expect(getWorkOrderActions({ status: 'WAITING_PARTS', kind: 'REPAIR' }, 'owner')).toEqual(['reassign', 'cancel'])
+    expect(isWorkOrderOpen('WAITING_PARTS')).toBe(true)
+    const requested = { kind: 'SENSOR' as const, requested_at: '2026-12-08T01:00:00.000Z' }
+    expect(canReceiveReplacement({ status: 'WAITING_PARTS', replacement: requested })).toBe(false)
+    expect(
+      canReceiveReplacement({ status: 'WAITING_PARTS', replacement: { ...requested, allocated_at: '2026-12-08T02:00:00.000Z' } }),
+    ).toBe(true)
   })
 })

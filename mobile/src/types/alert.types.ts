@@ -1,3 +1,5 @@
+import type { RecordedSessionName } from './device.types'
+
 export type AlertSeverity = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 // DISMISSED: cảnh báo suy luận bị bác bỏ (EXPERT-FR-003), không còn hiệu lực; đổi kết luận sang CONFIRMED thì về previous_status
 export type AlertStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'DISMISSED' | 'RESOLVED'
@@ -45,6 +47,8 @@ export interface Alert {
   message: string
   snapshot_url?: string
   metadata?: Record<string, unknown>
+  // Chi tiết của sự cố (Report 4 §6.1); ACTUATOR_FAULT có `load` (misting / ventilation) và dòng đo
+  details?: Record<string, unknown> | null
   status: AlertStatus
   created_at: string
   acknowledged_at?: string
@@ -143,6 +147,18 @@ export interface AlertEvidence {
   device_alerts: Alert[]
   // Tối đa 10 cảnh báo trước cùng loại, cùng zone/nhà, đã có kết luận (EXPERT-FR-003)
   earlier_verdicts: Alert[]
+  // Phiên đếm đã ghi chứa lúc cảnh báo NOISE_ANOMALY (LOW_RETURN_RATE: phiên chiều của ngày xét); null khi không có (VISION-FR-021)
+  recording?: SessionRecordingLink | null
+}
+
+// Chỗ mở sẵn trang Xem lại phiên đếm từ bằng chứng cảnh báo
+export interface SessionRecordingLink {
+  farm_id: string
+  house_id: string
+  camera_node_id: string
+  date: string
+  session: RecordedSessionName
+  at: string
 }
 
 // Tỷ lệ cảnh báo suy luận được xác nhận theo loại (GET /alerts/verdict-stats, EXPERT-FR-003): căn cứ chỉnh tham số phát hiện.

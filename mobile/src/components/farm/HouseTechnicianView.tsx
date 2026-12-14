@@ -4,7 +4,7 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { CaretRightIcon, GearSixIcon } from 'phosphor-react-native'
+import { CaretRightIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
 import { RetryLine } from '@/components/common/RetryLine'
 import { TechnicianActuatorSection } from '@/components/farm/TechnicianActuatorSection'
 import { TechnicianBirdCountStrip } from '@/components/farm/TechnicianBirdCountStrip'
@@ -19,6 +19,7 @@ import { TechnicianHouseHistory } from '@/components/farm/TechnicianHouseHistory
 import { TechnicianHouseWork } from '@/components/farm/TechnicianHouseWork'
 import { TechnicianZoneAlertRow } from '@/components/farm/TechnicianZoneAlertRow'
 import { TechnicianZoneTabs } from '@/components/farm/TechnicianZoneTabs'
+import { HomeLinkRow } from '@/components/home/HomeLinkRow'
 import { HomeSection } from '@/components/home/HomeSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/button'
@@ -40,12 +41,14 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
+import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { CameraNode, RelayName, SensorNode } from '@/types'
 import { sortAlerts } from '@/utils/alertList.utils'
 import { getVietnamDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
+import { canPerform } from '@/utils/permission.utils'
 import { countDevicesByHouse, parseTechnicianHouseTab, type TechnicianHouseTab } from '@/utils/technicianHouse.utils'
 
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
@@ -123,6 +126,13 @@ export function HouseTechnicianView() {
     if (requestedZoneId) setSelectedZoneId(requestedZoneId)
   }
   const detail = useHouseDetail(houseId, selectedZoneId)
+  // Xem lại phiên đếm đã ghi của nhà (VISION-FR-021) và nhật ký relay của tầng đang chọn (ENV-FR-031, ANALYTICS-FR-018): chỉ xem,
+  // dùng chung trang với chủ trại; backend chỉ trả nhà được giao
+  const user = useAuthStore(state => state.user)
+  const canReplay = canPerform(user, 'viewCameraReplay') && detail.cameras.length > 0
+  const relayLogZone = canPerform(user, 'viewRelayLog') ? detail.zone : null
+  const openRelayLog = (zone: { _id: string; name: string }) =>
+    router.push({ pathname: '/relay-log/[zoneId]', params: { zoneId: zone._id, zoneName: zone.name } })
   const farmsQuery = useFarms()
   const farmName = (farmsQuery.data?.data ?? []).find(item => item._id === detail.house?.farm_id)?.name
   // Cảnh báo chờ xác nhận của cả nhà (cùng khoá với useHouseDetail nên dùng chung cache): dòng nền cam ở đầu tab Việc, số trên tab
@@ -300,6 +310,17 @@ export function HouseTechnicianView() {
           isActive={isFocused && !isSheetOpen && tab === 'devices'}
         />
         <TechnicianBirdCountStrip today={detail.today} onPress={() => setTab('history')} />
+        {canReplay && (
+          <Card style={styles.linkCard}>
+            <HomeLinkRow
+              icon={ClockCounterClockwiseIcon}
+              title={t('Xem lại phiên đếm')}
+              summary={t('Video phiên sáng và chiều của 15 ngày gần nhất')}
+              onPress={() => router.push({ pathname: '/camera-replay', params: { houseId } })}
+              accessibilityHint={t('Mở trang xem lại video phiên đếm')}
+            />
+          </Card>
+        )}
       </View>
       <HomeSection title={detail.zone ? t('Môi trường · {zone}', { zone: detail.zone.name }) : t('Môi trường')}>
         {zoneTabs}
@@ -338,6 +359,7 @@ export function HouseTechnicianView() {
         telemetry={detail.telemetry}
         zoneAlerts={detail.zoneAlerts}
         onSelectRelay={(controller, relay) => setRelaySelection({ controllerId: controller._id, relay })}
+        onOpenRelayLog={relayLogZone ? () => openRelayLog(relayLogZone) : undefined}
       />
     </>
   )
@@ -412,5 +434,6 @@ const styles = StyleSheet.create({
   tabBar: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs },
   summaryCard: { paddingVertical: Spacing.md },
   cameraBlock: { gap: Spacing.sm },
+  linkCard: { padding: 0, overflow: 'hidden' },
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
 })

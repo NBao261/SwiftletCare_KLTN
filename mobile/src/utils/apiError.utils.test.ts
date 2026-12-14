@@ -156,6 +156,12 @@ describe('getDeviceRestoreErrorMessage', () => {
       'Không khôi phục được: đã quá 24 giờ, thiết bị đã được đăng ký lại hoặc đã có thiết bị thay',
     )
   })
+
+  it('Zone đã có Bộ điều khiển khác thì nói rõ, như web', () => {
+    expect(getDeviceRestoreErrorMessage(backendError(409, 'ZONE_HAS_CONTROLLER'))).toBe(
+      'Không khôi phục được: Zone của thiết bị đã có Bộ điều khiển khác. Mỗi Zone chỉ lắp một bộ, gỡ bộ đó trước',
+    )
+  })
 })
 
 describe('isServerUnreachableError', () => {

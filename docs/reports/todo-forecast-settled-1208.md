@@ -38,7 +38,7 @@ Cảnh báo vẫn báo cho kỹ thuật viên như mọi cảnh báo của MF-02
 | B-3 | Bằng chứng: số chim và link video chỉ cho `NOISE_ANOMALY` | Bảo | — |
 | B-4 | `api-spec.yaml`, test backend | Bảo | B-1…B-3 |
 | W-1 | Web: bỏ "Sắp vượt ngưỡng" khỏi bộ lọc và danh sách loại suy luận; bằng chứng cảm biến không còn thẻ số chim; chi tiết cảnh báo dự báo hiện kết quả | Bảo | B-1…B-3 |
-| M-1 | Mobile: màn kiểm chứng bỏ "Sắp vượt ngưỡng" khỏi danh sách loại suy luận và bộ lọc; bằng chứng cảm biến không còn số chim; chi tiết cảnh báo dự báo hiện kết quả | Len | B-1…B-3 |
+| M-1 | Mobile: màn kiểm chứng bỏ "Sắp vượt ngưỡng" khỏi danh sách loại suy luận và bộ lọc; bằng chứng cảm biến không còn số chim; chi tiết cảnh báo dự báo hiện kết quả. Đã làm phần Farm Owner và chuyên gia (09/12/2026, Len): chi tiết cảnh báo của chuyên gia có dòng "Kết quả dự báo"; còn chạy thử trên máy thật | Len | B-1…B-3 |
 
 B-1…B-4 và W-1 gộp trong một PR. M-1 là PR riêng của Len.
 

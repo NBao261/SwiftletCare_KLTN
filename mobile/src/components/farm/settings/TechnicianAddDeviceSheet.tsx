@@ -23,9 +23,10 @@ import { t } from '@/utils/i18n.utils'
 
 // Thiết bị gắn vào đâu: camera AI gắn nhà (FARM-FR-004), controller gắn một tầng (FARM-FR-003). zones: các khu vực của nhà
 // đang mở, để chọn từ danh sách khi không quét mã tầng (FARM-FR-007)
+// expectedDeviceId: mở từ phiếu lắp đặt, mã trên nhãn của máy phiếu phải lắp — điền sẵn ô mã thiết bị, quét nhãn vẫn ghi đè
 export type TechnicianAddDeviceTarget =
-  | { kind: 'camera'; houseId: string; name: string }
-  | { kind: 'controller'; zoneId: string; name: string; zones: { _id: string; name: string }[] }
+  | { kind: 'camera'; houseId: string; name: string; expectedDeviceId?: string }
+  | { kind: 'controller'; zoneId: string; name: string; zones: { _id: string; name: string }[]; expectedDeviceId?: string }
   // Thay controller hỏng (FARM-FR-008): thiết bị mới vào đúng khu vực của thiết bị cũ nên không chọn khu vực
   | { kind: 'replace'; oldRecordId: string; oldDeviceId: string; zoneId: string; name: string }
 
@@ -61,7 +62,7 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
   const [scanAttempt, setScanAttempt] = useState(0)
   // Câu dưới khung quét: chỉ câu đã chọn khu vực theo mã tầng là thành công, còn lại là quét nhầm
   const [scanNotice, setScanNotice] = useState<{ text: string; tone: 'error' | 'success' } | null>(null)
-  const [deviceId, setDeviceId] = useState('')
+  const [deviceId, setDeviceId] = useState(target && target.kind !== 'replace' ? (target.expectedDeviceId ?? '') : '')
   const [activationKey, setActivationKey] = useState('')
   const [reason, setReason] = useState('')
   const [zoneId, setZoneId] = useState(target?.kind === 'controller' || target?.kind === 'replace' ? target.zoneId : '')

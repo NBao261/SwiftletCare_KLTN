@@ -1,22 +1,28 @@
 import { useState, type ReactNode } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
-import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
+import { TechnicianOtaFailureNotice } from '@/components/farm/TechnicianOtaFailureNotice'
+import { TechnicianWifiSection } from '@/components/farm/TechnicianWifiSection'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
+import { useRefreshControllersWhile } from '@/hooks/device/useRefreshControllersWhile'
 import { useRestartController } from '@/hooks/device/useRestartController'
+import { useNow } from '@/hooks/time/useNow'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { getDeviceRestartErrorMessage } from '@/utils/apiError.utils'
 import { formatTimeAgo } from '@/utils/date.utils'
-import { formatFreeHeap, formatUptime, getConfigApplyStep } from '@/utils/device.utils'
+import { formatFreeHeap, formatUptime, getConfigApplyStep, isWaitingForWifiChange } from '@/utils/device.utils'
 import { getConfigApplyLabel, getDeviceStatusLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 import type { CameraNode, SensorNode } from '@/types'
+
+// Nhịp xem lại lần đổi Wi-Fi còn trong 3 phút chờ không, để thôi hỏi lại danh sách khi quá hạn
+const REFRESH_CHECK_MS = 30_000
 
 // Thiết bị đang mở trong sheet chi tiết
 export type TechnicianSelectedDevice = { kind: 'controller'; device: SensorNode } | { kind: 'camera'; device: CameraNode }
@@ -67,20 +73,26 @@ function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
 
 // Bản riêng của kỹ thuật viên, chép từ DeviceDetailSheet (04/12/2026, review PR: mỗi role một màn riêng): sửa khối của chủ trại
 // không đổi màn kỹ thuật viên, và ngược lại
-// Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013). Thiết lập, chuyển,
-// thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
+// Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013), cập nhật firmware không
+// lên được thì gửi lại (10/12/2026), cài lại Wi-Fi: đổi từ xa khi còn kết nối, không thì hướng dẫn tại chỗ (FARM-FR-003b, 10/12/2026).
+// Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
 export function TechnicianDeviceDetailSheet({ selected, onClose, children }: TechnicianDeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
   const [result, setResult] = useState<{ tone: 'error' | 'success'; message: string } | null>(null)
-  // Nhà yến đổi Wi-Fi: hướng dẫn cài lại ngay trong sheet
-  const [showWifiGuide, setShowWifiGuide] = useState(false)
+  // Đang chờ heartbeat báo kết quả đổi Wi-Fi hay cập nhật firmware thì hỏi lại danh sách controller (màn mở truyền bản mới vào)
+  const now = useNow(REFRESH_CHECK_MS)
+  const openController = selected?.kind === 'controller' ? selected.device : null
+  useRefreshControllersWhile(
+    openController !== null && (isWaitingForWifiChange(openController, now) || Boolean(openController.ota_pending)),
+  )
   if (!selected) return null
 
   const controller = selected.kind === 'controller' ? selected.device : null
   const canRestart = controller !== null && canPerform(user, 'restartController')
   const canReconfigureWifi = controller !== null && canPerform(user, 'reconfigureWifi')
+  const canRetryOta = controller !== null && canPerform(user, 'retryControllerOta')
 
   // Khởi động lại controller
   const handleRestart = () => {
@@ -107,7 +119,6 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
   // Đóng sheet thì bỏ kết quả của lần khởi động trước
   const handleClose = () => {
     setResult(null)
-    setShowWifiGuide(false)
     onClose()
   }
 
@@ -117,9 +128,10 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
         {selected.device.device_id}
       </Text>
       <Text variant="small" color={palette.textSecondary}>
-        {selected.kind === 'controller' ? t('Controller') : t('Camera AI')}
+        {selected.kind === 'controller' ? t('Bộ điều khiển') : t('Camera AI')}
       </Text>
       <SimulatedBadge simulated={selected.device.simulated} />
+      {canRetryOta && controller && <TechnicianOtaFailureNotice controller={controller} />}
       <View>
         {getDetailRows(selected).map((row, index) => (
           <View
@@ -155,17 +167,7 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
           <FormMessage message={result?.message} tone={result?.tone} />
         </View>
       )}
-      {canReconfigureWifi && controller && (
-        <View style={styles.actions}>
-          <Button
-            label={showWifiGuide ? t('Ẩn hướng dẫn Wi-Fi') : t('Cài lại Wi-Fi')}
-            variant="outline"
-            size="md"
-            onPress={() => setShowWifiGuide(shown => !shown)}
-          />
-          {showWifiGuide && <DeviceWifiGuide deviceId={controller.device_id} afterWifiChange />}
-        </View>
-      )}
+      {canReconfigureWifi && controller && <TechnicianWifiSection key={controller._id} controller={controller} />}
       {children}
     </BottomSheet>
   )

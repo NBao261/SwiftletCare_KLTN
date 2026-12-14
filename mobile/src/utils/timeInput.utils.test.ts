@@ -1,11 +1,14 @@
 import { describe, expect, it } from '@jest/globals'
 import {
   formatMonthDayInput,
+  formatTime12,
   formatTimeInput,
+  fromTime12,
   getMonthDayInputError,
   getTimeInputError,
   getTimeRangeError,
   isCompleteTime,
+  toTime12,
 } from '@/utils/timeInput.utils'
 
 describe('formatTimeInput', () => {
@@ -63,5 +66,28 @@ describe('ô ngày MM-DD', () => {
     expect(getMonthDayInputError('04-31')).toBe('Ngày từ 01 đến 30')
     expect(getMonthDayInputError('12-31')).toBeNull()
     expect(getMonthDayInputError('1')).toBeNull()
+  })
+})
+
+describe('toTime12 / fromTime12 / formatTime12', () => {
+  it('đổi giờ 24 tiếng sang 12 tiếng, 00 là 12 AM và 12 là 12 PM', () => {
+    expect(toTime12('00:15')).toEqual({ hour: 12, minute: 15, period: 'AM' })
+    expect(toTime12('07:05')).toEqual({ hour: 7, minute: 5, period: 'AM' })
+    expect(toTime12('12:00')).toEqual({ hour: 12, minute: 0, period: 'PM' })
+    expect(toTime12('22:30')).toEqual({ hour: 10, minute: 30, period: 'PM' })
+    expect(toTime12('7:3')).toBeNull()
+    expect(toTime12('')).toBeNull()
+  })
+
+  it('đổi ngược về HH:mm 24 tiếng', () => {
+    expect(fromTime12({ hour: 12, minute: 0, period: 'AM' })).toBe('00:00')
+    expect(fromTime12({ hour: 12, minute: 45, period: 'PM' })).toBe('12:45')
+    expect(fromTime12({ hour: 6, minute: 5, period: 'PM' })).toBe('18:05')
+  })
+
+  it('hiện giờ dạng h:mm AM/PM, chưa có giờ thì chuỗi rỗng', () => {
+    expect(formatTime12('22:30')).toBe('10:30 PM')
+    expect(formatTime12('06:00')).toBe('6:00 AM')
+    expect(formatTime12('')).toBe('')
   })
 })

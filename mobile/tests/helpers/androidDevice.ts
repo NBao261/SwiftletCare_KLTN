@@ -222,12 +222,27 @@ export class AndroidDevice {
     return /mCurrentFocus=.*$/m.exec(await this.adb('shell', 'dumpsys', 'window'))?.[0] ?? ''
   }
 
+  // Máy ảo để nghỉ một lúc thì tắt màn và khoá: app mở dưới màn khoá không lấy được focus. Bật màn, bỏ màn khoá (máy ảo không
+  // đặt mật khẩu) rồi về màn chính trước khi mở app
+  async unlockScreen(): Promise<void> {
+    await this.adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
+    await this.adb('shell', 'wm', 'dismiss-keyguard')
+    await sleep(800)
+    if (/NotificationShade|Keyguard/.test(await this.focusedWindow())) {
+      await this.adb('shell', 'input', 'keyevent', 'KEYCODE_MENU')
+      await sleep(800)
+    }
+  }
+
   // Mở lại app trong Expo Go từ Metro của e2e. Mở ngay sau force-stop đôi khi bị Android đóng lại
   // cùng task cũ, nên chờ một nhịp rồi mở, và mở lại nếu Expo Go không đứng ở màn hình trước
   async launchExpoApp(packageName: string, url: string): Promise<void> {
+    await this.unlockScreen()
     await this.adb('shell', 'am', 'force-stop', packageName)
     await sleep(1_500)
     for (let attempt = 0; attempt < 3; attempt += 1) {
+      // Màn có thể tắt lại giữa các lần thử khi máy ảo vừa nghỉ lâu
+      if (attempt > 0) await this.unlockScreen()
       await this.adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', url, packageName)
       await sleep(5_000)
       if ((await this.focusedWindow()).includes(packageName)) return

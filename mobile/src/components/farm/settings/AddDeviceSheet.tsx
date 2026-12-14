@@ -18,14 +18,16 @@ import { useReplaceSensorNode } from '@/hooks/device/useReplaceSensorNode'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { getDeviceRegisterErrorMessage } from '@/utils/apiError.utils'
+import { ACTIVATION_KEY_MAX_LENGTH, DEVICE_ID_MAX_LENGTH, DEVICE_REASON_MAX_LENGTH, getDeviceIdError } from '@/utils/device.utils'
 import { parseDeviceLabel, parseZoneCode } from '@/utils/qrCode.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Thiết bị gắn vào đâu: camera AI gắn nhà (FARM-FR-004), controller gắn một tầng (FARM-FR-003). zones: các khu vực của nhà
 // đang mở, để chọn từ danh sách khi không quét mã tầng (FARM-FR-007)
+// expectedDeviceId: mở từ phiếu lắp đặt, mã trên nhãn của máy phiếu phải lắp — điền sẵn ô mã thiết bị, quét nhãn vẫn ghi đè
 export type AddDeviceTarget =
-  | { kind: 'camera'; houseId: string; name: string }
-  | { kind: 'controller'; zoneId: string; name: string; zones: { _id: string; name: string }[] }
+  | { kind: 'camera'; houseId: string; name: string; expectedDeviceId?: string }
+  | { kind: 'controller'; zoneId: string; name: string; zones: { _id: string; name: string }[]; expectedDeviceId?: string }
   // Thay controller hỏng (FARM-FR-008): thiết bị mới vào đúng khu vực của thiết bị cũ nên không chọn khu vực
   | { kind: 'replace'; oldRecordId: string; oldDeviceId: string; zoneId: string; name: string }
 
@@ -34,6 +36,8 @@ interface AddDeviceSheetProps {
   target: AddDeviceTarget | null
   onClose: () => void
   onRegistered: (message: string) => void
+  // Camera vừa đăng ký: nút "Nhập địa chỉ camera IP" (FARM-FR-004b) — màn đóng bảng này rồi mở bảng Cài đặt camera, không chồng bảng
+  onSetCameraSource?: (camera: { recordId: string; deviceId: string }, message: string) => void
 }
 
 // scan: quét nhãn (và mã tầng); form: xem lại, chọn khu vực, gửi; zone-scan: quét mã tầng; setup: hướng dẫn Wi-Fi + tiến trình
@@ -49,7 +53,7 @@ interface RegisteredDevice {
 // thứ tự nào cũng được (hoặc gõ tay mã trên nhãn, chọn khu vực từ danh sách) → đăng ký → hướng dẫn cài Wi-Fi (FARM-FR-003b)
 // → tiến trình (FARM-FR-012). Mã kích hoạt chỉ nằm trong ô nhập và đi một lần tới API — không lưu, không ghi log (FARM-FR-010).
 // Chế độ thay (FARM-FR-008): chỉ quét nhãn thiết bị mới và ghi lý do, thiết bị mới vào khu vực của thiết bị cũ
-export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheetProps) {
+export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSource }: AddDeviceSheetProps) {
   const palette = usePalette()
   const directory = useZoneDirectory()
   const registerSensorNode = useRegisterSensorNode()
@@ -59,7 +63,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheet
   const [scanAttempt, setScanAttempt] = useState(0)
   // Câu dưới khung quét: chỉ câu đã chọn khu vực theo mã tầng là thành công, còn lại là quét nhầm
   const [scanNotice, setScanNotice] = useState<{ text: string; tone: 'error' | 'success' } | null>(null)
-  const [deviceId, setDeviceId] = useState('')
+  const [deviceId, setDeviceId] = useState(target && target.kind !== 'replace' ? (target.expectedDeviceId ?? '') : '')
   const [activationKey, setActivationKey] = useState('')
   const [reason, setReason] = useState('')
   const [zoneId, setZoneId] = useState(target?.kind === 'controller' || target?.kind === 'replace' ? target.zoneId : '')
@@ -179,8 +183,11 @@ export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheet
 
   // Thay bằng chính thiết bị cũ: backend trả 400 như mã kích hoạt sai, nên chặn và báo đúng lý do ngay trên máy
   const isSameAsOldDevice = target?.kind === 'replace' && deviceId.trim() === target.oldDeviceId
+  // Mã gõ tay sai mẫu: báo ngay trên máy như web, không gửi đi
+  const deviceIdError = getDeviceIdError(deviceId)
   const isFilled =
     !isSameAsOldDevice &&
+    deviceIdError === null &&
     deviceId.trim() !== '' &&
     activationKey.trim() !== '' &&
     (isCamera || zoneId !== '') &&
@@ -236,7 +243,15 @@ export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheet
             : []),
           {
             label: t('Mã thiết bị'),
-            input: { value: deviceId, onChangeText: setDeviceId, label: t('Mã thiết bị'), keyboardType: 'default' as const },
+            input: {
+              value: deviceId,
+              onChangeText: setDeviceId,
+              label: t('Mã thiết bị'),
+              keyboardType: 'default' as const,
+              // Gõ quá giới hạn vài ký tự để còn thấy câu báo, như web
+              maxLength: DEVICE_ID_MAX_LENGTH + 10,
+            },
+            error: deviceIdError ?? undefined,
             isFullWidth: true,
           },
           {
@@ -247,6 +262,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheet
               label: t('Mã kích hoạt'),
               keyboardType: 'default' as const,
               autoCapitalize: 'characters' as const,
+              maxLength: ACTIVATION_KEY_MAX_LENGTH,
             },
             isFullWidth: true,
           },
@@ -261,6 +277,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheet
                     label: t('Lý do thay'),
                     keyboardType: 'default' as const,
                     autoCapitalize: 'sentences' as const,
+                    maxLength: DEVICE_REASON_MAX_LENGTH,
                   },
                   isFullWidth: true,
                 },
@@ -340,7 +357,21 @@ export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheet
         {/* Camera là máy đếm chim tự nối mạng, không có bước cài Wi-Fi trên điện thoại */}
         {!isCamera && <DeviceWifiGuide deviceId={registered.deviceId} />}
         <DeviceSetupProgress kind={isCamera ? 'camera' : 'controller'} deviceRecordId={registered.recordId} />
-        <Button label={t('Xong')} onPress={finish} />
+        {/* Camera đếm chim đọc hình từ camera IP ở cửa nhà yến: chưa có địa chỉ thì không có hình để đếm hay để kiểm lắp đặt */}
+        {isCamera && onSetCameraSource ? (
+          <>
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Camera đếm chim đọc hình từ camera IP ở cửa nhà yến. Nhập địa chỉ camera IP để camera bắt đầu đếm.')}
+            </Text>
+            <Button
+              label={t('Nhập địa chỉ camera IP')}
+              onPress={() => onSetCameraSource(registered, getDoneMessage(registered.deviceId))}
+            />
+            <Button label={t('Để sau')} variant="outline" onPress={finish} />
+          </>
+        ) : (
+          <Button label={t('Xong')} onPress={finish} />
+        )}
       </ScrollView>
     ) : null
 

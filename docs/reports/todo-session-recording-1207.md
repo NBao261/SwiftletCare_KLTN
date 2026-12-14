@@ -54,7 +54,7 @@ Vì sao không bật/tắt ghi ở đầu và cuối mỗi khung: thay cấu hì
 | B-3 | Bằng chứng của cảnh báo suy luận có `recording`. Spec, test | Bảo | B-1 |
 | W-1 | Trang Chim ra vào thêm tab "Xem lại": chọn camera, ngày (7 ngày gần nhất), phiên; thanh thời gian có đoạn có hình và chỗ trống; bấm thanh để tua; nhận `?date=&session=&at=` từ link | Bảo | B-1 |
 | W-2 | Bằng chứng cảnh báo trên web có nút "Xem lại video" mở W-1 đúng lúc | Bảo | B-3, W-1 |
-| M-1 | Màn camera trên mobile: danh sách phiên và phát lần lượt các đoạn `segments[].url` (link ký 1 giờ tới R2, fMP4 qua HTTPS) bằng `expo-video`, như web; link từ bằng chứng cảnh báo | Len | B-1, B-3 |
+| M-1 | Màn camera trên mobile: danh sách phiên và phát lần lượt các đoạn `segments[].url` (link ký 1 giờ tới R2, fMP4 qua HTTPS) bằng `expo-video`, như web; link từ bằng chứng cảnh báo. Đã làm cho cả ba role (09/12/2026, Len): trang `camera-replay` mở từ màn nhà của mỗi role và bằng chứng cảnh báo của Farm Owner, chuyên gia (kỹ thuật viên không có bằng chứng, backend chỉ mở cho hai role kia); còn chạy thử trên máy thật | Len | B-1, B-3 |
 | S-1 | Bật trên staging (§4), xem lại một phiên thật, đo dung lượng một ngày | Bảo | D-1…W-1 |
 
 D-1, B-1…B-3, W-1 và W-2 gộp trong một PR (`feat/vision-session-recording`). M-1 là PR riêng của Len.

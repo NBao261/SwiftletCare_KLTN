@@ -1,9 +1,12 @@
 import { router } from 'expo-router'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
 import { CoefficientProposalSheet } from '@/components/review/CoefficientProposalSheet'
+import { ParameterProposalSheet } from '@/components/review/ParameterProposalSheet'
 import { ParameterReviewSheet } from '@/components/review/ParameterReviewSheet'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
+import { useAuthStore } from '@/stores/authStore'
 import {
+  getApplyErrorMessage,
   getDecisionErrorMessage,
   isAlreadyHandled,
   useReviewDecisions,
@@ -12,6 +15,8 @@ import {
 import type { CoefficientProposal, ParameterReview } from '@/types'
 import { getReviewEditHref } from '@/utils/expertQueue.utils'
 import { t } from '@/utils/i18n.utils'
+import { canPerform } from '@/utils/permission.utils'
+import { isParameterProposal } from '@/utils/review.utils'
 
 interface ReviewDecisionSheetsProps {
   // Mục duyệt hoặc gợi ý hệ số đang mở; null là đóng
@@ -23,6 +28,8 @@ interface ReviewDecisionSheetsProps {
   onDone: (message: string) => void
   // Màn đang mở sheet: "Chỉnh thêm" mở Cài đặt nhà, bấm ‹ thì về đúng màn này
   returnTo: string
+  // Mở từ chính phiếu công việc này: đề xuất của phiếu không có nút "Mở phiếu công việc" (đang ở đó rồi)
+  currentWorkOrderId?: string
 }
 
 // Sheet nhập lý do từ chối gợi ý hệ số (bắt buộc có lý do, chủ trại thấy lý do); key đổi mỗi lần mở để ô nhập bắt đầu trống
@@ -46,8 +53,31 @@ export function ProposalRejectSheet({ decisions }: { decisions: ReviewDecisions 
   )
 }
 
+// Sheet nhập lý do bác đề xuất sửa thông số (OPS-FR-010): người đề xuất thấy lý do
+export function ReviewProposalRejectSheet({ decisions }: { decisions: ReviewDecisions }) {
+  const { rejectReviewProposal, rejectingReview } = decisions
+  return (
+    <ReasonSheet
+      key={rejectingReview?._id ?? 'closed'}
+      visible={rejectingReview !== null}
+      title={t('Bác đề xuất sửa thông số')}
+      description={t('Người đề xuất sẽ thấy lý do này.')}
+      placeholder={t('Lý do bác')}
+      submitLabel={t('Bác')}
+      isSubmitting={rejectReviewProposal.isPending}
+      error={
+        rejectReviewProposal.error && !isAlreadyHandled(rejectReviewProposal.error)
+          ? getDecisionErrorMessage(rejectReviewProposal.error)
+          : null
+      }
+      onSubmit={decisions.submitRejectReview}
+      onClose={decisions.cancelRejectReview}
+    />
+  )
+}
+
 // Các sheet quyết định của chuyên gia (BR-22, EXPERT-FR-010/011): mục duyệt thay đổi của chủ trại (chấp thuận, hoàn nguyên, chỉnh thêm),
-// gợi ý hệ số (duyệt, từ chối kèm lý do). Dùng chung cho danh sách việc chờ, trang chi tiết thông báo (mở thẳng đúng mục) và thẻ duyệt
+// đề xuất sửa thông số từ hiện trường (áp, bác kèm lý do — OPS-FR-010), gợi ý hệ số (duyệt, từ chối kèm lý do). Dùng chung cho danh sách việc chờ, trang chi tiết thông báo (mở thẳng đúng mục) và thẻ duyệt
 // nhanh ở Trang chủ (chạm thân thẻ); các quyết định nằm ở useReviewDecisions
 export function ReviewDecisionSheets({
   review,
@@ -56,10 +86,18 @@ export function ReviewDecisionSheets({
   onCloseProposal,
   onDone,
   returnTo,
+  currentWorkOrderId,
 }: ReviewDecisionSheetsProps) {
   const directory = useZoneDirectory()
   const decisions = useReviewDecisions({ onDone })
-  const { acceptReview, revertReview, approveProposal } = decisions
+  const { acceptReview, revertReview, approveProposal, applyReviewProposal } = decisions
+  const user = useAuthStore(state => state.user)
+  // Mục đang mở là đề xuất chưa áp: sheet riêng (áp, bác) thay cho sheet giữ / hoàn nguyên
+  const isProposalReview = review !== null && isParameterProposal(review)
+  // Đề xuất sửa thông số và gợi ý hệ số chỉ chuyên gia quyết, ở mọi farm (BR-22, Report 3 4.10.0): farm chưa có chuyên gia thì
+  // mục chờ tới khi có; người khác thấy sheet chỉ đọc
+  const canDecideProposal = canPerform(user, 'decideParameterProposal')
+  const canDecideCoefficient = canPerform(user, 'applyCoefficientSuggestion')
 
   // Nhà › Zone của một mục, tra tên từ danh sách đã tải
   const getScopeText = (zoneId?: string | null, houseId?: string | null): string => {
@@ -77,6 +115,7 @@ export function ReviewDecisionSheets({
   const closeReview = () => {
     acceptReview.reset()
     revertReview.reset()
+    applyReviewProposal.reset()
     onCloseReview()
   }
   const closeProposal = () => {
@@ -87,8 +126,35 @@ export function ReviewDecisionSheets({
 
   return (
     <>
+      <ParameterProposalSheet
+        review={isProposalReview ? review : null}
+        scopeText={review ? getScopeText(review.zone_id, review.house_id) : ''}
+        canDecide={canDecideProposal}
+        isApplying={applyReviewProposal.isPending}
+        error={
+          applyReviewProposal.error && !isAlreadyHandled(applyReviewProposal.error)
+            ? getApplyErrorMessage(applyReviewProposal.error)
+            : null
+        }
+        onApply={values => review && decisions.applyProposal(review, values, onCloseReview)}
+        onReject={() => {
+          if (!review) return
+          decisions.startRejectReview(review)
+          closeReview()
+        }}
+        onOpenWorkOrder={
+          review?.work_order_id && review.work_order_id !== currentWorkOrderId
+            ? () => {
+                const workOrderId = review.work_order_id ?? ''
+                closeReview()
+                router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId } })
+              }
+            : null
+        }
+        onClose={closeReview}
+      />
       <ParameterReviewSheet
-        review={review}
+        review={isProposalReview ? null : review}
         scopeText={review ? getScopeText(review.zone_id, review.house_id) : ''}
         isAccepting={acceptReview.isPending}
         isReverting={revertReview.isPending}
@@ -108,6 +174,7 @@ export function ReviewDecisionSheets({
       <CoefficientProposalSheet
         proposal={proposal}
         scopeText={proposal ? getScopeText(proposal.zone_id) : ''}
+        canDecide={canDecideCoefficient}
         isApproving={approveProposal.isPending}
         error={
           approveProposal.error && !isAlreadyHandled(approveProposal.error)
@@ -123,6 +190,7 @@ export function ReviewDecisionSheets({
         onClose={closeProposal}
       />
       <ProposalRejectSheet decisions={decisions} />
+      <ReviewProposalRejectSheet decisions={decisions} />
     </>
   )
 }

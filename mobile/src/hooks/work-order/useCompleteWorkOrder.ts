@@ -12,11 +12,12 @@ export function useCompleteWorkOrder(workOrderId: string) {
 
   return useMutation({
     mutationFn: (input: CompleteWorkOrderInput) => workOrderApi.complete(workOrderId, input),
-    // Work Order phòng ngừa: kế hoạch bảo trì của nó cũng đổi (G-22)
+    // Work Order phòng ngừa: kế hoạch bảo trì của nó cũng đổi (G-22); phiếu lắp đặt: dòng của kế hoạch lắp đặt (FARM-FR-019)
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
         queryClient.invalidateQueries({ queryKey: ['maintenance'] }),
+        queryClient.invalidateQueries({ queryKey: ['installation-plans'] }),
         invalidateAlertQueries(queryClient),
       ]),
     onError: error => {

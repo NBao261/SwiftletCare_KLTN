@@ -19,6 +19,8 @@ export interface UnderlineTabOption<T extends string> {
   label: string
   // Số việc còn chờ: ô cam chữ trắng bên phải tên; 0 hoặc không truyền thì không hiện
   count?: number
+  // Dòng phụ nhỏ, không đậm, dưới tên (vd. giờ của phiên đếm): tên khỏi bị kéo dài rồi tràn xuống dòng (user, 09/12/2026)
+  caption?: string
 }
 
 interface UnderlineTabsProps<T extends string> {
@@ -104,19 +106,26 @@ export function UnderlineTabs<T extends string>({
         style={[styles.cell, isScrollable ? styles.scrollCell : styles.equalCell]}
         accessibilityRole="tab"
         accessibilityState={{ selected: isSelected }}
-        accessibilityLabel={count > 0 ? `${option.label}, ${count}` : option.label}
+        accessibilityLabel={[option.label, option.caption, count > 0 ? String(count) : null].filter(Boolean).join(', ')}
       >
         {/* Tên luôn hiện đủ: thanh ô bằng nhau thì dài xuống dòng (user, 05/12/2026), thanh kéo ngang thì một dòng, ô rộng theo tên.
             Cùng độ đậm ở mọi trạng thái để tên không rộng ra lúc bấm — tab đang chọn nhận ra bằng chữ Ink và vạch Lime */}
-        <Text
-          variant="body"
-          weight="semiBold"
-          color={isSelected ? palette.text : palette.textSecondary}
-          numberOfLines={isScrollable ? 1 : undefined}
-          style={isScrollable ? undefined : styles.label}
-        >
-          {option.label}
-        </Text>
+        <View style={isScrollable ? undefined : styles.labelBlock}>
+          <Text
+            variant="body"
+            weight="semiBold"
+            color={isSelected ? palette.text : palette.textSecondary}
+            numberOfLines={isScrollable ? 1 : undefined}
+            style={isScrollable ? undefined : styles.label}
+          >
+            {option.label}
+          </Text>
+          {option.caption ? (
+            <Text variant="small" weight="regular" color={palette.textSecondary} numberOfLines={1} style={styles.caption}>
+              {option.caption}
+            </Text>
+          ) : null}
+        </View>
         {count > 0 && (
           <View style={[styles.count, { backgroundColor: palette.alert }]}>
             <Text variant="label" weight="bold" color={palette.onInverse}>
@@ -190,7 +199,9 @@ const styles = StyleSheet.create({
   scrollCell: { flexGrow: 1, paddingHorizontal: Spacing.md },
   scrollContent: { flexGrow: 1 },
   baseLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: BorderWidth.regular },
+  labelBlock: { flexShrink: 1, alignItems: 'center' },
   label: { flexShrink: 1, textAlign: 'center' },
+  caption: { textAlign: 'center' },
   // Vạch của tab đang chọn đè lên đường kẻ mảnh; trượt bằng translateX
   indicator: { position: 'absolute', left: 0, height: INDICATOR_HEIGHT },
   // Thanh ô bằng nhau: đường kẻ là viền dưới của hàng nên vạch hạ xuống đúng bề dày viền

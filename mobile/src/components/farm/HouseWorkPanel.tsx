@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { CaretRightIcon } from 'phosphor-react-native'
+import { CaretRightIcon, PackageIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
 import { HealthDayRow } from '@/components/health/HealthDayRow'
+import { HomeLinkRow } from '@/components/home/HomeLinkRow'
 import { HomeSection } from '@/components/home/HomeSection'
 import { MaintenancePlanRow } from '@/components/maintenance/MaintenancePlanRow'
 import { RecommendationRow } from '@/components/recommendation/RecommendationRow'
@@ -15,12 +16,17 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
+import { useCameraNodes } from '@/hooks/device/useCameraNodes'
+import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { useHouseWorkSummary } from '@/hooks/farm/useHouseWorkSummary'
+import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
+import { useInstallationPlans } from '@/hooks/installation/useInstallationPlans'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import type { House } from '@/types'
 import { sortAlerts } from '@/utils/alertList.utils'
 import { t } from '@/utils/i18n.utils'
+import { getPlanProgress, getPlanStatusLabel, splitPlans } from '@/utils/installationPlan.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
 import { canPerform } from '@/utils/permission.utils'
 
@@ -75,6 +81,21 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
   const work = useHouseWorkSummary(house._id, house.farm_id)
   const canCreateWorkOrder = canPerform(user, 'createWorkOrder')
   const canDecideRecommendation = canPerform(user, 'decideRecommendation')
+  // Kế hoạch lắp đặt chưa xong của nhà (FARM-FR-016…021): khối đầu tab. Nhà chưa có kế hoạch đang mở mà cũng chưa có thiết bị nào
+  // (nhà mới) thì khối mời lập kế hoạch, mở thẳng form; nhà đã có thiết bị mà không có kế hoạch thì không hiện khối
+  const canManageInstallation = canPerform(user, 'manageInstallationPlan')
+  const plansQuery = useInstallationPlans(canManageInstallation ? house._id : '')
+  const openPlan = splitPlans(plansQuery.data ?? []).open
+  const planProgress = openPlan ? getPlanProgress(openPlan) : null
+  const { zoneById } = useZoneDirectory()
+  const sensorNodesQuery = useSensorNodes()
+  const cameraNodesQuery = useCameraNodes()
+  const hasNoDevice =
+    sensorNodesQuery.isSuccess &&
+    cameraNodesQuery.isSuccess &&
+    !sensorNodesQuery.data.data.some(node => zoneById.get(node.zone_id)?.house_id === house._id) &&
+    !cameraNodesQuery.data.data.some(camera => camera.house_id === house._id)
+  const isNewHouse = canManageInstallation && plansQuery.isSuccess && !openPlan && hasNoDevice
 
   const openAllAlerts = () =>
     router.navigate({
@@ -97,6 +118,33 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
 
   return (
     <View style={styles.panel}>
+      {/* 0. Lắp đặt đang dở: trạng thái kế hoạch và số máy đã nhận, chạm mở trang kế hoạch */}
+      {openPlan && planProgress && (
+        <HomeSection title={t('Lắp đặt')}>
+          <Card style={styles.installationCard}>
+            <HomeLinkRow
+              icon={PackageIcon}
+              title={getPlanStatusLabel(openPlan.status)}
+              summary={t('Đã nhận {received}/{total} thiết bị · {commissioned} đang vận hành', planProgress)}
+              onPress={() => router.push({ pathname: '/installation/[houseId]', params: { houseId: house._id } })}
+              accessibilityHint={t('Mở kế hoạch lắp đặt của nhà')}
+            />
+          </Card>
+        </HomeSection>
+      )}
+      {isNewHouse && (
+        <HomeSection title={t('Lắp đặt')}>
+          <Card style={styles.installationCard}>
+            <HomeLinkRow
+              icon={PackageIcon}
+              title={t('Nhà chưa có thiết bị')}
+              summary={t('Lập kế hoạch lắp đặt: số bộ điều khiển cho từng Zone và camera đếm chim')}
+              onPress={() => router.push({ pathname: '/installation/[houseId]', params: { houseId: house._id, create: '1' } })}
+              accessibilityHint={t('Mở form lập kế hoạch lắp đặt của nhà')}
+            />
+          </Card>
+        </HomeSection>
+      )}
       {/* 1. Sự cố đang xảy ra: một dòng tổng số cảnh báo của nhà, chạm mở tab Cảnh báo lọc sẵn nhà này */}
       <HomeSection title={t('Cảnh báo chưa xử lý')}>
         <WorkBlock
@@ -301,5 +349,6 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
 const styles = StyleSheet.create({
   panel: { gap: Spacing.xl },
   linkCard: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  installationCard: { padding: 0, overflow: 'hidden' },
   flex: { flex: 1 },
 })

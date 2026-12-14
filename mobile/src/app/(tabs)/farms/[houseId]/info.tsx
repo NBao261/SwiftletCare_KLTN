@@ -9,6 +9,7 @@ import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/c
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { CreateItemSheet } from '@/components/farm/settings/CreateItemSheet'
 import { HOUSE_INFO_SECTION_ID, HouseInfoSection } from '@/components/farm/settings/HouseInfoSection'
+import { HouseTechniciansSection } from '@/components/farm/settings/HouseTechniciansSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -32,7 +33,8 @@ const SECTION_SKELETON_HEIGHT = 76
 
 /** Trang "Thông tin nhà" của chủ trại (bánh răng của thẻ nhà trong danh sách nhà của farm — user, 05/12/2026): một khung ba phần nhà
  * · khu vực · vị trí, mở sẵn; "Sửa" sửa nhà và các khu vực trong một form, xoá khu vực ngay trong form; "+ Thêm khu vực" dưới danh
- * sách khu vực; xoá nhà ở cuối khung (FARM-FR-002). Cài đặt của nhà (tham số, thiết bị, loa ru) ở ⚙ trong màn nhà */
+ * sách khu vực; xoá nhà ở cuối khung (FARM-FR-002); dưới khung là kỹ thuật viên của nhà (giao, thợ chính, mời — AUTH-FR-013).
+ * Cài đặt của nhà (tham số, thiết bị, loa ru, lịch trực) ở ⚙ trong màn nhà */
 function HouseInfoScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -41,7 +43,8 @@ function HouseInfoScreen() {
   // Mở từ lối tắt thì ‹ về màn đó, không thì về danh sách nhà
   const returnBack = useReturnBack()
   const goBack = returnBack ?? (() => router.back())
-  const { houseId = '' } = useLocalSearchParams<{ houseId?: string }>()
+  // isNew=1: vừa tạo nhà ở danh sách nhà — báo đã tạo và mở sẵn bảng thêm khu vực khi nhà chưa có khu vực nào
+  const { houseId = '', isNew } = useLocalSearchParams<{ houseId?: string; isNew?: string }>()
   const user = useAuthStore(state => state.user)
   const housesQuery = useAllHouses()
   const house = housesQuery.houses.find(item => item._id === houseId) ?? null
@@ -58,10 +61,23 @@ function HouseInfoScreen() {
   const [sheetKey, setSheetKey] = useState(0)
   const canCreateZone = canPerform(user, 'createZone')
   const canDeleteZone = canPerform(user, 'deleteHouse')
+  // Giao kỹ thuật viên vào nhà, thợ chính (AUTH-FR-013): ngay dưới khung thông tin, như nhóm Kỹ thuật viên ở trang nhà của web
+  const canManageTechnicians = canPerform(user, 'manageHouseTechnicians')
 
   const openZoneSheet = () => {
     setSheetKey(key => key + 1)
     setZoneSheetOpen(true)
+  }
+
+  // Nhà mới: một lần, khi danh sách khu vực đã tải; mỗi tầng một khu vực để lắp bộ điều khiển
+  const [isNewHouseHandled, setNewHouseHandled] = useState(isNew !== '1')
+  if (!isNewHouseHandled && house && zonesQuery.isSuccess) {
+    setNewHouseHandled(true)
+    toast.show(t('Đã thêm nhà yến. Thêm khu vực cho từng tầng để lắp thiết bị.'))
+    if (zones.length === 0 && canCreateZone) {
+      setSheetKey(key => key + 1)
+      setZoneSheetOpen(true)
+    }
   }
   const retry = () => refetchVisibleQueries(queryClient)
 
@@ -113,6 +129,7 @@ function HouseInfoScreen() {
             onAddZone={canCreateZone ? openZoneSheet : undefined}
             onZoneDeleted={canDeleteZone ? toast.show : undefined}
           />
+          {canManageTechnicians && <HouseTechniciansSection house={house} editor={editor} onMessage={toast.show} />}
         </KeyboardAwareScrollView>
         <FormKeyboardToolbar />
 

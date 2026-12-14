@@ -1,4 +1,5 @@
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
+import { CaretRightIcon } from 'phosphor-react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
 import { CollapsibleSection } from '@/components/common/CollapsibleSection'
 import { RelayRow } from '@/components/farm/RelayRow'
@@ -24,6 +25,8 @@ interface ActuatorSectionProps {
   telemetry: TelemetryRecord | null
   zoneAlerts: Alert[]
   onSelectRelay: (controller: SensorNode, relay: RelayName) => void
+  // Có thì hiện "Xem nhật ký relay" cuối phần (ENV-FR-031): mở trang nhật ký relay của Zone
+  onOpenRelayLog?: () => void
 }
 
 // Phần % công suất của relay, chỉ phun sương và quạt có; chưa có số thì null
@@ -34,7 +37,7 @@ function getPowerText(relay: RelayName, telemetry: TelemetryRecord | null): stri
 
 // Khối "Thiết bị chấp hành" (thu gọn mặc định): mỗi relay một dòng có nút gạt BẬT/TẮT cho Farm Owner, chế độ và hạn riêng
 // của từng relay (BR-20); controller có từ 2 relay điều khiển tay thì thêm nút trả tất cả về AUTO
-export function ActuatorSection({ controllers, telemetry, zoneAlerts, onSelectRelay }: ActuatorSectionProps) {
+export function ActuatorSection({ controllers, telemetry, zoneAlerts, onSelectRelay, onOpenRelayLog }: ActuatorSectionProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const canControl = canPerform(user, 'controlRelay')
@@ -49,10 +52,14 @@ export function ActuatorSection({ controllers, telemetry, zoneAlerts, onSelectRe
 
   // Trả mọi relay của controller về AUTO (DELETE …/relay-override không kèm relayName)
   const confirmClearAll = (controller: SensorNode) =>
-    NativeAlert.alert(t('Trả về AUTO tất cả'), t('Mọi thiết bị của bộ điều khiển {device} sẽ quay về chế độ tự động ngay.', { device: controller.device_id }), [
-      { text: t('Huỷ'), style: 'cancel' },
-      { text: t('Trả về AUTO'), onPress: () => clearAll.mutate({ sensorNodeId: controller._id }) },
-    ])
+    NativeAlert.alert(
+      t('Trả về AUTO tất cả'),
+      t('Mọi thiết bị của bộ điều khiển {device} sẽ quay về chế độ tự động ngay.', { device: controller.device_id }),
+      [
+        { text: t('Huỷ'), style: 'cancel' },
+        { text: t('Trả về AUTO'), onPress: () => clearAll.mutate({ sensorNodeId: controller._id }) },
+      ],
+    )
 
   return (
     <CollapsibleSection
@@ -119,6 +126,9 @@ export function ActuatorSection({ controllers, telemetry, zoneAlerts, onSelectRe
           </View>
         )
       })}
+      {onOpenRelayLog && (
+        <Button label={t('Xem nhật ký relay')} variant="link" size="sm" trailingIcon={CaretRightIcon} onPress={onOpenRelayLog} />
+      )}
     </CollapsibleSection>
   )
 }

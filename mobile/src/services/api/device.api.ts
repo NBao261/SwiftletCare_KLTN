@@ -8,7 +8,9 @@ import type {
   CountingRing,
   RelayOverrideLog,
   RelayStates,
+  RestorableDevice,
   SensorNode,
+  SessionRecordingsDay,
   StreamToken,
   UpdateCameraSourcePayload,
   UpdateSpeakerSchedulePayload,
@@ -49,6 +51,17 @@ export const deviceApi = {
   listSensorNodes: () => apiClient.get<ApiResponse<SensorNode[]>>(ENDPOINTS.SENSOR_NODES),
 
   listCameraNodes: () => apiClient.get<ApiResponse<CameraNode[]>>(ENDPOINTS.CAMERA_NODES),
+
+  // Thiết bị gỡ trong 24 giờ còn khôi phục được (FARM-FR-008), cùng điều kiện với restore; chỉ Farm Owner và kỹ thuật viên của nhà
+  listRemovedSensorNodes: () =>
+    apiClient.get<ApiResponse<RestorableDevice<SensorNode>[]>>(ENDPOINTS.SENSOR_NODES, { params: { removed: 'recent' } }),
+
+  listRemovedCameraNodes: () =>
+    apiClient.get<ApiResponse<RestorableDevice<CameraNode>[]>>(ENDPOINTS.CAMERA_NODES, { params: { removed: 'recent' } }),
+
+  // Camera đã gỡ của một nhà còn bản ghi trong 15 ngày giữ (BR-36), để trang Xem lại vẫn chọn được (VISION-FR-021); mới gỡ trước
+  listRemovedRecordedCameras: (houseId: string) =>
+    apiClient.get<ApiResponse<CameraNode[]>>(ENDPOINTS.CAMERA_NODES, { params: { houseId, removed: 'recordings' } }),
 
   // Mã kích hoạt chỉ đi qua request này, không lưu ở app (FARM-FR-010)
   registerSensorNode: (payload: RegisterSensorNodePayload) =>
@@ -108,6 +121,10 @@ export const deviceApi = {
   getStreamToken: (cameraId: string) =>
     apiClient.get<ApiResponse<StreamToken>>(ENDPOINTS.CAMERA_STREAM_TOKEN(cameraId)),
 
+  // Hai phiên đếm đã ghi hình của một camera trong ngày (VISION-FR-021); video tải thẳng từ kho bằng link ký 1 giờ
+  getRecordings: (cameraId: string, date: string) =>
+    apiClient.get<ApiResponse<SessionRecordingsDay>>(ENDPOINTS.CAMERA_RECORDINGS(cameraId), { params: { date } }),
+
   // Địa chỉ camera IP và tình trạng camera của camera đếm chim (FARM-FR-004b): chỉ Farm Owner; mật khẩu không bao giờ trả về
   getCameraSource: (cameraId: string) => apiClient.get<ApiResponse<CameraSourceView>>(ENDPOINTS.CAMERA_SOURCE(cameraId)),
   // Lưu địa chỉ camera: backend mã hoá mật khẩu, tăng phiên bản và báo camera đếm chim lấy địa chỉ mới; thiếu khoá mã hoá thì 503
@@ -124,6 +141,14 @@ export const deviceApi = {
   // Khởi động lại controller từ xa (FARM-FR-013); thiết bị không ONLINE thì 409
   restartController: (sensorNodeId: string) =>
     apiClient.post<ApiResponse<SensorNode>>(ENDPOINTS.SENSOR_NODE_COMMANDS(sensorNodeId), { command: 'RESTART' }),
+
+  // Đổi Wi-Fi của controller đang trực tuyến (FARM-FR-003b): 202 với wifi_change PENDING; không trực tuyến 409, firmware dưới
+  // 2.4.4 thì 501. Mật khẩu chỉ gửi đi, không lưu ở đâu trên máy
+  changeWifi: (sensorNodeId: string, payload: { ssid: string; password: string }) =>
+    apiClient.put<ApiResponse<SensorNode>>(ENDPOINTS.SENSOR_NODE_WIFI(sensorNodeId), payload),
+
+  // Gửi lại đúng bản firmware không lên được (FARM-FR-013); lý do từ chối nằm ở error.code của 409
+  retryOta: (sensorNodeId: string) => apiClient.post<ApiResponse<SensorNode>>(ENDPOINTS.SENSOR_NODE_OTA_RETRY(sensorNodeId)),
 
   // Tắt override sớm, trả mọi relay của thiết bị về tự động (ENV-FR-018)
   // Có relayName thì chỉ trả relay đó về AUTO (BR-20); không có thì trả mọi relay của controller
