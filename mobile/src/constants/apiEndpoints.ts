@@ -3,6 +3,8 @@ export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost
 export const WEBSOCKET_BASE_URL = process.env.EXPO_PUBLIC_WS_URL ?? 'ws://localhost:3000'
 // Gốc HLS của MediaMTX — video không đi qua backend (Report 4 D8)
 export const STREAM_BASE_URL = process.env.EXPO_PUBLIC_STREAM_URL ?? 'http://localhost:8888'
+// Khoá Vietmap của ô bản đồ vị trí trang trại (như VITE_VIETMAP_API_KEY của web); để trống thì dùng OpenStreetMap
+export const VIETMAP_API_KEY = process.env.EXPO_PUBLIC_VIETMAP_API_KEY
 
 // Mọi đường dẫn API của app — không viết URL cứng trong hook hay màn hình
 export const ENDPOINTS = {

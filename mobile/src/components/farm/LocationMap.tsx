@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { WebView, type WebViewMessageEvent } from 'react-native-webview'
 import { RetryLine } from '@/components/common/RetryLine'
+import { VIETMAP_API_KEY } from '@/constants/apiEndpoints'
 import { Radius, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { Coordinates } from '@/types'
@@ -24,7 +25,7 @@ interface LocationMapProps {
   height?: number
 }
 
-// Bản đồ OpenStreetMap (Leaflet trong WebView, như web — Report 4 §3.1): ghim map-pin đứng yên ở giữa khung, người dùng kéo bản đồ
+// Bản đồ Vietmap (Leaflet trong WebView, như web — Report 4 §3.1): ghim map-pin đứng yên ở giữa khung, người dùng kéo bản đồ
 // để đưa đúng chỗ xuống dưới ghim, vị trí chọn là tâm bản đồ. Toạ độ đổi từ ngoài (GPS, gõ tay) thì bản đồ di chuyển tới đó; toạ
 // độ do chính người dùng kéo ra thì không đẩy lại vào bản đồ. Mất mạng không tải được bản đồ thì báo và cho tải lại
 export function LocationMap({ coordinates, onPick, height }: LocationMapProps) {
@@ -40,6 +41,7 @@ export function LocationMap({ coordinates, onPick, height }: LocationMapProps) {
       // Ghim lime đặc không viền; bóng mờ Ink 35% (token videoDim) giúp ghim nổi trên nền bản đồ sáng
       pinColor: palette.primary,
       pinShadowColor: palette.videoDim,
+      vietmapApiKey: VIETMAP_API_KEY,
     }),
   )
   // Vị trí người dùng vừa ghim trên bản đồ: cùng vị trí thì không kéo khung nhìn

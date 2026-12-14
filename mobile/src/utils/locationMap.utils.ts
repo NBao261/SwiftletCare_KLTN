@@ -1,6 +1,6 @@
 import type { Coordinates } from '@/types'
 
-// Bản đồ chọn toạ độ trang trại trên mobile: trang HTML nhỏ chạy Leaflet + ô bản đồ OpenStreetMap trong WebView, cùng nguồn và
+// Bản đồ chọn toạ độ trang trại trên mobile: trang HTML nhỏ chạy Leaflet + ô bản đồ Vietmap trong WebView, cùng nguồn và
 // thông số với bản đồ của web (frontend/.../farms/FarmLocationMap.tsx, Report 4 §3.1)
 
 // Chưa có vị trí: khung nhìn cả Việt Nam; có vị trí: đủ gần để thấy từng mái nhà — như web
@@ -14,7 +14,7 @@ const LEAFLET_CSS_INTEGRITY = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BM
 const LEAFLET_JS = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'
 const LEAFLET_JS_INTEGRITY = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo='
 
-// Địa chỉ gốc của trang HTML trong WebView. Chỉ trang này được mở trong khung: thư viện (unpkg) và ô bản đồ (OpenStreetMap) là
+// Địa chỉ gốc của trang HTML trong WebView. Chỉ trang này được mở trong khung: thư viện (unpkg) và ô bản đồ (Vietmap) là
 // tài nguyên của trang, không phải lượt chuyển trang, nên không bị chặn
 export const LOCATION_MAP_BASE_URL = 'https://localhost/'
 
@@ -33,6 +33,14 @@ const MAP_PIN_PATH =
 // Ghim cao 36 px, đủ thấy trên bản đồ mà không che nhiều mái nhà
 const PIN_SIZE = 36
 
+// Ô bản đồ Vietmap (nhãn tiếng Việt); chưa đặt khoá thì dùng OpenStreetMap — như web
+export function getMapTiles(vietmapApiKey: string | undefined): { url: string; attribution: string } {
+  if (!vietmapApiKey) {
+    return { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '&copy; OpenStreetMap contributors' }
+  }
+  return { url: `https://maps.vietmap.vn/tm/{z}/{x}/{y}{r}.png?apikey=${vietmapApiKey}`, attribution: '&copy; VIETMAP' }
+}
+
 interface LocationMapHtmlOptions {
   // Vị trí lúc mở; null thì khung nhìn cả Việt Nam (xem trước thì không có ghim)
   coordinates: Coordinates | null
@@ -41,6 +49,8 @@ interface LocationMapHtmlOptions {
   // Màu ghim và màu bóng mờ dưới ghim (token của theme, không thêm màu mới); ghim không có viền
   pinColor: string
   pinShadowColor: string
+  // Khoá Vietmap; không có thì bản đồ dùng OpenStreetMap
+  vietmapApiKey?: string
 }
 
 function roundCoordinate(value: number): number {
@@ -50,9 +60,16 @@ function roundCoordinate(value: number): number {
 
 // Trang HTML của bản đồ. Ghim đứng yên ở giữa khung, người dùng kéo bản đồ để đưa đúng chỗ xuống dưới ghim; vị trí chọn là tâm
 // bản đồ. window.setPin(lat, lng) để app đưa bản đồ tới một vị trí (GPS, gõ tay) — lần di chuyển đó không gửi lại về app
-export function buildLocationMapHtml({ coordinates, isInteractive, pinColor, pinShadowColor }: LocationMapHtmlOptions): string {
+export function buildLocationMapHtml({
+  coordinates,
+  isInteractive,
+  pinColor,
+  pinShadowColor,
+  vietmapApiKey,
+}: LocationMapHtmlOptions): string {
   const initial = coordinates ? JSON.stringify([coordinates.lat, coordinates.lng]) : 'null'
   const interactive = isInteractive ? 'true' : 'false'
+  const tiles = getMapTiles(vietmapApiKey)
   // Xem trước mà chưa có toạ độ thì không có ghim (khung cả Việt Nam không phải vị trí đã chọn)
   const showPin = isInteractive || coordinates !== null
   return `<!doctype html>
@@ -79,11 +96,9 @@ function loadFailed(){ send({ kind: 'load-error' }); }
     zoomControl: interactive, dragging: interactive, touchZoom: interactive ? 'center' : false,
     doubleClickZoom: interactive ? 'center' : false, scrollWheelZoom: false, boxZoom: false, keyboard: false
   }).setView([${VIETNAM_VIEW.center[0]}, ${VIETNAM_VIEW.center[1]}], ${VIETNAM_VIEW.zoom});
-  // Ghi công OpenStreetMap dạng chữ, không link; bỏ chữ "Leaflet" mặc định (link ra ngoài trong khung bản đồ nhỏ)
+  // Ghi công nguồn bản đồ dạng chữ, không link; bỏ chữ "Leaflet" mặc định (link ra ngoài trong khung bản đồ nhỏ)
   map.attributionControl.setPrefix(false);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
-  }).addTo(map);
+  L.tileLayer(${JSON.stringify(tiles.url)}, { maxZoom: 19, attribution: ${JSON.stringify(tiles.attribution)} }).addTo(map);
   // Lần di chuyển do app yêu cầu (setPin) không gửi về app, chỉ lần người dùng kéo hoặc phóng mới gửi tâm mới
   var isMovedByApp = false;
   window.setPin = function (lat, lng) {
