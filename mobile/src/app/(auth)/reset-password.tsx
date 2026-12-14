@@ -12,12 +12,10 @@ import { getRoleHomeHref } from '@/constants/roleTabs'
 import { useResetPassword } from '@/hooks/auth/useResetPassword'
 import { useAuthStore } from '@/stores/authStore'
 import { getAuthErrorMessage, readApiError } from '@/utils/apiError.utils'
-import { isValidPassword, PASSWORD_MIN_LENGTH } from '@/utils/validation.utils'
+import { getNewPasswordError, getPasswordRule } from '@/utils/validation.utils'
 import { t } from '@/utils/i18n.utils'
 
 const REQUIRED_MESSAGE = 'Vui lòng nhập đầy đủ thông tin'
-// Câu quy tắc mật khẩu theo ngôn ngữ đang chọn
-const getPasswordRule = () => t('Tối thiểu {count} ký tự', { count: PASSWORD_MIN_LENGTH })
 
 type ResetPasswordParams = {
   // reset: quên mật khẩu, đi từ màn nhập mã; temporary: vừa đăng nhập bằng mật khẩu tạm Admin cấp
@@ -47,7 +45,7 @@ export default function ResetPasswordScreen() {
     setFormError(null)
   }
 
-  // Kiểm tra ở máy trước khi gửi: đủ ô, đủ độ dài backend yêu cầu, hai ô khớp nhau
+  // Kiểm tra ở máy trước khi gửi: đủ ô, đúng độ dài backend nhận, hai ô khớp nhau
   const validate = (): boolean => {
     const missing = { new: !newPassword, confirm: !confirmPassword }
     setMissingFields(missing)
@@ -55,8 +53,9 @@ export default function ResetPasswordScreen() {
       setFormError(t(REQUIRED_MESSAGE))
       return false
     }
-    if (!isValidPassword(newPassword)) {
-      setFieldErrors({ new: getPasswordRule() })
+    const newPasswordError = getNewPasswordError(newPassword)
+    if (newPasswordError) {
+      setFieldErrors({ new: newPasswordError })
       return false
     }
     if (newPassword !== confirmPassword) {
