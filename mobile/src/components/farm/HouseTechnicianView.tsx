@@ -4,7 +4,7 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { CaretRightIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
+import { CaretRightIcon, ChartLineIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
 import { RetryLine } from '@/components/common/RetryLine'
 import { TechnicianActuatorSection } from '@/components/farm/TechnicianActuatorSection'
 import { TechnicianBirdCountStrip } from '@/components/farm/TechnicianBirdCountStrip'
@@ -14,7 +14,6 @@ import { TechnicianHouseCameraPanel } from '@/components/farm/TechnicianHouseCam
 import { TechnicianLiveSensorPanel } from '@/components/farm/TechnicianLiveSensorPanel'
 import { TechnicianRelayControlSheet } from '@/components/farm/TechnicianRelayControlSheet'
 import { TechnicianDeviceSection } from '@/components/farm/TechnicianDeviceSection'
-import { TechnicianDeviceWorkOrders } from '@/components/farm/TechnicianDeviceWorkOrders'
 import { TechnicianHouseHistory } from '@/components/farm/TechnicianHouseHistory'
 import { TechnicianHouseWork } from '@/components/farm/TechnicianHouseWork'
 import { TechnicianZoneAlertRow } from '@/components/farm/TechnicianZoneAlertRow'
@@ -193,6 +192,8 @@ export function HouseTechnicianView() {
   // Thiết bị và tham số mở với tầng đang chọn: bộ điều khiển và tham số bên dưới là của tầng đó
   const openSettings = () =>
     router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId, zoneId: detail.zone?._id ?? '' } })
+  // Phân tích của nhà này (trang riêng, kỹ thuật viên không có tab Phân tích; 13/12/2026), mở trên Zone đang chọn
+  const openAnalytics = () => router.push({ pathname: '/house-analytics', params: { houseId, zoneId: detail.zone?._id ?? '' } })
 
   const renderSensors = () => {
     if (detail.isSensorsLoading || detail.isZonesLoading) return <Skeleton width="100%" height={SENSOR_SKELETON_HEIGHT} />
@@ -372,6 +373,7 @@ export function HouseTechnicianView() {
         right={
           // Không có chuông ở màn nhà, như màn nhà của chủ trại (user, 05/12/2026): việc và cảnh báo của nhà xem ở các tab bên dưới
           <View style={styles.headerActions}>
+            <IconButton icon={ChartLineIcon} label={t('Phân tích nhà yến này')} onPress={openAnalytics} />
             <IconButton icon={GearSixIcon} label={t('Thiết bị và tham số')} onPress={openSettings} />
           </View>
         }
@@ -411,16 +413,8 @@ export function HouseTechnicianView() {
         relay={relaySelection?.relay ?? null}
         onClose={() => setRelaySelection(null)}
       />
-      {/* Chi tiết thiết bị: chẩn đoán, khởi động lại (kết nối lại), cài lại Wi-Fi, phiếu đang mở của thiết bị */}
-      <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)}>
-        {selectedDevice && (
-          <TechnicianDeviceWorkOrders
-            nodeId={selectedDevice.device._id}
-            houseName={house.name}
-            onCloseSheet={() => setSelectedDeviceKey(null)}
-          />
-        )}
-      </TechnicianDeviceDetailSheet>
+      {/* Chi tiết thiết bị: chẩn đoán, khởi động lại (kết nối lại), cài lại Wi-Fi, bộ phận, cảnh báo và phiếu đang mở của thiết bị */}
+      <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} houseName={house.name} />
     </View>
   )
 }

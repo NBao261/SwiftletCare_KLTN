@@ -86,12 +86,16 @@ export default function RootLayout() {
               <Stack.Screen name="work-orders/[workOrderId]" />
               {/* Bảo trì phòng ngừa (G-22): kế hoạch đến hạn và mọi kế hoạch, ngoài các tab */}
               <Stack.Screen name="maintenance/index" />
+              {/* Thiết bị (FARM-FR-005, 015): mọi thiết bị của các nhà được xem, tab Cần xử lý, ngoài các tab */}
+              <Stack.Screen name="devices/index" />
               {/* Thu hoạch (SF-04, G-26): các lần thu của một nhà, ghi và sửa lần thu, ngoài các tab */}
               <Stack.Screen name="harvests/index" />
               {/* Khuyến nghị của nhà (MF-08, G-24): chủ trại chấp nhận hoặc từ chối, ngoài các tab */}
               <Stack.Screen name="recommendations/index" />
               {/* Lịch sử điều khiển tay của một tầng, trang "Xem tất cả" của màn nhà kỹ thuật viên */}
               <Stack.Screen name="override-history/[zoneId]" />
+              {/* Phân tích của nhà được giao (kỹ thuật viên không có tab Phân tích), mở từ màn nhà */}
+              <Stack.Screen name="house-analytics/index" />
               <Stack.Screen name="recommendation-rules/index" />
               <Stack.Screen name="profiles/index" />
               <Stack.Screen name="reports/index" />
