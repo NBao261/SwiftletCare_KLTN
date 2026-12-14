@@ -13,6 +13,7 @@ import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuni
 import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
 import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
 import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
+import { FloorCodeSection } from '@/components/farm/settings/FloorCodeSection'
 import { FuzzyTuningSection } from '@/components/farm/settings/FuzzyTuningSection'
 import { HealthLevelsSection } from '@/components/farm/settings/HealthLevelsSection'
 import { HouseRosterSection } from '@/components/farm/settings/HouseRosterSection'
@@ -159,6 +160,7 @@ function HouseOperationsSettings() {
   const removedCameras = removedDevices.cameras.filter(camera => camera.house_id === houseId)
   const canCreateZone = canPerform(user, 'createZone')
   const canViewLullaby = canPerform(user, 'viewLullaby')
+  const canPrintFloorCode = canPerform(user, 'printFloorCode')
   const canManageInstallation = canPerform(user, 'manageInstallationPlan')
   // Lịch trực của nhà (AUTH-FR-014), như tab Ca trực ở trang nhà của web; giao kỹ thuật viên ở trang Thông tin nhà
   const canManageTechnicians = canPerform(user, 'manageHouseTechnicians')
@@ -276,6 +278,8 @@ function HouseOperationsSettings() {
       <View onLayout={event => handleSectionLayout(getSettingsSectionId('detection', zone._id), event)}>
         <DetectionTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />
       </View>
+      {/* Nhãn mã tầng để dán ở tầng, quét khi thiết lập bộ điều khiển bên dưới (FARM-FR-011) */}
+      {canPrintFloorCode && <FloorCodeSection zone={zone} houseName={house.name} editor={editor} onError={toast.show} />}
       <DeviceListSection
         id={`controllers:${zone._id}`}
         kind="controller"

@@ -33,6 +33,11 @@ export function parseDeviceLabel(text: string): DeviceLabel | null {
   return deviceId && activationKey ? { deviceId, activationKey } : null
 }
 
+// Mã tầng để in và dán ở tầng, cùng định dạng web: chỉ có zone ID, tự nó không cho quyền gì (người quét vẫn được kiểm quyền)
+export function buildZoneCode(zoneId: string): string {
+  return `${ZONE_CODE_PREFIX}?z=${encodeURIComponent(zoneId)}`
+}
+
 // Mã tầng `swiftletcare://zone?z=<zone ID>`; không đúng dạng thì null
 export function parseZoneCode(text: string): string | null {
   return readQuery(text, ZONE_CODE_PREFIX)?.get('z') || null
