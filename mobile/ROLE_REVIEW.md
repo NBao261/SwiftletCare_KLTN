@@ -20,7 +20,7 @@ FO = Farm Owner · Expert = Domain Expert · Tech = Farm Technician.
 
 Các app nhà yến ngoài thị trường hiện chủ yếu là bản thử nghiệm của trường, đều chỉ có **một role**: giám sát realtime, cảnh báo ngưỡng, điều khiển thiết bị, lịch sử, thu hoạch, báo cáo. Vì vậy chuẩn chia role phải lấy từ app quản lý nông trại (Farmable, Phase) và app bảo trì (CMMS).
 
-**Kết luận:** SwiftletCare chia role **đúng hướng thị trường**. FO là Owner, Expert là Advisor có thêm quyền duyệt tham số, Tech là Crew có màn riêng mở vào việc được giao và không có tab Phân tích.
+**Kết luận:** SwiftletCare chia role **đúng hướng thị trường**. FO là Owner, Expert là Advisor có thêm quyền duyệt tham số, Tech là Crew có màn riêng mở vào việc được giao và không có tab Phân tích (Phân tích của nhà được giao là trang mở từ màn nhà, user 13/12/2026).
 
 ---
 
@@ -74,7 +74,7 @@ Rà lại ngày 06/12/2026: 5 dòng ghi "Khớp" (hồ sơ cấu hình, luật k
 | T3 | Cài đặt nhà: ngưỡng môi trường | ✔ **Đã gọn**: thẻ "Ngưỡng môi trường" (Thấp · Cao), bỏ dòng mô tả và nhãn nhóm "Tham số (chỉ xem)" | **Giữ, gọn lại** | Thợ cần biết mức đúng để kiểm tra khi xử lý cảnh báo. |
 | T4 | Báo cáo sức khoẻ tuần / tháng, xuất PDF / CSV | 👁 + ✅ tải (06/12: thêm Chia sẻ CSV · Xem trước PDF ở chi tiết báo cáo — trước đó Tech chưa tải được; Trang chủ không có lối tắt báo cáo) | **Hỏi BA:** giữ trong màn Sức khoẻ, không đưa lối tắt ra Trang chủ | Thị trường: CMMS chỉ cho admin xem báo cáo. Nhưng Report 3 ghi rõ Tech được tải báo cáo nhà được giao, nên không tự ẩn. |
 
-Giữ nguyên: Trang chủ = việc của tôi; tab Công việc; tab Nhà yến chỉ nhà được giao; lịch loa ru chỉ xem (cần khi kiểm tra loa tại chỗ); giai đoạn nhà dạng nhãn; khuyến nghị của nhà chỉ xem ở tab Lịch sử. Không có Phân tích là đúng chuẩn thị trường.
+Giữ nguyên: Trang chủ = việc của tôi; tab Công việc; tab Nhà yến chỉ nhà được giao; Phân tích của nhà được giao là trang `house-analytics` mở từ màn nhà, không thêm tab, không có So sánh nhà và gợi ý hệ số (user 13/12/2026, như web); lịch loa ru chỉ xem (cần khi kiểm tra loa tại chỗ); giai đoạn nhà dạng nhãn; khuyến nghị của nhà chỉ xem ở tab Lịch sử. Không có Phân tích là đúng chuẩn thị trường.
 
 ### 3.2 Domain Expert: ẩn các nút vận hành và khối thiết lập thiết bị
 
