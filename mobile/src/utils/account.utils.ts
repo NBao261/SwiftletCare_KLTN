@@ -411,13 +411,13 @@ export function getProposalImpactLines(proposal: Pick<CoefficientProposal, 'pred
   return [...lines, ...getSwitchingPredictionLines(predicted)]
 }
 
-type SwitchingMetric = 'switchesMisting' | 'switchesVentilation' | 'shortCycles'
-const SWITCHING_METRICS: SwitchingMetric[] = ['switchesMisting', 'switchesVentilation', 'shortCycles']
+type SwitchingMetric = 'switches_misting' | 'switches_ventilation' | 'short_cycles'
+const SWITCHING_METRICS: SwitchingMetric[] = ['switches_misting', 'switches_ventilation', 'short_cycles']
 // Dịch lúc gọi, theo ngôn ngữ đang chọn
 const getSwitchingLabels = (): Record<SwitchingMetric, string> => ({
-  switchesMisting: t('Lần bật tắt phun sương mỗi ngày'),
-  switchesVentilation: t('Lần bật tắt quạt mỗi ngày'),
-  shortCycles: t('Chu kỳ ngắn'),
+  switches_misting: t('Lần bật tắt phun sương mỗi ngày'),
+  switches_ventilation: t('Lần bật tắt quạt mỗi ngày'),
+  short_cycles: t('Chu kỳ ngắn'),
 })
 
 // Dự đoán đóng cắt của đề xuất hệ số như web (BR-48, switchingPrediction.ts): chỉ chỉ số có đủ số hiện tại và gợi ý
@@ -425,8 +425,8 @@ export function getSwitchingPredictionLines(predicted: CoefficientProposal['pred
   if (!predicted) return []
   const labels = getSwitchingLabels()
   return SWITCHING_METRICS.flatMap(metric => {
-    const now = predicted[`${metric}Now`]
-    const next = predicted[`${metric}Suggested`]
+    const now = predicted[`${metric}_now`]
+    const next = predicted[`${metric}_suggested`]
     if (typeof now !== 'number' || typeof next !== 'number') return []
     return [`${labels[metric]} ${formatDecimal(now)} → ${formatDecimal(next)}`]
   })

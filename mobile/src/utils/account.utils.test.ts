@@ -342,4 +342,18 @@ describe('getProposalImpactLines', () => {
     expect(getProposalImpactLines({ predicted_in_range_pct: 70 })).toEqual(['Thời gian trong ngưỡng dự kiến 70%'])
     expect(getProposalImpactLines({})).toEqual([])
   })
+
+  it('số lần bật tắt và chu kỳ ngắn dự kiến; chỉ số thiếu một trong hai số thì bỏ qua', () => {
+    expect(
+      getProposalImpactLines({
+        predicted: {
+          switches_misting_now: 300,
+          switches_misting_suggested: 220,
+          switches_ventilation_now: 40,
+          short_cycles_now: 12,
+          short_cycles_suggested: 3,
+        },
+      }),
+    ).toEqual(['Lần bật tắt phun sương mỗi ngày 300 → 220', 'Chu kỳ ngắn 12 → 3'])
+  })
 })
