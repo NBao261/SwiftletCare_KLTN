@@ -5,6 +5,7 @@ import { PlusIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { ExpertWorkOrdersScreen } from '@/components/work-order/ExpertWorkOrdersScreen'
+import { OpsMetricsCard } from '@/components/work-order/OpsMetricsCard'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
@@ -97,6 +98,7 @@ function WorkOrdersOperationsScreen() {
   }>()
   const canView = canPerform(user, 'viewWorkOrders')
   const canCreate = canPerform(user, 'createWorkOrder')
+  const canViewMetrics = canPerform(user, 'viewOpsMetrics')
   // Trang trại chọn trên hàng lọc; null là tất cả trang trại. Khởi đầu theo link (allFarms rồi farmId), chọn trên hàng lọc thì thắng
   const [pickedFarmId, setPickedFarmId] = useState<string | null | undefined>(
     params.allFarms === '1' ? null : params.farmId || undefined,
@@ -260,6 +262,8 @@ function WorkOrdersOperationsScreen() {
               : undefined
           }
         />
+        {/* MTTA, MTTR của farm và nhà đang lọc (OPS-FR-009), như thẻ Xử lý sự cố của web */}
+        {canViewMetrics && <OpsMetricsCard farmId={farm?._id ?? null} houseId={house?._id ?? null} />}
         <Card>
           <ChoiceChips
             placement="card"

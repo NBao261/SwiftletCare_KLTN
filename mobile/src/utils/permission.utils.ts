@@ -3,6 +3,7 @@ import type { Role, User } from '@/types'
 // Thao tác cần kiểm quyền trên mobile — thêm dần theo bảng ở MOBILE_GUIDE 2.1
 export type PermissionAction =
   | 'setupDevice'
+  | 'printFloorCode'
   | 'editSpeakerSchedule'
   | 'manageLullabyTracks'
   | 'viewLullaby'
@@ -48,6 +49,7 @@ export type PermissionAction =
   | 'editCountingRingAfterTap'
   | 'answerOnsiteCheck'
   | 'viewWorkOrders'
+  | 'viewOpsMetrics'
   | 'workOnWorkOrder'
   | 'viewAssignedWorkOrdersOnly'
   | 'viewMaintenance'
@@ -97,6 +99,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Thiết lập thiết bị bằng QR, dời tầng, thay, gỡ, khôi phục controller (SF-01, FARM-FR-007b/008): Farm Owner và kỹ thuật viên
   // ở nhà được giao (G-34, backend 403 ở nhà khác); Domain Expert chỉ xem thiết bị
   setupDevice: ['FARM_OWNER', 'FARM_TECHNICIAN'],
+  // In nhãn mã QR tầng để dán ở tầng (FARM-FR-011): chủ trại, như nút "In mã QR tầng" ở trang khu vực của web
+  printFloorCode: ['FARM_OWNER'],
   // Lịch loa ru, âm lượng (ENV-FR-013b) và bài loa ru — chọn, đánh dấu thẻ SD, phát thử, xoá (ENV-FR-013c): chỉ Farm Owner (api-spec)
   editSpeakerSchedule: ['FARM_OWNER'],
   manageLullabyTracks: ['FARM_OWNER'],
@@ -155,6 +159,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   answerOnsiteCheck: ['FARM_TECHNICIAN'],
   // Xem Work Order (OPS-FR-001…004): chủ trại, chuyên gia (đọc), kỹ thuật viên (nhà được giao)
   viewWorkOrders: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
+  // MTTA, MTTR, bảo trì đúng hạn (OPS-FR-009, GET /work-orders/metrics): chủ trại, chuyên gia; kỹ thuật viên 403
+  viewOpsMetrics: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Bắt đầu, báo xong Work Order (OPS-FR-002): kỹ thuật viên nhà được giao và chủ trại
   workOnWorkOrder: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Khối Work Order ở Trang chủ đếm việc giao cho chính mình: kỹ thuật viên; chủ trại đếm cả farm
@@ -278,9 +284,9 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   viewFarmMembers: ['FARM_OWNER'],
   // Mời, gỡ thành viên (AUTH-FR-005, EXPERT-FR-001): Farm Owner và phải là chủ chính, xem PRIMARY_OWNER_ONLY
   manageFarmMembers: ['FARM_OWNER'],
-  // Chọn ảnh từ thư viện của máy ngoài chụp bằng camera, như ô chọn file của web (10/12/2026): chủ trại trước; kỹ thuật viên vẫn
-  // chụp tại chỗ
-  pickPhotoFromLibrary: ['FARM_OWNER'],
+  // Chọn ảnh từ thư viện của máy ngoài chụp bằng camera, như ô chọn file của web (10/12/2026): chủ trại, và kỹ thuật viên từ
+  // 13/12/2026 (ảnh chụp lúc mất sóng ở nhà yến, gửi sau khi có mạng — web cũng cho kỹ thuật viên chọn file)
+  pickPhotoFromLibrary: ['FARM_OWNER', 'FARM_TECHNICIAN'],
 }
 
 // Thao tác chủ trại chỉ được làm khi farm chưa có chuyên gia (BR-22, Report 3 4.10.0): chỉ còn kết luận cảnh báo suy luận. Tham số,
