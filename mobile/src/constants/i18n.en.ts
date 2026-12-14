@@ -3651,4 +3651,81 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Kiểm tra và sửa loa dẫn dụ': 'Check and repair the attractant speaker',
   'Kiểm tra nước và đường ống': 'Check the water and pipes',
   'Kiểm tra cửa ra vào': 'Check the entrance door',
+  // Màn Thiết bị và chi tiết thiết bị (FARM-FR-005, 006, 008, 015; G-36), cùng chữ tiếng Anh của web (devices.i18n.ts)
+  'Cả nhà': 'Whole house',
+  '{count} cảnh báo đang mở': '{count} open alerts',
+  'Lọc thiết bị theo tình trạng': 'Filter devices by status',
+  'Chưa có thiết bị nào': 'No device yet',
+  'Không có thiết bị nào cần xử lý': 'No device needs attention',
+  'Không có thiết bị nào đang hoạt động': 'No device is active',
+  'Không có thiết bị nào chờ kết nối': 'No device is waiting to connect',
+  'Chưa tải được cảnh báo của thiết bị, nên tab Cần xử lý có thể thiếu thiết bị':
+    'Could not load the device alerts, so the Action needed tab may miss some devices',
+  'Gỡ nhầm thì khôi phục được trong 24 giờ; sau đó phải đăng ký lại như thiết bị mới.':
+    'A device removed by mistake can be restored within 24 hours; after that it must be registered again.',
+  'Thêm, dời, thay hay gỡ thiết bị ở Cài đặt của từng nhà.':
+    'Add, move, replace or remove devices in the settings of each house.',
+  'Không tìm thấy thiết bị này, có thể đã được gỡ hoặc chuyển sang nhà khác':
+    'This device was not found; it may have been removed or moved to another house',
+  'Khu vực đang xem': 'Zone in view',
+  'Đang chờ kết nối lần đầu.': 'Waiting to connect for the first time.',
+  'Chưa kết nối sau 15 phút. Kiểm mật khẩu Wi-Fi và sóng tại tầng, rồi thiết lập lại.':
+    'Not connected after 15 minutes. Check the Wi-Fi password and signal on the floor, then set it up again.',
+  'Camera đếm chim mất kết nối. Kiểm máy chạy camera đếm chim và mạng tại nhà.':
+    'The bird-counting camera is offline. Check the machine that runs it and the network at the house.',
+  'Mất kết nối, lần cuối {time}. Kiểm nguồn điện và Wi-Fi tại nhà; nhà vừa đổi Wi-Fi thì bấm Cài lại Wi-Fi trong chi tiết thiết bị.':
+    'Offline, last seen {time}. Check the power and the Wi-Fi at the house; if the house changed its Wi-Fi, tap Set up Wi-Fi again in the device details.',
+  'Mất kết nối. Kiểm nguồn điện và Wi-Fi tại nhà; nhà vừa đổi Wi-Fi thì bấm Cài lại Wi-Fi trong chi tiết thiết bị.':
+    'Offline. Check the power and the Wi-Fi at the house; if the house changed its Wi-Fi, tap Set up Wi-Fi again in the device details.',
+  'Chưa nhập địa chỉ camera IP.': 'The IP camera address has not been entered.',
+  'Sai tài khoản hoặc mật khẩu camera IP.': 'Wrong user name or password for the IP camera.',
+  'Không kết nối được camera IP.': 'Cannot reach the IP camera.',
+  'Kết nối được camera IP nhưng không có hình.': 'The IP camera answers but sends no video.',
+  'Bộ điều khiển đã nhận lệnh cập nhật lên firmware {version}, đang kết nối máy chủ tải.':
+    'The controller received the update to firmware {version} and is reaching the download server.',
+  'Đang tải firmware {version}: {percent}%.': 'Downloading firmware {version}: {percent}%.',
+  'Đã tải xong firmware {version}, bộ điều khiển đang khởi động lại.':
+    'Firmware {version} is downloaded; the controller is restarting.',
+  'Sóng Wi-Fi yếu, dễ mất kết nối.': 'The Wi-Fi signal is weak and may drop.',
+  'Firmware cũ nên chưa khởi động lại từ xa được.': 'Old firmware, so it cannot be restarted remotely yet.',
+  'Sóng Wi-Fi': 'Wi-Fi signal',
+  'Rất tốt': 'Excellent',
+  'Khá': 'Fair',
+  'Yếu': 'Weak',
+  'Camera IP': 'IP camera',
+  'Cấp nguồn': 'Power on',
+  'Nút khởi động lại': 'Reset button',
+  'Lệnh khởi động lại hoặc cập nhật firmware': 'Restart command or firmware update',
+  'Lỗi phần mềm': 'Software error',
+  'Thiết bị bị treo': 'The device froze',
+  'Thức dậy từ chế độ ngủ': 'Woke from sleep',
+  'Sụt áp nguồn': 'Power voltage drop',
+  'Thẻ nhớ (SDIO)': 'SD card (SDIO)',
+  'Không rõ': 'Unknown',
+  'Camera chờ kết nối lần đầu': 'The camera is waiting to connect for the first time',
+  'Camera mất kết nối, tín hiệu cuối {time}': 'The camera is offline, last signal {time}',
+  // Phân tích của kỹ thuật viên cho nhà được giao (ANALYTICS-FR-002, 013)
+  'Xem theo tuần, tháng': 'View by week and month',
+  // Thẻ Xử lý sự cố ở màn Phiếu công việc của chủ trại (OPS-FR-009), cùng chữ của web
+  'Xử lý sự cố': 'Incident handling',
+  '30 ngày gần nhất': 'Last 30 days',
+  'Thời gian xác nhận trung bình': 'Mean time to acknowledge',
+  'Bảo trì đúng hạn': 'On-time maintenance',
+  'Phiếu công việc chưa đóng': 'Open work orders',
+  'phút': 'min',
+  '{percent} xác nhận trong {target} phút': '{percent} acknowledged within {target} min',
+  'Chưa có phiếu bảo trì nào tới hạn': 'No maintenance work order has come due yet',
+  'Không tải được số liệu xử lý sự cố': 'Could not load the incident figures',
+  'Chọn một trang trại ở hàng lọc để xem số liệu xử lý sự cố': 'Choose a farm in the filter row to see the incident figures',
+  // Nhãn mã QR tầng (FARM-FR-011), cùng chữ của web
+  'Mã QR tầng': 'Floor QR code',
+  'Dán ở tầng để quét khi thiết lập bộ điều khiển': 'Stick it on the floor to scan when setting up a controller',
+  'Nhãn chỉ chứa mã của khu vực này, không cho quyền gì. Khi thiết lập hay dời bộ điều khiển, quét nhãn để chọn đúng tầng.':
+    "The label holds only this zone's code and grants no access. When setting up or moving a controller, scan it to pick the right floor.",
+  'In mã QR tầng': 'Print floor code',
+  'Không mở được hộp in. Hãy thử lại': 'Could not open the print dialog. Try again',
+  'Tầng {floor}': 'Floor {floor}',
+  'Quét để chọn tầng khi thiết lập bộ điều khiển': 'Scan to choose this floor when setting up a controller',
+  // Đích mở của thông báo thao tác trên thiết bị
+  'Xem thiết bị': 'View device',
 }

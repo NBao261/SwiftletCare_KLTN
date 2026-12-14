@@ -1,13 +1,16 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { Alert as NativeAlert, StyleSheet, View } from 'react-native'
+import { InfoIcon, WarningIcon } from 'phosphor-react-native'
 import { SimulatedBadge } from '@/components/common/SimulatedBadge'
+import { DeviceOpenWork } from '@/components/farm/DeviceOpenWork'
+import { DevicePartsList } from '@/components/farm/DevicePartsList'
 import { TechnicianOtaFailureNotice } from '@/components/farm/TechnicianOtaFailureNotice'
 import { TechnicianWifiSection } from '@/components/farm/TechnicianWifiSection'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
-import { BorderWidth, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useRefreshControllersWhile } from '@/hooks/device/useRefreshControllersWhile'
 import { useRestartController } from '@/hooks/device/useRestartController'
 import { useNow } from '@/hooks/time/useNow'
@@ -15,8 +18,19 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { getDeviceRestartErrorMessage } from '@/utils/apiError.utils'
 import { formatTimeAgo } from '@/utils/date.utils'
-import { formatFreeHeap, formatUptime, getConfigApplyStep, isWaitingForWifiChange } from '@/utils/device.utils'
-import { getConfigApplyLabel, getDeviceStatusLabel } from '@/utils/label.utils'
+import {
+  formatFreeHeap,
+  formatUptime,
+  formatWifiSignal,
+  getConfigApplyStep,
+  getResetReasonLabel,
+  getRestartBlockReason,
+  getWifiQuality,
+  isUnexpectedReset,
+  isWaitingForWifiChange,
+} from '@/utils/device.utils'
+import { getDeviceWork } from '@/utils/deviceWork.utils'
+import { getCameraStatusLabel, getConfigApplyLabel, getDeviceStatusLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
 import type { CameraNode, SensorNode } from '@/types'
@@ -30,24 +44,31 @@ export type TechnicianSelectedDevice = { kind: 'controller'; device: SensorNode 
 interface TechnicianDeviceDetailSheetProps {
   selected: TechnicianSelectedDevice | null
   onClose: () => void
-  // Phần thêm ở cuối sheet do màn mở truyền vào (màn nhà kỹ thuật viên: phiếu công việc đang mở của thiết bị); không truyền thì không có
-  children?: ReactNode
+  // Màn mở truyền tên nhà: sheet có thêm bộ phận của bộ điều khiển và cảnh báo, phiếu đang mở của thiết bị, như web
+  houseName?: string
 }
 
 interface DetailRow {
   label: string
   value: string
-  // Cam khi controller chưa áp cấu hình mới (CONFIG_MISMATCH, BR-24)
+  // Cam khi cần người xử lý: chưa áp cấu hình mới (CONFIG_MISMATCH, BR-24), camera IP lỗi, sóng yếu, khởi động bất thường
   isWarning?: boolean
 }
 
-// Các dòng chẩn đoán của thiết bị (FARM-FR-006) và bước áp cấu hình của controller (ENV-FR-027); thiếu số thì "_"
+// Các dòng chẩn đoán của thiết bị (FARM-FR-006) và bước áp cấu hình của controller (ENV-FR-027); thiếu số thì "_". Như web: sóng
+// Wi-Fi kèm mức Rất tốt · Tốt · Khá · Yếu, lý do khởi động ghi bằng chữ, camera có tình trạng camera IP (FARM-FR-004b)
 function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
   const { device } = selected
   const heartbeat = device.last_heartbeat ? formatTimeAgo(device.last_heartbeat) : '_'
   if (selected.kind === 'camera') {
+    const cameraStatus = selected.device.camera_status
     return [
       { label: t('Trạng thái'), value: getDeviceStatusLabel(device.status) },
+      {
+        label: t('Camera IP'),
+        value: cameraStatus ? getCameraStatusLabel(cameraStatus) : '_',
+        isWarning: Boolean(cameraStatus && cameraStatus !== 'OK'),
+      },
       { label: t('Phiên bản mô hình'), value: selected.device.model_version ?? '_' },
       { label: t('Heartbeat gần nhất'), value: heartbeat },
     ]
@@ -63,9 +84,17 @@ function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
     },
     { label: t('Phiên bản firmware'), value: controller.firmware_version || '_' },
     { label: t('Thời gian chạy'), value: formatUptime(controller.booted_at) },
-    { label: t('Wi-Fi RSSI'), value: controller.rssi === undefined ? '_' : `${controller.rssi} dBm` },
+    {
+      label: t('Sóng Wi-Fi'),
+      value: formatWifiSignal(controller.rssi),
+      isWarning: getWifiQuality(controller.rssi) === 'weak',
+    },
     { label: t('Bộ nhớ trống'), value: formatFreeHeap(controller.free_heap) },
-    { label: t('Lý do khởi động gần nhất'), value: controller.reset_reason ?? '_' },
+    {
+      label: t('Lý do khởi động gần nhất'),
+      value: getResetReasonLabel(controller.reset_reason),
+      isWarning: isUnexpectedReset(controller.reset_reason),
+    },
     { label: t('Địa chỉ IP'), value: controller.ip ?? '_' },
     { label: t('Heartbeat gần nhất'), value: heartbeat },
   ]
@@ -73,10 +102,11 @@ function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
 
 // Bản riêng của kỹ thuật viên, chép từ DeviceDetailSheet (04/12/2026, review PR: mỗi role một màn riêng): sửa khối của chủ trại
 // không đổi màn kỹ thuật viên, và ngược lại
-// Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013), cập nhật firmware không
-// lên được thì gửi lại (10/12/2026), cài lại Wi-Fi: đổi từ xa khi còn kết nối, không thì hướng dẫn tại chỗ (FARM-FR-003b, 10/12/2026).
+// Chi tiết một thiết bị: câu việc cần làm, chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013, khoá khi
+// ngoại tuyến hay firmware cũ hơn 1.4.0 như web), cập nhật firmware không lên được thì gửi lại (10/12/2026), cài lại Wi-Fi: đổi từ xa
+// khi còn kết nối, không thì hướng dẫn tại chỗ (FARM-FR-003b, 10/12/2026); có tên nhà thì thêm bộ phận và việc đang mở (13/12/2026).
 // Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
-export function TechnicianDeviceDetailSheet({ selected, onClose, children }: TechnicianDeviceDetailSheetProps) {
+export function TechnicianDeviceDetailSheet({ selected, onClose, houseName }: TechnicianDeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
@@ -93,6 +123,11 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
   const canRestart = controller !== null && canPerform(user, 'restartController')
   const canReconfigureWifi = controller !== null && canPerform(user, 'reconfigureWifi')
   const canRetryOta = controller !== null && canPerform(user, 'retryControllerOta')
+  // Đang ngoại tuyến hay firmware cũ hơn 1.4.0 thì backend không gửi lệnh: khoá nút và nói lý do, như web
+  const restartBlockReason = controller ? getRestartBlockReason(controller) : null
+  // Câu việc cần làm ở đầu sheet, như web (DeviceWorkPanel); cập nhật firmware đã có khối riêng kèm nút thì không nhắc lại
+  const work = getDeviceWork(selected, now)
+  const showsOtaNotice = canRetryOta && controller !== null && Boolean(controller.ota_pending || controller.ota_failed)
 
   // Khởi động lại controller
   const handleRestart = () => {
@@ -131,6 +166,23 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
         {selected.kind === 'controller' ? t('Bộ điều khiển') : t('Camera AI')}
       </Text>
       <SimulatedBadge simulated={selected.device.simulated} />
+      {work && !showsOtaNotice && (
+        <View style={[styles.workBox, { backgroundColor: palette.surfaceStrong }]}>
+          {work.tone === 'warn' ? (
+            <WarningIcon size={20} color={palette.alert} weight="fill" />
+          ) : (
+            <InfoIcon size={20} color={palette.textSecondary} />
+          )}
+          <Text
+            variant="small"
+            weight={work.tone === 'warn' ? 'semiBold' : undefined}
+            color={work.tone === 'warn' ? undefined : palette.textSecondary}
+            style={styles.label}
+          >
+            {work.text}
+          </Text>
+        </View>
+      )}
       {canRetryOta && controller && <TechnicianOtaFailureNotice controller={controller} />}
       <View>
         {getDetailRows(selected).map((row, index) => (
@@ -143,7 +195,13 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
             <Text variant="body" color={palette.textSecondary} style={styles.label}>
               {row.label}
             </Text>
-            <Text variant="body" weight="semiBold" numberOfLines={1} color={row.isWarning ? palette.alert : undefined}>
+            <Text
+              variant="body"
+              weight="semiBold"
+              numberOfLines={1}
+              color={row.isWarning ? palette.alert : undefined}
+              style={styles.value}
+            >
               {row.value}
             </Text>
           </View>
@@ -157,18 +215,21 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
             size="md"
             onPress={handleRestart}
             loading={restartController.isPending}
-            disabled={controller.status !== 'ONLINE'}
+            disabled={restartBlockReason !== null}
           />
-          {controller.status !== 'ONLINE' && (
+          {restartBlockReason && (
             <Text variant="small" color={palette.textSecondary}>
-              {t('Chỉ khởi động lại được khi thiết bị đang trực tuyến')}
+              {restartBlockReason}
             </Text>
           )}
           <FormMessage message={result?.message} tone={result?.tone} />
         </View>
       )}
       {canReconfigureWifi && controller && <TechnicianWifiSection key={controller._id} controller={controller} />}
-      {children}
+      {houseName !== undefined && controller && <DevicePartsList controller={controller} />}
+      {houseName !== undefined && (
+        <DeviceOpenWork nodeId={selected.device._id} houseName={houseName} onCloseSheet={handleClose} />
+      )}
     </BottomSheet>
   )
 }
@@ -176,5 +237,8 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, children }: Tec
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm },
   label: { flex: 1 },
+  // Giá trị dài (tình trạng camera IP) cắt bớt thay vì ép mất nhãn
+  value: { flexShrink: 1, maxWidth: '60%', textAlign: 'right' },
   actions: { gap: Spacing.sm },
+  workBox: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.md },
 })

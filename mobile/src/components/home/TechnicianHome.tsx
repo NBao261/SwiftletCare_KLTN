@@ -16,6 +16,7 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { HomeGlowTop } from '@/components/home/HomeGlowTop'
 import { HomeSection } from '@/components/home/HomeSection'
 import { RelayOverrideStrip } from '@/components/home/RelayOverrideStrip'
+import { TechnicianDeviceStatRow } from '@/components/home/TechnicianDeviceStatRow'
 import { TechnicianHousesToCheck } from '@/components/home/TechnicianHousesToCheck'
 import { TechnicianShiftCard } from '@/components/home/TechnicianShiftCard'
 import { TechnicianTaskTiles } from '@/components/home/TechnicianTaskTiles'
@@ -32,7 +33,7 @@ import { t } from '@/utils/i18n.utils'
 const ANDROID_REFRESH_LABEL_OFFSET = 56
 
 /** Trang chủ của kỹ thuật viên — mở app là biết hôm nay làm gì, chỉ việc hôm nay: ca trực hôm nay, 4 ô việc cần làm (cảnh báo chờ
- * xác nhận, phiếu giao cho tôi, bảo trì đến hạn, ngày chờ đánh giá), relay đang điều khiển tay, nhà cần xử lý. Không có hàng lối
+ * xác nhận, phiếu giao cho tôi, bảo trì đến hạn, ngày chờ đánh giá) và dòng thiết bị online, relay đang điều khiển tay, nhà cần xử lý. Không có hàng lối
  * tắt (user, 03/12/2026): thu hoạch, sức khoẻ, khuyến nghị theo nhà nằm ở tab Lịch sử của màn nhà. Màn riêng của kỹ thuật viên,
  * không dùng chung với Trang chủ của chủ trại */
 export function TechnicianHome() {
@@ -95,6 +96,8 @@ export function TechnicianHome() {
           <View style={styles.content}>
             <HomeSection title={t('Việc cần làm')}>
               <TechnicianTaskTiles />
+              {/* Thiết bị online trên tổng của các nhà được giao, chạm mở màn Thiết bị (G-36) */}
+              <TechnicianDeviceStatRow />
             </HomeSection>
             {/* Chỉ hiện khi có relay đang điều khiển tay */}
             <RelayOverrideStrip />

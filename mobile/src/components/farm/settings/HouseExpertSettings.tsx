@@ -328,7 +328,7 @@ export function HouseExpertSettings() {
             {isZoneTab ? renderZoneSections() : renderHouseTab()}
           </View>
         </KeyboardAwareScrollView>
-        <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
+        <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} houseName={house.name} />
       </View>
       {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}

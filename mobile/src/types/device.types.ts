@@ -69,9 +69,20 @@ export interface WifiChange {
   finished_at?: string
 }
 
+// Bước cập nhật firmware bộ điều khiển báo qua MQTT ota/progress (firmware ≥ 2.4.11): đã nhận lệnh, đang tải, đang khởi động lại
+export type OtaStage = 'RECEIVED' | 'DOWNLOADING' | 'REBOOTING'
+
+// percent chỉ có ở DOWNLOADING, theo bậc 10 (api-spec SensorNode.ota_pending.progress)
+export interface OtaProgress {
+  stage: OtaStage
+  percent?: number
+  at: string
+}
+
 export interface OtaPending {
   version: string
   requested_at?: string
+  progress?: OtaProgress
 }
 
 // reason: TIMEOUT (quá 30 phút chưa xác nhận) hoặc lý do firmware ≥ 2.4.10 báo (BAD_URL, CONNECT, HTTP_<mã>, NO_LENGTH, NO_SPACE,

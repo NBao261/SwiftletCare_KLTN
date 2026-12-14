@@ -34,6 +34,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { BirdCountToday, CameraNode } from '@/types'
 import { formatBirdCountRows, getCameraStatusBadge, isForbiddenError } from '@/utils/camera.utils'
+import { formatTimeAgo } from '@/utils/date.utils'
 import { withSimulatedLabel } from '@/utils/device.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -100,7 +101,14 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
   const getMessage = (): { text: string; onRetry?: () => void } | null => {
     if (isError) return { text: t('Không tải được camera'), onRetry }
     if (!camera) return { text: t('Nhà chưa lắp camera') }
-    if (!isOnline) return { text: t('Camera mất kết nối'), onRetry }
+    // Chờ kết nối lần đầu khác mất kết nối; mất kết nối thì kèm lúc nhận tín hiệu cuối, như danh sách thiết bị
+    if (camera.status === 'PENDING') return { text: t('Camera chờ kết nối lần đầu'), onRetry }
+    if (!isOnline) {
+      const text = camera.last_heartbeat
+        ? t('Camera mất kết nối, tín hiệu cuối {time}', { time: formatTimeAgo(camera.last_heartbeat) })
+        : t('Camera mất kết nối')
+      return { text, onRetry }
+    }
     if (isForbiddenError(streamQuery.error)) return { text: t('Bạn không có quyền xem camera này') }
     if (streamQuery.isError || status === 'error') return { text: t('Không mở được luồng video'), onRetry: () => streamQuery.refetch() }
     return null

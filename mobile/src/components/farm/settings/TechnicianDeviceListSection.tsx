@@ -20,16 +20,19 @@ import { SettingsActionBar } from '@/components/farm/settings/SettingsActionBar'
 import { SettingsSection } from '@/components/farm/settings/SettingsSection'
 import { SettingsTable, type SettingsTableRow } from '@/components/farm/settings/SettingsTable'
 import { Button } from '@/components/ui/button'
+import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
-import { Spacing } from '@/constants/theme'
+import { BorderWidth, Spacing } from '@/constants/theme'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { CameraStatus, ConfigSyncState, DeviceStatus } from '@/types'
 import { isCameraStatusProblem } from '@/utils/cameraSource.utils'
+import { formatDateTime } from '@/utils/date.utils'
 import {
   type DeviceAction,
   getConfigApplyStep,
   getDeviceActions,
+  getRestoreHoursLeft,
   isWithinRestoreWindow,
   withSimulatedLabel,
 } from '@/utils/device.utils'
@@ -46,6 +49,22 @@ export interface TechnicianListedDevice {
   config_sync?: ConfigSyncState
   // FARM-FR-004b — chỉ camera đếm chim có: tình trạng camera IP nó đọc
   camera_status?: CameraStatus | null
+}
+
+// Một thiết bị gỡ trong 24 giờ còn khôi phục được (FARM-FR-008, GET …?removed=recent)
+export interface TechnicianRemovedListedDevice {
+  _id: string
+  device_id: string
+  decommissioned_at?: string | null
+  decommission_reason?: string | null
+  restorable_until: string
+}
+
+// Danh sách đã gỡ của mục, màn lọc theo khu vực (controller) hoặc nhà (camera); isError: tải lỗi, hiện câu lỗi và nút thử lại
+export interface TechnicianRemovedDevicesOptions {
+  items: TechnicianRemovedListedDevice[]
+  isError: boolean
+  onRetry: () => void
 }
 
 // Quản lý thiết bị đã lắp (kỹ thuật viên ở nhà được giao, SF-01, G-34): khu vực của mục (controller), các khu vực của nhà để
@@ -69,6 +88,8 @@ interface TechnicianDeviceListSectionProps {
   // Mở chi tiết thiết bị (trạng thái, chẩn đoán, bước áp cấu hình, khởi động lại — FARM-FR-013): người quản lý thấy dòng "Xem chi
   // tiết" đầu bảng thao tác, người khác bấm dòng là mở luôn
   onOpenDetail?: (device: TechnicianListedDevice) => void
+  // Có thì hiện khối "Đã gỡ trong 24 giờ" như web, khôi phục kèm lý do; không có thì chỉ hiện dòng khôi phục ngay sau khi gỡ
+  removed?: TechnicianRemovedDevicesOptions
 }
 
 // Tên và dòng phụ của từng thao tác trong bảng ⋮ của một thiết bị
@@ -91,8 +112,9 @@ const ACTION_ICONS = {
 // Bản riêng của kỹ thuật viên, chép từ DeviceListSection (04/12/2026, review PR: mỗi role một màn riêng): sửa khối của chủ trại
 // không đổi màn kỹ thuật viên, và ngược lại
 // Mục danh sách thiết bị: camera AI của nhà (FARM-FR-004) hoặc controller của một tầng (FARM-FR-003). Không có nút "Sửa": thiết bị
-// thêm bằng nhãn QR / nhập tay; kỹ thuật viên bấm một thiết bị để dời, thay, gỡ (FARM-FR-007b, 008). Danh sách của backend không trả
-// thiết bị đã gỡ, nên nút khôi phục chỉ có ngay sau khi gỡ, lúc mục này còn mở
+// thêm bằng nhãn QR / nhập tay; kỹ thuật viên bấm một thiết bị để dời, thay, gỡ (FARM-FR-007b, 008). Thiết bị gỡ trong 24 giờ hiện
+// dưới bảng với hạn còn lại và nút khôi phục (removed, 13/12/2026, như phần của chủ trại và web); màn không truyền removed thì nút
+// khôi phục chỉ có ngay sau khi gỡ, lúc mục này còn mở
 export function TechnicianDeviceListSection({
   id,
   kind,
@@ -102,6 +124,7 @@ export function TechnicianDeviceListSection({
   onAdd,
   manage,
   onOpenDetail,
+  removed,
 }: TechnicianDeviceListSectionProps) {
   const palette = usePalette()
   const isCamera = kind === 'camera'
@@ -113,7 +136,7 @@ export function TechnicianDeviceListSection({
   const [sourceTarget, setSourceTarget] = useState<CameraSourceTarget | null>(null)
   // Mỗi lần mở sheet một key mới để sheet bắt đầu trống
   const [sheetKey, setSheetKey] = useState(0)
-  const canRestore = recentlyRemoved !== null && isWithinRestoreWindow(recentlyRemoved.decommissionedAt)
+  const canRestore = !removed && recentlyRemoved !== null && isWithinRestoreWindow(recentlyRemoved.decommissionedAt)
 
   const runAction = (action: DeviceAction, device: TechnicianListedDevice) => {
     setSheetKey(key => key + 1)
@@ -167,6 +190,12 @@ export function TechnicianDeviceListSection({
       recordId: recentlyRemoved.recordId,
       deviceId: recentlyRemoved.deviceId,
     })
+  }
+
+  // Khôi phục một thiết bị trong khối "Đã gỡ trong 24 giờ"
+  const openRestoreOf = (device: TechnicianRemovedListedDevice) => {
+    setSheetKey(key => key + 1)
+    setRemoveTarget({ mode: 'restore', kind, recordId: device._id, deviceId: device.device_id })
   }
 
   const rows: SettingsTableRow[] = devices.map(device => {
@@ -236,6 +265,49 @@ export function TechnicianDeviceListSection({
             />
           </View>
         )}
+        {manage && removed && removed.isError && (
+          <View style={styles.removedRow}>
+            <FormMessage message={t('Không tải được danh sách thiết bị đã gỡ')} />
+            <Button label={t('Thử lại')} variant="link" onPress={removed.onRetry} />
+          </View>
+        )}
+        {manage && removed && removed.items.length > 0 && (
+          <View style={styles.removedList}>
+            <Text variant="small" weight="semiBold" color={palette.textSecondary}>
+              {t('Đã gỡ trong 24 giờ')}
+            </Text>
+            {removed.items.map((device, index) => (
+              <View
+                key={device._id}
+                style={[
+                  styles.removedRow,
+                  index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider },
+                ]}
+              >
+                <View style={styles.flex}>
+                  <Text variant="body" weight="semiBold" numberOfLines={1}>
+                    {device.device_id}
+                  </Text>
+                  <Text variant="small" color={palette.textSecondary}>
+                    {t('Gỡ lúc {time} · {reason}', {
+                      time: device.decommissioned_at ? formatDateTime(device.decommissioned_at) : '_',
+                      reason: device.decommission_reason || '_',
+                    })}
+                  </Text>
+                  <Text variant="small" color={palette.textSecondary}>
+                    {t('Còn {hours} giờ để khôi phục', { hours: getRestoreHoursLeft(device.restorable_until) })}
+                  </Text>
+                </View>
+                <Button
+                  label={t('Khôi phục')}
+                  variant="link"
+                  onPress={() => openRestoreOf(device)}
+                  accessibilityLabel={t('Khôi phục {device}', { device: device.device_id })}
+                />
+              </View>
+            ))}
+          </View>
+        )}
         {devices.length > 0 && <SettingsActionBar label={t('Đang trực tuyến')} value={`${onlineCount}/${devices.length}`} />}
         {onAdd && <Button label={isCamera ? t('Thêm camera') : t('Thêm bộ điều khiển')} size="md" onPress={onAdd} />}
       </SettingsSection>
@@ -283,7 +355,8 @@ export function TechnicianDeviceListSection({
 }
 
 const styles = StyleSheet.create({
-  removedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
+  removedRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, paddingVertical: Spacing.xs },
+  removedList: { gap: Spacing.xs },
   flex: { flex: 1 },
   rightText: { textAlign: 'right' },
 })
