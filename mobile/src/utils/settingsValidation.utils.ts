@@ -80,6 +80,9 @@ export function getZoneFloorRule(houseFloors: number | undefined): NumberRule {
 
 // Độ dài tối đa của tên farm / nhà / khu vực (Len chốt 10/11/2026; backend chỉ bắt không rỗng — đề xuất cho Kiệt)
 export const NAME_MAX_LENGTH = 50
+// Địa chỉ farm và mô tả nhà: backend và web nhận tối đa chừng này ký tự
+export const ADDRESS_MAX_LENGTH = 200
+export const DESCRIPTION_MAX_LENGTH = 500
 
 // Tên để so trùng: bỏ khoảng trắng đầu cuối, gộp khoảng trắng giữa, không phân biệt hoa thường; dấu tiếng Việt vẫn giữ
 // ("  nhà  A " = "Nhà a", còn "Nhà Á" khác "Nhà A")

@@ -10,6 +10,8 @@ export function useApproveWorkOrder() {
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ['work-orders'] }),
       queryClient.invalidateQueries({ queryKey: ['alerts'] }),
+      // Phiếu lắp đặt: duyệt đưa thiết bị vào vận hành, mở lại trả dòng kế hoạch về đang lắp (FARM-FR-019)
+      queryClient.invalidateQueries({ queryKey: ['installation-plans'] }),
     ])
 
   return useMutation({

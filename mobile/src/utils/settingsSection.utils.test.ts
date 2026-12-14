@@ -2,9 +2,8 @@ import { describe, expect, it } from '@jest/globals'
 import {
   getExpertSettingsPlace,
   getSettingsSectionId,
-  getExpertReviewNote,
+  getExpertOwnedNote,
   joinFooterNotes,
-  withExpertReviewMessage,
   isHouseSectionKind,
   parseSettingsSectionKind,
 } from '@/utils/settingsSection.utils'
@@ -38,23 +37,16 @@ describe('parseSettingsSectionKind', () => {
   })
 })
 
-describe('getExpertReviewNote', () => {
-  it('chỉ chủ trại trên farm có chuyên gia thấy dòng "chuyên gia sẽ xem lại"', () => {
-    expect(getExpertReviewNote('FARM_OWNER', true)).toBe('Thay đổi có hiệu lực ngay, chuyên gia sẽ xem lại')
-    expect(getExpertReviewNote('FARM_OWNER', false)).toBeNull()
-    expect(getExpertReviewNote('DOMAIN_EXPERT', true)).toBeNull()
+describe('getExpertOwnedNote', () => {
+  it('chủ trại thấy dòng chỉ xem ở mọi farm, farm chưa có chuyên gia ghi giá trị giữ nguyên (Report 3 4.10.0)', () => {
+    expect(getExpertOwnedNote('FARM_OWNER', true)).toBe('Chuyên gia của farm chỉnh mục này')
+    expect(getExpertOwnedNote('FARM_OWNER', false)).toBe('Chỉ chuyên gia chỉnh mục này. Farm chưa có chuyên gia nên giá trị giữ nguyên')
+    expect(getExpertOwnedNote('DOMAIN_EXPERT', true)).toBeNull()
   })
 
   it('chưa biết farm có chuyên gia hay không thì không ghi gì', () => {
-    expect(getExpertReviewNote('FARM_OWNER', undefined)).toBeNull()
-    expect(getExpertReviewNote(undefined, true)).toBeNull()
-  })
-})
-
-describe('withExpertReviewMessage', () => {
-  it('có dòng duyệt thì câu báo kèm lời nhắc, không có thì giữ nguyên', () => {
-    expect(withExpertReviewMessage('Đã lưu', 'x')).toBe('Đã lưu. Chuyên gia sẽ xem lại thay đổi này.')
-    expect(withExpertReviewMessage('Đã lưu', null)).toBe('Đã lưu')
+    expect(getExpertOwnedNote('FARM_OWNER', undefined)).toBeNull()
+    expect(getExpertOwnedNote(undefined, true)).toBeNull()
   })
 })
 

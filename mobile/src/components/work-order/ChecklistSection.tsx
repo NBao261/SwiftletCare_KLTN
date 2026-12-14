@@ -23,11 +23,22 @@ interface ChecklistSectionProps {
   // Work Order phòng ngừa đang IN_PROGRESS và người dùng được làm: chạm mục để ghi
   isEditable: boolean
   onMessage: (message: string) => void
+  // Phiếu lắp đặt (FARM-FR-019): tên "Danh sách kiểm lắp đặt", ghi Hỏng là xin thiết bị thay chứ không mở phiếu sửa chữa
+  isInstallation?: boolean
+  // Phiếu lắp đặt đã đăng ký thiết bị: chỉ ghi Đạt, máy hỏng thì đi luồng thay thiết bị (như web)
+  isOkOnly?: boolean
 }
 
 // Checklist của Work Order phòng ngừa (OPS-FR-007): từng mục với kết quả Đạt / Hỏng / chưa làm, ghi chú, ảnh, lúc ghi; mục Hỏng có
 // lối mở Work Order sửa chữa đã mở từ nó. Đang làm thì chạm mục để ghi hoặc ghi lại; phải ghi đủ mới báo xong được (BR-41)
-export function ChecklistSection({ workOrderId, checklist, isEditable, onMessage }: ChecklistSectionProps) {
+export function ChecklistSection({
+  workOrderId,
+  checklist,
+  isEditable,
+  onMessage,
+  isInstallation = false,
+  isOkOnly = false,
+}: ChecklistSectionProps) {
   const palette = usePalette()
   const [editingIndex, setEditingIndex] = useState<number | null>(null)
   const progress = getChecklistProgress(checklist)
@@ -37,7 +48,7 @@ export function ChecklistSection({ workOrderId, checklist, isEditable, onMessage
     <Card style={styles.card}>
       <View style={styles.header}>
         <Text variant="body" weight="semiBold" style={styles.flex}>
-          {t('Checklist bảo trì')}
+          {isInstallation ? t('Danh sách kiểm lắp đặt') : t('Checklist bảo trì')}
         </Text>
         <Text variant="small" weight="semiBold" color={palette.textSecondary}>
           {t('{done}/{total} mục', { done: progress.done, total: progress.total })}
@@ -88,10 +99,7 @@ export function ChecklistSection({ workOrderId, checklist, isEditable, onMessage
             {isEditable && <CaretRightIcon size={16} color={palette.textSecondary} />}
           </>
         )
-        const rowStyle = [
-          styles.row,
-          index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider },
-        ]
+        const rowStyle = [styles.row, index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider }]
         return isEditable ? (
           <Pressable
             key={`${index}-${item.item}`}
@@ -119,6 +127,8 @@ export function ChecklistSection({ workOrderId, checklist, isEditable, onMessage
           workOrderId={workOrderId}
           item={editingItem}
           itemIndex={editingIndex}
+          isInstallation={isInstallation}
+          isOkOnly={isOkOnly}
           onClose={() => setEditingIndex(null)}
           onDone={message => {
             setEditingIndex(null)

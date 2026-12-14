@@ -46,6 +46,12 @@ export function useBellRealtime() {
       () => void queryClient.invalidateQueries({ queryKey: ['expert-activity'] }),
       ALERT_REFRESH_DELAY_MS,
     )
+    // Kế hoạch lắp đặt không có sự kiện riêng và thông báo của nó không mang loại: Quản trị viên cấp máy, job kiểm vận hành chuyển
+    // phiếu lắp đặt sang chờ duyệt đều kèm một thông báo; chỉ màn đang hiện kế hoạch mới tải lại
+    const installationPlanRefresh = createTrailingRunner(
+      () => void queryClient.invalidateQueries({ queryKey: ['installation-plans'] }),
+      ALERT_REFRESH_DELAY_MS,
+    )
 
     const handleNotification = (notification: InAppNotification) => {
       if (recentNotificationIds.has(notification._id)) return
@@ -65,6 +71,7 @@ export function useBellRealtime() {
       if (affectsAlerts(notification)) alertRefresh.schedule()
       if (affectsWorkOrders(notification)) workOrderRefresh.schedule()
       expertQueueRefresh.schedule()
+      installationPlanRefresh.schedule()
     }
 
     const handleAlert = (alert: SocketAlertNew) => {
@@ -83,6 +90,7 @@ export function useBellRealtime() {
       alertRefresh.schedule()
       workOrderRefresh.schedule()
       expertQueueRefresh.schedule()
+      installationPlanRefresh.schedule()
     }
 
     const unsubscribes = [
@@ -94,6 +102,7 @@ export function useBellRealtime() {
       alertRefresh.cancel()
       workOrderRefresh.cancel()
       expertQueueRefresh.cancel()
+      installationPlanRefresh.cancel()
       unsubscribes.forEach(unsubscribe => unsubscribe())
     }
   }, [queryClient])

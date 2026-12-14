@@ -1,13 +1,9 @@
 import type { Alert, AlertSeverity, AlertType, VerdictStat } from '@/types'
 import { getLevelSeverity, getSeverityLevel, type SeverityLevel } from '@/utils/severity.utils'
 
-// Bốn loại cảnh báo suy luận cần chuyên gia phán quyết — khớp INFERRED_ALERT_TYPES của backend (alert.service.ts)
-export const INFERRED_ALERT_TYPES: readonly AlertType[] = [
-  'NOISE_ANOMALY',
-  'SENSOR_ANOMALY',
-  'FORECAST_BREACH',
-  'LOW_RETURN_RATE',
-]
+// Ba loại cảnh báo suy luận cần chuyên gia phán quyết — khớp INFERRED_ALERT_TYPES của backend (alert.service.ts). "Sắp vượt ngưỡng"
+// (FORECAST_BREACH) không còn ở đây từ G-41: số đo quyết, tự đóng với metadata.outcome (ALERT-FR-011)
+export const INFERRED_ALERT_TYPES: readonly AlertType[] = ['NOISE_ANOMALY', 'SENSOR_ANOMALY', 'LOW_RETURN_RATE']
 
 // Cảnh báo về thiết bị — khớp DEVICE_ALERT_TYPES ở backend (alert.service.ts), loại Administrator được xem ở console thiết bị
 export const DEVICE_ALERT_TYPES: readonly AlertType[] = [

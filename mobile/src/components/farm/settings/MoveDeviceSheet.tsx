@@ -11,6 +11,8 @@ import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
 import { useReassignZone } from '@/hooks/device/useReassignZone'
+import { useSensorNodes } from '@/hooks/device/useSensorNodes'
+import { useFarms } from '@/hooks/farm/useFarms'
 import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { DeviceStatus } from '@/types'
@@ -34,6 +36,9 @@ interface MoveDeviceSheetProps {
   target: MoveDeviceTarget | null
   onClose: () => void
   onMoved: (message: string) => void
+  // Farm Owner (10/12/2026, như web): chọn được Trang trại › Nhà › Zone, Zone đã có Bộ điều khiển khác được ghi rõ và không dời vào
+  // được. Không truyền thì chỉ chọn Zone của nhà đang mở hoặc quét mã tầng (màn kỹ thuật viên)
+  canPickAnyHouse?: boolean
 }
 
 // pick: chọn khu vực đích; scan: quét mã tầng mới; progress: đã dời, theo dõi bước áp cấu hình của khu vực mới
@@ -41,10 +46,14 @@ type SheetMode = 'pick' | 'scan' | 'progress'
 
 // Dời controller đã lắp sang khu vực khác (FARM-FR-007b): quét mã QR dán ở tầng mới (FARM-FR-011) hoặc chọn khu vực, rồi theo
 // dõi tới khi controller áp cấu hình của khu vực mới (FARM-FR-012). Controller không trực tuyến vẫn dời được, nhận khi kết nối lại
-export function MoveDeviceSheet({ target, onClose, onMoved }: MoveDeviceSheetProps) {
+export function MoveDeviceSheet({ target, onClose, onMoved, canPickAnyHouse = false }: MoveDeviceSheetProps) {
   const palette = usePalette()
   const directory = useZoneDirectory()
   const reassignZone = useReassignZone()
+  const farmsQuery = useFarms()
+  const sensorNodesQuery = useSensorNodes()
+  // Nhà đang chọn ở hàng Trang trại · Nhà; chưa chọn là nhà của khu vực đang ở
+  const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
   const [mode, setMode] = useState<SheetMode>('pick')
   const [scanAttempt, setScanAttempt] = useState(0)
   const [scanNotice, setScanNotice] = useState<string | null>(null)
@@ -52,7 +61,29 @@ export function MoveDeviceSheet({ target, onClose, onMoved }: MoveDeviceSheetPro
   const houseZones = target?.zones ?? []
   const otherZones = houseZones.filter(zone => zone._id !== target?.zoneId)
   const isAppliedOnReconnect = target ? appliesMoveOnReconnect(target.status) : false
+  const houseId = pickedHouseId ?? (target ? directory.zoneById.get(target.zoneId)?.house_id : undefined) ?? null
+  const farmId = houseId ? directory.houseById.get(houseId)?.farm_id : undefined
+  const farms = farmsQuery.data?.data ?? []
+  const housesOfFarm = [...directory.houseById.values()].filter(house => house.farm_id === farmId)
+  // Mỗi Zone một Bộ điều khiển (như web): Zone đã có bộ khác thì ghi mã bộ đó và không dời vào được
+  const takenZones = new Map(
+    (sensorNodesQuery.data?.data ?? []).filter(node => node._id !== target?.recordId).map(node => [node.zone_id, node.device_id]),
+  )
+  const takenBy = canPickAnyHouse && newZoneId ? takenZones.get(newZoneId) : undefined
+  const zoneChoices = canPickAnyHouse
+    ? [...directory.zoneById.values()]
+        .filter(zone => zone.house_id === houseId && zone._id !== target?.zoneId)
+        .map(zone => ({
+          id: zone._id,
+          label: takenZones.has(zone._id) ? t('{zone} · đã có Bộ điều khiển', { zone: zone.name }) : zone.name,
+        }))
+    : otherZones.map(zone => ({ id: zone._id, label: zone.name }))
 
+  // Đổi nhà thì bỏ Zone đã chọn của nhà cũ
+  const selectHouse = (id: string) => {
+    setPickedHouseId(id)
+    setNewZoneId('')
+  }
   // Tên khu vực: khu vực của nhà đang mở ghi tên; khu vực nhà khác (quét mã tầng nhà khác) ghi kèm tên nhà
   const getZoneName = (id: string): string => {
     const zoneInHouse = houseZones.find(zone => zone._id === id)
@@ -104,9 +135,46 @@ export function MoveDeviceSheet({ target, onClose, onMoved }: MoveDeviceSheetPro
       <Text variant="small" color={palette.textSecondary}>
         {t('Dời sang: {zone}', { zone: newZoneId ? getZoneName(newZoneId) : '_' })}
       </Text>
-      {otherZones.length > 0 && (
+      {/* Trang trại và nhà là hàng chip ngay trong sheet, không mở thêm sheet chồng lên */}
+      {canPickAnyHouse && farms.length > 1 && (
+        <View style={styles.pickGroup}>
+          <Text variant="small" weight="semiBold" color={palette.textSecondary}>
+            {t('Trang trại')}
+          </Text>
+          <ChoiceChips
+            options={farms.map(farm => ({ id: farm._id, label: farm.name }))}
+            selectedId={farmId ?? null}
+            onSelect={id => {
+              const firstHouse = [...directory.houseById.values()].find(house => house.farm_id === id)
+              if (firstHouse) selectHouse(firstHouse._id)
+            }}
+            placement="card"
+            accessibilityLabel={t('Chọn trang trại')}
+          />
+        </View>
+      )}
+      {canPickAnyHouse && housesOfFarm.length > 0 && (
+        <View style={styles.pickGroup}>
+          <Text variant="small" weight="semiBold" color={palette.textSecondary}>
+            {t('Nhà')}
+          </Text>
+          <ChoiceChips
+            options={housesOfFarm.map(house => ({ id: house._id, label: house.name }))}
+            selectedId={houseId}
+            onSelect={selectHouse}
+            placement="card"
+            accessibilityLabel={t('Chọn nhà yến')}
+          />
+        </View>
+      )}
+      {canPickAnyHouse && zoneChoices.length === 0 && (
+        <Text variant="small" color={palette.textSecondary}>
+          {t('Nhà này không còn Zone nào khác để dời tới')}
+        </Text>
+      )}
+      {zoneChoices.length > 0 && (
         <ChoiceChips
-          options={otherZones.map(zone => ({ id: zone._id, label: zone.name }))}
+          options={zoneChoices}
           selectedId={newZoneId || null}
           onSelect={setNewZoneId}
           placement="card"
@@ -124,11 +192,21 @@ export function MoveDeviceSheet({ target, onClose, onMoved }: MoveDeviceSheetPro
           }}
         />
       </View>
-      <FormMessage message={reassignZone.error ? getDeviceMoveErrorMessage(reassignZone.error) : null} />
+      <FormMessage
+        message={
+          takenBy
+            ? t('Zone này đã có Bộ điều khiển {device}. Mỗi Zone chỉ lắp một bộ: chọn Zone khác, hoặc gỡ hay dời bộ đó trước', {
+                device: takenBy,
+              })
+            : reassignZone.error
+              ? getDeviceMoveErrorMessage(reassignZone.error)
+              : null
+        }
+      />
       <SettingsActionBar
         label={t('Dời thiết bị')}
         onPress={submit}
-        disabled={!newZoneId}
+        disabled={!newZoneId || Boolean(takenBy)}
         loading={reassignZone.isPending}
         accessibilityLabel={t('Dời thiết bị')}
       />
@@ -194,6 +272,7 @@ const styles = StyleSheet.create({
   overline: { textTransform: 'uppercase', letterSpacing: 1, maxWidth: '45%' },
   body: { gap: Spacing.md },
   center: { alignSelf: 'center' },
+  pickGroup: { gap: Spacing.xs },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.xs },
   progressScroll: { maxHeight: 520 },
 })

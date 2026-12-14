@@ -34,6 +34,7 @@ import type { RecommendationRule } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { t } from '@/utils/i18n.utils'
 import { canPerform } from '@/utils/permission.utils'
+import { getExpertOwnedNote } from '@/utils/settingsSection.utils'
 import {
   createRuleDraft,
   describeRecommendationAction,
@@ -88,13 +89,10 @@ export default function RecommendationRulesScreen() {
   const [isRefreshing, setRefreshing] = useState(false)
 
   const canView = canPerform(user, 'viewRecommendationRules')
-  const canEdit = canPerform(user, 'editRecommendationRules')
+  // Chỉ chuyên gia viết, sửa, bật luật, ở mọi farm; chủ trại chỉ xem (BR-22, Report 3 4.10.0, backend 403)
+  const canEdit = canPerform(user, 'editRecommendationRules', { farmHasExpert: hasExpert })
   const canActivate = canPerform(user, 'activateRecommendationRule', { farmHasExpert: hasExpert })
-  // Chờ chuyên gia chỉ khi đã biết farm có chuyên gia (đang tải thì chưa nói gì)
-  const awaitsExpert = canEdit && hasExpert === true && !canActivate
-  // Farm Owner trên farm có chuyên gia chỉ sửa luật còn chờ bật; luật chuyên gia đã bật thì chỉ xem (EXPERT-FR-016, backend trả 403).
-  // Chưa biết farm có chuyên gia hay không thì cũng chỉ mở luật chờ bật, để không mời một thao tác bị từ chối
-  const canEditRule = (rule: RecommendationRule) => canEdit && (canActivate || Boolean(rule.pending_approval))
+  const lockedNote = getExpertOwnedNote(user?.role, hasExpert)
 
   const openForm = (rule?: RecommendationRule) => {
     saveRule.reset()
@@ -102,7 +100,7 @@ export default function RecommendationRulesScreen() {
   }
 
   const linkedRule = !isDeepLinkDone ? rules.find(rule => rule._id === params.ruleId) : undefined
-  const deepLinkRule = linkedRule && canEditRule(linkedRule) ? linkedRule : undefined
+  const deepLinkRule = linkedRule && canEdit ? linkedRule : undefined
   const shownForm = form ?? (deepLinkRule ? { draft: createRuleDraft(deepLinkRule), ruleId: deepLinkRule._id, key: 0 } : null)
   const closeForm = () => {
     setDeepLinkDone(true)
@@ -191,7 +189,7 @@ export default function RecommendationRulesScreen() {
           label={rule.name}
           caption={describeRuleCondition(rule)}
           details={details}
-          onPress={canEditRule(rule) ? () => openForm(rule) : undefined}
+          onPress={canEdit ? () => openForm(rule) : undefined}
           trailing={
             canActivate ? (
               <Switch
@@ -246,6 +244,11 @@ export default function RecommendationRulesScreen() {
           }
         >
           <Card>{renderList()}</Card>
+          {lockedNote && (
+            <Text variant="small" color={palette.textSecondary}>
+              {lockedNote}
+            </Text>
+          )}
           <Text variant="small" color={palette.textSecondary}>
             {t(
               'Luật đang bật được xét mỗi ngày sau đánh giá sức khỏe của nhà. Thoả điều kiện thì mở một khuyến nghị cho chủ trại; hiệu quả đo sau 7 ngày kể từ khi chấp nhận.',
@@ -261,7 +264,6 @@ export default function RecommendationRulesScreen() {
           isEditing={Boolean(shownForm.ruleId)}
           isSaving={saveRule.isPending}
           error={saveRule.error ? getRuleErrorMessage(saveRule.error) : null}
-          awaitsExpert={awaitsExpert}
           onSave={save}
           onClose={closeForm}
         />

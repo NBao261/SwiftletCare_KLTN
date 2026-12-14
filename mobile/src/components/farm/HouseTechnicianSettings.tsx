@@ -65,7 +65,8 @@ export function HouseTechnicianSettings() {
   const language = useLanguage()
   const insets = useSafeAreaInsets()
   const queryClient = useQueryClient()
-  const params = useLocalSearchParams<{ houseId: string; section?: string; zoneId?: string }>()
+  // deviceId: mở từ phiếu lắp đặt, mã trên nhãn của máy phiếu phải lắp, điền sẵn vào bảng thêm thiết bị
+  const params = useLocalSearchParams<{ houseId: string; section?: string; zoneId?: string; setup?: string; deviceId?: string }>()
   const houseId = params.houseId
   const user = useAuthStore(state => state.user)
   const { userId, prefs } = useFarmPrefs()
@@ -107,6 +108,29 @@ export function HouseTechnicianSettings() {
   const openDeviceSheet = (target: TechnicianAddDeviceTarget) => {
     setSheetKey(key => key + 1)
     setDeviceTarget(target)
+  }
+
+  // Mở từ phiếu lắp đặt (setup=controller|camera): mở sẵn bảng thêm thiết bị một lần, khi nhà và Zone đã tải; không đủ quyền thì thôi
+  const setupKind = params.setup === 'controller' || params.setup === 'camera' ? params.setup : null
+  const [isSetupHandled, setSetupHandled] = useState(false)
+  if (setupKind && !isSetupHandled && house) {
+    if (setupKind === 'camera') {
+      setSetupHandled(true)
+      if (canRegisterCamera) {
+        openDeviceSheet({ kind: 'camera', houseId: house._id, name: house.name, expectedDeviceId: params.deviceId })
+      }
+    } else if (zone && !zonesQuery.isLoading) {
+      setSetupHandled(true)
+      if (canRegisterController) {
+        openDeviceSheet({
+          kind: 'controller',
+          zoneId: zone._id,
+          name: zone.name,
+          zones: zoneOptions,
+          expectedDeviceId: params.deviceId,
+        })
+      }
+    }
   }
 
   const handleSelectZone = (zoneId: string) => {

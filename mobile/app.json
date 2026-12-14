@@ -59,6 +59,12 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép SwiftletCare chọn ảnh trong thư viện để gửi ảnh sửa chữa, kiểm tra và thu hoạch tại nhà yến."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Cho phép SwiftletCare lấy vị trí để điền toạ độ trang trại khi bạn đứng tại nhà yến."

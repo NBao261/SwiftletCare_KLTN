@@ -170,7 +170,7 @@ export default function MultimodalEvidenceCharts({ alert }: Props) {
         {isLowReturn ? (
           <>
             <div className="rounded-2xl border border-warmGray/15 p-4">
-              <h4 className="mb-2 text-sm font-semibold text-charcoal">{t('Tỷ lệ thời gian trong ngưỡng của từng Zone hôm nay')}</h4>
+              <h4 className="mb-2 text-sm font-semibold text-charcoal">{t('Tỷ lệ thời gian trong ngưỡng của từng Zone trong ngày')}</h4>
               {evidence?.zones_in_range && evidence.zones_in_range.length > 0 ? (
                 <div className="divide-y divide-warmGray/10">
                   {evidence.zones_in_range.map(zoneItem => (

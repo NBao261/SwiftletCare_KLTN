@@ -62,16 +62,13 @@ export function parseSettingsSectionKind(value: string | undefined): SettingsSec
   return SECTION_KINDS.find(kind => kind === value) ?? null
 }
 
-// Dòng chân mục nhóm A của BR-22: chủ trại trên farm có chuyên gia sửa vẫn áp ngay, backend mở mục duyệt cho chuyên gia. Chưa biết
-// farm có chuyên gia hay không thì không ghi, tránh nói sai
-export function getExpertReviewNote(role: Role | undefined, hasExpert: boolean | undefined): string | null {
-  if (role !== 'FARM_OWNER' || hasExpert !== true) return null
-  return t('Thay đổi có hiệu lực ngay, chuyên gia sẽ xem lại')
-}
-
-// Câu báo đã lưu của chủ trại trên farm có chuyên gia kèm lời nhắc chuyên gia sẽ xem lại (BR-22 nhóm A)
-export function withExpertReviewMessage(message: string, reviewNote: string | null): string {
-  return reviewNote ? `${message}. ${t('Chuyên gia sẽ xem lại thay đổi này.')}` : message
+// Dòng chân mục tham số của BR-22 (Report 3 4.10.0): chỉ chuyên gia chỉnh, ở mọi farm; chủ trại chỉ xem. Farm chưa có chuyên gia thì
+// giá trị giữ nguyên tới khi có chuyên gia. Chưa biết farm có chuyên gia hay không thì không ghi, tránh nói sai
+export function getExpertOwnedNote(role: Role | undefined, hasExpert: boolean | undefined): string | null {
+  if (role !== 'FARM_OWNER' || hasExpert === undefined) return null
+  return hasExpert
+    ? t('Chuyên gia của farm chỉnh mục này')
+    : t('Chỉ chuyên gia chỉnh mục này. Farm chưa có chuyên gia nên giá trị giữ nguyên')
 }
 
 // Ghép các dòng chân mục, bỏ dòng trống; không còn dòng nào thì undefined để mục không vẽ chân

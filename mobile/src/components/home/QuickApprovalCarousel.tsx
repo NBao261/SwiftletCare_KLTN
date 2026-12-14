@@ -4,7 +4,7 @@ import { CaretRightIcon, CheckCircleIcon } from 'phosphor-react-native'
 import { RetryLine } from '@/components/common/RetryLine'
 import { HomeSection } from '@/components/home/HomeSection'
 import { QUICK_APPROVAL_CARD_HEIGHT, QuickApprovalCard } from '@/components/home/QuickApprovalCard'
-import { ProposalRejectSheet, ReviewDecisionSheets } from '@/components/review/ReviewDecisionSheets'
+import { ProposalRejectSheet, ReviewDecisionSheets, ReviewProposalRejectSheet } from '@/components/review/ReviewDecisionSheets'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
@@ -16,6 +16,7 @@ import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { CoefficientProposal, ParameterReview } from '@/types'
 import { describeReviewChanges, getProposalLines } from '@/utils/account.utils'
+import { getReviewRowTitle, hasProposedNumbers, isParameterProposal } from '@/utils/review.utils'
 import { formatTimeAgo } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { getParameterReviewGroupLabel } from '@/utils/label.utils'
@@ -102,6 +103,25 @@ export function QuickApprovalCarousel({ farmIds, showsFarmName, onDone, onOpenAl
   }
 
   const renderCard = (item: QuickItem) => {
+    if (item.kind === 'review' && isParameterProposal(item.review)) {
+      const review = item.review
+      // Đề xuất sửa thông số (OPS-FR-010): áp ngay khi đã kèm số; không kèm số thì mở sheet để nhập trước
+      return (
+        <QuickApprovalCard
+          width={cardWidth}
+          scopeText={getScopeText(review.zone_id, review.house_id)}
+          timeText={formatTimeAgo(item.at)}
+          title={getReviewRowTitle(review)}
+          summaryLines={describeReviewChanges(review)}
+          secondaryLabel={t('Bác')}
+          primaryLabel={t('Áp dụng')}
+          onSecondary={() => decisions.startRejectReview(review)}
+          onPrimary={() => (hasProposedNumbers(review) ? decisions.applyProposal(review, undefined) : setOpenedReview(review))}
+          onOpen={() => setOpenedReview(review)}
+          pendingAction={getPendingAction(item)}
+        />
+      )
+    }
     if (item.kind === 'review') {
       const review = item.review
       return (
@@ -207,6 +227,7 @@ export function QuickApprovalCarousel({ farmIds, showsFarmName, onDone, onOpenAl
         returnTo={RETURN_TO_HOME}
       />
       <ProposalRejectSheet decisions={decisions} />
+      <ReviewProposalRejectSheet decisions={decisions} />
     </HomeSection>
   )
 }

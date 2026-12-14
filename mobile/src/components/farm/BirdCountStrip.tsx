@@ -4,7 +4,7 @@ import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { BirdCountToday } from '@/types'
-import { formatBirdDayFigures } from '@/utils/camera.utils'
+import { APPROXIMATE_SIGN, formatBirdDayFigures } from '@/utils/camera.utils'
 import { formatDecimal, formatPercentValue } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -32,7 +32,8 @@ interface FigureColumn {
 export function BirdCountStrip({ today, onPress }: BirdCountStripProps) {
   const palette = usePalette()
   const figures = formatBirdDayFigures(today)
-  const countPlaceholder = formatDecimal(COUNT_PLACEHOLDER)
+  // Số chim có dấu xấp xỉ đứng trước (số ước đếm) nên chỗ giữ cũng tính dấu đó
+  const countPlaceholder = `${APPROXIMATE_SIGN}${formatDecimal(COUNT_PLACEHOLDER)}`
   const columns: FigureColumn[] = [
     { label: t('Chim ra'), value: figures.exitText, placeholder: countPlaceholder },
     { label: t('Chim về'), value: figures.entryText, placeholder: countPlaceholder },

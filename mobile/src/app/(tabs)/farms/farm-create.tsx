@@ -19,6 +19,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { Coordinates } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import {
+  ADDRESS_MAX_LENGTH,
   COORDINATE_RULES,
   hasDraftErrors,
   NAME_MAX_LENGTH,
@@ -96,6 +97,8 @@ export default function FarmCreateScreen() {
                     keyboardType: 'default',
                     autoCapitalize: 'sentences',
                     multiline: true,
+                    // Backend và web nhận địa chỉ tối đa chừng này ký tự
+                    maxLength: ADDRESS_MAX_LENGTH,
                   },
                   isFullWidth: true,
                 },

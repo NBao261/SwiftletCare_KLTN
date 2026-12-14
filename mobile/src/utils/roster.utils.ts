@@ -134,6 +134,37 @@ export function formatShiftDay(startsAt: number, now: number): string {
   return getRosterDayLabel(new Date(startsAt + VIETNAM_OFFSET_MS).getUTCDay())
 }
 
+// Các ngày theo thứ tự hiện trên chip chọn ngày (thứ Hai trước)
+export const ROSTER_WEEKDAYS: readonly number[] = WEEK_ORDER
+
+// Bản nháp một ca trong bảng thêm, sửa ca: chưa chọn người thì technician_id rỗng
+export type RosterShiftDraft = RosterShift
+
+// Lỗi của bản nháp trước khi lưu, như backend kiểm (AUTH-FR-014): có người, có ngày, giờ HH:mm hợp lệ, bắt đầu khác kết thúc
+// (kết thúc trước bắt đầu là ca qua đêm, hợp lệ); null là được
+export function getShiftDraftError(draft: RosterShiftDraft): string | null {
+  if (!draft.technician_id) return t('Chọn kỹ thuật viên cho ca')
+  if (draft.weekdays.length === 0) return t('Chọn ít nhất một ngày trong tuần')
+  const isTime = (value: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+  if (!isTime(draft.start) || !isTime(draft.end)) return t('Chọn giờ bắt đầu và giờ kết thúc')
+  if (draft.start === draft.end) return t('Giờ kết thúc phải khác giờ bắt đầu')
+  return null
+}
+
+// Hai ca cùng vai không được chồng giờ (backend trả 400): ca nháp chồng lên ca nào khác cùng vai trong lịch, bỏ qua chính dòng
+// đang sửa (editingIndex)
+export function hasOverlappingShift(shifts: readonly RosterShift[], draft: RosterShift, editingIndex: number | null): boolean {
+  const draftIntervals = getWeeklyIntervals(draft)
+  return shifts.some(
+    (shift, index) =>
+      index !== editingIndex &&
+      shift.role === draft.role &&
+      getWeeklyIntervals(shift).some(interval =>
+        draftIntervals.some(draftInterval => interval.start < draftInterval.end && draftInterval.start < interval.end),
+      ),
+  )
+}
+
 // Có nhà nào đã xếp ca cho kỹ thuật viên chưa
 export function hasAnyShift(houses: readonly House[]): boolean {
   return houses.some(house => (house.roster?.length ?? 0) > 0)

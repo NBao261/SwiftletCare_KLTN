@@ -1,4 +1,5 @@
 import type { BirdCountDay } from './birdCount.types'
+import type { CoefficientProposal } from './account.types'
 import type { FuzzyTuning, Thresholds } from './farm.types'
 
 // Khoảng thời gian của các API phân tích môi trường, điều khiển (ANALYTICS-FR-001)
@@ -214,4 +215,68 @@ export interface ControlSuggestion {
   suggestion: SuggestedTuning | null
   reason: string | null
   predicted?: { in_range_now: number; in_range_suggested: number; misting_now: number; misting_suggested: number }
+}
+
+// Nguyên nhân một lần đổi relay (ENV-FR-031) — khớp enum cause của GET /analytics/relay-log
+export type RelayChangeCause = 'AUTO' | 'MANUAL' | 'OVERRIDE_END' | 'SAFE_STATE' | 'MISTING_LATCH'
+
+// Một lần đổi relay trong nhật ký, mới nhất trước; AUTO kèm số đo và nhu cầu lúc đổi, MANUAL kèm người chỉnh và hạn
+export interface RelayChange {
+  _id: string
+  node_id: string
+  device_id?: string | null
+  at: string
+  relay: 'misting' | 'ventilation' | 'speaker'
+  state: boolean
+  mode: 'AUTO' | 'MANUAL'
+  cause: RelayChangeCause
+  temperature?: number | null
+  humidity?: number | null
+  demand_pct?: number | null
+  compensation_pct?: number | null
+  override?: { by_name?: string | null; expires_at: string } | null
+}
+
+// Số lần đóng cắt một giờ của một relay (ANALYTICS-FR-018): auto tính vào hạn mức, manual là tay, forced là bị ép (an toàn, khoá)
+export interface RelayHourCount {
+  hour: string
+  relay: 'misting' | 'ventilation' | 'speaker'
+  auto: number
+  manual: number
+  forced: number
+}
+
+export interface RelayHourlyResult {
+  from: string
+  to: string
+  budget_per_day: { misting: number; ventilation: number }
+  hours: RelayHourCount[]
+  // Các khoảng Bộ điều khiển mất kết nối, không có dòng nào
+  offline: { device_id?: string | null; from: string; to?: string | null }[]
+}
+
+// Rà soát đóng cắt một relay của một Bộ điều khiển trong ngày (ANALYTICS-FR-019, BR-48)
+export interface SwitchingReviewRelay {
+  node_id: string
+  device_id?: string | null
+  relay: 'misting' | 'ventilation'
+  switches: number
+  by_cause: Partial<Record<RelayChangeCause, number>>
+  auto_switches: number
+  budget: number
+  over_budget: boolean
+  on_sec: number
+  short_cycles: number
+}
+
+export interface SwitchingReviewResult {
+  date: string
+  from: string
+  to: string
+  budget_per_day: { misting: number; ventilation: number }
+  needs_review: boolean
+  relays: SwitchingReviewRelay[]
+  // Đề xuất hệ số job rà soát mở cho ngày đó; không có thì reason nói vì sao
+  proposal?: CoefficientProposal | null
+  reason?: string | null
 }

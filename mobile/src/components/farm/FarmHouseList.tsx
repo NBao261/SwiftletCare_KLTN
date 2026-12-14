@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -51,6 +51,8 @@ export function FarmHouseList() {
   const cameraNodesQuery = useCameraNodes()
   const alertCounts = useOpenAlertCountsOfHouses(houseIds)
   const createHouse = useCreateHouse()
+  // Nhà vừa tạo: mở tiếp trang Thông tin nhà để thêm khu vực cho từng tầng (backend không tự tạo khu vực theo số tầng)
+  const createdHouseId = useRef<string | null>(null)
   const toast = useToastMessage()
   const [isRefreshing, setRefreshing] = useState(false)
   const [isHouseSheetOpen, setHouseSheetOpen] = useState(false)
@@ -178,10 +180,24 @@ export function FarmHouseList() {
             numberRule={HOUSE_FLOOR_RULE}
             existingNames={houses.map(item => item.name)}
             duplicateMessage={t('Farm đã có nhà tên này')}
-            submit={(name, floors) => createHouse.mutateAsync({ farmId: farm._id, payload: { name, floors } })}
+            // Như web: số tầng để trống thì backend lấy 1, mô tả tuỳ chọn
+            isNumberOptional
+            descriptionLabel={t('Mô tả (tuỳ chọn)')}
+            submit={async (name, floors, description) => {
+              const created = await createHouse.mutateAsync({
+                farmId: farm._id,
+                payload: { name, ...(floors !== undefined ? { floors } : {}), ...(description ? { description } : {}) },
+              })
+              createdHouseId.current = created._id
+            }}
             onCreated={() => {
               setHouseSheetOpen(false)
-              toast.show(t('Đã thêm nhà yến'))
+              const houseId = createdHouseId.current
+              if (!houseId) {
+                toast.show(t('Đã thêm nhà yến'))
+                return
+              }
+              router.push({ pathname: '/(tabs)/farms/[houseId]/info', params: { houseId, isNew: '1' } })
             }}
             onClose={() => setHouseSheetOpen(false)}
           />

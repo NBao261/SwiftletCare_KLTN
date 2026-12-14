@@ -5,15 +5,20 @@ import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { FarmExpertiseCard } from '@/components/farm/FarmExpertiseCard'
+import { FarmExpertSection } from '@/components/farm/settings/FarmExpertSection'
 import { FARM_INFO_SECTION_ID, FarmInfoSection } from '@/components/farm/settings/FarmInfoSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
+import { useCameraNodes } from '@/hooks/device/useCameraNodes'
+import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { useDeleteFarm } from '@/hooks/farm/useDeleteFarm'
+import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
 import { useFarms } from '@/hooks/farm/useFarms'
 import { useSingleSectionEdit } from '@/hooks/farm/useSingleSectionEdit'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
@@ -27,7 +32,8 @@ import { t } from '@/utils/i18n.utils'
 const SECTION_SKELETON_HEIGHT = 76
 const SKELETON_COUNT = 3
 
-/** Cài đặt một trang trại (bánh răng của thẻ farm), chỉ việc của farm (user, 05/12/2026): thông tin và toạ độ, hồ sơ cấu hình và luật
+/** Cài đặt một trang trại (bánh răng của thẻ farm), chỉ việc của farm (user, 05/12/2026): thông tin và toạ độ, chuyên gia của farm
+ * (10/12/2026), hồ sơ cấu hình và luật
  * khuyến nghị, xoá trang trại (FARM-FR-001). Nhà yến thêm ở danh sách nhà của farm, việc của từng nhà ở Cài đặt nhà. Mỗi mục sửa và
  * lưu riêng, mỗi lúc một mục */
 export default function FarmSettingsScreen() {
@@ -44,8 +50,17 @@ export default function FarmSettingsScreen() {
   const deleteFarm = useDeleteFarm()
 
   const canEditFarm = canPerform(user, 'editFarm')
+  const canViewMembers = canPerform(user, 'viewFarmMembers')
   // Backend chỉ cho chủ chính xoá farm (FARM-FR-001)
   const canDeleteFarm = canPerform(user, 'deleteFarm') && farm?.owner_id === user?._id
+  // Farm còn thiết bị đang dùng thì backend không cho xoá (409 HAS_ACTIVE_DEVICES): khoá nút và nói lý do, như web
+  const directory = useZoneDirectory()
+  const sensorNodesQuery = useSensorNodes()
+  const cameraNodesQuery = useCameraNodes()
+  const isInFarm = (houseId: string | undefined) => directory.houseById.get(houseId ?? '')?.farm_id === farmId
+  const activeDeviceCount =
+    (sensorNodesQuery.data?.data ?? []).filter(node => isInFarm(directory.zoneById.get(node.zone_id)?.house_id)).length +
+    (cameraNodesQuery.data?.data ?? []).filter(camera => isInFarm(camera.house_id)).length
 
   const confirmDelete = () => {
     if (!farm) return
@@ -93,8 +108,17 @@ export default function FarmSettingsScreen() {
     return (
       <>
         <FarmInfoSection farm={farm} canEdit={canEditFarm} editor={editor} onSaved={toast.show} />
+        {/* Chuyên gia phụ trách cả farm (không giao theo nhà như kỹ thuật viên): ai đang phụ trách, lối sang trang Thành viên farm */}
+        {canViewMembers && <FarmExpertSection farmId={farm._id} editor={editor} />}
         {/* Hồ sơ cấu hình, luật khuyến nghị của farm (EXPERT-FR-014…016): chủ trại soạn, áp hồ sơ, viết luật */}
         <FarmExpertiseCard farmId={farm._id} />
+        {canDeleteFarm && activeDeviceCount > 0 && (
+          <Text variant="small" color={palette.textSecondary} style={styles.center}>
+            {t('Trang trại còn {count} thiết bị đang dùng. Gỡ các thiết bị trước khi xoá trang trại', {
+              count: activeDeviceCount,
+            })}
+          </Text>
+        )}
         {canDeleteFarm && (
           <Button
             label={t('Xoá trang trại')}
@@ -102,6 +126,7 @@ export default function FarmSettingsScreen() {
             color={palette.alert}
             onPress={confirmDelete}
             loading={deleteFarm.isPending}
+            disabled={activeDeviceCount > 0}
             style={styles.center}
           />
         )}

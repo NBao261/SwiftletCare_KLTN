@@ -1,4 +1,4 @@
-import type { ConfigSyncState, DeviceStatus } from '@/types'
+import type { ConfigSyncState, DeviceStatus, SensorNode } from '@/types'
 import { formatElapsed } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import { formatDecimal } from '@/utils/number.utils'
@@ -57,6 +57,46 @@ export function isWithinRestoreWindow(decommissionedAt: string, now: number = Da
   return now - new Date(decommissionedAt).getTime() <= RESTORE_WINDOW_MS
 }
 
+const HOUR_MS = 60 * 60 * 1000
+
+// Số giờ còn khôi phục được thiết bị đã gỡ, làm tròn lên như web (còn 30 phút vẫn ghi "còn 1 giờ"); hết hạn thì 0
+export function getRestoreHoursLeft(restorableUntil: string, now: number = Date.now()): number {
+  return Math.max(0, Math.ceil((new Date(restorableUntil).getTime() - now) / HOUR_MS))
+}
+
+// Mã thiết bị in trên nhãn: cùng mẫu và độ dài với backend và web (device ID là tên đăng nhập và một đoạn topic trên broker)
+const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/
+export const DEVICE_ID_MAX_LENGTH = 40
+export const ACTIVATION_KEY_MAX_LENGTH = 128
+// Lý do gỡ, thay, khôi phục thiết bị: backend nhận tối đa chừng này ký tự, như web
+export const DEVICE_REASON_MAX_LENGTH = 500
+
+// Lỗi của mã thiết bị gõ tay (đã bỏ khoảng trắng hai đầu); trống thì null vì nút gửi đã khoá, hợp lệ cũng null
+export function getDeviceIdError(raw: string): string | null {
+  const deviceId = raw.trim()
+  if (!deviceId) return null
+  if (deviceId.length > DEVICE_ID_MAX_LENGTH) return t('Mã thiết bị tối đa {max} ký tự', { max: DEVICE_ID_MAX_LENGTH })
+  if (!DEVICE_ID_PATTERN.test(deviceId)) return t('Mã thiết bị chỉ gồm chữ, số, dấu _ và -')
+  return null
+}
+
+// Khởi động lại từ xa chỉ với firmware từ bản này (backend trả 501 khi cũ hơn, COMMAND_SUPPORT_SINCE), như web
+export const RESTART_SUPPORT_SINCE = '1.4.0'
+
+// Vì sao chưa khởi động lại từ xa được, như web; null là gửi được. Phiên bản không đúng dạng x.y.z coi như chưa hỗ trợ (backend
+// cũng vậy)
+export function getRestartBlockReason(controller: Pick<SensorNode, 'status' | 'firmware_version'>): string | null {
+  if (controller.status !== 'ONLINE') return t('Chỉ khởi động lại được khi thiết bị đang trực tuyến')
+  const version = controller.firmware_version
+  if (!version || !/^\d+\.\d+\.\d+$/.test(version) || compareFirmwareVersions(version, RESTART_SUPPORT_SINCE) < 0) {
+    return t('Firmware {version} chưa nhận lệnh khởi động lại từ xa, cần bản {min} trở lên', {
+      version: version || '_',
+      min: RESTART_SUPPORT_SINCE,
+    })
+  }
+  return null
+}
+
 const BYTES_PER_KB = 1024
 
 // Thời gian chạy từ lúc khởi động (FARM-FR-006): "3 giờ", "2 ngày"; chưa có thì "_"
@@ -97,4 +137,73 @@ export function countDevicesByHouse(
   for (const controller of controllers) add(getHouseIdOfZone(controller.zone_id), controller.status)
   for (const camera of cameras) add(camera.house_id, camera.status)
   return counts
+}
+
+// Firmware nhận lệnh đổi Wi-Fi từ xa từ bản này (backend WIFI_CHANGE_SINCE)
+export const WIFI_CHANGE_SINCE = '2.4.4'
+// Thử Wi-Fi mới 20 giây, khởi động lại và gửi heartbeat mất khoảng 1 phút; quá 3 phút thì thôi hỏi lại, như web
+const WIFI_CHANGE_WATCH_MS = 3 * 60_000
+// Giới hạn Wi-Fi của backend và firmware: tên 1–32 byte UTF-8, mật khẩu trống (mạng mở) hoặc 8–63 ký tự
+const WIFI_SSID_MAX_BYTES = 32
+const WIFI_PASSWORD_MIN_LENGTH = 8
+const WIFI_PASSWORD_MAX_LENGTH = 63
+
+// So hai phiên bản dạng "2.4.10": âm khi first cũ hơn, 0 khi bằng, dương khi mới hơn; phần không phải số tính là 0
+export function compareFirmwareVersions(first: string, second: string): number {
+  const firstParts = first.split('.').map(part => Number.parseInt(part, 10) || 0)
+  const secondParts = second.split('.').map(part => Number.parseInt(part, 10) || 0)
+  for (let index = 0; index < Math.max(firstParts.length, secondParts.length); index += 1) {
+    const difference = (firstParts[index] ?? 0) - (secondParts[index] ?? 0)
+    if (difference !== 0) return difference
+  }
+  return 0
+}
+
+// Đổi Wi-Fi từ xa chỉ khi controller đang kết nối và chạy firmware đủ mới; còn lại cài lại tại chỗ qua mạng cài đặt
+export function canChangeWifiRemotely(controller: Pick<SensorNode, 'status' | 'firmware_version'>): boolean {
+  return controller.status === 'ONLINE' && compareFirmwareVersions(controller.firmware_version || '0', WIFI_CHANGE_SINCE) >= 0
+}
+
+// Số byte UTF-8 của chuỗi (tên Wi-Fi tiếng Việt có dấu tốn 2–3 byte một chữ)
+function getUtf8ByteLength(text: string): number {
+  return encodeURIComponent(text).replace(/%[0-9A-F]{2}/gi, '_').length
+}
+
+// Lỗi của form đổi Wi-Fi; hợp lệ thì null
+export function getWifiChangeError(ssid: string, password: string): string | null {
+  if (ssid.trim() === '' || getUtf8ByteLength(ssid) > WIFI_SSID_MAX_BYTES) return t('Nhập tên Wi-Fi, tối đa 32 ký tự.')
+  if (password !== '' && (password.length < WIFI_PASSWORD_MIN_LENGTH || password.length > WIFI_PASSWORD_MAX_LENGTH)) {
+    return t('Mật khẩu Wi-Fi có từ 8 đến 63 ký tự. Wi-Fi không có mật khẩu thì để trống.')
+  }
+  return null
+}
+
+// Lần đổi Wi-Fi còn chờ thiết bị báo kết quả (chưa quá 3 phút) thì màn hỏi lại danh sách controller
+export function isWaitingForWifiChange(controller: Pick<SensorNode, 'wifi_change'>, now: number): boolean {
+  const change = controller.wifi_change
+  return change?.status === 'PENDING' && now - Date.parse(change.requested_at) < WIFI_CHANGE_WATCH_MS
+}
+
+// Lý do cập nhật firmware không lên được, viết cho người ở nhà yến (chữ như web, constants/devices.i18n.ts otaReason.*); bản ghi
+// cũ không có lý do thì tính như quá giờ
+export function getOtaFailureCause(reason: string | undefined): string {
+  if (reason?.startsWith('HTTP_')) return t('Máy chủ tải firmware không cho tải. Gửi lại lệnh cập nhật để tải lại.')
+  switch (reason) {
+    case 'BAD_URL':
+      return t('Link tải không hợp lệ. Nhờ Quản trị viên kiểm tra bản cập nhật.')
+    case 'CONNECT':
+      return t('Bộ điều khiển không kết nối được máy chủ tải firmware. Gửi lại khi Wi-Fi ổn định.')
+    case 'NO_LENGTH':
+      return t('Máy chủ tải không báo dung lượng file. Nhờ Quản trị viên kiểm tra bản cập nhật.')
+    case 'NO_SPACE':
+      return t('Bộ nhớ của bộ điều khiển không đủ chỗ cho bản mới. Nhờ Quản trị viên kiểm tra bản cập nhật.')
+    case 'INCOMPLETE':
+      return t('Mất mạng giữa lúc tải. Gửi lại khi Wi-Fi ổn định.')
+    case 'SHA_MISMATCH':
+      return t('File tải về bị hỏng. Gửi lại khi Wi-Fi ổn định.')
+    case 'WRITE_FAILED':
+      return t('Không ghi được bản mới vào bộ nhớ của bộ điều khiển. Gửi lại, lỗi lặp lại thì nhờ kỹ thuật viên kiểm tra.')
+    default:
+      return t('Bản mới không được xác nhận sau 30 phút, có thể đã quay về bản cũ. Gửi lại khi Wi-Fi ổn định.')
+  }
 }

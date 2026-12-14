@@ -1,6 +1,7 @@
-import { InputHTMLAttributes, ReactNode, forwardRef, useId } from 'react'
+import { InputHTMLAttributes, ReactNode, forwardRef, useId, useState } from 'react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { cn } from '@/lib/cn'
-import { tr } from '@/i18n'
+import { t, tr } from '@/i18n'
 import FieldError from '@/components/ui/FieldError'
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -13,7 +14,10 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label: rawLabel, error: rawError, icon, errorInLabel, className, id, placeholder, ...props }, ref) => {
+  ({ label: rawLabel, error: rawError, icon, errorInLabel, className, id, placeholder, type, ...props }, ref) => {
+    // Ô mật khẩu có nút hiện/ẩn bên phải
+    const [isPasswordShown, setIsPasswordShown] = useState(false)
+    const isPassword = type === 'password'
     // Không có id hay name thì nhãn vẫn phải gắn vào ô (FE_Design a11y): id tự sinh
     const generatedId = useId()
     const inputId = id ?? props.name ?? generatedId
@@ -42,12 +46,27 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             id={inputId}
-            className={cn('input', icon && 'pl-10', error && 'border-alertRed focus:border-alertRed', className)}
+            type={isPassword && isPasswordShown ? 'text' : type}
+            className={cn('input', icon && 'pl-10', isPassword && 'pr-11', error && 'border-alertRed focus:border-alertRed', className)}
             placeholder={tr(placeholder)}
             {...props}
             aria-invalid={error ? true : props['aria-invalid']}
             aria-describedby={describedBy}
           />
+          {isPassword && (
+            <button
+              type="button"
+              onClick={() => setIsPasswordShown(shown => !shown)}
+              disabled={props.disabled}
+              aria-pressed={isPasswordShown}
+              aria-controls={inputId}
+              className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-warmGray transition-colors hover:text-charcoal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-charcoal/20 disabled:opacity-50"
+            >
+              {/* Tên nút để trong chữ ẩn, không dùng aria-label: getByLabel('Mật khẩu') của e2e sẽ khớp cả nút */}
+              <span className="sr-only">{isPasswordShown ? t('Ẩn mật khẩu') : t('Hiện mật khẩu')}</span>
+              {isPasswordShown ? <EyeSlashIcon size={18} aria-hidden /> : <EyeIcon size={18} aria-hidden />}
+            </button>
+          )}
         </div>
         {!(errorInLabel && label) && error && <FieldError id={errorId}>{error}</FieldError>}
       </div>

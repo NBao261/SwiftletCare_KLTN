@@ -19,6 +19,13 @@ function formatCount(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, getCurrentLanguage() === 'en' ? ',' : '.')
 }
 
+// Số chim ra / về là số ước đếm từ camera, không chính xác tuyệt đối: ghi dấu xấp xỉ "≈" trước số (user, 09/12/2026)
+export const APPROXIMATE_SIGN = '≈'
+
+function formatApproximateCount(value: number): string {
+  return `${APPROXIMATE_SIGN}${formatCount(value)}`
+}
+
 // Dòng trạng thái của thẻ camera: có phiên chiều thì số chim về, mới có phiên sáng thì số chim ra
 export function getCameraCountSummary(day: BirdCountDay | undefined): string {
   if (day?.has_evening) return t('{count} chim về', { count: formatCount(day.net_entry) })
@@ -29,8 +36,8 @@ export function getCameraCountSummary(day: BirdCountDay | undefined): string {
 // Hai dòng số đếm trên video: chim ra (phiên sáng, ròng) và chim vào (phiên chiều, ròng); phiên chưa có thì "_"
 export function formatBirdCountRows(day: BirdCountDay | undefined): { exitText: string; entryText: string } {
   return {
-    exitText: t('Chim ra: {count}', { count: day?.has_morning ? formatCount(day.net_exit) : '_' }),
-    entryText: t('Chim vào: {count}', { count: day?.has_evening ? formatCount(day.net_entry) : '_' }),
+    exitText: t('Chim ra: {count}', { count: day?.has_morning ? formatApproximateCount(day.net_exit) : '_' }),
+    entryText: t('Chim vào: {count}', { count: day?.has_evening ? formatApproximateCount(day.net_entry) : '_' }),
   }
 }
 
@@ -48,8 +55,8 @@ export function isForbiddenError(error: unknown): boolean {
 // phiên chưa có hoặc tỷ lệ null thì "_"
 export function formatBirdDayFigures(day: BirdCountDay | undefined): { exitText: string; entryText: string; rateText: string } {
   return {
-    exitText: day?.has_morning ? formatCount(day.net_exit) : '_',
-    entryText: day?.has_evening ? formatCount(day.net_entry) : '_',
+    exitText: day?.has_morning ? formatApproximateCount(day.net_exit) : '_',
+    entryText: day?.has_evening ? formatApproximateCount(day.net_entry) : '_',
     rateText: day?.return_rate === null || day?.return_rate === undefined ? '_' : formatPercentValue(day.return_rate, 0),
   }
 }

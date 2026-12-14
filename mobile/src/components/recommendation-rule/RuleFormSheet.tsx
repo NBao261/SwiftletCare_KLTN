@@ -29,15 +29,13 @@ interface RuleFormSheetProps {
   isEditing: boolean
   isSaving: boolean
   error: string | null
-  // Chủ trại trên farm có chuyên gia: luật lưu xong sẽ tắt, chờ chuyên gia bật (BR-22)
-  awaitsExpert: boolean
   onSave: (draft: RuleDraft) => void
   onClose: () => void
 }
 
 // Form viết hoặc sửa luật khuyến nghị (EXPERT-FR-016) trong một sheet: điều kiện (chỉ số, ≥ / ≤, giá trị, số ngày liền), việc khi
 // chủ trại chấp nhận (mở phiếu công việc có tiêu đề, hoặc đổi một ngưỡng / hệ số), nguồn của luật. Kiểm cùng luật với backend
-export function RuleFormSheet({ visible, initialDraft, isEditing, isSaving, error, awaitsExpert, onSave, onClose }: RuleFormSheetProps) {
+export function RuleFormSheet({ visible, initialDraft, isEditing, isSaving, error, onSave, onClose }: RuleFormSheetProps) {
   const palette = usePalette()
   const [draft, setDraft] = useState(initialDraft)
   const [isSubmitted, setSubmitted] = useState(false)
@@ -195,11 +193,6 @@ export function RuleFormSheet({ visible, initialDraft, isEditing, isSaving, erro
         multiline
         error={shown('source')}
       />
-      {awaitsExpert && (
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Luật lưu xong sẽ tắt, chờ chuyên gia bật.')}
-        </Text>
-      )}
       <FormMessage message={error} />
       <Button label={t('Lưu luật')} onPress={submit} loading={isSaving} />
     </BottomSheet>

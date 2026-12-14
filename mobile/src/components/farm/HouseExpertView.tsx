@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
-import { CaretRightIcon, ChartLineIcon, GearSixIcon } from 'phosphor-react-native'
+import { CaretRightIcon, ChartLineIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { RetryLine } from '@/components/common/RetryLine'
 import { ActuatorSection } from '@/components/farm/ActuatorSection'
@@ -16,6 +16,7 @@ import { OptionSheet } from '@/components/farm/OptionSheet'
 import { ZoneTabs } from '@/components/farm/ZoneTabs'
 import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
 import { HealthDayCard } from '@/components/health/HealthDayCard'
+import { HomeLinkRow } from '@/components/home/HomeLinkRow'
 import { HomeSection } from '@/components/home/HomeSection'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ExpertQueueSections } from '@/components/review/ExpertQueueSections'
@@ -37,11 +38,13 @@ import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useReturnBack } from '@/hooks/navigation/useReturnBack'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
+import { useAuthStore } from '@/stores/authStore'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
 import type { ExpertQueueKind } from '@/types'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
 import { sortAlerts } from '@/utils/alertList.utils'
 import { t } from '@/utils/i18n.utils'
+import { canPerform } from '@/utils/permission.utils'
 import type { QueueGroupId } from '@/utils/pendingWork.utils'
 
 // Cao bằng lưới cảm biến 2 cột × 3 hàng (mỗi ô khoảng 82, 2 khoảng 8)
@@ -138,6 +141,14 @@ export function HouseExpertView() {
       params: { houseId, zoneId: detail.zone?._id ?? '', returnTo: buildHouseReturnTo(houseId), ...extra },
     })
   const openSettings = () => router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId } })
+  // Xem lại phiên đếm đã ghi của nhà (VISION-FR-021) và nhật ký relay của Zone đang chọn (ENV-FR-031, ANALYTICS-FR-018): chuyên gia
+  // chỉ xem, dùng chung trang với chủ trại
+  const user = useAuthStore(state => state.user)
+  const canReplay = canPerform(user, 'viewCameraReplay') && detail.cameras.length > 0
+  const openReplay = () => router.push({ pathname: '/camera-replay', params: { houseId } })
+  const relayLogZone = canPerform(user, 'viewRelayLog') ? detail.zone : null
+  const openRelayLog = (zone: { _id: string; name: string }) =>
+    router.push({ pathname: '/relay-log/[zoneId]', params: { zoneId: zone._id, zoneName: zone.name } })
   const settingsPendingCount = pendingWork.items.filter(
     item => item.houseId === houseId && SETTINGS_PENDING_KINDS.includes(item.kind),
   ).length
@@ -229,6 +240,17 @@ export function HouseExpertView() {
         isActive={isFocused && !isSheetOpen && tab === 'monitor'}
       />
       <BirdCountStrip today={detail.today} onPress={() => openAnalytics({ tab: 'birds' })} />
+      {canReplay && (
+        <Card style={styles.linkCard}>
+          <HomeLinkRow
+            icon={ClockCounterClockwiseIcon}
+            title={t('Xem lại phiên đếm')}
+            summary={t('Video phiên sáng và chiều của 15 ngày gần nhất')}
+            onPress={openReplay}
+            accessibilityHint={t('Mở trang xem lại video phiên đếm')}
+          />
+        </Card>
+      )}
       {detail.zone && (
         <ZoneTabs
           zones={detail.zones}
@@ -248,6 +270,7 @@ export function HouseExpertView() {
         telemetry={detail.telemetry}
         zoneAlerts={detail.zoneAlerts}
         onSelectRelay={() => undefined}
+        onOpenRelayLog={relayLogZone ? () => openRelayLog(relayLogZone) : undefined}
       />
     </>
   )
@@ -333,6 +356,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.xs, gap: Spacing.md },
   list: { gap: Spacing.sm },
   emptyCard: { paddingVertical: Spacing.md },
+  linkCard: { padding: 0, overflow: 'hidden' },
   // Khung "không có cảnh báo" bấm được: chữ bên trái, mũi tên bên phải
   summaryRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   flex: { flex: 1 },

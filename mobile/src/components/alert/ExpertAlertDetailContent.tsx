@@ -28,7 +28,13 @@ import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import type { Alert, RelayName } from '@/types'
-import { describeAlertDetail, getAutoCloseText, isEnvironmentAlert } from '@/utils/alertDetail.utils'
+import {
+  describeAlertDetail,
+  getAutoCloseText,
+  getForecastOutcome,
+  getForecastOutcomeLabel,
+  isEnvironmentAlert,
+} from '@/utils/alertDetail.utils'
 import { isInferredAlert } from '@/utils/alertList.utils'
 import { formatDateTime } from '@/utils/date.utils'
 import { withSimulatedLabel } from '@/utils/device.utils'
@@ -130,6 +136,8 @@ export function ExpertAlertDetailContent({
   const canControl = canPerform(user, 'controlRelay') && isEnvironmentAlert(alert) && controllers.length > 0
   const selectedController = controllers.find(node => node._id === relaySelection?.controllerId) ?? null
   const detailLines = describeAlertDetail(alert)
+  // Cảnh báo "Sắp vượt ngưỡng" đã tự đóng: số đo cho biết dự báo trúng hay trượt (ALERT-FR-011, G-41)
+  const forecastOutcome = getForecastOutcome(alert)
   const occurrences = alert.occurrence_count ?? 1
   const verdict = alert.expert_verdict
   // Vị trí như web: nhà › tầng (mã thiết bị ở dòng Thiết bị riêng)
@@ -194,6 +202,13 @@ export function ExpertAlertDetailContent({
                 count: occurrences,
                 time: formatDateTime(alert.last_seen_at ?? alert.created_at),
               })}
+            />
+          )}
+          {forecastOutcome && (
+            <StatRow
+              label={t('Kết quả dự báo')}
+              value={getForecastOutcomeLabel(forecastOutcome)}
+              isWarning={forecastOutcome === 'REACHED'}
             />
           )}
           {alert.resolved_at && <StatRow label={t('Đóng lúc')} value={formatDateTime(alert.resolved_at)} />}

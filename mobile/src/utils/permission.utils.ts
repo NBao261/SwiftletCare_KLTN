@@ -34,11 +34,18 @@ export type PermissionAction =
   | 'viewBell'
   | 'viewHealthReports'
   | 'viewAlertEvidence'
+  | 'viewCameraReplay'
+  | 'manageInstallationPlan'
+  | 'manageHouseTechnicians'
+  | 'receiveInstallation'
+  | 'viewRelayLog'
   | 'viewControlSuggestion'
   | 'limitedToAssignedHouses'
   | 'viewFarmMembers'
   | 'manageFarmMembers'
   | 'drawCountingRing'
+  | 'viewCountingRing'
+  | 'editCountingRingAfterTap'
   | 'answerOnsiteCheck'
   | 'viewWorkOrders'
   | 'workOnWorkOrder'
@@ -49,6 +56,7 @@ export type PermissionAction =
   | 'confirmHarvest'
   | 'restartController'
   | 'reconfigureWifi'
+  | 'retryControllerOta'
   | 'setHouseStage'
   | 'viewHouseTechnicians'
   | 'createWorkOrder'
@@ -61,7 +69,6 @@ export type PermissionAction =
   | 'viewDisagreements'
   | 'viewHealthLevels'
   | 'viewFarmOverview'
-  | 'proposeWeatherRules'
   | 'remindExpert'
   | 'editQuietHours'
   | 'viewExpertQueue'
@@ -71,6 +78,7 @@ export type PermissionAction =
   | 'viewConfigProfiles'
   | 'editConfigProfileDraft'
   | 'decideConfigProfile'
+  | 'decideParameterProposal'
   | 'applyConfigProfile'
   | 'viewRecommendationRules'
   | 'editRecommendationRules'
@@ -81,6 +89,7 @@ export type PermissionAction =
   | 'commentMaintenancePlan'
   | 'viewTechnicianWork'
   | 'manageMaintenancePlans'
+  | 'pickPhotoFromLibrary'
 
 // Role được làm từng thao tác (Report 3 §2.4); Admin không vào app. Farm Technician (G-20) chỉ thấy và thao tác trên nhà được
 // giao — backend chỉ trả nhà, tầng, thiết bị, cảnh báo của các nhà đó và trả 403 ở nhà khác (AUTH-FR-013)
@@ -119,18 +128,21 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   deleteHouse: ['FARM_OWNER'],
   // Ghim nhà lên đầu danh sách (GET/PUT/DELETE /farms/houses/…/pin): ba vai trò của mobile, kỹ thuật viên chỉ nhà được giao
   pinHouse: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
-  // Ngưỡng và hệ số bộ điều khiển fuzzy thuộc farm: chủ trại và chuyên gia sửa (ENV-FR-006, ENV-FR-021)
-  editThresholds: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  editFuzzyTuning: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  // Tham số phát hiện của zone và mức giảm tỷ lệ về tổ của nhà (EXPERT-FR-008): chuyên gia và chủ trại; farm có chuyên gia
-  // thì thay đổi của chủ trại áp ngay và mở mục duyệt (BR-22 nhóm A)
-  editDetectionTuning: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  editBirdCountTuning: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  // Vẽ vòng đếm của camera (VISION-FR-018, Report 3 §2.4): chuyên gia, chủ trại và kỹ thuật viên của nhà có camera (backend
-  // 403 ở nhà khác); farm có chuyên gia thì vòng của chủ trại áp ngay và mở mục duyệt (BR-22 nhóm A)
-  drawCountingRing: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
-  // Áp dụng gợi ý hệ số (EXPERT-FR-011): chuyên gia; chủ trại chỉ khi farm chưa có chuyên gia (BR-22, xem FARM_OWNER_WITHOUT_EXPERT)
-  applyCoefficientSuggestion: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Tham số của BR-22 nhóm A, B (Report 3 4.10.0, 09/12/2026): chỉ chuyên gia đặt, ở mọi farm. Farm chưa có chuyên gia thì giá trị
+  // giữ nguyên tới khi có chuyên gia; chủ trại chỉ xem (backend 403). Ngưỡng, hệ số fuzzy (ENV-FR-006, 021), tham số phát hiện
+  // của zone và mức giảm tỷ lệ về tổ của nhà (EXPERT-FR-008)
+  editThresholds: ['DOMAIN_EXPERT'],
+  editFuzzyTuning: ['DOMAIN_EXPERT'],
+  editDetectionTuning: ['DOMAIN_EXPERT'],
+  editBirdCountTuning: ['DOMAIN_EXPERT'],
+  // Vẽ, chỉnh, xoá vòng đếm của camera (VISION-FR-018): chỉ chuyên gia. Chủ trại xem; kỹ thuật viên không thấy nút vòng đếm
+  drawCountingRing: ['DOMAIN_EXPERT'],
+  // Mở màn vòng đếm để xem vòng đang dùng và lịch sử (Report 3 §2.4 "read"): chủ trại chỉ xem
+  viewCountingRing: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Màn vòng đếm mở ở chế độ xem, bấm "Sửa vòng đếm" mới chỉnh (user, 09/12/2026): chuyên gia
+  editCountingRingAfterTap: ['DOMAIN_EXPERT'],
+  // Áp dụng gợi ý hệ số (EXPERT-FR-011): chỉ chuyên gia, ở mọi farm (Report 3 4.10.0)
+  applyCoefficientSuggestion: ['DOMAIN_EXPERT'],
   // Viết kết luận báo cáo (EXPERT-FR-006): chỉ chuyên gia
   writeConclusion: ['DOMAIN_EXPERT'],
   // Chấm, bỏ qua, ghi chú trạng thái ngày của nhà (EXPERT-FR-012, BR-31, Report 3 4.2.0): Farm Owner và Farm Technician của
@@ -161,6 +173,8 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   restartController: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Cài lại Wi-Fi khi nhà yến đổi Wi-Fi (FARM-FR-003b): chủ trại và kỹ thuật viên nhà được giao, ngay tại nhà yến
   reconfigureWifi: ['FARM_OWNER', 'FARM_TECHNICIAN'],
+  // Gửi lại bản firmware Quản trị viên đã gửi mà không lên được (POST …/ota/retry, FARM-FR-013); mới có ở sheet của kỹ thuật viên
+  retryControllerOta: ['FARM_OWNER', 'FARM_TECHNICIAN'],
   // Đặt giai đoạn nhà Đang dẫn dụ / Đã có chim (FARM-FR-014): chủ trại và chuyên gia; kỹ thuật viên chỉ xem
   setHouseStage: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Tên kỹ thuật viên phụ trách nhà (AUTH-FR-013): chủ trại thấy cả danh sách thành viên; giao, đổi người làm ở web
@@ -174,12 +188,11 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   viewRecommendations: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
   // Chấp nhận hoặc từ chối khuyến nghị (EXPERT-FR-018): chỉ chủ trại
   decideRecommendation: ['FARM_OWNER'],
-  // Luật bù thời tiết (ENV-FR-030): chuyên gia đặt; chủ trại đặt thẳng chỉ khi farm chưa có chuyên gia, có thì gửi đề xuất
-  // (BR-22 nhóm B). Lịch đếm (VISION-FR-019), mức chỉ số sức khỏe: chuyên gia và chủ trại (nhóm A). Kỹ thuật viên chỉ xem luật
-  // và lịch
-  editWeatherRules: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  editCountingSchedule: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  editHealthLevels: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Luật bù thời tiết (ENV-FR-030), lịch đếm (VISION-FR-019), mức chỉ số sức khỏe (EXPERT-FR-022): chỉ chuyên gia đặt, ở mọi farm
+  // (Report 3 4.10.0); chủ trại và kỹ thuật viên chỉ xem
+  editWeatherRules: ['DOMAIN_EXPERT'],
+  editCountingSchedule: ['DOMAIN_EXPERT'],
+  editHealthLevels: ['DOMAIN_EXPERT'],
   // Xem ngày lệch và độ khớp (EXPERT-FR-022, ANALYTICS-FR-014): chủ trại dù farm có chuyên gia hay không (api-spec, như web),
   // chuyên gia; kỹ thuật viên 403
   viewDisagreements: ['FARM_OWNER', 'DOMAIN_EXPERT'],
@@ -192,8 +205,6 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Xem màn Kiểm chứng cảnh báo (như trang cùng tên của web, EXPERT_DECISION_ROLES): chủ trại dù farm có chuyên gia hay không — có
   // chuyên gia thì chủ trại nhắc, không thì kết luận (setAlertVerdict) — và chuyên gia; kỹ thuật viên không
   viewAlertVerdicts: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  // Gửi bộ luật thời tiết cho chuyên gia duyệt (POST …/weather-rules/proposal): chủ trại trên farm có chuyên gia (BR-22 nhóm B)
-  proposeWeatherRules: ['FARM_OWNER'],
   // Nhắc chuyên gia kết luận cảnh báo suy luận, báo cáo, mùa vụ (POST /expert-activity/reminders): chủ trại trên farm có chuyên
   // gia (BR-22 nhóm C)
   remindExpert: ['FARM_OWNER'],
@@ -206,17 +217,19 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   viewHealthEvaluation: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Chia sẻ báo cáo sức khỏe ra PDF / CSV (EXPERT-FR-013): chủ trại, chuyên gia; kỹ thuật viên ở nhà được giao (backend lọc nhà)
   exportHealthReport: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
-  // Hồ sơ cấu hình (EXPERT-FR-014, 015): chủ trại và chuyên gia xem, soạn bản nháp; chỉ chuyên gia duyệt và lưu trữ (kể cả farm chưa
-  // có chuyên gia, backend 403 với chủ trại); chỉ chủ trại áp hồ sơ cho các nhà
+  // Hồ sơ cấu hình (EXPERT-FR-014, 015): chủ trại và chuyên gia xem; chỉ chuyên gia soạn, duyệt và lưu trữ, ở mọi farm (Report 3
+  // 4.10.0, backend 403 với chủ trại); chỉ chủ trại áp hồ sơ đã duyệt cho các nhà
   viewConfigProfiles: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  editConfigProfileDraft: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  editConfigProfileDraft: ['DOMAIN_EXPERT'],
   decideConfigProfile: ['DOMAIN_EXPERT'],
+  // Áp hoặc bác đề xuất sửa thông số từ hiện trường (OPS-FR-010, EXPERT-FR-023): chỉ chuyên gia; farm chưa có chuyên gia thì đề
+  // xuất chờ (Report 3 4.10.0)
+  decideParameterProposal: ['DOMAIN_EXPERT'],
   applyConfigProfile: ['FARM_OWNER'],
-  // Luật khuyến nghị (EXPERT-FR-016): chủ trại và chuyên gia xem, viết, sửa; farm có chuyên gia thì luật của chủ trại tắt, chờ chuyên
-  // gia bật (BR-22 nhóm B), nên chủ trại chỉ bật / tắt được khi farm chưa có chuyên gia
+  // Luật khuyến nghị (EXPERT-FR-016): chủ trại và chuyên gia xem; chỉ chuyên gia viết, sửa, bật / tắt, ở mọi farm (Report 3 4.10.0)
   viewRecommendationRules: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  editRecommendationRules: ['FARM_OWNER', 'DOMAIN_EXPERT'],
-  activateRecommendationRule: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  editRecommendationRules: ['DOMAIN_EXPERT'],
+  activateRecommendationRule: ['DOMAIN_EXPERT'],
   // Lịch sử quyết định của chuyên gia (EXPERT-FR-009): chủ trại xem để biết, chuyên gia xem việc của chính mình
   viewExpertActivity: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Duyệt, từ chối đề xuất luật thời tiết của chủ trại (POST …/weather-rules/proposal/approve|reject, BR-22 nhóm B): chuyên gia
@@ -246,6 +259,18 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   // Bằng chứng cảnh báo suy luận, gợi ý hệ số: backend chỉ cho chủ trại và chuyên gia (/alerts/{id}/evidence, /health-reports/preview,
   // /analytics/control/suggestion trả 403 cho kỹ thuật viên) — mở cho kỹ thuật viên khi backend mở
   viewAlertEvidence: ['FARM_OWNER', 'DOMAIN_EXPERT'],
+  // Xem lại phiên đếm đã ghi (VISION-FR-021): cả 3 role chỉ xem; kỹ thuật viên chỉ nhà được giao (backend 403 ở nhà khác)
+  viewCameraReplay: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
+  // Kế hoạch lắp đặt (FARM-FR-016…019): chủ trại lập, sửa, gửi, huỷ kế hoạch
+  manageInstallationPlan: ['FARM_OWNER'],
+  // Giao kỹ thuật viên vào nhà, đặt thợ chính, xếp lịch trực (AUTH-FR-013, 014): mọi chủ trại của farm, kể cả đồng sở hữu
+  manageHouseTechnicians: ['FARM_OWNER'],
+  // Nhận máy của kế hoạch lắp đặt bằng quét nhãn, báo thiếu hay hỏng (FARM-FR-018, 019): chủ trại và kỹ thuật viên của nhà được
+  // giao (backend 403 ở nhà khác); kỹ thuật viên không lập, sửa, gửi hay huỷ kế hoạch
+  receiveInstallation: ['FARM_OWNER', 'FARM_TECHNICIAN'],
+  // Nhật ký relay và rà soát đóng cắt (ENV-FR-031, ANALYTICS-FR-018, 019): cả 3 role chỉ xem; kỹ thuật viên chỉ nhà được giao và
+  // không mở đề xuất hệ số (getProposalsTarget trả null)
+  viewRelayLog: ['FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'],
   viewControlSuggestion: ['FARM_OWNER', 'DOMAIN_EXPERT'],
   // Chỉ thấy các nhà được giao (AUTH-FR-013): danh sách trống nghĩa là chưa được giao nhà, không phải farm chưa có nhà
   limitedToAssignedHouses: ['FARM_TECHNICIAN'],
@@ -253,19 +278,17 @@ const ALLOWED_ROLES: Record<PermissionAction, readonly Role[]> = {
   viewFarmMembers: ['FARM_OWNER'],
   // Mời, gỡ thành viên (AUTH-FR-005, EXPERT-FR-001): Farm Owner và phải là chủ chính, xem PRIMARY_OWNER_ONLY
   manageFarmMembers: ['FARM_OWNER'],
+  // Chọn ảnh từ thư viện của máy ngoài chụp bằng camera, như ô chọn file của web (10/12/2026): chủ trại trước; kỹ thuật viên vẫn
+  // chụp tại chỗ
+  pickPhotoFromLibrary: ['FARM_OWNER'],
 }
 
-// Thao tác chủ trại chỉ được làm khi farm chưa có chuyên gia (BR-22 nhóm B, C); có chuyên gia thì chuyên gia duyệt hoặc kết luận.
-// Nhóm A (tham số, lịch đếm, vòng đếm) chủ trại luôn sửa được, farm có chuyên gia thì backend mở mục duyệt
-const FARM_OWNER_WITHOUT_EXPERT: ReadonlySet<PermissionAction> = new Set([
-  'activateRecommendationRule',
-  'applyCoefficientSuggestion',
-  'setAlertVerdict',
-  'editWeatherRules',
-])
+// Thao tác chủ trại chỉ được làm khi farm chưa có chuyên gia (BR-22, Report 3 4.10.0): chỉ còn kết luận cảnh báo suy luận. Tham số,
+// luật, hồ sơ và đề xuất là của chuyên gia ở mọi farm (ALLOWED_ROLES chỉ có DOMAIN_EXPERT)
+const FARM_OWNER_WITHOUT_EXPERT: ReadonlySet<PermissionAction> = new Set(['setAlertVerdict'])
 
-// Thao tác chủ trại chỉ làm khi farm có chuyên gia (BR-22): gửi chuyên gia duyệt, nhắc chuyên gia; farm chưa có thì chủ tự quyết
-const FARM_OWNER_WITH_EXPERT: ReadonlySet<PermissionAction> = new Set(['proposeWeatherRules', 'remindExpert'])
+// Thao tác chủ trại chỉ làm khi farm có chuyên gia (BR-22 nhóm C): nhắc chuyên gia; farm chưa có thì chủ tự quyết
+const FARM_OWNER_WITH_EXPERT: ReadonlySet<PermissionAction> = new Set(['remindExpert'])
 
 // Thao tác backend chỉ cho Primary Owner (người tạo farm); đồng sở hữu chỉ xem
 const PRIMARY_OWNER_ONLY: ReadonlySet<PermissionAction> = new Set(['manageFarmMembers'])
