@@ -3203,7 +3203,6 @@ export const EN_TRANSLATIONS: Record<string, string> = {
     'An installation work order cannot be cancelled on its own. If the device already set up is damaged, replace it in the house settings; cancel the installation plan if it is no longer needed.',
   'Phiếu lắp đặt không huỷ riêng được. Thiết bị hỏng thì ghi Hỏng ở một mục checklist; không lắp nữa thì huỷ kế hoạch lắp đặt.':
     'An installation work order cannot be cancelled on its own. Mark a checklist item defective if the device is damaged; cancel the installation plan if it is no longer needed.',
-  'Xem kế hoạch lắp đặt': 'View installation plan',
   'Chờ thiết bị thay': 'Waiting for a replacement',
   'Danh sách kiểm lắp đặt': 'Installation checklist',
   'Đã ghi, đã xin Quản trị viên cấp thiết bị thay': 'Saved; a replacement was requested from the Administrator',
