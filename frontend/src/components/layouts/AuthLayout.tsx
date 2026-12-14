@@ -36,7 +36,8 @@ export default function AuthLayout(): JSX.Element {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <img id={AUTH_LOGO_ICON_ID} src="/Logo_SCare_Icon.png" alt="" className="h-10 w-10 shrink-0 rounded-[10px] object-cover" />
-              <img id={AUTH_LOGO_TEXT_ID} src="/Logo_SCare_Text.png" alt="SwiftletCare" className="h-8 w-auto shrink-0" />
+              {/* Màn hẹp: nút quay lại cần chỗ nên trang khác đăng nhập chỉ giữ icon logo */}
+              <img id={AUTH_LOGO_TEXT_ID} src="/Logo_SCare_Text.png" alt="SwiftletCare" className={cn('h-8 w-auto shrink-0', !isLogin && 'hidden sm:block')} />
             </div>
             {!isLogin && <AuthBackLink />}
           </div>

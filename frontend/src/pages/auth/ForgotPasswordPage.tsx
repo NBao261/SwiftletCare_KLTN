@@ -28,16 +28,23 @@ export default function ForgotPasswordPage(): JSX.Element {
     forgotPassword.mutate(email, { onSuccess: () => setIsCodeSent(true) });
   }
 
-  // Gửi mã mới: mã cũ hết hiệu lực, máy chủ chỉ giữ mã gửi sau cùng
-  function handleResend(): void {
+  // Mã cũ hết hiệu lực khi gửi mã mới hay đổi email: xoá mã đã nhập và lỗi đặt lại cũ
+  function clearCodeStep(): void {
+    setToken('');
+    setIsSubmitted(false);
     setIsCodeResent(false);
+    resetPassword.reset();
+  }
+
+  // Gửi mã mới: máy chủ chỉ giữ mã gửi sau cùng
+  function handleResend(): void {
+    clearCodeStep();
     forgotPassword.mutate(email, { onSuccess: () => setIsCodeResent(true) });
   }
 
   function handleChangeEmail(): void {
+    clearCodeStep();
     setIsCodeSent(false);
-    setIsCodeResent(false);
-    setToken('');
     forgotPassword.reset();
   }
 
