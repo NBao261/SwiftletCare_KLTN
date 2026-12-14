@@ -59,7 +59,6 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
   const registerCameraNode = useRegisterCameraNode()
   const replaceSensorNode = useReplaceSensorNode()
   const [mode, setMode] = useState<SheetMode>('scan')
-  const [scanAttempt, setScanAttempt] = useState(0)
   // Câu dưới khung quét: chỉ câu đã chọn khu vực theo mã tầng là thành công, còn lại là quét nhầm
   const [scanNotice, setScanNotice] = useState<{ text: string; tone: 'error' | 'success' } | null>(null)
   const [deviceId, setDeviceId] = useState(target && target.kind !== 'replace' ? (target.expectedDeviceId ?? '') : '')
@@ -92,8 +91,6 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
     return true
   }
 
-  const restartScan = () => setScanAttempt(attempt => attempt + 1)
-
   // Quét ở bước đầu: nhãn thiết bị thì sang xem lại; mã tầng (controller) thì nhớ khu vực rồi quét tiếp nhãn
   const handleScanned = (data: string) => {
     const label = parseDeviceLabel(data)
@@ -112,11 +109,9 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
           tone: 'success',
         })
       }
-      restartScan()
       return
     }
     setScanNotice({ text: getWrongCodeNotice(Boolean(scannedZoneId)), tone: 'error' })
-    restartScan()
   }
 
   // Quét nhầm mã ở bước quét nhãn: mã tầng khi không cần (camera gắn nhà, thiết bị thay vào đúng khu vực cũ) hoặc mã lạ
@@ -132,15 +127,12 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
     const scannedZoneId = parseZoneCode(data)
     if (!scannedZoneId) {
       setScanNotice({ text: t('Mã này không phải mã tầng SwiftletCare'), tone: 'error' })
-      restartScan()
       return
     }
     if (applyZoneCode(scannedZoneId)) {
       setScanNotice(null)
       setMode('form')
-      return
     }
-    restartScan()
   }
 
   const submit = () => {
@@ -191,7 +183,7 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
 
   const renderScan = () => (
     <View style={styles.body}>
-      <QrScanner key={scanAttempt} onScanned={handleScanned} />
+      <QrScanner onScanned={handleScanned} />
       <FormMessage message={scanNotice?.text ?? null} tone={scanNotice?.tone} />
       <Text variant="small" color={palette.textSecondary}>
         {isCamera
@@ -212,7 +204,7 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
 
   const renderZoneScan = () => (
     <View style={styles.body}>
-      <QrScanner key={`zone-${scanAttempt}`} onScanned={handleZoneScanned} />
+      <QrScanner onScanned={handleZoneScanned} />
       <FormMessage message={scanNotice?.text ?? null} tone={scanNotice?.tone} />
       <Text variant="small" color={palette.textSecondary}>
         {t('Đưa mã QR dán ở tầng vào giữa khung')}
