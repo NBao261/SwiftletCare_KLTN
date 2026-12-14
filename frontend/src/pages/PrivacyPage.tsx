@@ -20,7 +20,7 @@ export default function PrivacyPage(): JSX.Element | null {
   if (isAuthenticated) return <Navigate to="/settings?tab=privacy" replace />;
 
   return (
-    <div className="min-h-screen bg-[url('/Background_auth.png')] bg-cover bg-fixed bg-center p-4 sm:p-8">
+    <div className="min-h-screen bg-[url('/Background_auth.webp')] bg-cover bg-fixed bg-center p-4 sm:p-8">
       <article className="mx-auto max-w-6xl rounded-3xl bg-white px-6 py-6 shadow-popover sm:px-10 sm:py-8">
         <div className="mb-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

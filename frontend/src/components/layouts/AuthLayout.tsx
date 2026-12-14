@@ -1,13 +1,15 @@
 import { Suspense, type ReactNode } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
+import { BirdIcon, HeartbeatIcon, ThermometerSimpleIcon } from '@phosphor-icons/react';
+
 import AuthBackLink from '@/components/auth/AuthBackLink';
-import { IconHumidity, IconSound, IconTemp } from '@/components/ui/icons';
+import { t } from '@/i18n';
 import { cn } from '@/lib/cn';
 import { AUTH_LOGO_ICON_ID, AUTH_LOGO_TEXT_ID } from '@/stores/loginSplashStore';
 
 // Ảnh nền màn xác thực, dùng cho cả nền trang lẫn khung ảnh
-const AUTH_BACKGROUND_CLASS = "bg-[url('/Background_auth.png')] bg-cover bg-center";
+const AUTH_BACKGROUND_CLASS = "bg-[url('/Background_auth.webp')] bg-cover bg-center";
 // Mỗi nửa khung trắng: rộng nửa khung trừ lề 12px hai bên và khe 12px ở giữa
 const HALF_PANE_CLASS = 'lg:absolute lg:inset-y-3 lg:w-[calc(50%-1.125rem)]';
 // Hiệu ứng trượt giữa 2 nửa khung (quãng trượt = rộng 1 nửa + khe 12px)
@@ -57,27 +59,26 @@ export default function AuthLayout(): JSX.Element {
           )}
         >
           {/* Lớp tối dần từ trên xuống để chữ trắng đọc rõ trên nền trời sáng */}
-          <span className="absolute inset-0 bg-gradient-to-b from-charcoal/70 via-charcoal/20 to-transparent" aria-hidden />
+          <span className="absolute inset-0 bg-gradient-to-b from-charcoal/80 via-charcoal/35 to-transparent" aria-hidden />
 
           <div className="relative flex w-full flex-col items-center justify-between px-10 py-12 text-center">
             <div className="max-w-md">
-              <p className="text-small font-semibold text-white/70">Hệ thống giám sát nhà yến</p>
+              <p className="text-small font-semibold text-white/70">{t('Hệ thống giám sát nhà yến')}</p>
               <p className="mt-3 text-3xl font-bold leading-tight tracking-tight text-white">
-                Vi khí hậu ổn định,
+                {t('Vi khí hậu ổn định,')}
                 <br />
-                đàn yến ở lại.
+                {t('đàn yến ở lại.')}
               </p>
               <p className="mt-4 text-sm leading-relaxed text-white/80">
-                Theo dõi nhiệt độ, độ ẩm, khí NH3/CO2 và âm thanh theo thời gian thực; hệ thống tự điều khiển phun
-                sương, thông gió và loa ru ngay cả khi mất kết nối Internet.
+                {t('Theo dõi trực tiếp nhiệt độ, độ ẩm, NH3, CO2 và tiếng ồn của từng nhà yến. Bộ điều khiển tự chạy phun sương, quạt theo ngưỡng của từng Zone và phát loa ru theo lịch, kể cả khi mất kết nối Internet.')}
               </p>
             </div>
 
-            {/* Thẻ kính mờ nêu 3 chỉ số được giám sát: không ghi số vì ngưỡng do Domain Expert đặt riêng từng nhà */}
+            {/* Thẻ kính mờ nêu 3 việc chính của hệ thống: không ghi số vì ngưỡng do Domain Expert đặt riêng từng nhà */}
             <div className="glass-panel grid w-full max-w-md grid-cols-3 gap-3 rounded-2xl p-3 shadow-glass backdrop-blur-xl">
-              <StatChip icon={<IconTemp width={16} height={16} />} label="Nhiệt độ" />
-              <StatChip icon={<IconHumidity width={16} height={16} />} label="Độ ẩm" />
-              <StatChip icon={<IconSound width={16} height={16} />} label="Âm thanh" />
+              <StatChip icon={<ThermometerSimpleIcon size={16} weight="bold" />} label={t('Vi khí hậu')} />
+              <StatChip icon={<BirdIcon size={16} weight="bold" />} label={t('Đếm chim')} />
+              <StatChip icon={<HeartbeatIcon size={16} weight="bold" />} label={t('Sức khoẻ')} />
             </div>
           </div>
         </div>
@@ -98,7 +99,7 @@ function StatChip({ icon, label }: StatChipProps): JSX.Element {
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-limeMist text-charcoal">
         {icon}
       </span>
-      <span className="truncate text-sm font-semibold text-charcoal">{label}</span>
+      <span className="text-sm font-semibold leading-snug text-charcoal">{label}</span>
     </div>
   );
 }

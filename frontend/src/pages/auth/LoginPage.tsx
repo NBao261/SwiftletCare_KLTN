@@ -17,6 +17,8 @@ export default function LoginPage(): JSX.Element {
   const returnTo = searchParams.get('returnTo') ?? undefined;
   const [email, setEmail] = useState(searchParams.get('email') ?? '');
   const [password, setPassword] = useState('');
+  // ?reset=1: vừa đặt lại mật khẩu ở trang Quên mật khẩu
+  const isPasswordReset = searchParams.get('reset') === '1';
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault();
@@ -33,6 +35,11 @@ export default function LoginPage(): JSX.Element {
     <>
       <h1 className="text-center text-h1 font-bold tracking-tight text-charcoal">{t('Đăng nhập')}</h1>
       <p className="mt-1.5 text-center text-sm text-warmGray">{t('Giám sát và điều khiển nhà yến từ xa')}</p>
+      {isPasswordReset && (
+        <p className="mt-6 rounded-xl bg-limeMist p-3 text-xs font-medium text-charcoal">
+          {t('Đã đặt lại mật khẩu. Đăng nhập bằng mật khẩu mới.')}
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="mt-8 flex flex-col gap-4">
         <Input
@@ -45,7 +52,7 @@ export default function LoginPage(): JSX.Element {
           onChange={event => setEmail(event.target.value)}
         />
         <Input
-          label="Mật khẩu"
+          label={t('Mật khẩu')}
           name="password"
           type="password"
           required
@@ -61,10 +68,13 @@ export default function LoginPage(): JSX.Element {
         </Link>
         {errorMessage && <ErrorNotice>{errorMessage}</ErrorNotice>}
         <Button type="submit" size="lg" loading={login.isPending} className="mt-2 w-full">
-          Đăng nhập
+          {t('Đăng nhập')}
         </Button>
       </form>
-      <Link to="/privacy" className="mt-6 self-center text-xs text-warmGray underline underline-offset-2 hover:text-charcoal">
+      <p className="mt-6 text-center text-xs leading-relaxed text-warmGray">
+        {t('Chưa có tài khoản? Quản trị viên tạo tài khoản cho chủ nhà yến, các thành viên khác tham gia qua thư mời.')}
+      </p>
+      <Link to="/privacy" className="mt-3 self-center text-xs text-warmGray underline underline-offset-2 hover:text-charcoal">
         {t('Chính sách quyền riêng tư')}
       </Link>
     </>
