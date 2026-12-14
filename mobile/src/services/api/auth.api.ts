@@ -29,6 +29,9 @@ export const authApi = {
       accessToken ? { headers: { Authorization: `Bearer ${accessToken}` } } : undefined,
     ),
 
+  // Tài khoản đang đăng nhập (GET /auth/me): liên kết Telegram, kênh thông báo, yêu cầu xoá như trên máy chủ lúc này
+  me: () => apiClient.get<ApiResponse<User>>(ENDPOINTS.AUTH_ME),
+
   forgotPassword: (email: string) => apiClient.post(ENDPOINTS.AUTH_FORGOT_PASSWORD, { email }),
 
   resetPassword: (payload: ResetPasswordPayload) => apiClient.post(ENDPOINTS.AUTH_RESET_PASSWORD, payload),
