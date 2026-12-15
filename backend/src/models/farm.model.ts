@@ -39,7 +39,7 @@ const farmSchema = new Schema<IFarm>(
     }],
     is_deleted: { type: Boolean, default: false },
   },
-  { timestamps: { createdAt: 'created_at' } }
+  { timestamps: { createdAt: 'created_at', updatedAt: 'updated_at' } }
 )
 
 applySoftDeleteScope(farmSchema)

@@ -17,7 +17,7 @@ export interface NotificationTarget {
 }
 
 // Trang mở ra khi bấm một thông báo trong ứng dụng; null = chỉ đánh dấu đã đọc
-export function notificationTarget(notification: Pick<AppNotification, 'ref'>, role: Role | undefined): NotificationTarget | null {
+export function notificationTarget(notification: Pick<AppNotification, 'ref' | 'farm_id' | 'house_id'>, role: Role | undefined): NotificationTarget | null {
   const ref = notification.ref
   let target: NotificationTarget | null = null
   if (!ref) {
@@ -52,7 +52,9 @@ export function notificationTarget(notification: Pick<AppNotification, 'ref'>, r
     // Administrator chỉ nhận phiếu cần thiết bị thay, cấp ở trang Yêu cầu thiết bị thay
     target = role === 'ADMIN' ? { path: '/system/replacement-requests' } : { path: '/work-orders', state: { workOrderId: ref.id } }
   } else if (ref.kind === 'installation_plan') {
-    target = { path: '/system/installation-plans', state: { installationPlanId: ref.id } }
+    // Farm Owner, Kỹ thuật viên xem kế hoạch ở trang nhà; Administrator cấp máy ở trang kế hoạch
+    if (role === 'ADMIN') target = { path: '/system/installation-plans', state: { installationPlanId: ref.id } }
+    else if (notification.farm_id && notification.house_id) target = { path: `/farms/${notification.farm_id}/houses/${notification.house_id}` }
   } else if (ref.kind === 'device_action') {
     // Trang Thiết bị của Administrator là bảng khác, không có ngăn chi tiết theo mã
     target = role === 'ADMIN' ? { path: '/devices' } : { path: '/devices', state: { deviceId: ref.id } }

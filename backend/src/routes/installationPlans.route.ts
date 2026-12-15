@@ -27,6 +27,8 @@ const planBody = [
   body('note').optional().isString().isLength({ max: PLAN_NOTE_MAX }),
   body('extra_checklist').optional().isArray({ max: MAX_EXTRA_CHECKLIST }),
   body('extra_checklist.*').isString().trim().notEmpty().isLength({ max: EXTRA_CHECKLIST_ITEM_MAX }),
+  body(['skip_checklist.SENSOR', 'skip_checklist.CAMERA']).optional().isArray({ max: 10 }),
+  body(['skip_checklist.SENSOR.*', 'skip_checklist.CAMERA.*']).isInt({ min: 0, max: 9 }).toInt(),
 ]
 const reason = body('reason').isString().trim().notEmpty().isLength({ max: 1000 })
 

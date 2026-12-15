@@ -214,7 +214,7 @@ export interface ControlSuggestion {
   model: { r2: number; samples: number; days: number } | null
   suggestion: SuggestedTuning | null
   reason: string | null
-  predicted?: { inRangeNow: number; inRangeSuggested: number; mistingNow: number; mistingSuggested: number }
+  predicted?: { in_range_now: number; in_range_suggested: number; misting_now: number; misting_suggested: number }
 }
 
 // Nguyên nhân một lần đổi relay (ENV-FR-031) — khớp enum cause của GET /analytics/relay-log

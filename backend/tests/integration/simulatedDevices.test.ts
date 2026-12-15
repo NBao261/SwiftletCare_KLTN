@@ -39,14 +39,14 @@ describe('Thiết bị giả lập (SYSTEM-FR-004)', () => {
   it('controller và camera nhập kho với simulated: true mang cờ đó sau khi Farm Owner đăng ký', async () => {
     const token = await adminToken()
     const { user, zone } = await seedOwnerFarm()
-    const sensor = await stock(token, { device_id: 'SIM-C001', kind: 'SENSOR', simulated: true })
-    const camera = await stock(token, { device_id: 'SIM-A001', kind: 'CAMERA', simulated: true })
+    const sensor = await stock(token, { device_id: 'sim-c001', kind: 'SENSOR', simulated: true })
+    const camera = await stock(token, { device_id: 'sim-a001', kind: 'CAMERA', simulated: true })
     expect(sensor.status).toBe(201)
-    expect(sensor.body.data).toMatchObject({ device_id: 'SIM-C001', simulated: true })
+    expect(sensor.body.data).toMatchObject({ device_id: 'sim-c001', simulated: true })
 
     const free = await Zone.create({ house_id: zone.house_id, name: 'Z2' })
-    const node = await registerSensorNode(user, { device_id: 'SIM-C001', zone_id: String(free._id), secret_key: sensor.body.data.secret_key })
-    const cam = await registerCameraNode(user, { device_id: 'SIM-A001', house_id: String(zone.house_id), secret_key: camera.body.data.secret_key })
+    const node = await registerSensorNode(user, { device_id: 'sim-c001', zone_id: String(free._id), secret_key: sensor.body.data.secret_key })
+    const cam = await registerCameraNode(user, { device_id: 'sim-a001', house_id: String(zone.house_id), secret_key: camera.body.data.secret_key })
 
     expect(node.simulated).toBe(true)
     expect(cam.simulated).toBe(true)
@@ -56,16 +56,16 @@ describe('Thiết bị giả lập (SYSTEM-FR-004)', () => {
   it('không gửi cờ thì là thiết bị thật', async () => {
     const token = await adminToken()
     const { user, zone } = await seedOwnerFarm()
-    const res = await stock(token, { device_id: 'ESP-REAL', kind: 'SENSOR' })
+    const res = await stock(token, { device_id: 'esp-real', kind: 'SENSOR' })
     const free = await Zone.create({ house_id: zone.house_id, name: 'Z2' })
-    const node = await registerSensorNode(user, { device_id: 'ESP-REAL', zone_id: String(free._id), secret_key: res.body.data.secret_key })
+    const node = await registerSensorNode(user, { device_id: 'esp-real', zone_id: String(free._id), secret_key: res.body.data.secret_key })
     expect(res.body.data.simulated).toBe(false)
     expect(node.simulated).toBe(false)
     expect(await House.countDocuments()).toBe(1)
   })
 
   it('simulated không phải boolean thì 422', async () => {
-    const res = await stock(await adminToken(), { device_id: 'SIM-C002', kind: 'SENSOR', simulated: 'yes' })
+    const res = await stock(await adminToken(), { device_id: 'sim-c002', kind: 'SENSOR', simulated: 'yes' })
     expect(res.status).toBe(422)
     expect(await ProvisionedDevice.countDocuments()).toBe(0)
   })

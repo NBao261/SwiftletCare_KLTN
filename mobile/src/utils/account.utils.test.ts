@@ -334,12 +334,26 @@ describe('bảng chi tiết ở màn Hoạt động chuyên gia', () => {
 describe('getProposalImpactLines', () => {
   it('thời gian trong ngưỡng và tần suất phun sương hiện tại → khi áp gợi ý', () => {
     expect(
-      getProposalImpactLines({ predicted: { inRangeNow: 62, inRangeSuggested: 71, mistingNow: 30, mistingSuggested: 25 } }),
+      getProposalImpactLines({ predicted: { in_range_now: 62, in_range_suggested: 71, misting_now: 30, misting_suggested: 25 } }),
     ).toEqual(['Thời gian trong ngưỡng dự kiến 62% → 71%', 'Tần suất phun sương dự kiến 30% → 25%'])
   })
 
   it('bản ghi cũ chỉ có % trong ngưỡng dự kiến; không có dự báo thì không có dòng', () => {
     expect(getProposalImpactLines({ predicted_in_range_pct: 70 })).toEqual(['Thời gian trong ngưỡng dự kiến 70%'])
     expect(getProposalImpactLines({})).toEqual([])
+  })
+
+  it('số lần bật tắt và chu kỳ ngắn dự kiến; chỉ số thiếu một trong hai số thì bỏ qua', () => {
+    expect(
+      getProposalImpactLines({
+        predicted: {
+          switches_misting_now: 300,
+          switches_misting_suggested: 220,
+          switches_ventilation_now: 40,
+          short_cycles_now: 12,
+          short_cycles_suggested: 3,
+        },
+      }),
+    ).toEqual(['Lần bật tắt phun sương mỗi ngày 300 → 220', 'Chu kỳ ngắn 12 → 3'])
   })
 })

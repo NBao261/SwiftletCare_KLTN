@@ -1,6 +1,7 @@
 import { Schema, model, Document, Types } from 'mongoose'
 import bcrypt from 'bcryptjs'
 import type { Role, NotificationPreferences } from '@/types'
+import { normalizePhone } from '@/utils/inputRules.util'
 
 export const USER_STATUSES = ['ACTIVE', 'LOCKED', 'DELETION_REQUESTED', 'DELETED'] as const
 export type UserStatus = typeof USER_STATUSES[number]
@@ -48,7 +49,7 @@ const channelChoiceSchema = new Schema({ push: Boolean, telegram: Boolean }, { _
 const userSchema = new Schema<IUser>(
   {
     email:         { type: String, required: true, unique: true, lowercase: true, trim: true },
-    phone:         { type: String, trim: true },
+    phone:         { type: String, set: (phone?: string) => phone && normalizePhone(phone) },
     password_hash: { type: String, required: true },
     full_name:     { type: String, required: true, trim: true },
     role:          { type: String, enum: ['ADMIN', 'FARM_OWNER', 'DOMAIN_EXPERT', 'FARM_TECHNICIAN'] satisfies Role[], default: 'FARM_OWNER' },

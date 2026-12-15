@@ -16,7 +16,7 @@ export interface ProgressStep {
   detail?: string
 }
 
-export type SetupVerdict = 'waiting' | 'ready' | 'config-stuck' | 'timed-out'
+export type SetupVerdict = 'waiting' | 'ready' | 'config-stuck' | 'no-video' | 'timed-out'
 
 export interface SetupInput {
   isCamera: boolean
@@ -46,19 +46,22 @@ export interface SetupProgress {
 export function evaluateSetup(input: SetupInput): SetupProgress {
   const { isCamera, now, registeredAt, startedAt, formatTime, lang = 'vi' } = input
   const text = (key: DeviceSetupKey, params?: Record<string, string>) => translate(deviceSetupDict, lang, key, params)
-  const start = registeredAt ? new Date(registeredAt).getTime() : startedAt
+  const online = input.socketOnline || input.status === 'ONLINE'
+  // Camera đã online: đếm lại từ lúc mở màn chờ, vì mỗi lần sửa địa chỉ nút AI cần thời gian nối lại
+  const start = registeredAt && !(isCamera && online) ? new Date(registeredAt).getTime() : startedAt
   const elapsedMs = Math.max(0, now - start)
   const remainingMs = Math.max(0, SETUP_TIMEOUT_MS - elapsedMs)
   const timedOut = elapsedMs > SETUP_TIMEOUT_MS
 
-  const online = input.socketOnline || input.status === 'ONLINE'
   // UNKNOWN: firmware trước 2.1.0 không báo phiên bản cấu hình, coi như xong
   const configApplied = input.configSync === 'APPLIED' || input.configSync === 'UNKNOWN'
   const configMismatch = input.configSync === 'MISMATCH'
 
   let verdict: SetupVerdict = 'waiting'
-  if (online && (isCamera || configApplied)) verdict = 'ready'
+  // Camera xong khi nút AI báo đã có hình (cùng điều kiện đưa vào vận hành, BR-47)
+  if (online && (isCamera ? input.cameraStatus === 'OK' : configApplied)) verdict = 'ready'
   else if (!isCamera && online && (configMismatch || timedOut)) verdict = 'config-stuck'
+  else if (isCamera && online && timedOut) verdict = 'no-video'
   else if (!online && timedOut) verdict = 'timed-out'
 
   const registered: ProgressStep = {

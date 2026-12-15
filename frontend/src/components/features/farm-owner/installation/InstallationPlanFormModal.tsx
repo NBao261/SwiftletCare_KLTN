@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button, FieldError, Input, Modal, ModalFooter, SelectMenu, Textarea, Toggle } from '@/components/ui'
 import {
-  EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, PRESET_CHECKLIST_KEYS, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors,
+  DEFAULT_CHECKLIST_KEYS, EXTRA_CHECKLIST_MAX_LENGTH, MAX_EXTRA_CHECKLIST, PLAN_NOTE_MAX_LENGTH, PRESET_CHECKLIST_KEYS, checklistCount, checklistSuggestions, emptyPlanForm, formFromPlan, hasPlanFormErrors,
   toPlanBody, validatePlanForm, type PlanForm, type PlanFormErrorCode, type PlanZone,
 } from '@/components/features/farm-owner/installation/installationPlan.utils'
 import { installationDict, type InstallationKey } from '@/constants/installation.i18n'
@@ -52,6 +52,17 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
   // Mọi kế hoạch Chủ nhà yến xem được (mọi nhà, mọi trạng thái): nguồn gợi ý checklist
   const { data: earlierPlans } = useInstallationPlans({})
   const suggestions = checklistSuggestions(earlierPlans ?? [], form.extraChecklist, PRESET_CHECKLIST_KEYS.map(key => t(key)))
+
+  // Chỉ hiện danh sách của loại thiết bị kế hoạch này lắp
+  const installedKinds = ([
+    ['SENSOR', Object.values(form.controllers).some(Boolean)],
+    ['CAMERA', Number(form.cameras) > 0],
+  ] as const).filter(([, isInstalled]) => isInstalled).map(([kind]) => kind)
+  const toggleDefault = (kind: 'SENSOR' | 'CAMERA', index: number) => setForm(previous => {
+    const list = previous.skipped[kind]
+    const next = list.includes(index) ? list.filter(value => value !== index) : [...list, index]
+    return { ...previous, skipped: { ...previous.skipped, [kind]: next } }
+  })
 
   const errors = validatePlanForm(form)
   const shown = isSubmitted ? errors : { extraChecklist: {} }
@@ -136,6 +147,28 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
         />
 
         <div className="flex flex-col gap-2">
+          <span className="label-caption">{t('form.checklist')}</span>
+          <p className="text-xs text-warmGray">{t(installedKinds.length > 0 ? 'form.checklistHelp' : 'form.checklistNoDevice')}</p>
+          {installedKinds.map(kind => {
+            const labels = DEFAULT_CHECKLIST_KEYS[kind].map(key => t(key))
+            return (
+              <fieldset key={kind} className="flex flex-col gap-2 rounded-xl border border-warmGray/20 px-3 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <legend className="float-left text-sm font-semibold text-charcoal">{t(`line.${kind}`)}</legend>
+                  <span className="text-xs text-warmGray" aria-live="polite">{t('form.checklistCount', { n: checklistCount(form, labels, kind) })}</span>
+                </div>
+                {labels.map((label, index) => (
+                  <label key={label} className="flex cursor-pointer items-center gap-2 text-sm text-charcoal">
+                    <input type="checkbox" className="h-4 w-4 rounded accent-charcoal" checked={!form.skipped[kind].includes(index)} onChange={() => toggleDefault(kind, index)} />
+                    {label}
+                  </label>
+                ))}
+              </fieldset>
+            )
+          })}
+        </div>
+
+        <div className="flex flex-col gap-2">
           <span className="label-caption">{t('form.extra')}</span>
           {form.extraChecklist.map((item, index) => (
             <div key={index} className="flex items-start gap-2">
@@ -185,7 +218,6 @@ export default function InstallationPlanFormModal({ houseId, zones, plan, onClos
               {t('form.addExtra')}
             </Button>
           ))}
-          <p className="text-xs text-warmGray">{t('form.defaultChecklist')}</p>
         </div>
 
         {shown.total && <FieldError>{t(ERROR_KEY[shown.total])}</FieldError>}

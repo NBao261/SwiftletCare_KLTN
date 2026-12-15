@@ -8,6 +8,7 @@ const planInput = (req: Request): installationPlanService.PlanInput => ({
   cameras: req.body.cameras as number,
   note: req.body.note as string | undefined,
   extraChecklist: req.body.extra_checklist as string[] | undefined,
+  skipChecklist: req.body.skip_checklist as installationPlanService.PlanInput['skipChecklist'],
 })
 
 export const list = asyncHandler(async (req: Request, res: Response) => {

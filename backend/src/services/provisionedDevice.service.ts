@@ -6,7 +6,7 @@ import { InstallationPlan, OPEN_PLAN_STATUSES } from '@/models/installationPlan.
 import { WorkOrder } from '@/models/workOrder.model'
 import { logAction } from '@/services/auditLog.service'
 import { paginate } from '@/utils/helpers.util'
-import { CHIP_MAC_PATTERN, DEVICE_ID_PATTERN } from '@/utils/deviceCommand.util'
+import { CHIP_MAC_PATTERN, NEW_DEVICE_ID_PATTERN } from '@/utils/deviceCommand.util'
 import { BadRequestError, ConflictError, NotFoundError } from '@/utils/appError.util'
 
 // Gõ tay từ nhãn dán
@@ -38,8 +38,8 @@ export async function createProvisionedDevice(
 }> {
   const deviceId = input.device_id.trim()
   // Chặn cả ở service (script không qua route): + # / phá cô lập trên broker
-  if (!DEVICE_ID_PATTERN.test(deviceId)) {
-    throw BadRequestError('device_id chỉ gồm chữ, số, `_`, `-`')
+  if (!NEW_DEVICE_ID_PATTERN.test(deviceId)) {
+    throw BadRequestError('Mã thiết bị chỉ gồm chữ thường, số và dấu -')
   }
   if (await ProvisionedDevice.exists({ device_id: deviceId })) {
     throw ConflictError('device_id đã có trong kho thiết bị')

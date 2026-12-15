@@ -14,7 +14,7 @@ export interface DeviceSetupState {
   deviceType?: DeviceType
   // Mã thiết bị của dòng kế hoạch lắp đặt: điền sẵn ô mã, người dùng chỉ quét hoặc nhập mã kích hoạt
   deviceId?: string
-  // Thiết bị đã đăng ký mà chưa kết nối: nối lại ở bước Wi-Fi (Bộ điều khiển) hoặc chờ kết nối (camera), không xác thực lại
+  // Thiết bị đã đăng ký mà chưa kết nối: nối lại ở bước Wi-Fi (Bộ điều khiển) hoặc địa chỉ camera (camera), không xác thực lại
   deviceDbId?: string
   // Trang đã mở thiết lập; xong thì quay lại đó (mặc định là danh sách thiết bị)
   returnTo?: string
@@ -57,7 +57,7 @@ export function resumeSetupState(
   }
 }
 
-// Bước nối lại: Bộ điều khiển có 4 bước (Wi-Fi là bước 3), camera có 3 bước (chờ kết nối là bước cuối)
+// Bước nối lại là bước 3: Wi-Fi của Bộ điều khiển, địa chỉ camera IP của camera
 export const RESUME_STEP = 2
 
 // Tiến trình giữ lại khi tải lại trang: chỉ từ lúc thiết bị đã đăng ký. Không lưu mã kích hoạt trên nhãn

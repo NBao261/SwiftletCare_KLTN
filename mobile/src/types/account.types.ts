@@ -127,18 +127,18 @@ export interface CoefficientProposal {
   suggested_values: Record<string, number | unknown>
   current_values: Record<string, number | unknown>
   predicted?: {
-    inRangeNow?: number
-    inRangeSuggested?: number
-    mistingNow?: number
-    mistingSuggested?: number
+    in_range_now?: number
+    in_range_suggested?: number
+    misting_now?: number
+    misting_suggested?: number
     in_range_pct?: number
     // Số lần bật tắt mỗi ngày và chu kỳ ngắn dự kiến, hiện tại / gợi ý (BR-48)
-    switchesMistingNow?: number
-    switchesMistingSuggested?: number
-    switchesVentilationNow?: number
-    switchesVentilationSuggested?: number
-    shortCyclesNow?: number
-    shortCyclesSuggested?: number
+    switches_misting_now?: number
+    switches_misting_suggested?: number
+    switches_ventilation_now?: number
+    switches_ventilation_suggested?: number
+    short_cycles_now?: number
+    short_cycles_suggested?: number
   } | null
   r_squared?: number
   predicted_in_range_pct?: number

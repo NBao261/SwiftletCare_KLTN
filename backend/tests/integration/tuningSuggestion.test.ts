@@ -92,7 +92,7 @@ describe('GET /analytics/control/suggestion', () => {
     const { suggestion, predicted, model } = res.body.data
     expect(model.r2).toBeGreaterThan(0.3)
     expect(suggestion).not.toBeNull()
-    expect(predicted.inRangeSuggested).toBeGreaterThan(predicted.inRangeNow)
+    expect(predicted.in_range_suggested).toBeGreaterThan(predicted.in_range_now)
     // chỉ đề xuất: hệ số của Zone không đổi
     expect((await Zone.findById(zone._id).lean())!.fuzzy_tuning).toEqual(DEFAULT_FUZZY_TUNING)
   })

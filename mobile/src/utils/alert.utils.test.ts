@@ -84,7 +84,7 @@ describe('getForecastMinutesAhead', () => {
     const forecast = (minutesAhead: unknown, metric: string): Alert => ({
       ...buildAlert(`f-${String(minutesAhead)}`, 'LOW', '2026-10-30T01:00:00.000Z'),
       type: 'FORECAST_BREACH',
-      metadata: { predicted: { metric, minutesAhead } },
+      metadata: { predicted: { metric, minutes_ahead: minutesAhead } },
     })
     const alerts = [forecast(40, 'humidity'), forecast(25, 'humidity'), forecast(10, 'temperature'), forecast('x', 'humidity')]
     expect(getForecastMinutesAhead(alerts, 'humidity')).toBe(25)

@@ -1,4 +1,4 @@
-// Bộ điều khiển 4 bước, camera 3 bước (không cần AP/WiFi)
+// Thiết lập 4 bước; bước 3 của Bộ điều khiển là Wi-Fi, của camera là địa chỉ camera IP
 import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button, Card } from '@/components/ui'
@@ -6,6 +6,7 @@ import Stepper from '@/components/ui/Stepper'
 import { Step1Location }   from '@/components/features/farm-owner/onboarding/Step1Location'
 import { Step2Validate }   from '@/components/features/farm-owner/onboarding/Step2Validate'
 import { Step3ConnectAP }  from '@/components/features/farm-owner/onboarding/Step3ConnectAP'
+import { Step3CameraSource } from '@/components/features/farm-owner/onboarding/Step3CameraSource'
 import { Step5WaitOnline } from '@/components/features/farm-owner/onboarding/Step5WaitOnline'
 import type { OnboardingState } from '@/components/features/farm-owner/onboarding/onboardingTypes'
 import { RESUME_STEP, clearSetupProgress, isDeviceSetupState, loadSetupProgress, saveSetupProgress } from '@/components/features/farm-owner/onboarding/deviceSetupState'
@@ -16,9 +17,8 @@ import { useAuthStore } from '@/stores/authStore'
 import { deviceSetupDict, type DeviceSetupKey } from '@/constants/deviceSetup.i18n'
 import { useTranslation } from '@/hooks/common/useTranslation'
 
-// SENSOR_NODE: 4 bước; CAMERA_NODE: 3 bước (bỏ AP WiFi)
 const SENSOR_STEPS: DeviceSetupKey[] = ['stepper.location', 'stepper.validate', 'stepper.wifi', 'stepper.wait']
-const CAMERA_STEPS: DeviceSetupKey[] = ['stepper.location', 'stepper.validate', 'stepper.wait']
+const CAMERA_STEPS: DeviceSetupKey[] = ['stepper.location', 'stepper.validate', 'stepper.source', 'stepper.wait']
 
 const INITIAL_STATE: OnboardingState = {
   location:   {},
@@ -143,14 +143,15 @@ export default function FarmOwnerDeviceSetupPage() {
         <div key={step} className="animate-step-in motion-reduce:animate-none">
           {step === 0 && <Step1Location data={data} patch={patch} onNext={next} />}
           {step === 1 && <Step2Validate data={data} patch={patch} onNext={next} onBack={back} />}
-          {/* SENSOR bước 2: AP+WiFi; CAMERA bỏ qua thẳng WaitOnline */}
-          {!isCamera && step === 2 && <Step3ConnectAP data={data} onNext={next} onBack={back} />}
+          {step === 2 && (isCamera
+            ? <Step3CameraSource data={data} onNext={next} onBack={back} />
+            : <Step3ConnectAP data={data} onNext={next} onBack={back} />)}
           {isWaitStep && (
             <Step5WaitOnline
               data={data}
               leaveLabel={leaveLabel}
               onSuccess={leave}
-              onRetry={() => setStep(isCamera ? 1 : 2)}
+              onRetry={() => setStep(2)}
             />
           )}
         </div>

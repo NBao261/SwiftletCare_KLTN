@@ -173,13 +173,13 @@ async function main() {
     const house = await api(owner, 'POST', `/farms/${farm._id}/houses`, { name: `${tag} H${h}`, floors: num('zones') || 1 })
     if (technician) await api(owner, 'PUT', `/farms/houses/${house._id}/technicians/${technicianId}`, { primary: true })
     for (let c = 1; c <= num('cameras'); c++) {
-      const id = `${tag}-H${h}-A${c}`
+      const id = `${tag}-h${h}-a${c}`.toLowerCase()
       cameras.push(startCamera(id, await provision(admin, owner, 'CAMERA', id, { house_id: house._id })))
     }
     for (let z = 1; z <= num('zones'); z++) {
       const zone = await api(owner, 'POST', `/farms/houses/${house._id}/zones`, { name: `${tag} H${h} T${z}`, floor: z })
       // Mỗi Zone một Bộ điều khiển: backend từ chối bộ thứ hai
-      const id = `${tag}-H${h}-Z${z}-C1`
+      const id = `${tag}-h${h}-z${z}-c1`.toLowerCase()
       const secret = await provision(admin, owner, 'SENSOR', id, { zone_id: zone._id })
       controllers.push(startController(id, secret, { breach: Math.random() < breachShare }))
     }

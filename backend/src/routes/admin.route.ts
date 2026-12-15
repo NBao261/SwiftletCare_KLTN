@@ -5,7 +5,7 @@ import * as adminController from '@/controllers/admin.controller'
 import { authenticate, requireRole } from '@/middlewares/auth.middleware'
 import { validate } from '@/middlewares/validate.middleware'
 import type { Role } from '@/types'
-import { CHIP_MAC_PATTERN, DEVICE_ID_PATTERN } from '@/utils/deviceCommand.util'
+import { CHIP_MAC_PATTERN, DEVICE_ID_PATTERN, NEW_DEVICE_ID_PATTERN } from '@/utils/deviceCommand.util'
 import { FIRMWARE_VERSION_PATTERN, MAX_FACTORY_IMAGE_BYTES } from '@/utils/firmwareImage.util'
 import { LIMITS, PHONE_PATTERN, emailField, reasonField } from '@/utils/inputRules.util'
 
@@ -52,7 +52,7 @@ router.put('/delete-requests/:id/reject',
 
 // Tối đa 40 ký tự như firmware nhận khi nạp qua USB
 router.post('/provisioned-devices',
-  body('device_id').isString().trim().isLength({ max: 40 }).matches(DEVICE_ID_PATTERN), body('kind').isIn(['SENSOR', 'CAMERA']),
+  body('device_id').isString().trim().isLength({ max: 40 }).matches(NEW_DEVICE_ID_PATTERN), body('kind').isIn(['SENSOR', 'CAMERA']),
   body('simulated').optional().isBoolean({ strict: true }),
   body('chip_mac').optional().isString().trim().toUpperCase().matches(CHIP_MAC_PATTERN), validate,
   adminController.createProvisionedDevice,

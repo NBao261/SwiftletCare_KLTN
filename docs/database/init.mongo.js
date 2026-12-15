@@ -716,7 +716,7 @@ ensureCollection("farms", {
     "created_at": {
       "bsonType": ["date", "null"]
     },
-    "updatedAt": {
+    "updated_at": {
       "bsonType": ["date", "null"]
     }
   },
@@ -1633,7 +1633,7 @@ ensureCollection("houses", {
     "created_at": {
       "bsonType": ["date", "null"]
     },
-    "updatedAt": {
+    "updated_at": {
       "bsonType": ["date", "null"]
     }
   },
@@ -1672,6 +1672,23 @@ ensureCollection("installationplans", {
       "bsonType": ["array", "null"],
       "items": {
         "bsonType": "string"
+      }
+    },
+    "skip_checklist": {
+      "bsonType": ["object", "null"],
+      "properties": {
+        "SENSOR": {
+          "bsonType": ["array", "null"],
+          "items": {
+            "bsonType": "number"
+          }
+        },
+        "CAMERA": {
+          "bsonType": ["array", "null"],
+          "items": {
+            "bsonType": "number"
+          }
+        }
       }
     },
     "devices": {
@@ -3516,7 +3533,7 @@ ensureCollection("zones", {
     "created_at": {
       "bsonType": ["date", "null"]
     },
-    "updatedAt": {
+    "updated_at": {
       "bsonType": ["date", "null"]
     }
   },

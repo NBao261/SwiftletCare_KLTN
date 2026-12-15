@@ -12,4 +12,11 @@ export function deviceIdError(raw: string): string | undefined {
   return undefined
 }
 
+// Mã thêm mới vào kho chỉ một kiểu: chữ thường, số và dấu - (mã cũ đã nạp vào bo vẫn dùng được)
+export const NEW_DEVICE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
+export const NEW_DEVICE_ID_MESSAGE = 'Mã thiết bị chỉ gồm chữ thường, số và dấu -'
+export const toNewDeviceId = (raw: string): string => raw.toLowerCase().replace(/[_\s]/g, '-')
+export const newDeviceIdError = (raw: string): string | undefined =>
+  deviceIdError(raw) ?? (NEW_DEVICE_ID_PATTERN.test(raw.trim()) ? undefined : NEW_DEVICE_ID_MESSAGE)
+
 export const isActivationKeyTooLong = (raw: string): boolean => raw.trim().length > ACTIVATION_KEY_MAX_LENGTH

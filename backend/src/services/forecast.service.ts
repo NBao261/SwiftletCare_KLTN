@@ -28,7 +28,7 @@ export interface MetricForecast {
   mae60: number | null
 }
 
-export interface PredictedBreach { metric: Metric; direction: 'above' | 'below'; limit: number; value: number; minutesAhead: number }
+export interface PredictedBreach { metric: Metric; direction: 'above' | 'below'; limit: number; value: number; minutes_ahead: number }
 
 // Số đo quyết cảnh báo dự báo, không cần người kiểm chứng (ALERT-FR-011)
 export type ForecastOutcome = 'REACHED' | 'NOT_REACHED'
@@ -93,7 +93,7 @@ export async function computeZoneForecast(zone: Pick<IZone, '_id' | 'thresholds'
     const idx = fc.forecast.findIndex(p => p.value < min || p.value > max)
     if (idx < 0) continue
     const value = fc.forecast[idx].value
-    predicted = { metric, direction: value > max ? 'above' : 'below', limit: value > max ? max : min, value, minutesAhead: (idx + 1) * 5 }
+    predicted = { metric, direction: value > max ? 'above' : 'below', limit: value > max ? max : min, value, minutes_ahead: (idx + 1) * 5 }
   }
 
   return { horizonMinutes: HORIZON_STEPS * 5, bucketMinutes: BUCKET_MS / 60_000, humidity, temperature, thresholds: limits, predicted }
@@ -120,7 +120,7 @@ export async function scanForecastBreaches(now = new Date()): Promise<{ raised: 
         farmId: String(zone.farm_id), zoneId: String(zone._id),
         type: 'FORECAST_BREACH',
         title: `${METRIC_LABEL[predicted.metric]} tại ${zone.name} có thể sắp vượt ngưỡng`,
-        message: `Dự báo khoảng ${predicted.minutesAhead} phút nữa ${METRIC_LABEL[predicted.metric].toLowerCase()} ` +
+        message: `Dự báo khoảng ${predicted.minutes_ahead} phút nữa ${METRIC_LABEL[predicted.metric].toLowerCase()} ` +
           `${predicted.direction === 'above' ? 'lên' : 'xuống'} ${predicted.value}${UNIT[predicted.metric]} ` +
           `(ngưỡng ${predicted.limit}${UNIT[predicted.metric]})${mae}`,
         metadata: { predicted },

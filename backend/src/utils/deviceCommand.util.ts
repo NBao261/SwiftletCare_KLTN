@@ -6,6 +6,8 @@ export const DEVICE_TOPIC_ROOT = 'swiftletcare/dev'
 
 // ID là 1 đoạn topic trong ACL, không được chứa +, # hay /
 export const DEVICE_ID_PATTERN = /^[A-Za-z0-9_-]+$/
+// Mã thêm mới vào kho chỉ một kiểu; mã cũ (đã nạp vào bo) vẫn dùng được nhờ mẫu ở trên
+export const NEW_DEVICE_ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 // MAC của chip ESP32: 12 ký tự hex chữ hoa, như firmware trả ở `SC INFO`
 export const CHIP_MAC_PATTERN = /^[0-9A-F]{12}$/

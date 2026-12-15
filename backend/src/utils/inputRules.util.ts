@@ -28,6 +28,8 @@ export const LIMITS = {
 } as const
 
 export const PHONE_PATTERN = /^[0-9 ()+-]{8,20}$/
+// Lưu một kiểu duy nhất: chỉ chữ số, +84 đổi thành 0 (số nước khác giữ dấu +)
+export const normalizePhone = (phone: string): string => phone.replace(/[^\d+]/g, '').replace(/^\+84/, '0')
 // Mã đặt lại mật khẩu là 6 chữ số (auth.service)
 export const RESET_CODE_PATTERN = /^\d{6}$/
 

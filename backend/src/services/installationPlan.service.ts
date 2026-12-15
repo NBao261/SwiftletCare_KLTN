@@ -38,6 +38,7 @@ export interface PlanInput {
   cameras: number
   note?: string
   extraChecklist?: string[]
+  skipChecklist?: Partial<Record<ProvisionedDeviceKind, number[]>>
 }
 
 // Zone đã có Bộ điều khiển đang chạy thì không lắp thêm
@@ -71,6 +72,7 @@ async function planLines(houseId: Types.ObjectId, input: PlanInput) {
   return {
     devices, note: input.note?.trim() || undefined,
     extra_checklist: (input.extraChecklist ?? []).map(item => item.trim()).filter(Boolean),
+    skip_checklist: { SENSOR: input.skipChecklist?.SENSOR ?? [], CAMERA: input.skipChecklist?.CAMERA ?? [] },
   }
 }
 
@@ -98,7 +100,8 @@ async function notifyHouse(plan: IInstallationPlan, withTechnicians: boolean, ti
       const [house, farm] = await Promise.all([House.findById(plan.house_id), Farm.findById(plan.farm_id).select('members')])
       if (house && farm) for (const id of await activeHouseTechnicianIds(house, farm)) recipients.add(id)
     }
-    await Promise.all([...recipients].map(id => notifyUser(id, { title, body, scope: { farm_id: plan.farm_id, house_id: plan.house_id } })))
+    const message = { title, body, ref: { kind: 'installation_plan' as const, id: String(plan._id) }, scope: { farm_id: plan.farm_id, house_id: plan.house_id } }
+    await Promise.all([...recipients].map(id => notifyUser(id, message)))
   } catch (err) {
     logger.warn('Báo về kế hoạch lắp đặt thất bại', { err, planId: String(plan._id) })
   }
@@ -212,7 +215,7 @@ export async function allocatePlan(id: string, user: CurrentUser, items: Array<{
   await audit(user, 'INSTALLATION_PLAN_ALLOCATED', updated, { items: items.length })
   if (complete) {
     await notifyHouse(updated, true, `Đã cấp đủ thiết bị cho nhà "${house.name}"`,
-      'Quét nhãn từng thiết bị khi nhận hàng; mỗi thiết bị nhận được mở một phiếu lắp đặt.')
+      'Khi hàng đến, mở kế hoạch lắp đặt và xác nhận đã nhận từng thiết bị; mỗi thiết bị nhận được mở một phiếu lắp đặt.')
   }
   return presentPlan(updated)
 }
@@ -357,7 +360,9 @@ async function presentPlan(plan: IInstallationPlan) {
   return {
     _id: plan._id, farm_id: plan.farm_id, farm_name: farm?.name ?? null, house_id: plan.house_id, house_name: house?.name ?? null,
     status: plan.status, note: plan.note ?? null, return_reason: plan.return_reason ?? null, cancel_reason: plan.cancel_reason ?? null,
-    extra_checklist: plan.extra_checklist, created_at: plan.created_at, submitted_at: plan.submitted_at ?? null,
+    extra_checklist: plan.extra_checklist,
+    skip_checklist: { SENSOR: plan.skip_checklist?.SENSOR ?? [], CAMERA: plan.skip_checklist?.CAMERA ?? [] },
+    created_at: plan.created_at, submitted_at: plan.submitted_at ?? null,
     allocated_at: plan.allocated_at ?? null, commissioned_at: plan.commissioned_at ?? null,
     devices: lines.map((line, index) => {
       const wo = line.work_order_id ? order.get(String(line.work_order_id)) : undefined

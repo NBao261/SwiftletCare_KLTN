@@ -59,7 +59,7 @@ export default function ForecastAlertSection({ alert }: { alert: Alert }): JSX.E
     const predicted = data.predicted?.metric === metric ? data.predicted : null;
     const sentence = predicted
       ? t(predicted.direction === 'above' ? 'forecast.breachUp' : 'forecast.breachDown', {
-        metric: t(`forecast.metric.${metric}`), value: withUnit(predicted.value), minutes: predicted.minutesAhead, limit: withUnit(predicted.limit),
+        metric: t(`forecast.metric.${metric}`), value: withUnit(predicted.value), minutes: predicted.minutes_ahead, limit: withUnit(predicted.limit),
       })
       : t('forecast.noBreach');
     body = (

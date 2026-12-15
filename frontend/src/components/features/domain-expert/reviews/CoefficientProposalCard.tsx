@@ -103,8 +103,8 @@ export default function CoefficientProposalCard({
   const predicted = proposal.predicted;
   const predictedParts: string[] = [];
   const pct = (value: number | undefined | null): string => (typeof value === 'number' ? `${num(value, 1)} %` : '—');
-  if (predicted?.inRangeSuggested !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${pct(predicted.inRangeNow)} → ${pct(predicted.inRangeSuggested)}`);
-  if (predicted?.mistingSuggested !== undefined) predictedParts.push(`${t('Tần suất phun sương')} ${pct(predicted.mistingNow)} → ${pct(predicted.mistingSuggested)}`);
+  if (predicted?.in_range_suggested !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${pct(predicted.in_range_now)} → ${pct(predicted.in_range_suggested)}`);
+  if (predicted?.misting_suggested !== undefined) predictedParts.push(`${t('Tần suất phun sương')} ${pct(predicted.misting_now)} → ${pct(predicted.misting_suggested)}`);
   if (predicted?.in_range_pct !== undefined) predictedParts.push(`${t('Thời gian trong ngưỡng')} ${pct(predicted.in_range_pct)}`);
   for (const row of switchingPredictions(predicted)) predictedParts.push(`${SWITCHING_LABELS[row.metric]} ${num(row.now, 0)} → ${num(row.suggested, 0)}`);
 

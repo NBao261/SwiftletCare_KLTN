@@ -105,17 +105,17 @@ describe('G-04 — Frontend Reviews & Proposals Unit Tests (EXPERT-FR-010, EXPER
           fuzzy_window_sec: 90,
         },
         predicted: {
-          inRangeNow: 82.5,
-          inRangeSuggested: 89.2,
-          mistingNow: 45.0,
-          mistingSuggested: 38.5,
+          in_range_now: 82.5,
+          in_range_suggested: 89.2,
+          misting_now: 45.0,
+          misting_suggested: 38.5,
         },
         status: 'PROPOSED',
         created_at: '2026-11-02T12:00:00Z',
       };
 
       expect(proposal.status).toBe('PROPOSED');
-      expect(proposal.predicted?.inRangeSuggested).toBeGreaterThan(proposal.predicted?.inRangeNow ?? 0);
+      expect(proposal.predicted?.in_range_suggested).toBeGreaterThan(proposal.predicted?.in_range_now ?? 0);
       expect(proposal.suggested_values.fuzzy_humidity_band).toBe(3.0);
     });
 

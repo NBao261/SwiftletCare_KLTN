@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import {
   WORK_ORDER_STATUS_TONE, hasChecklist, needsDeviceRegistration, workOrderActions, type OwnerAction, type WorkOrderActor,
 } from '@/components/features/farm-owner/work-orders/workOrder.utils';
-import { pendingChanges, saveOrder, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
+import { pendingChanges, toggleDraft, type ChecklistDraft } from '@/components/features/farm-owner/work-orders/checklistDraft';
 import { DEVICE_SETUP_PATH, installationSetupState } from '@/components/features/farm-owner/onboarding/deviceSetupState';
 import { useInstallationPlan } from '@/hooks/shared/useInstallationPlans';
 import { Badge, Button, ConfirmModal, LoadingSkeleton, type BadgeTone } from '@/components/ui';
@@ -89,6 +89,7 @@ export default function WorkOrderDetailDrawer({
   const { recordChecklist } = useWorkOrderActions();
   // Tick trước, lưu một lần: kết quả chọn chưa lưu nằm trong nháp, chỉ nút Lưu mới gọi backend
   const [draft, setDraft] = useState<ChecklistDraft>({});
+  const [isSaving, setIsSaving] = useState(false);
   // Ghi Lỗi khi thiết bị lắp đặt chưa đăng ký là báo thiết bị hỏng: hỏi xác nhận trước khi lưu
   const [isDefectConfirmOpen, setIsDefectConfirmOpen] = useState(false);
   // Đóng ngăn khi còn mục tick chưa lưu: hỏi trước khi bỏ
@@ -98,20 +99,26 @@ export default function WorkOrderDetailDrawer({
   // Người làm phiếu phòng ngừa (chủ nhà yến hoặc kỹ thuật viên) ghi kết quả từng mục (ghi chú và ảnh từng mục ở mobile)
   const canRecordChecklist = actor !== 'reader' && workOrder?.status === 'IN_PROGRESS';
   const changes = workOrder ? pendingChanges(workOrder.checklist ?? [], draft) : [];
-  // Lưu lần lượt từng mục đổi, mục Hỏng sau cùng; lỗi thì dừng, mục đã lưu rời khỏi nháp, mục còn lại giữ để thử lại
+  // Mục Đạt gửi cùng lúc; mục Hỏng gửi sau, lần lượt. Mục đã lưu rời khỏi nháp, mục lỗi giữ để thử lại
   async function saveChecklist(): Promise<void> {
     if (!workOrder) return;
     setIsDefectConfirmOpen(false);
-    for (const change of saveOrder(changes)) {
-      try {
-        await recordChecklist.mutateAsync({ workOrder, ...change });
-      } catch (saveError) {
-        push(apiErrorMessage(saveError), 'error');
-        return;
-      }
+    setIsSaving(true);
+    const save = async (change: (typeof changes)[number]) => {
+      await recordChecklist.mutateAsync({ workOrder, ...change });
       setDraft(previous => { const { [change.itemIndex]: _saved, ...rest } = previous; return rest; });
+    };
+    try {
+      const passed = await Promise.allSettled(changes.filter(change => change.result === 'OK').map(save));
+      const failed = passed.find(result => result.status === 'rejected');
+      if (failed) throw (failed as PromiseRejectedResult).reason;
+      for (const change of changes.filter(item => item.result === 'DEFECT')) await save(change);
+      push(t('checklist.savedAll'));
+    } catch (saveError) {
+      push(apiErrorMessage(saveError), 'error');
+    } finally {
+      setIsSaving(false);
     }
-    push(t('checklist.savedAll'));
   }
   function requestClose(): void {
     if (changes.length > 0) setIsDiscardOpen(true);
@@ -291,7 +298,7 @@ export default function WorkOrderDetailDrawer({
                                 type="checkbox"
                                 className="h-4 w-4 rounded accent-charcoal"
                                 checked={(draft[index] ?? entry.result) === result}
-                                disabled={recordChecklist.isPending}
+                                disabled={isSaving}
                                 onChange={() => setDraft(previous => toggleDraft(previous, index, result, entry.result))}
                               />
                               {t(`checklist.${result}`)}
@@ -305,7 +312,7 @@ export default function WorkOrderDetailDrawer({
                 {canRecordChecklist && (
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-warmGray">{changes.length > 0 ? t('checklist.unsaved', { n: changes.length }) : t('checklist.hint')}</span>
-                    <Button size="sm" disabled={changes.length === 0} loading={recordChecklist.isPending} onClick={requestSave}>{t('checklist.save')}</Button>
+                    <Button size="sm" disabled={changes.length === 0} loading={isSaving} onClick={requestSave}>{t('checklist.save')}</Button>
                   </div>
                 )}
               </section>
@@ -408,7 +415,7 @@ export default function WorkOrderDetailDrawer({
         description={t('checklist.defectConfirmDesc')}
         confirmLabel={t('checklist.defectConfirm')}
         danger
-        loading={recordChecklist.isPending}
+        loading={isSaving}
         onCancel={() => setIsDefectConfirmOpen(false)}
         onConfirm={() => void saveChecklist()}
       />

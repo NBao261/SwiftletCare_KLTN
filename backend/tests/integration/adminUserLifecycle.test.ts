@@ -237,7 +237,7 @@ describe('completeDeletionRequest', () => {
     expect(after.members.find(m => String(m.user_id) === String(late._id))!.is_primary).toBe(false)
 
     const [audit] = await auditActions('FARM_OWNERSHIP_TRANSFERRED')
-    expect(audit.metadata).toMatchObject({ fromUserId: String(leaver._id), toUserId: String(early._id) })
+    expect(audit.metadata).toMatchObject({ from_user_id: String(leaver._id), to_user_id: String(early._id) })
     expect(notifyUser).toHaveBeenCalledWith(String(early._id), expect.objectContaining({ title: expect.stringContaining('chủ sở hữu') }))
   })
 
@@ -255,7 +255,7 @@ describe('completeDeletionRequest', () => {
     expect(await auditActions('FARM_SOFT_DELETED')).toHaveLength(1)
 
     const [done] = await auditActions('ACCOUNT_DELETED')
-    expect(done.metadata).toMatchObject({ farmsTransferred: 1, farmsDeleted: 1 })
+    expect(done.metadata).toMatchObject({ farms_transferred: 1, farms_deleted: 1 })
   })
 
   it('removes the user from farms they only belong to as a plain member', async () => {
@@ -445,7 +445,7 @@ describe('completeDeletionRequest', () => {
 
     expect(await auditActions('FARM_OWNERSHIP_TRANSFERRED')).toHaveLength(2)
     const [done] = await auditActions('ACCOUNT_DELETED')
-    expect(done.metadata).toMatchObject({ farmsTransferred: 2, farmsDeleted: 0 }) // tổng qua cả 2 lần chạy, lấy từ audit từng farm
+    expect(done.metadata).toMatchObject({ farms_transferred: 2, farms_deleted: 0 }) // tổng qua cả 2 lần chạy, lấy từ audit từng farm
     expect(await Farm.countDocuments({ owner_id: leaver._id })).toBe(0)
   })
 })

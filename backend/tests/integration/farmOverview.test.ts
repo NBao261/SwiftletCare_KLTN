@@ -473,7 +473,7 @@ describe('lượng mưa trên LOW_RETURN_RATE (VISION-FR-011)', () => {
     expect(await checkReturnRateDrops(today)).toBe(1)
     const alert = (await Alert.findOne({ type: 'LOW_RETURN_RATE' }).lean())!
     expect(alert.message).toContain('mưa trong phiên đếm 2.5 mm')
-    expect(alert.metadata).toMatchObject({ rainMm: 2.5 })
+    expect(alert.metadata).toMatchObject({ rain_mm: 2.5 })
   })
 
   it('có khung phiên nhưng không có số đo mưa trong khung (chỉ có giờ khác) → ghi không có dữ liệu, không ghi 0 mm', async () => {
@@ -486,7 +486,7 @@ describe('lượng mưa trên LOW_RETURN_RATE (VISION-FR-011)', () => {
     const alert = (await Alert.findOne({ type: 'LOW_RETURN_RATE' }).lean())!
     expect(alert.message).toContain('không có dữ liệu thời tiết')
     expect(alert.message).not.toContain('0 mm')
-    expect(alert.metadata).toMatchObject({ rainMm: null })
+    expect(alert.metadata).toMatchObject({ rain_mm: null })
   })
 
   it('đo được 0 mm trong khung phiên → ghi "mưa trong phiên đếm 0 mm"; giờ không có số đo (null) bị bỏ qua', async () => {
@@ -506,7 +506,7 @@ describe('lượng mưa trên LOW_RETURN_RATE (VISION-FR-011)', () => {
     expect(await checkReturnRateDrops(today)).toBe(1)
     const alert = (await Alert.findOne({ type: 'LOW_RETURN_RATE' }).lean())!
     expect(alert.message).toContain('mưa trong phiên đếm 0 mm')
-    expect(alert.metadata).toMatchObject({ rainMm: 0 })
+    expect(alert.metadata).toMatchObject({ rain_mm: 0 })
   })
 
   it('giờ duy nhất trùng khung phiên có precipitation_mm null → ghi không có dữ liệu, không coi null là 0 mm', async () => {
@@ -522,7 +522,7 @@ describe('lượng mưa trên LOW_RETURN_RATE (VISION-FR-011)', () => {
     expect(await checkReturnRateDrops(today)).toBe(1)
     const alert = (await Alert.findOne({ type: 'LOW_RETURN_RATE' }).lean())!
     expect(alert.message).toContain('không có dữ liệu thời tiết')
-    expect(alert.metadata).toMatchObject({ rainMm: null })
+    expect(alert.metadata).toMatchObject({ rain_mm: null })
   })
 
   it('không có số đếm 5 phút: khung lấy từ lịch đếm (mặc định 05:30–07:00, 17:30–19:00), giờ ngoài khung không tính', async () => {
@@ -563,6 +563,6 @@ describe('lượng mưa trên LOW_RETURN_RATE (VISION-FR-011)', () => {
     expect(await checkReturnRateDrops(vnDay(0))).toBe(1)
     const alert = (await Alert.findOne({ type: 'LOW_RETURN_RATE' }).lean())!
     expect(alert.message).toContain('không có dữ liệu thời tiết')
-    expect(alert.metadata).toMatchObject({ rainMm: null })
+    expect(alert.metadata).toMatchObject({ rain_mm: null })
   })
 })

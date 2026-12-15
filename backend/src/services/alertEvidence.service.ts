@@ -76,7 +76,7 @@ export async function getAlertEvidence(alertId: string, user: CurrentUser) {
   }
 
   if (alert.type === 'LOW_RETURN_RATE') {
-    const sessionDate = (alert.metadata?.sessionDate as string | undefined) ?? new Date(alert.created_at.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10)
+    const sessionDate = (alert.metadata?.session_date as string | undefined) ?? new Date(alert.created_at.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10)
     const window = vnDayRange(sessionDate)
     const zones = await Zone.find({ house_id: alert.house_id }).select('name thresholds').lean()
     const zoneIds = zones.map(z => z._id)

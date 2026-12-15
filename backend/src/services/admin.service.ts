@@ -1,3 +1,4 @@
+import { normalizePhone } from '@/utils/inputRules.util'
 import { User, IUser, SIGN_IN_FILTER } from '@/models/user.model'
 import { AuditLog } from '@/models/auditLog.model'
 import { Farm } from '@/models/farm.model'
@@ -32,7 +33,9 @@ export async function listUsers(query: ListUsersQuery) {
   const term = query.q?.trim()
   if (term) {
     const pattern = new RegExp(escapeRegex(term), 'i')
-    filter.$or = [{ full_name: pattern }, { email: pattern }, { phone: pattern }]
+    // Gõ số có khoảng trắng hay +84 vẫn tìm ra số đã lưu
+    const phone = /^[0-9 ()+-]+$/.test(term) ? new RegExp(escapeRegex(normalizePhone(term)), 'i') : pattern
+    filter.$or = [{ full_name: pattern }, { email: pattern }, { phone }]
   }
 
   const { page, skip, limit } = paginate(query.page, query.limit)
@@ -178,8 +181,8 @@ export async function completeDeletionRequest(adminId: string, userId: string): 
 
   // Đọc từ audit qua mọi lần chạy, trước bước ẩn danh không đảo ngược
   const [farmsTransferred, farmsDeleted] = await Promise.all([
-    AuditLog.countDocuments({ action: 'FARM_OWNERSHIP_TRANSFERRED', 'metadata.fromUserId': userId }),
-    AuditLog.countDocuments({ action: 'FARM_SOFT_DELETED', 'metadata.ownerId': userId }),
+    AuditLog.countDocuments({ action: 'FARM_OWNERSHIP_TRANSFERRED', 'metadata.from_user_id': userId }),
+    AuditLog.countDocuments({ action: 'FARM_SOFT_DELETED', 'metadata.owner_id': userId }),
   ])
 
   const contactEmail = user.email // Giữ để gửi thông báo sau khi ẩn danh

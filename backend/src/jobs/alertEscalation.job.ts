@@ -8,16 +8,27 @@ import { escalateUnacknowledgedAlerts } from '@/services/alertRouting.service'
 import logger from '@/utils/logger.util'
 import { emitDataChanged } from '@/socket/dataChanged.util'
 
-// Farm Owner được báo không quá 60 s sau hạn leo thang
 const CRON_EXPRESSION = '0 * * * * *'
+// Farm Owner được báo không quá 60 s sau hạn leo thang (NFR-15 a): chạy mỗi phút thì trễ tới 60 s, không còn dư
+export const ESCALATION_CRON = '*/15 * * * * *'
+
+let escalating = false
+
+// Lượt trước chưa xong thì bỏ nhịp này, không chạy chồng
+export function runEscalation(): Promise<void> | undefined {
+  if (escalating) return undefined
+  escalating = true
+  return escalateUnacknowledgedAlerts()
+    .then(count => {
+      if (count > 0) { logger.info(`Leo thang ${count} cảnh báo thợ chưa xác nhận lên Farm Owner (BR-40)`); emitDataChanged('alerts') }
+    })
+    .catch((err: Error) => { logger.error('escalateUnacknowledgedAlerts failed', { err }) })
+    .finally(() => { escalating = false })
+}
 
 export function startAlertEscalationJob(): void {
+  cron.schedule(ESCALATION_CRON, () => { void runEscalation() })
   cron.schedule(CRON_EXPRESSION, () => {
-    escalateUnacknowledgedAlerts()
-      .then(count => {
-        if (count > 0) { logger.info(`Leo thang ${count} cảnh báo thợ chưa xác nhận lên Farm Owner (BR-40)`); emitDataChanged('alerts') }
-      })
-      .catch((err: Error) => logger.error('escalateUnacknowledgedAlerts failed', { err }))
     renotifyStaleAlerts()
       .then(count => {
         if (count > 0) logger.info(`Gửi lại ${count} cảnh báo chưa ai xác nhận (ALERT-FR-015)`)
@@ -44,5 +55,5 @@ export function startAlertEscalationJob(): void {
       })
       .catch((err: Error) => logger.error('resolveNodeOfflineAlertsOfOnlineNodes failed', { err }))
   })
-  logger.info('Alert escalation job scheduled (every 2 min)')
+  logger.info('Alert escalation job scheduled (escalation every 15 s, the rest every minute)')
 }

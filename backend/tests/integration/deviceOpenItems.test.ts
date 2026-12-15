@@ -65,8 +65,8 @@ async function seed() {
   await house2.save()
   // Mỗi Zone một Bộ điều khiển: máy thứ hai cùng nhà nằm ở Zone khác
   const zone1b = await Zone.create({ house_id: house._id, name: 'Z1b' })
-  const second = await SensorNode.create({ device_id: `ESP-second-${seq}`, zone_id: zone1b._id, status: 'ONLINE' })
-  const farNode = await SensorNode.create({ device_id: `ESP-far-${seq}`, zone_id: zone2._id, status: 'ONLINE' })
+  const second = await SensorNode.create({ device_id: `esp-second-${seq}`, zone_id: zone1b._id, status: 'ONLINE' })
+  const farNode = await SensorNode.create({ device_id: `esp-far-${seq}`, zone_id: zone2._id, status: 'ONLINE' })
   const camera = await CameraNode.create({ device_id: `cam-${seq}`, house_id: house._id, status: 'ONLINE' })
   const raise = (nodeId: unknown, type: 'SENSOR_FAULT' | 'NODE_OFFLINE', zoneId = ctx.zone._id) => createAlert({
     farmId: String(ctx.farm._id), zoneId: String(zoneId), nodeId: String(nodeId), type, title: `${type}`, message: 'chi tiết',
@@ -137,13 +137,13 @@ describe('thay bộ điều khiển có phiếu đang mở', () => {
     const { node, second, raise, tech } = await seed()
     await raise(node._id, 'SENSOR_FAULT')
     await raise(second._id, 'SENSOR_FAULT')
-    const key = (await createProvisionedDevice(String(new mongoose.Types.ObjectId()), { device_id: 'ESP-new', kind: 'SENSOR' })).secret_key
+    const key = (await createProvisionedDevice(String(new mongoose.Types.ObjectId()), { device_id: 'esp-new', kind: 'SENSOR' })).secret_key
 
     await request(app).post(`/devices/sensor-nodes/${node._id}/replace`).set(auth(tech.token))
-      .send({ new_device_id: 'ESP-new', secret_key: key, reason: 'Hỏng nguồn' }).expect(201)
+      .send({ new_device_id: 'esp-new', secret_key: key, reason: 'Hỏng nguồn' }).expect(201)
 
     const replaced = (await WorkOrder.findOne({ node_id: node._id }).lean())!
-    const noted = replaced.history.filter(entry => entry.note?.includes('đã được thay bằng ESP-new'))
+    const noted = replaced.history.filter(entry => entry.note?.includes('đã được thay bằng esp-new'))
     expect(noted).toHaveLength(1)
     expect(noted[0]).toMatchObject({ from: replaced.status, to: replaced.status })
     expect(String(noted[0].by)).toBe(String(tech.user._id))
@@ -154,8 +154,8 @@ describe('thay bộ điều khiển có phiếu đang mở', () => {
 
   it('thay thiết bị không có phiếu nào vẫn thành công', async () => {
     const { node, tech } = await seed()
-    const key = (await createProvisionedDevice(String(new mongoose.Types.ObjectId()), { device_id: 'ESP-new2', kind: 'SENSOR' })).secret_key
+    const key = (await createProvisionedDevice(String(new mongoose.Types.ObjectId()), { device_id: 'esp-new2', kind: 'SENSOR' })).secret_key
     await request(app).post(`/devices/sensor-nodes/${node._id}/replace`).set(auth(tech.token))
-      .send({ new_device_id: 'ESP-new2', secret_key: key, reason: 'Hỏng' }).expect(201)
+      .send({ new_device_id: 'esp-new2', secret_key: key, reason: 'Hỏng' }).expect(201)
   })
 })

@@ -5,7 +5,7 @@ import { useAddStockDevice } from '@/hooks/admin/useDeviceStock'
 import { useApiErrorMessage } from '@/hooks/common/useApiErrorMessage'
 import { useToastStore } from '@/stores/toastStore'
 import { t } from '@/i18n'
-import { deviceIdError } from '@/validations/common/deviceId.validation'
+import { newDeviceIdError, toNewDeviceId } from '@/validations/common/deviceId.validation'
 import type { IssuedDeviceSecrets, ProvisionedDeviceKind } from '@/types'
 
 
@@ -15,7 +15,7 @@ const KIND_OPTIONS: { value: ProvisionedDeviceKind; label: string }[] = [
 ]
 
 const validate = (deviceId: string): string | undefined => {
-  const problem = deviceIdError(deviceId)
+  const problem = newDeviceIdError(deviceId)
   return problem && t(problem)
 }
 
@@ -82,9 +82,9 @@ export default function AddStockDeviceModal({ open, onClose, onAdded, onFlash }:
               label="Mã thiết bị"
               required
               autoComplete="off"
-              placeholder="VD: node_101"
+              placeholder="VD: ctl-101"
               value={deviceId}
-              onChange={e => setDeviceId(e.target.value)}
+              onChange={e => setDeviceId(toNewDeviceId(e.target.value))}
               onBlur={() => setTouched(true)}
               error={error}
             />
