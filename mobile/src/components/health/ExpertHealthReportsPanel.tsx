@@ -8,9 +8,11 @@ import { HealthDayRow } from '@/components/health/HealthDayRow'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FormMessage } from '@/components/ui/form-message'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Radius } from '@/constants/theme'
+import { useShareHealthDays } from '@/hooks/analytics/useShareHealthReport'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useHealthDisagreements } from '@/hooks/health/useHealthDisagreements'
 import { useHealthDays } from '@/hooks/health/useHealthDays'
@@ -73,6 +75,7 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
       : { from: shiftDate(today, 1 - Number(filter)), to: today }
   const daysQuery = useHealthDays(tab === 'days' ? { houseId: house._id } : {}, range.from, range.to)
   const days = daysQuery.data ?? []
+  const shareDays = useShareHealthDays()
   const disagreementsQuery = useHealthDisagreements(house._id, range.from, range.to, tab === 'disagreements')
 
   // Mức chỉ số của nhà nằm ở Cài đặt nhà; người sửa được thì mở sẵn chế độ sửa
@@ -175,10 +178,28 @@ export function ExpertHealthReportsPanel({ house, farm, initialTab }: HealthRepo
             { id: '30', label: t('30 ngày') },
           ]}
           selectedId={filter}
-          onSelect={setFilter}
+          onSelect={next => {
+            shareDays.reset()
+            setFilter(next)
+          }}
           accessibilityLabel={t('Lọc các ngày')}
         />
-        <Card>{renderDays()}</Card>
+        <Card>
+          {renderDays()}
+          {/* Xuất mọi ngày của khoảng đang xem (EXPERT-FR-013), như nút tải CSV của web */}
+          {days.length > 0 && (
+            <>
+              <Button
+                label={t('Chia sẻ CSV')}
+                variant="outline"
+                size="md"
+                onPress={() => shareDays.mutate({ houseId: house._id, from: range.from, to: range.to })}
+                loading={shareDays.isPending}
+              />
+              <FormMessage message={shareDays.isError ? t('Chưa chia sẻ được, thử lại') : null} />
+            </>
+          )}
+        </Card>
         {/* Mức chỉ số do chủ trại và chuyên gia đặt; kỹ thuật viên không đọc được (backend 403), như web */}
         {canViewLevels && <Button label={t('Mức chỉ số của nhà')} variant="secondary" onPress={openHealthLevels} />}
         <Text variant="small" color={palette.textSecondary}>

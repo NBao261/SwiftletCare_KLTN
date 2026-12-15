@@ -102,6 +102,7 @@ export function ExpertDevicesScreen() {
         selected={openedDevice.openedItem?.entry ?? null}
         onClose={openedDevice.close}
         houseName={openedDevice.openedItem?.houseName}
+        showsRegisteredDate
       />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>

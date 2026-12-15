@@ -3756,4 +3756,11 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Chưa chia sẻ được, thử lại': 'Could not share it, try again',
   'Kế hoạch đã xoá': 'Removed plans',
   'Không có kế hoạch nào đã xoá': 'No removed plans',
+  'Tự điều khiển phun sương và quạt': 'Automatic misting and fan control',
+  'Cách phun sương và quạt phản ứng quanh ngưỡng': 'How misting and the fan react around the thresholds',
+  'Đã lưu cài đặt phun sương và quạt': 'Misting and fan settings saved',
+  'Khuyến nghị mở khi luật của chuyên gia thoả trên dữ liệu của nhà. Chấp nhận thì hệ thống mở phiếu công việc hoặc đổi tham số mọi khu vực của nhà, và đo hiệu quả sau 7 ngày. Khuyến nghị chờ quá 7 ngày thì hết hạn.':
+    "A recommendation opens when the expert's rule matches the house data. Once accepted, the system opens a work order or changes the parameters of every zone in the house, then measures the effect after 7 days. A recommendation left for more than 7 days expires.",
+  'Phiếu công việc mở tự động từ cảnh báo thiết bị hoặc khi chuyên gia xác nhận cần tới nhà; chủ trại cũng mở được bằng tay. Làm xong, sự cố có dữ liệu để kiểm thì hệ thống kiểm dữ liệu phục hồi trước, rồi chủ trại duyệt.':
+    'Work orders open automatically from device alerts or when the expert confirms that a visit is needed; the farm owner can also open one by hand. When the work is done, the system first checks that the data have recovered where they can be checked, then the farm owner approves.',
 }

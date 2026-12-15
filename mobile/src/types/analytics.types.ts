@@ -219,8 +219,9 @@ export interface ForecastResult {
   predicted: PredictedBreach | null
 }
 
-// Ba hệ số được gợi ý (ANALYTICS-FR-010)
-export type SuggestedTuning = Pick<FuzzyTuning, 'fuzzy_humidity_band' | 'fuzzy_temp_band' | 'fuzzy_fan_dry_level'>
+// Ba hệ số được gợi ý (ANALYTICS-FR-010); chu kỳ điều khiển chỉ có khi gợi ý nhằm giảm đóng cắt (BR-48)
+export type SuggestedTuning = Pick<FuzzyTuning, 'fuzzy_humidity_band' | 'fuzzy_temp_band' | 'fuzzy_fan_dry_level'> &
+  Partial<Pick<FuzzyTuning, 'fuzzy_window_sec'>>
 
 // GET /analytics/control/suggestion — chỉ đọc; suggestion null thì reason nói lý do
 export interface ControlSuggestion {
@@ -228,7 +229,19 @@ export interface ControlSuggestion {
   model: { r2: number; samples: number; days: number } | null
   suggestion: SuggestedTuning | null
   reason: string | null
-  predicted?: { in_range_now: number; in_range_suggested: number; misting_now: number; misting_suggested: number }
+  predicted?: {
+    in_range_now: number
+    in_range_suggested: number
+    misting_now: number
+    misting_suggested: number
+    // Số lần bật tắt mỗi ngày và chu kỳ ngắn dự kiến, hiện tại / gợi ý (BR-48)
+    switches_misting_now?: number
+    switches_misting_suggested?: number
+    switches_ventilation_now?: number
+    switches_ventilation_suggested?: number
+    short_cycles_now?: number
+    short_cycles_suggested?: number
+  }
 }
 
 // Nguyên nhân một lần đổi relay (ENV-FR-031) — khớp enum cause của GET /analytics/relay-log

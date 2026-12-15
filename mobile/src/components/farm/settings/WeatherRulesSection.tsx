@@ -17,6 +17,7 @@ import { useApproveWeatherProposal } from '@/hooks/farm/useApproveWeatherProposa
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useRejectWeatherProposal } from '@/hooks/farm/useRejectWeatherProposal'
 import { useUpdateWeatherRules } from '@/hooks/farm/useUpdateWeatherRules'
+import { useCurrentWeather } from '@/hooks/farm/useCurrentWeather'
 import { useWeatherRules } from '@/hooks/farm/useWeatherRules'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
@@ -27,6 +28,7 @@ import { getWeatherMetricLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { getExpertOwnedNote, getSettingsSectionId } from '@/utils/settingsSection.utils'
 import { formatStoredNumber, MAX_WEATHER_RULES } from '@/utils/settingsValidation.utils'
+import { describeWeather, getWeatherDetails } from '@/utils/weather.utils'
 import { t } from '@/utils/i18n.utils'
 
 const SECTION_SKELETON_HEIGHT = 72
@@ -56,7 +58,32 @@ function getForecastText(forecast: NonNullable<WeatherRulesView['last_compensati
 // Mức bù của luật: "Bù +5 % · 30 phút"
 function formatOffset(rule: WeatherRule): string {
   const sign = rule.offset_pct > 0 ? '+' : ''
-  return t('Bù {offset} % · {minutes} phút', { offset: `${sign}${formatStoredNumber(rule.offset_pct)}`, minutes: rule.duration_min })
+  return t('Bù {offset} % · {minutes} phút', {
+    offset: `${sign}${formatStoredNumber(rule.offset_pct)}`,
+    minutes: rule.duration_min,
+  })
+}
+
+// Trời ngoài nhà lúc này trên một, hai dòng chữ, để chuyên gia chọn luật bù đúng lúc như trang luật của web; không có số thì ẩn
+function OutdoorWeatherText({ houseId }: { houseId: string }) {
+  const palette = usePalette()
+  const weather = useCurrentWeather(houseId).data?.weather
+  if (!weather) return null
+  const summary = [
+    t('Ngoài nhà yến: {condition}', { condition: t(describeWeather(weather).label) }),
+    ...getWeatherDetails(weather),
+  ]
+  return (
+    <View style={styles.weather}>
+      <Text variant="small" weight="semiBold">
+        {summary.join(' · ')}
+      </Text>
+      {/* Giấy phép CC BY 4.0 của Open-Meteo bắt ghi nguồn ở mọi màn hiện thời tiết */}
+      <Text variant="small" color={palette.textSecondary}>
+        {t('Cập nhật {time} · Open-Meteo', { time: formatVietnamTime(weather.observed_at) })}
+      </Text>
+    </View>
+  )
 }
 
 // Danh sách luật; onPress chỉ có khi đang sửa
@@ -286,15 +313,10 @@ export function WeatherRulesSection({ house, editor, onSaved }: WeatherRulesSect
       footerNote={canEdit ? t('Mức bù từ −10 đến +10 điểm %, chỉ áp cho phun sương') : (lockedNote ?? undefined)}
     >
       {isEditing ? (
-        <WeatherRulesEditor
-          house={house}
-          view={view}
-          editor={editor}
-          onSaved={onSaved}
-          startWithAdd={startWithAdd}
-        />
+        <WeatherRulesEditor house={house} view={view} editor={editor} onSaved={onSaved} startWithAdd={startWithAdd} />
       ) : (
         <>
+          {canEdit && <OutdoorWeatherText houseId={house._id} />}
           <RuleList rules={view.rules} />
           <Text variant="small" color={palette.textSecondary}>
             {last
@@ -343,4 +365,5 @@ export function WeatherRulesSection({ house, editor, onSaved }: WeatherRulesSect
 const styles = StyleSheet.create({
   proposalActions: { flexDirection: 'row', gap: Spacing.sm },
   flex: { flex: 1 },
+  weather: { gap: Spacing.xs },
 })

@@ -17,7 +17,7 @@ import { useNow } from '@/hooks/time/useNow'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { getDeviceRestartErrorMessage } from '@/utils/apiError.utils'
-import { formatTimeAgo } from '@/utils/date.utils'
+import { formatDateTime, formatTimeAgo } from '@/utils/date.utils'
 import {
   formatFreeHeap,
   formatUptime,
@@ -46,6 +46,8 @@ interface DeviceDetailSheetProps {
   onClose: () => void
   // Màn của chủ trại truyền tên nhà: sheet có thêm bộ phận của bộ điều khiển và việc còn mở của thiết bị, như web
   houseName?: string
+  // Thêm dòng "Ngày kích hoạt" như chi tiết thiết bị của web (màn của chuyên gia)
+  showsRegisteredDate?: boolean
 }
 
 interface DetailRow {
@@ -103,7 +105,7 @@ function getDetailRows(selected: SelectedDevice): DetailRow[] {
 // Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013). Chủ trại có thêm, như
 // web (10/12/2026): lần cập nhật firmware lỗi với nút "Cập nhật lại" và "Cài lại Wi-Fi" (đổi từ xa khi controller trực tuyến, firmware
 // từ 2.4.4; không thì hướng dẫn tại chỗ). Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
-export function DeviceDetailSheet({ selected, onClose, houseName }: DeviceDetailSheetProps) {
+export function DeviceDetailSheet({ selected, onClose, houseName, showsRegisteredDate = false }: DeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
@@ -125,6 +127,11 @@ export function DeviceDetailSheet({ selected, onClose, houseName }: DeviceDetail
   // Câu việc cần làm ở đầu sheet, như web (DeviceWorkPanel); cập nhật firmware đã có khối riêng kèm nút thì không nhắc lại
   const work = getDeviceWork(selected, now)
   const showsOtaNotice = canRetryOta && controller !== null && Boolean(controller.ota_pending || controller.ota_failed)
+
+  const { registered_at: registeredAt } = selected.device
+  const rows = showsRegisteredDate
+    ? [...getDetailRows(selected), { label: t('Ngày kích hoạt'), value: registeredAt ? formatDateTime(registeredAt) : '_' }]
+    : getDetailRows(selected)
 
   // Khởi động lại controller
   const handleRestart = () => {
@@ -182,7 +189,7 @@ export function DeviceDetailSheet({ selected, onClose, houseName }: DeviceDetail
       )}
       {canRetryOta && controller && <OtaFailureNotice controller={controller} />}
       <View>
-        {getDetailRows(selected).map((row, index) => (
+        {rows.map((row, index) => (
           <View
             key={row.label}
             style={[styles.row, index > 0 && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider }]}

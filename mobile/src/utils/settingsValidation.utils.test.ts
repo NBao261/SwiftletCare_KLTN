@@ -1,6 +1,10 @@
 import { describe, expect, it } from '@jest/globals'
 import {
+  BIRD_COUNT_TUNING_RULES,
   COORDINATE_RULES,
+  DEFAULT_BIRD_COUNT_TUNING,
+  DEFAULT_DETECTION_TUNING,
+  DEFAULT_FUZZY_TUNING,
   DETECTION_TUNING_RULES,
   findDuplicateNames,
   formatStoredNumber,
@@ -169,5 +173,23 @@ describe('findDuplicateNames', () => {
 
   it('không có tên trùng thì rỗng', () => {
     expect(findDuplicateNames(['Tầng 1', 'Tầng 2']).size).toBe(0)
+  })
+})
+
+describe('giá trị mặc định hiện cạnh tham số', () => {
+  it('mặc định của từng nhóm nằm trong khoảng cho phép của nhóm đó', () => {
+    const groups = [
+      { defaults: DEFAULT_FUZZY_TUNING, rules: FUZZY_TUNING_RULES },
+      { defaults: DEFAULT_DETECTION_TUNING, rules: DETECTION_TUNING_RULES },
+      { defaults: DEFAULT_BIRD_COUNT_TUNING, rules: BIRD_COUNT_TUNING_RULES },
+    ]
+    for (const { defaults, rules } of groups) {
+      expect(Object.keys(defaults).sort()).toEqual(Object.keys(rules).sort())
+      for (const [key, rule] of Object.entries(rules)) {
+        const value = (defaults as Record<string, number>)[key]
+        expect(value).toBeGreaterThanOrEqual(rule.min)
+        expect(value).toBeLessThanOrEqual(rule.max)
+      }
+    }
   })
 })

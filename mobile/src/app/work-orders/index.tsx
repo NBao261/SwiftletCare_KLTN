@@ -41,6 +41,7 @@ import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 import {
   PRIMARY_WORK_ORDER_ACTIONS,
+  WORK_ORDER_STATUS_FILTER_LABELS,
   WORK_ORDER_STATUS_FILTERS,
   getStatusFilterQuery,
   getWorkOrderActions,
@@ -51,19 +52,6 @@ import {
 
 const SKELETON_ROWS = 4
 const ROW_SKELETON_HEIGHT = 96
-
-// Tên tab trạng thái, cùng web
-const STATUS_FILTER_LABELS: Record<WorkOrderStatusFilter, string> = {
-  open: 'Chưa đóng',
-  OPEN: 'Chưa bắt đầu',
-  IN_PROGRESS: 'Đang làm',
-  WAITING_PARTS: 'Chờ thiết bị thay',
-  VERIFYING: 'Đang kiểm dữ liệu',
-  AWAITING_APPROVAL: 'Chờ duyệt',
-  CLOSED: 'Đã đóng',
-  CANCELLED: 'Đã huỷ',
-  all: 'Tất cả',
-}
 
 // Lời giải thích cuối trang theo người xem, cùng web
 const HELP_TEXT: Record<WorkOrderActor, string> = {
@@ -268,7 +256,7 @@ function WorkOrdersOperationsScreen() {
           <ChoiceChips
             placement="card"
             options={WORK_ORDER_STATUS_FILTERS.map(id => {
-              const label = t(STATUS_FILTER_LABELS[id])
+              const label = t(WORK_ORDER_STATUS_FILTER_LABELS[id])
               const awaiting = awaitingQuery.data ?? 0
               return { id, label: id === 'AWAITING_APPROVAL' && awaiting > 0 ? `${label} (${awaiting})` : label }
             })}
