@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Role, User } from '@/types'
 import {
+  RETURN_TO_DEVICES,
   RETURN_TO_HOME,
   RETURN_TO_NOTIFICATIONS,
   buildAlertReturnTo,
@@ -20,6 +21,7 @@ describe('isSafeReturnTo', () => {
     expect(isSafeReturnTo(buildHouseReturnTo('house-1'))).toBe(true)
     expect(isSafeReturnTo(buildAlertReturnTo('alert-1'))).toBe(true)
     expect(isSafeReturnTo(RETURN_TO_NOTIFICATIONS)).toBe(true)
+    expect(isSafeReturnTo(RETURN_TO_DEVICES)).toBe(true)
   })
 
   it('từ chối chuỗi rỗng, không phải chuỗi, link ngoài và đường dẫn lạ', () => {

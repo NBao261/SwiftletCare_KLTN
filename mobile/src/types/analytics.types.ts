@@ -197,12 +197,26 @@ export interface MetricForecast {
   mae60: number | null
 }
 
+export type ForecastMetric = 'humidity' | 'temperature'
+
+// Chỉ số còn trong ngưỡng nhưng dự báo vượt trong 60 phút tới: chiều vượt, ngưỡng, giá trị và số phút tới lúc vượt
+export interface PredictedBreach {
+  metric: ForecastMetric
+  direction: 'above' | 'below'
+  limit: number
+  value: number
+  minutes_ahead: number
+}
+
 // GET /analytics/forecast — chỉ số null khi chưa đủ 2 giờ dữ liệu hoặc số cuối quá cũ
 export interface ForecastResult {
   horizonMinutes: number
   bucketMinutes: number
   humidity: MetricForecast | null
   temperature: MetricForecast | null
+  // Ngưỡng của Zone mà dự báo so vào
+  thresholds: Record<ForecastMetric, { min: number; max: number }>
+  predicted: PredictedBreach | null
 }
 
 // Ba hệ số được gợi ý (ANALYTICS-FR-010)

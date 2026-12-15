@@ -1,4 +1,4 @@
-import type { Alert, AlertType, EvidenceTelemetrySample, RelayName, Thresholds } from '@/types'
+import type { Alert, AlertType, EvidenceTelemetrySample, ForecastMetric, PredictedBreach, RelayName, Thresholds } from '@/types'
 import { readThresholdBreaches } from '@/utils/alert.utils'
 import { getMetricLabel, getMetricUnit, getRelayLabel } from '@/utils/label.utils'
 import { formatDecimal } from '@/utils/number.utils'
@@ -50,6 +50,26 @@ export function getForecastOutcome(alert: Pick<Alert, 'type' | 'metadata'>): For
 export function getForecastOutcomeLabel(outcome: ForecastOutcome): string {
   return outcome === 'REACHED' ? t('Đã vượt ngưỡng như dự báo') : t('Không vượt ngưỡng')
 }
+
+// Chỉ số của cảnh báo "Sắp vượt ngưỡng" (metadata.predicted lúc tạo); không rõ thì độ ẩm, như web
+export function getForecastMetric(alert: Pick<Alert, 'metadata'>): ForecastMetric {
+  return asRecord(alert.metadata?.predicted)?.metric === 'temperature' ? 'temperature' : 'humidity'
+}
+
+// Câu nói dự báo mới nhất: còn vượt thì giá trị, số phút và ngưỡng; không còn vượt thì nói vậy
+export function describeLatestForecast(metric: ForecastMetric, predicted: PredictedBreach | null): string {
+  if (predicted?.metric !== metric) return t('Dự báo mới nhất không còn vượt ngưỡng trong 60 phút tới.')
+  const values = {
+    metric: getMetricLabel(metric).toLowerCase(),
+    value: formatMetricValue(metric, predicted.value),
+    minutes: predicted.minutes_ahead,
+    limit: formatMetricValue(metric, predicted.limit),
+  }
+  return predicted.direction === 'above'
+    ? t('Dự báo mới nhất: {metric} có thể lên {value} sau khoảng {minutes} phút (ngưỡng {limit}).', values)
+    : t('Dự báo mới nhất: {metric} có thể xuống {value} sau khoảng {minutes} phút (ngưỡng {limit}).', values)
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
 }
@@ -131,8 +151,7 @@ export function describeAlertDetail(alert: Alert): string[] {
           hours: formatDecimal(hours, 1),
           limitHours: asNumber(record.limit_hours) === null ? '_' : formatDecimal(record.limit_hours as number),
           switches: formatDecimal(switches),
-          limitSwitches:
-            asNumber(record.limit_switches) === null ? '_' : formatDecimal(record.limit_switches as number),
+          limitSwitches: asNumber(record.limit_switches) === null ? '_' : formatDecimal(record.limit_switches as number),
         }),
       )
     }
@@ -153,9 +172,7 @@ export function describeAlertDetail(alert: Alert): string[] {
       )
     }
     if (drop !== null && limit !== null) {
-      lines.push(
-        t('Giảm {drop}%, giới hạn cho phép {limit}%', { drop: formatDecimal(drop, 1), limit: formatDecimal(limit, 1) }),
-      )
+      lines.push(t('Giảm {drop}%, giới hạn cho phép {limit}%', { drop: formatDecimal(drop, 1), limit: formatDecimal(limit, 1) }))
     }
   }
 

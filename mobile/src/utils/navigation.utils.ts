@@ -3,9 +3,9 @@ import type { User } from '@/types'
 import { canPerform } from '@/utils/permission.utils'
 
 // Màn mở từ lối tắt nhận param returnTo = đường dẫn màn gốc, để hiện nút ‹ quay về đúng chỗ (MOBILE_GUIDE §2.3).
-// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chi tiết phiếu công việc, chuông hoặc việc chờ — không nhận link ngoài hay
+// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chi tiết phiếu công việc, chuông, việc chờ hoặc Thiết bị — không nhận link ngoài hay
 // chuỗi lạ từ deep link
-const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/work-orders/', '/notifications', '/pending-tasks'] as const
+const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/work-orders/', '/notifications', '/pending-tasks', '/devices'] as const
 
 // Đường dẫn màn gốc hay dùng
 export const RETURN_TO_HOME = '/(tabs)/home'
@@ -16,6 +16,8 @@ export const RETURN_TO_PROFILE = '/(tabs)/profile'
 export const RETURN_TO_NOTIFICATIONS = '/notifications'
 // Việc chờ (ngày chờ chấm, việc chờ chuyên gia): màn ở stack gốc
 export const RETURN_TO_PENDING_TASKS = '/pending-tasks'
+// Trang Thiết bị: màn ở stack gốc
+export const RETURN_TO_DEVICES = '/devices'
 
 // Đích xem đàn chim của một nhà (cảnh báo tỉ lệ về tổ): mục Đàn chim của Phân tích, theo ngày, tuần, tháng (ANALYTICS-FR-002).
 // Chủ trại, chuyên gia mở tab Phân tích; kỹ thuật viên không có tab đó (thanh tab chuyển tab ẩn về tab đầu) nên mở trang Phân tích

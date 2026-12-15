@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { KeyboardIcon, QrCodeIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { CameraSourcePanel } from '@/components/farm/settings/CameraSourceSheet'
 import { DeviceSetupProgress } from '@/components/farm/settings/DeviceSetupProgress'
 import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
 import { QrScanner } from '@/components/farm/settings/QrScanner'
@@ -37,8 +38,9 @@ interface TechnicianAddDeviceSheetProps {
   onRegistered: (message: string) => void
 }
 
-// scan: quét nhãn (và mã tầng); form: xem lại, chọn khu vực, gửi; zone-scan: quét mã tầng; setup: hướng dẫn Wi-Fi + tiến trình
-type SheetMode = 'scan' | 'form' | 'zone-scan' | 'setup'
+// scan: quét nhãn (và mã tầng); form: xem lại, chọn khu vực, gửi; zone-scan: quét mã tầng; camera-source: địa chỉ camera IP của
+// camera vừa đăng ký; setup: hướng dẫn Wi-Fi + tiến trình
+type SheetMode = 'scan' | 'form' | 'zone-scan' | 'camera-source' | 'setup'
 
 // Thiết bị vừa đăng ký: mã in trên nhãn và _id bản ghi để theo dõi tiến trình
 interface RegisteredDevice {
@@ -51,6 +53,7 @@ interface RegisteredDevice {
 // Setup thiết bị bằng hai lần quét (SF-01): nhãn thiết bị `swiftletcare://claim?…` và mã tầng `swiftletcare://zone?…`, theo
 // thứ tự nào cũng được (hoặc gõ tay mã trên nhãn, chọn khu vực từ danh sách) → đăng ký → hướng dẫn cài Wi-Fi (FARM-FR-003b)
 // → tiến trình (FARM-FR-012). Mã kích hoạt chỉ nằm trong ô nhập và đi một lần tới API — không lưu, không ghi log (FARM-FR-010).
+// Camera đếm chim: đăng ký xong thì nhập địa chỉ camera IP (FARM-FR-004b, để sau được) rồi chờ tới khi có hình, như web.
 // Chế độ thay (FARM-FR-008): chỉ quét nhãn thiết bị mới và ghi lý do, thiết bị mới vào khu vực của thiết bị cũ
 export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: TechnicianAddDeviceSheetProps) {
   const palette = usePalette()
@@ -142,7 +145,7 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
       setRegistered({ deviceId: payload.device_id, recordId: device._id })
       // Bỏ mã kích hoạt khỏi ô nhập ngay khi đã gửi xong
       setActivationKey('')
-      setMode('setup')
+      setMode(target.kind === 'camera' ? 'camera-source' : 'setup')
     }
     if (target.kind === 'camera') {
       registerCameraNode.mutate({ ...payload, house_id: target.houseId }, { onSuccess })
@@ -318,6 +321,23 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
     </View>
   )
 
+  // Camera đếm chim lấy hình từ camera IP ở cửa nhà yến: chưa có địa chỉ thì đăng ký xong vẫn không đếm được
+  const renderCameraSource = () =>
+    registered ? (
+      <>
+        <FormMessage tone="success" message={getDoneMessage(registered.deviceId)} />
+        <Text variant="small" color={palette.textSecondary}>
+          {t('Nhập địa chỉ camera IP ở cửa nhà yến. Camera đếm chim tự lấy địa chỉ này, không cần sửa gì trên máy đếm chim.')}
+        </Text>
+        <CameraSourcePanel
+          cameraId={registered.recordId}
+          cancelLabel={t('Để sau')}
+          onClose={() => setMode('setup')}
+          onSaved={() => setMode('setup')}
+        />
+      </>
+    ) : null
+
   const renderSetup = () =>
     registered ? (
       <ScrollView style={styles.setupScroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -334,7 +354,12 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
         />
         {/* Camera là máy đếm chim tự nối mạng, không có bước cài Wi-Fi trên điện thoại */}
         {!isCamera && <DeviceWifiGuide deviceId={registered.deviceId} />}
-        <DeviceSetupProgress kind={isCamera ? 'camera' : 'controller'} deviceRecordId={registered.recordId} />
+        <DeviceSetupProgress
+          kind={isCamera ? 'camera' : 'controller'}
+          deviceRecordId={registered.recordId}
+          waitsForVideo={isCamera}
+          onEditSource={isCamera ? () => setMode('camera-source') : undefined}
+        />
         <Button label={t('Xong')} onPress={finish} />
       </ScrollView>
     ) : null
@@ -346,6 +371,7 @@ export function TechnicianAddDeviceSheet({ target, onClose, onRegistered }: Tech
 
   const renderBody = () => {
     if (mode === 'setup') return renderSetup()
+    if (mode === 'camera-source') return renderCameraSource()
     if (mode === 'zone-scan') return renderZoneScan()
     if (mode === 'form') return renderForm()
     return renderScan()

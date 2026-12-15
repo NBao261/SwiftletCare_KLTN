@@ -37,16 +37,18 @@ export function isLineRemoved(line: Pick<InstallationPlanLine, 'node'>): boolean
   return Boolean(line.node?.decommissioned_at)
 }
 
-// Số thiết bị đang vận hành (không tính máy đã gỡ khỏi nhà, như web) trên tổng số dòng
+// Số thiết bị đã nhận, đang vận hành trên tổng số dòng; máy đã gỡ khỏi nhà không còn tính vào kế hoạch, như web và như lúc
+// backend đóng kế hoạch
 export function getPlanProgress(plan: Pick<InstallationPlan, 'devices'>): {
   commissioned: number
   received: number
   total: number
 } {
+  const lines = plan.devices.filter(line => !isLineRemoved(line))
   return {
-    commissioned: plan.devices.filter(line => line.state === 'COMMISSIONED' && !isLineRemoved(line)).length,
-    received: plan.devices.filter(line => Boolean(line.received_at)).length,
-    total: plan.devices.length,
+    commissioned: lines.filter(line => line.state === 'COMMISSIONED').length,
+    received: lines.filter(line => Boolean(line.received_at)).length,
+    total: lines.length,
   }
 }
 
@@ -74,6 +76,16 @@ export function isPlanShownToTechnician(plan: Pick<InstallationPlan, 'status'> |
 // Báo thiếu hay hỏng: dòng đã cấp máy mà máy chưa đăng ký, kế hoạch đang nhận máy (máy đã đăng ký thì đi luồng thay thiết bị)
 export function canReportLine(line: Pick<InstallationPlanLine, 'state'>, status: InstallationPlanStatus): boolean {
   return (status === 'ALLOCATED' || status === 'INSTALLING') && (line.state === 'ALLOCATED' || line.state === 'RECEIVED')
+}
+
+// Nút "Đã nhận" của một dòng, như web: máy đã cấp mà chưa nhận (kể cả đã đăng ký trước), hoặc đã nhận mà lỗi mở phiếu lắp đặt; phải
+// biết mã để đối chiếu với nhãn trên máy
+export function canReceiveLine(
+  line: Pick<InstallationPlanLine, 'device_id' | 'received_at' | 'work_order' | 'node'>,
+  status: InstallationPlanStatus,
+): boolean {
+  const isWaiting = (!line.received_at || !line.work_order) && !isLineRemoved(line)
+  return (status === 'ALLOCATED' || status === 'INSTALLING') && isWaiting && Boolean(line.device_id)
 }
 
 const PLAN_STATUS_LABELS: Record<InstallationPlanStatus, string> = {

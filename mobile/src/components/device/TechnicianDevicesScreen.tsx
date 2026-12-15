@@ -1,13 +1,15 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { DeviceList } from '@/components/device/DeviceList'
 import { RemovedDevicesList } from '@/components/device/RemovedDevicesList'
+import { OptionSheet } from '@/components/farm/OptionSheet'
 import { TechnicianDeviceDetailSheet } from '@/components/farm/TechnicianDeviceDetailSheet'
 import { TechnicianHouseFilterBar } from '@/components/farm/TechnicianHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
@@ -27,6 +29,7 @@ import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import { countAttention, parseDeviceTab, type DeviceTab } from '@/utils/deviceWork.utils'
 import { t } from '@/utils/i18n.utils'
+import { RETURN_TO_DEVICES } from '@/utils/navigation.utils'
 import { canPerform } from '@/utils/permission.utils'
 
 // Giờ "tín hiệu … trước" và thiết bị chờ quá 15 phút được tính lại mỗi phút
@@ -36,6 +39,7 @@ const SCOPE_SKELETON_HEIGHT = 160
 /** Thiết bị của kỹ thuật viên (FARM-FR-005, 006, 008, 013, 015; G-36), như trang Thiết bị web của kỹ thuật viên: chỉ các nhà được
  * giao, hàng lọc Nhà ▾ (thợ nghĩ theo nhà, không có ô Trang trại), bốn tab với "Cần xử lý" mở sẵn khi có thiết bị cần xử lý; chạm
  * một hàng mở sheet của kỹ thuật viên (khởi động lại, cập nhật lại firmware, cài lại Wi-Fi, bộ phận, cảnh báo và phiếu đang mở).
+ * Nút "Thêm thiết bị" và nút trong sheet mở Cài đặt của nhà, nơi thêm, dời, thay, gỡ (SF-01); ‹ ở đó về lại trang này.
  * Dưới cùng là thiết bị gỡ trong 24 giờ kèm nút khôi phục (FARM-FR-008). Tham số: houseId, tab, deviceId như màn của chủ trại */
 export function TechnicianDevicesScreen() {
   const palette = usePalette()
@@ -53,6 +57,7 @@ export function TechnicianDevicesScreen() {
   const [houseId, setHouseId] = useState<string | null>(params.deviceId ? null : params.houseId || null)
   // Tab chọn tay hay theo link; null là chưa chọn, chọn một lần khi danh sách và cảnh báo đã tải xong
   const [pickedTab, setPickedTab] = useState<DeviceTab | null>(() => (params.deviceId ? 'all' : parseDeviceTab(params.tab)))
+  const [isHousePickerOpen, setHousePickerOpen] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
   const farms = useFarms().data?.data ?? []
   const housesQuery = useAllHouses()
@@ -69,6 +74,19 @@ export function TechnicianDevicesScreen() {
   const openedDevice = useOpenedDevice(inventory.items, isListSettled, toast.show)
   // Như web: vào "Cần xử lý" khi có thiết bị cần xử lý, không thì "Tất cả"; chốt lại để lượt tải sau không tự nhảy tab
   if (pickedTab === null && isListSettled) setPickedTab(countAttention(inventory.items, now) > 0 ? 'attention' : 'all')
+
+  // Cài đặt của nhà nằm trong tab, trang này ở stack gốc: returnTo để ‹ về lại đây
+  const openHouseSettings = (targetHouseId: string, zoneId = '') =>
+    router.push({
+      pathname: '/(tabs)/farms/[houseId]/settings',
+      params: { houseId: targetHouseId, zoneId, returnTo: RETURN_TO_DEVICES },
+    })
+  // Thêm thiết bị: đang lọc một nhà hay chỉ được giao một nhà thì vào thẳng, không thì chọn nhà trước
+  const addDevice = () => {
+    if (scopeHouses.length === 1) openHouseSettings(scopeHouses[0]._id)
+    else setHousePickerOpen(true)
+  }
+  const openedItem = openedDevice.openedItem
 
   const handleRefresh = async () => {
     setRefreshing(true)
@@ -109,9 +127,14 @@ export function TechnicianDevicesScreen() {
             onRestored={toast.show}
           />
         )}
-        <Text variant="small" color={palette.textSecondary}>
-          {t('Thêm, dời, thay hay gỡ thiết bị ở Cài đặt của từng nhà.')}
-        </Text>
+        {canRestore && (
+          <>
+            <Button label={t('Thêm thiết bị')} variant="outline" onPress={addDevice} />
+            <Text variant="small" color={palette.textSecondary}>
+              {t('Thêm thiết bị ở Cài đặt của nhà. Muốn dời, thay hay gỡ thì chạm vào thiết bị.')}
+            </Text>
+          </>
+        )}
       </>
     )
   }
@@ -134,9 +157,28 @@ export function TechnicianDevicesScreen() {
         {renderBody()}
       </ScrollView>
       <TechnicianDeviceDetailSheet
-        selected={openedDevice.openedItem?.entry ?? null}
+        selected={openedItem?.entry ?? null}
         onClose={openedDevice.close}
-        houseName={openedDevice.openedItem?.houseName}
+        houseName={openedItem?.houseName}
+        onManage={
+          openedItem && canRestore
+            ? () =>
+                openHouseSettings(
+                  openedItem.houseId,
+                  openedItem.entry.kind === 'controller' ? openedItem.entry.device.zone_id : '',
+                )
+            : undefined
+        }
+      />
+      <OptionSheet
+        visible={isHousePickerOpen}
+        title={t('Chọn nhà yến')}
+        options={scopeHouses.map(item => ({ id: item._id, label: item.name }))}
+        onSelect={id => {
+          setHousePickerOpen(false)
+          openHouseSettings(id)
+        }}
+        onClose={() => setHousePickerOpen(false)}
       />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}
     </View>

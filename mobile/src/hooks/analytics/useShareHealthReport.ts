@@ -13,8 +13,8 @@ const A4_WIDTH_PT = 595
 const A4_HEIGHT_PT = 842
 
 // Tên tệp CSV không có ký tự lạ: "bao-cao-<từ ngày>-<đến ngày>.csv"
-function csvFileNameOf(report: Pick<HouseHealthReport, 'period_start' | 'period_end'>): string {
-  return `bao-cao-${report.period_start}-${report.period_end}.csv`
+function csvFileNameOf(from: string, to: string): string {
+  return `bao-cao-${from}-${to}.csv`
 }
 
 async function shareFile(uri: string, mimeType: string, uti: string): Promise<void> {
@@ -27,6 +27,22 @@ function cacheFileNamed(fileName: string): File {
   const file = new File(Paths.cache, fileName)
   if (file.exists) file.delete()
   return file
+}
+
+// CSV các ngày của một nhà trong from…to từ backend, rồi mở bảng chia sẻ của máy
+async function shareDaysCsv(houseId: string, from: string, to: string): Promise<void> {
+  const response = await healthReportApi.getDaysCsv(houseId, from, to, getCurrentLanguage())
+  const file = cacheFileNamed(csvFileNameOf(from, to))
+  file.create()
+  file.write(response.data)
+  await shareFile(file.uri, 'text/csv', 'public.comma-separated-values-text')
+}
+
+// Chia sẻ CSV của khoảng ngày đang xem ở danh sách Các ngày (EXPERT-FR-013), như nút tải CSV của web
+export function useShareHealthDays() {
+  return useMutation({
+    mutationFn: ({ houseId, from, to }: { houseId: string; from: string; to: string }) => shareDaysCsv(houseId, from, to),
+  })
 }
 
 // Chia sẻ báo cáo sức khỏe ra ngoài app (EXPERT-FR-005, 013; trên web là tải PDF, CSV). PDF cùng khung và tên tệp bản web
@@ -47,16 +63,7 @@ export function useShareHealthReport() {
         await shareFile(target.uri, 'application/pdf', 'com.adobe.pdf')
         return
       }
-      const response = await healthReportApi.getDaysCsv(
-        report.house_id,
-        report.period_start,
-        report.period_end,
-        getCurrentLanguage(),
-      )
-      const file = cacheFileNamed(csvFileNameOf(report))
-      file.create()
-      file.write(response.data)
-      await shareFile(file.uri, 'text/csv', 'public.comma-separated-values-text')
+      await shareDaysCsv(report.house_id, report.period_start, report.period_end)
     },
   })
 }

@@ -14,7 +14,7 @@ import { useNow } from '@/hooks/time/useNow'
 import { useWorkOrders } from '@/hooks/work-order/useWorkOrders'
 import { useAuthStore } from '@/stores/authStore'
 import type { House } from '@/types'
-import { formatVietnamTime } from '@/utils/date.utils'
+import { formatDate, formatVietnamTime } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
 import {
   getPlanProgress,
@@ -79,7 +79,7 @@ function WorkLine({ icon: LineIcon, text, isUrgent = false, hasDivider, onPress,
   )
 }
 
-/** "Việc ở nhà này" ở tab Việc của màn nhà kỹ thuật viên: ca của tôi ở nhà (AUTH-FR-014), kế hoạch lắp đặt đang mở khi có
+/** "Việc ở nhà này" ở tab Việc của màn nhà kỹ thuật viên: ca của tôi ở nhà (AUTH-FR-014), kế hoạch lắp đặt đang mở (hoặc vừa đóng) khi có
  * (MF-09, FARM-FR-019) rồi các phiếu công việc đang mở của nhà (OPS-FR-002). Cảnh báo chờ xác nhận là dòng nền cam phía trên, thiết bị ở tab Thiết bị (user, 03/12/2026) */
 export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
   const palette = usePalette()
@@ -89,7 +89,7 @@ export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
   const workOrderTotal = workOrdersQuery.data?.pages[0]?.meta?.total ?? workOrders.length
   const user = useAuthStore(state => state.user)
   const plansQuery = useInstallationPlans(canPerform(user, 'receiveInstallation') ? house._id : '')
-  const openPlan = splitPlans(plansQuery.data ?? []).open
+  const { open: openPlan, lastClosed } = splitPlans(plansQuery.data ?? [])
   const shownPlan = isPlanShownToTechnician(openPlan) ? openPlan : null
 
   // Ca của tôi ở nhà này: đang trong ca, ca kế tiếp, hoặc chưa xếp ca
@@ -112,8 +112,24 @@ export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
   }
 
   // Dòng lắp đặt: cam khi Quản trị viên đã cấp máy mà còn máy chưa nhận, việc đang chờ kỹ thuật viên
+  // Không có kế hoạch đang chạy thì một dòng xám mở lại kế hoạch đã đóng gần nhất, như web
   const renderInstallationLine = () => {
-    if (!shownPlan) return null
+    const openPlanScreen = () => router.push({ pathname: '/installation/[houseId]', params: { houseId: house._id } })
+    if (!shownPlan) {
+      if (!lastClosed) return null
+      return (
+        <WorkLine
+          icon={PackageIcon}
+          text={t('Kế hoạch lắp đặt: {status}, {date}', {
+            status: getPlanStatusLabel(lastClosed.status),
+            date: formatDate(lastClosed.commissioned_at ?? lastClosed.created_at),
+          })}
+          hasDivider
+          onPress={openPlanScreen}
+          accessibilityHint={t('Mở kế hoạch lắp đặt của nhà')}
+        />
+      )
+    }
     const progress = getPlanProgress(shownPlan)
     const isWaitingReceive = getTechnicianPlanActions(shownPlan.status).includes('receive') && progress.received < progress.total
     return (
@@ -126,7 +142,7 @@ export function TechnicianHouseWork({ house }: TechnicianHouseWorkProps) {
         })}
         isUrgent={isWaitingReceive}
         hasDivider
-        onPress={() => router.push({ pathname: '/installation/[houseId]', params: { houseId: house._id } })}
+        onPress={openPlanScreen}
         accessibilityHint={t('Mở kế hoạch lắp đặt của nhà')}
       />
     )

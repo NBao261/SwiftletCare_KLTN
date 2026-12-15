@@ -17,7 +17,7 @@ import { useNow } from '@/hooks/time/useNow'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useAuthStore } from '@/stores/authStore'
 import { getDeviceRestartErrorMessage } from '@/utils/apiError.utils'
-import { formatTimeAgo } from '@/utils/date.utils'
+import { formatDateTime, formatTimeAgo } from '@/utils/date.utils'
 import {
   formatFreeHeap,
   formatUptime,
@@ -46,6 +46,8 @@ interface TechnicianDeviceDetailSheetProps {
   onClose: () => void
   // Màn mở truyền tên nhà: sheet có thêm bộ phận của bộ điều khiển và cảnh báo, phiếu đang mở của thiết bị, như web
   houseName?: string
+  // Mở từ trang Thiết bị: nút sang Cài đặt của nhà để dời, thay, gỡ hay sửa địa chỉ camera; ở Cài đặt của nhà thì không cần
+  onManage?: () => void
 }
 
 interface DetailRow {
@@ -60,6 +62,7 @@ interface DetailRow {
 function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
   const { device } = selected
   const heartbeat = device.last_heartbeat ? formatTimeAgo(device.last_heartbeat) : '_'
+  const registeredRow = { label: t('Ngày kích hoạt'), value: device.registered_at ? formatDateTime(device.registered_at) : '_' }
   if (selected.kind === 'camera') {
     const cameraStatus = selected.device.camera_status
     return [
@@ -70,6 +73,7 @@ function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
         isWarning: Boolean(cameraStatus && cameraStatus !== 'OK'),
       },
       { label: t('Phiên bản mô hình'), value: selected.device.model_version ?? '_' },
+      registeredRow,
       { label: t('Heartbeat gần nhất'), value: heartbeat },
     ]
   }
@@ -96,6 +100,7 @@ function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
       isWarning: isUnexpectedReset(controller.reset_reason),
     },
     { label: t('Địa chỉ IP'), value: controller.ip ?? '_' },
+    registeredRow,
     { label: t('Heartbeat gần nhất'), value: heartbeat },
   ]
 }
@@ -105,8 +110,8 @@ function getDetailRows(selected: TechnicianSelectedDevice): DetailRow[] {
 // Chi tiết một thiết bị: câu việc cần làm, chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013, khoá khi
 // ngoại tuyến hay firmware cũ hơn 1.4.0 như web), cập nhật firmware không lên được thì gửi lại (10/12/2026), cài lại Wi-Fi: đổi từ xa
 // khi còn kết nối, không thì hướng dẫn tại chỗ (FARM-FR-003b, 10/12/2026); có tên nhà thì thêm bộ phận và việc đang mở (13/12/2026).
-// Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
-export function TechnicianDeviceDetailSheet({ selected, onClose, houseName }: TechnicianDeviceDetailSheetProps) {
+// Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01): trang Thiết bị truyền onManage để có nút sang đó
+export function TechnicianDeviceDetailSheet({ selected, onClose, houseName, onManage }: TechnicianDeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
@@ -226,6 +231,17 @@ export function TechnicianDeviceDetailSheet({ selected, onClose, houseName }: Te
         </View>
       )}
       {canReconfigureWifi && controller && <TechnicianWifiSection key={controller._id} controller={controller} />}
+      {onManage && (
+        <Button
+          label={controller ? t('Dời, thay hay gỡ thiết bị') : t('Địa chỉ camera, gỡ thiết bị')}
+          variant="outline"
+          size="md"
+          onPress={() => {
+            handleClose()
+            onManage()
+          }}
+        />
+      )}
       {houseName !== undefined && controller && <DevicePartsList controller={controller} />}
       {houseName !== undefined && (
         <DeviceOpenWork nodeId={selected.device._id} houseName={houseName} onCloseSheet={handleClose} />

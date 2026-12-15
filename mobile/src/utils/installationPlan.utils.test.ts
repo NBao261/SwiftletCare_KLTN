@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
 import {
   EMPTY_PLAN_FORM,
+  canReceiveLine,
   canReportLine,
   getChecklistSuggestions,
   getFormFromPlan,
@@ -58,7 +59,7 @@ describe('getPlanProgress', () => {
     expect(getPlanProgress(plan)).toEqual({ commissioned: 1, received: 2, total: 3 })
   })
 
-  it('máy đã gỡ khỏi nhà không còn tính là đang vận hành', () => {
+  it('máy đã gỡ khỏi nhà không còn tính vào kế hoạch', () => {
     const removedNode = {
       _id: 'n1',
       device_id: 'node_1',
@@ -68,7 +69,7 @@ describe('getPlanProgress', () => {
     const plan = buildPlan('p', {
       devices: [buildLine(0, { state: 'COMMISSIONED', node: removedNode }), buildLine(1, { state: 'COMMISSIONED' })],
     })
-    expect(getPlanProgress(plan).commissioned).toBe(1)
+    expect(getPlanProgress(plan)).toEqual({ commissioned: 1, received: 0, total: 1 })
   })
 })
 
@@ -99,6 +100,28 @@ describe('getPlanActions / canReportLine', () => {
     expect(canReportLine({ state: 'RECEIVED' }, 'INSTALLING')).toBe(true)
     expect(canReportLine({ state: 'INSTALLED' }, 'INSTALLING')).toBe(false)
     expect(canReportLine({ state: 'ALLOCATED' }, 'SUBMITTED')).toBe(false)
+  })
+})
+
+describe('canReceiveLine', () => {
+  const workOrder = { _id: 'wo', status: 'OPEN' as const, photos: 0, missing: [] }
+
+  it('máy đã cấp mà chưa nhận thì nhận được', () => {
+    expect(canReceiveLine({ device_id: 'ctl-a' }, 'ALLOCATED')).toBe(true)
+    expect(canReceiveLine({ device_id: 'ctl-a' }, 'INSTALLING')).toBe(true)
+    expect(canReceiveLine({ device_id: 'ctl-a' }, 'SUBMITTED')).toBe(false)
+    expect(canReceiveLine({ device_id: null }, 'ALLOCATED')).toBe(false)
+  })
+
+  it('đã nhận và có phiếu thì thôi; đã nhận mà chưa có phiếu thì nhận lại được', () => {
+    const received_at = '2026-12-08T02:00:00.000Z'
+    expect(canReceiveLine({ device_id: 'ctl-a', received_at, work_order: workOrder }, 'INSTALLING')).toBe(false)
+    expect(canReceiveLine({ device_id: 'ctl-a', received_at, work_order: null }, 'INSTALLING')).toBe(true)
+  })
+
+  it('máy đã gỡ khỏi nhà thì không nhận', () => {
+    const node = { _id: 'n1', device_id: 'ctl-a', status: 'OFFLINE' as const, decommissioned_at: '2026-12-10T00:00:00.000Z' }
+    expect(canReceiveLine({ device_id: 'ctl-a', node }, 'INSTALLING')).toBe(false)
   })
 })
 
