@@ -44,6 +44,7 @@
 > - khởi động khi đã rút dây I2C rồi cắm lại: trong 30 s có lại số đo dòng và thôi gửi cảnh báo;
 > - bo đã tháo ADS1115, gửi "Học lại dòng": thôi gửi "Không đo được dòng", kể cả sau khi khởi động lại.
 > - bo đang báo "Không đo được dòng" vì lỏng dây, gửi "Học lại dòng" rồi cắm lại dây: trong 30 s có lại số đo dòng.
+> - bo không gắn ADS1115: mở serial vài phút, chỉ có một dòng "Không có ADS1115", không có log lặp hay lỗi bus I2C mỗi 30 s.
 >
 > **2.4.12 (`SENSOR_FAULT` chỉ khi cảm biến lỡ liền 10 chu kỳ, THREAT-FR-013) — chưa thử trên board.** Đã làm 08/12/2026: `pio run -e esp32dev` build được, `pio test -e native` 133/133 (thêm 2 test trong `test_failed_sensors`). Trên staging, ánh sáng và nhiệt ẩm (cuối bus) mỗi lúc lỡ một lần đọc Modbus là gửi `SENSOR_FAULT` (839 lần) dù vẫn báo số bình thường. Nay một cảm biến phải lỡ liền `SENSOR_FAULT_CONFIRM_CYCLES` (10, ≈10 s) mới tính là lỗi; một lần lỡ chỉ làm số đo chu kỳ đó rỗng. Còn phải thử trên board:
 > - chạy bình thường vài giờ: không có `SENSOR_FAULT` mới khi cảm biến vẫn báo số;

@@ -21,7 +21,9 @@ float shuntAmps(int16_t raw) {
 namespace CurrentSensor {
 
 bool begin() {
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
+  // sensorTask gọi lại mỗi 30 s khi chưa thấy ADS1115: Wire.begin() lần hai in "Bus already started" (CORE_DEBUG_LEVEL 3)
+  static bool wireStarted = false;
+  if (!wireStarted) wireStarted = Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   found = ads.begin(CURRENT_ADC_ADDR, &Wire);
   if (found) ads.setGain(GAIN_EIGHT); // ±0,512 V
   // sensorTask thử lại mỗi 30 s khi không thấy: chỉ in lần không thấy đầu tiên
