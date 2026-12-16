@@ -111,7 +111,7 @@ const vi = {
   // Học lại dòng bơm và quạt sau khi thay tải
   'action.relearn': 'Học lại dòng bơm và quạt',
   'relearn.title': 'Học lại dòng bơm và quạt của {id}?',
-  'relearn.desc': 'Dùng sau khi thay bơm hoặc quạt. Bộ điều khiển bỏ mức dòng bình thường đã học; lần bật kế tiếp, mỗi tải chạy 30 giây là học xong mức mới.',
+  'relearn.desc': 'Dùng sau khi thay bơm hoặc quạt. Bộ điều khiển bỏ mức dòng bình thường đã học; lần bật kế tiếp, mỗi tải chạy 30 giây là học xong mức mới. Nếu lúc này mạch đo dòng không phản hồi, bộ điều khiển coi như mạch đã được tháo và thôi báo không đo được dòng.',
   'relearn.sent': 'Đã gửi lệnh học lại dòng tới {id}',
   'relearn.failed': 'Không gửi được lệnh học lại dòng',
   'relearn.block.offline': 'Thiết bị đang mất kết nối, chỉ học lại dòng được khi đang online.',
@@ -497,7 +497,7 @@ const en: Record<DevicesKey, string> = {
   'restart.failed': 'Restart failed',
   'action.relearn': 'Relearn pump and fan current',
   'relearn.title': 'Relearn the pump and fan current of {id}?',
-  'relearn.desc': 'Use after replacing the pump or the fan. The controller drops the learned normal current; the next time each load runs for 30 seconds, it learns the new level.',
+  'relearn.desc': 'Use after replacing the pump or the fan. The controller drops the learned normal current; the next time each load runs for 30 seconds, it learns the new level. If the current sensing board does not respond now, the controller treats it as removed and stops reporting that the current cannot be measured.',
   'relearn.sent': 'Relearn command sent to {id}',
   'relearn.failed': 'Could not send the relearn command',
   'relearn.block.offline': 'The device is offline. The current can only be relearned while it is online.',

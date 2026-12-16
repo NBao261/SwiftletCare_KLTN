@@ -82,13 +82,14 @@ ActuatorStatus actuatorStatus[2];
 // khi không đọc được dòng liền 30 s, pidTask gửi ACTUATOR_FAULT NO_READING
 bool currentSeen = false;
 bool currentReadingLost = false;
+// Lệnh RELEARN_CURRENT (mqttTask) nhờ sensorTask hỏi lại ADS1115 ngay: chỉ sensorTask chạm bus I2C
+volatile bool currentProbeAfterRelearn = false;
 // THREAT-FR-006 — board đã từng có loa ru trả lời (cờ NVS `spkSeen`); chỉ pidTask dùng
 static bool speakerSeen = false;
 
 // Lệnh RELEARN_CURRENT (mqttTask): quên mức đã học của bơm và quạt, mỗi tải học lại ở lần BẬT 30 s kế tiếp.
-// Bộ điều khiển đã tháo hẳn mạch đo dòng thì lệnh này cũng xoá cờ `curSeen`, để thôi báo "không đo được dòng"
+// sensorTask hỏi lại ADS1115 ngay sau lệnh: vẫn không trả lời thì coi như mạch đã tháo, thôi báo "không đo được dòng"
 void relearnActuatorCurrents() {
-  bool hasBoard = CurrentSensor::present();
   if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(1000)) != pdTRUE) {
     Serial.println("[CURRENT] Không học lại được: dataMutex bận");
     return;
@@ -98,10 +99,9 @@ void relearnActuatorCurrents() {
     actuatorStatus[load] = ActuatorStatus();
     MQTTManager::setActuatorBaseline(load, 0); // heartbeat thôi gửi mức cũ
   }
-  currentSeen = hasBoard;
   xSemaphoreGive(dataMutex);
   for (int load = 0; load < 2; load++) StorageManager::saveLearnedCurrent(load, 0);
-  StorageManager::markPartSeen("curSeen", hasBoard);
+  currentProbeAfterRelearn = true;
   Serial.println("[CURRENT] Học lại dòng bơm và quạt ở lần BẬT kế tiếp");
 }
 
@@ -423,19 +423,27 @@ void sensorTask(void *pvParameters) {
     esp_task_wdt_reset();
 
     SensorData data = SensorManager::readAll();
-    // ADS1115 không trả lời lúc khởi động (dây I2C lỏng, mất nguồn) thì setup() bỏ qua nó: thử lại mỗi 30 s,
-    // có lại thì dùng mức đã học như lúc khởi động, để cảnh báo "không đo được dòng" tự hết khi cắm lại dây
+    // ADS1115 không trả lời lúc khởi động (dây I2C lỏng, mất nguồn) thì setup() bỏ qua nó: thử lại mỗi 30 s và ngay
+    // sau lệnh học lại dòng. Có lại thì dùng mức đã học, để cảnh báo "không đo được dòng" tự hết khi cắm lại dây;
+    // lệnh học lại mà vẫn không thấy thì coi như mạch đã tháo (cờ `curSeen` xoá), cắm lại sau đó vẫn tự nhận
     static unsigned long currentRetryAt = 0;
-    if (currentSeen && !CurrentSensor::present() && millis() - currentRetryAt >= ActuatorCurrentMonitor::HOLD_MS) {
+    bool probeNow = currentProbeAfterRelearn;
+    if (!CurrentSensor::present() && (probeNow || millis() - currentRetryAt >= ActuatorCurrentMonitor::HOLD_MS)) {
       currentRetryAt = millis();
-      if (CurrentSensor::begin()) {
+      bool found = CurrentSensor::begin();
+      if (found) {
         const float normal[2] = {StorageManager::loadLearnedCurrent(0), StorageManager::loadLearnedCurrent(1)};
         if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
           for (int load = 0; load < 2; load++) actuatorMonitors[load].setNormal(normal[load]);
           xSemaphoreGive(dataMutex);
         }
       }
+      if (found != currentSeen && (found || probeNow)) {
+        currentSeen = found;
+        StorageManager::markPartSeen("curSeen", found);
+      }
     }
+    if (probeNow) currentProbeAfterRelearn = false;
     CurrentSensor::Reading current = CurrentSensor::read();
     data.currentOk = current.ok;
     data.pumpCurrentA = current.ok ? current.mistingA : NAN;

@@ -14,7 +14,7 @@ struct Reading {
   float ventilationA = 0;   // dòng quạt (A)
 };
 
-/** Gọi 1 lần trong setup(); false khi không thấy ADS1115 trên I2C */
+/** Gọi trong setup(), rồi sensorTask gọi lại khi chưa thấy; false khi không thấy ADS1115 trên I2C */
 bool begin();
 bool present();
 /** Đọc hai kênh (khoảng 20 ms), gọi từ SensorTask */

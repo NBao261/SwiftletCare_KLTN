@@ -24,8 +24,13 @@ bool begin() {
   Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
   found = ads.begin(CURRENT_ADC_ADDR, &Wire);
   if (found) ads.setGain(GAIN_EIGHT); // ±0,512 V
-  Serial.println(found ? "[CURRENT] ADS1115 OK — đo dòng bơm và quạt"
-                       : "[CURRENT] Không có ADS1115 — không đo dòng (THREAT-FR-014 tắt)");
+  // sensorTask thử lại mỗi 30 s khi không thấy: chỉ in lần không thấy đầu tiên
+  static bool missingLogged = false;
+  if (found || !missingLogged) {
+    Serial.println(found ? "[CURRENT] ADS1115 OK — đo dòng bơm và quạt"
+                         : "[CURRENT] Không có ADS1115 — không đo dòng (THREAT-FR-014 tắt)");
+  }
+  missingLogged = !found;
   return found;
 }
 

@@ -4651,7 +4651,8 @@ paths:
         - `RESTART`: phong bì `{ commandId, type: "RESTART", issuedAt, payload: {} }` lên `…/cmd`
         - `RELEARN_CURRENT` (firmware từ 2.4.13, cũ hơn → 501): phong bì `type: "RELEARN_CURRENT"`, `payload: {}` —
           sau khi thay bơm hay quạt, thiết bị quên mức dòng bình thường đã học của cả hai tải và học lại ở lần
-          BẬT 30 s kế tiếp (THREAT-FR-014, BR-32); backend xoá `actuator_baseline` của node
+          BẬT 30 s kế tiếp (THREAT-FR-014, BR-32); backend xoá `actuator_baseline` của node. Lúc nhận lệnh mà mạch đo
+          dòng không trả lời thì thiết bị coi như mạch đã tháo và thôi báo `NO_READING`; cắm lại thì tự nhận lại trong 30 s
         - `OTA`: phong bì `type: "OTA"`, `payload: { version, url, sha256 }` lên `…/cmd` — URL phải
           là HTTPS, chứng chỉ do Let's Encrypt cấp (firmware kiểm bằng CA) và host nằm trong `OTA_ALLOWED_HOSTS` (sha256 do chính người gửi
           đặt nên không thay được việc khoá nguồn firmware); node lưu
