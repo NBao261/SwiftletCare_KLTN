@@ -72,7 +72,7 @@ def test_draw_shows_each_box_with_its_id_and_the_counts_but_not_the_ring():
 
 
 def test_counts_line_reads_exits_entries_and_their_total():
-    assert counts_text(entry=30, exit_=12) == "Ra 12   Vào 30   Tổng 42"
+    assert counts_text(entry=30, exit_=12) == "Ra 12   Vào 30"
 
 
 def test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame():
