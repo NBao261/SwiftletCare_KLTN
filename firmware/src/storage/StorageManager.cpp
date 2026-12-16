@@ -134,7 +134,7 @@ void saveLearnedCurrent(int load, float normalA) { prefs.putFloat(load == 0 ? "c
 
 bool loadPartSeen(const char *key) { return prefs.getBool(key, false); }
 
-void markPartSeen(const char *key) { prefs.putBool(key, true); }
+void markPartSeen(const char *key, bool seen) { prefs.putBool(key, seen); }
 
 bool loadDeviceIdentity(String &deviceId, String &brokerSecret) {
   Preferences identity;

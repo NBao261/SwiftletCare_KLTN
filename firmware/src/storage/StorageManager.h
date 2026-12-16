@@ -35,9 +35,9 @@ float loadLearnedCurrent(int load);
 void saveLearnedCurrent(int load, float normalA);
 
 // NVS – board đã từng thấy bộ phận này (`spkSeen` loa ru, `curSeen` mạch đo dòng): chỉ bộ phận đã từng có mới
-// báo mất (THREAT-FR-006, 014). Ghi 1 lần
+// báo mất (THREAT-FR-006, 014). `seen = false` khi bộ phận được tháo có chủ ý
 bool loadPartSeen(const char *key);
-void markPartSeen(const char *key);
+void markPartSeen(const char *key, bool seen = true);
 
 // NVS – device ID và mật khẩu broker do tools/flash_identity.py ghi (namespace `identity`). false nếu chưa flash
 bool loadDeviceIdentity(String &deviceId, String &brokerSecret);

@@ -39,6 +39,7 @@ Rà firmware 2.4.12 ngày 16/12/2026 theo câu hỏi "một cảm biến hay m�
 ### F-3 Mất mạch đo dòng
 
 - Firmware ghi cờ NVS `curSeen` lần đầu thấy ADS1115 lúc khởi động. Đã từng thấy mà nay không đọc được (không có lúc khởi động, hoặc I2C không trả lời) liền 30 s (giữ của BR-32) → `ACTUATOR_FAULT` với `fault: NO_READING`, **không có `load`** (một mạch cho cả hai tải nên một cảnh báo), câu "Không đo được dòng bơm và quạt. Kiểm tra mạch đo dòng (ADS1115) và dây I2C". Đọc được trở lại thì thôi gửi; backend tự đóng sau 60 phút không gửi lại như các lỗi tải khác (BR-16).
+- ADS1115 không trả lời lúc khởi động thì `sensorTask` thử lại mỗi 30 s (review PR #463), nên cắm lại dây là cảnh báo tự hết. Bo tháo hẳn mạch đo dòng: lệnh học lại dòng đặt `curSeen` theo việc ADS1115 có trả lời hay không, nên thôi báo. Bo tháo hẳn loa: `spkSeen` chỉ xoá khi nạp lại firmware từ màn Kho thiết bị (ghi vào giới hạn đã biết).
 - Cùng lớp `system/PartMissing.h` như F-1, giữ 30 s.
 - Backend nhận thêm `NO_READING` trong `details.fault`. Web: cảnh báo này đánh dấu lỗi cả dòng Bơm và Quạt ở màn Kiểm tra thiết bị.
 
