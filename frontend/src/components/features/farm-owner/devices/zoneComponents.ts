@@ -188,3 +188,9 @@ export function groupVerdict(summary: GroupSummary): GroupVerdict {
   if (reasons.length === 0) return 'allGood';
   return reasons.length === 1 ? reasons[0] : 'unknown';
 }
+
+// Chú thích có đếm thiết bị chưa biết không: chỉ bỏ khi nhãn tổng đã nói đúng lý do đó và nhóm không có gì khác
+export function captionListsUnknown(summary: GroupSummary): boolean {
+  const verdict = groupVerdict(summary);
+  return verdict === 'faulty' || verdict === 'unknown' || summary.running + summary.off > 0;
+}

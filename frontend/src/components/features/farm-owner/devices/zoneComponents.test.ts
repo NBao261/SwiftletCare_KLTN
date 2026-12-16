@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import {
-  buildZoneComponents, groupVerdict, latestReadingByNode, summarizeGroup, type DeviceCheck,
+  buildZoneComponents, captionListsUnknown, groupVerdict, latestReadingByNode, summarizeGroup, type DeviceCheck,
 } from '@/components/features/farm-owner/devices/zoneComponents';
 import type { Alert, DeviceStatus, SensorNode, TelemetryRecord } from '@/types';
 
@@ -212,5 +212,12 @@ describe('groupVerdict', () => {
 
   it('puts a fault first', () => {
     expect(groupVerdict(summarizeGroup([unit('fault'), unit('pending')]))).toBe('faulty');
+  });
+
+  it('lists units of unknown state in the caption unless the label already names their reason', () => {
+    expect(captionListsUnknown(summarizeGroup([unit('fault'), unit('pending')]))).toBe(true);
+    expect(captionListsUnknown(summarizeGroup([unit('on'), unit('pending')]))).toBe(true);
+    expect(captionListsUnknown(summarizeGroup([unit('pending'), unit('stale')]))).toBe(true);
+    expect(captionListsUnknown(summarizeGroup([unit('pending')]))).toBe(false);
   });
 });

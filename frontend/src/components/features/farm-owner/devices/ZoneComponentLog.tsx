@@ -6,7 +6,7 @@ import { isOutsideRange, metricThresholdRange } from '@/components/features/farm
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { COMPONENT_STATUS_CLASS } from '@/components/features/farm-owner/devices/devices.constants';
 import {
-  READING_FIELD, SENSOR_KINDS, groupVerdict, summarizeGroup, type ComponentGroup, type ComponentItem, type ComponentKind, type ComponentStatus,
+  READING_FIELD, SENSOR_KINDS, captionListsUnknown, groupVerdict, summarizeGroup, type ComponentGroup, type ComponentItem, type ComponentKind, type ComponentStatus,
 } from '@/components/features/farm-owner/devices/zoneComponents';
 import { METRIC_BY_KEY, thresholdRange } from '@/components/features/farm-owner/farms/farmStructure.constants';
 import { NO_VALUE } from '@/constants/display';
@@ -110,8 +110,7 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
   const RowIcon = metricOf(group.kind)?.icon ?? ACTUATOR_ICON[group.kind];
   const summary = summarizeGroup(group.items);
   const verdict = groupVerdict(summary);
-  // Lý do chưa biết đã nằm ở nhãn tổng thì không nhắc lại bên cạnh
-  const showUnknown = verdict === 'unknown' || summary.running + summary.off > 0;
+  const showUnknown = captionListsUnknown(summary);
   const { pending = 0, noData = 0, stale = 0 } = summary.unknown;
   const parts = [
     summary.running > 0 && t(runningKey(group.kind), { n: num(summary.running) }),
