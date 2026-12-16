@@ -310,7 +310,6 @@ export function HouseTechnicianView() {
       <View style={styles.cameraBlock}>
         <TechnicianHouseCameraPanel
           cameras={detail.cameras}
-          today={detail.today}
           isLoading={detail.isCamerasLoading}
           isError={detail.isCamerasError}
           onRetry={retry}

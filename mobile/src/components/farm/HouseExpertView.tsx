@@ -234,7 +234,6 @@ export function HouseExpertView() {
     <>
       <HouseCameraPanel
         cameras={detail.cameras}
-        today={detail.today}
         isLoading={detail.isCamerasLoading}
         isError={detail.isCamerasError}
         onRetry={retry}

@@ -250,8 +250,6 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   '{count} chim về': '{count} birds returned',
   '{count} chim ra': '{count} birds out',
   'Chưa có số đếm hôm nay': 'No counts today',
-  'Chim ra: {count}': 'Birds out: {count}',
-  'Chim vào: {count}': 'Birds in: {count}',
   '{title}, {house}, {status}, {summary}. Bấm để xem trực tiếp': '{title}, {house}, {status}, {summary}. Tap to watch live',
   '{title}, bấm để phóng to': '{title}, tap to expand',
   'Phát': 'Play',

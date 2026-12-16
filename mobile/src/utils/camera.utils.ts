@@ -33,14 +33,6 @@ export function getCameraCountSummary(day: BirdCountDay | undefined): string {
   return t('Chưa có số đếm hôm nay')
 }
 
-// Hai dòng số đếm trên video: chim ra (phiên sáng, ròng) và chim vào (phiên chiều, ròng); phiên chưa có thì "_"
-export function formatBirdCountRows(day: BirdCountDay | undefined): { exitText: string; entryText: string } {
-  return {
-    exitText: t('Chim ra: {count}', { count: day?.has_morning ? formatApproximateCount(day.net_exit) : '_' }),
-    entryText: t('Chim vào: {count}', { count: day?.has_evening ? formatApproximateCount(day.net_entry) : '_' }),
-  }
-}
-
 // Địa chỉ HLS của một stream trên MediaMTX, kèm token xem (VISION-FR-013)
 export function buildHlsUrl(baseUrl: string, path: string, token: string): string {
   return `${baseUrl.replace(/\/$/, '')}/${path}/index.m3u8?token=${encodeURIComponent(token)}`

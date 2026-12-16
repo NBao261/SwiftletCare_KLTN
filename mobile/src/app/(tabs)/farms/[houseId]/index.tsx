@@ -203,7 +203,6 @@ function HouseOperationsView() {
           <View style={styles.cameraArea}>
             <HouseCameraPanel
               cameras={detail.cameras}
-              today={detail.today}
               isLoading={detail.isCamerasLoading}
               isError={detail.isCamerasError}
               onRetry={retry}
