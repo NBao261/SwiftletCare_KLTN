@@ -35,9 +35,7 @@ describe('readApiError', () => {
 
 describe('getAuthErrorMessage', () => {
   it('đăng nhập sai chỉ báo một câu chung', () => {
-    expect(getAuthErrorMessage(backendError(401, 'UNAUTHORIZED'), 'login')).toBe(
-      'Tài khoản hoặc mật khẩu không chính xác',
-    )
+    expect(getAuthErrorMessage(backendError(401, 'UNAUTHORIZED'), 'login')).toBe('Tài khoản hoặc mật khẩu không chính xác')
   })
 
   it('tài khoản bị khoá kèm lý do; không có lý do thì hướng dẫn liên hệ quản trị viên', () => {
@@ -51,12 +49,8 @@ describe('getAuthErrorMessage', () => {
   it('429 dùng thời gian chờ của backend, câu theo từng thao tác', () => {
     const error = backendError(429, 'RATE_LIMITED', { retryAfterSec: 45 })
     expect(getAuthErrorMessage(error, 'login')).toBe('Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 45 giây')
-    expect(getAuthErrorMessage(error, 'request-code')).toBe(
-      'Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau 45 giây',
-    )
-    expect(getAuthErrorMessage(error, 'reset-password')).toBe(
-      'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 45 giây',
-    )
+    expect(getAuthErrorMessage(error, 'request-code')).toBe('Bạn đã yêu cầu mã quá nhiều lần. Vui lòng thử lại sau 45 giây')
+    expect(getAuthErrorMessage(error, 'reset-password')).toBe('Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau 45 giây')
     expect(getAuthErrorMessage(backendError(429, 'RATE_LIMITED'), 'login')).toBe(
       'Bạn đã nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút',
     )
@@ -94,9 +88,7 @@ describe('getAuthErrorMessage', () => {
     expect(getAuthErrorMessage(backendError(422, 'VALIDATION_ERROR'), 'reset-password')).toBe(
       'Thông tin không hợp lệ. Vui lòng kiểm tra lại',
     )
-    expect(getAuthErrorMessage(backendError(404, 'NOT_FOUND'), 'change-password')).toBe(
-      'Đã có lỗi xảy ra. Vui lòng thử lại sau',
-    )
+    expect(getAuthErrorMessage(backendError(404, 'NOT_FOUND'), 'change-password')).toBe('Đã có lỗi xảy ra. Vui lòng thử lại sau')
   })
 })
 
@@ -111,9 +103,7 @@ describe('formatWaitTime', () => {
 describe('getSettingsErrorMessage', () => {
   it('mỗi mã HTTP một câu ngắn, câu riêng của thao tác được ưu tiên', () => {
     expect(getSettingsErrorMessage(new Error('Network Error'))).toBe(NETWORK_ERROR_MESSAGE)
-    expect(getSettingsErrorMessage(backendError(400, 'BAD_REQUEST'))).toBe(
-      'Giá trị không hợp lệ. Vui lòng kiểm tra lại',
-    )
+    expect(getSettingsErrorMessage(backendError(400, 'BAD_REQUEST'))).toBe('Giá trị không hợp lệ. Vui lòng kiểm tra lại')
     expect(getSettingsErrorMessage(backendError(403, 'FORBIDDEN'))).toBe('Bạn không có quyền thực hiện thao tác này')
     expect(getSettingsErrorMessage(backendError(403, 'FORBIDDEN'), { 403: 'Chỉ chủ chính' })).toBe('Chỉ chủ chính')
     expect(getSettingsErrorMessage(backendError(503))).toBe(SERVER_ERROR_MESSAGE)
@@ -122,21 +112,23 @@ describe('getSettingsErrorMessage', () => {
 
 describe('getDeviceRegisterErrorMessage', () => {
   it('sai mã trên nhãn là 400, thiết bị đã dùng nơi khác là 409', () => {
-    expect(getDeviceRegisterErrorMessage(backendError(400, 'BAD_REQUEST'))).toBe(
-      'Mã thiết bị hoặc mã kích hoạt không đúng',
-    )
+    expect(getDeviceRegisterErrorMessage(backendError(400, 'BAD_REQUEST'))).toBe('Mã thiết bị hoặc mã kích hoạt không đúng')
     expect(getDeviceRegisterErrorMessage(backendError(409, 'CONFLICT'))).toBe(
       'Thiết bị đã thuộc trang trại khác hoặc đã được đăng ký',
     )
+  })
+
+  it('có mã lỗi riêng thì nói đúng lý do, dù cùng là 409', () => {
+    expect(getDeviceRegisterErrorMessage(backendError(409, 'ZONE_HAS_CONTROLLER'))).toContain('đã có Bộ điều khiển')
+    expect(getDeviceRegisterErrorMessage(backendError(409, 'DEVICE_RESERVED'))).toContain('kế hoạch lắp đặt của một nhà khác')
+    expect(getDeviceRegisterErrorMessage(backendError(409, 'DEVICE_IN_OTHER_FARM'))).toContain('trang trại khác')
   })
 })
 
 describe('getDeviceMoveErrorMessage', () => {
   it('400 là trùng khu vực đang ở, 409 là không trực tuyến hoặc đã gỡ, 403 dùng câu chung', () => {
     expect(getDeviceMoveErrorMessage(backendError(400))).toBe('Thiết bị đang ở khu vực này rồi')
-    expect(getDeviceMoveErrorMessage(backendError(409))).toBe(
-      'Thiết bị đã bị gỡ, không dời được',
-    )
+    expect(getDeviceMoveErrorMessage(backendError(409))).toBe('Thiết bị đã bị gỡ, không dời được')
     expect(getDeviceMoveErrorMessage(backendError(403))).toBe('Bạn không có quyền thực hiện thao tác này')
   })
 })

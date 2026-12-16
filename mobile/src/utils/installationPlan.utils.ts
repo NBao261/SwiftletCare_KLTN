@@ -144,8 +144,7 @@ export function isLineWaitingForUser(state: InstallationLineState): boolean {
   return state === 'ALLOCATED' || state === 'RECEIVED' || state === 'REPLACEMENT_REQUESTED'
 }
 
-// Form lập hoặc sửa kế hoạch: Zone nào lắp Bộ điều khiển, số camera, ghi chú, mục checklist thêm. skipChecklist không có ô trên
-// mobile (chọn trên web) nhưng phải giữ, vì backend ghi đè cả trường khi lưu
+// Form lập hoặc sửa kế hoạch: Zone nào lắp Bộ điều khiển, số camera, ghi chú, mục checklist thêm, mục có sẵn bị bỏ chọn
 export interface PlanForm {
   controllerZoneIds: string[]
   cameras: number
@@ -160,6 +159,38 @@ export const EMPTY_PLAN_FORM: PlanForm = {
   note: '',
   extraChecklist: [],
   skipChecklist: { SENSOR: [], CAMERA: [] },
+}
+
+// Mục checklist có sẵn của mỗi loại máy, đúng chữ và thứ tự của backend (skip_checklist gửi số thứ tự) và web; dịch qua t() khi hiện
+export const DEFAULT_CHECKLIST_ITEMS: Record<keyof SkipChecklist, readonly string[]> = {
+  SENSOR: ['Ảnh vị trí lắp Bộ điều khiển', 'Ảnh dây và nguồn', 'Mọi cảm biến đã nối và có số đo', 'Nhãn thiết bị còn đọc được'],
+  CAMERA: ['Ảnh vị trí Camera đếm chim', 'Camera thấy rõ lỗ ra vào', 'Nhãn thiết bị còn đọc được'],
+}
+
+// Loại máy kế hoạch đang lắp: chỉ hiện mục kiểm của loại có trong kế hoạch
+export function getPlannedKinds(form: Pick<PlanForm, 'controllerZoneIds' | 'cameras'>): (keyof SkipChecklist)[] {
+  const kinds: (keyof SkipChecklist)[] = []
+  if (form.controllerZoneIds.length > 0) kinds.push('SENSOR')
+  if (form.cameras > 0) kinds.push('CAMERA')
+  return kinds
+}
+
+// Bỏ hay chọn lại một mục có sẵn
+export function toggleSkippedItem(skipped: SkipChecklist, kind: keyof SkipChecklist, index: number): SkipChecklist {
+  const items = skipped[kind]
+  return {
+    ...skipped,
+    [kind]: items.includes(index)
+      ? items.filter(item => item !== index)
+      : [...items, index].sort((first, second) => first - second),
+  }
+}
+
+// Số mục kỹ thuật viên thấy trên một phiếu của loại máy đó, như web: mục có sẵn còn chọn cộng mục thêm, không lặp
+export function getChecklistCount(form: PlanForm, kind: keyof SkipChecklist): number {
+  const kept = DEFAULT_CHECKLIST_ITEMS[kind].filter((_, index) => !form.skipChecklist[kind].includes(index))
+  const extras = form.extraChecklist.map(item => item.trim()).filter(Boolean)
+  return new Set([...kept, ...extras]).size
 }
 
 // Mục checklist soạn sẵn, cùng chữ với web (frontend/src/constants/installation.i18n.ts preset.1…11, lấy từ

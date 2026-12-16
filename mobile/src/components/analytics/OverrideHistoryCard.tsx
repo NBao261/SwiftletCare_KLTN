@@ -11,7 +11,7 @@ import { useZoneRelayOverrides } from '@/hooks/analytics/useZoneRelayOverrides'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { RelayOverrideLog } from '@/types'
 import { formatDateTime } from '@/utils/date.utils'
-import { getRelayLabel } from '@/utils/label.utils'
+import { getRelayLabel, getRoleLabel } from '@/utils/label.utils'
 import { t } from '@/utils/i18n.utils'
 
 // Card chỉ hiện vài lần gần nhất, còn lại xem trong sheet
@@ -27,10 +27,13 @@ function getEndReasonLabel(log: RelayOverrideLog): string {
   return t('Đang chạy')
 }
 
-// Một dòng: relay và trạng thái ép, người bật, bắt đầu – kết thúc, lý do kết thúc, có xác nhận cảnh báo không
+// Một dòng: relay và trạng thái ép, người bật và vai trò, bắt đầu – kết thúc (đang chạy thì giờ dự kiến kết thúc), lý do kết thúc, có xác nhận cảnh báo không
 function OverrideRow({ log, hasDivider }: { log: RelayOverrideLog; hasDivider: boolean }) {
   const palette = usePalette()
-  const endText = log.ended_at ? formatDateTime(log.ended_at) : t('đang chạy')
+  const endText = log.ended_at ? formatDateTime(log.ended_at) : t('dự kiến tới {time}', { time: formatDateTime(log.expires_at) })
+  const personText = [log.started_by?.full_name ?? '_', log.started_by_role ? getRoleLabel(log.started_by_role) : null]
+    .filter(Boolean)
+    .join(' · ')
   return (
     <View style={[styles.row, hasDivider && { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.border }]}>
       <View style={styles.rowHeader}>
@@ -43,7 +46,7 @@ function OverrideRow({ log, hasDivider }: { log: RelayOverrideLog; hasDivider: b
         </Text>
       </View>
       <Text variant="small" color={palette.textSecondary}>
-        {`${log.started_by?.full_name ?? '_'} · ${formatDateTime(log.started_at)} – ${endText}`}
+        {`${personText} · ${formatDateTime(log.started_at)} – ${endText}`}
       </Text>
       {/* ENV-FR-019: bật bơm lúc Zone có cảnh báo cảm biến/phun sương, người bật đã xác nhận */}
       {log.alert_confirmed && (

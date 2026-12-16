@@ -14,6 +14,19 @@ export interface BirdCountDailyResult {
   note?: string
 }
 
+// Quy mô đàn của một kỳ (ANALYTICS-FR-002): period là ngày đầu tuần "YYYY-MM-DD" hoặc tháng "YYYY-MM"; days là số ngày đủ phiên
+export interface FlockPeriod {
+  period: string
+  days: number
+  mean_morning_exit: number
+  change_pct: number | null
+}
+
+// GET /analytics/bird-count/trends — chỉ phần quy mô đàn mà app dùng
+export interface BirdCountTrendsResult {
+  flock_trend?: { weekly: FlockPeriod[]; monthly: FlockPeriod[] }
+}
+
 // Một khung 5 phút của cả nhà (VISION-FR-017) — khung không có chim thì backend không trả
 export interface BirdCountBucket {
   bucket_start: string
@@ -73,6 +86,8 @@ export interface EnvSummaryResult {
   to: string
   bucketMs: number
   series: EnvSeriesPoint[]
+  // Số khí cao nhất của cả khoảng: đường trung bình theo khung làm mất đợt vượt ngắn; chưa có số đo thì null
+  stats?: { nh3_max?: number | null; co2_max?: number | null } | null
   // Rỗng khi farm không có toạ độ hoặc chưa lấy được thời tiết
   outdoor: OutdoorWeatherPoint[]
 }

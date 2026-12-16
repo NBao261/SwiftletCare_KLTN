@@ -1,18 +1,21 @@
 import { describe, expect, it } from '@jest/globals'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
 import {
-  EMPTY_PLAN_FORM,
   canReceiveLine,
   canReportLine,
+  EMPTY_PLAN_FORM,
+  getChecklistCount,
   getChecklistSuggestions,
   getFormFromPlan,
   getInstallationDeviceId,
   getLineLabel,
   getPlanActions,
+  getPlannedKinds,
   getPlanProgress,
   getTechnicianPlanActions,
   isPlanShownToTechnician,
   splitPlans,
+  toggleSkippedItem,
   toPlanInput,
   validatePlanForm,
 } from '@/utils/installationPlan.utils'
@@ -149,7 +152,7 @@ describe('form kế hoạch', () => {
     })
   })
 
-  it('sửa ghi chú bản nháp trên mobile vẫn gửi lại mục mặc định đã bỏ chọn trên web', () => {
+  it('sửa ghi chú bản nháp trên mobile vẫn gửi lại mục có sẵn đã bỏ chọn', () => {
     const plan = buildPlan('p', {
       note: 'Gọi trước',
       skip_checklist: { SENSOR: [2, 5], CAMERA: [1] },
@@ -226,5 +229,29 @@ describe('getInstallationDeviceId', () => {
     expect(getInstallationDeviceId([plan], { installation_plan_id: 'plan-1', installation_line_id: 'line-9' })).toBe('')
     expect(getInstallationDeviceId([plan], { installation_plan_id: 'plan-1', installation_line_id: 'line-1' })).toBe('')
     expect(getInstallationDeviceId([], {})).toBe('')
+  })
+})
+
+describe('mục checklist có sẵn của kế hoạch', () => {
+  it('chỉ hiện mục của loại máy đang lắp', () => {
+    expect(getPlannedKinds({ controllerZoneIds: [], cameras: 0 })).toEqual([])
+    expect(getPlannedKinds({ controllerZoneIds: ['z1'], cameras: 0 })).toEqual(['SENSOR'])
+    expect(getPlannedKinds({ controllerZoneIds: ['z1'], cameras: 2 })).toEqual(['SENSOR', 'CAMERA'])
+  })
+
+  it('bỏ rồi chọn lại một mục, không đụng loại máy kia, số thứ tự luôn tăng dần', () => {
+    const skipped = toggleSkippedItem({ SENSOR: [2], CAMERA: [1] }, 'SENSOR', 0)
+    expect(skipped).toEqual({ SENSOR: [0, 2], CAMERA: [1] })
+    expect(toggleSkippedItem(skipped, 'SENSOR', 2)).toEqual({ SENSOR: [0], CAMERA: [1] })
+  })
+
+  it('đếm mục còn chọn cộng mục thêm, bỏ dòng trống và mục trùng', () => {
+    const form = {
+      ...EMPTY_PLAN_FORM,
+      skipChecklist: { SENSOR: [0], CAMERA: [] },
+      extraChecklist: ['Kiểm tra mái', ' ', 'Ảnh dây và nguồn'],
+    }
+    expect(getChecklistCount(form, 'SENSOR')).toBe(4)
+    expect(getChecklistCount(form, 'CAMERA')).toBe(5)
   })
 })

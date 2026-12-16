@@ -1,13 +1,17 @@
 import { describe, expect, it } from '@jest/globals'
 import type { HarvestBatch, User } from '@/types'
 import {
+  buildHarvestCsv,
   canEditHarvestRun,
   checkNestAmount,
   formatCycleComparison,
   getRunBatchIdsAfterSave,
+  getRunCreatorName,
+  getRunSnapshot,
   groupHarvestRuns,
   harvestTotalsByPeriod,
   harvestYears,
+  hasEnvironmentSnapshot,
   limitAmountInput,
   planHarvestRunOperations,
   summarizeHarvestOverview,
@@ -199,10 +203,7 @@ describe('planHarvestRunOperations', () => {
       },
       productImages: ['https://example.com/a.jpg'],
     })
-    expect(operations.map(operation => `${operation.kind}:${operation.nestType}`)).toEqual([
-      'create:CLEANED',
-      'remove:PREMIUM',
-    ])
+    expect(operations.map(operation => `${operation.kind}:${operation.nestType}`)).toEqual(['create:CLEANED', 'remove:PREMIUM'])
   })
 
   it('đổi số của loại đã có thì sửa đúng đợt đó', () => {
@@ -362,5 +363,42 @@ describe('summarizeHouseMonthYield', () => {
 
   it('tháng chưa thu thì null', () => {
     expect(summarizeHouseMonthYield([], ['zone-1'], now)).toBeNull()
+  })
+})
+
+describe('người ghi, số liệu trước thu và CSV của lần thu', () => {
+  const snapshot = { avg_temperature: 28.4, avg_humidity: 82, insufficient_data: false }
+  const [run] = groupHarvestRuns(
+    [
+      buildBatch('a', 'zone-1', '2026-11-10T01:00:00.000Z', {
+        created_by: 'user-1',
+        env_snapshot: snapshot,
+        status: 'CONFIRMED',
+      }),
+      buildBatch('b', 'zone-1', '2026-11-10T01:00:00.000Z', { created_by: 'user-1', nest_type: 'PREMIUM', status: 'DRAFT' }),
+    ],
+    ['zone-1'],
+  )
+  const member = { user_id: 'user-1', is_primary: false, joined_at: '', full_name: 'Anh "Ba", thợ' }
+
+  it('tên người ghi lấy từ thành viên farm, người đã rời farm thì "_"', () => {
+    expect(getRunCreatorName(run, [member], null)).toBe(member.full_name)
+    expect(getRunCreatorName(run, [], null)).toBe('_')
+    expect(getRunCreatorName(run, [], { _id: 'user-1', full_name: 'Chủ trại' } as User)).toBe('Chủ trại')
+  })
+
+  it('số môi trường lấy của đợt đầu; thiếu dữ liệu 7 ngày hoặc đợt cũ thì coi như chưa có', () => {
+    expect(getRunSnapshot(run).environment).toEqual(snapshot)
+    expect(hasEnvironmentSnapshot(snapshot)).toBe(true)
+    expect(hasEnvironmentSnapshot({ ...snapshot, insufficient_data: true })).toBe(false)
+    expect(hasEnvironmentSnapshot(undefined)).toBe(false)
+  })
+
+  it('CSV mỗi loại yến một dòng, thoát dấu nháy, thiếu số thì ô trống', () => {
+    const lines = buildHarvestCsv([run], { getHouseName: () => '_', getCreatorName: () => member.full_name }).split('\n')
+    expect(lines).toHaveLength(3)
+    expect(lines[0].startsWith('\uFEFF"Ngày thu","Nhà yến"')).toBe(true)
+    expect(lines[1]).toContain('"","Anh ""Ba"", thợ","Yến trắng","10","1000","28.4","82","Đã xác nhận"')
+    expect(lines[2]).toContain('"Yến huyết","10","1000","","","Chờ xác nhận"')
   })
 })

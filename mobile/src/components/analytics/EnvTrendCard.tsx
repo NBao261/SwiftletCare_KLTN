@@ -13,13 +13,7 @@ import { useLatestTelemetryOfZones } from '@/hooks/telemetry/useLatestTelemetryO
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
 import type { AnalyticsRange, Role, Zone, ZoneThresholdHistoryEntry } from '@/types'
-import {
-  alignOutdoorWeather,
-  buildEnvLine,
-  getAxisBounds,
-  OUTDOOR_MIN_SPAN_MS,
-  totalRainfall,
-} from '@/utils/analytics.utils'
+import { alignOutdoorWeather, buildEnvLine, getAxisBounds, OUTDOOR_MIN_SPAN_MS, totalRainfall } from '@/utils/analytics.utils'
 import { formatDate, formatElapsed, formatVietnamDayMonthOf, formatVietnamTime } from '@/utils/date.utils'
 import { formatDecimal } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
@@ -87,9 +81,9 @@ function GasChip({ label, isOver }: GasChipProps) {
   )
 }
 
-// Mục "Theo thời gian" của nhóm Môi trường, như thẻ "Nhiệt độ và độ ẩm theo thời gian" của web: số khí gần nhất, dải số
+// Mục "Theo thời gian" của nhóm Môi trường, như thẻ "Môi trường trong nhà theo thời gian" của web: số khí gần nhất, dải số
 // hiện tại trong nhà và ngoài trời, rồi mỗi đại lượng một biểu đồ (trong nhà nét liền, đoạn ngoài ngưỡng cam; ngoài trời nét
-// đứt xám; hai vạch ngưỡng an toàn)
+// đứt xám; hai vạch ngưỡng an toàn); cuối thẻ là khí NH3, CO2 với vạch mức cảnh báo và số cao nhất trong khoảng, chỉ để theo dõi
 export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
   const palette = usePalette()
   const now = useNow(CLOCK_INTERVAL_MS)
@@ -122,11 +116,7 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
   const rainfall = totalRainfall(outdoorPoints)
   const formatTime = getTimeFormatter(range)
 
-  const buildSeries = (
-    indoor: (number | null)[],
-    outOfRange: boolean[],
-    outdoorValues: (number | null)[],
-  ): LineSeries[] => [
+  const buildSeries = (indoor: (number | null)[], outOfRange: boolean[], outdoorValues: (number | null)[]): LineSeries[] => [
     ...(series.length > 0
       ? [{ key: 'indoor', label: t('Trong nhà'), color: palette.houseHealthy, values: indoor, outOfRange }]
       : []),
@@ -139,7 +129,11 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
     temperatureLine.map(point => point.isOutOfRange),
     outdoorTemperature,
   )
-  const humiditySeries = buildSeries(indoorHumidity, humidityLine.map(point => point.isOutOfRange), outdoorHumidity)
+  const humiditySeries = buildSeries(
+    indoorHumidity,
+    humidityLine.map(point => point.isOutOfRange),
+    outdoorHumidity,
+  )
 
   // Dòng nhỏ của ô trong nhà: trong hay ngoài ngưỡng an toàn
   const rangeStatus = (value: number | null, bounds: { min: number; max: number }): Pick<StatItem, 'sub' | 'isWarning'> => {
@@ -163,7 +157,12 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
   const formatNumber = (value: number | null | undefined, decimals = DECIMALS) =>
     value === null || value === undefined ? '_' : formatDecimal(value, decimals)
   const nowItems: StatItem[] = [
-    { label: t('Nhiệt độ trong nhà'), value: formatNumber(nowTemperature), unit: '°C', ...rangeStatus(nowTemperature, temperatureBounds) },
+    {
+      label: t('Nhiệt độ trong nhà'),
+      value: formatNumber(nowTemperature),
+      unit: '°C',
+      ...rangeStatus(nowTemperature, temperatureBounds),
+    },
     {
       label: t('Nhiệt độ ngoài trời'),
       value: formatNumber(latestOutdoor?.temperature),
@@ -177,6 +176,26 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
       unit: '%',
       sub: relation(latestOutdoor?.humidity, nowHumidity, '%'),
     },
+  ]
+
+  // Số khí cao nhất của cả khoảng; khoảng chưa có số đo khí nào thì không hiện ô đó
+  const formatLimit = (limit: number) => formatDecimal(limit, limit % 1 === 0 ? 0 : 1)
+  const getPeakItems = (label: string, value: number | null | undefined, max: number, decimals: number): StatItem[] => {
+    if (value === null || value === undefined) return []
+    const isOver = value > max
+    return [
+      {
+        label,
+        value: formatDecimal(value, decimals),
+        unit: 'ppm',
+        sub: t(isOver ? 'Vượt ngưỡng cảnh báo {max} ppm' : 'Dưới ngưỡng cảnh báo {max} ppm', { max: formatLimit(max) }),
+        isWarning: isOver,
+      },
+    ]
+  }
+  const peakItems = [
+    ...getPeakItems(t('NH3 cao nhất trong kỳ'), result?.stats?.nh3_max, thresholds.nh3_max, 1),
+    ...getPeakItems(t('CO2 cao nhất trong kỳ'), result?.stats?.co2_max, thresholds.co2_max, 0),
   ]
 
   const legend = [
@@ -232,11 +251,57 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
     </ChartFrame>
   )
 
+  // Biểu đồ một khí: chỉ có mức cảnh báo phía trên, trục từ 0, đoạn vượt mức tô cam (NH3, CO2 không điều khiển quạt)
+  const renderGasChart = (gas: 'NH3' | 'CO2', metric: 'nh3' | 'co2', max: number, decimals: number) => {
+    const line = buildEnvLine(series, metric, { max })
+    const values = line.map(point => point.value)
+    const limitText = t('Dưới mức cảnh báo ≤ {max} ppm', { max: formatLimit(max) })
+    return (
+      <ChartFrame
+        title={t('Khí {gas}', { gas })}
+        summary={`${t('Khí {gas}', { gas })}: ${limitText}`}
+        headerRight={
+          <Text variant="small" color={palette.textSecondary}>
+            {limitText}
+          </Text>
+        }
+        isLoading={summaries.isLoading}
+        isError={summaries.isError}
+        isEmpty={values.every(value => value === null)}
+        isFetching={summaries.isFetching && !summaries.isLoading}
+        onRetry={() => summaries.refetch()}
+        emptyMessage={t('Chưa có số đo {gas} trong khoảng này', { gas })}
+        legend={[
+          { label: t('Trong nhà'), color: palette.houseHealthy },
+          { label: t('Ngoài ngưỡng'), color: palette.alert },
+        ]}
+      >
+        {width => (
+          <MetricLineChart
+            width={width}
+            height={CHART_HEIGHT}
+            times={series.map(point => point.timestamp)}
+            formatTime={formatTime}
+            series={[
+              { key: metric, label: gas, color: palette.houseHealthy, values, outOfRange: line.map(point => point.isOutOfRange) },
+            ]}
+            bounds={{ max }}
+            axis={{ base: 0, top: getAxisBounds(values, [max]).top }}
+            decimals={decimals}
+            unit=" ppm"
+          />
+        )}
+      </ChartFrame>
+    )
+  }
+
   return (
     <Card style={styles.card}>
       <SectionHeader
-        title={t('Nhiệt độ và độ ẩm theo thời gian')}
-        subtitle={t('So số đo trong nhà với thời tiết ngoài trời. Đoạn đường cam là lúc số đo trong nhà ra khỏi ngưỡng an toàn.')}
+        title={t('Môi trường trong nhà theo thời gian')}
+        subtitle={t(
+          'Nhiệt độ, độ ẩm trong nhà so với thời tiết ngoài trời, và khí NH3, CO2. Đoạn đường cam là lúc số đo ra khỏi ngưỡng an toàn hoặc vượt mức cảnh báo.',
+        )}
         action={<RangePickerButton scope={scope} />}
       />
       {latest && (
@@ -269,6 +334,9 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
       {hasChartData && <StatStrip items={nowItems} />}
       {renderChart(t('Nhiệt độ'), '°C', temperatureSeries, temperatureBounds, DECIMALS)}
       {renderChart(t('Độ ẩm'), '%', humiditySeries, humidityBounds, DECIMALS)}
+      {peakItems.length > 0 && <StatStrip items={peakItems} />}
+      {renderGasChart('NH3', 'nh3', thresholds.nh3_max, 1)}
+      {renderGasChart('CO2', 'co2', thresholds.co2_max, 0)}
       <View style={styles.notes}>
         <Text variant="small" color={palette.textSecondary}>
           {getThresholdSourceText(zone.threshold_history)}
@@ -277,9 +345,12 @@ export function EnvTrendCard({ scope, zone }: EnvTrendCardProps) {
           <Text variant="small" color={palette.textSecondary}>
             {series.length === 0 ? `${t('Chưa có số đo trong nhà trong khoảng này')} · ` : ''}
             {outdoorPoints.length > 0
-              ? t('Nét đứt là thời tiết ngoài trời theo giờ tại toạ độ trang trại, chỉ để đối chiếu · Mưa trong khoảng này: {rain} mm', {
-                  rain: rainfall === null ? '_' : formatDecimal(rainfall, 1),
-                })
+              ? t(
+                  'Nét đứt là thời tiết ngoài trời theo giờ tại toạ độ trang trại, chỉ để đối chiếu · Mưa trong khoảng này: {rain} mm',
+                  {
+                    rain: rainfall === null ? '_' : formatDecimal(rainfall, 1),
+                  },
+                )
               : t('Chưa có thời tiết ngoài trời cho khoảng này')}
           </Text>
         )}

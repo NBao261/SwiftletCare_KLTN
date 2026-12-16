@@ -37,8 +37,7 @@ export interface HouseReportsParams {
 // API trạng thái ngày và báo cáo sức khỏe theo nhà (ANALYTICS-FR-012, EXPERT-FR-005/006/012)
 export const healthReportApi = {
   // Các ngày của nhà, mới nhất trước; có đủ trạng thái kể cả ngày người gọi chưa chấm (BR-31)
-  listDays: (params: HealthDaysParams) =>
-    apiClient.get<ApiResponse<HouseHealthDay[]>>(ENDPOINTS.HEALTH_DAYS, { params }),
+  listDays: (params: HealthDaysParams) => apiClient.get<ApiResponse<HouseHealthDay[]>>(ENDPOINTS.HEALTH_DAYS, { params }),
 
   getDay: (dayId: string) => apiClient.get<ApiResponse<HouseHealthDay>>(ENDPOINTS.HEALTH_DAY_DETAIL(dayId)),
 
@@ -59,9 +58,9 @@ export const healthReportApi = {
       params: { houseId, farmId: houseId ? undefined : farmId, kind, hasConclusion, from, to, page, limit },
     }),
 
-  // CSV chỉ số theo ngày của một nhà trong from…to, chữ theo ngôn ngữ đang chọn
-  getDaysCsv: (houseId: string, from: string, to: string, lang: 'vi' | 'en') =>
-    apiClient.get<string>(ENDPOINTS.HEALTH_DAYS_CSV, { params: { houseId, from, to, lang }, responseType: 'text' }),
+  // CSV chỉ số theo ngày của một nhà hoặc mọi nhà của farm trong from…to, chữ theo ngôn ngữ đang chọn
+  getDaysCsv: (scope: HealthScope, from: string, to: string, lang: 'vi' | 'en') =>
+    apiClient.get<string>(ENDPOINTS.HEALTH_DAYS_CSV, { params: { ...scope, from, to, lang }, responseType: 'text' }),
 
   // Báo cáo chưa có kết luận của mọi nhà trong farm, mới nhất trước (việc chờ chuyên gia; meta.total = số báo cáo chờ kết luận)
   listFarmPendingReports: (farmId: string, page: number, limit: number) =>
@@ -69,8 +68,7 @@ export const healthReportApi = {
       params: { farmId, hasConclusion: false, page, limit },
     }),
 
-  getHouseReport: (reportId: string) =>
-    apiClient.get<ApiResponse<HouseHealthReport>>(ENDPOINTS.HEALTH_REPORT_DETAIL(reportId)),
+  getHouseReport: (reportId: string) => apiClient.get<ApiResponse<HouseHealthReport>>(ENDPOINTS.HEALTH_REPORT_DETAIL(reportId)),
 
   // Báo cáo theo yêu cầu của 1 nhà, tối đa 31 ngày; cùng khoảng thì backend tính lại bản cũ
   createCustomReport: (houseId: string, from: string, to: string) =>

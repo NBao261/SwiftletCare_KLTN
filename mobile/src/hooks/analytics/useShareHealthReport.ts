@@ -1,9 +1,9 @@
 import { useMutation } from '@tanstack/react-query'
-import { File, Paths } from 'expo-file-system'
+import { File } from 'expo-file-system'
 import { printToFileAsync } from 'expo-print'
-import { isAvailableAsync, shareAsync } from 'expo-sharing'
-import { healthReportApi } from '@/services/api/healthReport.api'
+import { healthReportApi, type HealthScope } from '@/services/api/healthReport.api'
 import { loadPdfFonts } from '@/services/print/pdfFonts'
+import { cacheFileNamed, shareCsvFile, shareFile } from '@/services/share/shareFile'
 import type { HouseHealthReport } from '@/types'
 import { buildHealthReportHtml, getHealthReportPdfFileName } from '@/utils/healthReportHtml.utils'
 import { getCurrentLanguage } from '@/utils/i18n.utils'
@@ -17,31 +17,16 @@ function csvFileNameOf(from: string, to: string): string {
   return `bao-cao-${from}-${to}.csv`
 }
 
-async function shareFile(uri: string, mimeType: string, uti: string): Promise<void> {
-  if (!(await isAvailableAsync())) throw new Error('SHARING_UNAVAILABLE')
-  await shareAsync(uri, { mimeType, UTI: uti })
-}
-
-// Tệp trong bộ nhớ đệm mang đúng tên cần chia sẻ (xoá tệp cũ cùng tên nếu còn)
-function cacheFileNamed(fileName: string): File {
-  const file = new File(Paths.cache, fileName)
-  if (file.exists) file.delete()
-  return file
-}
-
-// CSV các ngày của một nhà trong from…to từ backend, rồi mở bảng chia sẻ của máy
-async function shareDaysCsv(houseId: string, from: string, to: string): Promise<void> {
-  const response = await healthReportApi.getDaysCsv(houseId, from, to, getCurrentLanguage())
-  const file = cacheFileNamed(csvFileNameOf(from, to))
-  file.create()
-  file.write(response.data)
-  await shareFile(file.uri, 'text/csv', 'public.comma-separated-values-text')
+// CSV các ngày của một nhà hoặc mọi nhà của farm trong from…to từ backend, rồi mở bảng chia sẻ của máy
+async function shareDaysCsv(scope: HealthScope, from: string, to: string): Promise<void> {
+  const response = await healthReportApi.getDaysCsv(scope, from, to, getCurrentLanguage())
+  await shareCsvFile(csvFileNameOf(from, to), response.data)
 }
 
 // Chia sẻ CSV của khoảng ngày đang xem ở danh sách Các ngày (EXPERT-FR-013), như nút tải CSV của web
 export function useShareHealthDays() {
   return useMutation({
-    mutationFn: ({ houseId, from, to }: { houseId: string; from: string; to: string }) => shareDaysCsv(houseId, from, to),
+    mutationFn: ({ from, to, ...scope }: HealthScope & { from: string; to: string }) => shareDaysCsv(scope, from, to),
   })
 }
 
@@ -63,7 +48,7 @@ export function useShareHealthReport() {
         await shareFile(target.uri, 'application/pdf', 'com.adobe.pdf')
         return
       }
-      await shareDaysCsv(report.house_id, report.period_start, report.period_end)
+      await shareDaysCsv({ houseId: report.house_id }, report.period_start, report.period_end)
     },
   })
 }

@@ -80,6 +80,7 @@ export function useFarmDeviceScope(showsRemoved: boolean) {
   return {
     farmQuery,
     inventory,
+    scopeHouses,
     items: filterDevicesByZone(inventory.items, zone),
     isListLoading,
     isListSettled: !farmQuery.isLoading && !isListLoading,

@@ -46,8 +46,10 @@ interface DeviceDetailSheetProps {
   onClose: () => void
   // Màn của chủ trại truyền tên nhà: sheet có thêm bộ phận của bộ điều khiển và việc còn mở của thiết bị, như web
   houseName?: string
-  // Thêm dòng "Ngày kích hoạt" như chi tiết thiết bị của web (màn của chuyên gia)
+  // Thêm dòng "Ngày kích hoạt" như chi tiết thiết bị của web
   showsRegisteredDate?: boolean
+  // Mở từ trang Thiết bị của chủ trại: nút sang Cài đặt của nhà để dời, thay, gỡ hay sửa địa chỉ camera
+  onManage?: () => void
 }
 
 interface DetailRow {
@@ -105,7 +107,13 @@ function getDetailRows(selected: SelectedDevice): DetailRow[] {
 // Chi tiết một thiết bị: chẩn đoán chỉ xem; controller trực tuyến có nút khởi động lại từ xa (FARM-FR-013). Chủ trại có thêm, như
 // web (10/12/2026): lần cập nhật firmware lỗi với nút "Cập nhật lại" và "Cài lại Wi-Fi" (đổi từ xa khi controller trực tuyến, firmware
 // từ 2.4.4; không thì hướng dẫn tại chỗ). Thiết lập, chuyển, thay thiết bị làm ở luồng cài đặt thiết bị (SF-01)
-export function DeviceDetailSheet({ selected, onClose, houseName, showsRegisteredDate = false }: DeviceDetailSheetProps) {
+export function DeviceDetailSheet({
+  selected,
+  onClose,
+  houseName,
+  showsRegisteredDate = false,
+  onManage,
+}: DeviceDetailSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const restartController = useRestartController()
@@ -230,6 +238,17 @@ export function DeviceDetailSheet({ selected, onClose, houseName, showsRegistere
         </View>
       )}
       {canReconfigureWifi && controller && <DeviceWifiSection key={controller._id} controller={controller} />}
+      {onManage && (
+        <Button
+          label={controller ? t('Dời, thay hay gỡ thiết bị') : t('Địa chỉ camera, gỡ thiết bị')}
+          variant="outline"
+          size="md"
+          onPress={() => {
+            handleClose()
+            onManage()
+          }}
+        />
+      )}
       {houseName !== undefined && controller && <DevicePartsList controller={controller} />}
       {houseName !== undefined && (
         <DeviceOpenWork nodeId={selected.device._id} houseName={houseName} onCloseSheet={handleClose} />

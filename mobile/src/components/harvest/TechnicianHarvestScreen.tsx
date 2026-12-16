@@ -81,7 +81,7 @@ export function TechnicianHarvestScreen() {
             : t('Lần thu bạn ghi chờ chủ trại xác nhận; chưa xác nhận thì bạn còn sửa hoặc xoá được.')}
         </Text>
         {/* key = nhà: đổi nhà thì tab về mặc định, sheet đóng */}
-        <HarvestRunsPanel key={house._id} house={house} onDone={toast.show} />
+        <HarvestRunsPanel key={house._id} houses={[house]} onDone={toast.show} />
       </>
     )
   }

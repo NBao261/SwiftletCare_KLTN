@@ -2669,11 +2669,9 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Nhiều nhất: {type}': 'Most frequent: {type}',
   'Nhiệt độ ngoài trời': 'Outdoor temperature',
   'Nhiệt độ trong nhà': 'Indoor temperature',
-  'Nhiệt độ và độ ẩm theo thời gian': 'Temperature and humidity over time',
   'Nét đứt là thời tiết ngoài trời theo giờ tại toạ độ trang trại, chỉ để đối chiếu · Mưa trong khoảng này: {rain} mm': 'The dashed line is hourly outdoor weather at the farm coordinates, for reference only · Rain in this range: {rain} mm',
   'Phun sương · Quạt': 'Misting · Fan',
   'Phun {misting} lần · quạt {ventilation} lần': 'Misting {misting} times · fan {ventilation} times',
-  'So số đo trong nhà với thời tiết ngoài trời. Đoạn đường cam là lúc số đo trong nhà ra khỏi ngưỡng an toàn.': 'Indoor readings against outdoor weather. Orange segments are when indoor readings left the safe range.',
   'Sắp theo (chạm lại để đảo chiều)': 'Sort by (tap again to reverse)',
   'Sắp xếp:': 'Sort:',
   'Sắp xếp theo {criterion}, {order}, bấm để đổi': 'Sorted by {criterion}, {order}, tap to change',
@@ -3065,8 +3063,8 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Cần bảo trì ({count})': 'Needs maintenance ({count})',
   'Kế hoạch theo lịch': 'Scheduled plans',
   'Không có kế hoạch nào theo lịch': 'No scheduled plans',
-  'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa; làm checklist trong phiếu đó. Chủ trại đặt chu kỳ trên web.':
-    'When a plan is due, the system opens a preventive work order; do the checklist in that work order. The farm owner sets the intervals on the web.',
+  'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa; làm checklist trong phiếu đó. Chủ trại đặt chu kỳ.':
+    'When a plan is due, the system opens a preventive work order; do the checklist in that work order. The farm owner sets the intervals.',
   'Mọi nhà · {farm}': 'All houses · {farm}',
   'Mọi nhà được giao': 'All assigned houses',
   'Không có khuyến nghị nào đang mở': 'No open recommendations',
@@ -3242,8 +3240,6 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Số camera đếm chim': 'Number of bird-counting cameras',
   'Ghi chú cho Quản trị viên': 'Note for the Administrator',
   'Mục checklist thêm cho mọi phiếu lắp đặt': 'Extra checklist items for every installation work order',
-  'Hệ thống đã có sẵn các mục: ảnh vị trí lắp, ảnh dây và nguồn, mọi cảm biến có số đo, nhãn còn đọc được (camera: ảnh vị trí, thấy rõ lỗ ra vào, nhãn). Không cần gõ lại.':
-    'The system already includes: photo of the mounting spot, photo of wiring and power, every sensor reporting, label still readable (camera: photo of the spot, entrance hole clearly visible, label). No need to type them again.',
   'Mục {n}': 'Item {n}',
   'VD: Ảnh đường ống nước': 'E.g. Photo of the water pipes',
   'Xoá mục {n}': 'Remove item {n}',
@@ -3622,8 +3618,6 @@ export const EN_TRANSLATIONS: Record<string, string> = {
   'Quản lý thành viên': 'Manage members',
   'Thiết bị đã đủ điều kiện vận hành. Duyệt là đưa thiết bị vào vận hành và đóng phiếu lắp đặt.':
     'The device meets every operating condition. Approving puts it into operation and closes the installation work order.',
-  'Camera đếm chim đọc hình từ camera IP ở cửa nhà yến. Nhập địa chỉ camera IP để camera bắt đầu đếm.':
-    'The bird counting camera reads the IP camera at the house entrance. Enter the IP camera address so it starts counting.',
   'Nhập địa chỉ camera IP': 'Enter IP camera address',
   'Để sau': 'Later',
   'Lập kế hoạch lắp đặt: số bộ điều khiển cho từng Zone và camera đếm chim':
@@ -3763,4 +3757,73 @@ export const EN_TRANSLATIONS: Record<string, string> = {
     "A recommendation opens when the expert's rule matches the house data. Once accepted, the system opens a work order or changes the parameters of every zone in the house, then measures the effect after 7 days. A recommendation left for more than 7 days expires.",
   'Phiếu công việc mở tự động từ cảnh báo thiết bị hoặc khi chuyên gia xác nhận cần tới nhà; chủ trại cũng mở được bằng tay. Làm xong, sự cố có dữ liệu để kiểm thì hệ thống kiểm dữ liệu phục hồi trước, rồi chủ trại duyệt.':
     'Work orders open automatically from device alerts or when the expert confirms that a visit is needed; the farm owner can also open one by hand. When the work is done, the system first checks that the data have recovered where they can be checked, then the farm owner approves.',
+  'Ảnh vị trí lắp Bộ điều khiển': 'Photo of where the controller is mounted',
+  'Ảnh dây và nguồn': 'Photo of wiring and power',
+  'Mọi cảm biến đã nối và có số đo': 'Every sensor connected and reading',
+  'Nhãn thiết bị còn đọc được': 'Device label still readable',
+  'Ảnh vị trí Camera đếm chim': 'Photo of where the bird-counting camera is mounted',
+  'Camera thấy rõ lỗ ra vào': 'Camera sees the entrance hole clearly',
+  'Kỹ thuật viên chỉ thấy các mục được chọn ở đây.': 'The Farm Technician only sees the items selected here.',
+  '{n} mục mỗi thiết bị': '{n} items per device',
+  'Chọn thiết bị cần lắp ở trên để chọn mục kiểm.': 'Choose the devices to install above to choose their check items.',
+  'Mã thiết bị hoặc mã kích hoạt không đúng. Kiểm tra lại cả hai mã trên nhãn dán mặt sau thiết bị.':
+    'The device ID or activation key is wrong. Check both codes on the label at the back of the device.',
+  'Thiết bị này đã bị Quản trị viên thu hồi nên không kích hoạt được. Liên hệ Quản trị viên.':
+    'The Administrator has revoked this device, so it cannot be activated. Contact the Administrator.',
+  'Thiết bị đã được đăng ký trong trang trại này. Tìm ở trang Thiết bị để dời sang chỗ khác, hoặc gỡ trước khi đăng ký lại.':
+    'This device is already registered in this farm. Find it on the Devices page to move it, or remove it before registering it again.',
+  'Thiết bị đang thuộc một trang trại khác. Liên hệ Quản trị viên để gỡ khỏi trang trại đó.':
+    'This device belongs to another farm. Contact the Administrator to remove it from that farm.',
+  'Thiết bị này đã được cấp cho kế hoạch lắp đặt của một nhà khác. Lắp ở đúng nhà đó, hoặc nhờ Quản trị viên cấp thiết bị khác.':
+    'This device is allocated to the installation plan of another house. Install it in that house, or ask the Administrator for another device.',
+  'Khu vực này đã có Bộ điều khiển. Mỗi khu vực chỉ lắp một bộ: chọn khu vực khác, hoặc thay bộ đang có.':
+    'This zone already has a controller. Each zone takes one: choose another zone, or replace the current one.',
+  'Bạn không thiết lập được thiết bị ở vị trí này. Chỉ thiết lập được ở trang trại của mình, kỹ thuật viên ở nhà được giao.':
+    'You cannot set up a device here. Devices can only be set up in your own farm, and by a technician only in the assigned houses.',
+  'Thêm ở Cài đặt của nhà: camera ở tab Nhà, bộ điều khiển ở tab Khu vực. Muốn dời, thay hay gỡ thì chạm vào thiết bị.':
+    'Add devices in the house settings: cameras in the House tab, controllers in the Zone tab. Tap a device to move, replace or remove it.',
+  'Người ghi': 'Recorded by',
+  'Nhiệt độ trung bình 7 ngày (°C)': 'Avg temperature 7 days (°C)',
+  'Độ ẩm trung bình 7 ngày (%)': 'Avg humidity 7 days (%)',
+  'Môi trường trung bình 7 ngày trước thu hoạch': 'Average environment, 7 days before harvest',
+  'Chưa đủ dữ liệu môi trường lịch sử': 'Not enough historical environment data',
+  'Đàn chim trung bình 30 ngày': 'Flock average, 30 days',
+  'Chưa có dữ liệu đếm chim': 'No bird count data yet',
+  'Tỷ lệ chim về': 'Return rate',
+  'Số lượng ước tính': 'Estimated population',
+  'Ảnh sản phẩm': 'Product photos',
+  'Chọn một nhà ở hàng lọc để ghi lần thu': 'Choose one house in the filter row to record a harvest',
+  'Đang hiện {shown}/{total} chu kỳ mới nhất. Chọn một nhà để xem thêm.':
+    'Showing the latest {shown} of {total} cycles. Choose one house to see more.',
+  'Môi trường trong nhà theo thời gian': 'Indoor environment over time',
+  'Nhiệt độ, độ ẩm trong nhà so với thời tiết ngoài trời, và khí NH3, CO2. Đoạn đường cam là lúc số đo ra khỏi ngưỡng an toàn hoặc vượt mức cảnh báo.':
+    'Indoor temperature and humidity against the outdoor weather, and NH3 and CO2 gas. Orange parts of a line are readings outside the safe range or above the alert limit.',
+  'Khí {gas}': '{gas} gas',
+  'Chưa có số đo {gas} trong khoảng này': 'No {gas} reading in this range',
+  'Dưới mức cảnh báo ≤ {max} ppm': 'Below the alert limit ≤ {max} ppm',
+  'NH3 cao nhất trong kỳ': 'Highest NH3 in the period',
+  'CO2 cao nhất trong kỳ': 'Highest CO2 in the period',
+  'Dưới ngưỡng cảnh báo {max} ppm': 'Below the {max} ppm alert limit',
+  'Vượt ngưỡng cảnh báo {max} ppm': 'Above the {max} ppm alert limit',
+  'Quy mô đàn theo thời gian': 'Flock size over time',
+  '{house} · trung bình, 90 ngày qua': '{house} · average, last 90 days',
+  'Theo tuần': 'Weekly',
+  'Theo tháng': 'Monthly',
+  'Kỳ gần nhất': 'Latest period',
+  'Phần trăm thay đổi': 'Percent change',
+  'Tuần từ {date} · {n} ngày đủ phiên': 'Week from {date} · {n} days with both sessions',
+  'Tháng {month} · {n} ngày đủ phiên': 'Month {month} · {n} days with both sessions',
+  'Số chim ra buổi sáng trung bình': 'Mean morning exit count',
+  'Chưa có ngày nào đủ 2 phiên đếm trong 90 ngày gần nhất.': 'No day with both counting sessions in the last 90 days.',
+  'Quy mô đàn {count} kỳ, kỳ gần nhất {value} chim': 'Flock size over {count} periods, {value} birds in the latest period',
+  'dự kiến tới {time}': 'planned until {time}',
+  'Push, Telegram, kênh theo mức cảnh báo': 'Push, Telegram, channels per alert level',
+  'Thiếu dữ liệu đàn chim: phiên chiều không có chim về': 'Missing flock data: no birds came back in the evening session',
+  'Thiếu dữ liệu đàn chim: nhà chưa có camera đếm chim': 'Missing flock data: the house has no bird-counting camera',
+  'Thiếu dữ liệu đàn chim: phiên đếm không đầy đủ vì camera đếm chim mất kết nối':
+    'Missing flock data: a counting session is incomplete because the bird-count camera lost its connection',
+  'Thiếu dữ liệu đàn chim': 'Missing flock data',
+  'Thiếu dữ liệu môi trường: mất số đo nhiệt độ, độ ẩm quá {hours} giờ trong ngày ({zones})':
+    'Missing environment data: no temperature and humidity readings for more than {hours} h of the day ({zones})',
+  'Mở đàn chim 7 ngày ở tab Lịch sử': 'Opens the 7-day flock card in the History tab',
 }

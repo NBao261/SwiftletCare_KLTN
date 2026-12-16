@@ -9,9 +9,11 @@ import { HealthDayRow } from '@/components/health/HealthDayRow'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FormMessage } from '@/components/ui/form-message'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { useShareHealthDays } from '@/hooks/analytics/useShareHealthReport'
 import { useFarmHasExpert } from '@/hooks/farm/useFarmHasExpert'
 import { useHealthDays } from '@/hooks/health/useHealthDays'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -68,6 +70,9 @@ export function HealthReportsPanel({ house, farm, initialTab, onTabChange }: Hea
   const scope = house ? { houseId: house._id } : { farmId: farm?._id }
   const daysQuery = useHealthDays(tab === 'days' ? scope : {}, range.from, range.to, filter === 'pending' ? 'PENDING' : undefined)
   const days = daysQuery.data ?? []
+  const shareDays = useShareHealthDays()
+  // Phạm vi xuất CSV: nhà đang xem hoặc mọi nhà của trang trại
+  const exportScope = house ? { houseId: house._id } : farm ? { farmId: farm._id } : null
 
   // Mức chỉ số của nhà nằm ở Cài đặt nhà; người sửa được thì mở sẵn chế độ sửa. Ngày lệch của cả trang trại mở đúng nhà của ngày đó
   const openHealthLevels = (houseId: string) =>
@@ -142,10 +147,26 @@ export function HealthReportsPanel({ house, farm, initialTab, onTabChange }: Hea
               { id: 'pending', label: t('Cần đánh giá') },
             ]}
             selectedId={filter}
-            onSelect={setFilter}
+            onSelect={nextFilter => {
+              shareDays.reset()
+              setFilter(nextFilter)
+            }}
             accessibilityLabel={t('Lọc các ngày')}
           />
           <View style={[styles.list, { borderTopColor: palette.divider }]}>{renderDays()}</View>
+          {/* Xuất mọi ngày của khoảng đang xem (EXPERT-FR-013), như web; "Cần đánh giá" chỉ là việc còn chờ nên không có nút */}
+          {filter !== 'pending' && days.length > 0 && exportScope && (
+            <>
+              <Button
+                label={t('Chia sẻ CSV')}
+                variant="outline"
+                size="md"
+                onPress={() => shareDays.mutate({ ...exportScope, from: range.from, to: range.to })}
+                loading={shareDays.isPending}
+              />
+              <FormMessage message={shareDays.isError ? t('Chưa chia sẻ được, thử lại') : null} />
+            </>
+          )}
         </Card>
         {/* Mức chỉ số do chủ trại và chuyên gia đặt; kỹ thuật viên không đọc được (backend 403), như web */}
         {canViewLevels && house && (
