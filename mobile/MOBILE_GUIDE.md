@@ -281,7 +281,7 @@ mobile/
                                  #   alertList (sắp xếp, lọc, đếm theo mức, nhắc lại) · alertDetail (tự đóng, nội dung riêng theo loại) · qrCode (nhãn thiết bị, mã tầng) · settingsSection (khoá mục cài đặt, quyền sửa từng mục) · settingsValidation (khoảng hợp lệ của ngưỡng, hệ số, tham số phát hiện, toạ độ — lấy từ api-spec và backend)
 ```
 
-**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà yến · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — kỹ thuật viên không có màn Phân tích: số liệu của nó ở tab Lịch sử của màn nhà, lối vào xu hướng đàn chim lấy đích ở `getBirdTrendTarget` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
+**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà yến · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — kỹ thuật viên không có tab Phân tích: số liệu hằng ngày ở tab Lịch sử của màn nhà, phân tích một nhà mở thành trang `house-analytics` ở stack gốc (13/12/2026), lối vào xu hướng đàn chim lấy đích ở `getBirdTrendTarget` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
 
 ### 2.1 Luồng theo role trên mobile
 
@@ -415,8 +415,8 @@ Kỹ thuật viên — (tabs)   cùng mẫu thanh tab, menu riêng (M-15, 03/12/
 │                          hoạch bảo trì" dùng router.dismissTo: về bộ tab đã có, không chồng thêm bản tab. Route work-orders/ và maintenance/ của
 │                          kỹ thuật viên mở cùng màn này (có nút ‹)
 └─ Tài khoản   profile     trang cơ bản dùng chung, thêm dòng nhận push
-   Không có màn Phân tích (03/12/2026, bỏ house-analytics): số liệu nằm ở tab Lịch sử của Màn B; cảnh báo LOW_RETURN_RATE "Đi tới" mở tab
-   đó (getBirdTrendTarget), thông báo báo cáo mở health/report/[reportId]. Ngoài tab: recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
+   Không có tab Phân tích: số liệu hằng ngày nằm ở tab Lịch sử của Màn B; phân tích đầy đủ của một nhà là trang house-analytics (TechnicianAnalyticsScreen,
+   user 13/12/2026) mở từ icon biểu đồ của màn nhà; cảnh báo LOW_RETURN_RATE "Đi tới" mở mục đàn chim của trang đó (getBirdTrendTarget), thông báo báo cáo mở health/report/[reportId]. Ngoài tab: recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
 
 Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút tròn lime Cảnh báo ở giữa); Trang chủ, Trang trại, Phân tích dựng riêng
                          cho người chủ trại giao kiểm và chỉnh nhà yến (27/11/2026), Cảnh báo và Tài khoản dùng chung màn
