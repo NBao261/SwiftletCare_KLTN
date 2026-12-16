@@ -147,8 +147,8 @@ def label_origin(box: Sequence[int], frame_shape: Tuple[int, ...], text_width: i
 
 
 def counts_text(entry: int, exit_: int) -> str:
-    """One short line: today's exits, entries and their total."""
-    return f"Ra {exit_}   Vào {entry}   Tổng {entry + exit_}"
+    """One short line: today's exits and entries."""
+    return f"Ra {exit_}   Vào {entry}"
 
 
 def font_px(frame_height: int) -> int:
