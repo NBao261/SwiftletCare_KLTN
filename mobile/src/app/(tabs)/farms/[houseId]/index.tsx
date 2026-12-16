@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChartLineIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
+import { CurrentWeatherStrip } from '@/components/analytics/CurrentWeatherStrip'
 import { ActuatorSection } from '@/components/farm/ActuatorSection'
 import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
 import { HouseCameraPanel } from '@/components/farm/HouseCameraPanel'
@@ -202,7 +203,6 @@ function HouseOperationsView() {
           <View style={styles.cameraArea}>
             <HouseCameraPanel
               cameras={detail.cameras}
-              today={detail.today}
               isLoading={detail.isCamerasLoading}
               isError={detail.isCamerasError}
               onRetry={retry}
@@ -251,6 +251,8 @@ function HouseOperationsView() {
                   />
                 </View>
               </View>
+              {/* Trời ngoài nhà yến ngay trên số đo trong nhà để so (ANALYTICS-FR-013) */}
+              <CurrentWeatherStrip houseId={house._id} />
               {renderSensors()}
             </View>
             <ActuatorSection

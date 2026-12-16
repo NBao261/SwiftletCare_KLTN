@@ -64,6 +64,17 @@ export const BIRD_COUNT_TUNING_RULES: Record<keyof BirdCountTuning, NumberRule> 
   return_rate_drop_pct: { min: 5, max: 50 },
 }
 
+// Giá trị gốc của tham số phát hiện và mức giảm tỷ lệ về tổ: khớp backend DEFAULT_DETECTION_TUNING, DEFAULT_BIRD_COUNT_TUNING và web;
+// màn chỉ hiện để chuyên gia so sánh, "Khôi phục mặc định" vẫn do backend đặt
+export const DEFAULT_DETECTION_TUNING: Record<keyof DetectionTuning, number> = {
+  noise_margin_db: 15,
+  noise_min_sec: 10,
+  pump_dry_on_sec: 300,
+  pump_dry_min_rise_pct: 2,
+  speaker_drop_pct: 70,
+}
+export const DEFAULT_BIRD_COUNT_TUNING: Record<keyof BirdCountTuning, number> = { return_rate_drop_pct: 20 }
+
 // Khoảng của schema Coordinates trong api-spec (FARM-FR-001)
 export const COORDINATE_RULES: Record<keyof Coordinates, NumberRule> = {
   lat: { min: -90, max: 90 },

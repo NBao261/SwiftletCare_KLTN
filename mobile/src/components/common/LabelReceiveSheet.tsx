@@ -43,14 +43,12 @@ export function LabelReceiveSheet({
   const palette = usePalette()
   const [mode, setMode] = useState<'scan' | 'form'>('scan')
   const [deviceId, setDeviceId] = useState('')
-  const [scanAttempt, setScanAttempt] = useState(0)
   const [scanNotice, setScanNotice] = useState<string | null>(null)
 
   const handleScanned = (data: string) => {
     const label = parseDeviceLabel(data)
     if (!label) {
       setScanNotice(t('Mã này không phải nhãn thiết bị SwiftletCare'))
-      setScanAttempt(attempt => attempt + 1)
       return
     }
     setDeviceId(label.deviceId)
@@ -68,7 +66,7 @@ export function LabelReceiveSheet({
         </Text>
         {mode === 'scan' ? (
           <>
-            <QrScanner key={scanAttempt} onScanned={handleScanned} />
+            <QrScanner onScanned={handleScanned} />
             <FormMessage message={scanNotice} tone="error" />
             <Text variant="small" color={palette.textSecondary}>
               {t('Đưa nhãn QR trên thiết bị vào giữa khung')}
@@ -93,15 +91,7 @@ export function LabelReceiveSheet({
             </Text>
             <FormMessage message={error} tone="error" />
             <Button label={submitLabel} onPress={() => onSubmit(trimmed)} disabled={trimmed === ''} loading={isSubmitting} />
-            <Button
-              label={t('Quét lại nhãn')}
-              variant="link"
-              onPress={() => {
-                setScanAttempt(attempt => attempt + 1)
-                setMode('scan')
-              }}
-              style={styles.center}
-            />
+            <Button label={t('Quét lại nhãn')} variant="link" onPress={() => setMode('scan')} style={styles.center} />
           </>
         )}
       </View>

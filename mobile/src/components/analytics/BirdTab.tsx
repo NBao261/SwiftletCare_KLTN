@@ -4,6 +4,7 @@ import { getISOWeek, parseISO } from 'date-fns'
 import { Card } from '@/components/ui/card'
 import { BucketSheet } from '@/components/analytics/BucketSheet'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { FlockTrendCard } from '@/components/analytics/FlockTrendCard'
 import { RangePickerButton } from '@/components/analytics/RangePickerButton'
 import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { BirdBarChart } from '@/components/charts/BirdBarChart'
@@ -13,13 +14,7 @@ import { Spacing } from '@/constants/theme'
 import type { AnalyticsScope } from '@/hooks/analytics/useAnalyticsScope'
 import { useBirdDaily } from '@/hooks/analytics/useBirdDaily'
 import { usePalette } from '@/hooks/theme/usePalette'
-import {
-  averageReturnRate,
-  getRangeDays,
-  groupBirdDays,
-  type BirdPeriod,
-  type BirdPeriodRow,
-} from '@/utils/analytics.utils'
+import { averageReturnRate, getRangeDays, groupBirdDays, type BirdPeriod, type BirdPeriodRow } from '@/utils/analytics.utils'
 import { formatPercentValue } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -38,7 +33,7 @@ function formatPeriodLabel(row: BirdPeriodRow, period: BirdPeriod): string {
 }
 
 // Mục "Đàn chim" của nhóm Môi trường (theo nhà, đặc tả §4): ra/về theo ngày, tuần, tháng kèm tỉ lệ về tổ; chạm một ngày
-// mở số đếm 5 phút. Tương quan môi trường – tỉ lệ về tổ là mục riêng ("Tương quan")
+// mở số đếm 5 phút; dưới là quy mô đàn theo tuần, tháng trong 90 ngày. Tương quan môi trường – tỉ lệ về tổ là mục riêng ("Tương quan")
 export function BirdTab({ scope, today }: BirdTabProps) {
   const palette = usePalette()
   const houseId = scope.house?._id ?? ''
@@ -82,9 +77,7 @@ export function BirdTab({ scope, today }: BirdTabProps) {
           isEmpty={rows.length === 0}
           isFetching={dailyQuery.isFetching && !dailyQuery.isLoading}
           onRetry={() => dailyQuery.refetch()}
-          emptyAction={
-            scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined
-          }
+          emptyAction={scope.range !== '30d' ? { label: t('Xem 30 ngày'), onPress: () => scope.selectRange('30d') } : undefined}
           legend={[
             { label: t('Ra'), color: palette.houseHealthy },
             { label: t('Về'), color: palette.text },
@@ -112,6 +105,8 @@ export function BirdTab({ scope, today }: BirdTabProps) {
           </Text>
         )}
       </Card>
+
+      {scope.house && <FlockTrendCard houseId={scope.house._id} houseName={scope.house.name} />}
 
       <BucketSheet
         houseId={houseId}

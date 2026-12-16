@@ -1,9 +1,12 @@
 import { useState } from 'react'
 import { StyleSheet } from 'react-native'
+import { router } from 'expo-router'
+import { CaretRightIcon } from 'phosphor-react-native'
 import { TechnicianBucketSheet } from '@/components/analytics/TechnicianBucketSheet'
 import { SectionHeader } from '@/components/analytics/SectionHeader'
 import { BirdBarChart } from '@/components/charts/BirdBarChart'
 import { CHART_HEIGHT, ChartFrame } from '@/components/charts/ChartFrame'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
 import { Spacing } from '@/constants/theme'
@@ -13,7 +16,7 @@ import { averageReturnRate, groupBirdDays } from '@/utils/analytics.utils'
 import { formatPercentValue } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
 
-// Kỹ thuật viên xem tuần vừa qua của nhà mình (ANALYTICS-FR-002); xem dài hơn là việc của chủ trại, chuyên gia ở Phân tích
+// Tuần vừa qua của nhà (ANALYTICS-FR-002); theo tuần, tháng xem ở trang Phân tích của nhà (nút cuối thẻ)
 const TREND_DAYS = 7
 
 interface TechnicianBirdTrendCardProps {
@@ -29,8 +32,8 @@ function formatDayLabel(startDate: string): string {
 }
 
 /** "Đàn chim 7 ngày" ở tab Lịch sử của màn nhà kỹ thuật viên: chim ra / về mỗi ngày và tỉ lệ về tổ của cả nhà, chạm một ngày mở số
- * đếm 5 phút (sau khi vẽ lại vòng đếm, thợ xem buổi đếm đã ổn chưa — MF-03). Màn riêng của kỹ thuật viên, dùng chung biểu đồ của
- * mục Đàn chim (BirdTab) */
+ * đếm 5 phút (sau khi vẽ lại vòng đếm, thợ xem buổi đếm đã ổn chưa — MF-03); "Xem theo tuần, tháng" mở mục Đàn chim của trang Phân
+ * tích của nhà (13/12/2026). Màn riêng của kỹ thuật viên, dùng chung biểu đồ của mục Đàn chim (BirdTab) */
 export function TechnicianBirdTrendCard({ houseId, today }: TechnicianBirdTrendCardProps) {
   const palette = usePalette()
   const dailyQuery = useBirdDaily(houseId, TREND_DAYS, today)
@@ -80,6 +83,14 @@ export function TechnicianBirdTrendCard({ houseId, today }: TechnicianBirdTrendC
           {t('Cột xám: ngày thiếu phiên sáng hoặc chiều, chưa tính tỉ lệ về tổ.')}
         </Text>
       )}
+      <Button
+        label={t('Xem theo tuần, tháng')}
+        variant="link"
+        size="sm"
+        trailingIcon={CaretRightIcon}
+        onPress={() => router.push({ pathname: '/house-analytics', params: { houseId, tab: 'birds' } })}
+        style={styles.more}
+      />
       <TechnicianBucketSheet
         houseId={houseId}
         date={bucketDate}
@@ -93,4 +104,5 @@ export function TechnicianBirdTrendCard({ houseId, today }: TechnicianBirdTrendC
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.md },
+  more: { alignSelf: 'flex-start' },
 })

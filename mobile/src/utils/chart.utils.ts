@@ -36,3 +36,10 @@ export function getEdgeValues(values: readonly (number | null)[]): { first: numb
   while (lastIndex > firstIndex && values[lastIndex] === null) lastIndex -= 1
   return { first: values[firstIndex] as number, last: values[lastIndex] as number, lastIndex }
 }
+
+// Số chia trục vừa đẹp của biểu đồ cột: làm tròn lên bội của lũy thừa 10 gần nhất; chưa có số thì 10
+export function getNiceMax(value: number): number {
+  if (value <= 0) return 10
+  const magnitude = 10 ** Math.floor(Math.log10(value))
+  return Math.ceil(value / magnitude) * magnitude
+}

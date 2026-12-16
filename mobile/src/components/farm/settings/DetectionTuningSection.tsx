@@ -12,7 +12,7 @@ import type { DetectionTuning, Zone } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { getDetectionTuningLabel } from '@/utils/label.utils'
 import { getSettingsSectionId } from '@/utils/settingsSection.utils'
-import { DETECTION_TUNING_RULES } from '@/utils/settingsValidation.utils'
+import { DEFAULT_DETECTION_TUNING, DETECTION_TUNING_RULES } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
 const DETECTION_KEYS = Object.keys(DETECTION_TUNING_RULES) as (keyof DetectionTuning)[]
@@ -74,6 +74,7 @@ export function DetectionTuningSection({ zone, farmId, editor, onSaved }: Detect
       rules={DETECTION_TUNING_RULES}
       values={zone.detection_tuning}
       getLabel={getDetectionTuningLabel}
+      defaults={canEdit ? DEFAULT_DETECTION_TUNING : undefined}
       canEdit={canEdit}
       // Người chỉnh tham số thấy loại cảnh báo nào báo động giả nhiều để biết nên chỉnh gì
       extra={

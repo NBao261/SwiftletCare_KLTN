@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useFarmHouseScope } from '@/hooks/farm/useFarmHouseScope'
-import { useHouseZones } from '@/hooks/farm/useHouseZones'
+import { useZonesOfHouses } from '@/hooks/farm/useZonesOfHouses'
 import { useHarvestCycle } from '@/hooks/harvest/useHarvestCycle'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
@@ -33,17 +33,22 @@ import { TechnicianHarvestScreen } from '@/components/harvest/TechnicianHarvestS
 const SKELETON_HEIGHT = 192
 
 interface HarvestContentProps {
-  house: House
+  // Nhà đang xem, hoặc mọi nhà của farm khi chọn "Tất cả nhà"
+  houses: House[]
+  // Tên phạm vi ghi trên biểu đồ: tên nhà hoặc tên farm
+  scopeLabel: string
   onDone: (message: string) => void
   // Mở từ lời nhắc kết luận mùa vụ của nhà này: mở sẵn tab Chu kỳ thu
   opensCycles: boolean
 }
 
-// Nội dung của một nhà, như trang Thu hoạch của web: dải số (đợt gần nhất, quý, năm), các lần thu và chu kỳ thu (ghi, sửa, xác nhận),
-// biểu đồ sản lượng theo tháng / quý / năm và tỷ lệ từng loại tổ — đều cho cả nhà
-function HarvestContent({ house, onDone, opensCycles }: HarvestContentProps) {
-  const zonesQuery = useHouseZones(house._id)
-  const zoneIds = (zonesQuery.data ?? []).map(zone => zone._id)
+// Nội dung của một nhà hoặc mọi nhà, như trang Thu hoạch của web: dải số (đợt gần nhất, quý, năm), các lần thu và chu kỳ thu (ghi, sửa, xác nhận),
+// biểu đồ sản lượng theo tháng / quý / năm và tỷ lệ từng loại tổ — đều cho cả phạm vi
+function HarvestContent({ houses, scopeLabel, onDone, opensCycles }: HarvestContentProps) {
+  const queryClient = useQueryClient()
+  const zonesQuery = useZonesOfHouses(houses.map(house => house._id))
+  const zoneIds = zonesQuery.zones.map(zone => zone._id)
+  const farmId = houses[0].farm_id
 
   if (zonesQuery.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} />
   // Thiếu danh sách Zone thì sản lượng sẽ ra 0 kg: báo lỗi và cho tải lại, như HarvestRunsPanel
@@ -52,23 +57,29 @@ function HarvestContent({ house, onDone, opensCycles }: HarvestContentProps) {
       <Card>
         <RetryLine
           message={t('Không tải được danh sách khu vực')}
-          onRetry={() => zonesQuery.refetch()}
-          isRetrying={zonesQuery.isFetching}
+          onRetry={() => queryClient.invalidateQueries({ queryKey: ['zones'] })}
         />
       </Card>
     )
   }
   return (
     <>
-      <HarvestOverviewStrip farmId={house.farm_id} zoneIds={zoneIds} />
-      <HarvestRunsPanel house={house} onDone={onDone} initialTab={opensCycles ? 'cycles' : 'runs'} />
-      <HarvestTab farmId={house.farm_id} house={house} zoneIds={zoneIds} today={getVietnamDate()} showRunsLink={false} />
+      <HarvestOverviewStrip farmId={farmId} zoneIds={zoneIds} />
+      <HarvestRunsPanel houses={houses} showsRecordDetails onDone={onDone} initialTab={opensCycles ? 'cycles' : 'runs'} />
+      <HarvestTab
+        farmId={farmId}
+        house={null}
+        scopeLabel={scopeLabel}
+        zoneIds={zoneIds}
+        today={getVietnamDate()}
+        showRunsLink={false}
+      />
     </>
   )
 }
 
-/** Màn "Thu hoạch" (SF-06, HARVEST-FR-001…007), như trang Thu hoạch của web: hàng lọc Trang trại ▾ · Nhà ▾ rồi nội dung của nhà đang
- * chọn. Mở từ thẻ ở Trang chủ, nút "Các lần thu" của Phân tích (houseId) và lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia
+/** Màn "Thu hoạch" (SF-06, HARVEST-FR-001…007), như trang Thu hoạch của web: hàng lọc Trang trại ▾ · Nhà ▾ (có Tất cả nhà) rồi nội
+ * dung của nhà đang chọn hoặc mọi nhà của trang trại. Mở từ thẻ ở Trang chủ, nút "Các lần thu" của Phân tích (houseId) và lời nhắc kết luận mùa vụ hoặc hàng việc chờ chuyên gia
  * (cycleId: chọn nhà của chu kỳ, mở sẵn Chu kỳ thu) */
 // Thu hoạch: kỹ thuật viên có màn riêng (mở sẵn nhà đang trong ca, lần thu chờ chủ trại xác nhận); chủ trại và chuyên gia dùng
 // màn bên dưới
@@ -89,8 +100,12 @@ function HarvestsScreen() {
   const cycleHouseId = linkedCycle.data?.house_id
   const scope = useFarmHouseScope(params.houseId ?? cycleHouseId)
   const [isRefreshing, setRefreshing] = useState(false)
+  // "Tất cả nhà" ở hàng lọc: chỉ trên màn này, không đổi nhà nhớ chung với tab Trang trại (như màn Sức khoẻ)
+  const [isAllHouses, setAllHouses] = useState(false)
   const toast = useToastMessage()
-  const { farm, house } = scope
+  const { farm } = scope
+  const house = isAllHouses ? null : scope.house
+  const shownHouses = isAllHouses ? scope.houses : house ? [house] : []
   const isLoading = scope.isLoading || linkedCycle.isLoading
 
   const handleRefresh = async () => {
@@ -108,7 +123,11 @@ function HarvestsScreen() {
     if (!farm) {
       return (
         <EmptyState
-          message={canPerform(user, 'limitedToAssignedHouses') ? t('Bạn chưa thuộc trang trại nào. Hãy nhờ chủ trại mời bạn') : t('Bạn chưa có trang trại nào')}
+          message={
+            canPerform(user, 'limitedToAssignedHouses')
+              ? t('Bạn chưa thuộc trang trại nào. Hãy nhờ chủ trại mời bạn')
+              : t('Bạn chưa có trang trại nào')
+          }
         />
       )
     }
@@ -117,18 +136,26 @@ function HarvestsScreen() {
         <FarmHouseFilterBar
           farms={scope.farms}
           farm={farm}
-          onSelectFarm={scope.selectFarm}
+          onSelectFarm={farmId => {
+            setAllHouses(false)
+            scope.selectFarm(farmId)
+          }}
           houses={scope.houses}
           house={house}
-          onSelectHouse={scope.selectHouse}
+          onSelectHouse={houseId => {
+            setAllHouses(false)
+            scope.selectHouse(houseId)
+          }}
+          allHouses={{ label: t('Tất cả nhà'), onSelect: () => setAllHouses(true) }}
         />
-        {house ? (
-          // key = nhà: đổi nhà thì tab về mặc định, sheet đóng
+        {shownHouses.length > 0 ? (
+          // key = phạm vi: đổi nhà thì tab về mặc định, sheet đóng
           <HarvestContent
-            key={house._id}
-            house={house}
+            key={house?._id ?? `all-houses-${farm._id}`}
+            houses={shownHouses}
+            scopeLabel={house?.name ?? farm.name}
             onDone={toast.show}
-            opensCycles={Boolean(params.cycleId) && house._id === cycleHouseId}
+            opensCycles={Boolean(params.cycleId) && house?._id === cycleHouseId}
           />
         ) : (
           <EmptyState

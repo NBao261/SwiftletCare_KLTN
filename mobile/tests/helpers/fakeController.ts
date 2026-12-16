@@ -42,6 +42,8 @@ function loadMqtt(): MqttModule {
 export interface FakeController {
   // Lệnh relay đã nhận, theo thứ tự — test kiểm lệnh đã tới thiết bị
   readonly receivedCommands: { type: string; payload: Record<string, unknown> }[]
+  // Gửi một cảnh báo của thiết bị (topic alert), như firmware phát hiện tại chỗ
+  publishAlert(type: string, message: string): void
   stop(): Promise<void>
 }
 
@@ -171,6 +173,12 @@ export function startFakeController(deviceId: string, brokerSecret: string): Pro
       timers.push(setInterval(expireOverrides, 1_000))
       resolve({
         receivedCommands,
+        publishAlert: (type, message) =>
+          client.publish(
+            topic('alert'),
+            JSON.stringify({ deviceId, type, message, eventId: `${deviceId}-${type}-${Date.now()}`, timestamp: Date.now() }),
+            { qos: 1 },
+          ),
         stop: () =>
           new Promise(done => {
             timers.forEach(timer => clearInterval(timer))

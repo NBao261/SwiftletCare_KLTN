@@ -20,7 +20,7 @@ export interface NotificationRef {
     | 'harvest_cycle'
     // lời mời vào trang trại gửi tới tài khoản đã có; mobile chưa có màn trả lời nên mở trang chi tiết thông báo
     | 'invitation'
-    // kế hoạch lắp đặt gửi tới Administrator; mobile không có màn của Administrator
+    // kế hoạch lắp đặt (id là kế hoạch): mở trang kế hoạch của nhà ghi ở house_id; device_action (id là thiết bị) mở màn Thiết bị
     | 'installation_plan'
   id: string
 }
@@ -30,6 +30,9 @@ export interface InAppNotification {
   title: string
   body: string
   ref: NotificationRef | null
+  // Farm và nhà của mục thông báo nói tới (api-spec Notification); null khi không rõ hoặc thông báo nói về cả farm
+  farm_id?: string | null
+  house_id?: string | null
   // null = chưa đọc
   read_at: string | null
   created_at: string

@@ -4,6 +4,7 @@ import { router, useNavigation } from 'expo-router'
 import { Image } from 'expo-image'
 import { AcknowledgeSheet } from '@/components/alert/AcknowledgeSheet'
 import { AlertEvidence } from '@/components/alert/AlertEvidence'
+import { AlertForecastCard } from '@/components/alert/AlertForecastCard'
 import { AlertStatusLabel } from '@/components/alert/AlertStatusLabel'
 import { AlertTimeline } from '@/components/alert/AlertTimeline'
 import { ExpertVerdictCard } from '@/components/alert/ExpertVerdictCard'
@@ -206,6 +207,11 @@ export function AlertDetailContent({ alertId, initialAlert, isReady, onLeave, on
             </Text>
           ))}
         </Card>
+
+        {/* Cảnh báo "Sắp vượt ngưỡng" còn mở: dự báo mới nhất của Zone; đã đóng thì chỉ còn dòng "Kết quả dự báo" ở trên */}
+        {alert.type === 'FORECAST_BREACH' && alert.status !== 'RESOLVED' && alert.zone_id && (
+          <AlertForecastCard alert={alert} enabled={isReady} />
+        )}
 
         {/* Nguyên nhân tìm thấy tại chỗ, khi xác nhận hoặc khi phiếu công việc làm xong (ALERT-FR-018), kèm ảnh như web */}
         {alert.site_cause && (

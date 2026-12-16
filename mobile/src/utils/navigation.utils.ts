@@ -3,9 +3,9 @@ import type { User } from '@/types'
 import { canPerform } from '@/utils/permission.utils'
 
 // Màn mở từ lối tắt nhận param returnTo = đường dẫn màn gốc, để hiện nút ‹ quay về đúng chỗ (MOBILE_GUIDE §2.3).
-// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chi tiết phiếu công việc, chuông hoặc việc chờ — không nhận link ngoài hay
+// Chỉ nhận đường dẫn trong app: tab, chi tiết cảnh báo, chi tiết phiếu công việc, chuông, việc chờ hoặc Thiết bị — không nhận link ngoài hay
 // chuỗi lạ từ deep link
-const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/work-orders/', '/notifications', '/pending-tasks'] as const
+const RETURN_PREFIXES = ['/(tabs)/', '/alert/', '/work-orders/', '/notifications', '/pending-tasks', '/devices'] as const
 
 // Đường dẫn màn gốc hay dùng
 export const RETURN_TO_HOME = '/(tabs)/home'
@@ -16,18 +16,21 @@ export const RETURN_TO_PROFILE = '/(tabs)/profile'
 export const RETURN_TO_NOTIFICATIONS = '/notifications'
 // Việc chờ (ngày chờ chấm, việc chờ chuyên gia): màn ở stack gốc
 export const RETURN_TO_PENDING_TASKS = '/pending-tasks'
+// Trang Thiết bị: màn ở stack gốc
+export const RETURN_TO_DEVICES = '/devices'
 
-// Đích xem đàn chim của một nhà (cảnh báo tỉ lệ về tổ): chủ trại, chuyên gia mở Phân tích › Đàn chim; kỹ thuật viên không có màn
-// Phân tích (M-15, user 03/12/2026) nên mở tab Lịch sử của màn nhà, nơi có đàn chim 7 ngày
+// Đích xem đàn chim của một nhà (cảnh báo tỉ lệ về tổ): mục Đàn chim của Phân tích, theo ngày, tuần, tháng (ANALYTICS-FR-002).
+// Chủ trại, chuyên gia mở tab Phân tích; kỹ thuật viên không có tab đó (thanh tab chuyển tab ẩn về tab đầu) nên mở trang Phân tích
+// riêng của nhà (house-analytics, 13/12/2026)
 export function getBirdTrendTarget(
   user: User | null,
   houseId: string,
   returnTo: string,
 ):
-  | { pathname: '/(tabs)/farms/[houseId]'; params: { houseId: string; tab: 'history'; returnTo: string } }
+  | { pathname: '/house-analytics'; params: { houseId: string; tab: 'birds'; returnTo: string } }
   | { pathname: '/(tabs)/analytics'; params: { houseId: string; tab: 'birds'; returnTo: string } } {
   if (canPerform(user, 'viewTechnicianWork')) {
-    return { pathname: '/(tabs)/farms/[houseId]', params: { houseId, tab: 'history', returnTo } }
+    return { pathname: '/house-analytics', params: { houseId, tab: 'birds', returnTo } }
   }
   return { pathname: '/(tabs)/analytics', params: { houseId, tab: 'birds', returnTo } }
 }
@@ -121,4 +124,16 @@ export function findHouseScreenBelow(
   if (isTab(focusedTab, 'farms')) return houseParams
   const alertsParams = (topOfTab('alerts')?.params ?? {}) as Record<string, string | undefined>
   return isTab(focusedTab, 'alerts') && alertsParams.returnTo === buildHouseReturnTo(houseId) ? houseParams : null
+}
+
+// Tham số nội bộ expo-router tự thêm khi chuyển màn, không phải tham số của màn
+const INTERNAL_PARAM_PREFIX = '__'
+
+// Khoá một màn trong stack (dangerouslySingular của Stack.Screen): cùng tên, cùng tham số là cùng một màn, nên mở lại (chạm hai lần
+// liền, hay mở lại màn đang nằm dưới) thì đưa màn đó lên chứ không chồng thêm một bản. Khác một tham số thì vẫn là màn khác
+export function getScreenInstanceId(name: string, params: Record<string, unknown>): string {
+  const entries = Object.entries(params)
+    .filter(([key, value]) => !key.startsWith(INTERNAL_PARAM_PREFIX) && value !== undefined)
+    .sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0))
+  return `${name}?${JSON.stringify(entries)}`
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CappedList } from '@/components/common/CappedList'
@@ -23,8 +23,10 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import type { InstallationPlan, InstallationPlanLine } from '@/types'
 import { getSettingsErrorMessage, readApiError } from '@/utils/apiError.utils'
+import { formatDate } from '@/utils/date.utils'
 import {
   PLAN_STEPS,
+  canReceiveLine,
   canReportLine,
   getPlanProgress,
   getPlanStatusLabel,
@@ -47,8 +49,9 @@ function getPlanErrorMessage(error: unknown): string {
 }
 
 /** Kế hoạch lắp đặt của một nhà được giao, màn riêng của kỹ thuật viên (FARM-FR-018, 019, MF-09), như phần kỹ thuật viên của thẻ
- * Kế hoạch lắp đặt trên web: thanh bước và tiến độ, từng thiết bị với phiếu lắp đặt của nó; khi Quản trị viên đã cấp máy thì quét
- * nhãn nhận từng máy (mỗi máy mở một phiếu lắp đặt) và báo máy thiếu hay hỏng. Không lập, sửa, gửi hay huỷ — việc của chủ trại */
+ * Kế hoạch lắp đặt trên web: thanh bước và tiến độ, từng thiết bị với phiếu lắp đặt của nó; khi Quản trị viên đã cấp máy thì nhận
+ * từng máy bằng nút "Đã nhận" của dòng hoặc quét nhãn (mỗi máy mở một phiếu lắp đặt) và báo máy thiếu hay hỏng. Không còn kế hoạch
+ * đang chạy thì xem lại kế hoạch đã đóng gần nhất. Không lập, sửa, gửi hay huỷ — việc của chủ trại */
 export function TechnicianInstallationScreen({ houseId }: { houseId: string }) {
   const palette = usePalette()
   const language = useLanguage()
@@ -62,9 +65,10 @@ export function TechnicianInstallationScreen({ houseId }: { houseId: string }) {
   const [isReceiveOpen, setReceiveOpen] = useState(false)
   const [sheetKey, setSheetKey] = useState(0)
   const [reportingLine, setReportingLine] = useState<InstallationPlanLine | null>(null)
+  const [isShowingOld, setShowingOld] = useState(false)
   const [isRefreshing, setRefreshing] = useState(false)
 
-  const { open } = splitPlans(plansQuery.data ?? [])
+  const { open, lastClosed } = splitPlans(plansQuery.data ?? [])
   const plan = isPlanShownToTechnician(open) ? open : null
   const canReceive = plan ? getTechnicianPlanActions(plan.status).includes('receive') : false
 
@@ -81,6 +85,31 @@ export function TechnicianInstallationScreen({ houseId }: { houseId: string }) {
     actions.receive.reset()
     setSheetKey(key => key + 1)
     setReceiveOpen(true)
+  }
+
+  // Nhận một máy ngay trên dòng của nó: người nhận xác nhận mã trên nhãn khớp mã kế hoạch đã cấp, như web
+  const confirmReceive = (deviceId: string) => {
+    if (!plan) return
+    NativeAlert.alert(
+      t('Nhận thiết bị'),
+      t('Mã trên nhãn của thiết bị bạn đang cầm có đúng là {device} không? Nhận xong, hệ thống tạo phiếu lắp đặt.', {
+        device: deviceId,
+      }),
+      [
+        { text: t('Huỷ'), style: 'cancel' },
+        {
+          text: t('Đã nhận'),
+          onPress: () =>
+            actions.receive.mutate(
+              { planId: plan._id, deviceId },
+              {
+                onSuccess: () => toast.show(t('Đã nhận thiết bị {device}', { device: deviceId })),
+                onError: error => NativeAlert.alert(t('Không nhận được thiết bị'), getPlanErrorMessage(error)),
+              },
+            ),
+        },
+      ],
+    )
   }
 
   const renderSteps = (shown: InstallationPlan) => {
@@ -116,7 +145,7 @@ export function TechnicianInstallationScreen({ houseId }: { houseId: string }) {
           )}
           {shown.status === 'SUBMITTED' && (
             <Text variant="small" color={palette.textSecondary}>
-              {t('Đang chờ Quản trị viên cấp thiết bị. Cấp xong bạn quét nhãn nhận từng máy.')}
+              {t('Đang chờ Quản trị viên cấp thiết bị. Cấp xong bạn nhận từng máy ở đây.')}
             </Text>
           )}
           {shown.note ? (
@@ -145,6 +174,11 @@ export function TechnicianInstallationScreen({ houseId }: { houseId: string }) {
                   setSheetKey(key => key + 1)
                   setReportingLine(line)
                 }}
+                onReceive={
+                  canReceiveLine(line, shown.status) && !actions.receive.isPending
+                    ? () => confirmReceive(line.device_id as string)
+                    : undefined
+                }
                 onOpenWorkOrder={workOrderId => router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId } })}
               />
             ))}
@@ -165,8 +199,29 @@ export function TechnicianInstallationScreen({ houseId }: { houseId: string }) {
         />
       )
     }
-    if (!plan) return <EmptyState message={t('Nhà chưa có kế hoạch lắp đặt nào cần nhận máy.')} />
-    return renderPlan(plan)
+    if (plan) return renderPlan(plan)
+    if (!lastClosed) return <EmptyState message={t('Nhà chưa có kế hoạch lắp đặt nào cần nhận máy.')} />
+    return (
+      <>
+        <Card style={styles.gap}>
+          <Text variant="body">{t('Nhà chưa có kế hoạch lắp đặt nào cần nhận máy.')}</Text>
+          <View style={styles.oldRow}>
+            <Text variant="small" color={palette.textSecondary} style={styles.flex}>
+              {t('Kế hoạch gần nhất: {status}, {date}', {
+                status: getPlanStatusLabel(lastClosed.status),
+                date: formatDate(lastClosed.commissioned_at ?? lastClosed.created_at),
+              })}
+            </Text>
+            <Button
+              label={isShowingOld ? t('Ẩn kế hoạch cũ') : t('Xem kế hoạch cũ')}
+              variant="link"
+              onPress={() => setShowingOld(value => !value)}
+            />
+          </View>
+        </Card>
+        {isShowingOld && renderPlan(lastClosed)}
+      </>
+    )
   }
 
   return (
@@ -247,6 +302,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   content: { padding: Spacing.lg, gap: Spacing.md },
   gap: { gap: Spacing.sm },
+  oldRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   steps: { flexDirection: 'row', gap: Spacing.xs },
   stepBar: { flex: 1, height: STEP_BAR_HEIGHT, borderRadius: Radius.full },
   // overflow hidden: dòng cuộn trong khung bị cắt theo góc bo của card

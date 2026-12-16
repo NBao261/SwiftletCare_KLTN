@@ -35,6 +35,7 @@ import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useCancelAccountDeletion } from '@/hooks/auth/useCancelAccountDeletion'
+import { useRefreshCurrentUser } from '@/hooks/auth/useRefreshCurrentUser'
 import { useRequestAccountDeletion } from '@/hooks/auth/useRequestAccountDeletion'
 import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
 import { usePendingHealthDays } from '@/hooks/health/usePendingHealthDays'
@@ -69,6 +70,8 @@ const SWITCHED_MESSAGES: Record<Language, string> = {
 export default function ProfileScreen() {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
+  // Liên kết Telegram ở bot hay yêu cầu xoá vừa đổi thì màn cập nhật ngay, không cần đăng nhập lại
+  useRefreshCurrentUser()
   // Đổi ngôn ngữ thì dựng lại phần nội dung (key = ngôn ngữ) để mọi chữ ra đúng ngôn ngữ
   const { language, switchingTo, switchedTo, switchLanguage } = useSwitchLanguage()
   // Chừa phần thanh tab đè lên đáy màn (MOBILE_GUIDE 3.5) cộng lề dưới; vùng an toàn dưới đã nằm trong thanh tab

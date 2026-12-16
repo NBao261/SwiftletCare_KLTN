@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { WarningIcon } from 'phosphor-react-native'
@@ -33,6 +33,7 @@ import { formatDate } from '@/utils/date.utils'
 import {
   EMPTY_PLAN_FORM,
   PLAN_STEPS,
+  canReceiveLine,
   canReportLine,
   getFormFromPlan,
   getPlanActions,
@@ -60,7 +61,7 @@ function getPlanErrorMessage(error: unknown): string {
 type OpenSheet = 'form' | 'receive' | 'cancel' | null
 
 /** Kế hoạch lắp đặt của một nhà (FARM-FR-016…021, MF-09), như thẻ Kế hoạch lắp đặt ở trang Zone của web: chủ trại lập kế hoạch số
- * thiết bị cho từng Zone, gửi Quản trị viên; khi đã cấp máy thì quét nhãn nhận từng máy (mỗi máy mở một phiếu lắp đặt), báo máy
+ * thiết bị cho từng Zone, gửi Quản trị viên; khi đã cấp máy thì nhận từng máy bằng quét nhãn hay nút "Đã nhận" trên dòng (mỗi máy mở một phiếu lắp đặt), báo máy
  * thiếu hay hỏng, rồi theo dõi từng máy tới khi vào vận hành. Thanh bước cho thấy kế hoạch đang ở đâu; nút đổi theo trạng thái ở đáy */
 export function InstallationPlanScreen({ houseId, startsWithForm = false }: { houseId: string; startsWithForm?: boolean }) {
   const palette = usePalette()
@@ -120,6 +121,29 @@ export function InstallationPlanScreen({ houseId, startsWithForm = false }: { ho
       onSuccess: () => toast.show(t('Đã gửi kế hoạch cho Quản trị viên')),
       onError: error => toast.show(getPlanErrorMessage(error)),
     })
+
+  // Nhận một máy ngay trên dòng của nó: chủ trại xác nhận mã trên nhãn khớp mã đã cấp, như web
+  const confirmReceive = (planId: string, deviceId: string) =>
+    NativeAlert.alert(
+      t('Nhận thiết bị'),
+      t('Mã trên nhãn của thiết bị bạn đang cầm có đúng là {device} không? Nhận xong, hệ thống tạo phiếu lắp đặt.', {
+        device: deviceId,
+      }),
+      [
+        { text: t('Huỷ'), style: 'cancel' },
+        {
+          text: t('Đã nhận'),
+          onPress: () =>
+            actions.receive.mutate(
+              { planId, deviceId },
+              {
+                onSuccess: () => toast.show(t('Đã nhận thiết bị {device}', { device: deviceId })),
+                onError: error => NativeAlert.alert(t('Không nhận được thiết bị'), getPlanErrorMessage(error)),
+              },
+            ),
+        },
+      ],
+    )
 
   const renderSteps = (plan: InstallationPlan) => {
     const currentStep = PLAN_STEPS.indexOf(plan.status)
@@ -202,6 +226,11 @@ export function InstallationPlanScreen({ houseId, startsWithForm = false }: { ho
                   setSheetKey(key => key + 1)
                   setReportingLine(line)
                 }}
+                onReceive={
+                  plan === open && canReceiveLine(line, plan.status) && !actions.receive.isPending
+                    ? () => confirmReceive(plan._id, line.device_id as string)
+                    : undefined
+                }
                 onOpenWorkOrder={workOrderId => router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId } })}
               />
             ))}

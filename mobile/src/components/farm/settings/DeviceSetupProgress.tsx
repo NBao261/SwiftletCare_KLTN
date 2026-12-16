@@ -1,22 +1,25 @@
+import { useState } from 'react'
 import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { CheckIcon, WarningIcon } from 'phosphor-react-native'
+import { Button } from '@/components/ui/button'
 import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
 import { type SetupDeviceKind, useSetupDeviceStatus } from '@/hooks/device/useSetupDeviceStatus'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { useNow } from '@/hooks/time/useNow'
 import type { ConfigApplyStep } from '@/utils/device.utils'
+import { getCameraHelpTexts, getCameraVideoStep, isCameraVideoOverdue, type SetupStepState } from '@/utils/deviceSetup.utils'
 import { t } from '@/utils/i18n.utils'
 
 const STEP_ICON_SIZE = 24
-
-// done: xong · waiting: đang chờ (vòng quay) · upcoming: chưa tới hoặc không xác nhận được · problem: lỗi cần chú ý
-type StepState = 'done' | 'waiting' | 'upcoming' | 'problem'
+// Nhịp xem lại mốc 15 phút chờ hình
+const OVERDUE_CHECK_MS = 30 * 1000
 
 interface ProgressStep {
   key: string
   label: string
-  state: StepState
+  state: SetupStepState
   caption?: string
 }
 
@@ -51,14 +54,20 @@ interface DeviceSetupProgressProps {
   kind: SetupDeviceKind
   // _id của bản ghi thiết bị vừa đăng ký (API trả về khi đăng ký)
   deviceRecordId: string
+  // Camera đếm chim: thêm bước "Camera IP có hình" và chờ tới khi có hình, như web; onEditSource mở lại form địa chỉ camera IP
+  waitsForVideo?: boolean
+  onEditSource?: () => void
 }
 
 // Tiến trình setup thiết bị (FARM-FR-012): đã đăng ký (PENDING) → đã kết nối (heartbeat đầu tiên) → đã áp cấu hình khu vực
 // (controller: heartbeat báo đúng phiên bản cấu hình của Zone, config_sync = APPLIED — ENV-FR-027).
-// Quá 15 phút chưa kết nối thì nhắc kiểm tra bước cài Wi-Fi (BR-27)
-export function DeviceSetupProgress({ kind, deviceRecordId }: DeviceSetupProgressProps) {
+// Quá 15 phút chưa kết nối thì nhắc kiểm tra bước cài Wi-Fi (BR-27). waitsForVideo: camera có thêm bước chờ hình từ camera IP
+export function DeviceSetupProgress({ kind, deviceRecordId, waitsForVideo = false, onEditSource }: DeviceSetupProgressProps) {
   const palette = usePalette()
-  const setup = useSetupDeviceStatus(kind, deviceRecordId)
+  const now = useNow(OVERDUE_CHECK_MS)
+  const [startedAt] = useState(() => Date.now())
+  const setup = useSetupDeviceStatus(kind, deviceRecordId, waitsForVideo)
+  const showsVideo = kind === 'camera' && waitsForVideo
   const isOnline = setup.status === 'ONLINE'
   // Đã từng kết nối rồi mất (OFFLINE): chờ kết nối lại, khác với thiết bị mới chưa gửi tín hiệu nào (PENDING)
   const connectionCaption =
@@ -72,7 +81,13 @@ export function DeviceSetupProgress({ kind, deviceRecordId }: DeviceSetupProgres
       caption: isOnline ? undefined : connectionCaption,
     },
     ...(setup.configStep ? [buildConfigStep(setup.configStep)] : []),
+    ...(showsVideo
+      ? [{ key: 'video', label: t('Camera IP có hình'), ...getCameraVideoStep(setup.status, setup.cameraStatus) }]
+      : []),
   ]
+  // Camera đã kết nối mà chưa có hình: việc nên kiểm tra và nút sửa địa chỉ
+  const isWaitingVideo = showsVideo && isOnline && setup.cameraStatus !== 'OK'
+  const helpTexts = isWaitingVideo ? getCameraHelpTexts(setup.cameraStatus) : []
 
   return (
     <View style={styles.progress}>
@@ -81,12 +96,7 @@ export function DeviceSetupProgress({ kind, deviceRecordId }: DeviceSetupProgres
       </Text>
       {steps.map(step => (
         <View key={step.key} style={styles.step}>
-          <View
-            style={[
-              styles.icon,
-              { backgroundColor: step.state === 'done' ? palette.primary : palette.surfaceStrong },
-            ]}
-          >
+          <View style={[styles.icon, { backgroundColor: step.state === 'done' ? palette.primary : palette.surfaceStrong }]}>
             {step.state === 'done' && <CheckIcon size={14} color={palette.onPrimary} weight="bold" />}
             {step.state === 'waiting' && <ActivityIndicator size="small" color={palette.textSecondary} />}
             {step.state === 'problem' && <WarningIcon size={14} color={palette.alert} weight="bold" />}
@@ -116,6 +126,24 @@ export function DeviceSetupProgress({ kind, deviceRecordId }: DeviceSetupProgres
           }
         />
       )}
+      {helpTexts.length > 0 && (
+        <View style={[styles.help, { backgroundColor: palette.surfaceStrong }]}>
+          <Text variant="small" weight="semiBold">
+            {t('Kiểm tra theo thứ tự')}
+          </Text>
+          {helpTexts.map((text, index) => (
+            <Text key={text} variant="small" color={palette.textSecondary}>
+              {`${index + 1}. ${text}`}
+            </Text>
+          ))}
+        </View>
+      )}
+      {showsVideo && isCameraVideoOverdue(setup.status, setup.cameraStatus, startedAt, now) && (
+        <FormMessage message={t('Quá 15 phút camera vẫn chưa có hình. Kiểm tra lại địa chỉ camera IP.')} />
+      )}
+      {isWaitingVideo && onEditSource && (
+        <Button label={t('Sửa địa chỉ camera')} variant="outline" size="md" onPress={onEditSource} />
+      )}
       {setup.isError && <FormMessage message={t('Không tải được trạng thái thiết bị, đang thử lại')} />}
     </View>
   )
@@ -132,4 +160,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   texts: { flex: 1, minWidth: 0 },
+  help: { gap: Spacing.xs, padding: Spacing.md, borderRadius: Radius.md },
 })

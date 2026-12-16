@@ -209,6 +209,12 @@ export function getAxisBounds(values: (number | null)[], extras: (number | undef
   return { base, top: Math.ceil(max + padding) }
 }
 
+// Nhãn một kỳ của quy mô đàn (ANALYTICS-FR-002), như web: tuần "2026-11-09" → "09/11", tháng "2026-10" → "10/2026"
+export function formatFlockPeriod(period: string): string {
+  const [year, month, day] = period.split('-')
+  return day ? `${day}/${month}` : `${month}/${year}`
+}
+
 // Phần đã dùng so với mốc bảo trì, chặn trong 0–1 để vẽ thanh; mốc không dương thì coi như chưa có mốc
 export function getUsageRatio(value: number, limit: number): number {
   if (!(limit > 0) || !(value > 0)) return 0

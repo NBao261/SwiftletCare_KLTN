@@ -3,9 +3,11 @@ import type { Alert } from '@/types'
 import {
   buildAlertTimeline,
   describeAlertDetail,
+  describeLatestForecast,
   getAutoCloseText,
   getEvidenceMetrics,
   getAlertMetrics,
+  getForecastMetric,
   getForecastOutcome,
   getForecastOutcomeLabel,
 } from '@/utils/alertDetail.utils'
@@ -69,7 +71,11 @@ describe('buildAlertTimeline', () => {
     })
     const timeline = buildAlertTimeline(alert)
     expect(timeline.map(entry => entry.key)).toEqual(['created', 'renotified', 'verdict', 'acknowledged'])
-    expect(timeline[2]).toMatchObject({ actor: 'Chuyên gia A', action: 'Kết luận: cảnh báo đúng', note: 'Kiểm tra lại van phun sương' })
+    expect(timeline[2]).toMatchObject({
+      actor: 'Chuyên gia A',
+      action: 'Kết luận: cảnh báo đúng',
+      note: 'Kiểm tra lại van phun sương',
+    })
     expect(timeline[3]).toMatchObject({ actor: 'Chủ trại B', note: 'Đã kiểm tra' })
   })
 
@@ -189,5 +195,23 @@ describe('getForecastOutcome', () => {
   it('nhãn kết quả', () => {
     expect(getForecastOutcomeLabel('REACHED')).toBe('Đã vượt ngưỡng như dự báo')
     expect(getForecastOutcomeLabel('NOT_REACHED')).toBe('Không vượt ngưỡng')
+  })
+})
+
+describe('dự báo trong cảnh báo "Sắp vượt ngưỡng"', () => {
+  it('chỉ số lấy từ metadata lúc tạo cảnh báo, không rõ thì độ ẩm', () => {
+    expect(getForecastMetric({ metadata: { predicted: { metric: 'temperature' } } })).toBe('temperature')
+    expect(getForecastMetric({ metadata: { predicted: { metric: 'humidity' } } })).toBe('humidity')
+    expect(getForecastMetric({})).toBe('humidity')
+  })
+
+  it('câu theo dự báo mới nhất: còn vượt thì có giá trị và ngưỡng, hết vượt hoặc vượt chỉ số khác thì nói không còn vượt', () => {
+    const predicted = { metric: 'humidity' as const, direction: 'below' as const, limit: 75, value: 72.5, minutes_ahead: 40 }
+    const text = describeLatestForecast('humidity', predicted)
+    expect(text).toContain('có thể xuống 72,5%')
+    expect(text).toContain('40 phút (ngưỡng 75%)')
+    expect(describeLatestForecast('humidity', { ...predicted, direction: 'above' })).toContain('có thể lên')
+    expect(describeLatestForecast('temperature', predicted)).toBe('Dự báo mới nhất không còn vượt ngưỡng trong 60 phút tới.')
+    expect(describeLatestForecast('humidity', null)).toBe('Dự báo mới nhất không còn vượt ngưỡng trong 60 phút tới.')
   })
 })

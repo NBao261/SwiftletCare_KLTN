@@ -1,6 +1,21 @@
 import { describe, expect, it } from '@jest/globals'
 import type { HealthReason, HouseHealthDay } from '@/types'
-import { countDisagreements, formatAgreementIndex, formatEvaluationRate, formatHealthReason, formatIndicatorValue, formatLastRatingDay, getDisagreementDirection, getHouseDayDisplay, getMyRatingCaption, getPendingRatingRange, groupPendingDaysByHouse, shiftDate, formatRatioPercent, summarizePendingTasks } from '@/utils/healthDay.utils'
+import {
+  countDisagreements,
+  formatAgreementIndex,
+  formatEvaluationRate,
+  formatHealthReason,
+  formatIndicatorValue,
+  formatLastRatingDay,
+  getDisagreementDirection,
+  getHouseDayDisplay,
+  getMyRatingCaption,
+  getPendingRatingRange,
+  groupPendingDaysByHouse,
+  shiftDate,
+  formatRatioPercent,
+  summarizePendingTasks,
+} from '@/utils/healthDay.utils'
 
 // Ngày tối thiểu cho test; mặc định còn chờ chấm nhưng vẫn có đủ trạng thái (BR-31, Report 3 4.2.14)
 function buildDay(houseId: string, date: string, overrides: Partial<HouseHealthDay> = {}): HouseHealthDay {
@@ -21,17 +36,23 @@ function buildDay(houseId: string, date: string, overrides: Partial<HouseHealthD
     ...overrides,
   }
 }
-function reason(code: HealthReason['code'], values: Record<string, unknown> = {}, extra: Partial<HealthReason> = {}): HealthReason {
+function reason(
+  code: HealthReason['code'],
+  values: Record<string, unknown> = {},
+  extra: Partial<HealthReason> = {},
+): HealthReason {
   return { code, source: null, level: null, values, ...extra }
 }
 describe('formatHealthReason', () => {
   it('lý do một chỉ số lệch kèm mức viết thường', () => {
     expect(
-      formatHealthReason(reason('ENV_IN_RANGE', { zone_name: 'Tầng 1', in_range_pct: 62.5 }, { source: 'environment', level: 'SLIGHT' })),
+      formatHealthReason(
+        reason('ENV_IN_RANGE', { zone_name: 'Tầng 1', in_range_pct: 62.5 }, { source: 'environment', level: 'SLIGHT' }),
+      ),
     ).toBe('Môi trường: Tầng 1 chỉ 62,5 % thời gian nhiệt độ, độ ẩm trong ngưỡng (lệch nhẹ)')
-    expect(formatHealthReason(reason('AIR_OVER_LIMIT', { zone_name: 'Tầng 2', hours: 3 }, { source: 'air', level: 'CLEAR' }))).toBe(
-      'Không khí: NH3 hoặc CO2 vượt ngưỡng 3 giờ ở Tầng 2 (lệch rõ)',
-    )
+    expect(
+      formatHealthReason(reason('AIR_OVER_LIMIT', { zone_name: 'Tầng 2', hours: 3 }, { source: 'air', level: 'CLEAR' })),
+    ).toBe('Không khí: NH3 hoặc CO2 vượt ngưỡng 3 giờ ở Tầng 2 (lệch rõ)')
     expect(formatHealthReason(reason('NOISE_EPISODES', { episodes: 4 }, { source: 'noise', level: 'SLIGHT' }))).toBe(
       'Tiếng ồn: 4 đợt ồn bất thường (lệch nhẹ)',
     )
@@ -39,7 +60,11 @@ describe('formatHealthReason', () => {
 
   it('đàn chim giảm', () => {
     const text = formatHealthReason(
-      reason('FLOCK_DROP', { return_rate: 71.2, drop_pct: 18, baseline_avg: 86.8, baseline_days: 5 }, { source: 'flock', level: 'CLEAR' }),
+      reason(
+        'FLOCK_DROP',
+        { return_rate: 71.2, drop_pct: 18, baseline_avg: 86.8, baseline_days: 5 },
+        { source: 'flock', level: 'CLEAR' },
+      ),
     )
     expect(text).toBe('Đàn chim: tỷ lệ chim về 71,2 %, giảm 18 % so với trung bình 5 ngày trước (86,8 %) (lệch rõ)')
   })
@@ -54,6 +79,19 @@ describe('formatHealthReason', () => {
     expect(formatHealthReason(reason('MISSING_DATA', { missing: 'MORNING' }, { source: 'flock' }))).toBe(
       'Thiếu dữ liệu đàn chim: thiếu phiên sáng',
     )
+    expect(formatHealthReason(reason('MISSING_DATA', { missing: 'NO_ARRIVALS' }, { source: 'flock' }))).toBe(
+      'Thiếu dữ liệu đàn chim: phiên chiều không có chim về',
+    )
+    expect(formatHealthReason(reason('MISSING_DATA', { missing: 'NO_CAMERA' }, { source: 'flock' }))).toBe(
+      'Thiếu dữ liệu đàn chim: nhà chưa có camera đếm chim',
+    )
+    expect(formatHealthReason(reason('MISSING_DATA', { missing: 'INCOMPLETE' }, { source: 'flock' }))).toBe(
+      'Thiếu dữ liệu đàn chim: phiên đếm không đầy đủ vì camera đếm chim mất kết nối',
+    )
+    // Giá trị lạ: câu chung, không đoán là thiếu phiên sáng
+    expect(formatHealthReason(reason('MISSING_DATA', { missing: 'SOMETHING_NEW' }, { source: 'flock' }))).toBe(
+      'Thiếu dữ liệu đàn chim',
+    )
     expect(formatHealthReason(reason('MISSING_DATA', { no_zones: true }, { source: 'environment' }))).toBe(
       'Thiếu dữ liệu môi trường: nhà chưa có Zone',
     )
@@ -62,6 +100,16 @@ describe('formatHealthReason', () => {
         reason('MISSING_DATA', { min_pct: 80, zones: [{ zone_name: 'Tầng 1', valid_pct: 41.5 }] }, { source: 'environment' }),
       ),
     ).toBe('Thiếu dữ liệu môi trường: mẫu nhiệt độ, độ ẩm hợp lệ dưới 80 % (Tầng 1 41,5 %)')
+    // Ngày tính theo số giờ mất số đo: không còn % mẫu hợp lệ
+    expect(
+      formatHealthReason(
+        reason(
+          'MISSING_DATA',
+          { max_hours: 2, zones: [{ zone_name: 'Tầng 1', missing_hours: 13.5 }] },
+          { source: 'environment' },
+        ),
+      ),
+    ).toBe('Thiếu dữ liệu môi trường: mất số đo nhiệt độ, độ ẩm quá 2 giờ trong ngày (Tầng 1 13,5 giờ)')
   })
 
   it('nguồn không xét, mưa, giai đoạn dẫn dụ, bình thường', () => {
@@ -112,7 +160,9 @@ describe('ngày và hạn chấm', () => {
       'Chờ bạn đánh giá · hạn 08/11',
     )
     expect(getMyRatingCaption({ my_rating_state: 'SKIPPED', rating_deadline: '2026-11-08T17:00:00.000Z' })).toBe('Đã bỏ qua')
-    expect(getMyRatingCaption({ my_rating_state: 'EXPIRED', rating_deadline: '2026-11-08T17:00:00.000Z' })).toBe('Hết hạn đánh giá')
+    expect(getMyRatingCaption({ my_rating_state: 'EXPIRED', rating_deadline: '2026-11-08T17:00:00.000Z' })).toBe(
+      'Hết hạn đánh giá',
+    )
     expect(getMyRatingCaption({ my_rating_state: 'RATED', rating_deadline: '2026-11-08T17:00:00.000Z' })).toBeNull()
     expect(getMyRatingCaption({ my_rating_state: null, rating_deadline: '2026-11-08T17:00:00.000Z' })).toBeNull()
   })

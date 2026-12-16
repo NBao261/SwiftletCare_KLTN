@@ -14,7 +14,8 @@ export const ALERT_BADGE_KEY = ['alerts', 'badge'] as const
 // Bấm một thông báo thì đi đâu: cảnh báo mở đúng cảnh báo ở tab Cảnh báo, báo cáo mở tab Phân tích, Work Order mở trang chi tiết
 // Work Order (G-21), ngày đánh giá mở health/[dayId] (MF-06), thay đổi chờ duyệt và gợi ý hệ số (chỉ gửi chuyên gia) mở Việc chờ
 // chuyên gia, luật bù thời tiết mở mục đó trong Cài đặt nhà (id là nhà), mùa vụ mở màn Thu hoạch, hồ sơ cấu hình và luật khuyến
-// nghị mở đúng hồ sơ / luật đó (01/12/2026), còn lại mở trang chi tiết thông báo
+// nghị mở đúng hồ sơ / luật đó (01/12/2026), kế hoạch lắp đặt mở trang kế hoạch của nhà và thao tác trên thiết bị mở màn Thiết
+// bị với đúng thiết bị đó (13/12/2026), còn lại mở trang chi tiết thông báo
 export type NotificationTarget =
   | { kind: 'alert'; alertId: string }
   | { kind: 'report'; reportId: string }
@@ -27,6 +28,8 @@ export type NotificationTarget =
   | { kind: 'recommendationRule'; ruleId: string }
   | { kind: 'expertActivity' }
   | { kind: 'invitation'; invitationId: string }
+  | { kind: 'installationPlan'; houseId: string }
+  | { kind: 'device'; deviceId: string }
   | { kind: 'detail'; notificationId: string }
 
 export function getNotificationTarget(notification: InAppNotification): NotificationTarget {
@@ -42,6 +45,12 @@ export function getNotificationTarget(notification: InAppNotification): Notifica
   if (notification.ref?.kind === 'expert_decision') return { kind: 'expertActivity' }
   // Lời mời vào farm: trả lời ngay trên trang chi tiết thông báo (Chấp nhận / Từ chối), như web
   if (notification.ref?.kind === 'invitation') return { kind: 'invitation', invitationId: notification.ref.id }
+  // Kế hoạch lắp đặt: trang kế hoạch theo nhà, nên cần house_id; thiếu (nhà đã xoá) thì ở lại trang chi tiết
+  if (notification.ref?.kind === 'installation_plan' && notification.house_id) {
+    return { kind: 'installationPlan', houseId: notification.house_id }
+  }
+  // Kỹ thuật viên hay Quản trị viên vừa thao tác trên thiết bị: ref.id là _id của thiết bị, màn Thiết bị mở sẵn chi tiết của nó
+  if (notification.ref?.kind === 'device_action' && notification.ref.id) return { kind: 'device', deviceId: notification.ref.id }
   return { kind: 'detail', notificationId: notification._id }
 }
 
@@ -114,6 +123,10 @@ export function getNotificationActionLabel(target: NotificationTarget): string |
       return t('Xem luật')
     case 'expertActivity':
       return t('Xem hoạt động chuyên gia')
+    case 'installationPlan':
+      return t('Mở kế hoạch lắp đặt')
+    case 'device':
+      return t('Xem thiết bị')
     default:
       return null
   }

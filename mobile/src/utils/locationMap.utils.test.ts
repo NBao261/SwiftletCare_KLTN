@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals'
 import {
   buildLocationMapHtml,
   buildSetPinScript,
+  getMapTiles,
   isLocationMapPage,
   isSameCoordinates,
   parseLocationMapMessage,
@@ -30,7 +31,12 @@ describe('buildLocationMapHtml', () => {
   })
 
   it('xem trước chưa có toạ độ: ẩn ghim, không nhận chạm; màn ghim chưa có toạ độ vẫn hiện ghim ở giữa', () => {
-    const preview = buildLocationMapHtml({ coordinates: null, isInteractive: false, pinColor: '#000', pinShadowColor: '#0B0B0C59' })
+    const preview = buildLocationMapHtml({
+      coordinates: null,
+      isInteractive: false,
+      pinColor: '#000',
+      pinShadowColor: '#0B0B0C59',
+    })
     expect(preview).toContain('var initial = null')
     expect(preview).toContain('var interactive = false')
     expect(preview).toContain('display:none')
@@ -45,6 +51,26 @@ describe('buildLocationMapHtml', () => {
   })
 })
 
+describe('getMapTiles', () => {
+  it('có khoá thì dùng ô bản đồ Vietmap như web, kèm ghi công VIETMAP', () => {
+    const html = buildLocationMapHtml({
+      coordinates: null,
+      isInteractive: true,
+      pinColor: '#000',
+      pinShadowColor: '#000',
+      vietmapApiKey: 'test-key',
+    })
+    expect(html).toContain('https://maps.vietmap.vn/tm/{z}/{x}/{y}{r}.png?apikey=test-key')
+    expect(html).toContain('&copy; VIETMAP')
+    expect(html).not.toContain('openstreetmap.org')
+  })
+
+  it('chưa đặt khoá (không có hoặc để trống) thì dùng OpenStreetMap', () => {
+    expect(getMapTiles(undefined).url).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+    expect(getMapTiles('').url).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
+  })
+})
+
 describe('isLocationMapPage', () => {
   it('chỉ cho mở trang bản đồ của app, không mở trang ngoài trong khung bản đồ', () => {
     expect(isLocationMapPage('https://localhost/')).toBe(true)
@@ -53,7 +79,7 @@ describe('isLocationMapPage', () => {
     expect(isLocationMapPage('https://www.openstreetmap.org/copyright')).toBe(false)
   })
 
-  it('trang không có chữ "Leaflet" mặc định, ghi công OpenStreetMap', () => {
+  it('trang không có chữ "Leaflet" mặc định, ghi công OpenStreetMap khi chưa có khoá Vietmap', () => {
     const html = buildLocationMapHtml({ coordinates: null, isInteractive: true, pinColor: '#000', pinShadowColor: '#000' })
     expect(html).toContain('setPrefix(false)')
     expect(html).toContain('OpenStreetMap contributors')

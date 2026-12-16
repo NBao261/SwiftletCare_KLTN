@@ -6,7 +6,7 @@ import { WorkOrderRow } from '@/components/work-order/WorkOrderRow'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
-import { Radius, Spacing } from '@/constants/theme'
+import { BorderWidth, Radius, Spacing } from '@/constants/theme'
 import { useDeviceOpenAlerts } from '@/hooks/alert/useDeviceOpenAlerts'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useNow } from '@/hooks/time/useNow'
@@ -102,7 +102,7 @@ export function DeviceOpenWork({ nodeId, houseName, onCloseSheet }: DeviceOpenWo
   }
 
   return (
-    <View style={styles.block}>
+    <View style={[styles.block, { borderTopColor: palette.divider }]}>
       <Text variant="body" weight="semiBold">
         {alertsQuery.isLoading || alertsQuery.isError
           ? t('Cảnh báo đang mở')
@@ -120,5 +120,6 @@ export function DeviceOpenWork({ nodeId, houseName, onCloseSheet }: DeviceOpenWo
 }
 
 const styles = StyleSheet.create({
-  block: { gap: Spacing.sm },
+  // Đường kẻ ngăn phần thông tin thiết bị phía trên, dày gấp đôi đường kẻ giữa các dòng
+  block: { gap: Spacing.sm, paddingTop: Spacing.lg, borderTopWidth: BorderWidth.hairline * 2 },
 })

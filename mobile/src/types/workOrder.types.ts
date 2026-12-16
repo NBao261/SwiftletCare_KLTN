@@ -154,3 +154,25 @@ export interface OnsiteCheckAnswerInput {
   note?: string
   photo?: LocalPhoto
 }
+
+// Số liệu xử lý sự cố của một phạm vi (GET /work-orders/metrics, OPS-FR-009, BR-40): phút làm tròn 1 chữ số, null khi không có mẫu
+export interface OpsMetricRow {
+  alerts: number
+  mtta_min: number | null
+  mttr_min: number | null
+  // % cảnh báo được xác nhận trong mục tiêu nội bộ target_ack_min
+  acknowledged_within_target_pct: number | null
+}
+
+// MTTA, MTTR trong [from, to) của farm hoặc một nhà, chia theo nhà và theo thợ; tỷ lệ bảo trì đúng hạn là % (0–100)
+export interface OpsMetrics {
+  from: string
+  to: string
+  // Mục tiêu nội bộ để xác nhận, bằng escalation_min (15 phút)
+  target_ack_min: number
+  overall: OpsMetricRow
+  by_house: (OpsMetricRow & { house_id: string; name: string })[]
+  by_technician: (OpsMetricRow & { technician_id: string; full_name: string })[]
+  // % phiếu bảo trì phòng ngừa đóng đúng hạn; null khi chưa có phiếu nào để tính
+  on_time_maintenance_rate: number | null
+}

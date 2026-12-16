@@ -55,7 +55,6 @@ export function MoveDeviceSheet({ target, onClose, onMoved, canPickAnyHouse = fa
   // Nhà đang chọn ở hàng Trang trại · Nhà; chưa chọn là nhà của khu vực đang ở
   const [pickedHouseId, setPickedHouseId] = useState<string | null>(null)
   const [mode, setMode] = useState<SheetMode>('pick')
-  const [scanAttempt, setScanAttempt] = useState(0)
   const [scanNotice, setScanNotice] = useState<string | null>(null)
   const [newZoneId, setNewZoneId] = useState('')
   const houseZones = target?.zones ?? []
@@ -107,9 +106,7 @@ export function MoveDeviceSheet({ target, onClose, onMoved, canPickAnyHouse = fa
       setNewZoneId(scannedZoneId)
       setScanNotice(null)
       setMode('pick')
-      return
     }
-    setScanAttempt(attempt => attempt + 1)
   }
 
   const submit = () => {
@@ -215,7 +212,7 @@ export function MoveDeviceSheet({ target, onClose, onMoved, canPickAnyHouse = fa
 
   const renderScan = () => (
     <View style={styles.body}>
-      <QrScanner key={`zone-${scanAttempt}`} onScanned={handleZoneScanned} />
+      <QrScanner onScanned={handleZoneScanned} />
       <FormMessage message={scanNotice} />
       <Text variant="small" color={palette.textSecondary}>
         {t('Đưa mã QR dán ở tầng mới vào giữa khung')}

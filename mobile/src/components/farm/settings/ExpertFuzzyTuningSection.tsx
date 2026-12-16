@@ -1,7 +1,9 @@
 import { SlidersHorizontalIcon } from 'phosphor-react-native'
+import { SuggestionCard } from '@/components/analytics/SuggestionCard'
 import { NumberTuningSection } from '@/components/farm/settings/NumberTuningSection'
 import { SectionPendingReviews } from '@/components/farm/settings/SectionPendingReviews'
 import { useSectionPendingText } from '@/hooks/expert-activity/useSectionPendingText'
+import { useFarms } from '@/hooks/farm/useFarms'
 import type { SectionEditor } from '@/hooks/farm/useSingleSectionEdit'
 import { useUpdateFuzzyTuning } from '@/hooks/farm/useUpdateFuzzyTuning'
 import { useAuthStore } from '@/stores/authStore'
@@ -9,7 +11,7 @@ import type { Zone } from '@/types'
 import { getFuzzyTuningLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { getSettingsSectionId } from '@/utils/settingsSection.utils'
-import { FUZZY_TUNING_RULES, type FuzzyNumberKey } from '@/utils/settingsValidation.utils'
+import { DEFAULT_FUZZY_TUNING, FUZZY_TUNING_RULES, type FuzzyNumberKey } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
 const FUZZY_KEYS = Object.keys(FUZZY_TUNING_RULES) as FuzzyNumberKey[]
@@ -22,11 +24,13 @@ interface FuzzyTuningSectionProps {
   onSaved: (message: string) => void
 }
 
-// Mục "Hệ số bộ điều khiển fuzzy" của một zone (ENV-FR-021, ENV-FR-022): chủ trại và chuyên gia sửa,
-// backend gửi xuống controller của zone ngay, không cần nạp lại firmware
+// Mục "Hệ số bộ điều khiển fuzzy" của một zone (ENV-FR-021, ENV-FR-022): chuyên gia sửa,
+// backend gửi xuống controller của zone ngay, không cần nạp lại firmware. Như thẻ Hệ số mờ của web: có giá trị mặc định để so và gợi ý
+// hệ số học từ dữ liệu của khu vực (ANALYTICS-FR-010) ngay trong mục
 export function ExpertFuzzyTuningSection({ zone, farmId, editor, onSaved }: FuzzyTuningSectionProps) {
   const user = useAuthStore(state => state.user)
   const updateFuzzyTuning = useUpdateFuzzyTuning()
+  const farm = useFarms().data?.data.find(item => item._id === farmId) ?? null
   const pendingText = useSectionPendingText(farmId)('fuzzy', { zoneId: zone._id })
 
   return (
@@ -42,7 +46,12 @@ export function ExpertFuzzyTuningSection({ zone, farmId, editor, onSaved }: Fuzz
       rules={FUZZY_TUNING_RULES}
       values={zone.fuzzy_tuning}
       getLabel={getFuzzyTuningLabel}
-      toggle={{ label: getFuzzyTuningLabel('fuzzy_input_filter').label, value: zone.fuzzy_tuning?.fuzzy_input_filter }}
+      defaults={DEFAULT_FUZZY_TUNING}
+      toggle={{
+        label: getFuzzyTuningLabel('fuzzy_input_filter').label,
+        caption: t('Làm mượt số đo để rơ-le ít bật tắt vì nhiễu'),
+        value: zone.fuzzy_tuning?.fuzzy_input_filter,
+      }}
       canEdit={canPerform(user, 'editFuzzyTuning')}
       editor={editor}
       save={(values, inputFilter) =>
@@ -50,13 +59,16 @@ export function ExpertFuzzyTuningSection({ zone, farmId, editor, onSaved }: Fuzz
       }
       savedMessage={t('Đã lưu cài đặt phun sương và quạt')}
       extra={
-        <SectionPendingReviews
-          farmId={farmId}
-          houseId={zone.house_id}
-          group="fuzzy"
-          target={{ zoneId: zone._id }}
-          onDone={onSaved}
-        />
+        <>
+          <SectionPendingReviews
+            farmId={farmId}
+            houseId={zone.house_id}
+            group="fuzzy"
+            target={{ zoneId: zone._id }}
+            onDone={onSaved}
+          />
+          <SuggestionCard zoneId={zone._id} zoneName={zone.name} farm={farm} isEmbedded />
+        </>
       }
       onSaved={onSaved}
     />

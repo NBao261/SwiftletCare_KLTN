@@ -193,11 +193,42 @@ describe('getPushTarget', () => {
   })
 })
 
+describe('đích của kế hoạch lắp đặt và thiết bị', () => {
+  it('kế hoạch lắp đặt mở trang kế hoạch của nhà; thiếu nhà thì ở trang chi tiết', () => {
+    const ref = { kind: 'installation_plan', id: 'plan-1' } as const
+    expect(getNotificationTarget(buildNotification('p', { ref, house_id: 'house-1' }))).toEqual({
+      kind: 'installationPlan',
+      houseId: 'house-1',
+    })
+    expect(getNotificationTarget(buildNotification('q', { ref, house_id: null }))).toEqual({
+      kind: 'detail',
+      notificationId: 'q',
+    })
+    expect(getNotificationTarget(buildNotification('s', { ref }))).toEqual({ kind: 'detail', notificationId: 's' })
+  })
+
+  it('thao tác trên thiết bị mở màn Thiết bị với đúng thiết bị', () => {
+    expect(getNotificationTarget(buildNotification('d', { ref: { kind: 'device_action', id: 'node-1' } }))).toEqual({
+      kind: 'device',
+      deviceId: 'node-1',
+    })
+    expect(getNotificationTarget(buildNotification('e', { ref: { kind: 'device_action', id: '' } }))).toEqual({
+      kind: 'detail',
+      notificationId: 'e',
+    })
+  })
+})
+
 describe('getNotificationActionLabel', () => {
   it('thông báo có việc thì có nút, thông báo chỉ để đọc thì không', () => {
     expect(getNotificationActionLabel({ kind: 'workOrder', workOrderId: 'w' })).toBe('Mở phiếu')
     expect(getNotificationActionLabel({ kind: 'harvestCycle', cycleId: 'c' })).toBe('Xem mùa vụ')
     expect(getNotificationActionLabel({ kind: 'detail', notificationId: 'n' })).toBeNull()
+  })
+
+  it('kế hoạch lắp đặt và thiết bị có nút mở', () => {
+    expect(getNotificationActionLabel({ kind: 'installationPlan', houseId: 'h' })).toBe('Mở kế hoạch lắp đặt')
+    expect(getNotificationActionLabel({ kind: 'device', deviceId: 'd' })).toBe('Xem thiết bị')
   })
 
   it('mùa vụ mở màn Thu hoạch', () => {

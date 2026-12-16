@@ -140,6 +140,24 @@ export class AndroidDevice {
     await this.tapPoint((node.left + node.right) / 2, (node.top + node.bottom) / 2)
   }
 
+  // Chạm hai lần liền tay như người dùng sốt ruột: hai lệnh trong một phiên adb, cách nhau chưa tới 0,2 giây
+  async doubleTap(label: Label): Promise<void> {
+    await this.waitFor(label)
+    await sleep(600)
+    const node = await this.waitFor(label)
+    const point = `${Math.round((node.left + node.right) / 2)} ${Math.round((node.top + node.bottom) / 2)}`
+    await this.adb('shell', `input tap ${point}; input tap ${point}`)
+  }
+
+  // Chờ nhãn biến mất (bảng đã đóng, màn đã chuyển)
+  async waitForGone(label: Label, timeout = 20_000): Promise<void> {
+    const deadline = Date.now() + timeout
+    while (await this.isVisible(label)) {
+      if (Date.now() > deadline) throw new Error(`"${String(label)}" vẫn còn trên màn hình`)
+      await sleep(700)
+    }
+  }
+
   async isKeyboardShown(): Promise<boolean> {
     return /mInputShown=true/.test(await this.adb('shell', 'dumpsys', 'input_method'))
   }
@@ -197,13 +215,40 @@ export class AndroidDevice {
 
   // Vuốt lên tới khi thấy phần tử (danh sách dài, nút cuối trang)
   async scrollTo(label: Label, maxSwipes = 6): Promise<UiNode> {
+    let previousTop: number | undefined
     for (let swipe = 0; swipe <= maxSwipes; swipe += 1) {
       const node = await this.find(label)
       // Phần tử phải nằm trọn trên màn, không bị thanh tab dưới cùng che
       if (node && node.bottom < 2200 && node.bottom - node.top > 20) return node
+      // Đã tới cuối trang (vuốt mà phần tử không dời) trên màn không có thanh tab: phần tử vẫn nằm trọn trên thanh điều hướng
+      if (node && node.top === previousTop && node.bottom < 2350) return node
+      previousTop = node?.top
       await this.swipeUp()
     }
     throw new Error(`Vuốt ${maxSwipes} lần vẫn không thấy "${String(label)}"`)
+  }
+
+  // Cuộn chậm một đoạn ngắn (700 px trong gần 1 giây) không trôi theo đà: dò từng khối của trang không bỏ sót dòng nào
+  async scrollStep(): Promise<void> {
+    await this.adb('shell', 'input', 'swipe', '540', '1700', '540', '1000', '900')
+    await sleep(600)
+  }
+
+  // Vuốt xuống (ngón tay kéo từ trên xuống) để về phần trên của danh sách
+  async swipeDown(): Promise<void> {
+    await this.adb('shell', 'input', 'swipe', '540', '900', '540', '1900', '400')
+    await sleep(800)
+  }
+
+  // Đưa phần tử vào màn dù nó nằm trên hay dưới chỗ đang xem: vuốt ngược lên đầu trước, chưa thấy thì vuốt xuống dần
+  async reveal(label: Label, maxSwipes = 8): Promise<UiNode> {
+    for (let swipe = 0; swipe < maxSwipes; swipe += 1) {
+      const node = await this.find(label)
+      if (node && node.top > 150 && node.bottom < 2200) return node
+      if (node && node.bottom >= 2200) break
+      await this.swipeDown()
+    }
+    return this.scrollTo(label, maxSwipes)
   }
 
   // Ảnh PNG của màn hình, lưu vào test-results/technician-flow/<tên>.png

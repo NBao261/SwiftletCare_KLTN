@@ -50,7 +50,7 @@ export function TechnicianBirdCountStrip({ today, onPress }: TechnicianBirdCount
     <Card
       style={styles.card}
       onPress={onPress}
-      accessibilityHint={onPress ? t('Mở biểu đồ đàn chim ở Phân tích') : undefined}
+      accessibilityHint={onPress ? t('Mở đàn chim 7 ngày ở tab Lịch sử') : undefined}
       accessibilityLabel={t('Hôm nay: {text}', {
         text: columns.map(column => `${column.label} ${column.value}`).join(', '),
       })}

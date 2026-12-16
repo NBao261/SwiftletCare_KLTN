@@ -48,11 +48,13 @@ interface CameraSourceSheetProps {
 function CameraSourceEditor({
   cameraId,
   view,
+  cancelLabel,
   onClose,
   onSaved,
 }: {
   cameraId: string
   view: CameraSourceView
+  cancelLabel: string
   onClose: () => void
   onSaved: (message: string) => void
 }) {
@@ -94,11 +96,7 @@ function CameraSourceEditor({
           <Text variant="small" color={palette.textSecondary}>
             {t('Tình trạng')}
           </Text>
-          <Text
-            variant="body"
-            weight="semiBold"
-            color={isCameraStatusProblem(view.camera_status) ? palette.alert : palette.text}
-          >
+          <Text variant="body" weight="semiBold" color={isCameraStatusProblem(view.camera_status) ? palette.alert : palette.text}>
             {getCameraStatusLabel(view.camera_status)}
           </Text>
           {view.camera_status_at && (
@@ -201,14 +199,42 @@ function CameraSourceEditor({
             : null
         }
       />
-      <Button
-        label={t('Lưu')}
-        onPress={save}
-        loading={updateSource.isPending}
-        disabled={isSubmitted && hasErrors}
-      />
-      <Button label={t('Huỷ')} variant="link" onPress={onClose} disabled={updateSource.isPending} style={styles.center} />
+      <Button label={t('Lưu')} onPress={save} loading={updateSource.isPending} disabled={isSubmitted && hasErrors} />
+      <Button label={cancelLabel} variant="link" onPress={onClose} disabled={updateSource.isPending} style={styles.center} />
     </>
+  )
+}
+
+interface CameraSourcePanelProps {
+  cameraId: string
+  // Chữ của nút bỏ qua: "Huỷ" trong sheet Cài đặt camera, "Để sau" khi vừa đăng ký camera
+  cancelLabel: string
+  onClose: () => void
+  onSaved: (message: string) => void
+}
+
+// Form địa chỉ camera IP của một camera đếm chim kèm lúc tải và lỗi tải: nằm trong sheet "Cài đặt camera" và ở bước sau khi kỹ thuật
+// viên đăng ký camera
+export function CameraSourcePanel({ cameraId, cancelLabel, onClose, onSaved }: CameraSourcePanelProps) {
+  const sourceQuery = useCameraSource(cameraId)
+  if (sourceQuery.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} radius={Radius.md} />
+  if (sourceQuery.isError || !sourceQuery.data) {
+    return (
+      <EmptyState
+        message={t('Không tải được địa chỉ camera')}
+        actionLabel={t('Thử lại')}
+        onAction={() => sourceQuery.refetch()}
+      />
+    )
+  }
+  return (
+    <CameraSourceEditor
+      cameraId={cameraId}
+      view={sourceQuery.data}
+      cancelLabel={cancelLabel}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
   )
 }
 
@@ -216,22 +242,7 @@ function CameraSourceEditor({
 // trạng camera do camera đếm chim báo. Mật khẩu mã hoá ở backend, không bao giờ hiện lại
 export function CameraSourceSheet({ target, onClose, onSaved }: CameraSourceSheetProps) {
   const palette = usePalette()
-  const sourceQuery = useCameraSource(target?.cameraId ?? null)
   if (!target) return null
-
-  const renderBody = () => {
-    if (sourceQuery.isLoading) return <Skeleton width="100%" height={SKELETON_HEIGHT} radius={Radius.md} />
-    if (sourceQuery.isError || !sourceQuery.data) {
-      return (
-        <EmptyState
-          message={t('Không tải được địa chỉ camera')}
-          actionLabel={t('Thử lại')}
-          onAction={() => sourceQuery.refetch()}
-        />
-      )
-    }
-    return <CameraSourceEditor cameraId={target.cameraId} view={sourceQuery.data} onClose={onClose} onSaved={onSaved} />
-  }
 
   return (
     <BottomSheet visible onClose={onClose}>
@@ -239,7 +250,7 @@ export function CameraSourceSheet({ target, onClose, onSaved }: CameraSourceShee
       <Text variant="small" color={palette.textSecondary}>
         {t('Địa chỉ camera IP ở cửa nhà yến. Camera đếm chim tự lấy địa chỉ này, không cần sửa gì trên máy đếm chim.')}
       </Text>
-      {renderBody()}
+      <CameraSourcePanel cameraId={target.cameraId} cancelLabel={t('Huỷ')} onClose={onClose} onSaved={onSaved} />
     </BottomSheet>
   )
 }

@@ -4,11 +4,14 @@ import { router } from 'expo-router'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReportTab } from '@/components/analytics/ReportTab'
 import { HealthDayRow } from '@/components/health/HealthDayRow'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FormMessage } from '@/components/ui/form-message'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { useShareHealthDays } from '@/hooks/analytics/useShareHealthDays'
 import { useHealthDays } from '@/hooks/health/useHealthDays'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { Farm, House } from '@/types'
@@ -49,6 +52,7 @@ export function TechnicianHealthReportsPanel({ house, farm, tab }: TechnicianHea
     filter === 'pending' ? 'PENDING' : undefined,
   )
   const days = daysQuery.data ?? []
+  const shareDays = useShareHealthDays()
 
   if (tab === 'reports') return <ReportTab farm={farm} house={house} />
 
@@ -108,10 +112,26 @@ export function TechnicianHealthReportsPanel({ house, farm, tab }: TechnicianHea
             { id: 'pending', label: t('Cần đánh giá') },
           ]}
           selectedId={filter}
-          onSelect={setFilter}
+          onSelect={next => {
+            shareDays.reset()
+            setFilter(next)
+          }}
           accessibilityLabel={t('Lọc các ngày')}
         />
         <View style={[styles.list, { borderTopColor: palette.divider }]}>{renderDays()}</View>
+        {/* Xuất mọi ngày của khoảng đang xem; lọc "Cần đánh giá" chỉ là việc còn chờ nên không xuất */}
+        {filter !== 'pending' && days.length > 0 && (
+          <>
+            <Button
+              label={t('Chia sẻ CSV')}
+              variant="outline"
+              size="md"
+              onPress={() => shareDays.mutate({ houseId: house._id, from: range.from, to: range.to })}
+              loading={shareDays.isPending}
+            />
+            <FormMessage message={shareDays.isError ? t('Chưa chia sẻ được, thử lại') : null} />
+          </>
+        )}
       </Card>
       <Text variant="small" color={palette.textSecondary}>
         {t(
