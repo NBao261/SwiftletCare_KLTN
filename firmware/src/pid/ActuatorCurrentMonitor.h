@@ -6,7 +6,8 @@
  *
  * Học dòng bình thường: trung bình dòng trong 30 giây đầu của một lần relay BẬT liên tục (BR-32).
  * Lần BẬT ngắn hơn thì bỏ phần đã đo và chờ lần BẬT sau, để không lấy dòng khởi động làm mức
- * bình thường. Chưa học xong thì không xét lỗi (chưa có mức để so).
+ * bình thường. Trung bình dưới MIN_LOAD_A (tải đã hỏng ngay lần học đầu) thì không nhận, chờ lần BẬT sau.
+ * Chưa học được thì so với MIN_LOAD_A: BẬT mà gần như không có dòng, hay TẮT mà vẫn có dòng, vẫn là lỗi.
  *
  * Báo lỗi khi tải không theo relay đủ 30 giây (BR-32):
  * - relay BẬT mà dòng dưới 50 % mức bình thường: motor cháy, aptomat nhảy, đứt dây, công tắc riêng
@@ -29,6 +30,8 @@ public:
   static constexpr uint32_t HOLD_MS = 30000;
   static constexpr float ON_MIN_RATIO = 0.5f;
   static constexpr float OFF_MAX_RATIO = 0.2f;
+  // Dưới nửa dòng của tải nhỏ nhất đang dùng (quạt 12 V 120 mm, 0,1–0,2 A), trên nhiễu đo nhiều lần
+  static constexpr float MIN_LOAD_A = 0.03f;
 
   enum class Fault : uint8_t { NONE = 0, NO_CURRENT_WHILE_ON, CURRENT_WHILE_OFF };
 

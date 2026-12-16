@@ -40,8 +40,8 @@ bool publishRelayState(const RelayState &relay);
 // Vào hàng đợi NVS, gửi QoS 1, xoá khi có PUBACK. resetReason: chỉ cho UNEXPECTED_RESTART
 // (THREAT-FR-012) — POWER_ON | WATCHDOG | BROWNOUT | CRASH
 struct ActuatorDetails {
-  const char *load;   // "misting" | "ventilation" (backend ACTUATOR_LOADS)
-  const char *fault;  // "NO_CURRENT_WHILE_ON" | "CURRENT_WHILE_OFF"
+  const char *load;   // "misting" | "ventilation" (backend ACTUATOR_LOADS); "" khi lỗi của cả mạch đo dòng
+  const char *fault;  // "NO_CURRENT_WHILE_ON" | "CURRENT_WHILE_OFF" | "NO_READING"
   float normalCurrentA;
   float currentA;
 };

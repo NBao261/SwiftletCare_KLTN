@@ -35,6 +35,13 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.13 (báo loa ru mất thẻ hay module, THREAT-FR-006; mức sàn khi học dòng, lệnh học lại dòng, báo mất mạch đo dòng, THREAT-FR-014) — chưa thử trên board.** Đã làm 16/12/2026 (`docs/reports/todo-device-faults-1216.md`): `pio run -e esp32dev` và `-e esp32prod` build được, `pio test -e native` 142/142 (thêm `test_part_missing`, 4 test trong `test_actuator_current`, 1 trong `test_remote_command`). Trước đây mất thẻ SD chỉ hiện "Chưa thấy module loa" ở màn Kiểm tra thiết bị, không có cảnh báo; lần học dòng đầu gặp tải đã hỏng thì học mức ~0 A và về sau không báo; mức đã học không bao giờ học lại; mất ADS1115 thì im lặng. Nay: loa ru đã từng trả lời (cờ NVS `spkSeen`) mà thẻ hay module không trả lời liền 1 phút thì gửi `SPEAKER_FAILURE`; mức dòng chỉ học từ mẫu ≥ 0,03 A và lúc chưa học được thì mức sàn đó thay cho 50 %/20 %; lệnh `RELEARN_CURRENT` xoá mức đã học của cả hai tải; board đã từng có ADS1115 (cờ `curSeen`) mà không đọc được dòng liền 30 s thì gửi `ACTUATOR_FAULT` với `fault: NO_READING`, không có `load`. Còn phải thử trên board:
+> - rút thẻ SD lúc đang chạy: sau 1 phút có một `SPEAKER_FAILURE` "không thấy thẻ nhớ…"; rút rồi cắm lại trong 1 phút thì không có;
+> - bo chưa từng gắn DFPlayer: không có `SPEAKER_FAILURE`;
+> - "Học lại dòng bơm và quạt" từ web: heartbeat mất `actuatorBaseline`, bật bơm 30 s thì có lại mức mới;
+> - ngắt nguồn quạt, "Học lại dòng" rồi bật quạt: không học được mức, sau 30 s có `ACTUATOR_FAULT` "gần như không có dòng";
+> - rút dây I2C của ADS1115: sau 30 s có một `ACTUATOR_FAULT` "Không đo được dòng"; cắm lại thì thôi gửi, backend tự đóng sau 60 phút.
+>
 > **2.4.12 (`SENSOR_FAULT` chỉ khi cảm biến lỡ liền 10 chu kỳ, THREAT-FR-013) — chưa thử trên board.** Đã làm 08/12/2026: `pio run -e esp32dev` build được, `pio test -e native` 133/133 (thêm 2 test trong `test_failed_sensors`). Trên staging, ánh sáng và nhiệt ẩm (cuối bus) mỗi lúc lỡ một lần đọc Modbus là gửi `SENSOR_FAULT` (839 lần) dù vẫn báo số bình thường. Nay một cảm biến phải lỡ liền `SENSOR_FAULT_CONFIRM_CYCLES` (10, ≈10 s) mới tính là lỗi; một lần lỡ chỉ làm số đo chu kỳ đó rỗng. Còn phải thử trên board:
 > - chạy bình thường vài giờ: không có `SENSOR_FAULT` mới khi cảm biến vẫn báo số;
 > - rút dây A/B của một cảm biến: khoảng 10 s sau có `SENSOR_FAULT` nêu đúng cảm biến đó; cắm lại thì backend tự đóng cảnh báo sau 10 phút đọc đủ.

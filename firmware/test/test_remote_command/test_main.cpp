@@ -79,6 +79,12 @@ void test_restart_keeps_its_command_id() {
   TEST_ASSERT_TRUE(cmd.issuedAt == 1770000000000ULL);
 }
 
+void test_relearn_current_needs_no_payload() {
+  RemoteCommand cmd = parse("RELEARN_CURRENT", "{}");
+  TEST_ASSERT_EQUAL(RemoteCommand::RELEARN_CURRENT, cmd.type);
+  TEST_ASSERT_EQUAL_STRING("c1", cmd.commandId);
+}
+
 void test_valid_ota_keeps_its_fields() {
   RemoteCommand cmd = parseOta("1.4.1", "https://minio.example/fw/1.4.1.bin", SHA);
   TEST_ASSERT_EQUAL(RemoteCommand::OTA, cmd.type);
@@ -144,6 +150,7 @@ int main() {
   RUN_TEST(test_relay);
   RUN_TEST(test_clear_override_names_one_relay_or_none);
   RUN_TEST(test_audio);
+  RUN_TEST(test_relearn_current_needs_no_payload);
   RUN_TEST(test_restart_keeps_its_command_id);
   RUN_TEST(test_set_wifi_keeps_name_and_password_within_wifi_limits);
   RUN_TEST(test_valid_ota_keeps_its_fields);

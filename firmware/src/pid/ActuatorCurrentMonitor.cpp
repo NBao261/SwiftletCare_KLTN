@@ -27,34 +27,39 @@ bool ActuatorCurrentMonitor::update(bool relayOn, bool currentOk, float currentA
   if (!currentOk) return false;
 
   if (!learned()) {
-    if (!relayOn) {
-      _learning = false;  // lần BẬT ngắn hơn LEARN_MS: chờ lần sau
-      return false;
-    }
-    if (!_learning) {
-      _learning = true;
-      _learnSinceMs = nowMs;
-      _learnSum = 0;
-      _learnSamples = 0;
-    }
-    _learnSum += currentA;
-    _learnSamples++;
-    if (nowMs - _learnSinceMs >= LEARN_MS) {
-      float mean = _learnSum / _learnSamples;
+    if (!relayOn || currentA < MIN_LOAD_A) {
+      // Lần BẬT ngắn hơn LEARN_MS, hoặc tải gần như không có dòng (hỏng ngay lần học đầu): chờ lần sau,
+      // để mức học được chỉ gồm lúc tải thật sự chạy
       _learning = false;
-      if (mean > 0) _normalA = mean;
-      resetTimers();
+    } else {
+      if (!_learning) {
+        _learning = true;
+        _learnSinceMs = nowMs;
+        _learnSum = 0;
+        _learnSamples = 0;
+      }
+      _learnSum += currentA;
+      _learnSamples++;
+      if (nowMs - _learnSinceMs >= LEARN_MS) {
+        float mean = _learnSum / _learnSamples;
+        _learning = false;
+        // Tải chạy được: lỗi đo theo mức sàn lúc chưa học (nếu có) hết, từ nay so với mức vừa học
+        bool hadFault = _fault != Fault::NONE;
+        _normalA = mean;
+        _fault = Fault::NONE;
+        resetTimers();
+        return hadFault;
+      }
     }
-    return false;
   }
 
   // Chỉ cộng khi relay giữ nguyên trạng thái giữa 2 lần đọc: lúc vừa đổi, dòng còn đang lên hoặc xuống
   if (relayOn == wasOn) {
     if (relayOn) {
-      bool bad = currentA < ON_MIN_RATIO * _normalA;
+      bool bad = currentA < (learned() ? ON_MIN_RATIO * _normalA : MIN_LOAD_A);
       if (bad) { _onBadMs += dt; _onGoodMs = 0; } else { _onGoodMs += dt; _onBadMs = 0; }
     } else {
-      bool bad = currentA > OFF_MAX_RATIO * _normalA;
+      bool bad = currentA > (learned() ? OFF_MAX_RATIO * _normalA : MIN_LOAD_A);
       if (bad) { _offBadMs += dt; _offGoodMs = 0; } else { _offGoodMs += dt; _offBadMs = 0; }
     }
   }

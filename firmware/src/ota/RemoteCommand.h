@@ -7,7 +7,8 @@
  *    "payload":{"relayName":"misting","state":true,"durationMs":600000}}
  *
  * type: RELAY, CLEAR_OVERRIDE (`relayName` tuỳ chọn), AUDIO (`action` play|stop, `track`), RESTART,
- * OTA (`version`, `url`, `sha256`), SET_WIFI (`ssid` 1–32 ký tự, `password` trống hoặc 8–63 ký tự như WPA2).
+ * OTA (`version`, `url`, `sha256`), SET_WIFI (`ssid` 1–32 ký tự, `password` trống hoặc 8–63 ký tự như WPA2),
+ * RELEARN_CURRENT (học lại dòng bình thường của bơm và quạt, THREAT-FR-014; không payload).
  * Thiếu `commandId` hoặc `issuedAt` là lệnh sai: bỏ.
  */
 #pragma once
@@ -15,7 +16,7 @@
 #include <stdint.h>
 
 struct RemoteCommand {
-  enum Type { INVALID, RELAY, CLEAR_OVERRIDE, AUDIO, RESTART, OTA, SET_WIFI };
+  enum Type { INVALID, RELAY, CLEAR_OVERRIDE, AUDIO, RESTART, OTA, SET_WIFI, RELEARN_CURRENT };
   Type type = INVALID;
   char commandId[40] = "";
   uint64_t issuedAt = 0;

@@ -49,9 +49,33 @@ void test_an_on_period_shorter_than_30_s_is_not_learned() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 1.6f, s.m.normalA());
 }
 
-void test_no_fault_is_judged_before_the_current_is_learned() {
+void test_before_learning_noise_and_a_working_load_are_not_faults() {
   Sim s;
-  TEST_ASSERT_EQUAL(0, s.run(120, false, 3.0f));  // dòng khi relay TẮT nhưng chưa có mức để so
+  TEST_ASSERT_EQUAL(0, s.run(120, false, 0.01f));  // nhiễu quanh 0 khi relay TẮT
+  TEST_ASSERT_EQUAL(0, s.run(31, true, 2.0f));     // tải chạy được trong lúc học
+  TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
+}
+
+// TC-F06-04 — lần học đầu gặp tải đã hỏng: không học mức ~0 A, vẫn báo theo mức sàn
+void test_a_dead_load_is_not_learned_and_raises_one_fault() {
+  Sim s;
+  TEST_ASSERT_EQUAL(1, s.run(61, true, 0.0f));
+  TEST_ASSERT_FALSE(s.m.learned());
+  TEST_ASSERT_TRUE(s.m.fault() == Fault::NO_CURRENT_WHILE_ON);
+}
+
+void test_before_learning_current_while_relay_off_for_30_s_raises_one_fault() {
+  Sim s;
+  TEST_ASSERT_EQUAL(1, s.run(31, false, 1.0f));  // relay dính hoặc tải bật bằng công tắc khác
+  TEST_ASSERT_TRUE(s.m.fault() == Fault::CURRENT_WHILE_OFF);
+}
+
+void test_learning_a_repaired_load_clears_the_floor_fault() {
+  Sim s;
+  s.run(61, true, 0.0f);
+  s.run(31, true, 2.0f);
+  TEST_ASSERT_TRUE(s.m.learned());
+  TEST_ASSERT_FLOAT_WITHIN(0.001f, 2.0f, s.m.normalA());
   TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
 }
 
@@ -123,7 +147,10 @@ int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_learns_the_normal_current_over_the_first_30_s_of_an_on_period);
   RUN_TEST(test_an_on_period_shorter_than_30_s_is_not_learned);
-  RUN_TEST(test_no_fault_is_judged_before_the_current_is_learned);
+  RUN_TEST(test_before_learning_noise_and_a_working_load_are_not_faults);
+  RUN_TEST(test_a_dead_load_is_not_learned_and_raises_one_fault);
+  RUN_TEST(test_before_learning_current_while_relay_off_for_30_s_raises_one_fault);
+  RUN_TEST(test_learning_a_repaired_load_clears_the_floor_fault);
   RUN_TEST(test_relay_on_without_current_for_30_s_raises_one_fault);
   RUN_TEST(test_current_while_relay_off_for_30_s_raises_one_fault);
   RUN_TEST(test_current_at_the_limits_is_not_a_fault);
