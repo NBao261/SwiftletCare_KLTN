@@ -71,7 +71,9 @@ export function TechnicianDevicesScreen() {
   const inventory = useDeviceInventory(scopeHouses, canRestore)
   const isListLoading = housesQuery.isLoading || inventory.isLoading
   const isListSettled = !isListLoading && !inventory.isAlertsLoading
-  const openedDevice = useOpenedDevice(inventory.items, isListSettled, toast.show)
+  // Tải lỗi thì danh sách chưa đủ để kết luận thiết bị của link đã bị gỡ
+  const isLinkCheckable = isListSettled && !housesQuery.isError && !inventory.isError
+  const openedDevice = useOpenedDevice(inventory.items, isLinkCheckable, toast.show)
   // Như web: vào "Cần xử lý" khi có thiết bị cần xử lý, không thì "Tất cả"; chốt lại để lượt tải sau không tự nhảy tab
   if (pickedTab === null && isListSettled) setPickedTab(countAttention(inventory.items, now) > 0 ? 'attention' : 'all')
 

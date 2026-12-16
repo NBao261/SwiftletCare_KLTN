@@ -5,6 +5,7 @@ import { t } from '@/utils/i18n.utils'
 
 // Thiết bị đang mở sheet ở màn Thiết bị. Link tới một thiết bị (?deviceId, từ Trang chủ hay thông báo) mở sheet của nó khi danh sách
 // đã tải xong; không thấy (đã gỡ, đã chuyển khỏi các nhà được xem) thì báo một lần rồi bỏ tham số, như màn Bảo trì với ?planId.
+// isListSettled chỉ đúng khi tải xong mà không lỗi: lỗi mạng thì giữ link, "Thử lại" tải được là sheet mở.
 // Sheet đọc bản mới nhất trong danh sách, để trạng thái đổi (socket, tải lại) thì sheet đổi theo
 export function useOpenedDevice(items: readonly DeviceListItem[], isListSettled: boolean, showToast: (message: string) => void) {
   const { deviceId: linkedDeviceId } = useLocalSearchParams<{ deviceId?: string }>()

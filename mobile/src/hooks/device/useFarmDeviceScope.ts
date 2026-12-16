@@ -47,6 +47,8 @@ export function useFarmDeviceScope(showsRemoved: boolean) {
   const isLinkPending = pickedFarmId === undefined && pickedHouseId !== null && allHousesQuery.isLoading
   const isListLoading =
     isLinkPending || (isAllFarms ? allHousesQuery.isLoading : farmHousesQuery.isLoading) || inventory.isLoading
+  // Tải lỗi thì danh sách chưa đủ để kết luận thiết bị của link đã bị gỡ
+  const isListFailed = farmQuery.isError || (isAllFarms ? allHousesQuery.isError : farmHousesQuery.isError) || inventory.isError
 
   const selectHouse = (houseId: string | null) => {
     setPickedZoneId(null)
@@ -83,7 +85,7 @@ export function useFarmDeviceScope(showsRemoved: boolean) {
     scopeHouses,
     items: filterDevicesByZone(inventory.items, zone),
     isListLoading,
-    isListSettled: !farmQuery.isLoading && !isListLoading,
+    isListSettled: !farmQuery.isLoading && !isListLoading && !isListFailed,
     filterBarProps,
   }
 }
