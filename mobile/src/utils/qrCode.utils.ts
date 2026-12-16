@@ -33,6 +33,12 @@ export function parseDeviceLabel(text: string): DeviceLabel | null {
   return deviceId && activationKey ? { deviceId, activationKey } : null
 }
 
+// Khoá nhận ra một mã đang nằm trong khung quét mà không giữ mã kích hoạt: nhãn thiết bị chỉ còn mã thiết bị, mã khác giữ nguyên chữ
+export function getScanKey(text: string): string {
+  const label = parseDeviceLabel(text)
+  return label ? `claim:${label.deviceId}` : text.trim()
+}
+
 // Mã tầng để in và dán ở tầng, cùng định dạng web: chỉ có zone ID, tự nó không cho quyền gì (người quét vẫn được kiểm quyền)
 export function buildZoneCode(zoneId: string): string {
   return `${ZONE_CODE_PREFIX}?z=${encodeURIComponent(zoneId)}`

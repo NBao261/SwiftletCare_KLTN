@@ -7,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { BorderWidth, Radius } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { t } from '@/utils/i18n.utils'
+import { getScanKey } from '@/utils/qrCode.utils'
 
 // Khung ngắm vuông giữa vùng camera
 const FRAME_RATIO = '60%'
@@ -33,17 +34,21 @@ export function QrScanner({ onScanned }: QrScannerProps) {
   const frameOpacity = useSharedValue(1)
   const isReducedMotion = useReducedMotion()
   const frameStyle = useAnimatedStyle(() => ({ opacity: frameOpacity.get() }))
-  // Lần cuối thấy từng mã trong khung, và lúc được nhận mã tiếp theo
+  // Lần cuối thấy từng mã còn trong khung (khoá getScanKey, không giữ mã kích hoạt), và lúc được nhận mã tiếp theo
   const lastSeenAt = useRef(new Map<string, number>())
   const nextCodeAt = useRef(0)
 
   // Camera báo liên tục khi mã còn trong khung: mỗi mã chỉ xử lý một lần cho tới khi đưa ra rồi đưa vào lại
   const handleBarcode = (data: string) => {
     const now = Date.now()
-    const seenAt = lastSeenAt.current.get(data)
-    const isStillInFrame = seenAt !== undefined && now - seenAt < SAME_CODE_AWAY_MS
+    // Bỏ các mã đã rời khung, để bộ nhớ chỉ giữ mã đang thấy
+    for (const [key, seenAt] of lastSeenAt.current) {
+      if (now - seenAt >= SAME_CODE_AWAY_MS) lastSeenAt.current.delete(key)
+    }
+    const scanKey = getScanKey(data)
+    const isStillInFrame = lastSeenAt.current.has(scanKey)
     if (!isStillInFrame && now < nextCodeAt.current) return
-    lastSeenAt.current.set(data, now)
+    lastSeenAt.current.set(scanKey, now)
     if (isStillInFrame) return
     nextCodeAt.current = now + NEXT_CODE_PAUSE_MS
     if (!isReducedMotion) {
