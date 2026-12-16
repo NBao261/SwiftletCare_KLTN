@@ -87,6 +87,11 @@ function openAlertTypesByNode(alerts: Alert[]): Map<string, Set<string>> {
     set.add(alert.type);
     // Bơm, quạt chạy sai theo dòng đo: tính lỗi riêng cho đúng tải
     if (alert.type === 'ACTUATOR_FAULT' && alert.details?.load) set.add(`ACTUATOR_FAULT:${alert.details.load}`);
+    // Mạch đo dòng không đọc được: không biết bơm, quạt có chạy đúng không, nên tính lỗi cả hai
+    if (alert.type === 'ACTUATOR_FAULT' && alert.details?.fault === 'NO_READING') {
+      set.add('ACTUATOR_FAULT:misting');
+      set.add('ACTUATOR_FAULT:ventilation');
+    }
     types.set(alert.node_id, set);
   }
   return types;

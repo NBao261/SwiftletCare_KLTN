@@ -87,6 +87,10 @@ RemoteCommand parseRemoteCommand(const char *json, const char *runningVersion) {
     cmd.type = RemoteCommand::RESTART;
     return cmd;
   }
+  if (strcmp(type, "RELEARN_CURRENT") == 0) {
+    cmd.type = RemoteCommand::RELEARN_CURRENT;
+    return cmd;
+  }
   if (strcmp(type, "OTA") == 0) return parseOta(payload, runningVersion, cmd);
   if (strcmp(type, "SET_WIFI") == 0) {
     const char *ssid = payload["ssid"] | "";

@@ -53,6 +53,8 @@ export const OTA_CONFIRM_TIMEOUT_MS = 30 * 60 * 1000
 export const COMMAND_SUPPORT_SINCE = '1.4.0'
 // Firmware từ 2.4.4 nhận lệnh SET_WIFI (đổi Wi-Fi từ xa) và báo kết quả trong heartbeat
 export const WIFI_CHANGE_SINCE = '2.4.4'
+// Firmware từ 2.4.13 nhận lệnh RELEARN_CURRENT (học lại dòng bơm và quạt)
+export const RELEARN_CURRENT_SINCE = '2.4.13'
 
 // Âm khi a cũ hơn b, theo số (2.10.0 sau 2.9.0)
 export function compareFirmwareVersions(a: string, b: string): number {

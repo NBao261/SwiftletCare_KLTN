@@ -548,6 +548,22 @@ describe('POST /devices/sensor-nodes/:id/commands (TICKET-FR-008, Flow 15)', () 
       expect(res.body.error.message).not.toContain(status)
     }
   })
+  it('RELEARN_CURRENT: Chủ nhà yến gửi được tới firmware từ 2.4.13 và mức dòng đã lưu bị xoá; firmware cũ → 501', async () => {
+    const { ownerToken, node } = await onlineNode()
+    await SensorNode.updateOne({ _id: node._id }, { actuator_baseline: { misting_a: 2, ventilation_a: 1.5 } })
+    const old = await send(ownerToken, node._id, { command: 'RELEARN_CURRENT' }).expect(501)
+    expect(old.body.error.message).toContain('2.4.13')
+    expect(publishDeviceCommand).not.toHaveBeenCalled()
+
+    await SensorNode.updateOne({ _id: node._id }, { firmware_version: '2.4.13' })
+    await send(ownerToken, node._id, { command: 'RELEARN_CURRENT' }).expect(202)
+    expect(publishDeviceCommand).toHaveBeenCalledWith('node-100', 'RELEARN_CURRENT')
+    expect((await SensorNode.findById(node._id).lean())!.actuator_baseline?.misting_a).toBeUndefined()
+    expect(await AuditLog.countDocuments({ action: 'DEVICE_COMMAND_SENT', 'metadata.command': 'RELEARN_CURRENT' })).toBe(1)
+    // Gửi lại cấu hình vẫn chỉ của Quản trị viên
+    await send(ownerToken, node._id, { command: 'PUSH_CONFIG' }).expect(403)
+  })
+
   it('firmware trước 1.4.0 chưa xử lý RESTART/OTA → 501, PUSH_CONFIG vẫn chạy', async () => {
     const { adminToken, node, a } = await onlineNode()
     for (const version of ['1.3.0', '1.4.0-beta']) {

@@ -157,6 +157,14 @@ describe('buildZoneComponents', () => {
     expect(statusOf(dry, 'misting', 'a')?.currentFault).toBeUndefined();
   });
 
+  it('marks both loads as faulty when the current sensing board cannot be read', () => {
+    const both = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
+    const lost = { ...alert('a', 'ACTUATOR_FAULT'), details: { fault: 'NO_READING' as const } };
+    const groups = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [lost]));
+    expect(statusOf(groups, 'misting', 'a')).toMatchObject({ status: 'fault', currentFault: true });
+    expect(statusOf(groups, 'ventilation', 'a')).toMatchObject({ status: 'fault', currentFault: true });
+  });
+
   it('shows the measured current of the pump and the fan only while the reading is fresh', () => {
     const misting = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
     const fresh = buildZoneComponents([node('a', 'ONLINE')], check([misting], [reading('a', '2026-10-23T10:09:00Z', { pump_current_a: 1.18, fan_current_a: 0 })]));

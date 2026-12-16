@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.9 (Review 2, final scope) |
-| Date | 15/12/2026 |
+| Document version | 2.7.10 (Review 2, final scope) |
+| Date | 16/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -1149,13 +1149,13 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use), `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) and `otaError` (`version`, `reason`, `issuedAt` of the OTA command whose download failed, until the next OTA command or restart; firmware 2.4.10 or later, FARM-FR-013) | 0 |
 | `heartbeat` | AI node → cloud | `deviceId`, model version, processed frames per second (0 while the camera gives no video), `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED`, `UNREACHABLE`, `NO_FRAMES`; D22), `defaultRings` (its default counting ring, shown on the web while no ring is drawn); sent by its own timer, so it goes out while the camera gives no frames | 0 |
 | `relay/status` | controller → cloud | `deviceId`, per relay: state, mode, expiry; `commandId` of the command that caused the change, if any | 1 |
-| `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`; `sensors`, the keys of the sensors that did not answer, for `SENSOR_FAULT` and `RS485_BUS_FAILURE` from firmware 2.4.6); kept in NVS until PUBACK | 1 |
+| `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`; `sensors`, the keys of the sensors that did not answer, for `SENSOR_FAULT` and `RS485_BUS_FAILURE` from firmware 2.4.6; `load`, `fault`, `normalCurrentA`, `currentA` for `ACTUATOR_FAULT`, where `fault: NO_READING` from firmware 2.4.13 has no `load`); kept in NVS until PUBACK | 1 |
 | `vision/bird-count` | AI node → cloud | Session counts every 30 s, or `kind: BUCKET` 5-minute counts | 1 |
 | `vision/alert` | AI node → cloud | `EDGE_AI_DEGRADED` with the frame rate | 1 |
 | `ota/progress` | controller → cloud | `deviceId`, `version` and `issuedAt` of the running OTA command, `stage` (`RECEIVED`, `DOWNLOADING` with `percent` at 0 and every 10 %, `REBOOTING`); the backend keeps it in `ota_pending.progress` only for the pending update (firmware 2.4.11 or later, FARM-FR-013) | 0 |
 | `config` | cloud → device | Retained. Controller: thresholds, fuzzy and detection parameters, speaker settings, `config_version`. AI node: `counting_rings` (0–4, `[]` = its default ring), `config_version`, `session_windows` (morning and evening windows of the next 7 days of the house's counting schedule, VISION-FR-019), `camera_source_version` (version of the camera address entered on the web; the address itself is fetched over HTTPS, D22) | 1 |
 | `compensation` | cloud → controller | Retained. `deviceId`, `offset_pct` (−10…+10, 0 when no rule holds), `expires_at` (epoch ms, like `issuedAt`), `rule_id` (null with offset 0); the controller uses 0 after `expires_at` or 2 h without the broker, and keeps a message received before its clock is set until it is (BR-38) | 1 |
-| `cmd` | cloud → device | Envelope `commandId`, `type` (`RELAY`, `CLEAR_OVERRIDE`, `AUDIO`, `RESTART`, `OTA`, `SET_WIFI` with `ssid` and `password`, firmware 2.4.4 or later), `issuedAt`, payload. Applied once per `commandId`; `RELAY`, `AUDIO`, `RESTART` and `SET_WIFI` older than BR-35 are not applied | 1 |
+| `cmd` | cloud → device | Envelope `commandId`, `type` (`RELAY`, `CLEAR_OVERRIDE`, `AUDIO`, `RESTART`, `OTA`, `SET_WIFI` with `ssid` and `password`, firmware 2.4.4 or later, `RELEARN_CURRENT` without payload, firmware 2.4.13 or later), `issuedAt`, payload. Applied once per `commandId`; `RELAY`, `AUDIO`, `RESTART` and `SET_WIFI` older than BR-35 are not applied | 1 |
 
 Retained messages are never ingested by the backend. A move to another zone only updates the database and republishes `config`; nothing is sent about farm, house or zone.
 
@@ -1584,8 +1584,8 @@ flowchart TB
     A1{Which fault?}
     A1 -- pump on, humidity not rising --> A2[Stop automatic misting for the episode<br/>MISTING_INEFFECTIVE]
     A1 -- sensor timeout / CRC --> A3[Safe state<br/>SENSOR_FAULT or RS485_BUS_FAILURE]
-    A1 -- speaker on, level low --> A4[SPEAKER_FAILURE]
-    A1 -- load not following its relay --> A5[ACTUATOR_FAULT]
+    A1 -- speaker on, level low; card or module missing --> A4[SPEAKER_FAILURE]
+    A1 -- load not following its relay; current unreadable --> A5[ACTUATOR_FAULT]
     A1 -- restart not requested --> A6[UNEXPECTED_RESTART<br/>with reset reason]
   end
   subgraph B[Backend]
@@ -2098,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.10 | 16/12/2026 | Section 7.2 `cmd` type `RELEARN_CURRENT` and `alert` `fault: NO_READING`; the fault diagram: a missing speaker card or module, unreadable current (firmware 2.4.13, Report 3 4.11.9, THREAT-FR-006, 014) |
 | 2.7.9 | 15/12/2026 | DF-13, DF-18 and Section 5.3: the escalation, the recovery check of BR-41 and the commissioning check of BR-47 run every 15 s (Report 3 4.11.7, NFR-15) |
 | 2.7.8 | 11/12/2026 | Section 5.4 and SM-25: the web receives a device by confirmation on the plan; a plan closes by the devices still in the house (Report 3 4.11.6, BR-47) |
 | 2.7.7 | 11/12/2026 | Installation state diagram: a device is received by its label, scanned, typed or confirmed on the plan (FARM-FR-018) |

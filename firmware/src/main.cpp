@@ -27,6 +27,7 @@
 #include "sensors/SensorManager.h"
 #include "sensors/SignalFilter.h"
 #include "storage/StorageManager.h"
+#include "system/PartMissing.h"
 #include "system/ResetReason.h"
 #include "system/SerialProvisioning.h"
 #include "wifi/WiFiProvisioner.h"
@@ -77,6 +78,32 @@ struct ActuatorStatus {
   float currentA = 0;
 };
 ActuatorStatus actuatorStatus[2];
+// THREAT-FR-014 — board đã từng có mạch đo dòng (cờ NVS `curSeen`); sensorTask đặt currentReadingLost dưới dataMutex
+// khi không đọc được dòng liền 30 s, pidTask gửi ACTUATOR_FAULT NO_READING
+bool currentSeen = false;
+bool currentReadingLost = false;
+// Lệnh RELEARN_CURRENT (mqttTask) nhờ sensorTask hỏi lại ADS1115 ngay: chỉ sensorTask chạm bus I2C
+volatile bool currentProbeAfterRelearn = false;
+// THREAT-FR-006 — board đã từng có loa ru trả lời (cờ NVS `spkSeen`); chỉ pidTask dùng
+static bool speakerSeen = false;
+
+// Lệnh RELEARN_CURRENT (mqttTask): quên mức đã học của bơm và quạt, mỗi tải học lại ở lần BẬT 30 s kế tiếp.
+// sensorTask hỏi lại ADS1115 ngay sau lệnh: vẫn không trả lời thì coi như mạch đã tháo, thôi báo "không đo được dòng"
+void relearnActuatorCurrents() {
+  if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(1000)) != pdTRUE) {
+    Serial.println("[CURRENT] Không học lại được: dataMutex bận");
+    return;
+  }
+  for (int load = 0; load < 2; load++) {
+    actuatorMonitors[load].relearn();
+    actuatorStatus[load] = ActuatorStatus();
+    MQTTManager::setActuatorBaseline(load, 0); // heartbeat thôi gửi mức cũ
+  }
+  xSemaphoreGive(dataMutex);
+  for (int load = 0; load < 2; load++) StorageManager::saveLearnedCurrent(load, 0);
+  currentProbeAfterRelearn = true;
+  Serial.println("[CURRENT] Học lại dòng bơm và quạt ở lần BẬT kế tiếp");
+}
 
 // MQTT topic base "swiftletcare/dev/{deviceId}" — tính 1 lần trong setup() (đơn luồng,
 // trước khi tạo task nào), sau đó chỉ ĐỌC nên mqttTask và pidTask đọc an toàn không cần mutex.
@@ -240,9 +267,13 @@ void setup() {
   // ── Initialize sensors (RS485 Modbus bus, Guide v3.3 §5) ─────────────────
   SensorManager::begin();
   // THREAT-FR-014 — mức dòng đã học lưu trong NVS, không phải học lại sau mỗi lần khởi động
+  currentSeen = StorageManager::loadPartSeen("curSeen");
   if (CurrentSensor::begin()) {
     for (int load = 0; load < 2; load++) actuatorMonitors[load].setNormal(StorageManager::loadLearnedCurrent(load));
+    if (!currentSeen) StorageManager::markPartSeen("curSeen");
+    currentSeen = true;
   }
+  speakerSeen = StorageManager::loadPartSeen("spkSeen");
 
   // ── Initialize relays (all OFF) ──────────────────────────────────────────
   relayState.init();
@@ -392,6 +423,27 @@ void sensorTask(void *pvParameters) {
     esp_task_wdt_reset();
 
     SensorData data = SensorManager::readAll();
+    // ADS1115 không trả lời lúc khởi động (dây I2C lỏng, mất nguồn) thì setup() bỏ qua nó: thử lại mỗi 30 s và ngay
+    // sau lệnh học lại dòng. Có lại thì dùng mức đã học, để cảnh báo "không đo được dòng" tự hết khi cắm lại dây;
+    // lệnh học lại mà vẫn không thấy thì coi như mạch đã tháo (cờ `curSeen` xoá), cắm lại sau đó vẫn tự nhận
+    static unsigned long currentRetryAt = 0;
+    bool probeNow = currentProbeAfterRelearn;
+    if (!CurrentSensor::present() && (probeNow || millis() - currentRetryAt >= ActuatorCurrentMonitor::HOLD_MS)) {
+      currentRetryAt = millis();
+      bool found = CurrentSensor::begin();
+      if (found) {
+        const float normal[2] = {StorageManager::loadLearnedCurrent(0), StorageManager::loadLearnedCurrent(1)};
+        if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
+          for (int load = 0; load < 2; load++) actuatorMonitors[load].setNormal(normal[load]);
+          xSemaphoreGive(dataMutex);
+        }
+      }
+      if (found != currentSeen && (found || probeNow)) {
+        currentSeen = found;
+        StorageManager::markPartSeen("curSeen", found);
+      }
+    }
+    if (probeNow) currentProbeAfterRelearn = false;
     CurrentSensor::Reading current = CurrentSensor::read();
     data.currentOk = current.ok;
     data.pumpCurrentA = current.ok ? current.mistingA : NAN;
@@ -447,6 +499,9 @@ void sensorTask(void *pvParameters) {
           actuatorStatus[load].currentA = amps[load];
         }
       }
+      // Mạch đo dòng từng có mà nay không đọc được (mất lúc khởi động, hay I2C không trả lời)
+      static PartMissing currentWatch;
+      currentReadingLost = currentWatch.update(currentSeen, current.ok, millis(), ActuatorCurrentMonitor::HOLD_MS);
       xSemaphoreGive(dataMutex);
     }
     // Ghi flash ngoài dataMutex: mức vừa học xong của tải giữ qua lần khởi động sau
@@ -507,6 +562,7 @@ void pidTask(void *pvParameters) {
     PIDController::ThreatFlags threats;
     bool haveThreats = false;
     ActuatorStatus actuators[2];
+    bool currentLost = false;
 
     if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
       // Check manual override expiry (ENV-FR-018, BR-20): trước mọi relay để relay vừa hết
@@ -538,6 +594,7 @@ void pidTask(void *pvParameters) {
       threats.noiseAnomaly = noiseAnomaly;
       haveThreats = true;
       for (int load = 0; load < 2; load++) actuators[load] = actuatorStatus[load];
+      currentLost = currentReadingLost;
 
       xSemaphoreGive(dataMutex);
     }
@@ -548,6 +605,18 @@ void pidTask(void *pvParameters) {
       // Mức theo BR-15 (HIGH); backend tự đặt mức theo loại, trường này chỉ để đọc log
       reportOnRise(threats.speakerFailure, speakerReported, "SPEAKER_FAILURE",
                    "HIGH", "Amplitude dB không tăng khi loa ru đang phát");
+      // THREAT-FR-006 — mất thẻ hay module thì loa không phát nên kiểm tra mức ồn ở trên không bao giờ chạy.
+      // Chỉ board đã từng có loa: bo trong kho, Zone không lắp loa không báo
+      bool speakerReady = AudioManager::isReady();
+      if (speakerReady && !speakerSeen) {
+        speakerSeen = true;
+        StorageManager::markPartSeen("spkSeen");
+      }
+      static PartMissing speakerPresence;
+      static AlertReport speakerMissingReported;
+      reportOnRise(speakerPresence.update(speakerSeen, speakerReady, millis(), SPEAKER_MISSING_CONFIRM_MS),
+                   speakerMissingReported, "SPEAKER_FAILURE", "HIGH",
+                   "Loa ru không phát được: không thấy thẻ nhớ hoặc module loa. Kiểm tra thẻ SD và dây module");
       // pumpDry giữ true suốt lúc đang chốt ngừng phun: gửi thất bại (MQTT
       // rớt) thì reportOnRise thử lại ở chu kỳ sau; gửi được rồi thì không lặp.
       // THREAT-FR-011 — không đoán nguyên nhân (hết nước, tắc béc, mở cửa…): nêu việc cần kiểm tra
@@ -588,17 +657,27 @@ void pidTask(void *pvParameters) {
         const ActuatorStatus &status = actuators[load];
         bool noCurrent = status.fault == ActuatorCurrentMonitor::Fault::NO_CURRENT_WHILE_ON;
         char message[96];
-        if (noCurrent) {
+        if (noCurrent && status.normalA > 0) {
           snprintf(message, sizeof message, "%s bật nhưng dòng chỉ %.2f A (bình thường %.2f A)",
                    LOAD_NAMES[load], status.currentA, status.normalA);
+        } else if (noCurrent) {
+          // Chưa học được mức bình thường: tải đã hỏng ngay lần học đầu (mức sàn MIN_LOAD_A)
+          snprintf(message, sizeof message, "%s bật nhưng gần như không có dòng (%.2f A)", LOAD_NAMES[load], status.currentA);
         } else {
           snprintf(message, sizeof message, "%s tắt nhưng vẫn có dòng %.2f A", LOAD_NAMES[load], status.currentA);
         }
         MQTTManager::ActuatorDetails details = {
-            LOADS[load], noCurrent ? "NO_CURRENT_WHILE_ON" : "CURRENT_WHILE_OFF", status.normalA, status.currentA};
+            LOADS[load], noCurrent ? "NO_CURRENT_WHILE_ON" : "CURRENT_WHILE_OFF", status.normalA > 0 ? status.normalA : -1,
+            status.currentA};
         reportOnRise(status.fault != ActuatorCurrentMonitor::Fault::NONE, actuatorReported[load], "ACTUATOR_FAULT",
                      "HIGH", message, EPISODE_ALERT_RESEND_MS, &details);
       }
+      // Một mạch đo cho cả hai tải nên một cảnh báo, không có load; gửi lại như lỗi tải để backend tự đóng khi đọc lại được
+      static AlertReport currentLostReported;
+      static const MQTTManager::ActuatorDetails NO_READING = {"", "NO_READING", -1, -1};
+      reportOnRise(currentLost, currentLostReported, "ACTUATOR_FAULT", "HIGH",
+                   "Không đo được dòng bơm và quạt. Kiểm tra mạch đo dòng (ADS1115) và dây I2C",
+                   EPISODE_ALERT_RESEND_MS, &NO_READING);
     }
 
     // Chờ tới chu kỳ kế tiếp, hoặc tỉnh sớm khi có lệnh nghe thử

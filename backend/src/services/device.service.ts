@@ -26,7 +26,7 @@ import {
 import { THRESHOLD_HISTORY_LIMIT } from '@/utils/thresholdUpdate.util'
 import { syncAfterHeartbeat } from '@/utils/configSync.util'
 import { OFFLINE_THRESHOLD_MS } from '@/utils/dataGap.util'
-import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
+import { COMMAND_SUPPORT_SINCE, OTA_CONFIRM_TIMEOUT_MS, RELEARN_CURRENT_SINCE, WIFI_CHANGE_SINCE, versionAtLeast } from '@/utils/firmwareImage.util'
 import { sessionWindowsAhead, vnDateOf } from '@/utils/countingSchedule.util'
 import { DEVICE_STATUS_LABEL, RELAY_LABEL, formatVnDateTime } from '@/utils/displayLabel.util'
 import {
@@ -831,9 +831,13 @@ export async function replaceSensorNode(
   return { oldNode, newNode }
 }
 
-export type RemoteCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA'
+export type RemoteCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA' | 'RELEARN_CURRENT'
 // Tên lệnh trong câu người dùng đọc, không đưa mã lệnh ra màn hình
-const COMMAND_LABEL: Record<RemoteCommand, string> = { RESTART: 'khởi động lại', PUSH_CONFIG: 'gửi lại cấu hình', OTA: 'cập nhật firmware' }
+const COMMAND_LABEL: Record<RemoteCommand, string> = {
+  RESTART: 'khởi động lại', PUSH_CONFIG: 'gửi lại cấu hình', OTA: 'cập nhật firmware', RELEARN_CURRENT: 'học lại dòng bơm và quạt',
+}
+// Lệnh Chủ nhà yến và Kỹ thuật viên của nhà gửi được; còn lại chỉ Quản trị viên
+const FARM_COMMANDS: RemoteCommand[] = ['RESTART', 'RELEARN_CURRENT']
 
 // Firmware < 1.4.0 bỏ qua command: API báo 202 mà thiết bị không làm gì. Xét theo từng thiết bị
 const COMMANDS_NEED_FIRMWARE: RemoteCommand[] = ['RESTART', 'OTA']
@@ -991,8 +995,8 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
   if (!node) throw NotFoundError('Không tìm thấy thiết bị')
   assertInService(node)
   const chain = await assertZoneAccess(String(node.zone_id), user, 'device')
-  if (user.role !== 'ADMIN' && input.command !== 'RESTART') {
-    throw ForbiddenError('Chỉ Quản trị viên gửi được lệnh gửi lại cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại được thiết bị')
+  if (user.role !== 'ADMIN' && !FARM_COMMANDS.includes(input.command)) {
+    throw ForbiddenError('Chỉ Quản trị viên gửi được lệnh gửi lại cấu hình hoặc cập nhật firmware. Chủ nhà yến và kỹ thuật viên chỉ khởi động lại thiết bị hoặc cho học lại dòng bơm và quạt')
   }
   // Kiểm lệnh trước trạng thái: URL sai thì báo đúng lý do đó
   if (input.command === 'OTA') {
@@ -1010,6 +1014,9 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
       `Nạp firmware ${COMMAND_SUPPORT_SINCE} trở lên qua USB. Lệnh gửi lại cấu hình vẫn dùng được.`,
     )
   }
+  if (input.command === 'RELEARN_CURRENT' && !versionAtLeast(node.firmware_version, RELEARN_CURRENT_SINCE)) {
+    throw NotImplementedError(`Firmware ${node.firmware_version} chưa học lại dòng từ xa được. Cập nhật firmware ${RELEARN_CURRENT_SINCE} trở lên`)
+  }
 
   let delivered: boolean
   switch (input.command) {
@@ -1018,7 +1025,8 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
       delivered = publishNodeConfig(chain.zone, node)
       break
     case 'RESTART':
-      delivered = publishDeviceCommand(node.device_id, 'RESTART')
+    case 'RELEARN_CURRENT':
+      delivered = publishDeviceCommand(node.device_id, input.command)
       break
     case 'OTA': {
       if (!input.ota) throw BadRequestError('Lệnh OTA cần version, url, sha256')
@@ -1030,7 +1038,7 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
       break
     }
     default:
-      throw BadRequestError('command phải là RESTART, PUSH_CONFIG hoặc OTA')
+      throw BadRequestError('command phải là RESTART, PUSH_CONFIG, OTA hoặc RELEARN_CURRENT')
   }
 
   if (!delivered) {
@@ -1043,6 +1051,11 @@ export async function sendRemoteCommand(nodeId: string, user: CurrentUser, input
       version: input.ota.version, url: input.ota.url, sha256: input.ota.sha256, requested_at: new Date(), requested_by: user._id as never,
     }
     node.ota_failed = undefined
+    await node.save()
+  }
+  if (input.command === 'RELEARN_CURRENT') {
+    // Thiết bị quên mức cũ và thôi gửi trong heartbeat; giờ chạy tạm tính theo relay tới khi học xong
+    node.actuator_baseline = undefined
     await node.save()
   }
 

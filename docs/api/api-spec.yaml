@@ -4639,16 +4639,20 @@ paths:
   /devices/sensor-nodes/{id}/commands:
     post:
       tags: [Devices]
-      summary: "Xử lý từ xa: khởi động lại / đẩy lại ngưỡng / OTA firmware (FARM-FR-013, Flow 15) — ADMIN; FARM_OWNER, FARM_TECHNICIAN chỉ RESTART"
+      summary: "Xử lý từ xa: khởi động lại / đẩy lại ngưỡng / OTA firmware / học lại dòng (FARM-FR-013, THREAT-FR-014, Flow 15) — ADMIN; FARM_OWNER, FARM_TECHNICIAN chỉ RESTART, RELEARN_CURRENT"
       description: |
         Administrator gửi được mọi lệnh tới thiết bị của mọi farm mà không là thành viên (FARM-FR-009).
-        Farm Owner chỉ `RESTART` thiết bị của farm mình; Farm Technician chỉ `RESTART` thiết bị ở nhà được
-        giao; `PUSH_CONFIG` hay `OTA` của họ → 403 (FARM-FR-013). Domain Expert → 403. Mỗi lệnh được audit;
+        Farm Owner chỉ `RESTART`, `RELEARN_CURRENT` thiết bị của farm mình; Farm Technician chỉ hai lệnh đó với
+        thiết bị ở nhà được giao; `PUSH_CONFIG` hay `OTA` của họ → 403 (FARM-FR-013). Domain Expert → 403. Mỗi lệnh được audit;
         lệnh của Administrator hoặc Farm Technician được báo trong app cho các Farm Owner của farm.
         Chỉ gửi được khi thiết bị `ONLINE` (409 nếu không). Topic theo thiết bị (Report 4 §7.2):
         - `PUSH_CONFIG`: publish lại `swiftletcare/dev/{deviceId}/config` (retained) — ngưỡng, hệ số mờ,
           tham số phát hiện của Zone và lịch/âm lượng/bài loa của thiết bị
         - `RESTART`: phong bì `{ commandId, type: "RESTART", issuedAt, payload: {} }` lên `…/cmd`
+        - `RELEARN_CURRENT` (firmware từ 2.4.13, cũ hơn → 501): phong bì `type: "RELEARN_CURRENT"`, `payload: {}` —
+          sau khi thay bơm hay quạt, thiết bị quên mức dòng bình thường đã học của cả hai tải và học lại ở lần
+          BẬT 30 s kế tiếp (THREAT-FR-014, BR-32); backend xoá `actuator_baseline` của node. Lúc nhận lệnh mà mạch đo
+          dòng không trả lời thì thiết bị coi như mạch đã tháo và thôi báo `NO_READING`; cắm lại thì tự nhận lại trong 30 s
         - `OTA`: phong bì `type: "OTA"`, `payload: { version, url, sha256 }` lên `…/cmd` — URL phải
           là HTTPS, chứng chỉ do Let's Encrypt cấp (firmware kiểm bằng CA) và host nằm trong `OTA_ALLOWED_HOSTS` (sha256 do chính người gửi
           đặt nên không thay được việc khoá nguồn firmware); node lưu
@@ -4673,7 +4677,7 @@ paths:
               type: object
               required: [command]
               properties:
-                command: { type: string, enum: [RESTART, PUSH_CONFIG, OTA] }
+                command: { type: string, enum: [RESTART, PUSH_CONFIG, OTA, RELEARN_CURRENT] }
 
                 ota:
                   type: object
@@ -4695,7 +4699,7 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "409": { description: "Thiết bị PENDING/OFFLINE/ERROR hoặc đã gỡ, đang chạy đúng version OTA, hoặc OTA tới thiết bị đang trong một đợt cập nhật firmware chưa xong", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "422": { $ref: "#/components/responses/ValidationError" }
-        "501": { description: "RESTART/OTA tới thiết bị chạy firmware trước 1.4.0 (chưa xử lý `command`)", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
+        "501": { description: "RESTART/OTA tới thiết bị chạy firmware trước 1.4.0 (chưa xử lý `command`), RELEARN_CURRENT trước 2.4.13", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
         "503": { description: "Backend chưa kết nối MQTT broker — lệnh chưa rời backend, `ota_pending` KHÔNG được ghi", content: { application/json: { schema: { $ref: "#/components/schemas/ApiError" } } } }
 
   /devices/sensor-nodes/{id}/ota/retry:
@@ -9470,9 +9474,9 @@ components:
             direction: { type: string, enum: [above, below] }
             started_at: { type: string, format: date-time, description: "Mẫu đầu tiên của quãng vượt ngưỡng liên tục" }
             reset_reason: { type: string, description: "Firmware ≥ 1.5.0 gửi POWER_ON, WATCHDOG, BROWNOUT, CRASH; thiếu thì lấy lý do chi tiết của heartbeat gần nhất (VD TASK_WDT)" }
-            load: { type: string, enum: [misting, ventilation], description: "ACTUATOR_FAULT — tải không theo relay: bơm phun sương hoặc quạt" }
-            fault: { type: string, enum: [NO_CURRENT_WHILE_ON, CURRENT_WHILE_OFF], description: "ACTUATOR_FAULT — relay BẬT mà dòng dưới 50 % mức đã học (motor cháy, aptomat nhảy, đứt dây, công tắc của nhà bị tắt), hoặc relay TẮT mà dòng trên 20 % (relay dính, tải được bật bằng công tắc khác)" }
-            normal_current_a: { type: number, description: "ACTUATOR_FAULT — dòng bình thường đã học của tải (A)" }
+            load: { type: string, enum: [misting, ventilation], description: "ACTUATOR_FAULT — tải không theo relay: bơm phun sương hoặc quạt; không có khi fault = NO_READING" }
+            fault: { type: string, enum: [NO_CURRENT_WHILE_ON, CURRENT_WHILE_OFF, NO_READING], description: "ACTUATOR_FAULT — relay BẬT mà dòng dưới 50 % mức đã học, hay dưới 0,03 A khi chưa học được (motor cháy, aptomat nhảy, đứt dây, công tắc của nhà bị tắt), hoặc relay TẮT mà dòng trên 20 % (relay dính, tải được bật bằng công tắc khác); NO_READING — mạch đo dòng từng có mà không đọc được 30 s (firmware ≥ 2.4.13), của cả hai tải" }
+            normal_current_a: { type: number, description: "ACTUATOR_FAULT — dòng bình thường đã học của tải (A); không có khi chưa học được" }
             current_a: { type: number, description: "ACTUATOR_FAULT — dòng đo lúc báo (A)" }
             sensors: { type: array, items: { type: string, enum: [sound, co2, nh3, light, temperature, humidity] }, description: "SENSOR_FAULT, RS485_BUS_FAILURE — cảm biến không trả lời (firmware ≥ 2.4.6)" }
         status: { type: string, enum: [ACTIVE, ACKNOWLEDGED, DISMISSED, RESOLVED], description: "DISMISSED — cảnh báo suy luận bị bác bỏ, không còn hiệu lực (Report 3 §6.1, EXPERT-FR-003)" }

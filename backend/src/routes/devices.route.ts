@@ -74,9 +74,9 @@ router.put('/sensor-nodes/:id/wifi', requireRole('FARM_OWNER','FARM_TECHNICIAN')
   body('ssid').isString().bail().isLength({ min: 1 }).custom((ssid: string) => Buffer.byteLength(ssid, 'utf8') <= 32),
   body('password').optional().isString().bail().custom((password: string) => password.length === 0 || (password.length >= 8 && password.length <= 63)),
   validate, deviceController.changeWifi)
-// Farm Owner, Farm Technician chỉ RESTART (service kiểm)
+// Farm Owner, Farm Technician chỉ RESTART và RELEARN_CURRENT (service kiểm)
 router.post('/sensor-nodes/:id/commands', requireRole('ADMIN','FARM_OWNER','FARM_TECHNICIAN'), param('id').isMongoId(),
-  body('command').isIn(['RESTART', 'PUSH_CONFIG', 'OTA']),
+  body('command').isIn(['RESTART', 'PUSH_CONFIG', 'OTA', 'RELEARN_CURRENT']),
   // Không nhận tiền tố "v": heartbeat so firmware_version bằng ===
   body('ota.version').if(body('command').equals('OTA')).isString().trim().matches(/^\d+\.\d+\.\d+$/),
   body('ota.url').if(body('command').equals('OTA')).isURL({ protocols: ['https'], require_protocol: true, require_tld: false }),
