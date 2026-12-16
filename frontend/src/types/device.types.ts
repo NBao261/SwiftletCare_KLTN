@@ -56,7 +56,7 @@ export interface SensorNode {
 export interface RelayUsage { on_hours: number; switches: number; since_service_hours: number; since_service_switches: number }
 
 // POST /devices/sensor-nodes/:id/commands
-export type NodeCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA'
+export type NodeCommand = 'RESTART' | 'PUSH_CONFIG' | 'OTA' | 'RELEARN_CURRENT'
 export interface NodeCommandInput {
   command: NodeCommand
   // Chỉ khi command=OTA. version dạng x.y.z (không có tiền tố "v"), url https, sha256 hex 64 ký tự
