@@ -736,7 +736,7 @@ const en: Record<DevicesKey, string> = {
   'help.noframes2': 'Close other apps watching the camera and try again, because a camera accepts only a few connections at once.',
   'work.sensorOffline': 'Offline, last seen {time}. Check the power and the Wi-Fi at the house; if the house changed its Wi-Fi, choose Set up Wi-Fi again in the … menu of the card.',
   'work.sensorOfflineNoTime': 'Offline. Check the power and the Wi-Fi at the house; if the house changed its Wi-Fi, choose Set up Wi-Fi again in the … menu of the card.',
-  'work.pendingWait': 'Waiting to connect for the first time.',
+  'work.pendingWait': 'Awaiting its first connection.',
   'work.pendingLate': 'Not connected after 15 minutes. Check the Wi-Fi password and signal on the floor, then set it up again.',
   'work.weakWifi': 'The Wi-Fi signal is weak and may drop.',
   'work.oldFirmware': 'Old firmware, so it cannot be restarted remotely yet.',
