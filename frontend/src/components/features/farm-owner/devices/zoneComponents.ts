@@ -154,23 +154,43 @@ export function buildZoneComponents(nodes: DeviceItem[], check?: DeviceCheck): C
   });
 }
 
-// Tóm tắt 1 nhóm cùng loại
+// Chưa biết thiết bị ổn hay hỏng
+export type UnknownStatus = 'unchecked' | 'pending' | 'noData' | 'stale';
+
+// Tóm tắt 1 nhóm cùng loại; unknown đếm theo lý do chưa biết
 export interface GroupSummary {
   running: number;
   off: number;
   faulty: number;
-  waiting: number;
-  unchecked: number;
+  unknown: Partial<Record<UnknownStatus, number>>;
 }
 
 export function summarizeGroup(items: ComponentItem[]): GroupSummary {
-  const summary: GroupSummary = { running: 0, off: 0, faulty: 0, waiting: 0, unchecked: 0 };
+  const summary: GroupSummary = { running: 0, off: 0, faulty: 0, unknown: {} };
   for (const item of items) {
     if (item.status === 'ok' || item.status === 'on') summary.running += 1;
     else if (item.status === 'off') summary.off += 1;
     else if (FAULT_STATUSES.has(item.status)) summary.faulty += 1;
-    else if (item.status === 'unchecked') summary.unchecked += 1;
-    else summary.waiting += 1;
+    else {
+      const status = item.status as UnknownStatus;
+      summary.unknown[status] = (summary.unknown[status] ?? 0) + 1;
+    }
   }
   return summary;
+}
+
+// Nhãn tổng của nhóm: "Không có lỗi" chỉ khi mọi thiết bị đã biết đang chạy hay đang tắt, còn lại nói lý do chưa biết
+export type GroupVerdict = 'faulty' | 'allGood' | UnknownStatus | 'unknown';
+
+export function groupVerdict(summary: GroupSummary): GroupVerdict {
+  if (summary.faulty > 0) return 'faulty';
+  const reasons = Object.keys(summary.unknown) as UnknownStatus[];
+  if (reasons.length === 0) return 'allGood';
+  return reasons.length === 1 ? reasons[0] : 'unknown';
+}
+
+// Chú thích có đếm thiết bị chưa biết không: chỉ bỏ khi nhãn tổng đã nói đúng lý do đó và nhóm không có gì khác
+export function captionListsUnknown(summary: GroupSummary): boolean {
+  const verdict = groupVerdict(summary);
+  return verdict === 'faulty' || verdict === 'unknown' || summary.running + summary.off > 0;
 }
