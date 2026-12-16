@@ -387,6 +387,12 @@ describe('người ghi, số liệu trước thu và CSV của lần thu', () =>
     expect(getRunCreatorName(run, [], { _id: 'user-1', full_name: 'Chủ trại' } as User)).toBe('Chủ trại')
   })
 
+  it('chuyên gia chỉ nhận chính mình trong danh sách thành viên nên không tra được người ghi', () => {
+    const expert = { _id: 'expert-1', full_name: 'Chuyên gia' } as User
+    const ownMembership = { user_id: 'expert-1', is_primary: false, joined_at: '', full_name: 'Chuyên gia' }
+    expect(getRunCreatorName(run, [ownMembership], expert)).toBe('_')
+  })
+
   it('số môi trường lấy của đợt đầu; thiếu dữ liệu 7 ngày hoặc đợt cũ thì coi như chưa có', () => {
     expect(getRunSnapshot(run).environment).toEqual(snapshot)
     expect(hasEnvironmentSnapshot(snapshot)).toBe(true)
@@ -400,5 +406,12 @@ describe('người ghi, số liệu trước thu và CSV của lần thu', () =>
     expect(lines[0].startsWith('\uFEFF"Ngày thu","Nhà yến"')).toBe(true)
     expect(lines[1]).toContain('"","Anh ""Ba"", thợ","Yến trắng","10","1000","28.4","82","Đã xác nhận"')
     expect(lines[2]).toContain('"Yến huyết","10","1000","","","Chờ xác nhận"')
+  })
+
+  it('CSV không có cột Người ghi khi không tra được tên người ghi (chuyên gia)', () => {
+    const lines = buildHarvestCsv([run], { getHouseName: () => 'Nhà A' }).split('\n')
+    expect(lines[0]).not.toContain('Người ghi')
+    expect(lines[0].split(',')).toHaveLength(8)
+    expect(lines[1]).toContain('"Nhà A","Yến trắng","10","1000","28.4","82","Đã xác nhận"')
   })
 })

@@ -54,7 +54,9 @@ interface HarvestRunSheetProps {
   zoneId: string
   // null: ghi lần thu mới; có thì sửa lần thu đó (màn chỉ mở khi canEditHarvestRun)
   run: HarvestRun | null
-  // Có thì form sửa hiện thêm người ghi, môi trường và đàn chim trước thu (chủ trại mở lần thu là mở thẳng form này)
+  // Form sửa hiện thêm môi trường và đàn chim trước thu (chủ trại mở lần thu là mở thẳng form này)
+  showsSnapshot?: boolean
+  // Có thì hiện thêm người ghi (chỉ chủ trại)
   creatorName?: string
   onDone: (message: string) => void
   onClose: () => void
@@ -73,7 +75,17 @@ function initialAmounts(run: HarvestRun | null): Record<NestType, NestAmountText
 // Sheet ghi / sửa một lần thu (HARVEST-FR-001, 005; SF-04): ngày thu, số tổ và khối lượng của 3 loại yến, cùng khung form tạo mới
 // của trang cài đặt (MOBILE_GUIDE 3.10). Mỗi loại có số là một đợt cùng zone, cùng ngày; chủ trại ghi là xác nhận ngay, kỹ thuật
 // viên ghi thì chờ chủ trại xác nhận (HARVEST-FR-006)
-export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, creatorName, onDone, onClose }: HarvestRunSheetProps) {
+export function HarvestRunSheet({
+  visible,
+  farmId,
+  houseName,
+  zoneId,
+  run,
+  showsSnapshot = false,
+  creatorName,
+  onDone,
+  onClose,
+}: HarvestRunSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const saveRun = useSaveHarvestRun(farmId)
@@ -339,7 +351,7 @@ export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, creat
             </Text>
           )}
         </View>
-        {run && creatorName !== undefined && <HarvestSnapshot run={run} creatorName={creatorName} />}
+        {run && showsSnapshot && <HarvestSnapshot run={run} creatorName={creatorName} />}
         <Text variant="small" color={palette.textSecondary}>
           {hint}
         </Text>

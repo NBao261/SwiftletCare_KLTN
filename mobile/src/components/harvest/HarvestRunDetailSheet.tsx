@@ -18,14 +18,22 @@ const KILOGRAM_DIGITS = 2
 interface HarvestRunDetailSheetProps {
   run: HarvestRun | null
   houseName: string
-  // Có thì hiện thêm người ghi, môi trường và đàn chim trước thu
+  // Hiện thêm môi trường và đàn chim trước thu (màn của chủ trại, chuyên gia)
+  showsSnapshot?: boolean
+  // Có thì hiện thêm người ghi (chỉ chủ trại)
   creatorName?: string
   onClose: () => void
 }
 
 // Chi tiết một lần thu cho người chỉ xem (chuyên gia, kỹ thuật viên với lần thu không phải của mình): ngày, số của từng loại yến,
 // tổng, trạng thái chờ xác nhận và ảnh (HARVEST-FR-001)
-export function HarvestRunDetailSheet({ run, houseName, creatorName, onClose }: HarvestRunDetailSheetProps) {
+export function HarvestRunDetailSheet({
+  run,
+  houseName,
+  showsSnapshot = false,
+  creatorName,
+  onClose,
+}: HarvestRunDetailSheetProps) {
   const palette = usePalette()
   if (!run) return null
   const harvestIds = run.nestTypes.flatMap(nestType => run.batchByType[nestType]?._id ?? [])
@@ -81,7 +89,7 @@ export function HarvestRunDetailSheet({ run, houseName, creatorName, onClose }: 
         </Text>
         <HarvestRunPhoto harvestIds={harvestIds} />
       </View>
-      {creatorName !== undefined && <HarvestSnapshot run={run} creatorName={creatorName} />}
+      {showsSnapshot && <HarvestSnapshot run={run} creatorName={creatorName} />}
     </BottomSheet>
   )
 }

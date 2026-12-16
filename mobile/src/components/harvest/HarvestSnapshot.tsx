@@ -10,8 +10,8 @@ import { t } from '@/utils/i18n.utils'
 
 interface HarvestSnapshotProps {
   run: HarvestRun
-  // Tên người ghi lần thu; không tra được thì "_"
-  creatorName: string
+  // Tên người ghi lần thu (không tra được thì "_"); bỏ trống thì ẩn dòng, vì chỉ chủ trại có danh sách thành viên farm
+  creatorName?: string
 }
 
 // Số kèm đơn vị, thiếu số thì "_"
@@ -36,7 +36,7 @@ export function HarvestSnapshot({ run, creatorName }: HarvestSnapshotProps) {
 
   return (
     <View style={styles.snapshot}>
-      <StatRow label={t('Người ghi')} value={creatorName} />
+      {creatorName !== undefined && <StatRow label={t('Người ghi')} value={creatorName} />}
       <View style={styles.group}>
         {renderTitle(t('Môi trường trung bình 7 ngày trước thu hoạch'))}
         {hasEnvironmentSnapshot(environment) ? (

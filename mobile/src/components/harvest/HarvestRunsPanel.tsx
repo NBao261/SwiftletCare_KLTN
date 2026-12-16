@@ -40,7 +40,7 @@ interface OpenSheet {
 interface HarvestRunsPanelProps {
   // Nhà đang xem, hoặc mọi nhà của một farm ("Tất cả nhà"); luôn có ít nhất một nhà
   houses: House[]
-  // Màn của chủ trại, chuyên gia: thêm người ghi, số liệu trước thu và nút chia sẻ CSV như web
+  // Màn của chủ trại, chuyên gia: thêm số liệu trước thu và nút chia sẻ CSV như web; người ghi chỉ chủ trại thấy
   showsRecordDetails?: boolean
   // Ghi, sửa, xoá xong: màn hiện toast
   onDone: (message: string) => void
@@ -66,8 +66,9 @@ export function HarvestRunsPanel({ houses, showsRecordDetails = false, onDone, i
   const zonesQuery = useZonesOfHouses(houses.map(item => item._id))
   const harvestsQuery = useFarmHarvests(farmId)
   const cyclesQuery = useHarvestCycles(house ? { houseId: house._id } : { farmId })
-  // Tên người ghi tra từ thành viên farm
-  const members = useFarmDetail(showsRecordDetails ? farmId : '').data?.data.members ?? []
+  // Tên người ghi tra từ thành viên farm; backend chỉ trả đủ danh sách thành viên cho chủ trại, nên chuyên gia không thấy người ghi
+  const showsCreator = showsRecordDetails && canPerform(user, 'viewFarmMembers')
+  const members = useFarmDetail(showsCreator ? farmId : '').data?.data.members ?? []
   // Chủ trại trên farm có chuyên gia nhắc chuyên gia kết luận mùa đã đóng (BR-22 nhóm C)
   const hasExpert = useFarmHasExpert(farmId)
   const canRemindExpert = canPerform(user, 'remindExpert', { farmHasExpert: hasExpert })
@@ -91,7 +92,7 @@ export function HarvestRunsPanel({ houses, showsRecordDetails = false, onDone, i
 
   // Dòng phụ của một lần thu: tên nhà khi xem mọi nhà, rồi người ghi; không tra được tên thì bỏ
   const getCaption = (run: HarvestRun): string | undefined => {
-    const names = [house ? '_' : getHouseName(run.zone_id), showsRecordDetails ? getCreatorName(run) : '_']
+    const names = [house ? '_' : getHouseName(run.zone_id), showsCreator ? getCreatorName(run) : '_']
     return names.filter(name => name !== '_').join(' · ') || undefined
   }
 
@@ -223,7 +224,12 @@ export function HarvestRunsPanel({ houses, showsRecordDetails = false, onDone, i
                 variant="outline"
                 size="md"
                 onPress={() =>
-                  shareCsv.mutate(buildHarvestCsv(runs, { getHouseName: run => getHouseName(run.zone_id), getCreatorName }))
+                  shareCsv.mutate(
+                    buildHarvestCsv(runs, {
+                      getHouseName: run => getHouseName(run.zone_id),
+                      getCreatorName: showsCreator ? getCreatorName : undefined,
+                    }),
+                  )
                 }
                 loading={shareCsv.isPending}
               />
@@ -247,7 +253,8 @@ export function HarvestRunsPanel({ houses, showsRecordDetails = false, onDone, i
           houseName={openSheet.run ? getHouseName(openSheet.run.zone_id) : (house?.name ?? '_')}
           zoneId={targetZoneId}
           run={openSheet.run}
-          creatorName={showsRecordDetails && openSheet.run ? getCreatorName(openSheet.run) : undefined}
+          showsSnapshot={showsRecordDetails}
+          creatorName={showsCreator && openSheet.run ? getCreatorName(openSheet.run) : undefined}
           onDone={message => {
             setOpenSheet(null)
             onDone(message)
@@ -258,7 +265,8 @@ export function HarvestRunsPanel({ houses, showsRecordDetails = false, onDone, i
       <HarvestRunDetailSheet
         run={viewedRun}
         houseName={viewedRun ? getHouseName(viewedRun.zone_id) : '_'}
-        creatorName={showsRecordDetails && viewedRun ? getCreatorName(viewedRun) : undefined}
+        showsSnapshot={showsRecordDetails}
+        creatorName={showsCreator && viewedRun ? getCreatorName(viewedRun) : undefined}
         onClose={() => setViewedRun(null)}
       />
     </>

@@ -213,15 +213,16 @@ export function getRunCreatorName(run: HarvestRun, members: readonly FarmMember[
 const CSV_BYTE_ORDER_MARK = '\uFEFF'
 
 // CSV các lần thu đang xem, cùng cột với web: mỗi loại yến một dòng, kèm nhiệt độ và độ ẩm trung bình 7 ngày trước thu; thiếu số
-// thì để ô trống cho bảng tính
+// thì để ô trống cho bảng tính. Không có getCreatorName (người xem không phải chủ trại, không tra được tên) thì bỏ cột Người ghi
 export function buildHarvestCsv(
   runs: readonly HarvestRun[],
-  names: { getHouseName: (run: HarvestRun) => string; getCreatorName: (run: HarvestRun) => string },
+  names: { getHouseName: (run: HarvestRun) => string; getCreatorName?: (run: HarvestRun) => string },
 ): string {
+  const { getCreatorName } = names
   const header = [
     t('Ngày thu'),
     t('Nhà yến'),
-    t('Người ghi'),
+    ...(getCreatorName ? [t('Người ghi')] : []),
     t('Loại yến'),
     t('Số tổ'),
     t('Trọng lượng (g)'),
@@ -239,7 +240,7 @@ export function buildHarvestCsv(
         [
           formatVietnamDateOf(batch.harvest_date),
           blankIfMissing(names.getHouseName(run)),
-          blankIfMissing(names.getCreatorName(run)),
+          ...(getCreatorName ? [blankIfMissing(getCreatorName(run))] : []),
           getNestTypeLabel(nestType),
           String(batch.nest_count),
           String(batch.weight_grams),
