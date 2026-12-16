@@ -93,7 +93,7 @@ function RecommendationTile() {
 
 // Cảnh báo suy luận chờ kiểm chứng ở mọi farm (MF-04, EXPERT-FR-003; user 05/12/2026): số lớn là tổng, dưới tên ô tách phần bạn kết
 // luận (farm chưa có chuyên gia, cam khi > 0) và phần chuyên gia kết luận (farm có chuyên gia, BR-22). Số lớn chỉ cam khi có phần của
-// bạn. Chạm mở màn Kiểm chứng cảnh báo (lọc farm ở đó)
+// bạn. Chạm mở màn Kiểm chứng cảnh báo ở farm đang có cảnh báo chờ (ưu tiên phần của bạn), đổi farm ở hàng lọc của màn đó
 function AlertVerdictTile() {
   const counts = useVerdictCountsByDecider(true)
   const isMissing = counts.isError
@@ -109,7 +109,11 @@ function AlertVerdictTile() {
       count={isMissing ? undefined : counts.total}
       isCountAlert={!isMissing && counts.mine > 0}
       isLoading={counts.isLoading}
-      onPress={() => router.push('/alert-verdicts')}
+      onPress={() =>
+        router.push(
+          counts.firstFarmId ? { pathname: '/alert-verdicts', params: { farmId: counts.firstFarmId } } : '/alert-verdicts',
+        )
+      }
       accessibilityHint={t('Mở màn kiểm chứng cảnh báo')}
     />
   )
