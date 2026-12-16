@@ -125,3 +125,15 @@ export function findHouseScreenBelow(
   const alertsParams = (topOfTab('alerts')?.params ?? {}) as Record<string, string | undefined>
   return isTab(focusedTab, 'alerts') && alertsParams.returnTo === buildHouseReturnTo(houseId) ? houseParams : null
 }
+
+// Tham số nội bộ expo-router tự thêm khi chuyển màn, không phải tham số của màn
+const INTERNAL_PARAM_PREFIX = '__'
+
+// Khoá một màn trong stack (dangerouslySingular của Stack.Screen): cùng tên, cùng tham số là cùng một màn, nên mở lại (chạm hai lần
+// liền, hay mở lại màn đang nằm dưới) thì đưa màn đó lên chứ không chồng thêm một bản. Khác một tham số thì vẫn là màn khác
+export function getScreenInstanceId(name: string, params: Record<string, unknown>): string {
+  const entries = Object.entries(params)
+    .filter(([key, value]) => !key.startsWith(INTERNAL_PARAM_PREFIX) && value !== undefined)
+    .sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0))
+  return `${name}?${JSON.stringify(entries)}`
+}

@@ -10,6 +10,7 @@ import {
   buildWorkOrderReturnTo,
   findHouseScreenBelow,
   getBirdTrendTarget,
+  getScreenInstanceId,
   isPreviousRoute,
   isRootStackReturnTo,
   isSafeReturnTo,
@@ -187,5 +188,26 @@ describe('buildWorkOrderReturnTo', () => {
     expect(buildWorkOrderReturnTo('w1')).toBe('/work-orders/w1')
     expect(isSafeReturnTo(buildWorkOrderReturnTo('w1'))).toBe(true)
     expect(isRootStackReturnTo(buildWorkOrderReturnTo('w1'))).toBe(true)
+  })
+})
+
+describe('getScreenInstanceId', () => {
+  it('cùng màn, cùng tham số (thứ tự nào cũng được) thì cùng khoá', () => {
+    expect(getScreenInstanceId('work-orders/index', { allFarms: '1', houseId: 'h1' })).toBe(
+      getScreenInstanceId('work-orders/index', { houseId: 'h1', allFarms: '1' }),
+    )
+  })
+
+  it('khác tên màn hay khác một tham số là màn khác', () => {
+    const key = getScreenInstanceId('alert/[alertId]', { alertId: 'a1' })
+    expect(getScreenInstanceId('alert/[alertId]', { alertId: 'a2' })).not.toBe(key)
+    expect(getScreenInstanceId('alert/[alertId]', { alertId: 'a1', returnTo: '/devices' })).not.toBe(key)
+    expect(getScreenInstanceId('work-orders/[workOrderId]', { workOrderId: 'a1' })).not.toBe(key)
+  })
+
+  it('bỏ tham số nội bộ expo-router thêm vào và tham số undefined', () => {
+    expect(
+      getScreenInstanceId('maintenance/index', { __internal_expo_router_no_animation: true, planId: undefined, allFarms: '1' }),
+    ).toBe(getScreenInstanceId('maintenance/index', { allFarms: '1' }))
   })
 })

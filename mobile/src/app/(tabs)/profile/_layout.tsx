@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router'
 import { usePalette } from '@/hooks/theme/usePalette'
+import { getScreenInstanceId } from '@/utils/navigation.utils'
 
 // Mở thẳng một màn con (từ thông báo) thì trang Tài khoản vẫn nằm dưới, nút ‹ luôn về trang Tài khoản
 export const unstable_settings = { anchor: 'index' }
@@ -18,6 +19,13 @@ export default function ProfileLayout() {
         gestureEnabled: false,
         contentStyle: { backgroundColor: palette.background },
       }}
-    />
+    >
+      {/* Mỗi màn chỉ một bản cho cùng tham số: chạm hai lần liền không chồng hai màn giống nhau */}
+      <Stack.Screen name="index" dangerouslySingular={getScreenInstanceId} />
+      <Stack.Screen name="members" dangerouslySingular={getScreenInstanceId} />
+      <Stack.Screen name="change-password" dangerouslySingular={getScreenInstanceId} />
+      <Stack.Screen name="expert-activity" dangerouslySingular={getScreenInstanceId} />
+      <Stack.Screen name="privacy" dangerouslySingular={getScreenInstanceId} />
+    </Stack>
   )
 }
