@@ -109,7 +109,8 @@ function ProfileCard() {
       <div className="flex min-w-0 items-center gap-4">
         <Avatar name={user.full_name} size="lg" />
         <div className="min-w-0">
-          <p className="truncate text-h1 text-charcoal">{user.full_name}</p>
+          {/* Tên dài xuống tối đa 2 dòng: chữ h1 ở điện thoại chỉ đủ chỗ khoảng 12 ký tự */}
+          <p className="line-clamp-2 break-words text-h1 text-charcoal">{user.full_name}</p>
           <span className="mt-1.5 inline-block rounded-full bg-accent-300 px-2.5 py-0.5 text-small font-semibold text-charcoal">
             {ROLE_LABEL[user.role] ?? user.role}
           </span>

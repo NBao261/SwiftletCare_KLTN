@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { ClockIcon } from '@phosphor-icons/react';
 
-import { t } from '@/i18n';
+import { t, tr } from '@/i18n';
 import { cn } from '@/lib/cn';
 import FieldError from '@/components/ui/FieldError';
 
@@ -102,7 +102,7 @@ export default function TimePicker({ id, label, value, onChange, disabled = fals
 
   return (
     <div ref={rootRef} className="relative flex flex-col gap-1.5">
-      <label htmlFor={id} className="label-caption">{label}</label>
+      <label htmlFor={id} className="label-caption">{tr(label)}</label>
       <div className="relative">
         <input
           id={id}

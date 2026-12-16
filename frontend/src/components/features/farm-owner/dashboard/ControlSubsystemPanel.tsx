@@ -122,7 +122,8 @@ function RelayTile({ item, relayStates, fuzzyPercent, isAnomaly, isStale }: Rela
       </RadialGauge>
       {/* Chữ in hoa có dấu (TẮT, BẬT) cần khoảng trên để dấu không chạm nhãn */}
       <div className="flex w-full min-w-0 flex-col gap-1 lg:w-auto xl:w-full">
-        <p className="label-caption break-words lg:truncate">{t(item.labelKey)}</p>
+        {/* Nhãn dài (EN "Attraction sound system") xuống dòng, không cắt "…" */}
+        <p className="label-caption break-words">{t(item.labelKey)}</p>
         <p className={cn('text-lg font-extrabold leading-snug lg:text-xl', hasData && !isStale ? 'text-charcoal' : 'text-warmGray')}>{stateText}</p>
         {footer && <p className={cn('text-small font-medium', isAnomaly ? 'text-climateOrange' : 'text-warmGray')}>{footer}</p>}
       </div>

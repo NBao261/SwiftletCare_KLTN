@@ -50,9 +50,9 @@ export default function AppHeader({ menuSections, elevated = false }: { menuSect
         )}
       />
 
-      {/* Trái: chỉ tên trang (h1); nhà, Zone đang xem đã có ở thanh lọc và nút "← Quay lại", không lặp "/ nhà / Zone"; điện thoại xuống tối đa 2 dòng (SH-05) */}
+      {/* Trái: chỉ tên trang (h1); nhà, Zone đang xem đã có ở thanh lọc và nút "← Quay lại", không lặp "/ nhà / Zone"; tối đa 2 dòng ở mọi cỡ màn để tên dài (EN) cạnh thanh lọc không bị cắt (SH-05) */}
       <div className="order-1 flex min-w-0 flex-1 items-baseline gap-1.5">
-        <h1 className="min-w-0 text-xl font-extrabold tracking-tight text-charcoal max-sm:line-clamp-2 sm:truncate sm:text-2xl">{page.label}</h1>
+        <h1 className="min-w-0 line-clamp-2 text-xl font-extrabold tracking-tight text-charcoal sm:text-2xl">{page.label}</h1>
         {/* Chỗ cho huy hiệu của trang, cạnh tên trang; trống thì ẩn */}
         <div ref={setTitleSlot} className="flex shrink-0 items-center self-center empty:hidden" />
       </div>

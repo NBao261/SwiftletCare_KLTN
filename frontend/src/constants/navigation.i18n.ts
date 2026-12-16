@@ -74,11 +74,12 @@ type NavigationKey = keyof typeof vi
 
 const en: Record<NavigationKey, string> = {
   'Vận hành': 'Operations',
-  'Vận hành (chỉ đọc)': 'Operations (read-only)',
+  // "Read-only" đứng đầu: tên nhóm dài xuống dòng ở dấu cách, không ngắt giữa "READ-ONLY"
+  'Vận hành (chỉ đọc)': 'Read-only operations',
   'Quản lý': 'Management',
-  'Quản lý (chỉ đọc)': 'Management (read-only)',
-  'Theo dõi (chỉ đọc)': 'Monitoring (read-only)',
-  'Tham số (chỉ đọc)': 'Parameters (read-only)',
+  'Quản lý (chỉ đọc)': 'Read-only management',
+  'Theo dõi (chỉ đọc)': 'Read-only monitoring',
+  'Tham số (chỉ đọc)': 'Read-only parameters',
   'Việc thay chuyên gia': 'In place of the expert',
   'Hệ thống': 'System',
   'Chuyên môn': 'Expert work',

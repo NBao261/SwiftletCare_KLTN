@@ -106,7 +106,8 @@ export default function ExpertVerdictDrawer({ alert, isOpen, onClose, onVerdictS
         isOpen ? 'pointer-events-auto bg-charcoal/30 backdrop-blur-[2px]' : 'pointer-events-none bg-transparent')} />
 
       <aside className={cn('fixed right-0 top-0 z-50 flex h-full w-full max-w-[620px] flex-col border-l border-warmGray/15 bg-white shadow-2xl',
-        'transition-transform duration-300 ease-in-out', isOpen ? 'translate-x-0' : 'translate-x-full')}>
+        // invisible khi đóng: drawer trượt ra ngoài nhưng vẫn trong DOM, không để phím Tab và trình đọc màn hình vào
+        'transition-[transform,visibility] duration-300 ease-in-out', isOpen ? 'visible translate-x-0' : 'invisible translate-x-full')}>
         {/* Đầu ngăn kéo: loại cảnh báo, kết luận hiện tại, thời gian · Zone · số lần, câu bằng chứng của hệ thống */}
         <div className="flex items-start justify-between gap-4 border-b border-warmGray/10 px-6 pb-4 pt-5">
           <div className="min-w-0 flex-1">

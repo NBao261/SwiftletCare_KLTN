@@ -76,8 +76,8 @@ export default function ZoneTable({ zones, loadingMetrics, onOpen }: ZoneTablePr
                   const value = node.metrics?.[key]
                   const isOver = node.breaches.some(breach => breach.metric === key)
                   return (
-                    <span key={key} className={cn('rounded-xl px-3 py-2', isOver ? 'bg-climateOrange/10' : 'bg-warmGray/5')}>
-                      <span className="block truncate text-caption text-warmGray">{t(meta.labelKey)}</span>
+                    <span key={key} className={cn('rounded-xl px-2 py-2 sm:px-3', isOver ? 'bg-climateOrange/10' : 'bg-warmGray/5')}>
+                      <span className="block truncate text-caption text-warmGray">{t(key === 'temperature' ? 'metric.temperatureShort' : meta.labelKey)}</span>
                       <span className={cn('mt-0.5 block whitespace-nowrap text-body font-bold', value === undefined ? 'text-warmGray' : isOver ? 'text-climateOrange' : 'text-charcoal')}>
                         {value === undefined ? NO_VALUE : num(value, meta.decimals)}
                         {value !== undefined && <span className="ml-1 text-xs font-medium text-warmGray">{meta.unit}</span>}

@@ -34,7 +34,8 @@ export default function ThresholdMetricCard({ meta, value, range, isAnomaly, isS
         <span className="ml-1 text-xs font-medium text-warmGray">{meta.unit}</span>
       </div>
 
-      <p className="mt-1.5 h-4 truncate text-caption font-medium tracking-normal text-warmGray">
+      {/* Xuống dòng thay vì cắt "…": thẻ hẹp ở điện thoại không đủ cho "Số đo cũ, không phải trực tiếp" */}
+      <p className="mt-1.5 min-h-4 text-caption font-medium tracking-normal text-warmGray">
         {caption}
       </p>
     </div>

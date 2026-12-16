@@ -57,8 +57,8 @@ export default function ThresholdsCard() {
 
         {data && (
           <>
-            {/* 5 ô bằng nhau trên desktop; mobile 2 cột. Đã tuỳ chỉnh thì dòng phụ ghi giá trị gốc để so */}
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+            {/* 5 ô bằng nhau trên desktop; điện thoại 1 cột (ô trong thẻ hẹp, 2 cột thì nhãn EN đè biểu tượng). Đã tuỳ chỉnh thì dòng phụ ghi giá trị gốc để so */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
               {THRESHOLD_GROUPS.map(g => {
                 const unit = THRESHOLD_LIMITS[g.kind === 'range' ? g.minKey : g.key].unit
                 const current = g.kind === 'range' ? `${data[g.minKey]} – ${data[g.maxKey]}` : `${data[g.key]}`

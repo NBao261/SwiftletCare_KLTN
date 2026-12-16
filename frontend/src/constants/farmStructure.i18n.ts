@@ -70,6 +70,8 @@ const vi = {
   'table.yield': 'Sản lượng tháng',
   // chỉ số
   'metric.temperature': 'Nhiệt độ',
+  // Ô số đo hẹp trên thẻ Zone: chữ đầy đủ tiếng Anh bị cắt
+  'metric.temperatureShort': 'Nhiệt độ',
   'metric.humidity': 'Độ ẩm',
   'metric.light': 'Ánh sáng',
   'metric.nh3': 'Khí NH₃',
@@ -461,6 +463,7 @@ const en: Record<Key, string> = {
   'table.devices': 'Devices online',
   'table.yield': 'Monthly yield',
   'metric.temperature': 'Temperature',
+  'metric.temperatureShort': 'Temp.',
   'metric.humidity': 'Humidity',
   'metric.light': 'Light',
   'metric.nh3': 'NH₃ gas',
