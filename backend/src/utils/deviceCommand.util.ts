@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 
-export type DeviceCommandType = 'RELAY' | 'CLEAR_OVERRIDE' | 'AUDIO' | 'RESTART' | 'OTA' | 'SET_WIFI'
+export type DeviceCommandType = 'RELAY' | 'CLEAR_OVERRIDE' | 'AUDIO' | 'RESTART' | 'OTA' | 'SET_WIFI' | 'RELEARN_CURRENT'
 
 export const DEVICE_TOPIC_ROOT = 'swiftletcare/dev'
 

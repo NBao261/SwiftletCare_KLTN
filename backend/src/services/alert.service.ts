@@ -39,7 +39,8 @@ export const EPISODE_ALERT_TYPES: AlertType[] = ['NOISE_ANOMALY', 'MISTING_INEFF
 export const SENSOR_RECOVERY_ALERT_TYPES: AlertType[] = ['SENSOR_FAULT', 'RS485_BUS_FAILURE']
 
 export const ACTUATOR_LOADS = ['misting', 'ventilation'] as const
-const ACTUATOR_FAULT_KINDS = ['NO_CURRENT_WHILE_ON', 'CURRENT_WHILE_OFF'] as const
+// NO_READING: mạch đo dòng không đọc được, của cả hai tải nên không có load
+const ACTUATOR_FAULT_KINDS = ['NO_CURRENT_WHILE_ON', 'CURRENT_WHILE_OFF', 'NO_READING'] as const
 
 // Gồm cả DISMISSED: vẫn gộp lần gặp lại và tự đóng như cảnh báo còn hiệu lực
 export const OPEN_STATUSES: AlertStatus[] = OPEN_ALERT_STATUSES
