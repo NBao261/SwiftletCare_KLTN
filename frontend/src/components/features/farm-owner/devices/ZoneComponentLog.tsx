@@ -12,7 +12,7 @@ import { METRIC_BY_KEY, thresholdRange } from '@/components/features/farm-owner/
 import { NO_VALUE } from '@/constants/display';
 import { devicesDict, type DevicesKey } from '@/constants/devices.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
-import { useZoneComponents } from '@/hooks/farm-owner/useZoneComponents';
+import { DEVICE_CHECK_INTERVAL_MS, useZoneComponents } from '@/hooks/farm-owner/useZoneComponents';
 import { cn } from '@/lib/cn';
 import type { Thresholds } from '@/types';
 import FieldError from '@/components/ui/FieldError'
@@ -64,7 +64,9 @@ export default function ZoneComponentLog({ zoneId, nodes, thresholds }: ZoneComp
   }
 
   let checkText = t(isChecking ? 'check.running' : 'check.never');
-  if (checkedAt !== undefined) checkText = t('check.at', { time: dateTime(new Date(checkedAt).toISOString()) });
+  if (checkedAt !== undefined) {
+    checkText = t('check.at', { time: dateTime(new Date(checkedAt).toISOString()), n: DEVICE_CHECK_INTERVAL_MS / 1000 });
+  }
 
   return (
     <div className="flex flex-col">

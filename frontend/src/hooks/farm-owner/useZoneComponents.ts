@@ -12,7 +12,7 @@ import type { TelemetryRecord } from '@/types';
 
 const READING_LIMIT = 200;
 const ALERT_LIMIT = '50';
-// Heartbeat của bộ điều khiển 30 s một lần, lỗi tải và mạch đo dòng cần 30 s mới chốt: kiểm tra dày hơn không thấy sớm hơn
+// Nhịp tự kiểm tra (Report 3 §4.5)
 export const DEVICE_CHECK_INTERVAL_MS = 30_000;
 
 
@@ -22,8 +22,7 @@ async function latestZoneReading(zoneId: string): Promise<TelemetryRecord[]> {
   return response.data.data ? [response.data.data] : [];
 }
 
-// Tự kiểm tra khi mở bảng bộ phận, lặp mỗi DEVICE_CHECK_INTERVAL_MS và khi có dữ liệu đổi (DATA_CHANGED) trong lúc bảng còn mở;
-// đóng bảng thì thôi. Kết quả cũ để yên dễ đọc nhầm là thiết bị vẫn ổn
+// Kiểm tra bộ phận của Zone, tự làm mới khi bảng mở
 export function useZoneComponents(zoneId: string, nodes: DeviceItem[]) {
   const sensorIds = useMemo(() => nodes.filter(node => node.type === 'sensor').map(node => node.id), [nodes]);
   const query = useQuery({
