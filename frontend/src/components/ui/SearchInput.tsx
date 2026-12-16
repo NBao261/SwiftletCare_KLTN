@@ -15,12 +15,13 @@ export default function SearchInput({ value, onChange, className, ...props }: Se
     <div className="relative">
       <Input
         icon={<IconSearch width={16} height={16} />}
-        aria-label={tr(props['aria-label'] ?? props.placeholder)}
         value={value}
         onChange={e => onChange(e.target.value)}
         // Có chữ = đang lọc → viền xanh như SelectMenu (khi đang gõ vẫn là viền focus charcoal)
         className={cn('pr-9 max-sm:py-3', value && 'border-accent-600', className)}
         {...props}
+        // Sau {...props} để aria-label gốc (tiếng Việt) không đè bản đã dịch
+        aria-label={tr(props['aria-label'] ?? props.placeholder)}
       />
       {value && (
         <button
