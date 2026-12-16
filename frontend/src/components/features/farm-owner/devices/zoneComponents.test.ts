@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import {
-  buildZoneComponents, latestReadingByNode, summarizeGroup, type DeviceCheck,
+  buildZoneComponents, groupVerdict, latestReadingByNode, summarizeGroup, type DeviceCheck,
 } from '@/components/features/farm-owner/devices/zoneComponents';
 import type { Alert, DeviceStatus, SensorNode, TelemetryRecord } from '@/types';
 
@@ -180,7 +180,7 @@ describe('buildZoneComponents', () => {
 });
 
 describe('summarizeGroup', () => {
-  it('counts running, off, faulty (offline included), waiting and unchecked units', () => {
+  it('counts running, off, faulty (offline included) and units whose state is unknown, by reason', () => {
     const items = [
       { nodeId: 'a', deviceId: 'a', status: 'on' as const },
       { nodeId: 'b', deviceId: 'b', status: 'ok' as const, value: 28 },
@@ -191,6 +191,26 @@ describe('summarizeGroup', () => {
       { nodeId: 'g', deviceId: 'g', status: 'stale' as const },
       { nodeId: 'h', deviceId: 'h', status: 'unchecked' as const },
     ];
-    expect(summarizeGroup(items)).toEqual({ running: 2, off: 1, faulty: 2, waiting: 2, unchecked: 1 });
+    expect(summarizeGroup(items)).toEqual({ running: 2, off: 1, faulty: 2, unknown: { noData: 1, stale: 1, unchecked: 1 } });
+  });
+});
+
+describe('groupVerdict', () => {
+  const unit = (status: 'on' | 'off' | 'fault' | 'pending' | 'noData' | 'stale' | 'unchecked') => ({ nodeId: status, deviceId: status, status });
+
+  it('says no fault only when every unit is known to run or be off', () => {
+    expect(groupVerdict(summarizeGroup([unit('on'), unit('off')]))).toBe('allGood');
+    expect(groupVerdict(summarizeGroup([unit('on'), unit('pending')]))).toBe('pending');
+  });
+
+  it('names why the state is unknown instead of saying no fault', () => {
+    expect(groupVerdict(summarizeGroup([unit('pending')]))).toBe('pending');
+    expect(groupVerdict(summarizeGroup([unit('noData')]))).toBe('noData');
+    expect(groupVerdict(summarizeGroup([unit('stale')]))).toBe('stale');
+    expect(groupVerdict(summarizeGroup([unit('pending'), unit('stale')]))).toBe('unknown');
+  });
+
+  it('puts a fault first', () => {
+    expect(groupVerdict(summarizeGroup([unit('fault'), unit('pending')]))).toBe('faulty');
   });
 });

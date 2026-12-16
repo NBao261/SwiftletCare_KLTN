@@ -6,7 +6,7 @@ import { isOutsideRange, metricThresholdRange } from '@/components/features/farm
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { COMPONENT_STATUS_CLASS } from '@/components/features/farm-owner/devices/devices.constants';
 import {
-  READING_FIELD, SENSOR_KINDS, summarizeGroup, type ComponentGroup, type ComponentItem, type ComponentKind, type ComponentStatus,
+  READING_FIELD, SENSOR_KINDS, groupVerdict, summarizeGroup, type ComponentGroup, type ComponentItem, type ComponentKind, type ComponentStatus,
 } from '@/components/features/farm-owner/devices/zoneComponents';
 import { METRIC_BY_KEY, thresholdRange } from '@/components/features/farm-owner/farms/farmStructure.constants';
 import { NO_VALUE } from '@/constants/display';
@@ -109,11 +109,16 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
   const { t, num } = useTranslation(devicesDict);
   const RowIcon = metricOf(group.kind)?.icon ?? ACTUATOR_ICON[group.kind];
   const summary = summarizeGroup(group.items);
-  const isUnchecked = summary.unchecked > 0 && summary.faulty === 0;
+  const verdict = groupVerdict(summary);
+  // Lý do chưa biết đã nằm ở nhãn tổng thì không nhắc lại bên cạnh
+  const showUnknown = verdict === 'unknown' || summary.running + summary.off > 0;
+  const { pending = 0, noData = 0, stale = 0 } = summary.unknown;
   const parts = [
     summary.running > 0 && t(runningKey(group.kind), { n: num(summary.running) }),
     summary.off > 0 && t('summary.off', { n: num(summary.off) }),
-    summary.waiting > 0 && t('summary.waiting', { n: num(summary.waiting) }),
+    showUnknown && pending > 0 && t('summary.pending', { n: num(pending) }),
+    showUnknown && noData > 0 && t('summary.waiting', { n: num(noData) }),
+    showUnknown && stale > 0 && t('summary.stale', { n: num(stale) }),
   ].filter(Boolean);
 
   let pill = (
@@ -122,15 +127,15 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
       {t('summary.allGood')}
     </span>
   );
-  if (isUnchecked) {
+  if (verdict !== 'allGood' && verdict !== 'faulty') {
     pill = (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-warmGray">
         <span className="h-2 w-2 rounded-full bg-gray-300" />
-        {t('component.unchecked')}
+        {verdict === 'unknown' ? t('summary.unknown') : t(`component.${verdict}`)}
       </span>
     );
   }
-  if (summary.faulty > 0) {
+  if (verdict === 'faulty') {
     pill = (
       <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold', COMPONENT_STATUS_CLASS.fault.text)}>
         <span className={cn('h-2 w-2 rounded-full', COMPONENT_STATUS_CLASS.fault.dot)} />

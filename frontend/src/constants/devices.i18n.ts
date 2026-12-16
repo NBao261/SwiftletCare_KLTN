@@ -253,6 +253,9 @@ const vi = {
   'summary.off': '{n} đang tắt',
   'summary.faulty': '{n} lỗi',
   'summary.waiting': '{n} chưa có số đo',
+  'summary.pending': '{n} chờ kết nối',
+  'summary.stale': '{n} số đo đã cũ',
+  'summary.unknown': 'Chưa rõ tình trạng',
   'summary.allGood': 'Không có lỗi',
   'group.note': 'Tính từ số đo 15 phút trước lúc kiểm tra, trạng thái rơ-le, loa và cảnh báo đang mở.',
 
@@ -638,6 +641,9 @@ const en: Record<DevicesKey, string> = {
   'summary.off': '{n} off',
   'summary.faulty': '{n} faulty',
   'summary.waiting': '{n} without reading',
+  'summary.pending': '{n} waiting to connect',
+  'summary.stale': '{n} with an old reading',
+  'summary.unknown': 'State unknown',
   'summary.allGood': 'No fault',
   'group.note': 'Status is derived from the readings of the 15 minutes before the check, the relay and speaker state of the controller and the open alerts.',
 
