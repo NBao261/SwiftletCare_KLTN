@@ -1,11 +1,10 @@
 import { useState } from 'react'
-import { Alert as NativeAlert, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert as NativeAlert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useLocalSearchParams, useNavigation } from 'expo-router'
-import { Image } from 'expo-image'
 import { InfoIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatRow } from '@/components/analytics/StatRow'
-import { PhotoViewerModal } from '@/components/common/PhotoViewerModal'
+import { PhotoThumbnails } from '@/components/common/PhotoThumbnails'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
 import { TechnicianInstallationDeviceCard } from '@/components/work-order/TechnicianInstallationDeviceCard'
@@ -54,7 +53,6 @@ import {
 } from '@/utils/workOrder.utils'
 
 const DETAIL_SKELETON_HEIGHT = 240
-const PHOTO_SIZE = 96
 
 /** Chi tiết phiếu công việc của kỹ thuật viên (OPS-FR-002, ALERT-FR-018): đầu màn là bước tiếp theo, rồi nhà, người tạo, cảnh báo
  * gốc, các mốc, thiết bị của phiếu lắp đặt (MF-09), checklist (phiếu phòng ngừa, lắp đặt), kết cục và thiết bị thay từ kho (quét nhãn
@@ -75,8 +73,6 @@ export function TechnicianWorkOrderDetail() {
   const startWorkOrder = useStartWorkOrder()
   const { houseById } = useZoneDirectory()
   const [isDoneOpen, setDoneOpen] = useState(false)
-  // Ảnh tại chỗ đang xem cỡ lớn; null là đóng
-  const [photoIndex, setPhotoIndex] = useState<number | null>(null)
   const user = useAuthStore(state => state.user)
   const [isRefreshing, setRefreshing] = useState(false)
   const workOrder = detailQuery.data ?? null
@@ -213,25 +209,7 @@ export function TechnicianWorkOrderDetail() {
                 {workOrder.work_note}
               </Text>
             ) : null}
-            {photoUrls.length > 0 && (
-              <View style={styles.photos}>
-                {photoUrls.map((url, index) => (
-                  <Pressable
-                    key={url}
-                    onPress={() => setPhotoIndex(index)}
-                    accessibilityRole="imagebutton"
-                    accessibilityLabel={t('Ảnh {n}', { n: index + 1 })}
-                    accessibilityHint={t('Xem ảnh cỡ lớn')}
-                  >
-                    <Image
-                      source={{ uri: url }}
-                      style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
-                      contentFit="cover"
-                    />
-                  </Pressable>
-                ))}
-              </View>
-            )}
+            {photoUrls.length > 0 && <PhotoThumbnails photoUrls={photoUrls} />}
           </Card>
         )}
 
@@ -361,7 +339,6 @@ export function TechnicianWorkOrderDetail() {
           }}
         />
       )}
-      <PhotoViewerModal photoUrls={detailQuery.data?.photo_urls ?? []} index={photoIndex} onClose={() => setPhotoIndex(null)} />
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.xxl * 2} />}
     </View>
   )
@@ -374,8 +351,6 @@ const styles = StyleSheet.create({
   hint: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   gap: { gap: Spacing.sm },
   links: { gap: Spacing.sm },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: Radius.sm },
   historyRow: { gap: Spacing.xs, paddingTop: Spacing.sm },
   actions: { padding: Spacing.lg, borderTopWidth: BorderWidth.hairline },
   flex: { flex: 1 },

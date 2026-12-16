@@ -14,6 +14,19 @@ export interface BirdCountDailyResult {
   note?: string
 }
 
+// Quy mô đàn của một kỳ (ANALYTICS-FR-002): period là ngày đầu tuần "YYYY-MM-DD" hoặc tháng "YYYY-MM"; days là số ngày đủ phiên
+export interface FlockPeriod {
+  period: string
+  days: number
+  mean_morning_exit: number
+  change_pct: number | null
+}
+
+// GET /analytics/bird-count/trends — chỉ phần quy mô đàn mà app dùng
+export interface BirdCountTrendsResult {
+  flock_trend?: { weekly: FlockPeriod[]; monthly: FlockPeriod[] }
+}
+
 // Một khung 5 phút của cả nhà (VISION-FR-017) — khung không có chim thì backend không trả
 export interface BirdCountBucket {
   bucket_start: string
@@ -73,6 +86,8 @@ export interface EnvSummaryResult {
   to: string
   bucketMs: number
   series: EnvSeriesPoint[]
+  // Số khí cao nhất của cả khoảng: đường trung bình theo khung làm mất đợt vượt ngắn; chưa có số đo thì null
+  stats?: { nh3_max?: number | null; co2_max?: number | null } | null
   // Rỗng khi farm không có toạ độ hoặc chưa lấy được thời tiết
   outdoor: OutdoorWeatherPoint[]
 }
@@ -197,16 +212,31 @@ export interface MetricForecast {
   mae60: number | null
 }
 
+export type ForecastMetric = 'humidity' | 'temperature'
+
+// Chỉ số còn trong ngưỡng nhưng dự báo vượt trong 60 phút tới: chiều vượt, ngưỡng, giá trị và số phút tới lúc vượt
+export interface PredictedBreach {
+  metric: ForecastMetric
+  direction: 'above' | 'below'
+  limit: number
+  value: number
+  minutes_ahead: number
+}
+
 // GET /analytics/forecast — chỉ số null khi chưa đủ 2 giờ dữ liệu hoặc số cuối quá cũ
 export interface ForecastResult {
   horizonMinutes: number
   bucketMinutes: number
   humidity: MetricForecast | null
   temperature: MetricForecast | null
+  // Ngưỡng của Zone mà dự báo so vào
+  thresholds: Record<ForecastMetric, { min: number; max: number }>
+  predicted: PredictedBreach | null
 }
 
-// Ba hệ số được gợi ý (ANALYTICS-FR-010)
-export type SuggestedTuning = Pick<FuzzyTuning, 'fuzzy_humidity_band' | 'fuzzy_temp_band' | 'fuzzy_fan_dry_level'>
+// Ba hệ số được gợi ý (ANALYTICS-FR-010); chu kỳ điều khiển chỉ có khi gợi ý nhằm giảm đóng cắt (BR-48)
+export type SuggestedTuning = Pick<FuzzyTuning, 'fuzzy_humidity_band' | 'fuzzy_temp_band' | 'fuzzy_fan_dry_level'> &
+  Partial<Pick<FuzzyTuning, 'fuzzy_window_sec'>>
 
 // GET /analytics/control/suggestion — chỉ đọc; suggestion null thì reason nói lý do
 export interface ControlSuggestion {
@@ -214,7 +244,19 @@ export interface ControlSuggestion {
   model: { r2: number; samples: number; days: number } | null
   suggestion: SuggestedTuning | null
   reason: string | null
-  predicted?: { in_range_now: number; in_range_suggested: number; misting_now: number; misting_suggested: number }
+  predicted?: {
+    in_range_now: number
+    in_range_suggested: number
+    misting_now: number
+    misting_suggested: number
+    // Số lần bật tắt mỗi ngày và chu kỳ ngắn dự kiến, hiện tại / gợi ý (BR-48)
+    switches_misting_now?: number
+    switches_misting_suggested?: number
+    switches_ventilation_now?: number
+    switches_ventilation_suggested?: number
+    short_cycles_now?: number
+    short_cycles_suggested?: number
+  }
 }
 
 // Nguyên nhân một lần đổi relay (ENV-FR-031) — khớp enum cause của GET /analytics/relay-log

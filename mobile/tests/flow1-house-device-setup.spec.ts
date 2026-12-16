@@ -1,12 +1,12 @@
 import { expect, test, type TestInfo } from '@playwright/test'
-import { AndroidDevice, connectAndroidDevice } from './helpers/androidDevice'
+import { AndroidDevice, connectAndroidDevice, type Label } from './helpers/androidDevice'
 import { APP_URL, AVD_NAME, EXPO_GO_PACKAGE } from './helpers/androidEnv'
 import { goToTab, signIn, signOut } from './helpers/appSession'
 import { decommissionDevices, ensureFarmHouse, signInAsOwner, stockDevices, type StockedDevice } from './helpers/deviceStock'
 
 // Flow 1 — lắp thiết bị vào nhà có sẵn, Farm Owner trên app native (Expo Go, máy ảo Pixel_9):
 // Trang trại → Trại yến Phước hậu → nhà Chính → ⚙ Cài đặt nhà → Khu vực: thêm bộ điều khiển (FARM-FR-003)
-// → Nhà: thêm camera AI (FARM-FR-004) → danh sách nhà đếm thêm 2 thiết bị.
+// → Nhà: thêm camera AI (FARM-FR-004), để sau bước nhập địa chỉ camera IP → danh sách nhà đếm thêm 2 thiết bị.
 // Farm và nhà dựng qua API trên database e2e ở máy nếu chưa có (bản trên Atlas không dùng cho test);
 // nhãn nhập tay vì máy ảo không quét được QR; thiết bị không có thật nên dừng ở bước "Đã đăng ký" của tiến trình (FARM-FR-012).
 // Xong test thì gỡ hai thiết bị vừa lắp. Tên file xếp sau hai spec kia (Playwright chạy theo tên file)
@@ -39,7 +39,11 @@ async function readHouseDeviceTotal(): Promise<number> {
 }
 
 // Bảng thêm thiết bị mở ở bước quét: chuyển sang nhập tay, gõ hai mã trên nhãn rồi đăng ký
-async function registerByTypedLabel(stocked: StockedDevice, place: string): Promise<void> {
+// Câu đầu bước địa chỉ camera IP của bảng thêm thiết bị (FARM-FR-004b)
+const CAMERA_SOURCE_HINT = /^Nhập địa chỉ camera IP ở cửa nhà yến/
+
+// expected: nhãn của bước sau khi đăng ký; mặc định câu báo đã đăng ký (camera thì sang bước địa chỉ camera trước)
+async function registerByTypedLabel(stocked: StockedDevice, place: string, expected?: Label): Promise<void> {
   // Bảng vừa mở còn trượt lên: chạm lúc đó rơi vào nền mờ phía sau và đóng bảng, nên chờ bảng đứng yên rồi mới chạm;
   // chạm không ăn (link còn đó, chưa có ô nhập) thì chạm lại
   await device.waitFor('Nhập tay mã trên nhãn')
@@ -53,7 +57,12 @@ async function registerByTypedLabel(stocked: StockedDevice, place: string): Prom
   // Bàn phím ảo che nút đăng ký nên ẩn trước khi bấm
   await device.hideKeyboard()
   await device.tap('Đăng ký thiết bị')
-  await device.waitFor(`Đã đăng ký ${stocked.deviceId} vào ${place}`, { timeout: 30_000 })
+  await device.waitFor(expected ?? `Đã đăng ký ${stocked.deviceId} vào ${place}`, { timeout: 30_000 })
+}
+
+// Tiến trình setup (FARM-FR-012) trong bảng thêm thiết bị; nút Xong ghim ở đáy bảng, sát mép dưới màn (màn này không có thanh tab)
+// nên bấm thẳng, không qua scrollTo
+async function expectSetupProgress(): Promise<void> {
   // Tiến trình setup: đã đăng ký xong, thiết bị chưa gửi tín hiệu nào
   await device.waitFor('Đã đăng ký')
   await device.waitFor('Đã kết nối')
@@ -103,9 +112,9 @@ test.describe('Flow 1: lắp thiết bị vào nhà Chính của Trại yến Ph
       await capture(testInfo, 'add-controller-scan')
 
       await registerByTypedLabel(controller, PLACE.zoneName)
+      // Controller có thêm hướng dẫn cài Wi-Fi ở chế độ AP (FARM-FR-003b)
+      await expectSetupProgress()
       await capture(testInfo, 'controller-registered')
-      // Controller có thêm hướng dẫn cài Wi-Fi ở chế độ AP (FARM-FR-003b); nút Xong ghim ở đáy bảng, sát mép dưới màn
-      // (màn này không có thanh tab) nên bấm thẳng, không qua scrollTo
       await device.tap('Xong')
       await device.scrollTo(new RegExp(`^${escapeRegExp(controller.deviceId)}: `), 12)
       await capture(testInfo, 'zone-controllers')
@@ -120,10 +129,16 @@ test.describe('Flow 1: lắp thiết bị vào nhà Chính của Trại yến Ph
       await device.tap('Thêm camera')
       await device.waitFor('Nhập tay mã trên nhãn')
 
-      await registerByTypedLabel(camera, PLACE.houseName)
-      await capture(testInfo, 'camera-registered')
-      // Địa chỉ camera IP (FARM-FR-004b) không nằm trong flow này
+      // Bước địa chỉ camera IP nằm ngay trong bảng (FARM-FR-004b), để sau vẫn đi tiếp tới tiến trình
+      await registerByTypedLabel(camera, PLACE.houseName, CAMERA_SOURCE_HINT)
+      await capture(testInfo, 'camera-source')
+      // Nút "Để sau" nằm dưới ô địa chỉ, ở đáy bảng
+      await device.scrollTo('Để sau')
       await device.tap('Để sau')
+      await device.waitFor(`Đã đăng ký ${camera.deviceId} vào ${PLACE.houseName}`)
+      await expectSetupProgress()
+      await capture(testInfo, 'camera-registered')
+      await device.tap('Xong')
       await device.scrollTo(new RegExp(`^${escapeRegExp(camera.deviceId)}: `), 12)
       await capture(testInfo, 'house-cameras')
     })

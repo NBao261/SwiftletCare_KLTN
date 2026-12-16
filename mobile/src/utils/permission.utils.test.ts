@@ -24,6 +24,12 @@ describe('canPerform', () => {
     }
   })
 
+  it('chủ trại và kỹ thuật viên chọn được ảnh từ thư viện, chuyên gia không gửi ảnh', () => {
+    expect(canPerform(buildUser('FARM_OWNER'), 'pickPhotoFromLibrary')).toBe(true)
+    expect(canPerform(buildUser('FARM_TECHNICIAN'), 'pickPhotoFromLibrary')).toBe(true)
+    expect(canPerform(buildUser('DOMAIN_EXPERT'), 'pickPhotoFromLibrary')).toBe(false)
+  })
+
   it('kỹ thuật viên nhận máy của kế hoạch lắp đặt nhưng không lập kế hoạch', () => {
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'receiveInstallation')).toBe(true)
     expect(canPerform(buildUser('FARM_TECHNICIAN'), 'manageInstallationPlan')).toBe(false)

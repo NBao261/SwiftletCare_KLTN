@@ -17,6 +17,8 @@ const KILOGRAM_DIGITS = 2
 interface HarvestRunRowProps {
   run: HarvestRun
   hasDivider: boolean
+  // Dòng phụ: tên nhà (khi xem mọi nhà) và người ghi; không truyền thì không hiện
+  caption?: string
   // Mở form sửa (canEditHarvestRun) hoặc chi tiết chỉ xem
   onPress?: () => void
   // Người dùng sửa được lần thu này: gợi ý cho trình đọc màn hình là "Sửa", không thì "Xem"
@@ -24,14 +26,14 @@ interface HarvestRunRowProps {
 }
 
 // Một lần thu trong danh sách: ngày thu, các loại yến, số tổ, tổng kg; còn lô chờ xác nhận thì có nhãn như web ("Chờ xác nhận")
-export function HarvestRunRow({ run, hasDivider, onPress, canEdit }: HarvestRunRowProps) {
+export function HarvestRunRow({ run, hasDivider, caption, onPress, canEdit }: HarvestRunRowProps) {
   const palette = usePalette()
   const dateText = formatVietnamDateOf(run.harvest_date)
   const typesText = run.nestTypes.map(getNestTypeLabel).join(' · ')
   const nestsText = t('{n} tổ', { n: formatDecimal(run.nest_count) })
   const kilogramsText = `${formatDecimal(run.weight_grams / GRAMS_PER_KILOGRAM, KILOGRAM_DIGITS)} kg`
   const pendingText = t('Chờ xác nhận')
-  const accessibilityLabel = [dateText, typesText, nestsText, kilogramsText, run.isPending ? pendingText : null]
+  const accessibilityLabel = [dateText, typesText, nestsText, kilogramsText, caption, run.isPending ? pendingText : null]
     .filter(Boolean)
     .join(', ')
 
@@ -51,6 +53,11 @@ export function HarvestRunRow({ run, hasDivider, onPress, canEdit }: HarvestRunR
         <Text variant="small" color={palette.textSecondary} numberOfLines={2}>
           {`${typesText} · ${nestsText}`}
         </Text>
+        {caption && (
+          <Text variant="small" color={palette.textSecondary} numberOfLines={1}>
+            {caption}
+          </Text>
+        )}
         {run.isPending && (
           <View style={styles.status}>
             <View style={[styles.dot, { backgroundColor: palette.statusWait }]} />

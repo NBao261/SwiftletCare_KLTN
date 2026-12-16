@@ -6,8 +6,10 @@ import { t } from '@/utils/i18n.utils'
 const ALL_HOUSES_ID = 'all-houses'
 // Dòng "Tất cả trang trại" trong bảng chọn trang trại; id không trùng id Mongo của farm nào
 const ALL_FARMS_ID = 'all-farms'
+// Dòng "Tất cả khu vực" trong bảng chọn khu vực; id không trùng id Mongo của zone nào
+const ALL_ZONES_ID = 'all-zones'
 
-interface FarmHouseFilterBarProps {
+export interface FarmHouseFilterBarProps {
   farms: Farm[]
   // null: đang xem tất cả trang trại (chỉ khi có allFarms)
   farm: Farm | null
@@ -21,6 +23,12 @@ interface FarmHouseFilterBarProps {
   // Cho chọn "Tất cả trang trại" (màn Phiếu công việc, Bảo trì định kỳ mở từ ô Trang chủ); đang xem tất cả trang trại thì ô Nhà ghi
   // "Tất cả nhà" và không bấm được, chọn một farm trước rồi mới chọn nhà
   allFarms?: { label: string; onSelect: () => void }
+  // Có thì thêm ô Khu vực khi đang xem một nhà (màn Thiết bị, như bộ lọc Farm › Nhà › Zone của web); zoneId null = tất cả khu vực
+  zoneFilter?: {
+    zones: readonly { _id: string; name: string }[]
+    zoneId: string | null
+    onSelectZone: (zoneId: string | null) => void
+  }
 }
 
 // Hàng lọc Trang trại ▾ · Nhà ▾ dưới tiêu đề màn Sức khoẻ và báo cáo, màn Thu hoạch (phạm vi lấy từ useFarmHouseScope), màn Phiếu công
@@ -34,8 +42,10 @@ export function FarmHouseFilterBar({
   onSelectHouse,
   allHouses,
   allFarms,
+  zoneFilter,
 }: FarmHouseFilterBarProps) {
   const isAllFarms = farm === null
+  const zone = zoneFilter?.zones.find(item => item._id === zoneFilter.zoneId) ?? null
   const canPickHouse = !isAllFarms && houses.length > 0 && (house !== null || allHouses !== undefined)
   const houseText = isAllFarms
     ? t('Tất cả nhà')
@@ -79,6 +89,23 @@ export function FarmHouseFilterBar({
           },
           disabled: !canPickHouse,
         },
+        ...(zoneFilter && house
+          ? [
+              {
+                key: 'zone',
+                label: t('Khu vực đang xem'),
+                value: zone?.name ?? t('Tất cả khu vực'),
+                sheetTitle: t('Chọn khu vực'),
+                options: [
+                  { id: ALL_ZONES_ID, label: t('Tất cả khu vực') },
+                  ...zoneFilter.zones.map(item => ({ id: item._id, label: item.name })),
+                ],
+                selectedId: zone?._id ?? ALL_ZONES_ID,
+                onSelect: (zoneId: string) => zoneFilter.onSelectZone(zoneId === ALL_ZONES_ID ? null : zoneId),
+                disabled: zoneFilter.zones.length === 0,
+              },
+            ]
+          : []),
       ]}
     />
   )

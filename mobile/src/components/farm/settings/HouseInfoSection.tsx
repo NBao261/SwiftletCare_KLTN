@@ -365,11 +365,12 @@ export function HouseInfoSection(props: HouseInfoSectionProps) {
         {
           text: t('Xoá'),
           style: 'destructive',
+          // mutateAsync chứ không mutate: xoá xong, danh sách nhà tải lại làm mục này rời màn trước khi callback của mutate kịp chạy,
+          // nên màn đứng ở "Không tìm thấy nhà yến"; promise vẫn trả về dù mục đã rời màn
           onPress: () =>
-            deleteHouse.mutate(house._id, {
-              onSuccess: onDeleted,
-              onError: error => NativeAlert.alert(t('Không xoá được'), getStructureErrorMessage(error, 'house')),
-            }),
+            deleteHouse
+              .mutateAsync(house._id)
+              .then(onDeleted, error => NativeAlert.alert(t('Không xoá được'), getStructureErrorMessage(error, 'house'))),
         },
       ],
     )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { isValidEmail, isValidPassword, isValidClockTime } from '@/utils/validation.utils'
+import { getNewPasswordError, isValidClockTime, isValidEmail } from '@/utils/validation.utils'
 
 describe('isValidEmail', () => {
   it('nhận email đúng dạng, bỏ khoảng trắng hai đầu', () => {
@@ -14,10 +14,12 @@ describe('isValidEmail', () => {
   })
 })
 
-describe('isValidPassword', () => {
-  it('đúng luật backend: tối thiểu 8 ký tự', () => {
-    expect(isValidPassword('1234567')).toBe(false)
-    expect(isValidPassword('12345678')).toBe(true)
+describe('getNewPasswordError', () => {
+  it('đúng luật backend: từ 8 đến 72 ký tự', () => {
+    expect(getNewPasswordError('a'.repeat(7))).toBe('Tối thiểu 8 ký tự')
+    expect(getNewPasswordError('a'.repeat(8))).toBeNull()
+    expect(getNewPasswordError('a'.repeat(72))).toBeNull()
+    expect(getNewPasswordError('a'.repeat(73))).toBe('Tối đa 72 ký tự')
   })
 })
 

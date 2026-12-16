@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals'
 import type { Role, User } from '@/types'
 import {
+  RETURN_TO_DEVICES,
   RETURN_TO_HOME,
   RETURN_TO_NOTIFICATIONS,
   buildAlertReturnTo,
@@ -9,6 +10,7 @@ import {
   buildWorkOrderReturnTo,
   findHouseScreenBelow,
   getBirdTrendTarget,
+  getScreenInstanceId,
   isPreviousRoute,
   isRootStackReturnTo,
   isSafeReturnTo,
@@ -20,6 +22,7 @@ describe('isSafeReturnTo', () => {
     expect(isSafeReturnTo(buildHouseReturnTo('house-1'))).toBe(true)
     expect(isSafeReturnTo(buildAlertReturnTo('alert-1'))).toBe(true)
     expect(isSafeReturnTo(RETURN_TO_NOTIFICATIONS)).toBe(true)
+    expect(isSafeReturnTo(RETURN_TO_DEVICES)).toBe(true)
   })
 
   it('từ chối chuỗi rỗng, không phải chuỗi, link ngoài và đường dẫn lạ', () => {
@@ -75,10 +78,10 @@ describe('getBirdTrendTarget', () => {
   // Tài khoản mẫu chỉ khác nhau ở role
   const buildUser = (role: Role) => ({ _id: 'user-1', role }) as User
 
-  it('kỹ thuật viên mở tab Lịch sử của màn nhà, chủ trại và chuyên gia mở Phân tích › Đàn chim', () => {
+  it('kỹ thuật viên mở trang Phân tích của nhà, chủ trại và chuyên gia mở tab Phân tích, cùng mục Đàn chim', () => {
     expect(getBirdTrendTarget(buildUser('FARM_TECHNICIAN'), 'house-1', '/notifications')).toEqual({
-      pathname: '/(tabs)/farms/[houseId]',
-      params: { houseId: 'house-1', tab: 'history', returnTo: '/notifications' },
+      pathname: '/house-analytics',
+      params: { houseId: 'house-1', tab: 'birds', returnTo: '/notifications' },
     })
     const ownerTarget = { pathname: '/(tabs)/analytics', params: { houseId: 'house-1', tab: 'birds', returnTo: '/alerts' } }
     expect(getBirdTrendTarget(buildUser('FARM_OWNER'), 'house-1', '/alerts')).toEqual(ownerTarget)
@@ -185,5 +188,26 @@ describe('buildWorkOrderReturnTo', () => {
     expect(buildWorkOrderReturnTo('w1')).toBe('/work-orders/w1')
     expect(isSafeReturnTo(buildWorkOrderReturnTo('w1'))).toBe(true)
     expect(isRootStackReturnTo(buildWorkOrderReturnTo('w1'))).toBe(true)
+  })
+})
+
+describe('getScreenInstanceId', () => {
+  it('cùng màn, cùng tham số (thứ tự nào cũng được) thì cùng khoá', () => {
+    expect(getScreenInstanceId('work-orders/index', { allFarms: '1', houseId: 'h1' })).toBe(
+      getScreenInstanceId('work-orders/index', { houseId: 'h1', allFarms: '1' }),
+    )
+  })
+
+  it('khác tên màn hay khác một tham số là màn khác', () => {
+    const key = getScreenInstanceId('alert/[alertId]', { alertId: 'a1' })
+    expect(getScreenInstanceId('alert/[alertId]', { alertId: 'a2' })).not.toBe(key)
+    expect(getScreenInstanceId('alert/[alertId]', { alertId: 'a1', returnTo: '/devices' })).not.toBe(key)
+    expect(getScreenInstanceId('work-orders/[workOrderId]', { workOrderId: 'a1' })).not.toBe(key)
+  })
+
+  it('bỏ tham số nội bộ expo-router thêm vào và tham số undefined', () => {
+    expect(
+      getScreenInstanceId('maintenance/index', { __internal_expo_router_no_animation: true, planId: undefined, allFarms: '1' }),
+    ).toBe(getScreenInstanceId('maintenance/index', { allFarms: '1' }))
   })
 })

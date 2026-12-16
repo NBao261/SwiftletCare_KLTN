@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
-import { CaretRightIcon, GraduationCapIcon, WarningCircleIcon } from 'phosphor-react-native'
+import { CaretRightIcon, CpuIcon, GraduationCapIcon, WarningCircleIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
@@ -221,6 +221,8 @@ export function HouseCheckBoard() {
                 badgeCount={pendingWork.summarize({ farmId: farm._id, isFarmLevel: true }).total}
               />
             )}
+            {/* Mọi thiết bị của các trang trại, chỉ xem (G-36) */}
+            <IconButton icon={CpuIcon} label={t('Thiết bị')} onPress={() => router.push('/devices')} />
             <BellButton />
           </View>
         }

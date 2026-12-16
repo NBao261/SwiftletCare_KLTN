@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import { CaretDownIcon, CaretUpIcon, PlusIcon, XIcon } from 'phosphor-react-native'
+import { CaretDownIcon, CaretUpIcon, CheckCircleIcon, CircleIcon, PlusIcon, XIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
@@ -14,13 +14,17 @@ import { useRecentInstallationPlans } from '@/hooks/installation/useRecentInstal
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { InstallationPlanInput, Zone } from '@/types'
 import {
+  DEFAULT_CHECKLIST_ITEMS,
   EXTRA_CHECKLIST_MAX_LENGTH,
   MAX_CAMERAS_PER_HOUSE,
   MAX_EXTRA_CHECKLIST,
   PLAN_NOTE_MAX_LENGTH,
   PRESET_CHECKLIST_ITEMS,
   type PlanForm,
+  getChecklistCount,
   getChecklistSuggestions,
+  getPlannedKinds,
+  toggleSkippedItem,
   toPlanInput,
   validatePlanForm,
 } from '@/utils/installationPlan.utils'
@@ -47,7 +51,7 @@ interface InstallationPlanFormSheetProps {
 }
 
 // Lập hoặc sửa kế hoạch lắp đặt (FARM-FR-016): chọn Zone lắp Bộ điều khiển (mỗi Zone một bộ), số camera đếm chim của nhà (0–2),
-// ghi chú cho Quản trị viên và mục checklist thêm cho mọi phiếu lắp đặt; lưu thành nháp, gửi ở trang kế hoạch.
+// ghi chú cho Quản trị viên, mục kiểm có sẵn giữ hay bỏ và mục thêm cho mọi phiếu lắp đặt; lưu thành nháp, gửi ở trang kế hoạch.
 // Màn mở sheet bằng key mới mỗi lần để form lấy lại giá trị đầu
 export function InstallationPlanFormSheet({
   visible,
@@ -88,6 +92,7 @@ export function InstallationPlanFormSheet({
     PRESET_CHECKLIST_ITEMS.map(item => t(item)),
   )
   const formError = validatePlanForm(form)
+  const plannedKinds = getPlannedKinds(form)
   const isEveryZoneTaken = zones.length > 0 && zones.every(zone => takenZoneIds.has(zone._id))
 
   const toggleZone = (zoneId: string) =>
@@ -192,14 +197,61 @@ export function InstallationPlanFormSheet({
           maxLength={PLAN_NOTE_MAX_LENGTH}
         />
 
+        {/* Mục kiểm có sẵn của từng loại máy đang lắp: bỏ chọn thì phiếu lắp đặt không có mục đó, như web */}
+        <View style={styles.field}>
+          <Text variant="body" weight="semiBold">
+            {t('Danh sách kiểm lắp đặt')}
+          </Text>
+          <Text variant="small" color={palette.textSecondary}>
+            {plannedKinds.length > 0
+              ? t('Kỹ thuật viên chỉ thấy các mục được chọn ở đây.')
+              : t('Chọn thiết bị cần lắp ở trên để chọn mục kiểm.')}
+          </Text>
+          {plannedKinds.map(kind => (
+            <View key={kind} style={[styles.picker, { borderColor: palette.border }]}>
+              <View style={styles.pickerRow}>
+                <Text variant="body" weight="semiBold" style={styles.flex}>
+                  {kind === 'SENSOR' ? t('Bộ điều khiển') : t('Camera đếm chim')}
+                </Text>
+                <Text variant="small" color={palette.textSecondary}>
+                  {t('{n} mục mỗi thiết bị', { n: getChecklistCount(form, kind) })}
+                </Text>
+              </View>
+              {DEFAULT_CHECKLIST_ITEMS[kind].map((item, index) => {
+                const isKept = !form.skipChecklist[kind].includes(index)
+                const MarkIcon = isKept ? CheckCircleIcon : CircleIcon
+                return (
+                  <Pressable
+                    key={item}
+                    style={[styles.pickerRow, { borderTopWidth: BorderWidth.hairline, borderTopColor: palette.divider }]}
+                    onPress={() =>
+                      setForm(current => ({
+                        ...current,
+                        skipChecklist: toggleSkippedItem(current.skipChecklist, kind, index),
+                      }))
+                    }
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isKept }}
+                    accessibilityLabel={t(item)}
+                  >
+                    <MarkIcon
+                      size={20}
+                      color={isKept ? palette.text : palette.textSecondary}
+                      weight={isKept ? 'fill' : 'regular'}
+                    />
+                    <Text variant="body" color={isKept ? undefined : palette.textSecondary} style={styles.flex}>
+                      {t(item)}
+                    </Text>
+                  </Pressable>
+                )
+              })}
+            </View>
+          ))}
+        </View>
+
         <View style={styles.field}>
           <Text variant="body" weight="semiBold">
             {t('Mục checklist thêm cho mọi phiếu lắp đặt')}
-          </Text>
-          <Text variant="small" color={palette.textSecondary}>
-            {t(
-              'Hệ thống đã có sẵn các mục: ảnh vị trí lắp, ảnh dây và nguồn, mọi cảm biến có số đo, nhãn còn đọc được (camera: ảnh vị trí, thấy rõ lỗ ra vào, nhãn). Không cần gõ lại.',
-            )}
           </Text>
           {form.extraChecklist.map((item, index) => (
             <View key={index} style={styles.extraRow}>

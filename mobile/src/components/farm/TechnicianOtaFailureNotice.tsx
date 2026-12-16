@@ -10,6 +10,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { SensorNode } from '@/types'
 import { getOtaRetryErrorMessage } from '@/utils/apiError.utils'
 import { getOtaFailureCause } from '@/utils/device.utils'
+import { getOtaPendingText } from '@/utils/deviceWork.utils'
 import { t } from '@/utils/i18n.utils'
 
 interface TechnicianOtaFailureNoticeProps {
@@ -31,7 +32,7 @@ export function TechnicianOtaFailureNotice({ controller }: TechnicianOtaFailureN
       <View style={[styles.box, { backgroundColor: palette.surfaceStrong }]}>
         <ArrowsClockwiseIcon size={20} color={palette.textSecondary} />
         <Text variant="small" color={palette.textSecondary} style={styles.flex}>
-          {t('Đang cập nhật lên firmware {version}. Bộ điều khiển tự khởi động lại khi xong.', { version: pending.version })}
+          {getOtaPendingText(pending)}
         </Text>
       </View>
     )

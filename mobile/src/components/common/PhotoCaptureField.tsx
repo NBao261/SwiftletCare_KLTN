@@ -35,8 +35,8 @@ interface PhotoCaptureFieldProps {
 }
 
 // Ô ảnh của form tại chỗ (ALERT-FR-018, EXPERT-FR-021): chụp bằng camera sau (expo-camera), xem ảnh nhỏ, bỏ ảnh; chưa cấp quyền
-// camera thì hỏi ngay trong khung chụp. Chủ trại còn chọn được ảnh có sẵn trong thư viện (expo-image-picker, như ô chọn file của
-// web: JPEG/PNG/WebP, tối đa 5 MB mỗi ảnh). Ảnh chỉ nằm ở file tạm trên máy tới khi form gửi đi
+// camera thì hỏi ngay trong khung chụp. Chủ trại và kỹ thuật viên còn chọn được ảnh có sẵn trong thư viện (expo-image-picker, như ô
+// chọn file của web: JPEG/PNG/WebP, tối đa 5 MB mỗi ảnh). Ảnh chỉ nằm ở file tạm trên máy tới khi form gửi đi
 export function PhotoCaptureField({ photos, onChange, maxPhotos, disabled = false }: PhotoCaptureFieldProps) {
   const palette = usePalette()
   const insets = useSafeAreaInsets()

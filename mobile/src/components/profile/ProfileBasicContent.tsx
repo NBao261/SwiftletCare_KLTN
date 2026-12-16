@@ -5,6 +5,7 @@ import Constants from 'expo-constants'
 import {
   ArrowCounterClockwiseIcon,
   BellIcon,
+  BellRingingIcon,
   EnvelopeSimpleIcon,
   GlobeIcon,
   IdentificationBadgeIcon,
@@ -144,8 +145,8 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
           />
         </Card>
 
-        {/* Thông báo trong app (chuông) cho mọi role; nhận push trên máy này (ALERT-FR-002) chỉ kỹ thuật viên — chuyên gia không nhận
-          push, Telegram */}
+        {/* Thông báo trong app (chuông) cho mọi role; cài đặt thông báo và nhận push trên máy này (ALERT-FR-002, 005) chỉ kỹ thuật
+          viên — chuyên gia không nhận push, Telegram */}
         {(canViewBell || canReceivePush) && (
           <HomeSection isCompact title={t('Thông báo')}>
             <Card style={styles.listCard}>
@@ -155,6 +156,15 @@ export function ProfileBasicContent({ user, language, isSwitching, onSwitchLangu
                   label={t('Thông báo trong app')}
                   onPress={() => router.push('/notifications')}
                   hasDivider={canReceivePush}
+                />
+              )}
+              {canReceivePush && (
+                <ProfileRow
+                  icon={BellRingingIcon}
+                  label={t('Cài đặt thông báo')}
+                  caption={t('Push, Telegram, kênh theo mức cảnh báo')}
+                  onPress={() => router.push('/notification-settings')}
+                  hasDivider
                 />
               )}
               {canReceivePush && <PushDeviceRow onMessage={message => Alert.alert(message)} />}

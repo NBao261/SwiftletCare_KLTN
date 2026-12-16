@@ -37,20 +37,12 @@ import { useAuthStore } from '@/stores/authStore'
 import type { MaintenancePlan } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { getMaintenanceEquipmentLabel } from '@/utils/label.utils'
-import { MAINTENANCE_TABS, getMaintenanceTabState, type MaintenanceTab } from '@/utils/maintenance.utils'
+import { MAINTENANCE_TAB_LABELS, MAINTENANCE_TABS, getMaintenanceTabState, type MaintenanceTab } from '@/utils/maintenance.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
 const SKELETON_ROWS = 3
 const ROW_SKELETON_HEIGHT = 88
-
-// Tên tab, cùng web
-const TAB_LABELS: Record<MaintenanceTab, string> = {
-  due: 'Cần bảo trì',
-  SCHEDULED: 'Đã lên lịch',
-  active: 'Tất cả kế hoạch',
-  RETIRED: 'Đã xoá',
-}
 
 // Bảng đang mở trên màn: chi tiết, form tạo / sửa, bảng ⋯, góp ý
 type OpenSheet =
@@ -300,7 +292,8 @@ function MaintenanceOperationsScreen() {
             placement="card"
             options={MAINTENANCE_TABS.map(id => ({
               id,
-              label: id === 'due' && dueCount > 0 ? `${t(TAB_LABELS[id])} (${dueCount})` : t(TAB_LABELS[id]),
+              label:
+                id === 'due' && dueCount > 0 ? `${t(MAINTENANCE_TAB_LABELS[id])} (${dueCount})` : t(MAINTENANCE_TAB_LABELS[id]),
             }))}
             selectedId={tab}
             onSelect={setTab}

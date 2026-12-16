@@ -83,18 +83,79 @@ export function getDeviceIdError(raw: string): string | null {
 // Khởi động lại từ xa chỉ với firmware từ bản này (backend trả 501 khi cũ hơn, COMMAND_SUPPORT_SINCE), như web
 export const RESTART_SUPPORT_SINCE = '1.4.0'
 
-// Vì sao chưa khởi động lại từ xa được, như web; null là gửi được. Phiên bản không đúng dạng x.y.z coi như chưa hỗ trợ (backend
-// cũng vậy)
+// Firmware nhận lệnh khởi động lại từ xa: từ RESTART_SUPPORT_SINCE trở lên. Phiên bản không đúng dạng x.y.z coi như chưa hỗ trợ
+// (backend cũng vậy)
+export function supportsRemoteRestart(version: string | undefined): boolean {
+  if (!version || !/^\d+\.\d+\.\d+$/.test(version)) return false
+  return compareFirmwareVersions(version, RESTART_SUPPORT_SINCE) >= 0
+}
+
+// Vì sao chưa khởi động lại từ xa được, như web; null là gửi được
 export function getRestartBlockReason(controller: Pick<SensorNode, 'status' | 'firmware_version'>): string | null {
   if (controller.status !== 'ONLINE') return t('Chỉ khởi động lại được khi thiết bị đang trực tuyến')
-  const version = controller.firmware_version
-  if (!version || !/^\d+\.\d+\.\d+$/.test(version) || compareFirmwareVersions(version, RESTART_SUPPORT_SINCE) < 0) {
+  if (!supportsRemoteRestart(controller.firmware_version)) {
     return t('Firmware {version} chưa nhận lệnh khởi động lại từ xa, cần bản {min} trở lên', {
-      version: version || '_',
+      version: controller.firmware_version || '_',
       min: RESTART_SUPPORT_SINCE,
     })
   }
   return null
+}
+
+// Chất lượng sóng Wi-Fi theo RSSI, cùng ngưỡng với web (lib/helpers.ts wifiQuality)
+export type WifiQuality = 'excellent' | 'good' | 'fair' | 'weak'
+
+const WIFI_EXCELLENT_MIN_DBM = -55
+const WIFI_GOOD_MIN_DBM = -67
+const WIFI_FAIR_MIN_DBM = -75
+
+const WIFI_QUALITY_LABELS: Record<WifiQuality, string> = {
+  excellent: 'Rất tốt',
+  good: 'Tốt',
+  fair: 'Khá',
+  weak: 'Yếu',
+}
+
+// Chưa có số RSSI (thiết bị chưa gửi heartbeat) thì null
+export function getWifiQuality(rssi: number | undefined): WifiQuality | null {
+  if (rssi === undefined) return null
+  if (rssi >= WIFI_EXCELLENT_MIN_DBM) return 'excellent'
+  if (rssi >= WIFI_GOOD_MIN_DBM) return 'good'
+  if (rssi >= WIFI_FAIR_MIN_DBM) return 'fair'
+  return 'weak'
+}
+
+// Dòng sóng Wi-Fi ở chi tiết thiết bị: "Tốt · -60 dBm"; chưa có số thì "_"
+export function formatWifiSignal(rssi: number | undefined): string {
+  const quality = getWifiQuality(rssi)
+  return quality === null ? '_' : `${t(WIFI_QUALITY_LABELS[quality])} · ${rssi} dBm`
+}
+
+// Lý do khởi động gần nhất do ESP32 báo (esp_reset_reason, firmware từ 1.4.0, FARM-FR-006), chữ như web (reset.*)
+const RESET_REASON_LABELS: Readonly<Record<string, string | undefined>> = {
+  POWERON: 'Cấp nguồn',
+  EXT: 'Nút khởi động lại',
+  SW: 'Lệnh khởi động lại hoặc cập nhật firmware',
+  PANIC: 'Lỗi phần mềm',
+  INT_WDT: 'Thiết bị bị treo',
+  TASK_WDT: 'Thiết bị bị treo',
+  WDT: 'Thiết bị bị treo',
+  DEEPSLEEP: 'Thức dậy từ chế độ ngủ',
+  BROWNOUT: 'Sụt áp nguồn',
+  SDIO: 'Thẻ nhớ (SDIO)',
+}
+
+// Khởi động lại ngoài ý muốn (treo, lỗi phần mềm, sụt áp): đáng kiểm tra nguồn và firmware, tô cam như web
+const UNEXPECTED_RESET_REASONS = new Set(['PANIC', 'INT_WDT', 'TASK_WDT', 'WDT', 'BROWNOUT'])
+
+// Chưa có lý do (thiết bị chưa gửi heartbeat có chẩn đoán) thì "_"; lý do lạ thì "Không rõ"
+export function getResetReasonLabel(reason: string | undefined): string {
+  if (!reason) return '_'
+  return t(RESET_REASON_LABELS[reason] ?? 'Không rõ')
+}
+
+export function isUnexpectedReset(reason: string | undefined): boolean {
+  return reason !== undefined && UNEXPECTED_RESET_REASONS.has(reason)
 }
 
 const BYTES_PER_KB = 1024

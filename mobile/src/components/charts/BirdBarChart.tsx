@@ -8,7 +8,7 @@ import { usePalette } from '@/hooks/theme/usePalette'
 import type { BirdPeriodRow } from '@/utils/analytics.utils'
 import { formatDecimal } from '@/utils/number.utils'
 import { t } from '@/utils/i18n.utils'
-import { getYAxisLabelWidth } from '@/utils/chart.utils'
+import { getNiceMax, getYAxisLabelWidth } from '@/utils/chart.utils'
 
 const NO_OF_SECTIONS = 3
 // Khoảng giữa hai cột Ra/Về của cùng một kỳ
@@ -25,13 +25,6 @@ interface BirdBarChartProps {
   formatLabel: (row: BirdPeriodRow) => string
   // Chạm cột của một kỳ (theo ngày: mở số đếm 5 phút của ngày đó)
   onPressRow?: (row: BirdPeriodRow) => void
-}
-
-// Số chia trục vừa đẹp: làm tròn lên bội của lũy thừa 10 gần nhất
-function getNiceMax(value: number): number {
-  if (value <= 0) return 10
-  const magnitude = 10 ** Math.floor(Math.log10(value))
-  return Math.ceil(value / magnitude) * magnitude
 }
 
 // Đàn chim theo kỳ (ANALYTICS-FR-002): cột đôi Ra (chuỗi chính) / Về (chuỗi phụ), kỳ thiếu phiên tô xám, nhãn kỳ tự vẽ đủ chữ;

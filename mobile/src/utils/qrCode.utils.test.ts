@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals'
-import { parseDeviceLabel, parseZoneCode } from '@/utils/qrCode.utils'
+import { getScanKey, parseDeviceLabel, parseZoneCode } from '@/utils/qrCode.utils'
 
 describe('parseDeviceLabel', () => {
   it('đọc đúng mã thiết bị và mã kích hoạt trên nhãn', () => {
@@ -32,5 +32,17 @@ describe('parseZoneCode', () => {
   it('không phải mã tầng thì null', () => {
     expect(parseZoneCode('swiftletcare://claim?d=a&k=b')).toBeNull()
     expect(parseZoneCode('swiftletcare://zone?z=')).toBeNull()
+  })
+})
+
+describe('getScanKey', () => {
+  it('nhãn thiết bị chỉ còn mã thiết bị, không giữ mã kích hoạt', () => {
+    const key = getScanKey('swiftletcare://claim?d=node_002&k=DEMO-NODE-0002')
+    expect(key).toBe('claim:node_002')
+    expect(key).not.toContain('DEMO-NODE-0002')
+  })
+
+  it('mã khác giữ nguyên chữ đã bỏ khoảng trắng', () => {
+    expect(getScanKey(' swiftletcare://zone?z=zone-1 ')).toBe('swiftletcare://zone?z=zone-1')
   })
 })

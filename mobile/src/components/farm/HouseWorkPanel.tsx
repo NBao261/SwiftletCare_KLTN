@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { CaretRightIcon, PackageIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
+import { HouseYieldRow } from '@/components/farm/HouseYieldRow'
 import { ZoneAlertRow } from '@/components/farm/ZoneAlertRow'
 import { HealthDayRow } from '@/components/health/HealthDayRow'
 import { HomeLinkRow } from '@/components/home/HomeLinkRow'
@@ -87,7 +88,8 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
   const plansQuery = useInstallationPlans(canManageInstallation ? house._id : '')
   const openPlan = splitPlans(plansQuery.data ?? []).open
   const planProgress = openPlan ? getPlanProgress(openPlan) : null
-  const { zoneById } = useZoneDirectory()
+  const { zoneById, isLoading: isZonesLoading } = useZoneDirectory()
+  const houseZoneIds = [...zoneById.values()].filter(zone => zone.house_id === house._id).map(zone => zone._id)
   const sensorNodesQuery = useSensorNodes()
   const cameraNodesQuery = useCameraNodes()
   const hasNoDevice =
@@ -342,6 +344,8 @@ export function HouseWorkPanel({ house }: HouseWorkPanelProps) {
           </WorkBlock>
         </HomeSection>
       )}
+      {/* Sản lượng tháng này của nhà, chạm mở các lần thu (HARVEST-FR-001) */}
+      {!isZonesLoading && <HouseYieldRow farmId={house.farm_id} houseId={house._id} zoneIds={houseZoneIds} />}
     </View>
   )
 }

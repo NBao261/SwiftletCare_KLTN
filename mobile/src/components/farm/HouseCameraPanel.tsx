@@ -32,8 +32,9 @@ import { useVideoZoom } from '@/hooks/device/useVideoZoom'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
 import { usePalette } from '@/hooks/theme/usePalette'
 import { useFarmPrefsStore } from '@/stores/farmPrefsStore'
-import type { BirdCountToday, CameraNode } from '@/types'
-import { formatBirdCountRows, getCameraStatusBadge, isForbiddenError } from '@/utils/camera.utils'
+import type { CameraNode } from '@/types'
+import { getCameraStatusBadge, isForbiddenError } from '@/utils/camera.utils'
+import { formatTimeAgo } from '@/utils/date.utils'
 import { withSimulatedLabel } from '@/utils/device.utils'
 import { t } from '@/utils/i18n.utils'
 
@@ -45,7 +46,6 @@ const PLAY_BUTTON_SIZE = 56
 
 interface HouseCameraPanelProps {
   cameras: CameraNode[]
-  today: BirdCountToday | undefined
   isLoading: boolean
   isError: boolean
   onRetry: () => void
@@ -53,9 +53,9 @@ interface HouseCameraPanelProps {
   isActive: boolean
 }
 
-// Khung camera ghim đầu Màn B (VISION-FR-013): live stream đã vẽ khung chim, số chim hôm nay đè lên video,
-// thu gọn được thành thanh 48 px, xem toàn màn xoay ngang; nhà có 2 cửa thì chọn camera
-export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, isActive }: HouseCameraPanelProps) {
+// Khung camera ghim đầu Màn B (VISION-FR-013): live stream đã vẽ khung chim, số chim hôm nay nằm ở dải số dưới khung
+// (không đè lên video, user 16/12/2026), thu gọn được thành thanh 48 px, xem toàn màn xoay ngang; nhà có 2 cửa thì chọn camera
+export function HouseCameraPanel({ cameras, isLoading, isError, onRetry, isActive }: HouseCameraPanelProps) {
   const palette = usePalette()
   const { width: windowWidth } = useWindowDimensions()
   const { userId, prefs } = useFarmPrefs()
@@ -83,7 +83,6 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
   })
   const { status } = useEvent(player, 'statusChange', { status: player.status })
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing })
-  const countRows = formatBirdCountRows(today)
   // Chỉ tự ẩn khi đang phát; tạm dừng hoặc chưa có video thì giữ đến khi người dùng chạm khung
   const controls = useAutoHideControls(isPlaying)
   const zoom = useVideoZoom(controls.toggle)
@@ -100,9 +99,17 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
   const getMessage = (): { text: string; onRetry?: () => void } | null => {
     if (isError) return { text: t('Không tải được camera'), onRetry }
     if (!camera) return { text: t('Nhà chưa lắp camera') }
-    if (!isOnline) return { text: t('Camera mất kết nối'), onRetry }
+    // Chờ kết nối lần đầu khác mất kết nối; mất kết nối thì kèm lúc nhận tín hiệu cuối, như danh sách thiết bị
+    if (camera.status === 'PENDING') return { text: t('Camera chờ kết nối lần đầu'), onRetry }
+    if (!isOnline) {
+      const text = camera.last_heartbeat
+        ? t('Camera mất kết nối, tín hiệu cuối {time}', { time: formatTimeAgo(camera.last_heartbeat) })
+        : t('Camera mất kết nối')
+      return { text, onRetry }
+    }
     if (isForbiddenError(streamQuery.error)) return { text: t('Bạn không có quyền xem camera này') }
-    if (streamQuery.isError || status === 'error') return { text: t('Không mở được luồng video'), onRetry: () => streamQuery.refetch() }
+    if (streamQuery.isError || status === 'error')
+      return { text: t('Không mở được luồng video'), onRetry: () => streamQuery.refetch() }
     return null
   }
   const message = getMessage()
@@ -185,7 +192,10 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
       )}
       {/* Lớp mực mờ phủ khung khi thanh điều khiển hiện, như YouTube */}
       {!isFullscreen && (
-        <Animated.View pointerEvents="none" style={[styles.fill, { backgroundColor: palette.videoDim }, controls.animatedStyle]} />
+        <Animated.View
+          pointerEvents="none"
+          style={[styles.fill, { backgroundColor: palette.videoDim }, controls.animatedStyle]}
+        />
       )}
       {!message && autoplay.isWaitingForPlay && (
         <View style={styles.center}>
@@ -193,7 +203,7 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
         </View>
       )}
 
-      {/* Góc trên trái: trạng thái và số chim hôm nay; góc trên phải: thu gọn, toàn màn */}
+      {/* Góc trên trái: trạng thái camera; góc trên phải: thu gọn, toàn màn */}
       {camera && (
         <View style={styles.topLeft} pointerEvents="none">
           <View style={[styles.badge, { backgroundColor: palette.surface }]}>
@@ -202,9 +212,6 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
               {statusText}
             </Text>
           </View>
-          <Text variant="small" weight="bold" color={palette.primary} style={[styles.shadowText, { textShadowColor: palette.inverse }]}>
-            {`${countRows.exitText} · ${countRows.entryText}`}
-          </Text>
         </View>
       )}
       {/* Thanh điều khiển ở mọi trạng thái, kể cả khi chưa có camera: một cột dọc mép phải (thu gọn khung, phóng to,
@@ -253,7 +260,6 @@ export function HouseCameraPanel({ cameras, today, isLoading, isError, onRetry, 
       <CameraFullscreenModal
         visible={isFullscreen}
         player={player}
-        countRows={countRows}
         message={message?.text ?? null}
         onRetry={message?.onRetry}
         onClose={() => setFullscreen(false)}
@@ -297,5 +303,4 @@ const styles = StyleSheet.create({
   },
   dot: { width: DOT_SIZE, height: DOT_SIZE, borderRadius: Radius.full },
   chip: { borderRadius: Radius.full, paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs },
-  shadowText: { textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
 })

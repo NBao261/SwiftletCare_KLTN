@@ -19,7 +19,12 @@ interface NamedRecord {
   name: string
 }
 
-async function request(method: 'GET' | 'POST', path: string, accessToken?: string, body?: unknown): Promise<unknown> {
+export async function request(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  accessToken?: string,
+  body?: unknown,
+): Promise<unknown> {
   const response = await fetch(`${API_URL}${path}`, {
     method,
     headers: {
@@ -33,17 +38,17 @@ async function request(method: 'GET' | 'POST', path: string, accessToken?: strin
   return (payload as { data?: unknown } | null)?.data
 }
 
-function readRecord(data: unknown): Record<string, unknown> {
+export function readRecord(data: unknown): Record<string, unknown> {
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Backend trả về không có data')
   return data as Record<string, unknown>
 }
 
-function readList<T>(data: unknown): T[] {
+export function readList<T>(data: unknown): T[] {
   if (!Array.isArray(data)) throw new Error('Backend trả về không phải danh sách')
   return data as T[]
 }
 
-async function signInAs(email: string): Promise<string> {
+export async function signInAs(email: string): Promise<string> {
   const data = readRecord(await request('POST', '/auth/login', undefined, { email, password: PASSWORD }))
   if (typeof data.accessToken !== 'string') throw new Error(`Đăng nhập ${email} không trả accessToken`)
   return data.accessToken

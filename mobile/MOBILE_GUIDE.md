@@ -80,6 +80,7 @@ Thay đổi code đi kèm: `runOnJS` → `scheduleOnRN` (`react-native-worklets`
 | `EXPO_PUBLIC_API_URL` | `http://localhost:3000` | Route không có tiền tố (`/auth/login`, `/farms`…). Emulator Android: `http://10.0.2.2:3000`; máy thật: IP LAN của máy chạy backend. |
 | `EXPO_PUBLIC_WS_URL`  | `ws://localhost:3000`   | Socket.io, đổi host giống dòng trên.                                                                                                |
 | `EXPO_PUBLIC_STREAM_URL` | `http://localhost:8888` | Gốc HLS của MediaMTX cho live stream camera AI (`expo-video`, token 60 giây — VISION-FR-013). MediaMTX phải bật HLS; đổi host giống dòng trên. |
+| `EXPO_PUBLIC_VIETMAP_API_KEY` | trống | Khoá Vietmap cho bản đồ vị trí trang trại, như `VITE_VIETMAP_API_KEY` của web; trống thì dùng OpenStreetMap. Bản đồ chạy trong WebView ở `https://localhost/`: khoá giới hạn theo tên miền phải cho phép `localhost`. |
 
 App khoá chiều dọc (`app/_layout.tsx`, `expo-screen-orientation`); riêng nút toàn màn của camera ở tab Trang trại (`components/farm/CameraFullscreenModal.tsx`) khoá ngang rồi trả lại dọc khi đóng. `expo-network` cho biết đang dùng Wi-Fi hay dữ liệu di động để quyết camera có tự phát không. Thêm `expo-video`, `expo-screen-orientation`, `expo-network` là gói native: sau khi kéo code phải `npm ci` rồi `npm run android` để build lại app.
 
@@ -97,7 +98,7 @@ Mọi biến `EXPO_PUBLIC_*` bị đóng vào app — không đặt secret ở �
 
 | Thiếu                                                                                                                                                                                 | Cần cho                                                                    | Việc                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `react-native-maps` có trong `package.json` nhưng không dùng: bản đồ ghim toạ độ trang trại là Leaflet + OpenStreetMap trong `react-native-webview` (`components/farm/LocationMap.tsx`), như web, không cần API key | Report 4 §5.4 chưa ghi bản đồ trên mobile | gỡ `react-native-maps`; Bảo cập nhật Report 4 §5.4, §3.1 |
+| `react-native-maps` có trong `package.json` nhưng không dùng: bản đồ ghim toạ độ trang trại là Leaflet + ô bản đồ Vietmap trong `react-native-webview` (`components/farm/LocationMap.tsx`), như web, khoá `EXPO_PUBLIC_VIETMAP_API_KEY` (trống thì OpenStreetMap) | Report 4 §5.4 chưa ghi bản đồ trên mobile | gỡ `react-native-maps`; Bảo cập nhật Report 4 §5.4, §3.1 |
 | FCM: chưa có `google-services.json` (`android.googleServicesFile`), backend chưa có endpoint nhận token trong `api-spec.yaml`                                                         | push (ALERT-FR-002)                                                        | chờ backend (G-10); không tự đặt endpoint                                                                                               |
 | `ENDPOINTS` chưa có: `/notifications`, `/alerts/{id}/verdict`, `/devices/camera-nodes/{id}/stream-token`, `/devices/sensor-nodes/{id}/relay-override` | thông báo trong app, kiểm chứng, báo cáo, live stream, chế độ tay | thêm khi làm màn, đúng `api-spec.yaml`                                                                                                  |
 | `.env.example` còn ghi "SRS §9.1"                                                                                                                                                     | —                                                                          | đổi thành `docs/api/api-spec.yaml`                                                                                                      |
@@ -136,7 +137,7 @@ mobile/
    │                             #   [notificationId] (chi tiết thông báo; quyết định của chuyên gia kèm Hoạt động chuyên gia bên dưới). ‹ quay về màn đã mở (useGoBackOrHome)
    │  └─ health/                 # index = "Sức khoẻ và báo cáo" (hàng lọc Trang trại ▾ · Nhà ▾ có Tất cả nhà; ?houseId, ?tab) ·
    │                             #   report/[reportId] = chi tiết một báo cáo như trang chi tiết của web (tóm tắt, kết luận, các ngày có ghi ngày, theo Zone) · [dayId] = chấm ngày còn chờ: trạng thái + lý do của hệ thống ở trên, rồi xác nhận hoặc sửa (BR-31 Report 3 4.2.14, BR-37) · hoặc chi tiết ngày
-   │  └─ harvests/               # index = "Thu hoạch" như web (hàng lọc Trang trại ▾ · Nhà ▾; ?houseId): dải số đợt gần nhất · quý · năm, ghi, sửa, xoá lần thu,
+   │  └─ harvests/               # index = "Thu hoạch" như web (hàng lọc Trang trại ▾ · Nhà ▾, có "Tất cả nhà"; ?houseId): dải số đợt gần nhất · quý · năm, ghi, sửa, xoá lần thu,
    │                             #   chủ trại xác nhận lần thu DRAFT trong HarvestRunSheet (SF-04, G-26); khối "Chu kỳ thu" (HARVEST-FR-007, chỉ đọc);
    │                             #   mở từ mục Thu hoạch ở Trang chủ, nút "Các lần thu" của tab Sản lượng và lời nhắc kết luận mùa vụ (cycleId: mở sẵn Chu kỳ thu);
    │                             #   biểu đồ sản lượng tháng / quý / năm ở cuối (HarvestTab của Phân tích)
@@ -191,7 +192,7 @@ mobile/
    │  ├─ common/                 # FormKeyboardToolbar (thanh ‹ › Xong trên bàn phím của các trang cài đặt) · ReasonSheet (nhập lý do bắt buộc: mở lại, huỷ phiếu, từ chối khuyến nghị) · ComingSoonAction (thao tác backend chưa có API, nhãn "Sắp có") · RelayIcon (icon theo loại relay — Trang chủ và tab Trang trại) · BellButton (chuông duy nhất của Trang chủ, tab Trang trại và tab Cảnh báo: số = thông báo chưa đọc + cảnh báo chưa xác nhận, mở màn chuông) · ZoomableView (zoom và chạm hiện/ẩn thanh điều khiển trên khung camera)
    │  ├─ farm/                   # tab Trang trại — Màn A: FarmCard (nền trắng, hai vòng Ink ở góc dưới phải — CardRings, bánh răng chỉ icon; một farm: số nhà, khu vực, thiết bị online, cảnh báo theo cấp; bấm mở FarmHouseList, bánh răng mở Cài đặt farm); FarmHouseList + HouseCard (nền trắng, hai vòng Lime quanh bánh răng ở góc trên phải, sao ghim trước tên nhà như ★ của web, bánh răng riêng ở góc — nhà ghim lên đầu, lưu ở backend theo tài khoản, chung web; một nhà: khu vực, thiết bị online, cảnh báo đang mở; bấm mở Màn B, bánh răng mở Thông tin nhà);
    │  │                          #   Nhà yến (kỹ thuật viên, nhà được giao): TechnicianHouseList · TechnicianHouseCard (tình trạng, thiết bị online, ca của tôi)
-   │  │                          #   FarmHouseFilterBar (hàng lọc Trang trại ▾ · Nhà ▾ của màn health/, harvests/);
+   │  │                          #   FarmHouseFilterBar (hàng lọc Trang trại ▾ · Nhà ▾ của màn health/, harvests/; phiếu công việc, bảo trì, khuyến nghị của chuyên gia lấy phạm vi từ hooks/farm/useFarmHouseFilter);
    │  │                          #   Màn B: HouseCameraPanel (ghim đầu, thu gọn 48 px) · CameraFullscreenModal · CameraControlColumn (cột nút dọc mép phải, nút 40 icon 24 nét rỗng — khung nhỏ và toàn màn dùng chung) · CellularPlaybackPrompt · HouseZoneFilterBar (hàng lọc Zone ▾ dưới thanh trên, không đổi nhà) · BirdCountStrip ·
    │  │                          #   ZoneAlertRow · SensorTileGrid · CollapsibleSection · ActuatorSection · RelayControlSheet ·
    │  │                          #   DeviceDetailSheet (chi tiết thiết bị, mở từ danh sách thiết bị của Cài đặt nhà) · ActionMenuSheet (bảng thao tác của nút ⋮)
@@ -267,6 +268,7 @@ mobile/
    │  │                          #   auth · farm · device · telemetry · alert · analytics · notification · healthReport · harvest · workOrder · maintenance · recommendation · invitation
    │  ├─ socket/                 # socketClient.ts (Socket.io realtime)
    │  ├─ notification/           # pushNotification.ts (quyền, FCM device token, kênh Android alerts)
+   │  ├─ share/                  # shareFile.ts: ghi tệp PDF, CSV vào bộ nhớ đệm rồi mở bảng chia sẻ của máy
    │  ├─ storage/                # preferenceStorage.ts: lựa chọn trên máy (không bí mật) lưu file JSON bằng expo-file-system, làm storage của Zustand persist
    │  └─ session/                # localSession.ts: startRealtimeIfReady (mở realtime khi có phiên) · clearLocalSession (đăng xuất / hết phiên: ngắt socket, xoá cache, badge, token)
    ├─ stores/                    # authStore.ts · alertStore.ts · connectionStore.ts · languageStore.ts · farmPrefsStore.ts (zustand; farmPrefs lưu file trên máy theo tài khoản:
@@ -279,7 +281,7 @@ mobile/
                                  #   alertList (sắp xếp, lọc, đếm theo mức, nhắc lại) · alertDetail (tự đóng, nội dung riêng theo loại) · qrCode (nhãn thiết bị, mã tầng) · settingsSection (khoá mục cài đặt, quyền sửa từng mục) · settingsValidation (khoảng hợp lệ của ngưỡng, hệ số, tham số phát hiện, toạ độ — lấy từ api-spec và backend)
 ```
 
-**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà yến · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — kỹ thuật viên không có màn Phân tích: số liệu của nó ở tab Lịch sử của màn nhà, lối vào xu hướng đàn chim lấy đích ở `getBirdTrendTarget` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
+**Menu theo role:** sửa duy nhất `src/constants/roleTabs.ts` (`ROLE_TABS`): mỗi mục gồm `name` (thư mục route trong `(tabs)/`), `title`, `icon` (Phosphor). Farm Owner và Domain Expert giữ 5 tab Trang chủ · Trang trại · Cảnh báo · Phân tích · Tài khoản; kỹ thuật viên cùng mẫu thanh tab, menu riêng Trang chủ · Nhà yến · Cảnh báo · Công việc · Tài khoản (M-15, 03/12/2026; backend chỉ trả nhà được giao). Role không có trong `ROLE_TABS` thì không vào được app (Admin dùng web). Route không thuộc role bị ẩn (`hidden`); Expo Router 58 đưa route tab bị ẩn về tab đầu, nên không mở tab mà role không có — kỹ thuật viên không có tab Phân tích: số liệu hằng ngày ở tab Lịch sử của màn nhà, phân tích một nhà mở thành trang `house-analytics` ở stack gốc (13/12/2026), lối vào xu hướng đàn chim lấy đích ở `getBirdTrendTarget` (`utils/navigation.utils.ts`). Thanh tab không hiện số trên tab nào: số cảnh báo chưa xác nhận chỉ ở chuông và trong tab Cảnh báo (user, 2026-11-20).
 
 ### 2.1 Luồng theo role trên mobile
 
@@ -408,13 +410,13 @@ Kỹ thuật viên — (tabs)   cùng mẫu thanh tab, menu riêng (M-15, 03/12/
 │                          Chờ duyệt / Đã đóng / Tất cả) | Bảo trì định kỳ (chỉ xem: Cần bảo trì ở trên, Kế hoạch theo lịch bên dưới, chạm mở
 │                          sheet kế hoạch; ?planId mở sẵn một kế hoạch)
 │                          ─► work-orders/[id] = TechnicianWorkOrderDetail: bước tiếp theo, nhà, người được giao, người tạo, cảnh báo gốc, mốc,
-│                          checklist, kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — chạm ─► PhotoViewerModal xem lớn, vuốt qua ảnh),
+│                          checklist, kết quả tại chỗ (nguyên nhân, kết quả, lý do huỷ, ảnh — common/PhotoThumbnails, chạm ─► popup PhotoViewerModal, chạm ra ngoài là đóng; chủ trại và checklist cũng vậy),
 │                          lịch sử có tên người làm; Bắt đầu làm / Báo đã làm xong; không duyệt, mở lại, huỷ, giao lại. "Mở nhà yến" và "Xem kế
 │                          hoạch bảo trì" dùng router.dismissTo: về bộ tab đã có, không chồng thêm bản tab. Route work-orders/ và maintenance/ của
 │                          kỹ thuật viên mở cùng màn này (có nút ‹)
 └─ Tài khoản   profile     trang cơ bản dùng chung, thêm dòng nhận push
-   Không có màn Phân tích (03/12/2026, bỏ house-analytics): số liệu nằm ở tab Lịch sử của Màn B; cảnh báo LOW_RETURN_RATE "Đi tới" mở tab
-   đó (getBirdTrendTarget), thông báo báo cáo mở health/report/[reportId]. Ngoài tab: recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
+   Không có tab Phân tích: số liệu hằng ngày nằm ở tab Lịch sử của Màn B; phân tích đầy đủ của một nhà là trang house-analytics (TechnicianAnalyticsScreen,
+   user 13/12/2026) mở từ icon biểu đồ của màn nhà; cảnh báo LOW_RETURN_RATE "Đi tới" mở mục đàn chim của trang đó (getBirdTrendTarget), thông báo báo cáo mở health/report/[reportId]. Ngoài tab: recommendations (TechnicianRecommendations: mọi nhà được giao hoặc một nhà, chỉ xem, mở phiếu đã tạo)
 
 Domain Expert — (tabs)   cùng 5 tab và thanh tab với Farm Owner (nút tròn lime Cảnh báo ở giữa); Trang chủ, Trang trại, Phân tích dựng riêng
                          cho người chủ trại giao kiểm và chỉnh nhà yến (27/11/2026), Cảnh báo và Tài khoản dùng chung màn
@@ -788,7 +790,7 @@ Quy tắc ngắn: chữ nào **mở đầu một nhóm nội dung** (người đ
 
 ### 3.4 Bo góc, viền & khoảng cách
 
-- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai: chữ đè trên video live (số "Chim ra / Chim vào", nhãn LIVE trên camera của màn nhà) có bóng chữ `textShadow` màu `inverse` để đọc được trên mọi khung hình — chỉ cho chữ nằm trên video, không cho card hay nút. Ngoại lệ thứ ba (user, 06/12/2026): avatar chữ cái đầu (`components/common/UserAvatar.tsx`, Trang chủ và trang Tài khoản) có bóng đổ Ink (`avatarShadow`; Android `elevation`) cho nổi trên nền — chỉ avatar này, không cho card hay nút.
+- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai (user, 06/12/2026): avatar chữ cái đầu (`components/common/UserAvatar.tsx`, Trang chủ và trang Tài khoản) có bóng đổ Ink (`avatarShadow`; Android `elevation`) cho nổi trên nền — chỉ avatar này, không cho card hay nút.
 - `Radius` (theo ảnh mẫu, không còn `none`): `sm 8` (khối nhỏ bên trong card như dòng tiêu đề bảng, checkbox) · `md 16` (ô hành động nhanh, dòng danh sách, khối nhấn trong card, ô mã số) · `lg 24` (card, card tối nổi bật, sheet, hộp thoại, khối logo icon, góc thanh tab) · `full` (nút bấm, ô nhập, nút tròn icon, avatar, badge, chip).
 - `BorderWidth`: `hairline 0.5` (đường kẻ chia dòng) · `regular 1` (ô nhập) · `strong 1.5` (nút outline).
 - `Spacing`: `xs 4` · `sm 8` · `md 12` · `lg 16` (lề màn hình) · `xl 24` · `xxl 32`.

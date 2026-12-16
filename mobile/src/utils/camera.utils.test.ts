@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals'
 import type { BirdCountDay } from '@/types'
-import { buildHlsUrl, formatBirdCountRows, formatBirdDayFigures, getCameraCountSummary, getCameraStatusBadge } from '@/utils/camera.utils'
+import { buildHlsUrl, formatBirdDayFigures, getCameraCountSummary, getCameraStatusBadge } from '@/utils/camera.utils'
 
 // Số đếm một ngày tối thiểu cho test
 function buildDay(overrides: Partial<BirdCountDay>): BirdCountDay {
@@ -36,15 +36,6 @@ describe('getCameraCountSummary', () => {
   it('mới có phiên sáng thì số chim ra; chưa có gì thì báo chưa có số', () => {
     expect(getCameraCountSummary(buildDay({ has_morning: true, net_exit: 128 }))).toBe('128 chim ra')
     expect(getCameraCountSummary(undefined)).toBe('Chưa có số đếm hôm nay')
-  })
-})
-
-describe('formatBirdCountRows', () => {
-  it('có số thì ghi ≈ trước số (ước đếm); phiên chưa có thì ghi _', () => {
-    expect(formatBirdCountRows(buildDay({ has_morning: true, net_exit: 128 }))).toEqual({
-      exitText: 'Chim ra: ≈128',
-      entryText: 'Chim vào: _',
-    })
   })
 })
 

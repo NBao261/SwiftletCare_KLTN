@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NotificationSettingsContent } from '@/components/alert/NotificationSettingsContent'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Spacing } from '@/constants/theme'
+import { useRefreshCurrentUser } from '@/hooks/auth/useRefreshCurrentUser'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { usePalette } from '@/hooks/theme/usePalette'
@@ -23,6 +24,7 @@ export default function NotificationSettingsScreen() {
   const insets = useSafeAreaInsets()
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
+  useRefreshCurrentUser()
 
   if (!canPerform(user, 'editNotificationSettings')) return <Redirect href="/(tabs)/home" />
 

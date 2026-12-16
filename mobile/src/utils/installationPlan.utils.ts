@@ -37,16 +37,18 @@ export function isLineRemoved(line: Pick<InstallationPlanLine, 'node'>): boolean
   return Boolean(line.node?.decommissioned_at)
 }
 
-// Số thiết bị đang vận hành (không tính máy đã gỡ khỏi nhà, như web) trên tổng số dòng
+// Số thiết bị đã nhận, đang vận hành trên tổng số dòng; máy đã gỡ khỏi nhà không còn tính vào kế hoạch, như web và như lúc
+// backend đóng kế hoạch
 export function getPlanProgress(plan: Pick<InstallationPlan, 'devices'>): {
   commissioned: number
   received: number
   total: number
 } {
+  const lines = plan.devices.filter(line => !isLineRemoved(line))
   return {
-    commissioned: plan.devices.filter(line => line.state === 'COMMISSIONED' && !isLineRemoved(line)).length,
-    received: plan.devices.filter(line => Boolean(line.received_at)).length,
-    total: plan.devices.length,
+    commissioned: lines.filter(line => line.state === 'COMMISSIONED').length,
+    received: lines.filter(line => Boolean(line.received_at)).length,
+    total: lines.length,
   }
 }
 
@@ -74,6 +76,16 @@ export function isPlanShownToTechnician(plan: Pick<InstallationPlan, 'status'> |
 // Báo thiếu hay hỏng: dòng đã cấp máy mà máy chưa đăng ký, kế hoạch đang nhận máy (máy đã đăng ký thì đi luồng thay thiết bị)
 export function canReportLine(line: Pick<InstallationPlanLine, 'state'>, status: InstallationPlanStatus): boolean {
   return (status === 'ALLOCATED' || status === 'INSTALLING') && (line.state === 'ALLOCATED' || line.state === 'RECEIVED')
+}
+
+// Nút "Đã nhận" của một dòng, như web: máy đã cấp mà chưa nhận (kể cả đã đăng ký trước), hoặc đã nhận mà lỗi mở phiếu lắp đặt; phải
+// biết mã để đối chiếu với nhãn trên máy
+export function canReceiveLine(
+  line: Pick<InstallationPlanLine, 'device_id' | 'received_at' | 'work_order' | 'node'>,
+  status: InstallationPlanStatus,
+): boolean {
+  const isWaiting = (!line.received_at || !line.work_order) && !isLineRemoved(line)
+  return (status === 'ALLOCATED' || status === 'INSTALLING') && isWaiting && Boolean(line.device_id)
 }
 
 const PLAN_STATUS_LABELS: Record<InstallationPlanStatus, string> = {
@@ -132,8 +144,7 @@ export function isLineWaitingForUser(state: InstallationLineState): boolean {
   return state === 'ALLOCATED' || state === 'RECEIVED' || state === 'REPLACEMENT_REQUESTED'
 }
 
-// Form lập hoặc sửa kế hoạch: Zone nào lắp Bộ điều khiển, số camera, ghi chú, mục checklist thêm. skipChecklist không có ô trên
-// mobile (chọn trên web) nhưng phải giữ, vì backend ghi đè cả trường khi lưu
+// Form lập hoặc sửa kế hoạch: Zone nào lắp Bộ điều khiển, số camera, ghi chú, mục checklist thêm, mục có sẵn bị bỏ chọn
 export interface PlanForm {
   controllerZoneIds: string[]
   cameras: number
@@ -148,6 +159,38 @@ export const EMPTY_PLAN_FORM: PlanForm = {
   note: '',
   extraChecklist: [],
   skipChecklist: { SENSOR: [], CAMERA: [] },
+}
+
+// Mục checklist có sẵn của mỗi loại máy, đúng chữ và thứ tự của backend (skip_checklist gửi số thứ tự) và web; dịch qua t() khi hiện
+export const DEFAULT_CHECKLIST_ITEMS: Record<keyof SkipChecklist, readonly string[]> = {
+  SENSOR: ['Ảnh vị trí lắp Bộ điều khiển', 'Ảnh dây và nguồn', 'Mọi cảm biến đã nối và có số đo', 'Nhãn thiết bị còn đọc được'],
+  CAMERA: ['Ảnh vị trí Camera đếm chim', 'Camera thấy rõ lỗ ra vào', 'Nhãn thiết bị còn đọc được'],
+}
+
+// Loại máy kế hoạch đang lắp: chỉ hiện mục kiểm của loại có trong kế hoạch
+export function getPlannedKinds(form: Pick<PlanForm, 'controllerZoneIds' | 'cameras'>): (keyof SkipChecklist)[] {
+  const kinds: (keyof SkipChecklist)[] = []
+  if (form.controllerZoneIds.length > 0) kinds.push('SENSOR')
+  if (form.cameras > 0) kinds.push('CAMERA')
+  return kinds
+}
+
+// Bỏ hay chọn lại một mục có sẵn
+export function toggleSkippedItem(skipped: SkipChecklist, kind: keyof SkipChecklist, index: number): SkipChecklist {
+  const items = skipped[kind]
+  return {
+    ...skipped,
+    [kind]: items.includes(index)
+      ? items.filter(item => item !== index)
+      : [...items, index].sort((first, second) => first - second),
+  }
+}
+
+// Số mục kỹ thuật viên thấy trên một phiếu của loại máy đó, như web: mục có sẵn còn chọn cộng mục thêm, không lặp
+export function getChecklistCount(form: PlanForm, kind: keyof SkipChecklist): number {
+  const kept = DEFAULT_CHECKLIST_ITEMS[kind].filter((_, index) => !form.skipChecklist[kind].includes(index))
+  const extras = form.extraChecklist.map(item => item.trim()).filter(Boolean)
+  return new Set([...kept, ...extras]).size
 }
 
 // Mục checklist soạn sẵn, cùng chữ với web (frontend/src/constants/installation.i18n.ts preset.1…11, lấy từ

@@ -63,8 +63,10 @@ test.describe('Flow 3: điều khiển tay quạt của nhà Chính trên Pixel_
     })
 
     await test.step('Thiết bị chấp hành: bộ điều khiển online, quạt đang tự động', async () => {
-      await device.scrollTo(ACTUATORS, 8)
+      // Màn nhà không có thanh tab: khối nằm sát đáy vẫn bấm được, chỉ vuốt khi chưa thấy; mở ra thì các relay nằm dưới nên vuốt lên
+      if (!(await device.isVisible(ACTUATORS))) await device.scrollTo(ACTUATORS, 8)
       await device.tap(ACTUATORS)
+      await device.swipeUp()
       await device.waitFor(FAN_AUTO, { timeout: 30_000 })
       // Online thì dòng relay bấm được, không còn câu "chưa điều khiển được"
       expect(await device.isVisible(/chưa điều khiển được$/)).toBe(false)

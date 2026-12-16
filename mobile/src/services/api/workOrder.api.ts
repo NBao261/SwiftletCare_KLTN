@@ -1,6 +1,6 @@
 import { apiClient } from '@/services/api/apiClient'
 import { ENDPOINTS } from '@/constants/apiEndpoints'
-import type { ApiResponse, ChecklistItemInput, CompleteWorkOrderInput, WorkOrder, WorkOrderStatus } from '@/types'
+import type { ApiResponse, ChecklistItemInput, CompleteWorkOrderInput, OpsMetrics, WorkOrder, WorkOrderStatus } from '@/types'
 import { buildPhotoPart } from '@/utils/workOrder.utils'
 
 // Bộ lọc GET /work-orders: assigneeId 'me' = Work Order giao cho chính người gọi; open 'true' = chưa đóng, chưa huỷ
@@ -17,8 +17,16 @@ export interface WorkOrderListParams {
   limit?: number
 }
 
+// Tham số GET /work-orders/metrics: farm bắt buộc, nhà tuỳ chọn, khoảng [from, to) dạng ISO
+export interface OpsMetricsParams {
+  farmId: string
+  houseId?: string
+  from: string
+  to: string
+}
+
 // Bỏ trường trống để không gửi "undefined" lên query
-function toQuery(params: WorkOrderListParams): Record<string, string> {
+function toQuery(params: WorkOrderListParams | OpsMetricsParams): Record<string, string> {
   return Object.fromEntries(
     Object.entries(params)
       .filter(([, value]) => value !== undefined && value !== '')
@@ -40,6 +48,10 @@ export const workOrderApi = {
   // Mới mở trước, phân trang theo meta
   list: (params: WorkOrderListParams) =>
     apiClient.get<ApiResponse<WorkOrder[]>>(ENDPOINTS.WORK_ORDERS, { params: toQuery(params) }),
+
+  // MTTA, MTTR (phút) và tỷ lệ bảo trì đúng hạn của farm hoặc một nhà (OPS-FR-009, BR-40); kỹ thuật viên 403
+  metrics: (params: OpsMetricsParams) =>
+    apiClient.get<ApiResponse<OpsMetrics>>(ENDPOINTS.WORK_ORDER_METRICS, { params: toQuery(params) }),
 
   // Chi tiết kèm photo_urls (URL tạm 1 giờ) và lịch sử trạng thái
   getDetail: (workOrderId: string) => apiClient.get<ApiResponse<WorkOrder>>(ENDPOINTS.WORK_ORDER_DETAIL(workOrderId)),

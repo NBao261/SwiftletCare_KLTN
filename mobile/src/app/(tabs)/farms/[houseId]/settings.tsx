@@ -8,11 +8,11 @@ import { refetchVisibleQueries } from '@/config/queryClient'
 import { FormKeyboardToolbar, FORM_KEYBOARD_BOTTOM_OFFSET } from '@/components/common/FormKeyboardToolbar'
 import { DeviceDetailSheet, type SelectedDevice } from '@/components/farm/DeviceDetailSheet'
 import { AddDeviceSheet, type AddDeviceTarget } from '@/components/farm/settings/AddDeviceSheet'
-import { CameraSourceSheet, type CameraSourceTarget } from '@/components/farm/settings/CameraSourceSheet'
 import { BirdCountTuningSection } from '@/components/farm/settings/BirdCountTuningSection'
 import { CountingScheduleSection } from '@/components/farm/settings/CountingScheduleSection'
 import { DetectionTuningSection } from '@/components/farm/settings/DetectionTuningSection'
 import { DeviceListSection } from '@/components/farm/settings/DeviceListSection'
+import { FloorCodeSection } from '@/components/farm/settings/FloorCodeSection'
 import { FuzzyTuningSection } from '@/components/farm/settings/FuzzyTuningSection'
 import { HealthLevelsSection } from '@/components/farm/settings/HealthLevelsSection'
 import { HouseRosterSection } from '@/components/farm/settings/HouseRosterSection'
@@ -95,6 +95,8 @@ function HouseOperationsSettings() {
     zoneId?: string
     edit?: string
     setup?: string
+    // Mở từ trang Thiết bị: 'zone' mở tab Khu vực (bộ điều khiển của khu vực zoneId)
+    tab?: string
     // Mở từ phiếu lắp đặt: mã trên nhãn của máy phiếu phải lắp, điền sẵn vào bảng thêm thiết bị
     deviceId?: string
   }>()
@@ -121,7 +123,7 @@ function HouseOperationsSettings() {
   // Mở từ phiếu lắp đặt (setup=controller|camera): mở sẵn bảng thêm thiết bị của Zone hay của nhà, như web mở trang thiết lập
   const setupKind = params.setup === 'controller' || params.setup === 'camera' ? params.setup : null
   const [tab, setTab] = useState<HouseSettingsTab>(
-    setupKind === 'controller' || (targetKind && !isHouseSectionKind(targetKind)) ? 'zone' : 'house',
+    params.tab === 'zone' || setupKind === 'controller' || (targetKind && !isHouseSectionKind(targetKind)) ? 'zone' : 'house',
   )
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null)
   // Vị trí của mục cần mở trong vùng cuộn: mục của Zone nằm trong khối Zone nên cộng vị trí khối
@@ -143,8 +145,6 @@ function HouseOperationsSettings() {
   const cameras = (cameraNodesQuery.data?.data ?? []).filter(camera => camera.house_id === houseId)
   const controllers = (sensorNodesQuery.data?.data ?? []).filter(node => node.zone_id === zone?._id)
   const [deviceTarget, setDeviceTarget] = useState<AddDeviceTarget | null>(null)
-  // Camera vừa đăng ký ở bảng thêm thiết bị: mở tiếp bảng địa chỉ camera IP (FARM-FR-004b) sau khi bảng thêm thiết bị đóng
-  const [sourceTarget, setSourceTarget] = useState<CameraSourceTarget | null>(null)
   // Chỉ giữ loại + id thiết bị đang mở; sheet tra lại thiết bị từ danh sách mới nhất nên trạng thái cập nhật ngay trong sheet
   const [selectedDeviceKey, setSelectedDeviceKey] = useState<{ kind: SelectedDevice['kind']; id: string } | null>(null)
   const selectedDevice = findSelectedDevice(selectedDeviceKey, controllers, cameras)
@@ -159,6 +159,7 @@ function HouseOperationsSettings() {
   const removedCameras = removedDevices.cameras.filter(camera => camera.house_id === houseId)
   const canCreateZone = canPerform(user, 'createZone')
   const canViewLullaby = canPerform(user, 'viewLullaby')
+  const canPrintFloorCode = canPerform(user, 'printFloorCode')
   const canManageInstallation = canPerform(user, 'manageInstallationPlan')
   // Lịch trực của nhà (AUTH-FR-014), như tab Ca trực ở trang nhà của web; giao kỹ thuật viên ở trang Thông tin nhà
   const canManageTechnicians = canPerform(user, 'manageHouseTechnicians')
@@ -276,6 +277,8 @@ function HouseOperationsSettings() {
       <View onLayout={event => handleSectionLayout(getSettingsSectionId('detection', zone._id), event)}>
         <DetectionTuningSection zone={zone} farmId={house.farm_id} editor={editor} onSaved={toast.show} />
       </View>
+      {/* Nhãn mã tầng để dán ở tầng, quét khi thiết lập bộ điều khiển bên dưới (FARM-FR-011) */}
+      {canPrintFloorCode && <FloorCodeSection zone={zone} houseName={house.name} editor={editor} onError={toast.show} />}
       <DeviceListSection
         id={`controllers:${zone._id}`}
         kind="controller"
@@ -413,22 +416,13 @@ function HouseOperationsSettings() {
             setDeviceTarget(null)
             toast.show(message)
           }}
-          onSetCameraSource={(camera, message) => {
-            setDeviceTarget(null)
-            toast.show(message)
-            setSourceTarget({ cameraId: camera.recordId, deviceId: camera.deviceId })
-          }}
         />
-        <CameraSourceSheet
-          key={`source-${sheetKey}`}
-          target={sourceTarget}
-          onClose={() => setSourceTarget(null)}
-          onSaved={message => {
-            setSourceTarget(null)
-            toast.show(message)
-          }}
+        <DeviceDetailSheet
+          selected={selectedDevice}
+          onClose={() => setSelectedDeviceKey(null)}
+          houseName={house.name}
+          showsRegisteredDate
         />
-        <DeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} houseName={house.name} />
       </View>
       {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}

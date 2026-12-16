@@ -20,7 +20,7 @@ FO = Farm Owner · Expert = Domain Expert · Tech = Farm Technician.
 
 Các app nhà yến ngoài thị trường hiện chủ yếu là bản thử nghiệm của trường, đều chỉ có **một role**: giám sát realtime, cảnh báo ngưỡng, điều khiển thiết bị, lịch sử, thu hoạch, báo cáo. Vì vậy chuẩn chia role phải lấy từ app quản lý nông trại (Farmable, Phase) và app bảo trì (CMMS).
 
-**Kết luận:** SwiftletCare chia role **đúng hướng thị trường**. FO là Owner, Expert là Advisor có thêm quyền duyệt tham số, Tech là Crew có màn riêng mở vào việc được giao và không có tab Phân tích.
+**Kết luận:** SwiftletCare chia role **đúng hướng thị trường**. FO là Owner, Expert là Advisor có thêm quyền duyệt tham số, Tech là Crew có màn riêng mở vào việc được giao và không có tab Phân tích (Phân tích của nhà được giao là trang mở từ màn nhà, user 13/12/2026).
 
 ---
 
@@ -74,7 +74,7 @@ Rà lại ngày 06/12/2026: 5 dòng ghi "Khớp" (hồ sơ cấu hình, luật k
 | T3 | Cài đặt nhà: ngưỡng môi trường | ✔ **Đã gọn**: thẻ "Ngưỡng môi trường" (Thấp · Cao), bỏ dòng mô tả và nhãn nhóm "Tham số (chỉ xem)" | **Giữ, gọn lại** | Thợ cần biết mức đúng để kiểm tra khi xử lý cảnh báo. |
 | T4 | Báo cáo sức khoẻ tuần / tháng, xuất PDF / CSV | 👁 + ✅ tải (06/12: thêm Chia sẻ CSV · Xem trước PDF ở chi tiết báo cáo — trước đó Tech chưa tải được; Trang chủ không có lối tắt báo cáo) | **Hỏi BA:** giữ trong màn Sức khoẻ, không đưa lối tắt ra Trang chủ | Thị trường: CMMS chỉ cho admin xem báo cáo. Nhưng Report 3 ghi rõ Tech được tải báo cáo nhà được giao, nên không tự ẩn. |
 
-Giữ nguyên: Trang chủ = việc của tôi; tab Công việc; tab Nhà yến chỉ nhà được giao; lịch loa ru chỉ xem (cần khi kiểm tra loa tại chỗ); giai đoạn nhà dạng nhãn; khuyến nghị của nhà chỉ xem ở tab Lịch sử. Không có Phân tích là đúng chuẩn thị trường.
+Giữ nguyên: Trang chủ = việc của tôi; tab Công việc; tab Nhà yến chỉ nhà được giao; Phân tích của nhà được giao là trang `house-analytics` mở từ màn nhà, không thêm tab, không có So sánh nhà và gợi ý hệ số (user 13/12/2026, như web); lịch loa ru chỉ xem (cần khi kiểm tra loa tại chỗ); giai đoạn nhà dạng nhãn ở đầu màn nhà (có trong code từ 15/12/2026); thời tiết ngoài trời cạnh số đo của khu vực (15/12/2026, như web); khuyến nghị của nhà chỉ xem ở tab Lịch sử. Không có Phân tích là đúng chuẩn thị trường.
 
 ### 3.2 Domain Expert: ẩn các nút vận hành và khối thiết lập thiết bị
 
@@ -86,6 +86,8 @@ Giữ nguyên: Trang chủ = việc của tôi; tab Công việc; tab Nhà yến
 | X4 | Chi tiết phiếu công việc (màn chung với FO) | ✔ **Đã kiểm** (05/12): Expert là người đọc, không có thanh đáy, menu ⋮ hay sửa checklist; đã ẩn thêm câu "Kiểm tại nhà yến rồi duyệt, hoặc huỷ phiếu…" (chỉ chủ trại thấy) | **Giữ**, kiểm lại để không có thanh hành động nào hiện cho Expert | Report 3: Expert "read". |
 | X5 | Thu hoạch | ✔ **Đã đúng**: không có nút "Ghi lần thu", chạm lần thu chỉ mở xem (`recordHarvest`, `canEditHarvestRun`) | **Giữ** (cần để viết kết luận mùa vụ), không hiện nút ghi lần thu | Report 3: Expert "read" + kết luận mùa vụ. |
 | X6 | Lịch loa ru | ✔ **Đã thêm** (05/12): mục "Loa ru" chỉ xem trong tab Theo khu vực của cài đặt nhà, mỗi bộ điều khiển một mục (`ExpertLullabySection`, `viewLullaby` thêm Expert) | **Thêm** khối chỉ xem | Report 3: Expert "read" (dòng lệch ở mục 2). |
+
+Đối chiếu với web (15/12/2026): phiếu công việc, bảo trì, khuyến nghị lọc theo Trang trại › Nhà (`useFarmHouseFilter`); màn phiếu có thẻ Xử lý sự cố; mục hệ số có giá trị mặc định và gợi ý hệ số; thời tiết ngoài trời ở màn nhà và luật bù thời tiết; chia sẻ CSV các ngày sức khoẻ. Chưa ghim nhà trên mobile (thứ tự theo nhà đã ghim trên web).
 
 Giữ nguyên: Trang chủ = hàng việc chờ chuyên gia; tab Cảnh báo = kiểm chứng cảnh báo suy luận; Phân tích mở ở Kiểm chứng; không có cài đặt thông báo (Expert không nhận push, Telegram).
 
@@ -112,6 +114,8 @@ Một gợi ý UX nhỏ, không phải ẩn: trên farm có Expert, các khối 
 | Kết quả kiểm tra tại chỗ, kết luận báo cáo, kết luận mùa vụ | `alert/OnsiteCheckCard`, `analytics/HouseReportDetail`, `harvest/HarvestCycleCard` | Đã là chữ / nhãn trạng thái, không có ô nhập bị khoá |
 
 Khi chưa biết farm có Expert hay không (đang tải), mọi nút của hai nhóm trên đều ẩn (`farmHasExpert === false` / `=== true`).
+
+✔ **So với web (15/12/2026):** đã thêm các chỗ FO còn thiếu: mục kiểm có sẵn và nút "Đã nhận" ở kế hoạch lắp đặt, địa chỉ camera và bước chờ hình ngay khi thêm camera, lý do đăng ký thiết bị lỗi, lối sang Cài đặt từ trang Thiết bị, CSV các ngày sức khoẻ và thu hoạch, thu hoạch "Tất cả nhà" kèm số liệu trước thu, biểu đồ NH3, CO2 và quy mô đàn, thời tiết và sản lượng tháng ở màn nhà. Cố ý khác web: thẻ nhà giữ bố cục đã chốt 05/12/2026; Phân tích làm theo từng nhà, từng khu vực.
 
 ---
 
