@@ -242,7 +242,7 @@ export function TechnicianMaintenanceList({ bottomPadding, houseId, planId, onPl
         </View>
         <Text variant="small" color={palette.textSecondary}>
           {t(
-            'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa; làm checklist trong phiếu đó. Chủ trại đặt chu kỳ trên web.',
+            'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa; làm checklist trong phiếu đó. Chủ trại đặt chu kỳ.',
           )}
         </Text>
       </ScrollView>
