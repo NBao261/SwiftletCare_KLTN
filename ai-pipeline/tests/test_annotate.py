@@ -71,7 +71,7 @@ def test_draw_shows_each_box_with_its_id_and_the_counts_but_not_the_ring():
     assert has_color(img, WHITE, 10, H - 40, 600, H - 5), "counts not drawn"
 
 
-def test_counts_line_reads_exits_entries_and_their_total():
+def test_counts_line_reads_exits_and_entries():
     assert counts_text(entry=30, exit_=12) == "Ra 12   Vào 30"
 
 
