@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.11.9 (Review 2, final scope) |
-| Date | 16/12/2026 |
+| Document version | 4.11.10 (Review 2, final scope) |
+| Date | 17/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -772,6 +772,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Temporary password of an account created by the Administrator | 12 random characters, changed at the first sign-in | AUTH-FR-005c |
 | SMTP time-outs of account mails | 10 s each for the connection, the greeting and the socket | An SMTP server that hangs never holds the request that creates an account or an invitation for minutes (SF-03, AUTH-FR-005c, 010) |
 | Live-data label on the dashboard | latest reading older than 20 s shows the controller as disconnected | Display only; the device status itself follows BR-10 |
+| Device check refresh | every 30 s while the parts panel of a controller is open, and on each data change | Display only (FARM-FR-006): the heartbeat comes every 30 s and a load or current-sensing fault takes 30 s to settle (BR-32), so a shorter period shows nothing sooner. Chosen by the team |
 | Grouping of the data-change notice of open screens | 300 ms on the server, 400 ms on the web before it reloads | One write that changes several records, or one job that closes several alerts, makes one reload instead of many; short enough that a change looks immediate. Chosen by the team (Report 4 §7.3) |
 | Zone balance score bands | ≥ 90 / ≥ 80 / ≥ 65 of 100 | Colour and label of the zone comparison card only; no alert depends on them |
 | Health-indicator level defaults | in range 90 % / 75 %; air quality 1 h / 4 h; noise 1 / 3 episodes; completeness: at most 2 h a day without readings per source (BR-28, BR-29; the 2 h chosen by the team on 07/12/2026 so that a short disconnection does not void the day); a bird-counting camera disconnection does not void a counted day (VISION-FR-020) | Daily health status until the Domain Expert sets confirmed levels (BR-28) |
@@ -1278,6 +1279,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.11.10 | 17/12/2026 | Section 4.5: the device check of a controller refreshes every 30 s while open (FARM-FR-006) |
 | 4.11.9 | 16/12/2026 | THREAT-FR-006, Section 4.5: on a controller whose speaker answered before, a memory card removed, or a module or card missing at start-up, for 60 s raises `SPEAKER_FAILURE`; THREAT-FR-014, BR-32, Section 4.5: a normal current is learned only from readings of at least 0.03 A and, until one is learned, that minimum replaces the limits, so a load dead at its first run is reported; current that cannot be read for 30 s raises `ACTUATOR_FAULT`; FARM-FR-013, Section 2.4: the relearn command (firmware 2.4.13) |
 | 4.11.8 | 16/12/2026 | VISION-FR-014: the published stream no longer shows the total of exits and entries, only the day's exits and entries, which the viewers read on the video (decided by the team on 16/12/2026; reverses the total added in 4.5.3) |
 | 4.11.7 | 15/12/2026 | Section 4.5: the escalation and recovery checks run every 15 s, so NFR-15 keeps a margin under 60 s |

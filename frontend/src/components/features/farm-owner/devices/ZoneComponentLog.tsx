@@ -12,7 +12,7 @@ import { METRIC_BY_KEY, thresholdRange } from '@/components/features/farm-owner/
 import { NO_VALUE } from '@/constants/display';
 import { devicesDict, type DevicesKey } from '@/constants/devices.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
-import { useZoneComponents } from '@/hooks/farm-owner/useZoneComponents';
+import { DEVICE_CHECK_INTERVAL_MS, useZoneComponents } from '@/hooks/farm-owner/useZoneComponents';
 import { cn } from '@/lib/cn';
 import type { Thresholds } from '@/types';
 import FieldError from '@/components/ui/FieldError'
@@ -48,7 +48,7 @@ interface ZoneComponentLogProps {
   thresholds?: Thresholds;
 }
 
-// Số liệu chỉ lấy khi bấm "Kiểm tra thiết bị", không realtime
+// Số liệu tự lấy khi mở và mỗi 30 s trong lúc mở (useZoneComponents); nút để lấy ngay
 export default function ZoneComponentLog({ zoneId, nodes, thresholds }: ZoneComponentLogProps): JSX.Element {
   const { t, dateTime } = useTranslation(devicesDict);
   const { groups, checkedAt, isChecking, isError, runCheck } = useZoneComponents(zoneId, nodes);
@@ -63,12 +63,14 @@ export default function ZoneComponentLog({ zoneId, nodes, thresholds }: ZoneComp
     });
   }
 
-  let checkText = t('check.never');
-  if (checkedAt !== undefined) checkText = t('check.at', { time: dateTime(new Date(checkedAt).toISOString()) });
+  let checkText = t(isChecking ? 'check.running' : 'check.never');
+  if (checkedAt !== undefined) {
+    checkText = t('check.at', { time: dateTime(new Date(checkedAt).toISOString()), n: DEVICE_CHECK_INTERVAL_MS / 1000 });
+  }
 
   return (
     <div className="flex flex-col">
-      {/* Thanh kiểm tra: bấm mới tải số đo, kết quả giữ tại lần bấm */}
+      {/* Thanh kiểm tra: giờ của lần kiểm tra gần nhất, nút kiểm tra ngay */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2.5">
         <div className="min-w-0">
           <p className="text-xs text-graphite">{checkText}</p>
