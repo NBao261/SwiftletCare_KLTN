@@ -48,7 +48,7 @@ export const alertTypeDict: Dictionary<AlertType> = {
 // Trạng thái xử lý cảnh báo
 export const alertStatusDict: Dictionary<AlertStatus> = {
   vi: { ACTIVE: 'Chờ xác nhận', ACKNOWLEDGED: 'Đã xác nhận', DISMISSED: 'Đã bác bỏ', RESOLVED: 'Đã xử lý' },
-  en: { ACTIVE: 'Awaiting acknowledgement', ACKNOWLEDGED: 'Acknowledged', DISMISSED: 'Dismissed', RESOLVED: 'Resolved' },
+  en: { ACTIVE: 'Unacknowledged', ACKNOWLEDGED: 'Acknowledged', DISMISSED: 'Dismissed', RESOLVED: 'Resolved' },
 };
 
 // Trạng thái thiết bị: ERROR/DEGRADED đã bỏ theo

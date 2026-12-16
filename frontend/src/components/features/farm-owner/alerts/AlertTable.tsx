@@ -55,13 +55,13 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
       key: 'level',
       header: t('col.level'),
       // Đủ cho nhãn dài nhất "Trung bình" trên một dòng
-      className: 'w-36',
+      className: 'w-32',
       render: alert => <SeverityBadge severity={alert.severity} isMuted={isAlertFinished(alert.status)} />,
     },
     {
       key: 'alert',
       header: t('col.alert'),
-      className: 'w-[29%]',
+      className: 'w-[27%]',
       // Dòng 1: loại cảnh báo; dòng 2: nội dung cụ thể khi khác tên loại
       render: alert => {
         const typeLabel = t(`type.${alert.type}`);
@@ -77,7 +77,7 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'place',
       header: t('col.place'),
-      className: 'w-[20%]',
+      className: 'w-[17%]',
       render: alert => {
         const { location, device, simulated } = locationOf(alert);
         return (
@@ -94,14 +94,15 @@ export default function AlertTable({ alerts, serverPagination, locationOf, canAc
     {
       key: 'status',
       header: t('col.status'),
-      className: 'w-[17%] whitespace-nowrap',
+      // Đủ cho nhãn dài nhất "Unacknowledged" ở 1280 px
+      className: 'w-[20%] whitespace-nowrap',
       render: alert => <Badge className={STATUS_BADGE_CLASS[alert.status]}>{t(`status.${alert.status}`)}</Badge>,
     },
     {
       key: 'createdAt',
       header: t('col.createdAt'),
       // Đủ cho "03/12/2026, 15:58" ở bề ngang 1024 px
-      className: 'w-[16%] whitespace-nowrap',
+      className: 'w-[18%] whitespace-nowrap',
       // Dòng 1: cách đây bao lâu; dòng 2: ngày giờ chính xác
       render: alert => (
         <div>

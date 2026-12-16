@@ -38,7 +38,7 @@ export default function WorkOrderTable({
     {
       key: 'title',
       header: t('col.title'),
-      className: 'w-[34%]',
+      className: 'w-[32%]',
       render: workOrder => (
         <div className="flex min-w-0 flex-col">
           <span title={localizeWorkOrderTitle(workOrder, lang)} className="truncate text-sm font-semibold text-charcoal">{localizeWorkOrderTitle(workOrder, lang)}</span>
@@ -69,11 +69,11 @@ export default function WorkOrderTable({
       className: 'w-[18%] whitespace-nowrap',
       render: workOrder => <Badge tone={WORK_ORDER_STATUS_TONE[workOrder.status]}>{t(`status.${workOrder.status}`)}</Badge>,
     },
-    // Dòng trên: cách đây bao lâu; dòng dưới: ngày giờ chính xác
+    // Dòng trên: cách đây bao lâu; dòng dưới: ngày giờ chính xác (16% đủ cho "17/12/2026, 02:32" khi bảng hẹp nhất 900px)
     {
       key: 'openedAt',
       header: t('col.openedAt'),
-      className: 'w-[14%] whitespace-nowrap',
+      className: 'w-[16%] whitespace-nowrap',
       render: workOrder => (
         <div>
           <span className="block text-sm font-semibold text-charcoal">{ago(workOrder.opened_at)}</span>

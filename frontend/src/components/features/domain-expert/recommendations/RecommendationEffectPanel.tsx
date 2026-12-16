@@ -38,5 +38,5 @@ export default function RecommendationEffectPanel({ effects }: { effects: Recomm
     },
   ]
 
-  return <DataTable columns={columns} rows={effects} getRowKey={row => row.rule_id} emptyMessage={t('effects.empty')} minTableWidth={640} />
+  return <DataTable columns={columns} rows={effects} getRowKey={row => row.rule_id} emptyMessage={t('effects.empty')} />
 }

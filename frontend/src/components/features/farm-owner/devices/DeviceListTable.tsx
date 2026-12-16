@@ -108,7 +108,8 @@ export default function DeviceListTable({ rows, hasAnyDevice, onOpen }: DeviceLi
       emptyContent={<TableEmptyState title={t(hasAnyDevice ? 'list.emptyTab' : 'list.noDevice')} />}
       mobileCard={row => (
         <div className="flex flex-col gap-2">
-          <div className="flex items-center justify-between gap-3">
+          {/* flex-wrap: trạng thái dài (EN "Awaiting connection") xuống hàng, không cắt mã thiết bị còn "demo-…" */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <p className="truncate text-body font-semibold text-charcoal">{row.device.deviceId}</p>
             <StatusDot status={row.device.status} colored className="shrink-0 whitespace-nowrap" />
           </div>

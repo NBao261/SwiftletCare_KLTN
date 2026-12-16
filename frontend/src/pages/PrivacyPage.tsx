@@ -25,7 +25,9 @@ export default function PrivacyPage(): JSX.Element | null {
         <div className="mb-8 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <img src="/Logo_SCare_Icon.png" alt="" className="h-10 w-10 shrink-0 rounded-[10px] object-cover" />
-            <img src="/Logo_SCare_Text.png" alt="SwiftletCare" className="h-8 w-auto shrink-0" />
+            {/* Điện thoại không đủ chỗ cho chữ logo cạnh nút ngôn ngữ và nút quay lại: chỉ giữ biểu tượng, tên vẫn đọc được qua sr-only */}
+            <span className="sr-only sm:hidden">SwiftletCare</span>
+            <img src="/Logo_SCare_Text.png" alt="SwiftletCare" className="hidden h-8 w-auto shrink-0 sm:block" />
           </div>
           <div className="flex items-center gap-2">
             {/* Trang công khai không có header nên tự đặt nút đổi ngôn ngữ */}

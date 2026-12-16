@@ -27,7 +27,7 @@ interface DataTableProps<T> {
   rowHeight?: number
   // Chèn dòng trống cho đủ để khung bảng giữ chiều cao
   minRows?: number
-  // px: bề rộng tối thiểu của bảng trước khi cuộn ngang; bảng đặt trong cột hẹp (VD 8/12) truyền số nhỏ hơn
+  // px: bề rộng tối thiểu của bảng trước khi cuộn ngang; mặc định 900 vừa khung 916px ở 1280 có sidebar; cột hẹp (VD 8/12) truyền số nhỏ hơn
   minTableWidth?: number
   // Chỉ hiện số dòng này, còn lại cuộn; tiêu đề đứng yên
   visibleRows?: number
@@ -89,7 +89,7 @@ export default function DataTable<T>(props: DataTableProps<T>) {
 
 // Bảng HTML (từ sm trở lên, hoặc mọi khổ khi không có mobileCard)
 function TableView<T>({
-  columns, rows, getRowKey, sortKey, sortDirection = 'asc', onSortChange, emptyMessage = 'Không có dữ liệu', onRowClick, rowHeight, minRows = 0, minTableWidth = 960, visibleRows, fillHeight = false, isRowMuted, stickyHeader = false,
+  columns, rows, getRowKey, sortKey, sortDirection = 'asc', onSortChange, emptyMessage = 'Không có dữ liệu', onRowClick, rowHeight, minRows = 0, minTableWidth = 900, visibleRows, fillHeight = false, isRowMuted, stickyHeader = false,
 }: DataTableProps<T>) {
   const headerScrollRef = useRef<HTMLDivElement>(null)
   const bodyScrollRef = useRef<HTMLDivElement>(null)
@@ -116,8 +116,8 @@ function TableView<T>({
     <th
       key={col.key}
       scope="col"
-      // Tiêu đề cột dùng .label-caption
-      className={cn('label-caption whitespace-nowrap px-4 py-3', ALIGN_CLASS[col.align ?? 'left'], col.className)}
+      // Tiêu đề cột dùng .label-caption; bảng table-fixed nên tiêu đề dài (EN) xuống dòng, không đè cột bên
+      className={cn('label-caption px-4 py-3', ALIGN_CLASS[col.align ?? 'left'], col.className)}
     >
       {col.sortable && onSortChange ? (
         <button

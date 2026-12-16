@@ -3,7 +3,7 @@
 
 > Nguồn sự thật duy nhất (single source of truth) về thiết kế FE của SwiftletCare. Mọi trang, component, màu sắc khi code (kể cả qua Claude Code) phải bám theo file này. Nếu thiếu quy định cho 1 tình huống mới — bổ sung vào đây trước, không tự sáng tạo lệch chuẩn.
 
-**Phiên bản:** 2.24.0 · **Cập nhật:** 10/12/2026 · **Thay thế:** v2.23.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
+**Phiên bản:** 2.25.0 · **Cập nhật:** 17/12/2026 · **Thay thế:** v2.24.0 · **Theo:** Report 3 – SRS 3.0.0 (`docs/reports/report3-srs.md`) và Report 4 – SDD (`docs/reports/report4-sdd.md`)
 
 ---
 
@@ -55,6 +55,14 @@
 ---
 
 ## 0. Changelog
+
+### v2.24.0 → v2.25.0 (soát tràn, chồng chữ, VI/EN ở 375 · 768 · 1280 · 1920)
+
+| # | Thay đổi |
+|---|---|
+| 1 | **4.4:** `DataTable` mặc định `minTableWidth` 900 (trước 960): ở 1280 có sidebar khung bảng rộng 916px, 960 làm bảng cuộn ngang và che cột thao tác. Tiêu đề cột được xuống dòng (bảng `table-fixed`), không đè cột bên. |
+| 2 | **6.2:** mức độ EN theo 2.4: Critical · High · Medium · Low (bỏ Urgent, Normal); trạng thái cảnh báo EN "Unacknowledged" thay "Awaiting acknowledgement" (ô trạng thái hẹp). |
+| 3 | Nhãn hẹp ở điện thoại xuống dòng thay vì cắt "…": tên trang trong header (tối đa 2 dòng ở mọi cỡ), nhãn thẻ điều khiển ở Tổng quan, dòng phụ thẻ số đo Zone, tên người ở Cài đặt; tiêu đề `FarmFrame` giữ bề rộng chữ, nút xuống hàng khi không đủ chỗ. |
 
 ### v2.23.0 → v2.24.0 (chuông và avatar ở chân sidebar)
 
@@ -690,7 +698,7 @@ Dùng breakpoint mặc định của Tailwind, **thiết kế từ mobile lên**
 | `lg:` | 1024px | **Mốc chính**: hiện sidebar trái thay dock, `lg:px-8`, lưới KPI 4 cột, trang chi tiết 2/3 + 1/3, bộ lọc và ô tìm cùng hàng |
 | `xl:` / `2xl:` | 1280 / 1536px | Chỉ tăng số cột khi thật cần; nội dung không rộng quá `max-w-[1400px]` |
 
-- **[Bắt buộc]** Bảng (`DataTable`) giữ `min-w-[960px]` và **cuộn ngang trong khung bảng** trên màn hẹp — không để cả trang cuộn ngang.
+- **[Bắt buộc]** Bảng (`DataTable`) giữ bề rộng tối thiểu 900px (`minTableWidth`, vừa khung bảng 916px ở 1280px có sidebar) và **cuộn ngang trong khung bảng** trên màn hẹp — không để cả trang cuộn ngang.
 - **[Bắt buộc]** Không ẩn chức năng trên điện thoại; được đổi cách bày (xếp dọc, thu gọn) nhưng thao tác phải còn đủ.
 - Kiểm ở 4 bề rộng: **375 · 768 · 1280 · 1920px** — ảnh chụp đính PR (13.13) lấy 375 và 1280.
 
@@ -897,14 +905,14 @@ Màn nhận dữ liệu qua socket (Dashboard, cảnh báo, trạng thái thiế
 | Lọc nhiễu số đo | Reading noise filter | median + Kalman | |
 | Tham số phát hiện · Mức ồn vượt nền | Detection parameter · Noise above baseline | P90, tham số phát hiện lỗi | EXPERT-FR-008; năm tham số: Mức ồn vượt nền · Thời gian ồn kéo dài tối thiểu · Thời gian bơm chạy không tăng ẩm · Độ ẩm cần tăng tối thiểu · Độ sụt âm lượng báo hỏng loa |
 | Cảnh báo | Alert | | |
-| Xác nhận (cảnh báo) | Acknowledge | | Trạng thái: Chờ xác nhận · Đã xác nhận · Đã bác bỏ · Đã xử lý |
+| Xác nhận (cảnh báo) | Acknowledge | | Trạng thái: Chờ xác nhận · Đã xác nhận · Đã bác bỏ · Đã xử lý (EN: Unacknowledged · Acknowledged · Dismissed · Resolved) |
 | Cảnh báo suy luận | Inferred alert | AI | `NOISE_ANOMALY`, `SENSOR_ANOMALY`, `FORECAST_BREACH`, `LOW_RETURN_RATE` |
 | Kiểm chứng cảnh báo · Kết luận · Xác nhận đúng · Bác bỏ | Verdict · Conclusion · Confirm · Reject | thẩm định, phán quyết, đối soát | Việc của chuyên gia (EXPERT-FR-003), khác "Xác nhận (cảnh báo)" |
 | Duyệt thay đổi · Giữ · Hoàn tác | Review · Accept · Revert | thẩm định, hoàn nguyên, chấp thuận | Chuyên gia duyệt thay đổi ngưỡng, hệ số của chủ nhà yến (EXPERT-FR-010); trạng thái: Chờ duyệt · Đã giữ · Đã hoàn tác |
 | Đề xuất hệ số · Đề xuất sửa tham số · Duyệt · Áp dụng · Từ chối | Proposal · Approve · Apply · Reject | bác, bác đề xuất | EXPERT-FR-011. Đề xuất là thứ gửi cho người khác duyệt; "Gợi ý hệ số" (Suggestion) chỉ là bộ hệ số hệ thống tính từ dữ liệu, chưa gửi ai. "Bác bỏ" chỉ dùng cho kiểm chứng cảnh báo |
 | Bật tắt · Giới hạn bật tắt mỗi ngày · Chu kỳ ngắn · Tự tắt an toàn | Switch · Daily switching limit · Short cycle · Safety off | đóng cắt, hạn mức, bị ép, budget | BR-48: số lần rơ-le tự bật tắt mỗi ngày để dùng được khoảng một năm; chỉ lần tự động tính vào giới hạn. Chu kỳ ngắn: bật hay tắt chưa tới một chu kỳ điều khiển (10 giây). Tự tắt an toàn: chế độ an toàn hoặc khoá phun sương |
 | Bằng chứng | Evidence | | ALERT-FR-014 |
-| Mức độ: Khẩn cấp · Cao · Thường | Level: Urgent · High · Normal | CRITICAL (chữ enum) | 2.4 |
+| Mức độ: Khẩn cấp · Cao · Trung bình · Thấp | Level: Critical · High · Medium · Low | CRITICAL (chữ enum), Urgent, Normal | 2.4 |
 | Đồng bộ cấu hình · Đã áp dụng · Đang chờ · Lệch cấu hình | Configuration sync · Applied · Pending · Mismatch | | ENV-FR-027 |
 | Khởi động lại · Gửi lại cấu hình · Cập nhật firmware | Restart · Resend configuration · Firmware update | đẩy cấu hình, push config | Lệnh từ xa của Quản trị viên (FARM-FR-009, 013), cùng tên với thông báo backend gửi chủ nhà yến |
 | Sao chép · Đã sao chép | Copy · Copied | chép (khi chép vào bộ nhớ tạm) | "Chép file vào thẻ SD" vẫn dùng "chép" |

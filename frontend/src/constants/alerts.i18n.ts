@@ -128,7 +128,7 @@ const en: Record<AlertsKey, string> = {
   'list.subtitleAdmin': 'Device alerts of every farm: offline devices, sensor faults, unexpected restarts. Farm owners and technicians acknowledge them.',
   'list.filterStatus': 'Alert status',
   'tab.open': 'Open',
-  'tab.ACTIVE': 'Awaiting acknowledgement',
+  'tab.ACTIVE': 'Unacknowledged',
   'tab.ACKNOWLEDGED': 'Acknowledged',
   'tab.RESOLVED': 'Resolved',
   'tab.DISMISSED': 'Dismissed',
