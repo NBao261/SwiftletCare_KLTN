@@ -11,7 +11,7 @@ import type { BirdCountTuning, House } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
 import { getBirdCountTuningLabel } from '@/utils/label.utils'
 import { getSettingsSectionId } from '@/utils/settingsSection.utils'
-import { BIRD_COUNT_TUNING_RULES } from '@/utils/settingsValidation.utils'
+import { BIRD_COUNT_TUNING_RULES, DEFAULT_BIRD_COUNT_TUNING } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
 
 const BIRD_COUNT_KEYS = Object.keys(BIRD_COUNT_TUNING_RULES) as (keyof BirdCountTuning)[]
@@ -31,22 +31,18 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
   const resetBirdCountTuning = useResetBirdCountTuning()
 
   const confirmReset = () =>
-    NativeAlert.alert(
-      t('Khôi phục mức giảm mặc định?'),
-      t('Mức giảm tỷ lệ về tổ của nhà sẽ về 20 % và áp dụng ngay.'),
-      [
-        { text: t('Huỷ'), style: 'cancel' },
-        {
-          text: t('Khôi phục'),
-          style: 'destructive',
-          onPress: () =>
-            resetBirdCountTuning.mutate(house._id, {
-              onSuccess: () => onSaved(t('Đã khôi phục mức giảm tỷ lệ về tổ mặc định')),
-              onError: error => NativeAlert.alert(t('Không khôi phục được'), getSettingsErrorMessage(error)),
-            }),
-        },
-      ],
-    )
+    NativeAlert.alert(t('Khôi phục mức giảm mặc định?'), t('Mức giảm tỷ lệ về tổ của nhà sẽ về 20 % và áp dụng ngay.'), [
+      { text: t('Huỷ'), style: 'cancel' },
+      {
+        text: t('Khôi phục'),
+        style: 'destructive',
+        onPress: () =>
+          resetBirdCountTuning.mutate(house._id, {
+            onSuccess: () => onSaved(t('Đã khôi phục mức giảm tỷ lệ về tổ mặc định')),
+            onError: error => NativeAlert.alert(t('Không khôi phục được'), getSettingsErrorMessage(error)),
+          }),
+      },
+    ])
 
   return (
     <NumberTuningSection
@@ -71,6 +67,7 @@ export function BirdCountTuningSection({ house, editor, onSaved }: BirdCountTuni
       rules={BIRD_COUNT_TUNING_RULES}
       values={house.bird_count_tuning}
       getLabel={getBirdCountTuningLabel}
+      defaults={canEdit ? DEFAULT_BIRD_COUNT_TUNING : undefined}
       canEdit={canEdit}
       editor={editor}
       save={values => updateBirdCountTuning.mutateAsync({ houseId: house._id, tuning: values })}

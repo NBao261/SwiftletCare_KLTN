@@ -7,6 +7,7 @@ import type {
   BirdCountBucketsResult,
   BirdCountDailyResult,
   BirdCountToday,
+  BirdCountTrendsResult,
   ControlPerformanceResult,
   ControlSuggestion,
   CorrelationResult,
@@ -24,6 +25,10 @@ export const analyticsApi = {
   // Số đếm từng ngày của cả nhà, ngày giờ Việt Nam (ANALYTICS-FR-002)
   getBirdCountDaily: (houseId: string, from: string, to: string) =>
     apiClient.get<ApiResponse<BirdCountDailyResult>>(ENDPOINTS.BIRD_COUNT_DAILY, { params: { houseId, from, to } }),
+
+  // Quy mô đàn theo tuần, theo tháng của nhà trong số ngày gần nhất (ANALYTICS-FR-002)
+  getBirdCountTrends: (houseId: string, days: number) =>
+    apiClient.get<ApiResponse<BirdCountTrendsResult>>(ENDPOINTS.BIRD_COUNT_TRENDS, { params: { houseId, days } }),
 
   // Số đếm hôm nay của cả nhà yến (VISION-FR-012)
   getBirdCountCurrent: (houseId: string) =>

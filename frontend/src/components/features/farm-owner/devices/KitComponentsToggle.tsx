@@ -41,7 +41,7 @@ export default function KitComponentsToggle({ zoneId, nodes, thresholds, default
           <CaretDownIcon size={12} weight="bold" className={cn('transition-transform duration-200', isOpen && 'rotate-180')} />
         </span>
       </button>
-      {/* Chỉ dựng khi đã xổ; số đo chỉ tải khi bấm Kiểm tra thiết bị */}
+      {/* Chỉ dựng khi đã xổ; số đo tự tải khi bảng mở */}
       {isOpen && (
         <div className="border-t border-gray-200">
           <ZoneComponentLog zoneId={zoneId} nodes={nodes} thresholds={thresholds} />

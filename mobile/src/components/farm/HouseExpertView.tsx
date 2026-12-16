@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { CaretRightIcon, ChartLineIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
 import { refetchVisibleQueries } from '@/config/queryClient'
+import { CurrentWeatherStrip } from '@/components/analytics/CurrentWeatherStrip'
 import { RetryLine } from '@/components/common/RetryLine'
 import { ActuatorSection } from '@/components/farm/ActuatorSection'
 import { BirdCountStrip } from '@/components/farm/BirdCountStrip'
@@ -233,7 +234,6 @@ export function HouseExpertView() {
     <>
       <HouseCameraPanel
         cameras={detail.cameras}
-        today={detail.today}
         isLoading={detail.isCamerasLoading}
         isError={detail.isCamerasError}
         onRetry={retry}
@@ -251,6 +251,8 @@ export function HouseExpertView() {
           />
         </Card>
       )}
+      {/* Trời ngoài nhà đặt trên số đo trong nhà để so, như web */}
+      <CurrentWeatherStrip houseId={house._id} />
       {detail.zone && (
         <ZoneTabs
           zones={detail.zones}

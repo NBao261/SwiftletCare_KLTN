@@ -113,25 +113,38 @@ export function formatHealthReason(reason: HealthReason): string {
   switch (reason.code) {
     case 'MISSING_DATA': {
       if (reason.source === 'flock') {
+        if (values.missing === 'MORNING') return t('Thiếu dữ liệu đàn chim: thiếu phiên sáng')
         if (values.missing === 'EVENING') return t('Thiếu dữ liệu đàn chim: thiếu phiên chiều')
         if (values.missing === 'NO_DEPARTURES') return t('Thiếu dữ liệu đàn chim: phiên sáng không có chim ra')
-        return t('Thiếu dữ liệu đàn chim: thiếu phiên sáng')
+        if (values.missing === 'NO_ARRIVALS') return t('Thiếu dữ liệu đàn chim: phiên chiều không có chim về')
+        if (values.missing === 'NO_CAMERA') return t('Thiếu dữ liệu đàn chim: nhà chưa có camera đếm chim')
+        if (values.missing === 'INCOMPLETE') {
+          return t('Thiếu dữ liệu đàn chim: phiên đếm không đầy đủ vì camera đếm chim mất kết nối')
+        }
+        // Giá trị backend thêm sau mà app chưa biết: câu chung như web, không đoán là thiếu phiên sáng
+        return t('Thiếu dữ liệu đàn chim')
       }
       if (values.no_zones) return t('Thiếu dữ liệu môi trường: nhà chưa có Zone')
-      const zones = Array.isArray(values.zones)
+      const zoneList: { zone_name?: unknown; valid_pct?: unknown; missing_hours?: unknown }[] = Array.isArray(values.zones)
         ? values.zones
-            .map((zone: { zone_name?: unknown; valid_pct?: unknown }) => `${textOf(zone.zone_name)} ${numberOf(zone.valid_pct)} %`)
-            .join(', ')
-        : ''
+        : []
+      // Ngày tính theo số giờ mất số đo (backend từ 12/2026), ngày cũ còn % mẫu hợp lệ: cùng câu với web
+      if (typeof values.max_hours === 'number') {
+        return t('Thiếu dữ liệu môi trường: mất số đo nhiệt độ, độ ẩm quá {hours} giờ trong ngày ({zones})', {
+          hours: numberOf(values.max_hours),
+          zones: zoneList
+            .map(zone => `${textOf(zone.zone_name)} ${t('{value} giờ', { value: numberOf(zone.missing_hours) })}`)
+            .join(', '),
+        })
+      }
+      const zones = zoneList.map(zone => `${textOf(zone.zone_name)} ${numberOf(zone.valid_pct)} %`).join(', ')
       return t('Thiếu dữ liệu môi trường: mẫu nhiệt độ, độ ẩm hợp lệ dưới {pct} % ({zones})', {
         pct: numberOf(values.min_pct),
         zones,
       })
     }
     case 'NOT_ASSESSED':
-      return reason.source === 'air'
-        ? t('Chưa xét không khí (thiếu mẫu NH3, CO2)')
-        : t('Chưa xét tiếng ồn (thiếu mẫu độ ồn)')
+      return reason.source === 'air' ? t('Chưa xét không khí (thiếu mẫu NH3, CO2)') : t('Chưa xét tiếng ồn (thiếu mẫu độ ồn)')
     case 'ENV_IN_RANGE':
       return t('Môi trường: {zone} chỉ {pct} % thời gian nhiệt độ, độ ẩm trong ngưỡng ({level})', {
         zone: textOf(values.zone_name),

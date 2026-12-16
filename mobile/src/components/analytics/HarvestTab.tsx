@@ -29,7 +29,9 @@ type HarvestMetric = 'kilograms' | 'nests'
 interface HarvestTabProps {
   farmId: string
   house: House | null
-  // Các Zone của nhà: sản lượng tính cho cả nhà
+  // Tên phạm vi khi xem mọi nhà của farm; không truyền thì lấy tên nhà
+  scopeLabel?: string
+  // Các Zone của nhà, hoặc của mọi nhà đang xem: sản lượng tính cho cả phạm vi
   zoneIds: string[]
   // Ngày hôm nay giờ Việt Nam (YYYY-MM-DD)
   today: string
@@ -76,7 +78,7 @@ function formatBucket(bucket: number, period: HarvestPeriod): string {
 
 // Tab Sản lượng (ANALYTICS-FR-004, HARVEST-FR-001): đợt thu của nhà hoặc khu vực đang chọn, cột xếp chồng theo loại tổ,
 // gộp theo tháng / quý / năm, đổi giữa kg và số tổ — cùng cách tính biểu đồ năm của web
-export function HarvestTab({ farmId, house, zoneIds, today, showRunsLink = true }: HarvestTabProps) {
+export function HarvestTab({ farmId, house, scopeLabel, zoneIds, today, showRunsLink = true }: HarvestTabProps) {
   const palette = usePalette()
   const currentYear = Number(today.slice(0, 4))
   const [period, setPeriod] = useState<HarvestPeriod>('month')
@@ -94,7 +96,7 @@ export function HarvestTab({ farmId, house, zoneIds, today, showRunsLink = true 
   const totalKilograms = sumOf(NEST_TYPES.flatMap(type => totals.kilogramsByType[type]))
   const totalNests = sumOf(NEST_TYPES.flatMap(type => totals.nestsByType[type]))
   const totalRuns = sumOf(totals.runs)
-  const scopeName = house?.name ?? '_'
+  const scopeName = scopeLabel ?? house?.name ?? '_'
   const kilogramsText = `${formatDecimal(totalKilograms, KILOGRAM_DIGITS)} kg`
   // Tiêu đề và câu giải thích theo bộ lọc, cùng web
   const chartTitle =
@@ -157,9 +159,7 @@ export function HarvestTab({ farmId, house, zoneIds, today, showRunsLink = true 
           isError={harvestsQuery.isError}
           isEmpty={totalRuns === 0}
           emptyMessage={
-            period === 'year'
-              ? t('Chưa có đợt thu nào')
-              : t('Chưa có đợt thu nào trong năm {year}', { year: selectedYear })
+            period === 'year' ? t('Chưa có đợt thu nào') : t('Chưa có đợt thu nào trong năm {year}', { year: selectedYear })
           }
           onRetry={() => harvestsQuery.refetch()}
           legend={NEST_TYPES.map(type => ({

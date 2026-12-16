@@ -5,9 +5,10 @@ import {
   averageReturnRate,
   buildEnvLine,
   compareWithPrevious,
+  formatFlockPeriod,
   getAxisBounds,
-  getKpiAlertScopes,
   getDayWindows,
+  getKpiAlertScopes,
   getRangeDays,
   getThresholdBounds,
   getUsageRatio,
@@ -274,5 +275,12 @@ describe('getKpiAlertScopes', () => {
 
   it('chưa có nhà thì không gọi', () => {
     expect(getKpiAlertScopes('', null)).toEqual([])
+  })
+})
+
+describe('formatFlockPeriod', () => {
+  it('tuần ghi ngày đầu tuần, tháng ghi tháng và năm', () => {
+    expect(formatFlockPeriod('2026-11-09')).toBe('09/11')
+    expect(formatFlockPeriod('2026-10')).toBe('10/2026')
   })
 })

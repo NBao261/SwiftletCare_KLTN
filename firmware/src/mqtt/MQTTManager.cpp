@@ -123,6 +123,8 @@ extern TaskHandle_t pidTaskHandle;
 extern String mqttTopicBase;
 // FARM-FR-006 — lý do lần khởi động gần nhất, gán 1 lần trong main.cpp setup()
 extern const char *bootResetReason;
+// THREAT-FR-014 — mức dòng đã học sống trong main.cpp cùng sensorTask
+void relearnActuatorCurrents();
 static const String &topicBase() { return mqttTopicBase; }
 
 // ── Tin nhận được ───────────────────────────────────────
@@ -313,6 +315,10 @@ static void handleCommand(const char *payload) {
     Serial.println("[MQTT] Lệnh RESTART — khởi động lại...");
     restartAfter(cmd);
     break;
+  case RemoteCommand::RELEARN_CURRENT:
+    // Sau khi thay bơm hay quạt (THREAT-FR-014); học lại trễ vẫn vô hại nên chỉ chặn trùng
+    if (filterCommand(cmd, CommandFilter::ANY_AGE) == CommandFilter::APPLY) relearnActuatorCurrents();
+    break;
   case RemoteCommand::SET_WIFI:
     // Như RESTART: lệnh trễ thì bỏ (người dùng đã thấy lỗi và có thể đã gửi lại)
     if (filterCommand(cmd, CommandFilter::FRESH_IF_KNOWN) != CommandFilter::APPLY || wifiChangePending) break;
@@ -406,8 +412,9 @@ static String alertJson(const QueuedAlert &alert) {
   doc["message"] = alert.message;
   if (alert.resetReason[0]) doc["resetReason"] = alert.resetReason; // backend lưu vào metadata.reset_reason
   // Backend đọc thành details.load, fault, normal_current_a, current_a (alert.service#actuatorFaultDetails)
-  if (alert.load[0]) {
-    doc["load"] = alert.load;
+  // NO_READING (mạch đo dòng) là của cả hai tải nên không có load
+  if (alert.load[0]) doc["load"] = alert.load;
+  if (alert.fault[0]) {
     doc["fault"] = alert.fault;
     if (alert.normalCurrentA >= 0) doc["normalCurrentA"] = alert.normalCurrentA;
     if (alert.currentA >= 0) doc["currentA"] = alert.currentA;

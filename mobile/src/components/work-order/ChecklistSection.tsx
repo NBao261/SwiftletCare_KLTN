@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { Image } from 'expo-image'
 import { CaretRightIcon, CheckCircleIcon, CircleIcon, WarningCircleIcon } from 'phosphor-react-native'
+import { PhotoThumbnails } from '@/components/common/PhotoThumbnails'
 import { ChecklistItemSheet } from '@/components/work-order/ChecklistItemSheet'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Text } from '@/components/ui/text'
-import { BorderWidth, Radius, Spacing } from '@/constants/theme'
+import { BorderWidth, Spacing } from '@/constants/theme'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { ChecklistItem } from '@/types'
 import { formatDateTime } from '@/utils/date.utils'
@@ -75,11 +75,10 @@ export function ChecklistSection({
                 </Text>
               ) : null}
               {item.photo_url ? (
-                <Image
-                  source={{ uri: item.photo_url }}
-                  style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
-                  contentFit="cover"
-                  accessibilityLabel={t('Ảnh mục {item}', { item: item.item })}
+                <PhotoThumbnails
+                  photoUrls={[item.photo_url]}
+                  size={PHOTO_SIZE}
+                  label={t('Ảnh mục {item}', { item: item.item })}
                 />
               ) : null}
               {item.repair_work_order_id ? (
@@ -146,6 +145,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md, paddingVertical: Spacing.md },
   texts: { flex: 1, minWidth: 0, gap: Spacing.xs },
-  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: Radius.sm },
   link: { alignSelf: 'flex-start' },
 })

@@ -1,7 +1,10 @@
 import { StyleSheet, View } from 'react-native'
+import { Button } from '@/components/ui/button'
+import { FormMessage } from '@/components/ui/form-message'
 import { Text } from '@/components/ui/text'
 import { BorderWidth, Spacing } from '@/constants/theme'
 import { useDeviceOpenAlerts } from '@/hooks/alert/useDeviceOpenAlerts'
+import { useRecheckDeviceParts } from '@/hooks/device/useRecheckDeviceParts'
 import { useLatestTelemetryOfZones } from '@/hooks/telemetry/useLatestTelemetryOfZones'
 import { usePalette } from '@/hooks/theme/usePalette'
 import type { SensorNode } from '@/types'
@@ -44,20 +47,32 @@ interface DevicePartsListProps {
 }
 
 // Bộ phận của một bộ điều khiển ở sheet thiết bị của chủ trại (10/12/2026), như bảng bộ phận của web: từng cảm biến, loa và relay
-// với trạng thái tính từ số đo mới nhất của Zone và các cảnh báo thiết bị còn mở (`utils/deviceParts.utils`); lỗi tô cam
+// với trạng thái tính từ số đo mới nhất của Zone và các cảnh báo thiết bị còn mở (`utils/deviceParts.utils`); lỗi tô cam.
+// Số tự cập nhật theo socket; nút "Kiểm tra lại" tải lại ngay và ghi giờ kiểm tra
 export function DevicePartsList({ controller }: DevicePartsListProps) {
   const palette = usePalette()
   const telemetry = useLatestTelemetryOfZones([controller.zone_id])
   const alertsQuery = useDeviceOpenAlerts(controller._id, true)
+  const recheck = useRecheckDeviceParts(controller)
   const reading = telemetry.latestByZoneId.get(controller.zone_id)
   const parts = buildDeviceParts(controller, reading, alertsQuery.data?.data ?? [])
   const faultyCount = parts.filter(part => FAULT_PART_STATUSES.has(part.status)).length
 
   return (
-    <View style={styles.block}>
-      <Text variant="body" weight="semiBold">
-        {t('Bộ phận của bộ điều khiển')}
-      </Text>
+    <View style={[styles.block, { borderTopColor: palette.divider }]}>
+      <View style={styles.header}>
+        <Text variant="body" weight="semiBold" style={styles.label}>
+          {t('Bộ phận của bộ điều khiển')}
+        </Text>
+        <Button
+          label={t('Kiểm tra lại')}
+          variant="outline"
+          size="sm"
+          onPress={() => recheck.mutate()}
+          loading={recheck.isPending}
+          style={styles.recheckButton}
+        />
+      </View>
       <Text variant="small" color={faultyCount > 0 ? palette.alert : palette.textSecondary}>
         {[
           faultyCount > 0 ? t('{count} bộ phận lỗi', { count: faultyCount }) : null,
@@ -68,6 +83,12 @@ export function DevicePartsList({ controller }: DevicePartsListProps) {
           .filter(Boolean)
           .join(' · ')}
       </Text>
+      {recheck.data && (
+        <Text variant="small" color={palette.textSecondary} accessibilityLiveRegion="polite">
+          {t('Kiểm tra lúc {time}', { time: formatDateTime(recheck.data.checkedAt) })}
+        </Text>
+      )}
+      <FormMessage message={recheck.isError ? t('Không kiểm tra được thiết bị, thử lại sau.') : null} />
       <View>
         {parts.map((part, index) => {
           const label = getPartLabel(part)
@@ -95,7 +116,11 @@ export function DevicePartsList({ controller }: DevicePartsListProps) {
 }
 
 const styles = StyleSheet.create({
-  block: { gap: Spacing.sm },
+  // Đường kẻ ngăn các nút khởi động lại, cài lại Wi-Fi phía trên, cùng kiểu với DeviceOpenWork
+  block: { gap: Spacing.sm, paddingTop: Spacing.lg, borderTopWidth: BorderWidth.hairline * 2 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  // Đang tải thì chữ đổi thành vòng quay: giữ bề rộng để nút không co lại
+  recheckButton: { minWidth: 128 },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.sm },
   label: { flex: 1 },
 })

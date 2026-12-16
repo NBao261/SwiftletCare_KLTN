@@ -35,7 +35,7 @@ This report is the test plan and the test cases of SwiftletCare for Defense 1.1.
 | Main workflows (end-to-end) | 8 | 1 | 8 |
 | State transitions of main entities | 76 | 1 | 76 |
 | Committed NFRs | 7 | 1 | 7 |
-| **Total** | | | **175** |
+| **Total** | | | **178** |
 
 ## 2. Test Strategy
 
@@ -148,6 +148,9 @@ Requirements covered by each mandatory feature:
 | TC-F06-01 | F-06 | THREAT-FR-014 | Current detector with learned normal current | Relay ON, current below 50 % of normal for 30 s | Normal 2.0 A; measured 0.8 A | One `ACTUATOR_FAULT` | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_relay_on_without_current_for_30_s_raises_one_fault` | Not run on the tag |
 | TC-F06-02 | F-06 | THREAT-FR-014 | Detector learning | Relay ON for the first 30 s | Steady 2.0 A | Normal current learned as 2.0 A; no fault while learning | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_learns_the_normal_current_over_the_first_30_s_of_an_on_period` | Not run on the tag |
 | TC-F06-03 | F-06 | THREAT-FR-014 | Learned normal current | Relay OFF, current above 20 % of normal for 30 s | Measured 0.6 A | One `ACTUATOR_FAULT` (relay stuck ON) | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_current_while_relay_off_for_30_s_raises_one_fault` | Not run on the tag |
+| TC-F06-04 | F-06 | THREAT-FR-014 | No normal current learned yet | Relay ON with the load dead from its first run, 60 s | Measured 0.0 A | No level learned; one `ACTUATOR_FAULT` by the minimum load current | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_a_dead_load_is_not_learned_and_raises_one_fault` | Not run on the tag |
+| TC-F06-05 | F-06 | THREAT-FR-014 | Online controller on firmware 2.4.13 with a learned level; Farm Owner signed in | POST commands RELEARN_CURRENT, then the same to firmware 2.4.12 | — | 202, `RELEARN_CURRENT` sent, stored level cleared, audited; 501 for the older firmware | Auto (CI) – backend Jest `tests/integration/deviceOnboarding.test.ts` › “RELEARN_CURRENT: Chủ nhà yến gửi được tới firmware từ 2.4.13 và mức dòng đã lưu bị xoá; firmware cũ → 501” | Not run on the tag |
+| TC-F06-06 | F-06 | THREAT-FR-006 | Controller that measured currents (or had a speaker module) before | The current board (or the speaker card) stops answering for the confirm time | — | Missing only after the confirm time; never on a board that never had the part | Auto (CI) – firmware `pio test -e native` `test_part_missing` › `test_a_seen_part_silent_for_the_confirm_time_is_missing` | Not run on the tag |
 | TC-F07-01 | F-07 | ALERT-FR-008 | Open alert of a type for a zone and device | Ingest the same incident again | Same type, zone, device | No new alert; the open one is bumped (occurrence count) | Auto (CI) – backend Jest `tests/integration/deviceMqttContract.test.ts` › “folds a repeat into the open alert however old it is” | Not run on the tag |
 | TC-F07-02 | F-07 | ALERT-FR-012 | Zone with `humidity_min` = 80 | Ingest humidity 75 % for 9 min, then for 10 min | 1 reading per second | No alert after 9 min; after 10 min one `THRESHOLD_BREACH` with metric, observed value, threshold, direction and start time | Auto (CI) – backend Jest `tests/integration/thresholdBreach.test.ts` › “9 phút không có cảnh báo, 10 phút có 1 cảnh báo mang chi tiết” | Not run on the tag |
 | TC-F07-03 | F-07 | ALERT-FR-009 | Open alert; Domain Expert signed in | PUT acknowledge as the expert | Note text | 403; status unchanged | Auto (CI) – backend Jest `tests/integration/domainExpert.test.ts` › “không xác nhận (acknowledge) cảnh báo” | Not run on the tag |
@@ -160,7 +163,7 @@ Requirements covered by each mandatory feature:
 | TC-F10-01 | F-10 | VISION-FR-005 | Counting ring around the hole; one tracked bird | Feed the track of a bird moving into the hole across the ring | Synthetic track positions | One EXIT counted, no ENTRY | Auto (CI) – AI pipeline `pytest` `tests/test_counting.py` › `test_bird_going_into_the_hole_is_exit` | Not run on the tag |
 | TC-F10-02 | F-10 | VISION-FR-009, 011 | 3 earlier days at 90 % | Run the return-rate check with today at 60 % | `return_rate_drop_pct` = 20 | One `LOW_RETURN_RATE` for the house; re-run adds none; recovery resolves it | Auto (CI) – backend Jest `tests/integration/birdCount.test.ts` › “3 ngày trước 90%, hôm nay 60%” | Not run on the tag |
 | TC-F10-03 | F-10 | VISION-FR-004, 005 | Same ring | Feed a track lost at the frame edge, and a slow circling bird lost near the ring | — | Nothing counted for either | Auto (CI) – AI pipeline `pytest` `tests/test_counting.py` › `test_track_lost_at_the_frame_edge_counts_nothing` + Auto (CI) – AI pipeline `pytest` `tests/test_counting.py` › `test_slow_circling_bird_lost_near_the_ring_counts_nothing` | Not run on the tag |
-| TC-F11-01 | F-11 | VISION-FR-014 | Pipeline running on a recorded clip | Process frames and read the published frames | Clip with tracked birds | Every published frame shows a box with a track ID on each tracked bird, one bottom line "Ra x   Vào y   Tổng x+y" of the day, with its accents and no counting ring | Auto (CI) – AI pipeline `pytest` `tests/test_annotate.py` › `test_every_published_frame_has_a_box_with_id_per_tracked_bird_and_no_ring` + Auto (CI) – AI pipeline `pytest` `tests/test_annotate.py` › `test_bird_at_the_top_edge_keeps_its_id_inside_the_frame` + Auto (CI) – AI pipeline `pytest` `tests/test_annotate.py` › `test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame` | Not run on the tag |
+| TC-F11-01 | F-11 | VISION-FR-014 | Pipeline running on a recorded clip | Process frames and read the published frames | Clip with tracked birds | Every published frame shows a box with a track ID on each tracked bird, one bottom line "Ra x   Vào y" of the day, with its accents and no counting ring | Auto (CI) – AI pipeline `pytest` `tests/test_annotate.py` › `test_every_published_frame_has_a_box_with_id_per_tracked_bird_and_no_ring` + Auto (CI) – AI pipeline `pytest` `tests/test_annotate.py` › `test_bird_at_the_top_edge_keeps_its_id_inside_the_frame` + Auto (CI) – AI pipeline `pytest` `tests/test_annotate.py` › `test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame` | Not run on the tag |
 | TC-F11-02 | F-11 | VISION-FR-013 | Camera of a farm; its Farm Owner and Domain Expert | GET stream-token as each | — | Token valid 60 s for path `cam-<device_id>` only | Auto (CI) – backend Jest `tests/integration/streamAuth.test.ts` › “Farm Owner và Domain Expert của farm nhận token 60 giây” | Not run on the tag |
 | TC-F11-03 | F-11 | VISION-FR-013 | User who is not a member of the farm; Farm Owner of another farm | GET stream-token as each | — | 403 | Auto (CI) – backend Jest `tests/integration/streamAuth.test.ts` › “Technician (SRS §4.4) và Farm Owner của farm khác bị chặn” | Not run on the tag |
 | TC-F11-04 | F-11 | VISION-FR-021 | Recordings of a camera: segments inside and outside the session windows of its house, one cut short by the AI node going offline; object storage reachable, then failing; disk with less than 10 GB free | Run the recording job | Windows 05:00–06:30 and 17:00–18:30, one temporary window | Segments that overlap no window are removed; the others are moved to the object storage with their true end and removed from the disk, those of the temporary window included; when the storage fails they stay on the disk for the next run, and while less than 10 GB is free the oldest left are removed first | Auto (CI) – backend Jest `tests/integration/sessionRecording.test.ts` › “chuyển đoạn chồng lên khung giờ đếm lên kho rồi xoá trên ổ” + Auto (CI) – backend Jest `tests/integration/sessionRecording.test.ts` › “dùng khung tạm của lịch đếm trong ngày đó” + Auto (CI) – backend Jest `tests/integration/sessionRecording.test.ts` › “kho lỗi thì để đoạn lại trên ổ” + Auto (CI) – backend Jest `tests/integration/sessionRecording.test.ts` › “kho lỗi lâu và ổ còn ít chỗ” | Not run on the tag |
@@ -336,7 +339,7 @@ Exception scenarios of the Design Brief (Appendix A2), run in the same session a
 
 ### 4.5 Requirement Coverage
 
-Generated from the "Requirements verified" column of Section 4.1, the NFR cases that measure a requirement (TC-NFR-09 for VISION-FR-016, TC-NFR-14 for ANALYTICS-FR-014) and the requirement lists of the main flows (Report 3, Section 2.2). "Verified" means a committed case has steps and an expected result for that requirement; "traced" means only that the requirement belongs to a workflow whose end-to-end test runs. 152 mandatory requirements: 99 are verified by a committed feature or NFR case; 53 are only traced to the end-to-end test of their workflow, which exercises the flow but does not check each of their acceptance criteria. The traced-only requirements are covered by the module suites or get a case when their gap is closed (Project Tracking, Section 6).
+Generated from the "Requirements verified" column of Section 4.1, the NFR cases that measure a requirement (TC-NFR-09 for VISION-FR-016, TC-NFR-14 for ANALYTICS-FR-014) and the requirement lists of the main flows (Report 3, Section 2.2). "Verified" means a committed case has steps and an expected result for that requirement; "traced" means only that the requirement belongs to a workflow whose end-to-end test runs. 152 mandatory requirements: 100 are verified by a committed feature or NFR case; 52 are only traced to the end-to-end test of their workflow, which exercises the flow but does not check each of their acceptance criteria. The traced-only requirements are covered by the module suites or get a case when their gap is closed (Project Tracking, Section 6).
 
 | Requirement | Verified by (committed case with steps and expected result) | Traced to (end-to-end test of its workflow) |
 | --- | --- | --- |
@@ -367,14 +370,14 @@ Generated from the "Requirements verified" column of Section 4.1, the NFR cases 
 | ENV-FR-018 | — (traced only) | TC-WF-01 |
 | ENV-FR-019 | TC-F17-01 | TC-WF-01 |
 | THREAT-FR-005 | TC-F12-03 | TC-WF-04 |
-| THREAT-FR-006 | — (traced only) | TC-WF-02 |
+| THREAT-FR-006 | TC-F06-06 | TC-WF-02 |
 | THREAT-FR-007 | TC-F12-01, TC-F12-02, TC-F12-03 | TC-WF-04 |
 | THREAT-FR-009 | — (traced only) | TC-WF-02 |
 | THREAT-FR-010 | — (traced only) | TC-WF-03 |
 | THREAT-FR-011 | TC-F05-01, TC-F05-02 | TC-WF-02 |
 | THREAT-FR-012 | TC-F04-03 | TC-WF-02 |
 | THREAT-FR-013 | TC-F02-03 | TC-WF-02 |
-| THREAT-FR-014 | TC-F06-01, TC-F06-02, TC-F06-03 | TC-WF-02 |
+| THREAT-FR-014 | TC-F06-01, TC-F06-02, TC-F06-03, TC-F06-04, TC-F06-05 | TC-WF-02 |
 | ALERT-FR-010 | TC-F05-03 | TC-WF-04 |
 | ALERT-FR-001 | — (traced only) | TC-WF-02 |
 | ALERT-FR-005 | TC-F23-03 | TC-WF-02, supporting flow SF-04 |
@@ -540,7 +543,7 @@ Results come only from the CI run on the tag `review-2` (commit `7d5e643b`, 04/1
 
 | Test cases | Automated, test written | Automated, to be written | Manual | Passed on the tag |
 | --- | --- | --- | --- | --- |
-| 175 | 156 (89 %) | 0 (automated in total: 156, 89 %) | 19 | — (no run on the tag yet) |
+| 178 | 159 (89 %) | 0 (automated in total: 159, 89 %) | 19 | — (no run on the tag yet) |
 
 Committed test cases that are not automated yet are written in Iteration 2 together with the feature they test (Project Tracking, Section 6).
 

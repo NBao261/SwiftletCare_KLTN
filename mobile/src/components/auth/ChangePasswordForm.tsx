@@ -6,12 +6,10 @@ import { FormMessage } from '@/components/ui/form-message'
 import { TextField } from '@/components/ui/text-field'
 import { useChangePassword } from '@/hooks/auth/useChangePassword'
 import { getAuthErrorMessage, readApiError } from '@/utils/apiError.utils'
-import { isValidPassword, PASSWORD_MIN_LENGTH } from '@/utils/validation.utils'
+import { getNewPasswordError, getPasswordRule } from '@/utils/validation.utils'
 import { t } from '@/utils/i18n.utils'
 
 const REQUIRED_MESSAGE = 'Vui lòng nhập đầy đủ thông tin'
-// Câu quy tắc mật khẩu theo ngôn ngữ đang chọn
-const getPasswordRule = () => t('Tối thiểu {count} ký tự', { count: PASSWORD_MIN_LENGTH })
 
 interface ChangePasswordFormProps {
   // Nhãn ô mật khẩu đang dùng: "Mật khẩu tạm" ở lần đăng nhập đầu, "Mật khẩu hiện tại" ở tab Tài khoản
@@ -41,7 +39,7 @@ export function ChangePasswordForm({ currentPasswordLabel, isTemporary = false, 
     setFormError(null)
   }
 
-  // Kiểm tra ở máy trước khi gửi: đủ ô, đủ độ dài backend yêu cầu, hai ô khớp nhau
+  // Kiểm tra ở máy trước khi gửi: đủ ô, đúng độ dài backend nhận, hai ô khớp nhau
   const validate = (): boolean => {
     const missing = { current: !currentPassword, new: !newPassword, confirm: !confirmPassword }
     setMissingFields(missing)
@@ -49,8 +47,9 @@ export function ChangePasswordForm({ currentPasswordLabel, isTemporary = false, 
       setFormError(t(REQUIRED_MESSAGE))
       return false
     }
-    if (!isValidPassword(newPassword)) {
-      setFieldErrors({ new: getPasswordRule() })
+    const newPasswordError = getNewPasswordError(newPassword)
+    if (newPasswordError) {
+      setFieldErrors({ new: newPasswordError })
       return false
     }
     if (newPassword !== confirmPassword) {

@@ -6,13 +6,13 @@ import { isOutsideRange, metricThresholdRange } from '@/components/features/farm
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import { COMPONENT_STATUS_CLASS } from '@/components/features/farm-owner/devices/devices.constants';
 import {
-  READING_FIELD, SENSOR_KINDS, summarizeGroup, type ComponentGroup, type ComponentItem, type ComponentKind, type ComponentStatus,
+  READING_FIELD, SENSOR_KINDS, captionListsUnknown, groupVerdict, summarizeGroup, type ComponentGroup, type ComponentItem, type ComponentKind, type ComponentStatus,
 } from '@/components/features/farm-owner/devices/zoneComponents';
 import { METRIC_BY_KEY, thresholdRange } from '@/components/features/farm-owner/farms/farmStructure.constants';
 import { NO_VALUE } from '@/constants/display';
 import { devicesDict, type DevicesKey } from '@/constants/devices.i18n';
 import { useTranslation } from '@/hooks/common/useTranslation';
-import { useZoneComponents } from '@/hooks/farm-owner/useZoneComponents';
+import { DEVICE_CHECK_INTERVAL_MS, useZoneComponents } from '@/hooks/farm-owner/useZoneComponents';
 import { cn } from '@/lib/cn';
 import type { Thresholds } from '@/types';
 import FieldError from '@/components/ui/FieldError'
@@ -48,7 +48,7 @@ interface ZoneComponentLogProps {
   thresholds?: Thresholds;
 }
 
-// Số liệu chỉ lấy khi bấm "Kiểm tra thiết bị", không realtime
+// Số liệu tự lấy khi mở và mỗi 30 s trong lúc mở (useZoneComponents); nút để lấy ngay
 export default function ZoneComponentLog({ zoneId, nodes, thresholds }: ZoneComponentLogProps): JSX.Element {
   const { t, dateTime } = useTranslation(devicesDict);
   const { groups, checkedAt, isChecking, isError, runCheck } = useZoneComponents(zoneId, nodes);
@@ -63,12 +63,14 @@ export default function ZoneComponentLog({ zoneId, nodes, thresholds }: ZoneComp
     });
   }
 
-  let checkText = t('check.never');
-  if (checkedAt !== undefined) checkText = t('check.at', { time: dateTime(new Date(checkedAt).toISOString()) });
+  let checkText = t(isChecking ? 'check.running' : 'check.never');
+  if (checkedAt !== undefined) {
+    checkText = t('check.at', { time: dateTime(new Date(checkedAt).toISOString()), n: DEVICE_CHECK_INTERVAL_MS / 1000 });
+  }
 
   return (
     <div className="flex flex-col">
-      {/* Thanh kiểm tra: bấm mới tải số đo, kết quả giữ tại lần bấm */}
+      {/* Thanh kiểm tra: giờ của lần kiểm tra gần nhất, nút kiểm tra ngay */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 bg-gray-50 px-4 py-2.5">
         <div className="min-w-0">
           <p className="text-xs text-graphite">{checkText}</p>
@@ -109,11 +111,15 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
   const { t, num } = useTranslation(devicesDict);
   const RowIcon = metricOf(group.kind)?.icon ?? ACTUATOR_ICON[group.kind];
   const summary = summarizeGroup(group.items);
-  const isUnchecked = summary.unchecked > 0 && summary.faulty === 0;
+  const verdict = groupVerdict(summary);
+  const showUnknown = captionListsUnknown(summary);
+  const { pending = 0, noData = 0, stale = 0 } = summary.unknown;
   const parts = [
     summary.running > 0 && t(runningKey(group.kind), { n: num(summary.running) }),
     summary.off > 0 && t('summary.off', { n: num(summary.off) }),
-    summary.waiting > 0 && t('summary.waiting', { n: num(summary.waiting) }),
+    showUnknown && pending > 0 && t('summary.pending', { n: num(pending) }),
+    showUnknown && noData > 0 && t('summary.waiting', { n: num(noData) }),
+    showUnknown && stale > 0 && t('summary.stale', { n: num(stale) }),
   ].filter(Boolean);
 
   let pill = (
@@ -122,15 +128,15 @@ function KindRow({ group, thresholds, isOpen, onToggle }: KindRowProps): JSX.Ele
       {t('summary.allGood')}
     </span>
   );
-  if (isUnchecked) {
+  if (verdict !== 'allGood' && verdict !== 'faulty') {
     pill = (
       <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-warmGray">
         <span className="h-2 w-2 rounded-full bg-gray-300" />
-        {t('component.unchecked')}
+        {verdict === 'unknown' ? t('summary.unknown') : t(`component.${verdict}`)}
       </span>
     );
   }
-  if (summary.faulty > 0) {
+  if (verdict === 'faulty') {
     pill = (
       <span className={cn('inline-flex shrink-0 items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-0.5 text-xs font-semibold', COMPONENT_STATUS_CLASS.fault.text)}>
         <span className={cn('h-2 w-2 rounded-full', COMPONENT_STATUS_CLASS.fault.dot)} />

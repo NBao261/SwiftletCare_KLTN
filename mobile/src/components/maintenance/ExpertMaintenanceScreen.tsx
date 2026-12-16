@@ -4,6 +4,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
 import { ReasonSheet } from '@/components/common/ReasonSheet'
+import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { MaintenancePlanRow } from '@/components/maintenance/MaintenancePlanRow'
 import { MaintenancePlanSheet } from '@/components/maintenance/MaintenancePlanSheet'
@@ -13,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Radius, Spacing } from '@/constants/theme'
+import { useFarmHouseFilter } from '@/hooks/farm/useFarmHouseFilter'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useCommentMaintenancePlan } from '@/hooks/maintenance/useCommentMaintenancePlan'
 import { useDueMaintenance } from '@/hooks/maintenance/useDueMaintenance'
@@ -25,18 +27,25 @@ import { useToastMessage } from '@/hooks/ui/useToastMessage'
 import { useAuthStore } from '@/stores/authStore'
 import type { MaintenancePlan } from '@/types'
 import { getSettingsErrorMessage } from '@/utils/apiError.utils'
+import { MAINTENANCE_TAB_LABELS, MAINTENANCE_TABS, getMaintenanceTabState, type MaintenanceTab } from '@/utils/maintenance.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { t } from '@/utils/i18n.utils'
 
-// Hai danh sách: kế hoạch cần bảo trì (đến hạn, quá hạn) và mọi kế hoạch
-type MaintenanceTab = 'due' | 'all'
 const SKELETON_ROWS = 3
 const ROW_SKELETON_HEIGHT = 72
 
+function getEmptyText(tab: MaintenanceTab): string {
+  if (tab === 'due') return t('Không có kế hoạch nào đến hạn')
+  if (tab === 'RETIRED') return t('Không có kế hoạch nào đã xoá')
+  if (tab === 'SCHEDULED') return t('Không có kế hoạch nào theo lịch')
+  return t('Chưa có kế hoạch bảo trì nào')
+}
+
 /** Bảo trì phòng ngừa (OPS-FR-005…008, G-22): kế hoạch đến hạn / quá hạn kèm Work Order phòng ngừa đang mở, và mọi kế hoạch với
- * tiến độ giờ chạy hoặc hạn kế tiếp; chạm một kế hoạch để xem chu kỳ, checklist mẫu, lịch sử ghi bảo trì. Kỹ thuật viên chỉ thấy nhà
+ * tiến độ giờ chạy hoặc hạn kế tiếp; chạm một kế hoạch để xem chu kỳ, checklist mẫu, lịch sử ghi bảo trì.
  * Chuyên gia chỉ đọc và góp ý (Report 3 §2.4, OPS-FR-005): nút "Góp ý" ở đáy sheet kế hoạch, chủ trại nhận thông báo trong ứng dụng và
- * quyết định sửa. Màn riêng ở stack gốc, ngoài các tab */
+ * quyết định sửa. Như web: hàng lọc Trang trại ▾ · Nhà ▾ và bốn tab Cần bảo trì · Đã lên lịch · Tất cả kế hoạch ·
+ * Đã xoá. Màn riêng ở stack gốc, ngoài các tab */
 export function ExpertMaintenanceScreen() {
   const palette = usePalette()
   const language = useLanguage()
@@ -44,9 +53,14 @@ export function ExpertMaintenanceScreen() {
   const goBack = useGoBackOrHome()
   const user = useAuthStore(state => state.user)
   const canView = canPerform(user, 'viewMaintenance')
-  // tab=all: mở thẳng phần "Tất cả" (lịch ở Trang chủ chuyên gia mở kế hoạch chưa đến hạn, chỉ có ở phần này)
-  const params = useLocalSearchParams<{ tab?: string }>()
-  const [tab, setTab] = useState<MaintenanceTab>(params.tab === 'all' ? 'all' : 'due')
+  // tab=all: mở thẳng tab "Tất cả kế hoạch" (lịch ở Trang chủ chuyên gia mở kế hoạch chưa đến hạn, không có ở tab Cần bảo trì)
+  const params = useLocalSearchParams<{ tab?: string; farmId?: string }>()
+  const [tab, setTab] = useState<MaintenanceTab>(params.tab === 'all' ? 'active' : 'due')
+  const { farmQuery, hasFarm, scope, getHouseName, filterBarProps } = useFarmHouseFilter({
+    farmId: params.farmId,
+    allowsAllFarms: true,
+  })
+  const hasScope = canView && hasFarm
   const [openPlan, setOpenPlan] = useState<MaintenancePlan | null>(null)
   // Kế hoạch đang góp ý; key mới mỗi lần mở để ô góp ý bắt đầu trống
   const [commentTarget, setCommentTarget] = useState<{ plan: MaintenancePlan; key: number } | null>(null)
@@ -54,11 +68,14 @@ export function ExpertMaintenanceScreen() {
   const toast = useToastMessage()
   const canComment = canPerform(user, 'commentMaintenancePlan')
   const [isRefreshing, setRefreshing] = useState(false)
-  const dueQuery = useDueMaintenance(canView)
-  const plansQuery = useMaintenancePlans({}, canView && tab === 'all')
+  const dueQuery = useDueMaintenance(hasScope, scope)
+  const plansQuery = useMaintenancePlans(
+    { ...scope, state: tab === 'due' ? undefined : getMaintenanceTabState(tab) },
+    hasScope && tab !== 'due',
+  )
   // Hiện đủ danh sách, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp
-  useLoadAllPages(plansQuery, canView && tab === 'all')
-  const { getHouseName, getUsage } = useMaintenancePlanContext()
+  useLoadAllPages(plansQuery, hasScope && tab !== 'due')
+  const { getUsage } = useMaintenancePlanContext()
   const plans = tab === 'due' ? (dueQuery.data ?? []) : (plansQuery.data?.pages.flatMap(page => page.data) ?? [])
   const activeQuery = tab === 'due' ? dueQuery : plansQuery
 
@@ -98,7 +115,7 @@ export function ExpertMaintenanceScreen() {
     if (plans.length === 0) {
       return (
         <Text variant="small" color={palette.textSecondary}>
-          {tab === 'due' ? t('Không có kế hoạch nào đến hạn') : t('Chưa có kế hoạch bảo trì nào')}
+          {getEmptyText(tab)}
         </Text>
       )
     }
@@ -106,12 +123,38 @@ export function ExpertMaintenanceScreen() {
       <MaintenancePlanRow
         key={plan._id}
         plan={plan}
-        houseName={getHouseName(plan)}
+        houseName={getHouseName(plan.house_id)}
         usage={getUsage(plan)}
         hasDivider={index < plans.length - 1}
         onPress={() => setOpenPlan(plan)}
       />
     ))
+  }
+
+  const renderBody = () => {
+    if (farmQuery.isLoading) return <Skeleton width="100%" height={ROW_SKELETON_HEIGHT * 2} radius={Radius.lg} />
+    if (farmQuery.isError) {
+      return <EmptyState message={t('Không tải được')} actionLabel={t('Thử lại')} onAction={() => farmQuery.refetch()} />
+    }
+    if (!hasFarm) return <EmptyState message={t('Bạn chưa được mời vào farm nào')} />
+    return (
+      <>
+        <FarmHouseFilterBar {...filterBarProps} />
+        <ChoiceChips
+          isFullBleed
+          options={MAINTENANCE_TABS.map(id => ({ id, label: t(MAINTENANCE_TAB_LABELS[id]) }))}
+          selectedId={tab}
+          onSelect={setTab}
+          accessibilityLabel={t('Lọc kế hoạch bảo trì')}
+        />
+        <Card>{renderList()}</Card>
+        <Text variant="small" color={palette.textSecondary}>
+          {t(
+            'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa cho kỹ thuật viên; làm checklist trong phiếu công việc đó. Chu kỳ do chủ trại nhập theo khuyến cáo của nhà sản xuất hoặc người nuôi.',
+          )}
+        </Text>
+      </>
+    )
   }
 
   return (
@@ -129,27 +172,12 @@ export function ExpertMaintenanceScreen() {
           />
         }
       >
-        <ChoiceChips
-          isFullBleed
-          options={[
-            { id: 'due', label: t('Cần bảo trì') },
-            { id: 'all', label: t('Tất cả kế hoạch') },
-          ]}
-          selectedId={tab}
-          onSelect={setTab}
-          accessibilityLabel={t('Lọc kế hoạch bảo trì')}
-        />
-        <Card>{renderList()}</Card>
-        <Text variant="small" color={palette.textSecondary}>
-          {t(
-            'Kế hoạch đến hạn thì hệ thống mở một phiếu công việc phòng ngừa cho kỹ thuật viên; làm checklist trong phiếu công việc đó. Chu kỳ do chủ trại nhập theo khuyến cáo của nhà sản xuất hoặc người nuôi.',
-          )}
-        </Text>
+        {renderBody()}
       </ScrollView>
       {openPlan && (
         <MaintenancePlanSheet
           plan={openPlan}
-          houseName={getHouseName(openPlan)}
+          houseName={getHouseName(openPlan.house_id)}
           usage={getUsage(openPlan)}
           onClose={() => setOpenPlan(null)}
           footerAction={

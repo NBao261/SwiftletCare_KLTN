@@ -111,6 +111,14 @@ describe('ACTUATOR_FAULT — tải không theo relay (THREAT-FR-014, BR-32)', ()
     expect(await Alert.countDocuments({ type: 'ACTUATOR_FAULT' })).toBe(2)
   })
 
+  it('mạch đo dòng không đọc được: một cảnh báo không gắn tải, khác sự cố với lỗi của từng tải', async () => {
+    const { node } = await seed()
+    const lost = (await fault(node.device_id, { fault: 'NO_READING' }))!
+    expect(lost.details).toEqual({ fault: 'NO_READING' })
+    expect(await fault(node.device_id, { fault: 'NO_READING' })).toBeNull()
+    expect(await fault(node.device_id, { load: 'misting', fault: 'NO_CURRENT_WHILE_ON' })).not.toBeNull()
+  })
+
   it('chi tiết sai kiểu bị bỏ nhưng cảnh báo vẫn được tạo', async () => {
     const { node } = await seed()
     const alert = (await fault(node.device_id, { load: 'heater', fault: 'BURNT', normalCurrentA: -1, currentA: '0.5' }))!

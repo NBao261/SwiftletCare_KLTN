@@ -134,6 +134,14 @@ export function parsePlanInterval(text: string): number {
 export type MaintenanceTab = 'due' | 'SCHEDULED' | 'active' | 'RETIRED'
 export const MAINTENANCE_TABS: readonly MaintenanceTab[] = ['due', 'SCHEDULED', 'active', 'RETIRED']
 
+// Tên tab, cùng web (khoá dịch của t)
+export const MAINTENANCE_TAB_LABELS: Record<MaintenanceTab, string> = {
+  due: 'Cần bảo trì',
+  SCHEDULED: 'Đã lên lịch',
+  active: 'Tất cả kế hoạch',
+  RETIRED: 'Đã xoá',
+}
+
 // Trạng thái lọc của GET /maintenance/plans theo tab; 'active' = mọi kế hoạch chưa xoá (không gửi state)
 export function getMaintenanceTabState(tab: Exclude<MaintenanceTab, 'due'>): MaintenancePlanState | undefined {
   return tab === 'active' ? undefined : tab

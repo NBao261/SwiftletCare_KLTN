@@ -79,6 +79,10 @@ TC=[
 ('TC-F06-01','F-06','Current detector with learned normal current','Relay ON, current below 50 % of normal for 30 s','Normal 2.0 A; measured 0.8 A','One `ACTUATOR_FAULT`',(P,'test_actuator_current','test_relay_on_without_current_for_30_s_raises_one_fault')),
 ('TC-F06-02','F-06','Detector learning','Relay ON for the first 30 s','Steady 2.0 A','Normal current learned as 2.0 A; no fault while learning',(P,'test_actuator_current','test_learns_the_normal_current_over_the_first_30_s_of_an_on_period')),
 ('TC-F06-03','F-06','Learned normal current','Relay OFF, current above 20 % of normal for 30 s','Measured 0.6 A','One `ACTUATOR_FAULT` (relay stuck ON)',(P,'test_actuator_current','test_current_while_relay_off_for_30_s_raises_one_fault')),
+('TC-F06-04','F-06','No normal current learned yet','Relay ON with the load dead from its first run, 60 s','Measured 0.0 A','No level learned; one `ACTUATOR_FAULT` by the minimum load current',(P,'test_actuator_current','test_a_dead_load_is_not_learned_and_raises_one_fault')),
+('TC-F06-05','F-06','Online controller on firmware 2.4.13 with a learned level; Farm Owner signed in','POST commands RELEARN_CURRENT, then the same to firmware 2.4.12','—','202, `RELEARN_CURRENT` sent, stored level cleared, audited; 501 for the older firmware',
+ (J,I+'deviceOnboarding.test.ts','RELEARN_CURRENT: Chủ nhà yến gửi được tới firmware từ 2.4.13 và mức dòng đã lưu bị xoá; firmware cũ → 501')),
+('TC-F06-06','F-06','Controller that measured currents (or had a speaker module) before','The current board (or the speaker card) stops answering for the confirm time','—','Missing only after the confirm time; never on a board that never had the part',(P,'test_part_missing','test_a_seen_part_silent_for_the_confirm_time_is_missing')),
 # F-07
 ('TC-F07-01','F-07','Open alert of a type for a zone and device','Ingest the same incident again','Same type, zone, device','No new alert; the open one is bumped (occurrence count)',
  (J,I+'deviceMqttContract.test.ts','folds a repeat into the open alert however old it is')),
@@ -108,7 +112,7 @@ TC=[
 ('TC-F10-03','F-10','Same ring','Feed a track lost at the frame edge, and a slow circling bird lost near the ring','—','Nothing counted for either',
  [(Y,'test_counting','test_track_lost_at_the_frame_edge_counts_nothing'),(Y,'test_counting','test_slow_circling_bird_lost_near_the_ring_counts_nothing')]),
 # F-11
-('TC-F11-01','F-11','Pipeline running on a recorded clip','Process frames and read the published frames','Clip with tracked birds','Every published frame shows a box with a track ID on each tracked bird, one bottom line "Ra x   Vào y   Tổng x+y" of the day, with its accents and no counting ring',
+('TC-F11-01','F-11','Pipeline running on a recorded clip','Process frames and read the published frames','Clip with tracked birds','Every published frame shows a box with a track ID on each tracked bird, one bottom line "Ra x   Vào y" of the day, with its accents and no counting ring',
  [(Y,'test_annotate','test_every_published_frame_has_a_box_with_id_per_tracked_bird_and_no_ring'),(Y,'test_annotate','test_bird_at_the_top_edge_keeps_its_id_inside_the_frame'),(Y,'test_annotate','test_counts_are_one_short_line_at_the_bottom_that_hides_little_of_the_frame')]),
 ('TC-F11-02','F-11','Camera of a farm; its Farm Owner and Domain Expert','GET stream-token as each','—','Token valid 60 s for path `cam-<device_id>` only',
  (J,I+'streamAuth.test.ts','Farm Owner và Domain Expert của farm nhận token 60 giây')),
@@ -334,7 +338,7 @@ VERIFIES={
 'TC-F03-01':'ENV-FR-006, 009','TC-F03-02':'ENV-FR-006','TC-F03-03':'ENV-FR-006, 020, 021',
 'TC-F04-01':'ENV-FR-014','TC-F04-02':'ENV-FR-004, 024','TC-F04-03':'ENV-FR-025, THREAT-FR-012',
 'TC-F05-01':'THREAT-FR-011','TC-F05-02':'THREAT-FR-011','TC-F05-03':'ALERT-FR-010',
-'TC-F06-01':'THREAT-FR-014','TC-F06-02':'THREAT-FR-014','TC-F06-03':'THREAT-FR-014',
+'TC-F06-01':'THREAT-FR-014','TC-F06-02':'THREAT-FR-014','TC-F06-03':'THREAT-FR-014','TC-F06-04':'THREAT-FR-014','TC-F06-05':'THREAT-FR-014','TC-F06-06':'THREAT-FR-006',
 'TC-F07-01':'ALERT-FR-008','TC-F07-02':'ALERT-FR-012','TC-F07-03':'ALERT-FR-009',
 'TC-F08-01':'ALERT-FR-013','TC-F08-02':'ALERT-FR-006, 013','TC-F08-03':'ALERT-FR-002',
 'TC-F09-01':'ALERT-FR-011','TC-F09-02':'ANALYTICS-FR-009','TC-F09-03':'ANALYTICS-FR-009',

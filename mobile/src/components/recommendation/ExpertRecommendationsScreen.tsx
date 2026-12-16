@@ -4,8 +4,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { CaretRightIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
-import { HeaderPicker } from '@/components/farm/HeaderPicker'
-import { OptionSheet } from '@/components/farm/OptionSheet'
+import { FarmHouseFilterBar } from '@/components/farm/FarmHouseFilterBar'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { RecommendationRow } from '@/components/recommendation/RecommendationRow'
 import { RecommendationSheet } from '@/components/recommendation/RecommendationSheet'
@@ -15,9 +14,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Text } from '@/components/ui/text'
 import { Radius, Spacing } from '@/constants/theme'
-import { useCurrentFarm } from '@/hooks/farm/useCurrentFarm'
-import { useRememberFarmChoice } from '@/hooks/farm/useRememberFarmChoice'
-import { useZoneDirectory } from '@/hooks/farm/useZoneDirectory'
+import { useFarmHouseFilter } from '@/hooks/farm/useFarmHouseFilter'
 import { useLanguage } from '@/hooks/i18n/useLanguage'
 import { useGoBackOrHome } from '@/hooks/navigation/useGoBackOrHome'
 import { useRecommendations } from '@/hooks/recommendation/useRecommendations'
@@ -41,7 +38,8 @@ const SKELETON_ROWS = 3
 const ROW_SKELETON_HEIGHT = 72
 
 /** Khuyến nghị của chuyên gia (MF-08, EXPERT-FR-017…019), màn riêng theo nghiệp vụ: chuyên gia chỉ xem khuyến nghị do luật của mình
- * mở ra và kết quả chủ trại quyết định, rồi sửa luật ở "Luật khuyến nghị". Xem theo một farm (thuộc từ 2 farm thì đổi ở tiêu đề).
+ * mở ra và kết quả chủ trại quyết định, rồi sửa luật ở "Luật khuyến nghị". Xem theo một farm, lọc tới từng nhà
+ * ở hàng lọc Trang trại ▾ · Nhà ▾ như web.
  * Chủ trại và kỹ thuật viên dùng màn của route (app/recommendations) */
 export function ExpertRecommendationsScreen() {
   const palette = usePalette()
@@ -53,22 +51,19 @@ export function ExpertRecommendationsScreen() {
   const [filter, setFilter] = useState<RecommendationFilter>('open')
   const [selected, setSelected] = useState<Recommendation | null>(null)
   const [isRefreshing, setRefreshing] = useState(false)
-  const { houseById } = useZoneDirectory()
   // Farm đang xem: chọn trên màn → farm truyền từ khối ở Trang chủ → farm đang xem ở tab Trang trại → farm đầu tiên
   const params = useLocalSearchParams<{ farmId?: string }>()
-  const [pickedFarmId, setPickedFarmId] = useState<string | undefined>(params.farmId)
-  const { rememberFarm } = useRememberFarmChoice()
-  const [isFarmSheetOpen, setFarmSheetOpen] = useState(false)
-  const farmQuery = useCurrentFarm(pickedFarmId)
-  const farm = farmQuery.farm
-  const recommendationsQuery = useRecommendations({ farmId: farm?._id }, FILTER_STATUSES[filter], canView)
+  const { farmQuery, farm, hasFarm, scope, getHouseName, filterBarProps } = useFarmHouseFilter({
+    farmId: params.farmId,
+  })
+  const recommendationsQuery = useRecommendations(scope, FILTER_STATUSES[filter], canView)
   // Hiện đủ danh sách, không có nút "Xem thêm" (user, 02/12/2026): còn trang thì tự tải tiếp
   useLoadAllPages(recommendationsQuery, canView)
   const recommendations = recommendationsQuery.data?.pages.flatMap(page => page.data) ?? []
 
   if (!canView) return <Redirect href="/(tabs)/home" />
 
-  const houseNameOf = (recommendation: Recommendation) => houseById.get(recommendation.house_id)?.name ?? '_'
+  const houseNameOf = (recommendation: Recommendation) => getHouseName(recommendation.house_id)
 
   // Chưa có farm thì query khuyến nghị đang tắt (refetch() bỏ qua enabled, gọi farmId rỗng sẽ nhận 422), nên thử lại danh sách farm
   const retry = () => (farm ? recommendationsQuery.refetch() : farmQuery.refetch())
@@ -122,19 +117,7 @@ export function ExpertRecommendationsScreen() {
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <View key={language} style={styles.screen}>
-        {/* Thuộc từ 2 farm thì tiêu đề kèm tên farm và bấm để đổi farm */}
-        {/* Tên màn ở trên, tên farm ở dưới; thuộc từ 2 farm thì chạm để đổi farm */}
-        <AppHeader
-          onBack={goBack}
-          leading={
-            <HeaderPicker
-              title={t('Khuyến nghị')}
-              subtitle={farm?.name}
-              onPress={farmQuery.hasMultipleFarms ? () => setFarmSheetOpen(true) : undefined}
-              accessibilityLabel={farm ? t('{title}, {farm}', { title: t('Khuyến nghị'), farm: farm.name }) : t('Khuyến nghị')}
-            />
-          }
-        />
+        <AppHeader title={t('Khuyến nghị')} onBack={goBack} />
         <ScrollView
           showsVerticalScrollIndicator={false}
           contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.lg }]}
@@ -147,6 +130,7 @@ export function ExpertRecommendationsScreen() {
             />
           }
         >
+          {hasFarm && <FarmHouseFilterBar {...filterBarProps} />}
           <ChoiceChips
             isFullBleed
             options={[
@@ -188,18 +172,6 @@ export function ExpertRecommendationsScreen() {
           router.push({ pathname: '/work-orders/[workOrderId]', params: { workOrderId } })
         }}
         onClose={() => setSelected(null)}
-      />
-      <OptionSheet
-        visible={isFarmSheetOpen}
-        title={t('Chọn trang trại')}
-        options={farmQuery.farms.map(item => ({ id: item._id, label: item.name }))}
-        selectedId={farm?._id}
-        onSelect={farmId => {
-          setFarmSheetOpen(false)
-          setPickedFarmId(farmId)
-          rememberFarm(farmId)
-        }}
-        onClose={() => setFarmSheetOpen(false)}
       />
     </View>
   )

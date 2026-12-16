@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { PlusIcon } from 'phosphor-react-native'
+import { CpuIcon, PlusIcon } from 'phosphor-react-native'
 import { BellButton } from '@/components/common/BellButton'
 import { FARM_CARD_HEIGHT, FarmCard } from '@/components/farm/FarmCard'
 import { HouseCheckBoard } from '@/components/farm/HouseCheckBoard'
@@ -108,6 +108,8 @@ function FarmListScreen() {
             {canCreateFarm && farms.length > 0 && (
               <IconButton icon={PlusIcon} label={t('Tạo trang trại')} onPress={openFarmCreate} />
             )}
+            {/* Mọi thiết bị của mọi nhà, còn kết nối hay lỗi (G-36) */}
+            <IconButton icon={CpuIcon} label={t('Thiết bị')} onPress={() => router.push('/devices')} />
             <BellButton />
           </View>
         }

@@ -4,17 +4,17 @@ import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
-import { CaretRightIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
+import { CaretRightIcon, ChartLineIcon, ClockCounterClockwiseIcon, GearSixIcon } from 'phosphor-react-native'
 import { RetryLine } from '@/components/common/RetryLine'
 import { TechnicianActuatorSection } from '@/components/farm/TechnicianActuatorSection'
 import { TechnicianBirdCountStrip } from '@/components/farm/TechnicianBirdCountStrip'
+import { CurrentWeatherStrip } from '@/components/analytics/CurrentWeatherStrip'
 import { TechnicianDeviceDetailSheet, type TechnicianSelectedDevice } from '@/components/farm/TechnicianDeviceDetailSheet'
 import { HeaderPicker } from '@/components/farm/HeaderPicker'
 import { TechnicianHouseCameraPanel } from '@/components/farm/TechnicianHouseCameraPanel'
 import { TechnicianLiveSensorPanel } from '@/components/farm/TechnicianLiveSensorPanel'
 import { TechnicianRelayControlSheet } from '@/components/farm/TechnicianRelayControlSheet'
 import { TechnicianDeviceSection } from '@/components/farm/TechnicianDeviceSection'
-import { TechnicianDeviceWorkOrders } from '@/components/farm/TechnicianDeviceWorkOrders'
 import { TechnicianHouseHistory } from '@/components/farm/TechnicianHouseHistory'
 import { TechnicianHouseWork } from '@/components/farm/TechnicianHouseWork'
 import { TechnicianZoneAlertRow } from '@/components/farm/TechnicianZoneAlertRow'
@@ -47,6 +47,7 @@ import type { CameraNode, RelayName, SensorNode } from '@/types'
 import { sortAlerts } from '@/utils/alertList.utils'
 import { getVietnamDate } from '@/utils/date.utils'
 import { t } from '@/utils/i18n.utils'
+import { getHouseStageLabel } from '@/utils/label.utils'
 import { buildHouseReturnTo } from '@/utils/navigation.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { countDevicesByHouse, parseTechnicianHouseTab, type TechnicianHouseTab } from '@/utils/technicianHouse.utils'
@@ -193,6 +194,8 @@ export function HouseTechnicianView() {
   // Thiết bị và tham số mở với tầng đang chọn: bộ điều khiển và tham số bên dưới là của tầng đó
   const openSettings = () =>
     router.push({ pathname: '/(tabs)/farms/[houseId]/settings', params: { houseId, zoneId: detail.zone?._id ?? '' } })
+  // Phân tích của nhà này (trang riêng, kỹ thuật viên không có tab Phân tích; 13/12/2026), mở trên Zone đang chọn
+  const openAnalytics = () => router.push({ pathname: '/house-analytics', params: { houseId, zoneId: detail.zone?._id ?? '' } })
 
   const renderSensors = () => {
     if (detail.isSensorsLoading || detail.isZonesLoading) return <Skeleton width="100%" height={SENSOR_SKELETON_HEIGHT} />
@@ -235,6 +238,10 @@ export function HouseTechnicianView() {
   }
 
   const house = detail.house
+  // Giai đoạn nhà cạnh tên farm, chỉ xem (FARM-FR-014): đang dẫn dụ thì đánh giá ngày không xét chỉ số đàn (BR-46). Nhà tạo trước chưa
+  // có trường này là đã có chim, như web
+  const stageLabel = getHouseStageLabel(house.stage ?? 'OCCUPIED')
+  const headerCaption = [farmName, stageLabel].filter(Boolean).join(' · ')
   // Ô cam trên tab: số việc còn chờ (cảnh báo chờ xác nhận + phiếu đang mở) và số thiết bị mất kết nối
   const houseTabs: UnderlineTabOption<TechnicianHouseTab>[] = [
     { id: 'work', label: t('Việc'), count: pendingWorkCount },
@@ -303,7 +310,6 @@ export function HouseTechnicianView() {
       <View style={styles.cameraBlock}>
         <TechnicianHouseCameraPanel
           cameras={detail.cameras}
-          today={detail.today}
           isLoading={detail.isCamerasLoading}
           isError={detail.isCamerasError}
           onRetry={retry}
@@ -323,6 +329,8 @@ export function HouseTechnicianView() {
         )}
       </View>
       <HomeSection title={detail.zone ? t('Môi trường · {zone}', { zone: detail.zone.name }) : t('Môi trường')}>
+        {/* Trời ngoài nhà đặt trên số đo trong nhà để so, như web */}
+        <CurrentWeatherStrip houseId={house._id} />
         {zoneTabs}
         {renderZoneEnvironment()}
       </HomeSection>
@@ -368,10 +376,11 @@ export function HouseTechnicianView() {
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
       <AppHeader
         onBack={goBack}
-        leading={<HeaderPicker title={house.name} caption={farmName} accessibilityLabel={house.name} />}
+        leading={<HeaderPicker title={house.name} caption={headerCaption} accessibilityLabel={`${house.name}, ${stageLabel}`} />}
         right={
           // Không có chuông ở màn nhà, như màn nhà của chủ trại (user, 05/12/2026): việc và cảnh báo của nhà xem ở các tab bên dưới
           <View style={styles.headerActions}>
+            <IconButton icon={ChartLineIcon} label={t('Phân tích nhà yến này')} onPress={openAnalytics} />
             <IconButton icon={GearSixIcon} label={t('Thiết bị và tham số')} onPress={openSettings} />
           </View>
         }
@@ -411,16 +420,8 @@ export function HouseTechnicianView() {
         relay={relaySelection?.relay ?? null}
         onClose={() => setRelaySelection(null)}
       />
-      {/* Chi tiết thiết bị: chẩn đoán, khởi động lại (kết nối lại), cài lại Wi-Fi, phiếu đang mở của thiết bị */}
-      <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)}>
-        {selectedDevice && (
-          <TechnicianDeviceWorkOrders
-            nodeId={selectedDevice.device._id}
-            houseName={house.name}
-            onCloseSheet={() => setSelectedDeviceKey(null)}
-          />
-        )}
-      </TechnicianDeviceDetailSheet>
+      {/* Chi tiết thiết bị: chẩn đoán, khởi động lại (kết nối lại), cài lại Wi-Fi, bộ phận, cảnh báo và phiếu đang mở của thiết bị */}
+      <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} houseName={house.name} />
     </View>
   )
 }

@@ -29,12 +29,12 @@ import { useDeviceOpenItems } from '@/hooks/farm-owner/useDeviceOpenItems';
 import { useSendNodeCommand, useSensorNodes } from '@/hooks/shared/useDevices';
 import { useOpenZoneTuning } from '@/hooks/shared/useOpenZoneTuning';
 import { cn } from '@/lib/cn';
-import { RESTART_SUPPORT_SINCE, restartBlockCode } from '@/lib/deviceCommand';
+import { RELEARN_CURRENT_SINCE, RESTART_SUPPORT_SINCE, restartBlockCode } from '@/lib/deviceCommand';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
 
 // Popup đang mở từ khung chi tiết
-type DevicePopup = 'schedule' | 'tracks' | 'restart' | 'move' | 'replace' | 'remove' | 'wifi' | 'cameraSource';
+type DevicePopup = 'schedule' | 'tracks' | 'restart' | 'relearn' | 'move' | 'replace' | 'remove' | 'wifi' | 'cameraSource';
 
 interface DeviceDetailDrawerProps {
   // Dòng thiết bị đang xem; không có thì khung đóng
@@ -73,6 +73,11 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
   const restartCode = device ? restartBlockCode({ status: device.status, firmware_version: device.version }) : undefined;
   const restartBlockedReason = restartCode ? t(`block.${restartCode}`, { version: device?.version ?? '', min: RESTART_SUPPORT_SINCE }) : undefined;
   const canRestart = device ? canRestartController(role, device) : false;
+  // Học lại dòng bơm và quạt sau khi thay tải: cùng người được khởi động lại, firmware từ RELEARN_CURRENT_SINCE
+  const relearnCode = device ? restartBlockCode({ status: device.status, firmware_version: device.version }, RELEARN_CURRENT_SINCE) : undefined;
+  const relearnBlockedReason = relearnCode
+    ? t(`relearn.block.${relearnCode === 'pending' ? 'offline' : relearnCode}`, { version: device?.version ?? '', min: RELEARN_CURRENT_SINCE })
+    : undefined;
 
   function handleRestart(): void {
     if (!device) return;
@@ -86,6 +91,15 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
     });
   }
 
+  function handleRelearn(): void {
+    if (!device) return;
+    sendCommand.mutate({ nodeId: device.id, input: { command: 'RELEARN_CURRENT' } }, {
+      onSuccess: () => push(t('relearn.sent', { id: device.deviceId })),
+      onError: reason => push(apiErrorMessage(reason, t('relearn.failed')), 'error'),
+      onSettled: () => setPopup(undefined),
+    });
+  }
+
   const closePopup = () => setPopup(undefined);
   // Camera gắn cả nhà nên không dời hay thay theo Zone, chỉ gỡ
   const moreActions = device ? [
@@ -94,6 +108,9 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
       { label: t('action.replace'), onClick: () => setPopup('replace') },
       { label: t('action.wifiReset'), onClick: () => setPopup('wifi') },
     ] : []),
+    ...(canRestart ? [{
+      label: t('action.relearn'), onClick: () => setPopup('relearn'), disabled: Boolean(relearnBlockedReason), hint: relearnBlockedReason,
+    }] : []),
     ...(canRemoveDevice(role) ? [{ label: t('action.remove'), onClick: () => setPopup('remove'), danger: true }] : []),
   ] : [];
 
@@ -194,6 +211,15 @@ export default function DeviceDetailDrawer({ row, onClose }: DeviceDetailDrawerP
         confirmLabel={t('action.restart')}
         loading={sendCommand.isPending}
         onConfirm={handleRestart}
+        onCancel={closePopup}
+      />
+      <ConfirmModal
+        open={popup === 'relearn'}
+        title={t('relearn.title', { id: device?.deviceId ?? '' })}
+        description={t('relearn.desc')}
+        confirmLabel={t('action.relearn')}
+        loading={sendCommand.isPending}
+        onConfirm={handleRelearn}
         onCancel={closePopup}
       />
     </>

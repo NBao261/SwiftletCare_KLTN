@@ -98,7 +98,9 @@ export function getInvitedRoleDescription(role: InvitedRole): string {
     return t('Chuyên gia xem toàn farm, kiểm chứng cảnh báo suy luận, chỉnh ngưỡng và tham số; không điều khiển relay.')
   }
   if (role === 'FARM_TECHNICIAN') {
-    return t('Kỹ thuật viên chỉ làm ở nhà được giao: nhận và xác nhận cảnh báo, bật tắt thiết bị; không sửa cài đặt. Nhận lời mời xong, giao nhà cho họ trên bản web.')
+    return t(
+      'Kỹ thuật viên chỉ làm ở nhà được giao: nhận và xác nhận cảnh báo, bật tắt thiết bị; không sửa cài đặt. Nhận lời mời xong, giao nhà cho họ trên bản web.',
+    )
   }
   return t('Đồng sở hữu có quyền như chủ trại, trừ xoá farm và mời, gỡ thành viên.')
 }
@@ -145,9 +147,29 @@ export function getDeletionDeadline(requestedAt: string): string {
 
 // Tên và đơn vị của một khoá giá trị trong nhật ký (ngưỡng, hệ số điều khiển, tham số phát hiện, đếm chim) — đúng tên trường
 // backend lưu ở metadata.before / after. Khoá lạ thì null: không bao giờ hiện mã trường thô
-const THRESHOLD_KEYS = new Set<string>(['temp_min', 'temp_max', 'humidity_min', 'humidity_max', 'light_max', 'nh3_max', 'co2_max'])
-const FUZZY_KEYS = new Set<string>(['fuzzy_humidity_band', 'fuzzy_temp_band', 'fuzzy_fan_dry_level', 'fuzzy_window_sec', 'fuzzy_input_filter'])
-const DETECTION_KEYS = new Set<string>(['noise_margin_db', 'noise_min_sec', 'pump_dry_on_sec', 'pump_dry_min_rise_pct', 'speaker_drop_pct'])
+const THRESHOLD_KEYS = new Set<string>([
+  'temp_min',
+  'temp_max',
+  'humidity_min',
+  'humidity_max',
+  'light_max',
+  'nh3_max',
+  'co2_max',
+])
+const FUZZY_KEYS = new Set<string>([
+  'fuzzy_humidity_band',
+  'fuzzy_temp_band',
+  'fuzzy_fan_dry_level',
+  'fuzzy_window_sec',
+  'fuzzy_input_filter',
+])
+const DETECTION_KEYS = new Set<string>([
+  'noise_margin_db',
+  'noise_min_sec',
+  'pump_dry_on_sec',
+  'pump_dry_min_rise_pct',
+  'speaker_drop_pct',
+])
 const BIRD_COUNT_KEYS = new Set<string>(['return_rate_drop_pct'])
 const HEALTH_LEVEL_KEYS = new Set<string>([
   'in_range_slight_pct',
@@ -211,7 +233,8 @@ export function describeValueDiff(oldValues: unknown, newValues: unknown): strin
 // "humidity_min 75 → 80, fuzzy_input_filter true → false"): đổi sang "Độ ẩm thấp nhất: 75% → 80%". Khoá lạ giữ nguyên
 const RAW_CHANGE_PATTERN = /\b([a-z][a-z0-9_]*) (-?\d+(?:\.\d+)?|true|false|null) → (-?\d+(?:\.\d+)?|true|false|null)/g
 
-const parseRawValue = (raw: string): unknown => (raw === 'null' ? null : raw === 'true' ? true : raw === 'false' ? false : Number(raw))
+const parseRawValue = (raw: string): unknown =>
+  raw === 'null' ? null : raw === 'true' ? true : raw === 'false' ? false : Number(raw)
 
 export function humanizeChangeText(text: string): string {
   return text.replace(RAW_CHANGE_PATTERN, (match, key: string, oldRaw: string, newRaw: string) => {
@@ -259,7 +282,8 @@ function formatOwnDefaultWindows(schedule: unknown): string {
   const windows = asRecord(asRecord(schedule)?.default_windows)
   const morning = asRecord(windows?.morning)
   const evening = asRecord(windows?.evening)
-  const isWindow = (window: Record<string, unknown> | null) => typeof window?.start === 'string' && typeof window?.end === 'string'
+  const isWindow = (window: Record<string, unknown> | null) =>
+    typeof window?.start === 'string' && typeof window?.end === 'string'
   if (!morning || !evening || !isWindow(morning) || !isWindow(evening)) return t('Khung hệ thống')
   return formatDayWindowsInline({
     morning: { start: String(morning.start), end: String(morning.end) },
@@ -396,12 +420,18 @@ export function getProposalImpactLines(proposal: Pick<CoefficientProposal, 'pred
   const lines: string[] = []
   if (predicted?.in_range_suggested !== undefined) {
     lines.push(
-      t('Thời gian trong ngưỡng dự kiến {now} → {next}', { now: percent(predicted.in_range_now), next: percent(predicted.in_range_suggested) }),
+      t('Thời gian trong ngưỡng dự kiến {now} → {next}', {
+        now: percent(predicted.in_range_now),
+        next: percent(predicted.in_range_suggested),
+      }),
     )
   }
   if (predicted?.misting_suggested !== undefined) {
     lines.push(
-      t('Tần suất phun sương dự kiến {now} → {next}', { now: percent(predicted.misting_now), next: percent(predicted.misting_suggested) }),
+      t('Tần suất phun sương dự kiến {now} → {next}', {
+        now: percent(predicted.misting_now),
+        next: percent(predicted.misting_suggested),
+      }),
     )
   }
   const legacyInRange = predicted?.in_range_pct ?? proposal.predicted_in_range_pct
@@ -420,16 +450,21 @@ const getSwitchingLabels = (): Record<SwitchingMetric, string> => ({
   short_cycles: t('Chu kỳ ngắn'),
 })
 
-// Dự đoán đóng cắt của đề xuất hệ số như web (BR-48, switchingPrediction.ts): chỉ chỉ số có đủ số hiện tại và gợi ý
-export function getSwitchingPredictionLines(predicted: CoefficientProposal['predicted']): string[] {
+// Dự đoán đóng cắt của gợi ý hệ số như web (BR-48, switchingPrediction.ts): chỉ chỉ số có đủ số hiện tại và gợi ý
+export function getSwitchingPredictionRows(predicted: CoefficientProposal['predicted']): { label: string; value: string }[] {
   if (!predicted) return []
   const labels = getSwitchingLabels()
   return SWITCHING_METRICS.flatMap(metric => {
     const now = predicted[`${metric}_now`]
     const next = predicted[`${metric}_suggested`]
     if (typeof now !== 'number' || typeof next !== 'number') return []
-    return [`${labels[metric]} ${formatDecimal(now)} → ${formatDecimal(next)}`]
+    return [{ label: labels[metric], value: `${formatDecimal(now)} → ${formatDecimal(next)}` }]
   })
+}
+
+// Các dự đoán trên viết thành dòng chữ, cho thẻ đề xuất
+export function getSwitchingPredictionLines(predicted: CoefficientProposal['predicted']): string[] {
+  return getSwitchingPredictionRows(predicted).map(row => `${row.label} ${row.value}`)
 }
 
 // Người gửi đề xuất hệ số như web: tên chủ trại, rà soát đóng cắt mở thì là Hệ thống

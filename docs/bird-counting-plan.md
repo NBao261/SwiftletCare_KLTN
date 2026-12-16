@@ -200,7 +200,7 @@ pytest>=8,<9
 | `onnxruntime-openvino` | 1.24.1 (26/02/2026) | Chỉ cho CPU Intel |
 | `supervision` | 0.30.9 (08/10/2026) | Bản vá cuối của nhánh 0.30 |
 | `opencv-python` | 4.14.x | |
-| `pillow` | 13.0.x | Đã kèm `supervision`; vẽ dòng "Ra · Vào · Tổng" có dấu lên luồng (`pipeline.draw`, VISION-FR-014) |
+| `pillow` | 13.0.x | Đã kèm `supervision`; vẽ dòng "Ra · Vào" có dấu lên luồng (`pipeline.draw`, VISION-FR-014) |
 | `matplotlib` | 3.11.x | Đã kèm `supervision`; chỉ dùng phông DejaVu Sans Bold đi kèm, có đủ dấu tiếng Việt |
 
 Khi muốn nâng phiên bản: nâng từng gói một, chạy lại `pytest` và một clip test (mục 7.9). Số đếm không đổi thì mới giữ bản mới.

@@ -26,9 +26,9 @@ export interface AlertDetails {
   direction?: 'above' | 'below'
   started_at?: string
   reset_reason?: string
-  // ACTUATOR_FAULT: tải nào, kiểu lỗi, dòng đo được và dòng bình thường (A)
+  // ACTUATOR_FAULT: tải nào, kiểu lỗi, dòng đo được và dòng bình thường (A); NO_READING (mạch đo dòng) không có tải
   load?: 'misting' | 'ventilation'
-  fault?: 'NO_CURRENT_WHILE_ON' | 'CURRENT_WHILE_OFF'
+  fault?: 'NO_CURRENT_WHILE_ON' | 'CURRENT_WHILE_OFF' | 'NO_READING'
   current_a?: number
   normal_current_a?: number
   // SENSOR_FAULT, RS485_BUS_FAILURE: cảm biến không trả lời (firmware từ 2.4.6)

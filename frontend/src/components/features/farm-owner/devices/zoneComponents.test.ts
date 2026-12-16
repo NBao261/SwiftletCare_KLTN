@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DeviceItem } from '@/components/features/farm-owner/devices/deviceInventory';
 import {
-  buildZoneComponents, latestReadingByNode, summarizeGroup, type DeviceCheck,
+  buildZoneComponents, captionListsUnknown, groupVerdict, latestReadingByNode, summarizeGroup, type DeviceCheck,
 } from '@/components/features/farm-owner/devices/zoneComponents';
 import type { Alert, DeviceStatus, SensorNode, TelemetryRecord } from '@/types';
 
@@ -157,6 +157,14 @@ describe('buildZoneComponents', () => {
     expect(statusOf(dry, 'misting', 'a')?.currentFault).toBeUndefined();
   });
 
+  it('marks both loads as faulty when the current sensing board cannot be read', () => {
+    const both = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
+    const lost = { ...alert('a', 'ACTUATOR_FAULT'), details: { fault: 'NO_READING' as const } };
+    const groups = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [lost]));
+    expect(statusOf(groups, 'misting', 'a')).toMatchObject({ status: 'fault', currentFault: true });
+    expect(statusOf(groups, 'ventilation', 'a')).toMatchObject({ status: 'fault', currentFault: true });
+  });
+
   it('shows the measured current of the pump and the fan only while the reading is fresh', () => {
     const misting = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
     const fresh = buildZoneComponents([node('a', 'ONLINE')], check([misting], [reading('a', '2026-10-23T10:09:00Z', { pump_current_a: 1.18, fan_current_a: 0 })]));
@@ -172,7 +180,7 @@ describe('buildZoneComponents', () => {
 });
 
 describe('summarizeGroup', () => {
-  it('counts running, off, faulty (offline included), waiting and unchecked units', () => {
+  it('counts running, off, faulty (offline included) and units whose state is unknown, by reason', () => {
     const items = [
       { nodeId: 'a', deviceId: 'a', status: 'on' as const },
       { nodeId: 'b', deviceId: 'b', status: 'ok' as const, value: 28 },
@@ -183,6 +191,33 @@ describe('summarizeGroup', () => {
       { nodeId: 'g', deviceId: 'g', status: 'stale' as const },
       { nodeId: 'h', deviceId: 'h', status: 'unchecked' as const },
     ];
-    expect(summarizeGroup(items)).toEqual({ running: 2, off: 1, faulty: 2, waiting: 2, unchecked: 1 });
+    expect(summarizeGroup(items)).toEqual({ running: 2, off: 1, faulty: 2, unknown: { noData: 1, stale: 1, unchecked: 1 } });
+  });
+});
+
+describe('groupVerdict', () => {
+  const unit = (status: 'on' | 'off' | 'fault' | 'pending' | 'noData' | 'stale' | 'unchecked') => ({ nodeId: status, deviceId: status, status });
+
+  it('says no fault only when every unit is known to run or be off', () => {
+    expect(groupVerdict(summarizeGroup([unit('on'), unit('off')]))).toBe('allGood');
+    expect(groupVerdict(summarizeGroup([unit('on'), unit('pending')]))).toBe('pending');
+  });
+
+  it('names why the state is unknown instead of saying no fault', () => {
+    expect(groupVerdict(summarizeGroup([unit('pending')]))).toBe('pending');
+    expect(groupVerdict(summarizeGroup([unit('noData')]))).toBe('noData');
+    expect(groupVerdict(summarizeGroup([unit('stale')]))).toBe('stale');
+    expect(groupVerdict(summarizeGroup([unit('pending'), unit('stale')]))).toBe('unknown');
+  });
+
+  it('puts a fault first', () => {
+    expect(groupVerdict(summarizeGroup([unit('fault'), unit('pending')]))).toBe('faulty');
+  });
+
+  it('lists units of unknown state in the caption unless the label already names their reason', () => {
+    expect(captionListsUnknown(summarizeGroup([unit('fault'), unit('pending')]))).toBe(true);
+    expect(captionListsUnknown(summarizeGroup([unit('on'), unit('pending')]))).toBe(true);
+    expect(captionListsUnknown(summarizeGroup([unit('pending'), unit('stale')]))).toBe(true);
+    expect(captionListsUnknown(summarizeGroup([unit('pending')]))).toBe(false);
   });
 });

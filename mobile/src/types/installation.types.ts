@@ -61,7 +61,7 @@ export interface InstallationPlan {
   return_reason?: string | null
   cancel_reason?: string | null
   extra_checklist: string[]
-  // Mục checklist mặc định chủ trại bỏ chọn (chọn trên web); kế hoạch cũ có thể không có
+  // Mục checklist mặc định chủ trại bỏ chọn; kế hoạch cũ có thể không có
   skip_checklist?: SkipChecklist
   created_at: string
   submitted_at?: string | null

@@ -3,6 +3,8 @@ export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost
 export const WEBSOCKET_BASE_URL = process.env.EXPO_PUBLIC_WS_URL ?? 'ws://localhost:3000'
 // Gốc HLS của MediaMTX — video không đi qua backend (Report 4 D8)
 export const STREAM_BASE_URL = process.env.EXPO_PUBLIC_STREAM_URL ?? 'http://localhost:8888'
+// Khoá Vietmap của ô bản đồ vị trí trang trại (như VITE_VIETMAP_API_KEY của web); để trống thì dùng OpenStreetMap
+export const VIETMAP_API_KEY = process.env.EXPO_PUBLIC_VIETMAP_API_KEY
 
 // Mọi đường dẫn API của app — không viết URL cứng trong hook hay màn hình
 export const ENDPOINTS = {
@@ -10,6 +12,9 @@ export const ENDPOINTS = {
   AUTH_LOGIN: '/auth/login',
   AUTH_REFRESH: '/auth/refresh',
   AUTH_LOGOUT: '/auth/logout',
+  // Tài khoản đang đăng nhập, cùng dạng user của đăng nhập: đọc lại sau khi liên kết Telegram hay yêu cầu xoá (ALERT-FR-013,
+  // AUTH-FR-012)
+  AUTH_ME: '/auth/me',
   AUTH_FORGOT_PASSWORD: '/auth/forgot-password',
   AUTH_RESET_PASSWORD: '/auth/reset-password',
   AUTH_CHANGE_PASSWORD: '/auth/password',
@@ -122,6 +127,8 @@ export const ENDPOINTS = {
 
   // Work Order sửa chữa (OPS-FR-001…004, G-21): danh sách, chi tiết, bắt đầu, báo xong
   WORK_ORDERS: '/work-orders',
+  // MTTA, MTTR, bảo trì đúng hạn của farm hoặc một nhà trong một khoảng (OPS-FR-009): Farm Owner, Domain Expert
+  WORK_ORDER_METRICS: '/work-orders/metrics',
   // Nhận máy thay bằng nhãn quét được (OPS-FR-011): WAITING_PARTS → IN_PROGRESS
   WORK_ORDER_REPLACEMENT_RECEIVE: (workOrderId: string) => `/work-orders/${workOrderId}/replacement/receive`,
   // Kế hoạch lắp đặt một nhà (FARM-FR-016…021): lập, sửa nháp, gửi, huỷ (chủ trại); nhận máy, báo thiếu hay hỏng (chủ trại, thợ)

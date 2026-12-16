@@ -17,6 +17,11 @@ import {
   getOtaFailureCause,
   getWifiChangeError,
   isWaitingForWifiChange,
+  formatWifiSignal,
+  getResetReasonLabel,
+  getWifiQuality,
+  isUnexpectedReset,
+  supportsRemoteRestart,
 } from '@/utils/device.utils'
 
 describe('withSimulatedLabel', () => {
@@ -233,5 +238,52 @@ describe('getRestartBlockReason', () => {
     )
     expect(getRestartBlockReason({ status: 'ONLINE', firmware_version: '1.4.0-rc1' })).not.toBeNull()
     expect(getRestartBlockReason({ status: 'ONLINE', firmware_version: '' })).not.toBeNull()
+  })
+})
+
+describe('supportsRemoteRestart', () => {
+  it('accepts firmware 1.4.0 or newer shaped x.y.z only', () => {
+    expect(supportsRemoteRestart('1.4.0')).toBe(true)
+    expect(supportsRemoteRestart('2.4.10')).toBe(true)
+    expect(supportsRemoteRestart('1.3.9')).toBe(false)
+    expect(supportsRemoteRestart('1.4.0-rc1')).toBe(false)
+    expect(supportsRemoteRestart('')).toBe(false)
+    expect(supportsRemoteRestart(undefined)).toBe(false)
+  })
+})
+
+describe('getWifiQuality / formatWifiSignal', () => {
+  it('uses the same RSSI steps as the web', () => {
+    expect(getWifiQuality(-55)).toBe('excellent')
+    expect(getWifiQuality(-56)).toBe('good')
+    expect(getWifiQuality(-67)).toBe('good')
+    expect(getWifiQuality(-75)).toBe('fair')
+    expect(getWifiQuality(-76)).toBe('weak')
+    expect(getWifiQuality(undefined)).toBeNull()
+  })
+
+  it('writes the quality before the dBm, "_" without a reading', () => {
+    expect(formatWifiSignal(-60)).toBe('Tốt · -60 dBm')
+    expect(formatWifiSignal(-80)).toBe('Yếu · -80 dBm')
+    expect(formatWifiSignal(undefined)).toBe('_')
+  })
+})
+
+describe('getResetReasonLabel / isUnexpectedReset', () => {
+  it('translates the ESP32 reset reasons like the web', () => {
+    expect(getResetReasonLabel('POWERON')).toBe('Cấp nguồn')
+    expect(getResetReasonLabel('TASK_WDT')).toBe('Thiết bị bị treo')
+    expect(getResetReasonLabel('BROWNOUT')).toBe('Sụt áp nguồn')
+    expect(getResetReasonLabel('SOMETHING_NEW')).toBe('Không rõ')
+    expect(getResetReasonLabel(undefined)).toBe('_')
+  })
+
+  it('marks freezes, software errors and voltage drops as unexpected', () => {
+    expect(isUnexpectedReset('PANIC')).toBe(true)
+    expect(isUnexpectedReset('INT_WDT')).toBe(true)
+    expect(isUnexpectedReset('BROWNOUT')).toBe(true)
+    expect(isUnexpectedReset('POWERON')).toBe(false)
+    expect(isUnexpectedReset('SW')).toBe(false)
+    expect(isUnexpectedReset(undefined)).toBe(false)
   })
 })

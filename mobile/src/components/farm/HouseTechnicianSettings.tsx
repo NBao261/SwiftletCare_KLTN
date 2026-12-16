@@ -19,6 +19,7 @@ import { Text } from '@/components/ui/text'
 import { Toast } from '@/components/ui/toast'
 import { Spacing } from '@/constants/theme'
 import { useCameraNodes } from '@/hooks/device/useCameraNodes'
+import { useRemovedDevices } from '@/hooks/device/useRemovedDevices'
 import { useSensorNodes } from '@/hooks/device/useSensorNodes'
 import { useAllHouses } from '@/hooks/farm/useAllHouses'
 import { useFarmPrefs } from '@/hooks/farm/useFarmPrefs'
@@ -103,6 +104,10 @@ export function HouseTechnicianSettings() {
   const canRegisterCamera = canPerform(user, 'registerCamera')
   const canRegisterController = canPerform(user, 'setupDevice')
   const canViewLullaby = canPerform(user, 'viewLullaby')
+  // Thiết bị gỡ trong 24 giờ còn khôi phục được (FARM-FR-008), như phần của chủ trại: controller theo tầng đang xem, camera theo nhà
+  const removedDevices = useRemovedDevices(canRegisterController || canRegisterCamera)
+  const removedControllers = removedDevices.controllers.filter(node => node.zone_id === zone?._id)
+  const removedCameras = removedDevices.cameras.filter(camera => camera.house_id === houseId)
   const zoneOptions = zones.map(item => ({ _id: item._id, name: item.name }))
 
   const openDeviceSheet = (target: TechnicianAddDeviceTarget) => {
@@ -210,6 +215,7 @@ export function HouseTechnicianSettings() {
               : undefined
           }
           onOpenDetail={device => setSelectedDeviceKey({ kind: 'controller', id: device._id })}
+          removed={{ items: removedControllers, isError: removedDevices.isError, onRetry: () => void removedDevices.refetch() }}
         />
         {canViewLullaby &&
           controllers.map(controller => (
@@ -270,6 +276,7 @@ export function HouseTechnicianSettings() {
             // Gỡ camera, địa chỉ camera IP (FARM-FR-004b, 008): camera gắn nhà, không dời khu vực, không có API thay
             manage={canRegisterCamera ? { onDone: toast.show } : undefined}
             onOpenDetail={device => setSelectedDeviceKey({ kind: 'camera', id: device._id })}
+            removed={{ items: removedCameras, isError: removedDevices.isError, onRetry: () => void removedDevices.refetch() }}
           />
           {renderZoneDevices()}
           {renderZoneThresholds()}
@@ -285,7 +292,11 @@ export function HouseTechnicianSettings() {
             toast.show(message)
           }}
         />
-        <TechnicianDeviceDetailSheet selected={selectedDevice} onClose={() => setSelectedDeviceKey(null)} />
+        <TechnicianDeviceDetailSheet
+          selected={selectedDevice}
+          onClose={() => setSelectedDeviceKey(null)}
+          houseName={house.name}
+        />
       </View>
       {/* Toast nằm ngoài phần dựng lại theo ngôn ngữ để không mất khi đổi ngôn ngữ */}
       {toast.message && <Toast message={toast.message} bottomOffset={insets.bottom + Spacing.lg} />}

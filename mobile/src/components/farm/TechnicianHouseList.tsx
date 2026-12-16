@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
-import { MagnifyingGlassIcon } from 'phosphor-react-native'
+import { CpuIcon, MagnifyingGlassIcon } from 'phosphor-react-native'
 import { useQueryClient } from '@tanstack/react-query'
 import { refetchVisibleQueries } from '@/config/queryClient'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
@@ -11,6 +11,7 @@ import { TechnicianHouseCard } from '@/components/farm/TechnicianHouseCard'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { TAB_BAR_OVERLAP } from '@/components/layout/BottomTabBar'
 import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TextField } from '@/components/ui/text-field'
 import { Radius, Spacing } from '@/constants/theme'
@@ -89,7 +90,17 @@ export function TechnicianHouseList() {
 
   return (
     <View key={language} style={[styles.screen, { backgroundColor: palette.background }]}>
-      <AppHeader isTinted title={t('Nhà yến')} right={<BellButton />} />
+      <AppHeader
+        isTinted
+        title={t('Nhà yến')}
+        right={
+          <View style={styles.headerActions}>
+            {/* Mọi thiết bị của các nhà được giao, tab Cần xử lý mở sẵn khi có việc (G-36) */}
+            <IconButton icon={CpuIcon} label={t('Thiết bị')} onPress={() => router.push('/devices')} />
+            <BellButton />
+          </View>
+        }
+      />
       {/* Tiêu đề, chip lọc và ô tìm đứng yên khi cuộn (user, 04/12/2026): chỉ danh sách thẻ nhà cuộn */}
       {(data.rows.length > 0 || hasSearch) && (
         <View style={styles.filters}>
@@ -147,6 +158,7 @@ export function TechnicianHouseList() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   // Hàng lọc ghim dưới tiêu đề: cùng lề ngang với danh sách để chip tràn mép (isFullBleed) đúng như trước
   filters: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: Spacing.sm, gap: Spacing.md },
   content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, gap: Spacing.md },

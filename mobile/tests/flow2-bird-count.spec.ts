@@ -70,9 +70,9 @@ test.describe('Flow 2: xem đếm chim trên Pixel_9', () => {
 
     await test.step('Màn nhà B: dải đàn chim hôm nay và khung camera', async () => {
       await openHouse(HOUSE_B)
-      // Camera demo chưa từng gửi tín hiệu: khung mở rộng báo mất kết nối thay vì phát hình; khung đã thu gọn (lựa chọn lưu theo
-      // tài khoản) chỉ còn thanh "Mở rộng camera: Cửa 1, …"
-      await device.waitForAny(['Camera mất kết nối', /^Mở rộng camera: Cửa 1, /])
+      // Camera demo đăng ký xong chưa từng gửi tín hiệu (PENDING): khung mở rộng báo chờ kết nối lần đầu thay vì phát hình; khung đã
+      // thu gọn (lựa chọn lưu theo tài khoản) chỉ còn thanh "Mở rộng camera: Cửa 1, …"
+      await device.waitForAny(['Camera chờ kết nối lần đầu', /^Mở rộng camera: Cửa 1, /])
       await capture(testInfo, 'house-b-monitor')
     })
 

@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
-import { Image } from 'expo-image'
 import { DotsThreeVerticalIcon, WarningIcon } from 'phosphor-react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { StatRow } from '@/components/analytics/StatRow'
+import { PhotoThumbnails } from '@/components/common/PhotoThumbnails'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { ChecklistSection } from '@/components/work-order/ChecklistSection'
 import { TechnicianWorkOrderDetail } from '@/components/work-order/TechnicianWorkOrderDetail'
@@ -60,7 +60,6 @@ import { t } from '@/utils/i18n.utils'
 import { translateNotificationText } from '@/utils/notificationText.utils'
 
 const DETAIL_SKELETON_HEIGHT = 240
-const PHOTO_SIZE = 96
 
 // Nút ở thanh dưới, như khung chi tiết của web: việc chính; chờ duyệt thì "Mở lại" đứng cạnh "Duyệt và đóng". Còn lại ở nút ⋮
 const BAR_ACTIONS: readonly WorkOrderAction[] = ['reopen', 'start', 'done', 'approve']
@@ -148,19 +147,7 @@ function WorkOrderDetailScreen() {
             <Text variant="small">{item.work_note}</Text>
           </View>
         ) : null}
-        {(item.photo_urls?.length ?? 0) > 0 && (
-          <View style={styles.photos}>
-            {item.photo_urls?.map((url, index) => (
-              <Image
-                key={url}
-                source={{ uri: url }}
-                style={[styles.photo, { backgroundColor: palette.surfaceStrong }]}
-                contentFit="cover"
-                accessibilityLabel={t('Ảnh {n}', { n: index + 1 })}
-              />
-            ))}
-          </View>
-        )}
+        {item.photo_urls && item.photo_urls.length > 0 && <PhotoThumbnails photoUrls={item.photo_urls} />}
       </>
     )
   }
@@ -371,15 +358,6 @@ function WorkOrderDetailScreen() {
             </Text>
           )}
 
-        {workOrder.installation_plan_id && canPerform(user, 'manageInstallationPlan') && (
-          <Button
-            label={t('Xem kế hoạch lắp đặt')}
-            variant="secondary"
-            // Trang kế hoạch đúng là màn ngay trước (kế hoạch → phiếu) thì quay lại, không mở chồng thêm một trang kế hoạch
-            onPress={() => pushOrBack({ pathname: '/installation/[houseId]', params: { houseId: workOrder.house_id } })}
-          />
-        )}
-
         {workOrder.plan_id && (
           <Button label={t('Xem kế hoạch bảo trì')} variant="secondary" onPress={() => router.push('/maintenance')} />
         )}
@@ -489,8 +467,6 @@ const styles = StyleSheet.create({
   titleBlock: { gap: Spacing.sm, alignItems: 'flex-start' },
   gap: { gap: Spacing.sm },
   note: { gap: Spacing.xs },
-  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  photo: { width: PHOTO_SIZE, height: PHOTO_SIZE, borderRadius: Radius.sm },
   historyRow: { gap: Spacing.xs, paddingTop: Spacing.sm },
   commission: { gap: Spacing.xs, paddingTop: Spacing.sm, borderTopWidth: BorderWidth.hairline },
   actions: { flexDirection: 'row', gap: Spacing.sm, padding: Spacing.lg, borderTopWidth: BorderWidth.hairline },

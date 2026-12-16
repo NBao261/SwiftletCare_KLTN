@@ -16,6 +16,7 @@ import {
   getMemberRoleLabel,
   getProposalImpactLines,
   getProposalLines,
+  getSwitchingPredictionRows,
   humanizeChangeText,
   isReviewPending,
   sortMembers,
@@ -99,7 +100,10 @@ describe('describeActivityChanges', () => {
 
   it('đặt lại mặc định và áp gợi ý ghi thêm dòng nguồn; công tắc lọc nhiễu ghi Bật / Tắt', () => {
     expect(
-      describeActivityChanges({ action: 'THRESHOLD_UPDATED', metadata: { source: 'RESET_TO_DEFAULT', before: { nh3_max: 25 }, after: { nh3_max: 20 } } }),
+      describeActivityChanges({
+        action: 'THRESHOLD_UPDATED',
+        metadata: { source: 'RESET_TO_DEFAULT', before: { nh3_max: 25 }, after: { nh3_max: 20 } },
+      }),
     ).toEqual(['Đặt lại về mặc định hệ thống', 'NH3 tối đa: 25 ppm → 20 ppm'])
     expect(
       describeActivityChanges({
@@ -117,13 +121,19 @@ describe('describeActivityChanges', () => {
       }),
     ).toEqual(['Ồn vượt mức nền: 15 dB → 18 dB'])
     expect(
-      describeActivityChanges({ action: 'BIRD_COUNT_TUNING_UPDATED', metadata: { before: { return_rate_drop_pct: 20 }, after: { return_rate_drop_pct: 25 } } }),
+      describeActivityChanges({
+        action: 'BIRD_COUNT_TUNING_UPDATED',
+        metadata: { before: { return_rate_drop_pct: 20 }, after: { return_rate_drop_pct: 25 } },
+      }),
     ).toEqual(['Tỷ lệ về tổ giảm: 20% → 25%'])
   })
 
   it('vòng đếm ghi số đỉnh và phía; từ chối gợi ý ghi lý do, phán quyết ghi ghi chú', () => {
     expect(
-      describeActivityChanges({ action: 'COUNTING_RING_UPDATED', metadata: { before: null, after: { points: [1, 2, 3, 4], into_ring_is_exit: false } } }),
+      describeActivityChanges({
+        action: 'COUNTING_RING_UPDATED',
+        metadata: { before: null, after: { points: [1, 2, 3, 4], into_ring_is_exit: false } },
+      }),
     ).toEqual(['Vòng đếm 4 đỉnh, trong vòng là phía trong nhà'])
     expect(describeActivityChanges({ action: 'PROPOSAL_REJECTED', metadata: { note: ' Chưa đủ dữ liệu ' } })).toEqual([
       'Lý do: Chưa đủ dữ liệu',
@@ -170,7 +180,16 @@ describe('describeReviewChanges', () => {
     const lines = describeReviewChanges({
       group: 'counting_ring',
       old_values: { ring: null },
-      new_values: { ring: { points: [[0, 0], [1, 0], [1, 1]], into_ring_is_exit: false } },
+      new_values: {
+        ring: {
+          points: [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+          ],
+          into_ring_is_exit: false,
+        },
+      },
     })
     expect(lines).toEqual(['Vòng đếm 3 đỉnh, trong vòng là phía trong nhà'])
   })
@@ -355,5 +374,20 @@ describe('getProposalImpactLines', () => {
         },
       }),
     ).toEqual(['Lần bật tắt phun sương mỗi ngày 300 → 220', 'Chu kỳ ngắn 12 → 3'])
+  })
+})
+
+describe('dự đoán đóng cắt của gợi ý hệ số (BR-48)', () => {
+  it('mỗi chỉ số một dòng hiện tại → gợi ý, bỏ chỉ số thiếu số', () => {
+    const rows = getSwitchingPredictionRows({
+      switches_misting_now: 300,
+      switches_misting_suggested: 220,
+      switches_ventilation_now: 40,
+    })
+    expect(rows).toEqual([{ label: 'Lần bật tắt phun sương mỗi ngày', value: '300 → 220' }])
+  })
+
+  it('không có dự đoán thì không có dòng nào', () => {
+    expect(getSwitchingPredictionRows(undefined)).toEqual([])
   })
 })

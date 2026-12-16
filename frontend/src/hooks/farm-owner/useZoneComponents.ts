@@ -12,6 +12,8 @@ import type { TelemetryRecord } from '@/types';
 
 const READING_LIMIT = 200;
 const ALERT_LIMIT = '50';
+// Nhịp tự kiểm tra (Report 3 §4.5)
+export const DEVICE_CHECK_INTERVAL_MS = 30_000;
 
 
 // Số đo mới nhất của Zone; Zone chưa có số đo nào thì backend trả null
@@ -20,7 +22,7 @@ async function latestZoneReading(zoneId: string): Promise<TelemetryRecord[]> {
   return response.data.data ? [response.data.data] : [];
 }
 
-// Chỉ tải khi bấm, không realtime
+// Kiểm tra bộ phận của Zone, tự làm mới khi bảng mở
 export function useZoneComponents(zoneId: string, nodes: DeviceItem[]) {
   const sensorIds = useMemo(() => nodes.filter(node => node.type === 'sensor').map(node => node.id), [nodes]);
   const query = useQuery({
@@ -42,10 +44,9 @@ export function useZoneComponents(zoneId: string, nodes: DeviceItem[]) {
         checkedAt,
       };
     },
-    // Lỗi thì người dùng bấm lại, không tự thử lại
-    enabled: false,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    staleTime: DEVICE_CHECK_INTERVAL_MS,
+    refetchInterval: DEVICE_CHECK_INTERVAL_MS,
+    // Lỗi thì đợi lần tự kiểm tra sau hoặc người dùng bấm lại
     retry: false,
   });
   const check = query.data;

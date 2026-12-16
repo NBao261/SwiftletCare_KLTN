@@ -22,3 +22,10 @@ export function splitVerdictCounts(farms: readonly FarmVerdictCount[]): VerdictC
   }
   return { mine, expert, total: mine + expert }
 }
+
+// Farm mà màn Kiểm chứng cảnh báo mở khi chạm ô ở Trang chủ: farm đầu tiên còn cảnh báo chủ trại tự kết luận, không có thì farm đầu
+// tiên còn cảnh báo chờ chuyên gia; không farm nào chờ thì undefined (màn tự chọn farm)
+export function pickVerdictFarmId(farms: readonly (FarmVerdictCount & { farmId: string })[]): string | undefined {
+  const pending = farms.filter(farm => farm.count > 0)
+  return (pending.find(farm => !farm.hasExpert) ?? pending[0])?.farmId
+}

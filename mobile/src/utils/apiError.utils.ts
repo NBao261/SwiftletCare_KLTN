@@ -99,8 +99,24 @@ export function getSettingsErrorMessage(error: unknown, overrides: Partial<Recor
   return t('Đã có lỗi xảy ra. Vui lòng thử lại sau')
 }
 
-// Câu báo lỗi khi đăng ký thiết bị bằng mã trên nhãn (FARM-FR-003, Flow 1 case 3a)
+// Lý do đăng ký thiết bị thất bại theo mã lỗi của backend, cùng ý với web (registrationFailure.ts)
+const DEVICE_REGISTER_MESSAGES: Record<string, string> = {
+  INVALID_DEVICE_LABEL: 'Mã thiết bị hoặc mã kích hoạt không đúng. Kiểm tra lại cả hai mã trên nhãn dán mặt sau thiết bị.',
+  DEVICE_REVOKED: 'Thiết bị này đã bị Quản trị viên thu hồi nên không kích hoạt được. Liên hệ Quản trị viên.',
+  DEVICE_ALREADY_REGISTERED:
+    'Thiết bị đã được đăng ký trong trang trại này. Tìm ở trang Thiết bị để dời sang chỗ khác, hoặc gỡ trước khi đăng ký lại.',
+  DEVICE_IN_OTHER_FARM: 'Thiết bị đang thuộc một trang trại khác. Liên hệ Quản trị viên để gỡ khỏi trang trại đó.',
+  DEVICE_RESERVED:
+    'Thiết bị này đã được cấp cho kế hoạch lắp đặt của một nhà khác. Lắp ở đúng nhà đó, hoặc nhờ Quản trị viên cấp thiết bị khác.',
+  ZONE_HAS_CONTROLLER: 'Khu vực này đã có Bộ điều khiển. Mỗi khu vực chỉ lắp một bộ: chọn khu vực khác, hoặc thay bộ đang có.',
+  SETUP_LOCATION_NOT_ALLOWED:
+    'Bạn không thiết lập được thiết bị ở vị trí này. Chỉ thiết lập được ở trang trại của mình, kỹ thuật viên ở nhà được giao.',
+}
+
+// Câu báo lỗi khi đăng ký thiết bị bằng mã trên nhãn (FARM-FR-003, Flow 1 case 3a): có mã lỗi riêng thì nói đúng lý do
 export function getDeviceRegisterErrorMessage(error: unknown): string {
+  const message = DEVICE_REGISTER_MESSAGES[readApiError(error).code ?? '']
+  if (message) return t(message)
   return getSettingsErrorMessage(error, {
     400: t('Mã thiết bị hoặc mã kích hoạt không đúng'),
     409: t('Thiết bị đã thuộc trang trại khác hoặc đã được đăng ký'),
@@ -185,9 +201,6 @@ export function getStructureErrorMessage(error: unknown, target: 'house' | 'zone
   }
   return getSettingsErrorMessage(error, {
     409: target === 'house' ? t('Trang trại đã có nhà tên này') : t('Nhà đã có khu vực tên này'),
-    400:
-      target === 'house'
-        ? t('Số tầng không được thấp hơn tầng cao nhất đang có khu vực')
-        : t('Tầng vượt quá số tầng của nhà'),
+    400: target === 'house' ? t('Số tầng không được thấp hơn tầng cao nhất đang có khu vực') : t('Tầng vượt quá số tầng của nhà'),
   })
 }

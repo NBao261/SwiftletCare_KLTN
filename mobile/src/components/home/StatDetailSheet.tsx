@@ -1,5 +1,5 @@
-import { ScrollView, StyleSheet, View } from 'react-native'
-import { WarningIcon } from 'phosphor-react-native'
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { CaretRightIcon, WarningIcon } from 'phosphor-react-native'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -22,6 +22,10 @@ export interface StatDetailItem {
   title: string
   description: string
   isProblem: boolean
+  // Có thì chạm dòng đóng bảng rồi mở đúng mục đó (thiết bị mở ở màn Thiết bị)
+  onPress?: () => void
+  // Lời nhắc cho trình đọc màn hình khi dòng bấm được
+  accessibilityHint?: string
 }
 
 interface StatDetailSheetProps {
@@ -91,16 +95,42 @@ export function StatDetailSheet({
             nestedScrollEnabled
             showsVerticalScrollIndicator
           >
-            {items.map(item => (
-              <View key={item.key} style={[styles.detailRow, { borderTopColor: palette.divider }]}>
-                <Text variant="small" weight="semiBold" numberOfLines={1} style={styles.detailTitle}>
-                  {item.title}
-                </Text>
-                <Text variant="small" color={item.isProblem ? palette.alert : palette.textSecondary}>
-                  {item.description}
-                </Text>
-              </View>
-            ))}
+            {items.map(item => {
+              const content = (
+                <>
+                  <Text variant="small" weight="semiBold" numberOfLines={1} style={styles.detailTitle}>
+                    {item.title}
+                  </Text>
+                  <Text variant="small" color={item.isProblem ? palette.alert : palette.textSecondary}>
+                    {item.description}
+                  </Text>
+                </>
+              )
+              const onItemPress = item.onPress
+              if (!onItemPress) {
+                return (
+                  <View key={item.key} style={[styles.detailRow, { borderTopColor: palette.divider }]}>
+                    {content}
+                  </View>
+                )
+              }
+              return (
+                <Pressable
+                  key={item.key}
+                  style={[styles.detailRow, { borderTopColor: palette.divider }]}
+                  onPress={() => {
+                    onClose()
+                    onItemPress()
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.title}, ${item.description}`}
+                  accessibilityHint={item.accessibilityHint}
+                >
+                  {content}
+                  <CaretRightIcon size={14} color={palette.textSecondary} />
+                </Pressable>
+              )
+            })}
           </ScrollView>
         )}
         {hiddenCount > 0 && (

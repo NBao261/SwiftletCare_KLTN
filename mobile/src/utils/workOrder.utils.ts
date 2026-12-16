@@ -183,6 +183,19 @@ export const WORK_ORDER_STATUS_FILTERS: readonly WorkOrderStatusFilter[] = [
   'all',
 ]
 
+// Tên tab trạng thái, cùng web (khoá dịch của t)
+export const WORK_ORDER_STATUS_FILTER_LABELS: Record<WorkOrderStatusFilter, string> = {
+  open: 'Chưa đóng',
+  OPEN: 'Chưa bắt đầu',
+  IN_PROGRESS: 'Đang làm',
+  WAITING_PARTS: 'Chờ thiết bị thay',
+  VERIFYING: 'Đang kiểm dữ liệu',
+  AWAITING_APPROVAL: 'Chờ duyệt',
+  CLOSED: 'Đã đóng',
+  CANCELLED: 'Đã huỷ',
+  all: 'Tất cả',
+}
+
 // Tham số GET /work-orders của một tab
 export function getStatusFilterQuery(filter: WorkOrderStatusFilter): { status?: WorkOrderStatus; open?: 'true' } {
   if (filter === 'open') return { open: 'true' }

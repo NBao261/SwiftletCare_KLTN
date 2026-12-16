@@ -14,6 +14,8 @@ interface InstallationLineRowProps {
   hasDivider: boolean
   canReport: boolean
   onReport: () => void
+  // Có thì dòng có nút "Đã nhận" (nhận máy không cần quét nhãn); không truyền thì chỉ nhận bằng quét nhãn
+  onReceive?: () => void
   onOpenWorkOrder: (workOrderId: string) => void
 }
 
@@ -24,8 +26,16 @@ export function getLineTitle(line: InstallationPlanLine): string {
 }
 
 // Một dòng thiết bị của kế hoạch lắp đặt (FARM-FR-021): loại, Zone, mã đã cấp, trạng thái (cam khi chờ người dùng làm tiếp), lần báo
-// thiếu hay hỏng, điều kiện vận hành còn thiếu, phiếu lắp đặt; nút báo thiếu hay hỏng khi máy đã cấp mà chưa đăng ký
-export function InstallationLineRow({ line, hasDivider, canReport, onReport, onOpenWorkOrder }: InstallationLineRowProps) {
+// thiếu hay hỏng, điều kiện vận hành còn thiếu, phiếu lắp đặt; nút nhận máy (màn truyền onReceive) và báo
+// thiếu hay hỏng khi máy đã cấp mà chưa đăng ký
+export function InstallationLineRow({
+  line,
+  hasDivider,
+  canReport,
+  onReport,
+  onReceive,
+  onOpenWorkOrder,
+}: InstallationLineRowProps) {
   const palette = usePalette()
   const KindIcon = line.kind === 'CAMERA' ? CameraIcon : CpuIcon
   const deviceCode = line.node?.device_id ?? line.device_id
@@ -68,8 +78,9 @@ export function InstallationLineRow({ line, hasDivider, canReport, onReport, onO
           {t('Còn thiếu: {items}', { items: workOrder.missing.join(', ') })}
         </Text>
       )}
-      {(workOrder || canReport) && (
+      {(workOrder || canReport || onReceive) && (
         <View style={styles.actions}>
+          {onReceive && <Button label={t('Đã nhận')} size="sm" onPress={onReceive} />}
           {workOrder && (
             <Button
               label={t('Phiếu lắp đặt · {status}', { status: getWorkOrderStatusLabel(workOrder.status) })}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ScrollView, StyleSheet, View } from 'react-native'
 import { KeyboardIcon, QrCodeIcon } from 'phosphor-react-native'
 import { ChoiceChips } from '@/components/analytics/ChoiceChips'
+import { CameraSourcePanel } from '@/components/farm/settings/CameraSourceSheet'
 import { DeviceSetupProgress } from '@/components/farm/settings/DeviceSetupProgress'
 import { DeviceWifiGuide } from '@/components/farm/settings/DeviceWifiGuide'
 import { QrScanner } from '@/components/farm/settings/QrScanner'
@@ -36,12 +37,11 @@ interface AddDeviceSheetProps {
   target: AddDeviceTarget | null
   onClose: () => void
   onRegistered: (message: string) => void
-  // Camera vừa đăng ký: nút "Nhập địa chỉ camera IP" (FARM-FR-004b) — màn đóng bảng này rồi mở bảng Cài đặt camera, không chồng bảng
-  onSetCameraSource?: (camera: { recordId: string; deviceId: string }, message: string) => void
 }
 
-// scan: quét nhãn (và mã tầng); form: xem lại, chọn khu vực, gửi; zone-scan: quét mã tầng; setup: hướng dẫn Wi-Fi + tiến trình
-type SheetMode = 'scan' | 'form' | 'zone-scan' | 'setup'
+// scan: quét nhãn (và mã tầng); form: xem lại, chọn khu vực, gửi; zone-scan: quét mã tầng; camera-source: địa chỉ camera IP của
+// camera vừa đăng ký; setup: hướng dẫn Wi-Fi + tiến trình
+type SheetMode = 'scan' | 'form' | 'zone-scan' | 'camera-source' | 'setup'
 
 // Thiết bị vừa đăng ký: mã in trên nhãn và _id bản ghi để theo dõi tiến trình
 interface RegisteredDevice {
@@ -53,14 +53,14 @@ interface RegisteredDevice {
 // thứ tự nào cũng được (hoặc gõ tay mã trên nhãn, chọn khu vực từ danh sách) → đăng ký → hướng dẫn cài Wi-Fi (FARM-FR-003b)
 // → tiến trình (FARM-FR-012). Mã kích hoạt chỉ nằm trong ô nhập và đi một lần tới API — không lưu, không ghi log (FARM-FR-010).
 // Chế độ thay (FARM-FR-008): chỉ quét nhãn thiết bị mới và ghi lý do, thiết bị mới vào khu vực của thiết bị cũ
-export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSource }: AddDeviceSheetProps) {
+// Camera đếm chim: đăng ký xong thì nhập địa chỉ camera IP (FARM-FR-004b, để sau được) rồi chờ tới khi có hình, như web.
+export function AddDeviceSheet({ target, onClose, onRegistered }: AddDeviceSheetProps) {
   const palette = usePalette()
   const directory = useZoneDirectory()
   const registerSensorNode = useRegisterSensorNode()
   const registerCameraNode = useRegisterCameraNode()
   const replaceSensorNode = useReplaceSensorNode()
   const [mode, setMode] = useState<SheetMode>('scan')
-  const [scanAttempt, setScanAttempt] = useState(0)
   // Câu dưới khung quét: chỉ câu đã chọn khu vực theo mã tầng là thành công, còn lại là quét nhầm
   const [scanNotice, setScanNotice] = useState<{ text: string; tone: 'error' | 'success' } | null>(null)
   const [deviceId, setDeviceId] = useState(target && target.kind !== 'replace' ? (target.expectedDeviceId ?? '') : '')
@@ -93,8 +93,6 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
     return true
   }
 
-  const restartScan = () => setScanAttempt(attempt => attempt + 1)
-
   // Quét ở bước đầu: nhãn thiết bị thì sang xem lại; mã tầng (controller) thì nhớ khu vực rồi quét tiếp nhãn
   const handleScanned = (data: string) => {
     const label = parseDeviceLabel(data)
@@ -113,11 +111,9 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
           tone: 'success',
         })
       }
-      restartScan()
       return
     }
     setScanNotice({ text: getWrongCodeNotice(Boolean(scannedZoneId)), tone: 'error' })
-    restartScan()
   }
 
   // Quét nhầm mã ở bước quét nhãn: mã tầng khi không cần (camera gắn nhà, thiết bị thay vào đúng khu vực cũ) hoặc mã lạ
@@ -133,15 +129,12 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
     const scannedZoneId = parseZoneCode(data)
     if (!scannedZoneId) {
       setScanNotice({ text: t('Mã này không phải mã tầng SwiftletCare'), tone: 'error' })
-      restartScan()
       return
     }
     if (applyZoneCode(scannedZoneId)) {
       setScanNotice(null)
       setMode('form')
-      return
     }
-    restartScan()
   }
 
   const submit = () => {
@@ -151,7 +144,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
       setRegistered({ deviceId: payload.device_id, recordId: device._id })
       // Bỏ mã kích hoạt khỏi ô nhập ngay khi đã gửi xong
       setActivationKey('')
-      setMode('setup')
+      setMode(target.kind === 'camera' ? 'camera-source' : 'setup')
     }
     if (target.kind === 'camera') {
       registerCameraNode.mutate({ ...payload, house_id: target.houseId }, { onSuccess })
@@ -195,7 +188,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
 
   const renderScan = () => (
     <View style={styles.body}>
-      <QrScanner key={scanAttempt} onScanned={handleScanned} />
+      <QrScanner onScanned={handleScanned} />
       <FormMessage message={scanNotice?.text ?? null} tone={scanNotice?.tone} />
       <Text variant="small" color={palette.textSecondary}>
         {isCamera
@@ -216,7 +209,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
 
   const renderZoneScan = () => (
     <View style={styles.body}>
-      <QrScanner key={`zone-${scanAttempt}`} onScanned={handleZoneScanned} />
+      <QrScanner onScanned={handleZoneScanned} />
       <FormMessage message={scanNotice?.text ?? null} tone={scanNotice?.tone} />
       <Text variant="small" color={palette.textSecondary}>
         {t('Đưa mã QR dán ở tầng vào giữa khung')}
@@ -340,6 +333,23 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
     </View>
   )
 
+  // Camera đếm chim lấy hình từ camera IP ở cửa nhà yến: chưa có địa chỉ thì đăng ký xong vẫn không đếm được
+  const renderCameraSource = () =>
+    registered ? (
+      <>
+        <FormMessage tone="success" message={getDoneMessage(registered.deviceId)} />
+        <Text variant="small" color={palette.textSecondary}>
+          {t('Nhập địa chỉ camera IP ở cửa nhà yến. Camera đếm chim tự lấy địa chỉ này, không cần sửa gì trên máy đếm chim.')}
+        </Text>
+        <CameraSourcePanel
+          cameraId={registered.recordId}
+          cancelLabel={t('Để sau')}
+          onClose={() => setMode('setup')}
+          onSaved={() => setMode('setup')}
+        />
+      </>
+    ) : null
+
   const renderSetup = () =>
     registered ? (
       <ScrollView style={styles.setupScroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
@@ -356,22 +366,13 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
         />
         {/* Camera là máy đếm chim tự nối mạng, không có bước cài Wi-Fi trên điện thoại */}
         {!isCamera && <DeviceWifiGuide deviceId={registered.deviceId} />}
-        <DeviceSetupProgress kind={isCamera ? 'camera' : 'controller'} deviceRecordId={registered.recordId} />
-        {/* Camera đếm chim đọc hình từ camera IP ở cửa nhà yến: chưa có địa chỉ thì không có hình để đếm hay để kiểm lắp đặt */}
-        {isCamera && onSetCameraSource ? (
-          <>
-            <Text variant="small" color={palette.textSecondary}>
-              {t('Camera đếm chim đọc hình từ camera IP ở cửa nhà yến. Nhập địa chỉ camera IP để camera bắt đầu đếm.')}
-            </Text>
-            <Button
-              label={t('Nhập địa chỉ camera IP')}
-              onPress={() => onSetCameraSource(registered, getDoneMessage(registered.deviceId))}
-            />
-            <Button label={t('Để sau')} variant="outline" onPress={finish} />
-          </>
-        ) : (
-          <Button label={t('Xong')} onPress={finish} />
-        )}
+        <DeviceSetupProgress
+          kind={isCamera ? 'camera' : 'controller'}
+          deviceRecordId={registered.recordId}
+          waitsForVideo={isCamera}
+          onEditSource={isCamera ? () => setMode('camera-source') : undefined}
+        />
+        <Button label={t('Xong')} onPress={finish} />
       </ScrollView>
     ) : null
 
@@ -382,6 +383,7 @@ export function AddDeviceSheet({ target, onClose, onRegistered, onSetCameraSourc
 
   const renderBody = () => {
     if (mode === 'setup') return renderSetup()
+    if (mode === 'camera-source') return renderCameraSource()
     if (mode === 'zone-scan') return renderZoneScan()
     if (mode === 'form') return renderForm()
     return renderScan()

@@ -4,6 +4,7 @@ import { PhotoCaptureField } from '@/components/common/PhotoCaptureField'
 import { SettingsEditActions } from '@/components/farm/settings/SettingsEditActions'
 import { SettingsTable } from '@/components/farm/settings/SettingsTable'
 import { HarvestRunPhoto } from '@/components/harvest/HarvestRunPhoto'
+import { HarvestSnapshot } from '@/components/harvest/HarvestSnapshot'
 import { DateField } from '@/components/ui/date-field'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
@@ -53,6 +54,10 @@ interface HarvestRunSheetProps {
   zoneId: string
   // null: ghi lần thu mới; có thì sửa lần thu đó (màn chỉ mở khi canEditHarvestRun)
   run: HarvestRun | null
+  // Form sửa hiện thêm môi trường và đàn chim trước thu (chủ trại mở lần thu là mở thẳng form này)
+  showsSnapshot?: boolean
+  // Có thì hiện thêm người ghi (chỉ chủ trại)
+  creatorName?: string
   onDone: (message: string) => void
   onClose: () => void
 }
@@ -70,7 +75,17 @@ function initialAmounts(run: HarvestRun | null): Record<NestType, NestAmountText
 // Sheet ghi / sửa một lần thu (HARVEST-FR-001, 005; SF-04): ngày thu, số tổ và khối lượng của 3 loại yến, cùng khung form tạo mới
 // của trang cài đặt (MOBILE_GUIDE 3.10). Mỗi loại có số là một đợt cùng zone, cùng ngày; chủ trại ghi là xác nhận ngay, kỹ thuật
 // viên ghi thì chờ chủ trại xác nhận (HARVEST-FR-006)
-export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, onDone, onClose }: HarvestRunSheetProps) {
+export function HarvestRunSheet({
+  visible,
+  farmId,
+  houseName,
+  zoneId,
+  run,
+  showsSnapshot = false,
+  creatorName,
+  onDone,
+  onClose,
+}: HarvestRunSheetProps) {
   const palette = usePalette()
   const user = useAuthStore(state => state.user)
   const saveRun = useSaveHarvestRun(farmId)
@@ -336,6 +351,7 @@ export function HarvestRunSheet({ visible, farmId, houseName, zoneId, run, onDon
             </Text>
           )}
         </View>
+        {run && showsSnapshot && <HarvestSnapshot run={run} creatorName={creatorName} />}
         <Text variant="small" color={palette.textSecondary}>
           {hint}
         </Text>

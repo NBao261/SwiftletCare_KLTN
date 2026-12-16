@@ -1,6 +1,17 @@
-import type { CreateHarvestPayload, HarvestBatch, HarvestCycleComparison, NestType, UpdateHarvestPayload, User } from '@/types'
+import type {
+  CreateHarvestPayload,
+  FarmMember,
+  HarvestBatch,
+  HarvestCycleComparison,
+  HarvestEnvSnapshot,
+  HarvestFlockSnapshot,
+  NestType,
+  UpdateHarvestPayload,
+  User,
+} from '@/types'
 import { formatPercentValue } from '@/utils/number.utils'
-import { getVietnamDate } from '@/utils/date.utils'
+import { formatVietnamDateOf, getVietnamDate } from '@/utils/date.utils'
+import { getNestTypeLabel } from '@/utils/label.utils'
 import { canPerform } from '@/utils/permission.utils'
 import { parseNumberInput, validateNumber, type NumberRule } from '@/utils/settingsValidation.utils'
 import { t } from '@/utils/i18n.utils'
@@ -93,9 +104,7 @@ export function harvestTotalsByPeriod(
   const valid = filterConfirmedBatches(batches, zoneIds)
   const buckets =
     period === 'year'
-      ? [...new Set(valid.map(batch => getVietnamYearMonth(batch.harvest_date).year))].sort(
-          (first, second) => first - second,
-        )
+      ? [...new Set(valid.map(batch => getVietnamYearMonth(batch.harvest_date).year))].sort((first, second) => first - second)
       : Array.from({ length: period === 'month' ? 12 : 4 }, (_, index) => index + 1)
   const indexByBucket = new Map(buckets.map((bucket, index) => [bucket, index]))
   const emptyByType = (): Record<NestType, number[]> => ({
@@ -179,6 +188,70 @@ export function groupHarvestRuns(batches: HarvestBatch[], zoneIds: readonly stri
   const runs = [...runByKey.values()]
   for (const run of runs) run.nestTypes = NEST_TYPES.filter(type => run.batchByType[type])
   return runs
+}
+
+// Số liệu hệ thống gắn cho lần thu: các loại yến cùng khu vực, cùng ngày có cùng số nên lấy của đợt đầu, như web
+export function getRunSnapshot(run: HarvestRun): { environment?: HarvestEnvSnapshot; flock?: HarvestFlockSnapshot } {
+  const batch = run.batchByType[run.nestTypes[0]]
+  return { environment: batch?.env_snapshot, flock: batch?.flock_snapshot }
+}
+
+// Có số môi trường dùng được không: khu vực đủ số đo của 7 ngày và có nhiệt độ
+export function hasEnvironmentSnapshot(snapshot: HarvestEnvSnapshot | undefined): boolean {
+  return Boolean(snapshot && !snapshot.insufficient_data && typeof snapshot.avg_temperature === 'number')
+}
+
+// Tên người ghi lần thu (người tạo đợt đầu): chính người đang xem hoặc thành viên farm; không tra được (đã rời farm) thì "_"
+export function getRunCreatorName(run: HarvestRun, members: readonly FarmMember[], user: User | null): string {
+  const creatorId = run.batchByType[run.nestTypes[0]]?.created_by
+  if (!creatorId) return '_'
+  if (creatorId === user?._id) return user.full_name || '_'
+  return members.find(member => member.user_id === creatorId)?.full_name || '_'
+}
+
+// Ký tự đầu tệp để Excel đọc đúng tiếng Việt
+const CSV_BYTE_ORDER_MARK = '\uFEFF'
+
+// CSV các lần thu đang xem, cùng cột với web: mỗi loại yến một dòng, kèm nhiệt độ và độ ẩm trung bình 7 ngày trước thu; thiếu số
+// thì để ô trống cho bảng tính. Không có getCreatorName (người xem không phải chủ trại, không tra được tên) thì bỏ cột Người ghi
+export function buildHarvestCsv(
+  runs: readonly HarvestRun[],
+  names: { getHouseName: (run: HarvestRun) => string; getCreatorName?: (run: HarvestRun) => string },
+): string {
+  const { getCreatorName } = names
+  const header = [
+    t('Ngày thu'),
+    t('Nhà yến'),
+    ...(getCreatorName ? [t('Người ghi')] : []),
+    t('Loại yến'),
+    t('Số tổ'),
+    t('Trọng lượng (g)'),
+    t('Nhiệt độ trung bình 7 ngày (°C)'),
+    t('Độ ẩm trung bình 7 ngày (%)'),
+    t('Trạng thái'),
+  ]
+  const blankIfMissing = (text: string) => (text === '_' ? '' : text)
+  const rows = runs.flatMap(run =>
+    run.nestTypes.flatMap(nestType => {
+      const batch = run.batchByType[nestType]
+      if (!batch) return []
+      const environment = hasEnvironmentSnapshot(batch.env_snapshot) ? batch.env_snapshot : undefined
+      return [
+        [
+          formatVietnamDateOf(batch.harvest_date),
+          blankIfMissing(names.getHouseName(run)),
+          ...(getCreatorName ? [blankIfMissing(getCreatorName(run))] : []),
+          getNestTypeLabel(nestType),
+          String(batch.nest_count),
+          String(batch.weight_grams),
+          String(environment?.avg_temperature ?? ''),
+          String(environment?.avg_humidity ?? ''),
+          batch.status === 'DRAFT' ? t('Chờ xác nhận') : t('Đã xác nhận'),
+        ],
+      ]
+    }),
+  )
+  return CSV_BYTE_ORDER_MARK + [header, ...rows].map(row => row.map(cell => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n')
 }
 
 // Tổng của một khoảng (quý, năm) và % kg so với khoảng liền trước; khoảng trước không thu thì null
@@ -310,7 +383,10 @@ export function limitAmountInput(text: string, decimals: number, previous = ''):
   const separatorIndex = cleaned.search(/[.,]/)
   const integerPart = (separatorIndex === -1 ? cleaned : cleaned.slice(0, separatorIndex)).slice(0, maxDigits)
   if (separatorIndex === -1 || decimals === 0) return integerPart
-  const decimalPart = cleaned.slice(separatorIndex + 1).replace(/[.,]/g, '').slice(0, decimals)
+  const decimalPart = cleaned
+    .slice(separatorIndex + 1)
+    .replace(/[.,]/g, '')
+    .slice(0, decimals)
   return `${integerPart}${cleaned[separatorIndex]}${decimalPart}`
 }
 
@@ -362,9 +438,7 @@ export function planHarvestRunOperations(draft: HarvestRunDraft): HarvestOperati
     const batch = draft.existing[nestType]
     if (check.isFilled && batch) {
       if (batch.nest_count === check.nests && batch.weight_grams === check.grams) return []
-      return [
-        { kind: 'update', nestType, harvestId: batch._id, payload: { nest_count: check.nests, weight_grams: check.grams } },
-      ]
+      return [{ kind: 'update', nestType, harvestId: batch._id, payload: { nest_count: check.nests, weight_grams: check.grams } }]
     }
     if (check.isFilled) {
       return [
