@@ -115,6 +115,8 @@ Một gợi ý UX nhỏ, không phải ẩn: trên farm có Expert, các khối 
 
 Khi chưa biết farm có Expert hay không (đang tải), mọi nút của hai nhóm trên đều ẩn (`farmHasExpert === false` / `=== true`).
 
+✔ **So với web (15/12/2026):** đã thêm các chỗ FO còn thiếu: mục kiểm có sẵn và nút "Đã nhận" ở kế hoạch lắp đặt, địa chỉ camera và bước chờ hình ngay khi thêm camera, lý do đăng ký thiết bị lỗi, lối sang Cài đặt từ trang Thiết bị, CSV các ngày sức khoẻ và thu hoạch, thu hoạch "Tất cả nhà" kèm số liệu trước thu, biểu đồ NH3, CO2 và quy mô đàn, thời tiết và sản lượng tháng ở màn nhà. Cố ý khác web: thẻ nhà giữ bố cục đã chốt 05/12/2026; Phân tích làm theo từng nhà, từng khu vực.
+
 ---
 
 ## 4. Tóm tắt việc nên làm

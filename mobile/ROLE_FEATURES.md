@@ -144,10 +144,10 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
-| C1 | Cảm biến realtime theo khu vực | 👁 | 👁 | 👁 | |
+| C1 | Cảm biến realtime theo khu vực | 👁 | 👁 | 👁 | FO (15/12): thời tiết ngoài trời ngay trên các ô số đo, như hai role kia |
 | C2 | Điều khiển tay relay (bơm, quạt…) | ✅ | 👁 | ✅ | |
 | C3 | Trả relay về tự động (AUTO) | ✅ | 👁 | ✅ | |
-| C4 | Lịch sử ghi đè relay, tỷ lệ thời gian tự động | 👁 | 👁 | 👁 | |
+| C4 | Lịch sử ghi đè relay, tỷ lệ thời gian tự động | 👁 | 👁 | 👁 | FO, Expert (15/12): thẻ ở Phân tích ghi thêm vai trò người điều khiển và giờ dự kiến kết thúc của lệnh đang chạy |
 | C5 | Nhật ký relay và thẻ rà soát đóng cắt (ENV-FR-031, ANALYTICS-FR-018, 019) | 👁 | 👁 | 👁 | Trang `relay-log/[zoneId]`, mở từ Phân tích › Điều khiển và phần relay của màn nhà (Tech: tab Thiết bị); "Xem đề xuất hệ số": Expert vào Việc chờ, FO vào Hoạt động chuyên gia, Tech không có nút |
 | C5 | Camera trực tiếp, số chim hôm nay | 👁 | 👁 | 👁 | |
 | C6 | Vẽ vòng đếm chim của camera | ✅\* | ✅ | — | Farm có Expert: FO chỉ xem vòng và lịch sử, các nút khoá kèm ghi chú (BR-22, Report 3 4.7.0). Expert mở ở chế độ xem, bấm "Sửa vòng đếm" mới chỉnh. Tech không thấy nút |
@@ -157,13 +157,13 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
 | D1 | Danh sách thiết bị, trạng thái, đồng bộ cấu hình | 👁 | 👁 | 👁 | Expert: ở Cài đặt nhà, chạm mở chi tiết chẩn đoán (chỉ xem), có ngày kích hoạt (15/12) |
-| D2 | Thiết lập controller bằng QR, dời tầng, thay, gỡ, khôi phục | ✅ | — | ✅ | SF-01, G-34; Expert chỉ thấy danh sách (D1). FO (10/12, như web): khối "Đã gỡ trong 24 giờ" (`removed=recent`) với hạn còn lại và nút khôi phục; dời chọn Trang trại › Nhà › Zone, Zone đã có bộ điều khiển ghi rõ và không chọn được; mã thiết bị kiểm `[A-Za-z0-9_-]` tối đa 40, mã kích hoạt 128, lý do 500; sheet chi tiết có bộ phận của controller và cảnh báo, phiếu đang mở của thiết bị. Tech (13/12): khối "Đã gỡ trong 24 giờ" như FO, sheet chi tiết cũng có bộ phận, cảnh báo và phiếu đang mở |
-| D3 | Đăng ký, gỡ camera AI; nhập địa chỉ camera IP | ✅ | — | ✅ | Expert chỉ thấy danh sách (D1). Tech (15/12, như web): đăng ký camera xong nhập luôn địa chỉ camera IP, rồi chờ bước "Camera IP có hình" |
+| D2 | Thiết lập controller bằng QR, dời tầng, thay, gỡ, khôi phục | ✅ | — | ✅ | SF-01, G-34; Expert chỉ thấy danh sách (D1). FO (10/12, như web): khối "Đã gỡ trong 24 giờ" (`removed=recent`) với hạn còn lại và nút khôi phục; dời chọn Trang trại › Nhà › Zone, Zone đã có bộ điều khiển ghi rõ và không chọn được; mã thiết bị kiểm `[A-Za-z0-9_-]` tối đa 40, mã kích hoạt 128, lý do 500; sheet chi tiết có bộ phận của controller và cảnh báo, phiếu đang mở của thiết bị. Tech (13/12): khối "Đã gỡ trong 24 giờ" như FO, sheet chi tiết cũng có bộ phận, cảnh báo và phiếu đang mở. FO, Tech (15/12): đăng ký lỗi thì nói đúng lý do theo mã lỗi (đã thu hồi, thuộc farm khác, đã cấp cho nhà khác, Zone đã có bộ điều khiển…) |
+| D3 | Đăng ký, gỡ camera AI; nhập địa chỉ camera IP | ✅ | — | ✅ | Expert chỉ thấy danh sách (D1). FO, Tech (15/12, như web): đăng ký camera xong nhập luôn địa chỉ camera IP, rồi chờ bước "Camera IP có hình" |
 | D4 | Khởi động lại controller | ✅ | — | ✅ | FO (10/12), Tech (13/12): khoá kèm lý do khi firmware cũ hơn 1.4.0 hoặc mất kết nối, như web |
 | D5 | Cài lại Wi-Fi cho controller | ✅ | — | ✅ | Tech (10/12): gửi Wi-Fi mới từ xa khi controller trực tuyến, firmware ≥ 2.4.4 (`TechnicianWifiSection`); còn lại hướng dẫn cài tại chỗ. FO (10/12) như vậy trong sheet thiết bị của mình (`DeviceWifiSection`) |
 | D7 | Gửi lại bản firmware cập nhật không thành công | ✅ | — | ✅ | Tech (10/12): lý do lỗi và nút "Cập nhật lại" trong chi tiết controller (`TechnicianOtaFailureNotice`, FARM-FR-013); FO (10/12) như vậy trong sheet thiết bị của mình (`OtaFailureNotice`), như web |
 | D6 | Loa ru: lịch, âm lượng, bài | ✅ | 👁 | 👁 | Expert: `ExpertLullabySection` (05/12) |
-| D8 | Màn Thiết bị: mọi thiết bị, tab Cần xử lý, câu việc cần làm (FARM-FR-005, 006, 015; G-36 M-1) | 👁 | 👁 | 👁 | Trang `devices` (13/12, như `/devices` của web): lọc Trang trại › Nhà › Zone, tab Tất cả · Cần xử lý · Online · Chờ; mở từ dòng thiết bị ở Trang chủ, nút "Thiết bị" ở tab Trang trại / Nhà yến và thông báo thao tác trên thiết bị; Tech mở thẳng tab Cần xử lý khi có. Thêm, dời, gỡ vẫn ở Cài đặt nhà (D2); Tech có nút "Thêm thiết bị" và nút trong sheet thiết bị mở thẳng Cài đặt của nhà đó (15/12) |
+| D8 | Màn Thiết bị: mọi thiết bị, tab Cần xử lý, câu việc cần làm (FARM-FR-005, 006, 015; G-36 M-1) | 👁 | 👁 | 👁 | Trang `devices` (13/12, như `/devices` của web): lọc Trang trại › Nhà › Zone, tab Tất cả · Cần xử lý · Online · Chờ; mở từ dòng thiết bị ở Trang chủ, nút "Thiết bị" ở tab Trang trại / Nhà yến và thông báo thao tác trên thiết bị; Tech mở thẳng tab Cần xử lý khi có. Thêm, dời, gỡ vẫn ở Cài đặt nhà (D2); Tech có nút "Thêm thiết bị" và nút trong sheet thiết bị mở thẳng Cài đặt của nhà đó (15/12). FO (15/12): nút "Thêm thiết bị" và nút dời, thay, gỡ trong bảng chi tiết mở thẳng Cài đặt của nhà, ‹ quay lại trang này |
 | D9 | In nhãn mã QR tầng (FARM-FR-011) | ✅ | — | — | Cài đặt nhà › tab Khu vực › "Mã QR tầng" (13/12, như web): nhãn 60 × 32 mm qua hộp in của máy, có Lưu PDF |
 
 ### E. Tham số và cấu hình
@@ -201,7 +201,7 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | F9 | Chuông thông báo: đọc, xoá | ✅ | ✅ | ✅ | |
 | F10 | Cài đặt thông báo: Push, Telegram, kênh theo mức | ✅ | — | ✅ | Expert không nhận push / Telegram |
 | F11 | Giờ yên lặng | ✅ | — | — | |
-| F12 | Việc của một nhà ngay trong màn nhà | 👁 | 👁 | 👁 | FO: tab Việc & cảnh báo — cảnh báo, chờ kiểm chứng, khuyến nghị, phiếu (+ tạo phiếu), bảo trì, ngày chờ chấm, lần thu nháp; Expert: tab Cảnh báo & việc chờ; Tech: tab Việc |
+| F12 | Việc của một nhà ngay trong màn nhà | 👁 | 👁 | 👁 | FO: tab Việc & cảnh báo — cảnh báo, chờ kiểm chứng, khuyến nghị, phiếu (+ tạo phiếu), bảo trì, ngày chờ chấm, lần thu nháp; Expert: tab Cảnh báo & việc chờ; Tech: tab Việc. Cuối tab của FO có dòng sản lượng tháng của nhà (15/12) |
 
 ### G. Phiếu công việc và bảo trì
 
@@ -214,8 +214,8 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | G5 | Xem kế hoạch bảo trì, đến hạn, lịch sử ghi | 👁 | 👁 | 👁 | Tech: thêm mục "Kế hoạch đã xoá" thu gọn cuối danh sách (15/12, như tab của web). Expert (15/12): lọc Trang trại › Nhà, bốn tab Cần bảo trì · Đã lên lịch · Tất cả kế hoạch · Đã xoá |
 | G6 | Tạo, sửa, xoá kế hoạch bảo trì | ✅ | — | — | |
 | G7 | Góp ý kế hoạch bảo trì | — | ✅ | — | |
-| G8 | Kế hoạch lắp đặt: lập, sửa, gửi, huỷ (MF-09, FARM-FR-016, 017, 021) | ✅ | — | — | Trang `installation/[houseId]` |
-| G9 | Nhận máy (quét nhãn; Tech: hoặc nút "Đã nhận" của từng máy), báo máy thiếu / hỏng (FARM-FR-018, 019) | ✅ | — | ✅ | Tech: `TechnicianInstallationScreen` (09/12/2026), mở từ dòng Lắp đặt ở tab Việc của màn nhà; chỉ thấy kế hoạch đã gửi, hết kế hoạch đang chạy thì xem lại kế hoạch đã đóng gần nhất (15/12) |
+| G8 | Kế hoạch lắp đặt: lập, sửa, gửi, huỷ (MF-09, FARM-FR-016, 017, 021) | ✅ | — | — | Trang `installation/[houseId]`; form chọn hoặc bỏ từng mục kiểm có sẵn theo loại máy (15/12, như web) |
+| G9 | Nhận máy (quét nhãn hoặc nút "Đã nhận" của từng máy), báo máy thiếu / hỏng (FARM-FR-018, 019) | ✅ | — | ✅ | Tech: `TechnicianInstallationScreen` (09/12/2026), mở từ dòng Lắp đặt ở tab Việc của màn nhà; chỉ thấy kế hoạch đã gửi, hết kế hoạch đang chạy thì xem lại kế hoạch đã đóng gần nhất (15/12) |
 | G10 | Phiếu lắp đặt: thiết lập thiết bị, checklist, kiểm tra đưa vào vận hành | ✅ | — | ✅ | Tech: `TechnicianInstallationDeviceCard`; "Thiết lập thiết bị" mở cài đặt nhà với `?setup=controller\|camera` |
 | G11 | Chờ thiết bị thay: nhận máy thay bằng quét nhãn (OPS-FR-011) | ✅ | — | ✅ | Tech: `TechnicianReplacementCard`, bộ lọc "Chờ thiết bị thay" ở danh sách phiếu |
 | G12 | Kết cục phiếu báo động giả, xem đề xuất sửa thông số | 👁 | 👁 | 👁 | Tech: `TechnicianWorkOrderOutcomeCard` chỉ xem, không có nút "Mở đề xuất" |
@@ -238,14 +238,14 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 | I4 | Ngày đánh giá khác hệ thống | 👁 | 👁 | — | |
 | I5 | Độ khớp của hệ thống với người chấm | 👁 | 👁 | — | |
 | I6 | Xem báo cáo sức khoẻ ngày / tuần / tháng | 👁 | 👁 | 👁 | |
-| I7 | Tạo báo cáo, xuất PDF / CSV | ✅ | ✅ | ✅ | Tech: nhà được giao; Tech và Expert: CSV của 7 / 14 / 30 ngày đang xem ngay ở danh sách Các ngày (15/12) |
+| I7 | Tạo báo cáo, xuất PDF / CSV | ✅ | ✅ | ✅ | Tech: nhà được giao; CSV của 7 / 14 / 30 ngày đang xem ngay ở danh sách Các ngày (15/12; FO xuất được cả "Tất cả nhà") |
 | I8 | Viết kết luận báo cáo | — | ✅ | — | |
 
 ### J. Thu hoạch
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
-| J1 | Xem các lần thu hoạch | 👁 | 👁 | 👁 | |
+| J1 | Xem các lần thu hoạch | 👁 | 👁 | 👁 | FO, Expert (15/12, như web): "Tất cả nhà" của một trang trại, người ghi, môi trường 7 ngày và đàn chim 30 ngày trước thu, chia sẻ CSV. Tech: màn riêng không có ba phần này |
 | J2 | Ghi lần thu | ✅ | — | ✅ | FO: xác nhận ngay; Tech: bản nháp chờ FO xác nhận |
 | J3 | Sửa, xoá lần thu | ✅ | — | ✅ | Tech: chỉ bản nháp do chính mình ghi |
 | J4 | Xác nhận lần thu nháp của kỹ thuật viên | ✅ | — | — | Ô "Lần thu chờ xác nhận" ở Trang chủ, mở màn Thu hoạch của nhà |
@@ -255,8 +255,8 @@ Thanh tab (`components/layout/BottomTabBar.tsx`) là **chung**, chỉ khác danh
 
 | # | Chức năng | FO | Expert | Tech | Ghi chú |
 |---|---|---|---|---|---|
-| K1 | Tab Phân tích: Môi trường, Thiết bị, So sánh nhà | 👁 | 👁 | 👁 | Expert mở mặc định ở Kiểm chứng. Tech (13/12): trang `house-analytics` của một nhà được giao, mở từ màn nhà, không có tab, không có So sánh nhà, Kiểm chứng, gợi ý hệ số; có thời tiết hiện tại |
-| K2 | Đàn chim: xu hướng, phiên sáng / tối | 👁 | 👁 | 👁 | Tech: xu hướng 7 ngày trong tab Lịch sử của màn nhà; theo tuần, tháng ở trang Phân tích của nhà (13/12) |
+| K1 | Tab Phân tích: Môi trường, Thiết bị, So sánh nhà | 👁 | 👁 | 👁 | Expert mở mặc định ở Kiểm chứng. Tech (13/12): trang `house-analytics` của một nhà được giao, mở từ màn nhà, không có tab, không có So sánh nhà, Kiểm chứng, gợi ý hệ số; có thời tiết hiện tại. Cả 3 (15/12): biểu đồ NH3, CO2 theo thời gian và số cao nhất trong kỳ |
+| K2 | Đàn chim: xu hướng, phiên sáng / tối | 👁 | 👁 | 👁 | Tech: xu hướng 7 ngày trong tab Lịch sử của màn nhà; theo tuần, tháng ở trang Phân tích của nhà (13/12). Cả 3 (15/12): thẻ "Quy mô đàn theo thời gian" theo tuần, tháng trong 90 ngày (`FlockTrendCard`) |
 | K3 | Xem lại video phiên đếm (VISION-FR-021) | 👁 | 👁 | 👁 | Trang `camera-replay`, mở từ màn nhà (Tech: dưới dải số chim ở tab Thiết bị) và nút "Xem lại video" trong bằng chứng cảnh báo (Tech không có bằng chứng, backend chỉ mở cho FO, Expert) |
 
 ### L. Việc chờ và ca trực

@@ -137,7 +137,7 @@ mobile/
    │                             #   [notificationId] (chi tiết thông báo; quyết định của chuyên gia kèm Hoạt động chuyên gia bên dưới). ‹ quay về màn đã mở (useGoBackOrHome)
    │  └─ health/                 # index = "Sức khoẻ và báo cáo" (hàng lọc Trang trại ▾ · Nhà ▾ có Tất cả nhà; ?houseId, ?tab) ·
    │                             #   report/[reportId] = chi tiết một báo cáo như trang chi tiết của web (tóm tắt, kết luận, các ngày có ghi ngày, theo Zone) · [dayId] = chấm ngày còn chờ: trạng thái + lý do của hệ thống ở trên, rồi xác nhận hoặc sửa (BR-31 Report 3 4.2.14, BR-37) · hoặc chi tiết ngày
-   │  └─ harvests/               # index = "Thu hoạch" như web (hàng lọc Trang trại ▾ · Nhà ▾; ?houseId): dải số đợt gần nhất · quý · năm, ghi, sửa, xoá lần thu,
+   │  └─ harvests/               # index = "Thu hoạch" như web (hàng lọc Trang trại ▾ · Nhà ▾, có "Tất cả nhà"; ?houseId): dải số đợt gần nhất · quý · năm, ghi, sửa, xoá lần thu,
    │                             #   chủ trại xác nhận lần thu DRAFT trong HarvestRunSheet (SF-04, G-26); khối "Chu kỳ thu" (HARVEST-FR-007, chỉ đọc);
    │                             #   mở từ mục Thu hoạch ở Trang chủ, nút "Các lần thu" của tab Sản lượng và lời nhắc kết luận mùa vụ (cycleId: mở sẵn Chu kỳ thu);
    │                             #   biểu đồ sản lượng tháng / quý / năm ở cuối (HarvestTab của Phân tích)
@@ -268,6 +268,7 @@ mobile/
    │  │                          #   auth · farm · device · telemetry · alert · analytics · notification · healthReport · harvest · workOrder · maintenance · recommendation · invitation
    │  ├─ socket/                 # socketClient.ts (Socket.io realtime)
    │  ├─ notification/           # pushNotification.ts (quyền, FCM device token, kênh Android alerts)
+   │  ├─ share/                  # shareFile.ts: ghi tệp PDF, CSV vào bộ nhớ đệm rồi mở bảng chia sẻ của máy
    │  ├─ storage/                # preferenceStorage.ts: lựa chọn trên máy (không bí mật) lưu file JSON bằng expo-file-system, làm storage của Zustand persist
    │  └─ session/                # localSession.ts: startRealtimeIfReady (mở realtime khi có phiên) · clearLocalSession (đăng xuất / hết phiên: ngắt socket, xoá cache, badge, token)
    ├─ stores/                    # authStore.ts · alertStore.ts · connectionStore.ts · languageStore.ts · farmPrefsStore.ts (zustand; farmPrefs lưu file trên máy theo tài khoản:
@@ -789,7 +790,7 @@ Quy tắc ngắn: chữ nào **mở đầu một nhóm nội dung** (người đ
 
 ### 3.4 Bo góc, viền & khoảng cách
 
-- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai: chữ đè trên video live (số "Chim ra / Chim vào", nhãn LIVE trên camera của màn nhà) có bóng chữ `textShadow` màu `inverse` để đọc được trên mọi khung hình — chỉ cho chữ nằm trên video, không cho card hay nút. Ngoại lệ thứ ba (user, 06/12/2026): avatar chữ cái đầu (`components/common/UserAvatar.tsx`, Trang chủ và trang Tài khoản) có bóng đổ Ink (`avatarShadow`; Android `elevation`) cho nổi trên nền — chỉ avatar này, không cho card hay nút.
+- Giao diện phẳng: không dùng đổ bóng; tách khối bằng nền `surface` và đường kẻ `divider`. Ngoại lệ duy nhất: thanh tab (`components/layout/BottomTabBar.tsx`) bo 2 góc trên `Radius.lg`, mép có bóng đổ nhoè (bộ lọc `FeGaussianBlur` của `react-native-svg`, màu token `divider`), viền mép trùng nền thanh (`BORDER_COLOR_TOKEN`). Ngoại lệ thứ hai (user, 06/12/2026): avatar chữ cái đầu (`components/common/UserAvatar.tsx`, Trang chủ và trang Tài khoản) có bóng đổ Ink (`avatarShadow`; Android `elevation`) cho nổi trên nền — chỉ avatar này, không cho card hay nút.
 - `Radius` (theo ảnh mẫu, không còn `none`): `sm 8` (khối nhỏ bên trong card như dòng tiêu đề bảng, checkbox) · `md 16` (ô hành động nhanh, dòng danh sách, khối nhấn trong card, ô mã số) · `lg 24` (card, card tối nổi bật, sheet, hộp thoại, khối logo icon, góc thanh tab) · `full` (nút bấm, ô nhập, nút tròn icon, avatar, badge, chip).
 - `BorderWidth`: `hairline 0.5` (đường kẻ chia dòng) · `regular 1` (ô nhập) · `strong 1.5` (nút outline).
 - `Spacing`: `xs 4` · `sm 8` · `md 12` · `lg 16` (lề màn hình) · `xl 24` · `xxl 32`.
