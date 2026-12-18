@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { CornersInIcon, CornersOutIcon, PauseIcon, PlayIcon, SpeakerHighIcon, SpeakerSlashIcon, VideoCameraSlashIcon } from '@phosphor-icons/react'
 import type { RecordedSession, RecordedSessionName } from '@/apis/shared/stream.api'
 import { Button, Card, SelectMenu } from '@/components/ui'
@@ -69,6 +69,16 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     clearTimeout(idleTimer.current)
     idleTimer.current = setTimeout(() => setPointerIdle(true), CONTROLS_IDLE_MS)
   }, [])
+  // Chrome có lúc bắn mousemove giả khi đổi con trỏ sang ẩn: chỉ đánh thức khi chuột thật sự dời chỗ
+  const lastPointer = useRef<{ x: number; y: number } | null>(null)
+  const onFramePointerMove = (event: ReactPointerEvent) => {
+    const last = lastPointer.current
+    lastPointer.current = { x: event.clientX, y: event.clientY }
+    if (last && last.x === event.clientX && last.y === event.clientY) return
+    wakeControls()
+  }
+  // Chạm (không phải chuột) lúc thanh đang ẩn chỉ để hiện thanh: cú click sau đó không tua, không tạm dừng
+  const swallowClick = useRef(false)
 
   useEffect(() => {
     const onChange = () => {
@@ -242,7 +252,16 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
       <div
         ref={frameRef}
         // Toàn màn hình: di chuột, chạm hay bấm phím thì hiện lại thanh điều khiển
-        onPointerMove={fullscreen ? wakeControls : undefined}
+        onPointerMove={fullscreen ? onFramePointerMove : undefined}
+        onPointerDownCapture={event => {
+          swallowClick.current = controlsHidden && event.pointerType !== 'mouse'
+        }}
+        onClickCapture={event => {
+          if (!swallowClick.current) return
+          swallowClick.current = false
+          event.stopPropagation()
+          event.preventDefault()
+        }}
         onPointerDown={fullscreen ? wakeControls : undefined}
         onKeyDown={fullscreen ? wakeControls : undefined}
         className={cn('group/player relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl bg-graphite', controlsHidden && 'cursor-none')}
