@@ -355,6 +355,8 @@ def main() -> None:
                 day_counter = make_counter(cfg, w, h, drawn_rings, counts=pipe.is_confirmed)
             conf_sum, conf_n = 0.0, 0
             logger.info(f"Phiên: {session or 'ngoài phiên'} (đã đếm trước đó: vào {base[0]}, ra {base[1]})")
+        # một vết qua hai vòng chỉ tính một lần, theo chiều của phiên (cả số 5 phút lấy từ day_counter)
+        counter.session = day_counter.session = session
 
         tracks, frame_conf, frame_dets = pipe.track(frame)
         conf_sum, conf_n = conf_sum + frame_conf, conf_n + frame_dets
