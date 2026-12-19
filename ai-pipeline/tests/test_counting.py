@@ -5,7 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from datetime import datetime  # noqa: E402
 
-from counting import BucketClock, RingCounter, current_session  # noqa: E402
+from counting import BucketClock, MultiRingCounter, RingCounter, current_session  # noqa: E402
 
 SQUARE = [(0.25, 0.25), (0.75, 0.25), (0.75, 0.75), (0.25, 0.75)]   # 100x100 frame -> 25..75 px
 
@@ -275,3 +275,40 @@ def test_a_bird_close_to_the_lens_is_not_joined():
     c.update([2], [box(460, 500)])
     idle(c)
     assert (c.entry_count, c.exit_count) == (0, 0)
+
+
+# Hai lỗ: vòng 1 quanh lỗ giữa khung, vòng 2 là dải ở mép trên (lỗ 2 ngoài tầm camera)
+HOLE_1 = [(0.1, 0.4), (0.3, 0.4), (0.3, 0.6), (0.1, 0.6)]       # 100..300 x 400..600 px
+HOLE_2 = [(0.6, 0.0), (0.9, 0.0), (0.9, 0.1), (0.6, 0.1)]       # 600..900 x 0..100 px
+ONE_TO_TWO = [(200, 500), (400, 400), (600, 250), (750, 50)]   # từ lỗ 1 bay thẳng lên lỗ 2
+TWO_TO_ONE = list(reversed(ONE_TO_TWO))
+
+
+def two_holes(session):
+    c = MultiRingCounter([(HOLE_1, True), (HOLE_2, True)], 1000, 1000, lost_frames=3, once_per_track=True)
+    c.session = session
+    return c
+
+
+def test_one_track_through_both_rings_counts_once_in_the_session_direction():
+    for session, path, want in [("EVENING_ENTRY", ONE_TO_TWO, (1, 0)), ("EVENING_ENTRY", TWO_TO_ONE, (1, 0)),
+                                ("MORNING_EXIT", ONE_TO_TWO, (0, 1)), ("MORNING_EXIT", TWO_TO_ONE, (0, 1))]:
+        c = two_holes(session)
+        run(c, path)
+        idle(c)
+        assert (c.entry_count, c.exit_count) == want, (session, path)
+
+
+def test_outside_a_session_the_first_ring_decides():
+    c = two_holes(None)
+    run(c, ONE_TO_TWO)
+    idle(c)
+    assert (c.entry_count, c.exit_count) == (1, 0)
+
+
+def test_different_birds_at_the_two_holes_still_count_both():
+    c = two_holes("EVENING_ENTRY")
+    run(c, [(200, 500), (400, 700), (600, 900)], tid=1)          # ra khỏi lỗ 1 vào phòng
+    run(c, [(750, 300), (750, 150), (750, 50)], tid=2)           # từ phòng vào lỗ 2
+    idle(c)
+    assert (c.entry_count, c.exit_count) == (1, 1)

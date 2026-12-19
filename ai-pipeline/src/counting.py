@@ -65,6 +65,7 @@ class RingCounter:
         self._min_speed = min_speed_px
         self._once = once_per_track
         self._frame = 0
+        self.counted: List[Tuple[int, int, int]] = []   # (track id, entries, exits) counted by the last update
         # Kept until lost_frames have passed, so a track lost for a few frames still counts
         self._tracks: Dict[int, _Track] = {}
         self.set_ring(ring, width, height, into_ring_is_exit)
@@ -98,6 +99,7 @@ class RingCounter:
     def update(self, track_ids: Iterable[int], boxes: Iterable[Sequence[float]]) -> Tuple[int, int]:
         """One frame of tracks (ids, full-frame pixel boxes); call it every frame so lost tracks get finalised."""
         self._frame += 1
+        self.counted = []
         entries = exits = 0
         for tid, (x1, y1, x2, y2) in zip(track_ids, boxes):
             c = ((x1 + x2) / 2, (y1 + y2) / 2)
@@ -135,6 +137,8 @@ class RingCounter:
             if self._once:
                 e, x = self._finish_once(t)
                 entries, exits = entries + e, exits + x
+                if e or x:
+                    self.counted.append((tid, e, x))
                 continue
             if t.inside:
                 if not t.ever_outside:              # born and lost inside: in or out cannot be told
@@ -195,13 +199,18 @@ Ring = Tuple[Sequence[Sequence[float]], bool]   # points as frame ratios, into_r
 
 
 class MultiRingCounter:
-    """One RingCounter per entrance hole on the same camera; their entries and exits add up."""
+    """One RingCounter per entrance hole on the same camera; their entries and exits add up.
+
+    A track counted by two rings (a bird flying from one hole's ring to the other's: entry at one, exit at the other)
+    counts once, in the direction of `session` (BR-12: MORNING_EXIT keeps the exit, EVENING_ENTRY the entry); outside
+    a session the first ring decides. Needs once_per_track."""
 
     def __init__(self, rings: Sequence[Ring], width: int, height: int, base_entry: int = 0, base_exit: int = 0,
                  **options: float):
         self._size, self._options = (width, height), options
         self._base = (base_entry, base_exit, 0)
         self.rings = self._make(rings)
+        self.session: Optional[str] = None
 
     def _make(self, rings: Sequence[Ring]) -> List[RingCounter]:
         if not rings:
@@ -236,9 +245,22 @@ class MultiRingCounter:
     def update(self, track_ids: Iterable[int], boxes: Iterable[Sequence[float]]) -> Tuple[int, int]:
         ids, boxes = list(track_ids), list(boxes)
         entries = exits = 0
+        by_track: Dict[int, List[Tuple[RingCounter, int, int]]] = {}
         for ring in self.rings:
             e, x = ring.update(ids, boxes)
             entries, exits = entries + e, exits + x
+            for tid, te, tx in ring.counted:
+                by_track.setdefault(tid, []).append((ring, te, tx))
+        prefer = {"EVENING_ENTRY": 1, "MORNING_EXIT": 2}.get(self.session or "")
+        for events in by_track.values():
+            if len(events) < 2:
+                continue
+            keep = next((ev for ev in events if prefer and ev[prefer]), events[0])
+            for ev in events:
+                if ev is not keep:
+                    ring, te, tx = ev
+                    ring.entry_count, ring.exit_count = ring.entry_count - te, ring.exit_count - tx
+                    entries, exits = entries - te, exits - tx
         return entries, exits
 
 

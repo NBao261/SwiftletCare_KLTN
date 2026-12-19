@@ -8,8 +8,8 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.11.10 (Review 2, final scope) |
-| Date | 17/12/2026 |
+| Document version | 4.11.11 (Review 2, final scope) |
+| Date | 19/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -666,7 +666,7 @@ The defaults of the fuzzy coefficients (BR-05) and of the detection parameters (
 | --- | --- | --- |
 | BR-10 | Device offline | Controller: no heartbeat for 30 s, checked every 10 s, so detected within 40 s. AI node: no heartbeat for 90 s (three 30-second heartbeats), detected within 100 s |
 | BR-11 | Misting retry after a misting latch (THREAT-FR-011) | 30 min (engineering constant, A-4) |
-| BR-12 | Return rate | `evening entry / morning exit × 100 %`: the morning session counts only birds going out and the evening session only birds coming back; the opposite direction of each session is still stored, in the session records and the 5-minute counts, for checking |
+| BR-12 | Return rate | `evening entry / morning exit × 100 %`: the morning session counts only birds going out and the evening session only birds coming back; the opposite direction of each session is still stored, in the session records and the 5-minute counts, for checking, except for a bird whose one track is counted at two rings of a camera, which counts only in the direction of the session (Section 4.5) |
 | BR-13 | Default session windows (used when no seasonal profile or temporary window covers the day) | Morning 05:30–07:00, evening 17:30–19:00 (engineering default, A-4), unless the house sets its own default windows (VISION-FR-019); live count (VISION-FR-012) follows the windows in force that day |
 | BR-14 | Sensor anomaly | Stuck: temperature or humidity unchanged ≥ 2 h. Jump: ≥ 3 changes between consecutive samples above 2 °C / 10 % RH / 20 ppm NH3 / 500 ppm CO2. A zone has one controller (Section 2.1), so there is no comparison between devices of a zone |
 | BR-15 | Default severity | CRITICAL: `RS485_BUS_FAILURE`. HIGH: `UNEXPECTED_RESTART`, `SPEAKER_FAILURE`, `NODE_OFFLINE`, `ACTUATOR_FAULT`. MEDIUM: `THRESHOLD_BREACH`, `CONFIG_MISMATCH`, `NOISE_ANOMALY`, `SENSOR_FAULT`, `SENSOR_ANOMALY`, `MISTING_INEFFECTIVE`, `EDGE_AI_DEGRADED`. LOW: `LOW_RETURN_RATE`, `FORECAST_BREACH`, `MAINTENANCE_DUE` |
@@ -742,7 +742,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Session recordings | recorded in pieces of 10 minutes on the video server, each piece that overlaps a session window moved to the object storage every 10 min, kept 15 days there (the storage removes them after 16 days, so the morning of the oldest day listed is still there); while the video server has less than 10 GB free, the oldest pieces not moved yet are removed first | 15 days let the expert look back over two weeks. The team sets the test house's own default windows to 4 h each through VISION-FR-019 (the system defaults of BR-13 stay 1.5 h, and neither the backend nor the web limits the length of a window), and one camera over two such windows at the live-stream bit rate makes about 9 GB a day, so 15 days take about 135 GB, beyond the 50 GB staging server (31 GB free on 08/12/2026), without lowering the picture or the frame rate; in the object storage (Cloudflare R2, about 0.015 USD a GB a month, no download fee) they cost about 2 USD a month per camera, and viewers download them from the storage, not through the server. The 10 GB floor keeps room for the database and the backups while the storage cannot be reached; a piece of 10 minutes keeps at most 10 minutes either side of a window. The newest piece of a camera is moved once nothing has been written to it for 1 min (the AI node stopped publishing), so the end of a session is not held back until the next piece starts. Before a piece is moved it is repackaged with its index at the front, without encoding the picture again (at most 5 min per piece, else it is moved as recorded): the video server writes pieces without an index, which a browser can only seek by downloading them piece by piece; the one-off repackaging of the pieces already stored reads the first 64 KB of each to tell them apart. A piece stored again restarts the storage's 16 days, so the replay list shows only the last 15 days (today included), whatever the storage still holds. Chosen by the team (VISION-FR-021, BR-36) |
 | Video sender of the AI node counted as stuck | one frame not accepted for 10 s | It is then restarted; without this a connection made while the video server was not ready never ends or retries (reproduced 05/12/2026). Picked by hand (VISION-FR-013) |
 | Counting ring vertices | 3–12 | Input check (VISION-FR-018) |
-| Counting rings per camera | 0–4 drawn | Rings around the entrance holes a camera sees, the test house has two; none drawn = the AI node's default ring. Rings must not overlap: a bird crossing two rings is counted twice (VISION-FR-018) |
+| Counting rings per camera | 0–4 drawn | Rings around the entrance holes a camera sees, the test house has two; none drawn = the AI node's default ring. Rings must not overlap. A bird whose one track is counted at two rings (out of one hole's ring, lost in the other's) counts once, in the direction of the session: exit in the morning, entry in the evening (BR-12, VISION-FR-018) |
 | Farm, house and zone names | at most 50 characters | Input check, the same in the applications (FARM-FR-001, 002) |
 | Source of a default-threshold change | at most 500 characters, containing a REF-5 entry code (`TL-xxx` or `MC-xxx`) | Input check; room for the entry code and its section, not a document (ENV-FR-007) |
 | Floors of a house | 1–10 | Input check; a zone floor cannot exceed the floors of its house (FARM-FR-002) |
@@ -1279,6 +1279,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.11.11 | 19/12/2026 | Section 4.5, counting rings per camera, and BR-12: one track counted at two rings counts once, in the direction of the session, so its opposite direction is not stored (VISION-FR-018) |
 | 4.11.10 | 17/12/2026 | Section 4.5: the device check of a controller refreshes every 30 s while open (FARM-FR-006) |
 | 4.11.9 | 16/12/2026 | THREAT-FR-006, Section 4.5: on a controller whose speaker answered before, a memory card removed, or a module or card missing at start-up, for 60 s raises `SPEAKER_FAILURE`; THREAT-FR-014, BR-32, Section 4.5: a normal current is learned only from readings of at least 0.03 A and, until one is learned, that minimum replaces the limits, so a load dead at its first run is reported; current that cannot be read for 30 s raises `ACTUATOR_FAULT`; FARM-FR-013, Section 2.4: the relearn command (firmware 2.4.13) |
 | 4.11.8 | 16/12/2026 | VISION-FR-014: the published stream no longer shows the total of exits and entries, only the day's exits and entries, which the viewers read on the video (decided by the team on 16/12/2026; reverses the total added in 4.5.3) |
