@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { CornersInIcon, CornersOutIcon, PauseIcon, PlayIcon, SpeakerHighIcon, SpeakerSlashIcon, VideoCameraSlashIcon } from '@phosphor-icons/react'
 import type { RecordedSession, RecordedSessionName } from '@/apis/shared/stream.api'
 import { Button, Card, SelectMenu } from '@/components/ui'
@@ -23,6 +23,9 @@ export interface ReplayTarget {
 }
 
 interface Playing { start: number; end: number }
+
+// Toàn màn hình: chuột đứng yên ngần này thì ẩn thanh điều khiển, như YouTube
+const CONTROLS_IDLE_MS = 3000
 
 // Xem lại phiên đếm đã ghi của camera 1 nhà: thanh thời gian kiểu YouTube, rê chuột hiện giờ và số chim, đoạn đông nhất nổi màu cam
 export default function SessionReplayCard({ houseId, houseName, target }: { houseId: string; houseName: string; target?: ReplayTarget }) {
@@ -58,12 +61,37 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
   const [paused, setPaused] = useState(true)
   const [muted, setMuted] = useState(true)
   const [fullscreen, setFullscreen] = useState(false)
+  // Toàn màn hình chuột luôn ở trên khung nên :hover không tắt: chuột đứng yên thì ẩn thanh điều khiển và con trỏ
+  const [pointerIdle, setPointerIdle] = useState(false)
+  const idleTimer = useRef<ReturnType<typeof setTimeout>>()
+  const wakeControls = useCallback(() => {
+    setPointerIdle(false)
+    clearTimeout(idleTimer.current)
+    idleTimer.current = setTimeout(() => setPointerIdle(true), CONTROLS_IDLE_MS)
+  }, [])
+  // Chrome có lúc bắn mousemove giả khi đổi con trỏ sang ẩn: chỉ đánh thức khi chuột thật sự dời chỗ
+  const lastPointer = useRef<{ x: number; y: number } | null>(null)
+  const onFramePointerMove = (event: ReactPointerEvent) => {
+    const last = lastPointer.current
+    lastPointer.current = { x: event.clientX, y: event.clientY }
+    if (last && last.x === event.clientX && last.y === event.clientY) return
+    wakeControls()
+  }
+  // Chạm (không phải chuột) lúc thanh đang ẩn chỉ để hiện thanh: cú click sau đó không tua, không tạm dừng
+  const swallowClick = useRef(false)
 
   useEffect(() => {
-    const onChange = () => setFullscreen(document.fullscreenElement === frameRef.current)
+    const onChange = () => {
+      const isOwn = document.fullscreenElement === frameRef.current
+      setFullscreen(isOwn)
+      if (isOwn) wakeControls()
+    }
     document.addEventListener('fullscreenchange', onChange)
-    return () => document.removeEventListener('fullscreenchange', onChange)
-  }, [])
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange)
+      clearTimeout(idleTimer.current)
+    }
+  }, [wakeControls])
   // Mốc mở sẵn chỉ dùng một lần, khi danh sách bản ghi đã về
   const pendingAt = useRef(target?.at)
 
@@ -132,6 +160,9 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
     if (video.paused) void video.play().catch(() => setStatus('failed'))
     else video.pause()
   }
+
+  // Chỉ ẩn khi đang phát; tạm dừng thì thanh điều khiển luôn hiện
+  const controlsHidden = fullscreen && pointerIdle && status === 'playing' && !paused
 
   // Safari iPhone không cho div toàn màn hình, khi đó mở toàn màn hình của chính video
   const toggleFullscreen = () => {
@@ -218,7 +249,23 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
         </div>
       </div>
 
-      <div ref={frameRef} className="group/player relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl bg-graphite">
+      <div
+        ref={frameRef}
+        // Toàn màn hình: di chuột, chạm hay bấm phím thì hiện lại thanh điều khiển
+        onPointerMove={fullscreen ? onFramePointerMove : undefined}
+        onPointerDownCapture={event => {
+          swallowClick.current = controlsHidden && event.pointerType !== 'mouse'
+        }}
+        onClickCapture={event => {
+          if (!swallowClick.current) return
+          swallowClick.current = false
+          event.stopPropagation()
+          event.preventDefault()
+        }}
+        onPointerDown={fullscreen ? wakeControls : undefined}
+        onKeyDown={fullscreen ? wakeControls : undefined}
+        className={cn('group/player relative mx-auto flex w-full flex-col overflow-hidden rounded-2xl bg-graphite', controlsHidden && 'cursor-none')}
+      >
         <div className={cn('relative w-full', fullscreen ? 'min-h-0 flex-1' : 'aspect-video')}>
           <video
             ref={videoRef}
@@ -236,7 +283,7 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
             // Hết một đoạn thì sang đoạn kế, bỏ qua chỗ camera mất kết nối
             onEnded={() => session && playing && void playFrom(session, playing.end)}
             onError={() => playing && setStatus('failed')}
-            className={cn('absolute inset-0 h-full w-full object-contain', status !== 'playing' && 'invisible', status === 'playing' && 'cursor-pointer')}
+            className={cn('absolute inset-0 h-full w-full object-contain', status !== 'playing' && 'invisible', status === 'playing' && !controlsHidden && 'cursor-pointer')}
           />
           {overlay && <div className="absolute inset-0 flex items-center justify-center p-6">{overlay}</div>}
         </div>
@@ -247,7 +294,9 @@ export default function SessionReplayCard({ houseId, houseName, target }: { hous
               // Màn hẹp: nằm dưới video để không che nút "Phát phiên", "Thử lại"; từ sm phủ lên đáy video, nền mờ không nhận bấm
               'flex flex-col gap-1 px-3 pb-2 pt-2 text-white transition-opacity sm:pointer-events-none sm:absolute sm:inset-x-0 sm:bottom-0 sm:bg-gradient-to-t sm:from-black/75 sm:via-black/40 sm:to-transparent sm:pt-10',
               // Đang phát thì ẩn, rê chuột hay bấm phím vào thì hiện; màn cảm ứng luôn hiện
-              status === 'playing' && !paused && 'sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover/player:opacity-100 [@media(hover:none)]:opacity-100',
+              status === 'playing' && !paused && !fullscreen && 'sm:opacity-0 sm:focus-within:opacity-100 sm:group-hover/player:opacity-100 [@media(hover:none)]:opacity-100',
+              // Toàn màn hình: ẩn khi chuột đứng yên (controlsHidden), kể cả màn cảm ứng: chạm là hiện lại
+              controlsHidden && 'opacity-0',
             )}
           >
             <div className="pointer-events-auto">
