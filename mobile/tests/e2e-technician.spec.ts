@@ -70,7 +70,7 @@ test.describe('Farm Technician trên Pixel_9', () => {
     await test.step('Công việc: mở phiếu sửa chữa được giao và bắt đầu làm', async () => {
       await device.tap('Công việc')
       await device.waitFor('Phiếu công việc')
-      const row = await device.waitFor(new RegExp(`^${REPAIR_WORK_ORDER}, Chờ bắt đầu`))
+      const row = await device.waitFor(new RegExp(`^${REPAIR_WORK_ORDER}, Chưa bắt đầu`))
       expect(row.clickable).toBe(true)
       await capture(testInfo, 'work-orders')
 

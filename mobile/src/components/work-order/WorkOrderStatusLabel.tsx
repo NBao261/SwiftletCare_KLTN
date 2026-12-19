@@ -11,7 +11,7 @@ interface WorkOrderStatusLabelProps {
   status: WorkOrderStatus
 }
 
-// Trạng thái Work Order: chấm màu + chữ, màu lấy từ nhóm trạng thái xử lý của theme (cùng web): chờ bắt đầu xanh dương, đang làm
+// Trạng thái Work Order: chấm màu + chữ, màu lấy từ nhóm trạng thái xử lý của theme (cùng web): chưa bắt đầu xanh dương, đang làm
 // lime, đang kiểm / chờ duyệt vàng, đã đóng / huỷ xám
 export function WorkOrderStatusLabel({ status }: WorkOrderStatusLabelProps) {
   const palette = usePalette()

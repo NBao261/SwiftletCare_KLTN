@@ -373,7 +373,7 @@ export function getOnsiteObservationLabel(observation: OnsiteObservation): strin
 
 // Trạng thái Work Order (Report 3 §6.19, SM-19)
 const WORK_ORDER_STATUS_LABELS: Record<WorkOrderStatus, string> = {
-  OPEN: 'Chờ bắt đầu',
+  OPEN: 'Chưa bắt đầu',
   IN_PROGRESS: 'Đang làm',
   WAITING_PARTS: 'Chờ thiết bị thay',
   VERIFYING: 'Đang kiểm dữ liệu',

@@ -38,7 +38,7 @@ async function ensureEmulator(): Promise<void> {
   throw new Error(`Máy ảo ${AVD_NAME} chưa boot xong sau 5 phút`)
 }
 
-// Dựng lại dữ liệu demo trên database e2e để mỗi lần chạy có cảnh báo chờ xác nhận và phiếu chờ bắt đầu
+// Dựng lại dữ liệu demo trên database e2e để mỗi lần chạy có cảnh báo chờ xác nhận và phiếu chưa bắt đầu
 async function reseedDemoData(): Promise<void> {
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
   const env = { ...process.env, ...BACKEND_ENV }
