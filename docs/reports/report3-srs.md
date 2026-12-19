@@ -9,7 +9,7 @@
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
 | Document version | 4.11.11 (Review 2, final scope) |
-| Date | 17/12/2026 |
+| Date | 19/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
 
@@ -666,7 +666,7 @@ The defaults of the fuzzy coefficients (BR-05) and of the detection parameters (
 | --- | --- | --- |
 | BR-10 | Device offline | Controller: no heartbeat for 30 s, checked every 10 s, so detected within 40 s. AI node: no heartbeat for 90 s (three 30-second heartbeats), detected within 100 s |
 | BR-11 | Misting retry after a misting latch (THREAT-FR-011) | 30 min (engineering constant, A-4) |
-| BR-12 | Return rate | `evening entry / morning exit × 100 %`: the morning session counts only birds going out and the evening session only birds coming back; the opposite direction of each session is still stored, in the session records and the 5-minute counts, for checking |
+| BR-12 | Return rate | `evening entry / morning exit × 100 %`: the morning session counts only birds going out and the evening session only birds coming back; the opposite direction of each session is still stored, in the session records and the 5-minute counts, for checking, except for a bird whose one track is counted at two rings of a camera, which counts only in the direction of the session (Section 4.5) |
 | BR-13 | Default session windows (used when no seasonal profile or temporary window covers the day) | Morning 05:30–07:00, evening 17:30–19:00 (engineering default, A-4), unless the house sets its own default windows (VISION-FR-019); live count (VISION-FR-012) follows the windows in force that day |
 | BR-14 | Sensor anomaly | Stuck: temperature or humidity unchanged ≥ 2 h. Jump: ≥ 3 changes between consecutive samples above 2 °C / 10 % RH / 20 ppm NH3 / 500 ppm CO2. A zone has one controller (Section 2.1), so there is no comparison between devices of a zone |
 | BR-15 | Default severity | CRITICAL: `RS485_BUS_FAILURE`. HIGH: `UNEXPECTED_RESTART`, `SPEAKER_FAILURE`, `NODE_OFFLINE`, `ACTUATOR_FAULT`. MEDIUM: `THRESHOLD_BREACH`, `CONFIG_MISMATCH`, `NOISE_ANOMALY`, `SENSOR_FAULT`, `SENSOR_ANOMALY`, `MISTING_INEFFECTIVE`, `EDGE_AI_DEGRADED`. LOW: `LOW_RETURN_RATE`, `FORECAST_BREACH`, `MAINTENANCE_DUE` |
@@ -1279,7 +1279,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 4.11.11 | 19/12/2026 | Section 4.5, counting rings per camera: one track counted at two rings counts once, in the direction of the session (BR-12, VISION-FR-018) |
+| 4.11.11 | 19/12/2026 | Section 4.5, counting rings per camera, and BR-12: one track counted at two rings counts once, in the direction of the session, so its opposite direction is not stored (VISION-FR-018) |
 | 4.11.10 | 17/12/2026 | Section 4.5: the device check of a controller refreshes every 30 s while open (FARM-FR-006) |
 | 4.11.9 | 16/12/2026 | THREAT-FR-006, Section 4.5: on a controller whose speaker answered before, a memory card removed, or a module or card missing at start-up, for 60 s raises `SPEAKER_FAILURE`; THREAT-FR-014, BR-32, Section 4.5: a normal current is learned only from readings of at least 0.03 A and, until one is learned, that minimum replaces the limits, so a load dead at its first run is reported; current that cannot be read for 30 s raises `ACTUATOR_FAULT`; FARM-FR-013, Section 2.4: the relearn command (firmware 2.4.13) |
 | 4.11.8 | 16/12/2026 | VISION-FR-014: the published stream no longer shows the total of exits and entries, only the day's exits and entries, which the viewers read on the video (decided by the team on 16/12/2026; reverses the total added in 4.5.3) |
