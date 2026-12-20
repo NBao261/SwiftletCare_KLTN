@@ -60,7 +60,7 @@ test.describe('Flow 4: xử lý phiếu công việc trên Pixel_9', () => {
       // Tạo xong app mở thẳng chi tiết phiếu mới. Nhà A có kỹ thuật viên đang trực: phiếu giao ngay cho người đó
       await device.waitFor('Chi tiết phiếu công việc', { timeout: 30_000 })
       await device.waitFor(TITLE)
-      await device.waitFor('Chờ bắt đầu')
+      await device.waitFor('Chưa bắt đầu')
       await device.waitFor('Người làm: Demo Farm Technician')
       await capture(testInfo, 'owner-work-order-created')
       await signOut(device)
@@ -69,8 +69,8 @@ test.describe('Flow 4: xử lý phiếu công việc trên Pixel_9', () => {
     await test.step('Kỹ thuật viên: Công việc → mở phiếu → bắt đầu làm', async () => {
       await signIn(device, 'technician')
       await goToTab(device, 'Công việc')
-      await device.scrollTo(row('Chờ bắt đầu'), 8)
-      await device.tap(row('Chờ bắt đầu'))
+      await device.scrollTo(row('Chưa bắt đầu'), 8)
+      await device.tap(row('Chưa bắt đầu'))
       await device.waitFor('Chi tiết phiếu công việc')
       await device.waitFor('Người được giao: Demo Farm Technician')
       await capture(testInfo, 'technician-detail')
