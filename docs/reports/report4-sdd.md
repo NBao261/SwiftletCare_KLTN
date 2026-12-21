@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.11 (Review 2, final scope) |
+| Document version | 2.7.12 (Review 2, final scope) |
 | Date | 19/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -410,7 +410,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Live-data label, zone balance bands | web `LIVE_MAX_AGE_MS`, `STALE_TIMEOUT_MS`, `ZoneBalanceCard` |
 | Health-indicator level defaults | backend `DEFAULT_HEALTH_LEVELS` (`detectionTuning.util.ts`), `MAX_MISSING_DATA_MS` (`utils/dataGap.util.ts`) |
 | Rain confounder, rating window | backend `RAIN_MM_PER_HOUR`, `RATING_WINDOW_DAYS` (`healthAssessment.service.ts`) |
-| Actuator current check | firmware `ActuatorCurrentMonitor::LEARN_MS`, `HOLD_MS`, `ON_MIN_RATIO`, `OFF_MAX_RATIO` (`pid/ActuatorCurrentMonitor.h`) |
+| Actuator current check | firmware `ActuatorCurrentMonitor::LEARN_MS`, `HOLD_MS`, `MIN_LOAD_A`, `OFF_MAX_RATIO` (`pid/ActuatorCurrentMonitor.h`) |
 | Weather fetch | backend `jobs/weather.job.ts`, `WEATHER_FETCH_TIMEOUT_MS` (`weather.service.ts`) |
 | Evaluation range | backend `MAX_EVALUATION_RANGE` (`healthDay.service.ts`) |
 | Size of one installation | staging sizing (Section 3.4) and the NFR-03 load script |
@@ -2098,6 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.12 | 21/12/2026 | Section 4.5 table: the actuator current check of firmware 2.4.14 compares an ON load with `MIN_LOAD_A` only (`ON_MIN_RATIO` removed; Report 3 4.11.12, BR-32) |
 | 2.7.11 | 19/12/2026 | Section 5.2: a track counted at two rings counts once, in the direction of the session (Report 3 4.11.11, VISION-FR-018) |
 | 2.7.10 | 16/12/2026 | Section 7.2 `cmd` type `RELEARN_CURRENT` and `alert` `fault: NO_READING`; the fault diagram: a missing speaker card or module, unreadable current (firmware 2.4.13, Report 3 4.11.9, THREAT-FR-006, 014) |
 | 2.7.9 | 15/12/2026 | DF-13, DF-18 and Section 5.3: the escalation, the recovery check of BR-41 and the commissioning check of BR-47 run every 15 s (Report 3 4.11.7, NFR-15) |

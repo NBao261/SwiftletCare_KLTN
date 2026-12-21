@@ -56,7 +56,7 @@ bool ActuatorCurrentMonitor::update(bool relayOn, bool currentOk, float currentA
   // Chỉ cộng khi relay giữ nguyên trạng thái giữa 2 lần đọc: lúc vừa đổi, dòng còn đang lên hoặc xuống
   if (relayOn == wasOn) {
     if (relayOn) {
-      bool bad = currentA < (learned() ? ON_MIN_RATIO * _normalA : MIN_LOAD_A);
+      bool bad = currentA < MIN_LOAD_A;  // BẬT: chỉ lỗi khi gần như không có dòng (BR-32)
       if (bad) { _onBadMs += dt; _onGoodMs = 0; } else { _onGoodMs += dt; _onBadMs = 0; }
     } else {
       bool bad = currentA > (learned() ? OFF_MAX_RATIO * _normalA : MIN_LOAD_A);

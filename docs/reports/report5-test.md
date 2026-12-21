@@ -35,7 +35,7 @@ This report is the test plan and the test cases of SwiftletCare for Defense 1.1.
 | Main workflows (end-to-end) | 8 | 1 | 8 |
 | State transitions of main entities | 76 | 1 | 76 |
 | Committed NFRs | 7 | 1 | 7 |
-| **Total** | | | **178** |
+| **Total** | | | **179** |
 
 ## 2. Test Strategy
 
@@ -145,12 +145,13 @@ Requirements covered by each mandatory feature:
 | TC-F05-01 | F-05 | THREAT-FR-011 | Humidity below `humidity_min`, pump ON | Simulate 300 s of pump ON without humidity rise | Default `pump_dry_on_sec` = 300, rise 2 % | Detected once and latched; automatic misting output 0 | Auto (CI) – firmware `pio test -e native` `test_pump_dry` › `test_dry_pump_is_detected_once_and_latches` | Not run on the tag |
 | TC-F05-02 | F-05 | THREAT-FR-011 | Same detector | Simulate rising humidity while the pump runs | Rise above 2 % | Not detected | Auto (CI) – firmware `pio test -e native` `test_pump_dry` › `test_rising_humidity_is_not_dry` | Not run on the tag |
 | TC-F05-03 | F-05 | ALERT-FR-010 | Zone with telemetry | Seed a temperature stuck for 2 h and run the anomaly scan | Constant value | One MEDIUM `SENSOR_ANOMALY`, never escalated; resolved when data is normal | Auto (CI) – backend Jest `tests/integration/sensorAnomaly.test.ts` › “raises one MEDIUM SENSOR_ANOMALY for a stuck sensor” | Not run on the tag |
-| TC-F06-01 | F-06 | THREAT-FR-014 | Current detector with learned normal current | Relay ON, current below 50 % of normal for 30 s | Normal 2.0 A; measured 0.8 A | One `ACTUATOR_FAULT` | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_relay_on_without_current_for_30_s_raises_one_fault` | Not run on the tag |
+| TC-F06-01 | F-06 | THREAT-FR-014 | Current detector with learned normal current | Relay ON, almost no current (below 0.03 A) for 30 s | Normal 2.0 A; measured 0.01 A | One `ACTUATOR_FAULT` | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_relay_on_without_current_for_30_s_raises_one_fault` | Not run on the tag |
 | TC-F06-02 | F-06 | THREAT-FR-014 | Detector learning | Relay ON for the first 30 s | Steady 2.0 A | Normal current learned as 2.0 A; no fault while learning | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_learns_the_normal_current_over_the_first_30_s_of_an_on_period` | Not run on the tag |
 | TC-F06-03 | F-06 | THREAT-FR-014 | Learned normal current | Relay OFF, current above 20 % of normal for 30 s | Measured 0.6 A | One `ACTUATOR_FAULT` (relay stuck ON) | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_current_while_relay_off_for_30_s_raises_one_fault` | Not run on the tag |
 | TC-F06-04 | F-06 | THREAT-FR-014 | No normal current learned yet | Relay ON with the load dead from its first run, 60 s | Measured 0.0 A | No level learned; one `ACTUATOR_FAULT` by the minimum load current | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_a_dead_load_is_not_learned_and_raises_one_fault` | Not run on the tag |
 | TC-F06-05 | F-06 | THREAT-FR-014 | Online controller on firmware 2.4.13 with a learned level; Farm Owner signed in | POST commands RELEARN_CURRENT, then the same to firmware 2.4.12 | — | 202, `RELEARN_CURRENT` sent, stored level cleared, audited; 501 for the older firmware | Auto (CI) – backend Jest `tests/integration/deviceOnboarding.test.ts` › “RELEARN_CURRENT: Chủ nhà yến gửi được tới firmware từ 2.4.13 và mức dòng đã lưu bị xoá; firmware cũ → 501” | Not run on the tag |
 | TC-F06-06 | F-06 | THREAT-FR-006 | Controller that measured currents (or had a speaker module) before | The current board (or the speaker card) stops answering for the confirm time | — | Missing only after the confirm time; never on a board that never had the part | Auto (CI) – firmware `pio test -e native` `test_part_missing` › `test_a_seen_part_silent_for_the_confirm_time_is_missing` | Not run on the tag |
+| TC-F06-07 | F-06 | THREAT-FR-014 | Current detector with learned normal current | Relay ON, current well below normal but not zero, 5 min each | Normal 2.0 A; measured 0.8 A, then 0.05 A | No `ACTUATOR_FAULT` | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_relay_on_with_a_low_but_real_current_is_not_a_fault` | Not run on the tag |
 | TC-F07-01 | F-07 | ALERT-FR-008 | Open alert of a type for a zone and device | Ingest the same incident again | Same type, zone, device | No new alert; the open one is bumped (occurrence count) | Auto (CI) – backend Jest `tests/integration/deviceMqttContract.test.ts` › “folds a repeat into the open alert however old it is” | Not run on the tag |
 | TC-F07-02 | F-07 | ALERT-FR-012 | Zone with `humidity_min` = 80 | Ingest humidity 75 % for 9 min, then for 10 min | 1 reading per second | No alert after 9 min; after 10 min one `THRESHOLD_BREACH` with metric, observed value, threshold, direction and start time | Auto (CI) – backend Jest `tests/integration/thresholdBreach.test.ts` › “9 phút không có cảnh báo, 10 phút có 1 cảnh báo mang chi tiết” | Not run on the tag |
 | TC-F07-03 | F-07 | ALERT-FR-009 | Open alert; Domain Expert signed in | PUT acknowledge as the expert | Note text | 403; status unchanged | Auto (CI) – backend Jest `tests/integration/domainExpert.test.ts` › “không xác nhận (acknowledge) cảnh báo” | Not run on the tag |
@@ -377,7 +378,7 @@ Generated from the "Requirements verified" column of Section 4.1, the NFR cases 
 | THREAT-FR-011 | TC-F05-01, TC-F05-02 | TC-WF-02 |
 | THREAT-FR-012 | TC-F04-03 | TC-WF-02 |
 | THREAT-FR-013 | TC-F02-03 | TC-WF-02 |
-| THREAT-FR-014 | TC-F06-01, TC-F06-02, TC-F06-03, TC-F06-04, TC-F06-05 | TC-WF-02 |
+| THREAT-FR-014 | TC-F06-01, TC-F06-02, TC-F06-03, TC-F06-04, TC-F06-05, TC-F06-07 | TC-WF-02 |
 | ALERT-FR-010 | TC-F05-03 | TC-WF-04 |
 | ALERT-FR-001 | — (traced only) | TC-WF-02 |
 | ALERT-FR-005 | TC-F23-03 | TC-WF-02, supporting flow SF-04 |
@@ -543,7 +544,7 @@ Results come only from the CI run on the tag `review-2` (commit `7d5e643b`, 04/1
 
 | Test cases | Automated, test written | Automated, to be written | Manual | Passed on the tag |
 | --- | --- | --- | --- | --- |
-| 178 | 159 (89 %) | 0 (automated in total: 159, 89 %) | 19 | — (no run on the tag yet) |
+| 179 | 160 (89 %) | 0 (automated in total: 160, 89 %) | 19 | — (no run on the tag yet) |
 
 Committed test cases that are not automated yet are written in Iteration 2 together with the feature they test (Project Tracking, Section 6).
 

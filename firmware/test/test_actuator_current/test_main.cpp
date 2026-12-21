@@ -79,13 +79,21 @@ void test_learning_a_repaired_load_clears_the_floor_fault() {
   TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
 }
 
-// TC-F06-01 — relay BẬT, dòng dưới 50 % mức bình thường đủ 30 s: đúng 1 lần báo
+// TC-F06-01 — relay BẬT, gần như không có dòng (dưới 0,03 A) đủ 30 s: đúng 1 lần báo
 void test_relay_on_without_current_for_30_s_raises_one_fault() {
   Sim s = Sim::learned2A();
-  TEST_ASSERT_EQUAL(0, s.run(30, true, 0.8f));  // lần đọc đầu chỉ là lúc relay vừa đổi, 29 s cộng dồn
-  TEST_ASSERT_EQUAL(1, s.run(1, true, 0.8f));
+  TEST_ASSERT_EQUAL(0, s.run(30, true, 0.01f));  // lần đọc đầu chỉ là lúc relay vừa đổi, 29 s cộng dồn
+  TEST_ASSERT_EQUAL(1, s.run(1, true, 0.01f));
   TEST_ASSERT_TRUE(s.m.fault() == Fault::NO_CURRENT_WHILE_ON);
-  TEST_ASSERT_EQUAL(0, s.run(300, true, 0.8f));  // không báo lại
+  TEST_ASSERT_EQUAL(0, s.run(300, true, 0.01f));  // không báo lại
+}
+
+// TC-F06-07 — relay BẬT, dòng thấp hơn nhiều so với mức bình thường nhưng vẫn có: tải đang chạy, không báo
+void test_relay_on_with_a_low_but_real_current_is_not_a_fault() {
+  Sim s = Sim::learned2A();
+  TEST_ASSERT_EQUAL(0, s.run(300, true, 0.8f));   // 40 % mức đã học
+  TEST_ASSERT_EQUAL(0, s.run(300, true, 0.05f));  // vẫn trên mức sàn 0,03 A
+  TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
 }
 
 // TC-F06-03 — relay TẮT, dòng trên 20 % mức bình thường đủ 30 s: relay dính hoặc công tắc khác
@@ -98,7 +106,7 @@ void test_current_while_relay_off_for_30_s_raises_one_fault() {
 
 void test_current_at_the_limits_is_not_a_fault() {
   Sim s = Sim::learned2A();
-  TEST_ASSERT_EQUAL(0, s.run(120, true, 1.0f));   // đúng 50 %: chưa dưới
+  TEST_ASSERT_EQUAL(0, s.run(120, true, ActuatorCurrentMonitor::MIN_LOAD_A));  // đúng mức sàn: chưa dưới
   TEST_ASSERT_EQUAL(0, s.run(120, false, 0.4f));  // đúng 20 %: chưa trên
   TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
 }
@@ -127,10 +135,10 @@ void test_fault_clears_when_the_load_follows_its_relay_again_for_30_s() {
 
 void test_a_lost_current_reading_keeps_the_state() {
   Sim s = Sim::learned2A();
-  s.run(20, true, 0.5f);
+  s.run(20, true, 0.01f);
   TEST_ASSERT_EQUAL(0, s.run(60, true, 0.0f, false));  // ADS1115 không trả lời: không phải "không có dòng"
   TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
-  TEST_ASSERT_EQUAL(1, s.run(11, true, 0.5f));  // 19 s trước + 11 s sau = 30 s
+  TEST_ASSERT_EQUAL(1, s.run(11, true, 0.01f));  // 19 s trước + 11 s sau = 30 s
 }
 
 void test_relearn_forgets_the_level_and_the_fault() {
@@ -152,6 +160,7 @@ int main(int, char **) {
   RUN_TEST(test_before_learning_current_while_relay_off_for_30_s_raises_one_fault);
   RUN_TEST(test_learning_a_repaired_load_clears_the_floor_fault);
   RUN_TEST(test_relay_on_without_current_for_30_s_raises_one_fault);
+  RUN_TEST(test_relay_on_with_a_low_but_real_current_is_not_a_fault);
   RUN_TEST(test_current_while_relay_off_for_30_s_raises_one_fault);
   RUN_TEST(test_current_at_the_limits_is_not_a_fault);
   RUN_TEST(test_a_cycling_relay_adds_up_the_on_time);
