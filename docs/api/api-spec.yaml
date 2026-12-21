@@ -15,13 +15,15 @@ info:
     `{ success: boolean, data?, meta?: {page,limit,total}, error?: {code,message} }`.
 
     **Mã lỗi dùng chung cho mọi endpoint đã đăng nhập (SRS v2.1.3–2.1.4):**
-    - `429 RATE_LIMITED` (NFR-10 c) — chỉ ở `POST /auth/login`, `/auth/reset-password`,
-      `PUT /auth/password`, `POST /invitations/{token}/create-account`, `POST /agent/enroll`: 10 lần **sai**/15 phút
-      theo IP; `/auth/forgot-password`: 10 lần/15 phút theo IP. API đã đăng nhập và `/auth/refresh` không giới hạn.
-      Kèm header `Retry-After` và `error.details.retryAfterSec`; các route trên có `X-RateLimit-Limit` / `X-RateLimit-Remaining`.
     - `403 PASSWORD_CHANGE_REQUIRED` (AUTH-FR-005c) — tài khoản đang giữ mật khẩu tạm do
       Admin cấp (`must_change_password`): mọi route trả mã này, trừ `PUT /auth/password` và
       `POST /auth/logout`. Client nên chuyển sang màn đổi mật khẩu.
+
+    **Giới hạn tần suất, chỉ ở các route sau (NFR-10 c):** `429 RATE_LIMITED` sau 10 lần **sai**/15 phút theo IP ở
+    `POST /auth/login`, `/auth/reset-password`, `PUT /auth/password`, `POST /invitations/{token}/create-account`,
+    `POST /agent/enroll`; sau 10 lần/15 phút theo IP ở `/auth/forgot-password`. Kèm header `Retry-After` và
+    `error.details.retryAfterSec`; các route này có `X-RateLimit-Limit` / `X-RateLimit-Remaining`. Mọi route khác,
+    gồm cả `/auth/refresh`, không giới hạn tần suất.
 
     **Trạng thái triển khai (cập nhật sau khi hoàn thành các module nghiệp vụ
     Farm Owner — yêu cầu ở Report 3 `docs/reports/report3-srs.md`, chỗ còn thiếu ở `docs/reports/README.md`):**
