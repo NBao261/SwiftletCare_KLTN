@@ -753,25 +753,12 @@ export async function resolveStaleEpisodeAlerts(now = new Date()): Promise<numbe
   return modifiedCount
 }
 
-// Khoá cảm biến firmware gửi trong `sensors` → trường số đo của telemetry
-const READING_FIELD_OF_SENSOR: Record<(typeof ALERT_SENSOR_KEYS)[number], string> = {
-  temperature: 'temperature', humidity: 'humidity', light: 'light_lux', nh3: 'nh3_ppm', co2: 'co2_ppm', sound: 'sound_db',
-}
-
-// Mẫu đo sống có lại số đo của các cảm biến bị báo thì đóng ngay, không chờ: nhãn lỗi theo đúng tình trạng lúc này.
-// Cảnh báo không nêu cảm biến (bus hỏng, firmware cũ) cần đủ mọi số đo. Mẫu đo trước lần báo gần nhất không tính
-export async function resolveSensorAlertsWithReadings(nodeId: string, presentFields: string[], sampledAt: Date): Promise<number> {
+// Mẫu đo sống đủ mọi số đo thì đóng ngay, không chờ: nhãn lỗi theo đúng tình trạng lúc này. Không xét riêng cảm biến
+// được nêu tên vì firmware chỉ báo lúc cờ lỗi bật, cảm biến hỏng thêm sau đó không có tên. Mẫu trước lần báo cuối không tính
+export async function resolveSensorAlertsOnFullSample(nodeId: string, sampledAt: Date): Promise<number> {
   const open = await Alert.find({ node_id: nodeId, type: { $in: SENSOR_RECOVERY_ALERT_TYPES }, status: { $in: OPEN_STATUSES } })
-    .select('_id type details last_seen_at created_at').lean()
-  if (open.length === 0) return 0
-  const present = new Set(presentFields)
-  const settled = open.filter(alert => {
-    if ((alert.last_seen_at ?? alert.created_at) > sampledAt) return false
-    const raw = alert.type === 'SENSOR_FAULT' ? alert.details?.sensors : undefined
-    const named = ALERT_SENSOR_KEYS.filter(key => Array.isArray(raw) && raw.includes(key))
-    const sensors = named.length > 0 ? named : ALERT_SENSOR_KEYS
-    return sensors.every(sensor => present.has(READING_FIELD_OF_SENSOR[sensor]))
-  })
+    .select('_id last_seen_at created_at').lean()
+  const settled = open.filter(alert => (alert.last_seen_at ?? alert.created_at) <= sampledAt)
   if (settled.length === 0) return 0
   const { modifiedCount } = await Alert.updateMany(
     { _id: { $in: settled.map(alert => alert._id) }, status: { $in: OPEN_STATUSES } },

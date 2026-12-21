@@ -210,7 +210,7 @@ describe('thiết bị rời chỗ: phiếu không tự đóng như đã phục 
 
   it('không có thiết bị rời chỗ thì cảnh báo tự phục hồi vẫn đóng phiếu "self-recovered" như cũ', async () => {
     const { raise } = await seed()
-    const alert = (await raise('SENSOR_FAULT'))!
+    const alert = (await raise('MISTING_INEFFECTIVE'))!
     await Alert.updateOne({ _id: alert._id }, { status: 'RESOLVED', resolved_at: new Date() })
     expect((await verifyWorkOrders(later(11))).selfRecovered).toBe(1)
   })

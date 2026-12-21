@@ -316,6 +316,26 @@ describe('kiểm phục hồi theo loại cảnh báo (BR-41, OPS-FR-003)', () =
     expect(await status()).toBe('AWAITING_APPROVAL')
   })
 
+  it('SENSOR_FAULT đã đóng ở mẫu đầu tiên có lại số đo: phiếu vẫn chờ 10 phút đủ số đo liền', async () => {
+    const { alert, doneAt, samples, status } = await doneOn('SENSOR_FAULT', 'SENSOR')
+    await Alert.updateOne({ _id: alert._id }, { status: 'RESOLVED', resolved_at: at(doneAt, 1) })
+    await samples(0, 11, minute => (minute === 5 ? { ...FULL, co2_ppm: undefined } : FULL))
+    expect((await verifyWorkOrders(at(doneAt, 12))).verified).toBe(0)
+    await samples(12, 16)
+    expect((await verifyWorkOrders(at(doneAt, 16))).verified).toBe(1)
+    expect(await status()).toBe('AWAITING_APPROVAL')
+  })
+
+  it('SENSOR_FAULT tự đóng trước khi bắt đầu: chỉ "self-recovered" khi có 10 phút đủ số đo', async () => {
+    const { raise, node, zone } = await seed()
+    const alert = (await raise('SENSOR_FAULT'))!
+    await WorkOrder.updateMany({}, { opened_at: ago(20) })
+    await Alert.updateOne({ _id: alert._id }, { status: 'RESOLVED', resolved_at: ago(11) })
+    expect((await verifyWorkOrders()).selfRecovered).toBe(0)
+    await Telemetry.insertMany(Array.from({ length: 12 }, (_, i) => ({ node_id: node._id, zone_id: zone._id, timestamp: ago(11 - i), ...FULL })))
+    expect((await verifyWorkOrders()).selfRecovered).toBe(1)
+  })
+
   it('controller báo lại sự cố sau lúc báo xong (cảnh báo gộp trùng) → IN_PROGRESS, báo thợ', async () => {
     const { tech, alert, doneAt, samples, status } = await doneOn('RS485_BUS_FAILURE', 'SENSOR')
     await samples(0, 12)

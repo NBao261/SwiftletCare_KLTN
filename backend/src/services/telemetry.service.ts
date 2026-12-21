@@ -3,7 +3,7 @@ import { SensorNode, IN_SERVICE } from '@/models/device.model'
 import { Zone } from '@/models/houseZone.model'
 import { emitTelemetryUpdate } from '@/socket'
 import { emitDataChanged } from '@/socket/dataChanged.util'
-import { findThresholdBreaches, raiseThresholdAlert, resolveSensorAlertsWithReadings } from '@/services/alert.service'
+import { findThresholdBreaches, raiseThresholdAlert, resolveSensorAlertsOnFullSample } from '@/services/alert.service'
 import { OFFLINE_THRESHOLD_MS, markNodeSeen } from '@/services/device.service'
 import { trackBreachDwell } from '@/utils/breachDwell.util'
 import { assertZoneAccess } from '@/utils/farmAccess.util'
@@ -124,10 +124,9 @@ export async function ingestTelemetry(rawPayload: TelemetryPayload, now = Date.n
   // Dữ liệu cũ chỉ lưu lịch sử: không cảnh báo, không ghi đè số sống
   if (isStale) return
 
-  // Cảm biến bị báo lỗi đã có số đo lại thì đóng cảnh báo ngay; xét ở mẫu được lưu (mỗi 10 s) cho đỡ truy vấn
-  if (persist) {
-    const present = SENSOR_FIELDS.filter(field => isFiniteNumber(payload[field]))
-    await resolveSensorAlertsWithReadings(nodeId, present, new Date(sampleTime))
+  // Mọi cảm biến đã có số đo lại thì đóng cảnh báo cảm biến ngay; xét ở mẫu được lưu (mỗi 10 s) cho đỡ truy vấn
+  if (persist && staleFields.length === 0) {
+    await resolveSensorAlertsOnFullSample(nodeId, new Date(sampleTime))
       .then(count => { if (count > 0) emitDataChanged('alerts') })
       .catch((err: Error) => logger.error('Đóng cảnh báo cảm biến đã có số đo thất bại', { deviceId: payload.deviceId, err }))
   }
