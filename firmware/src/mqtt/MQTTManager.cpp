@@ -610,6 +610,19 @@ void setActuatorBaseline(int load, float normalA) {
   if (load == 0 || load == 1) actuatorBaselineA[load] = normalA;
 }
 
+// pidTask ghi, mqttTask đọc; mỗi cờ là 1 byte nên đọc lệch một chu kỳ chỉ làm cảnh báo đóng chậm một heartbeat
+volatile bool actuatorMeasured = false, actuatorReading = false;
+volatile bool actuatorProvenOn[2] = {false, false}, actuatorProvenOff[2] = {false, false};
+
+void setActuatorProof(bool measured, bool reading, const bool provenOn[2], const bool provenOff[2]) {
+  for (int load = 0; load < 2; load++) {
+    actuatorProvenOn[load] = provenOn[load];
+    actuatorProvenOff[load] = provenOff[load];
+  }
+  actuatorReading = reading;
+  actuatorMeasured = measured;
+}
+
 bool publishHeartbeat() {
   if (!connected) return false;
   JsonDocument doc;
@@ -637,6 +650,15 @@ bool publishHeartbeat() {
   // BR-45 — chỉ tải đã học; backend giữ mức cũ của tải không có trong tin
   if (actuatorBaselineA[0] > 0) doc["actuatorBaseline"]["misting"] = actuatorBaselineA[0];
   if (actuatorBaselineA[1] > 0) doc["actuatorBaseline"]["ventilation"] = actuatorBaselineA[1];
+  // THREAT-FR-014 (2.4.15): tải nào đã được thấy chạy đúng lại thì backend đóng ngay ACTUATOR_FAULT của nó
+  if (actuatorMeasured) {
+    static const char *const LOADS[2] = {"misting", "ventilation"};
+    doc["actuatorOk"]["reading"] = (bool)actuatorReading;
+    for (int load = 0; load < 2; load++) {
+      doc["actuatorOk"][LOADS[load]]["on"] = (bool)actuatorProvenOn[load];
+      doc["actuatorOk"][LOADS[load]]["off"] = (bool)actuatorProvenOff[load];
+    }
+  }
   doc["timestamp"] = millis();
   if (justConnected) doc["justConnected"] = true;
 

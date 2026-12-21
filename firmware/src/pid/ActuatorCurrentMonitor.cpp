@@ -7,6 +7,7 @@ void ActuatorCurrentMonitor::resetTimers() {
 void ActuatorCurrentMonitor::relearn() {
   _normalA = 0;
   _fault = Fault::NONE;
+  _verifiedOn = _verifiedOff = false;
   _learning = false;
   resetTimers();
 }
@@ -47,6 +48,7 @@ bool ActuatorCurrentMonitor::update(bool relayOn, bool currentOk, float currentA
         bool hadFault = _fault != Fault::NONE;
         _normalA = mean;
         _fault = Fault::NONE;
+        _verifiedOn = true;  // vừa chạy có dòng đủ LEARN_MS
         resetTimers();
         return hadFault;
       }
@@ -56,13 +58,17 @@ bool ActuatorCurrentMonitor::update(bool relayOn, bool currentOk, float currentA
   // Chỉ cộng khi relay giữ nguyên trạng thái giữa 2 lần đọc: lúc vừa đổi, dòng còn đang lên hoặc xuống
   if (relayOn == wasOn) {
     if (relayOn) {
-      bool bad = currentA < (learned() ? ON_MIN_RATIO * _normalA : MIN_LOAD_A);
+      bool bad = currentA < MIN_LOAD_A;  // BẬT: chỉ lỗi khi gần như không có dòng (BR-32)
       if (bad) { _onBadMs += dt; _onGoodMs = 0; } else { _onGoodMs += dt; _onBadMs = 0; }
     } else {
       bool bad = currentA > (learned() ? OFF_MAX_RATIO * _normalA : MIN_LOAD_A);
       if (bad) { _offBadMs += dt; _offGoodMs = 0; } else { _offGoodMs += dt; _offBadMs = 0; }
     }
   }
+
+  // Bằng chứng chạy đúng: đếm trước khi lỗi đóng (resetTimers xoá các bộ đếm)
+  if (_onGoodMs >= HOLD_MS) _verifiedOn = true;
+  if (_offGoodMs >= HOLD_MS) _verifiedOff = true;
 
   Fault before = _fault;
   if (_fault == Fault::NONE) {
@@ -72,6 +78,8 @@ bool ActuatorCurrentMonitor::update(bool relayOn, bool currentOk, float currentA
              || (_fault == Fault::CURRENT_WHILE_OFF && _offGoodMs >= HOLD_MS)) {
     _fault = Fault::NONE;
   }
+  if (_fault == Fault::NO_CURRENT_WHILE_ON) _verifiedOn = false;
+  if (_fault == Fault::CURRENT_WHILE_OFF) _verifiedOff = false;
   if (_fault != before) resetTimers();
   return _fault != before;
 }

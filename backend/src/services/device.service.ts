@@ -11,7 +11,7 @@ import { publishDeviceCommand, publishDeviceConfig } from '@/mqtt/mqtt.client'
 import { publishNodeConfig, publishZoneConfig } from '@/services/deviceConfig.service'
 import { emitRelayUpdate, emitDeviceStatusChange, emitHouseDeviceStatusChange } from '@/socket'
 import { emitDataChanged } from '@/socket/dataChanged.util'
-import { raiseCameraLowFpsAlert, raiseCameraOfflineAlert, raiseNodeOfflineAlert, resolveAlertsForNode } from '@/services/alert.service'
+import { raiseCameraLowFpsAlert, raiseCameraOfflineAlert, raiseNodeOfflineAlert, resolveAlertsForNode, resolveProvenActuatorFaults } from '@/services/alert.service'
 import { logAction } from '@/services/auditLog.service'
 import { markDeviceLeft, notifyDeviceLeft } from '@/services/workOrder.service'
 import { notifyExpertDecision } from '@/services/expertActivity.service'
@@ -471,6 +471,11 @@ export async function recordHeartbeat(payload: HeartbeatPayload): Promise<void> 
   }
 
   if (wasOffline) await announceBackOnline(node)
+
+  // Tải đã chạy đúng lại thì đóng cảnh báo của nó ngay (firmware 2.4.15 trở lên)
+  await resolveProvenActuatorFaults(String(node._id), payload.actuatorOk)
+    .then(count => { if (count > 0) emitDataChanged('alerts') })
+    .catch((err: Error) => logger.warn('Không đóng được cảnh báo bơm, quạt đã chạy đúng', { deviceId: payload.deviceId, err: err.message }))
 
   // Máy đang chờ trong một đợt cập nhật firmware nhận lệnh ngay khi online lại
   await onControllerHeartbeat(node._id, firmwareVersion)

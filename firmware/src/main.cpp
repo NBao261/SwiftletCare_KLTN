@@ -76,12 +76,15 @@ struct ActuatorStatus {
   ActuatorCurrentMonitor::Fault fault = ActuatorCurrentMonitor::Fault::NONE;
   float normalA = 0;
   float currentA = 0;
+  bool verifiedOn = false, verifiedOff = false;  // bằng chứng chạy đúng cho heartbeat (ActuatorCurrentMonitor)
 };
 ActuatorStatus actuatorStatus[2];
 // THREAT-FR-014 — board đã từng có mạch đo dòng (cờ NVS `curSeen`); sensorTask đặt currentReadingLost dưới dataMutex
 // khi không đọc được dòng liền 30 s, pidTask gửi ACTUATOR_FAULT NO_READING
 bool currentSeen = false;
 bool currentReadingLost = false;
+// Lần đọc dòng gần nhất thành công: chỉ khi đó cờ "chạy đúng" của heartbeat mới có nghĩa
+bool currentReadOk = false;
 // Lệnh RELEARN_CURRENT (mqttTask) nhờ sensorTask hỏi lại ADS1115 ngay: chỉ sensorTask chạm bus I2C
 volatile bool currentProbeAfterRelearn = false;
 // THREAT-FR-006 — board đã từng có loa ru trả lời (cờ NVS `spkSeen`); chỉ pidTask dùng
@@ -497,8 +500,11 @@ void sensorTask(void *pvParameters) {
           actuatorStatus[load].normalA = actuatorMonitors[load].normalA();
           if (actuatorMonitors[load].learned()) MQTTManager::setActuatorBaseline(load, actuatorMonitors[load].normalA());
           actuatorStatus[load].currentA = amps[load];
+          actuatorStatus[load].verifiedOn = actuatorMonitors[load].verifiedOn();
+          actuatorStatus[load].verifiedOff = actuatorMonitors[load].verifiedOff();
         }
       }
+      currentReadOk = CurrentSensor::present() && current.ok;
       // Mạch đo dòng từng có mà nay không đọc được (mất lúc khởi động, hay I2C không trả lời)
       static PartMissing currentWatch;
       currentReadingLost = currentWatch.update(currentSeen, current.ok, millis(), ActuatorCurrentMonitor::HOLD_MS);
@@ -563,6 +569,7 @@ void pidTask(void *pvParameters) {
     bool haveThreats = false;
     ActuatorStatus actuators[2];
     bool currentLost = false;
+    bool currentMeasured = false, currentReadable = false;
 
     if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(100)) == pdTRUE) {
       // Check manual override expiry (ENV-FR-018, BR-20): trước mọi relay để relay vừa hết
@@ -595,6 +602,8 @@ void pidTask(void *pvParameters) {
       haveThreats = true;
       for (int load = 0; load < 2; load++) actuators[load] = actuatorStatus[load];
       currentLost = currentReadingLost;
+      currentMeasured = currentSeen;
+      currentReadable = currentReadOk;
 
       xSemaphoreGive(dataMutex);
     }
@@ -650,6 +659,11 @@ void pidTask(void *pvParameters) {
 
       // THREAT-FR-014 — tải không theo relay đủ 30 s (BR-32). Gửi lại mỗi EPISODE_ALERT_RESEND_MS chừng nào lỗi còn,
       // để backend tự đóng cảnh báo khi tải chạy đúng trở lại (alert.service#EPISODE_ALERT_TYPES)
+      // Heartbeat mang bằng chứng tải đã chạy đúng lại để backend đóng ngay cảnh báo cũ. Đặt trước khi gửi cảnh báo:
+      // heartbeat nào đi sau một cảnh báo cũng đã thấy bằng chứng của nó bị rút
+      const bool provenOn[2] = {actuators[0].verifiedOn, actuators[1].verifiedOn};
+      const bool provenOff[2] = {actuators[0].verifiedOff, actuators[1].verifiedOff};
+      MQTTManager::setActuatorProof(currentMeasured, currentReadable, provenOn, provenOff);
       static AlertReport actuatorReported[2];
       static const char *const LOADS[2] = {"misting", "ventilation"};
       static const char *const LOAD_NAMES[2] = {"Bơm phun sương", "Quạt"};

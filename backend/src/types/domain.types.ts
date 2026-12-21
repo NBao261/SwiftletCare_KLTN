@@ -163,6 +163,8 @@ export interface HeartbeatPayload {
   // firmware >= 2.1.0; thiếu = UNKNOWN
   appliedConfigVersion?: number
   actuatorBaseline?: { misting?: number; ventilation?: number }
+  // firmware >= 2.4.15: bơm, quạt đã được thấy chạy đúng khi bật/tắt; kiểm lại ở alert.service#resolveProvenActuatorFaults
+  actuatorOk?: unknown
   // firmware >= 2.4.10: lần OTA gần nhất không tải được (issuedAt của lệnh đó); kiểm lại ở backend
   otaError?: unknown
   modelVersion?: string

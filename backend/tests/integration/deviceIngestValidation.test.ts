@@ -63,6 +63,17 @@ describe('heartbeat: trường sai kiểu không làm mất heartbeat', () => {
     expect(after?.fps).toBeUndefined()
     expect(after?.model_version).toBeUndefined()
   })
+
+  it('actuatorOk: bơm đã chạy đúng lại thì cảnh báo bơm đóng ngay; trường sai kiểu không đóng gì', async () => {
+    const { node } = await seedOwnerFarm()
+    await ingestDeviceAlert({ deviceId: node.device_id, type: 'ACTUATOR_FAULT', message: 'bơm', load: 'misting', fault: 'NO_CURRENT_WHILE_ON' })
+    const beat = (actuatorOk: unknown) => recordHeartbeat(as<HeartbeatPayload>({ deviceId: node.device_id, firmwareVersion: '2.4.15', actuatorOk }))
+    await beat('ok')
+    await beat({ reading: true, misting: { on: 'yes' } })
+    expect((await Alert.findOne({ type: 'ACTUATOR_FAULT' }).lean())!.status).toBe('ACTIVE')
+    await beat({ reading: true, misting: { on: true, off: false }, ventilation: { on: false, off: false } })
+    expect((await Alert.findOne({ type: 'ACTUATOR_FAULT' }).lean())!.status).toBe('RESOLVED')
+  })
 })
 
 describe('relay/status', () => {

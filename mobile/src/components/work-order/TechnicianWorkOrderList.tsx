@@ -36,7 +36,7 @@ const FILTER_PARAMS: Record<TechnicianWorkOrderFilter, Omit<WorkOrderListParams,
 // Câu khi danh sách trống, theo bộ lọc
 const EMPTY_MESSAGES: Record<TechnicianWorkOrderFilter, string> = {
   open: 'Không có phiếu công việc nào đang mở',
-  notStarted: 'Không có phiếu nào chờ bắt đầu',
+  notStarted: 'Không có phiếu nào chưa bắt đầu',
   inProgress: 'Không có phiếu nào đang làm',
   waitingParts: 'Không có phiếu nào chờ thiết bị thay',
   awaiting: 'Không có phiếu nào chờ chủ trại duyệt',

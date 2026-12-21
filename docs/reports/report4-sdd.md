@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 2.7.11 (Review 2, final scope) |
+| Document version | 2.7.13 (Review 2, final scope) |
 | Date | 19/12/2026 |
 | Requirements baseline | Report 3 – SRS 4.7.0 (`docs/reports/report3-srs.md`) |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -401,7 +401,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | OTA timeouts | firmware `OTA_VERIFY_TIMEOUT_MS`, `OTA_READ_TIMEOUT_MS`; backend `OTA_CONFIRM_TIMEOUT_MS` |
 | Configuration mismatch | backend `CONFIG_MISMATCH_HEARTBEATS` |
 | Device not connected after registration | backend `ACTIVATION_TIMEOUT_MS` |
-| Rate limits | backend `RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS`, `REFRESH_RATE_LIMIT_MAX` |
+| Sign-in and password-reset limits | backend `AUTH_RATE_LIMIT_MAX`, `AUTH_RATE_LIMIT_WINDOW_MS` |
 | Account deletion reminder | backend `DELETION_REMIND_DAYS_BEFORE` |
 | Repeat of an unacknowledged alert | backend `jobs/alertEscalation.job.ts` |
 | Service limits of the pump and the fan | backend `RELAY_SERVICE_LIMITS` |
@@ -410,7 +410,7 @@ Each constant of Report 3, Section 4.5 has one home in the code. A change of val
 | Live-data label, zone balance bands | web `LIVE_MAX_AGE_MS`, `STALE_TIMEOUT_MS`, `ZoneBalanceCard` |
 | Health-indicator level defaults | backend `DEFAULT_HEALTH_LEVELS` (`detectionTuning.util.ts`), `MAX_MISSING_DATA_MS` (`utils/dataGap.util.ts`) |
 | Rain confounder, rating window | backend `RAIN_MM_PER_HOUR`, `RATING_WINDOW_DAYS` (`healthAssessment.service.ts`) |
-| Actuator current check | firmware `ActuatorCurrentMonitor::LEARN_MS`, `HOLD_MS`, `ON_MIN_RATIO`, `OFF_MAX_RATIO` (`pid/ActuatorCurrentMonitor.h`) |
+| Actuator current check | firmware `ActuatorCurrentMonitor::LEARN_MS`, `HOLD_MS`, `MIN_LOAD_A`, `OFF_MAX_RATIO` (`pid/ActuatorCurrentMonitor.h`) |
 | Weather fetch | backend `jobs/weather.job.ts`, `WEATHER_FETCH_TIMEOUT_MS` (`weather.service.ts`) |
 | Evaluation range | backend `MAX_EVALUATION_RANGE` (`healthDay.service.ts`) |
 | Size of one installation | staging sizing (Section 3.4) and the NFR-03 load script |
@@ -1146,7 +1146,7 @@ Every device has its own topic tree `swiftletcare/dev/{deviceId}/…` and its ow
 | --- | --- | --- | --- |
 | `telemetry` | controller → cloud | `deviceId`, six readings, stale sensors, `control_output`, `pump_current_a`, `fan_current_a`, timestamp | 0 |
 | `telemetry/buffered` | controller → cloud | Samples from the offline buffer, each with its own timestamp; deleted from flash on PUBACK | 1 |
-| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use), `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) and `otaError` (`version`, `reason`, `issuedAt` of the OTA command whose download failed, until the next OTA command or restart; firmware 2.4.10 or later, FARM-FR-013) | 0 |
+| `heartbeat` | controller → cloud | `deviceId`, firmware version, RSSI, free heap, uptime, reset reason, IP, `appliedConfigVersion` (the `config_version` last applied; absent from firmware before 2.1.0), `actuatorBaseline` (learned normal current of the pump and the fan, A, for the loads learned so far; firmware 2.3.1 or later, BR-45), `speakerReady` (the DFPlayer and its memory card answer; firmware 2.4.2 or later, FARM-FR-006), `wifiSsid` (the Wi-Fi in use), `wifiChange` (`ssid`, `result: FAILED` after a remote Wi-Fi change it could not keep; firmware 2.4.4 or later, FARM-FR-003b) `otaError` (`version`, `reason`, `issuedAt` of the OTA command whose download failed, until the next OTA command or restart; firmware 2.4.10 or later, FARM-FR-013) and `actuatorOk` (`reading`: the current was read last time; `misting`, `ventilation`: `{on, off}`, the load was seen to follow its relay for 30 s while ON / OFF since the start, a relearn or its last fault; only from a board that measures currents, firmware 2.4.15 or later; the backend resolves the matching `ACTUATOR_FAULT`, BR-16) | 0 |
 | `heartbeat` | AI node → cloud | `deviceId`, model version, processed frames per second (0 while the camera gives no video), `cameraStatus` (`OK`, `NO_SOURCE`, `AUTH_FAILED`, `UNREACHABLE`, `NO_FRAMES`; D22), `defaultRings` (its default counting ring, shown on the web while no ring is drawn); sent by its own timer, so it goes out while the camera gives no frames | 0 |
 | `relay/status` | controller → cloud | `deviceId`, per relay: state, mode, expiry; `commandId` of the command that caused the change, if any | 1 |
 | `alert` | controller → cloud | `deviceId`, `eventId`, type, severity (for the log only: the backend sets the severity from the type, BR-15), details (reset reason for `UNEXPECTED_RESTART`; `sensors`, the keys of the sensors that did not answer, for `SENSOR_FAULT` and `RS485_BUS_FAILURE` from firmware 2.4.6; `load`, `fault`, `normalCurrentA`, `currentA` for `ACTUATOR_FAULT`, where `fault: NO_READING` from firmware 2.4.13 has no `load`); kept in NVS until PUBACK | 1 |
@@ -2032,7 +2032,7 @@ A device outside a plan (a replacement after a damage, an extra controller) is s
 | Authorisation | No public sign-up: accounts are created by the Administrator or from an invitation link; `requireRole` on every route following Report 3, Section 2.4; farm membership checked in services (`farmAccess.util`); the Administrator reaches every farm's devices and their device alerts (FARM-FR-009) but never its environmental data, relays, thresholds, or its environmental and inferred alerts, and every remote command is audited and notified to the Farm Owners |
 | Farm Technician scope | A Farm Technician is a farm member whose requests are also checked against the houses assigned to them (AUTH-FR-013): every route on a house, zone, device, alert, Work Order or harvest compares the target's house with the assignment; photos of Work Orders are stored in MinIO and served through short-lived signed URLs |
 | Passwords and codes | bcrypt; one-time codes hashed and never returned by the API |
-| Rate limiting | 300 requests/min per account; 10 failed sign-ins / 15 min per IP; 30 refreshes/min per IP |
+| Rate limiting | 10 failed sign-ins / 15 min per IP and 10 password-reset e-mails / 15 min per IP; the API of a signed-in account and token refresh are not limited |
 | Devices | Activation key from the provisioned stock, printed on the device label and checked only by the backend (stored hashed, compared in constant time, one message for an unknown ID and a wrong key); never stored on the controller; a device in service is never registered again (BR-26); labels and floor codes carry no Wi-Fi or broker credential. Each device has its own broker secret, flashed with its device ID and stored hashed in the stock; EMQX checks it through `/internal/mqtt-auth` and refuses it once the entry is revoked |
 | Broker | MQTT over TLS only (8883), the controller and the AI node verifying the server with the CA certificate of its issuer; a device reaches only `swiftletcare/dev/${username}/#` (NFR-10 d); commands carry a command ID and issue time and are applied once and only while fresh (BR-35); device alerts carry an event ID; OTA only over HTTPS with the CA certificate, SHA-256 verification and rollback |
 | Health and reports | Ratings limited to the Farm Technicians assigned to the house and the Farm Owners, downloads to the Farm Owners and the Domain Expert of the farm; the status of a day is shown to every member who may read it, rated or not (BR-31); exported files carry names and figures, never internal identifiers; the weather service receives only the farm's coordinates |
@@ -2098,6 +2098,8 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 2.7.13 | 21/12/2026 | Section 4.5 and the security table: the per-account API limit and the refresh limit are removed, only sign-in and password-reset limits stay (Report 3 4.11.13, NFR-10 c) |
+| 2.7.12 | 21/12/2026 | Section 4.5 table: the actuator current check of firmware 2.4.14 compares an ON load with `MIN_LOAD_A` only (`ON_MIN_RATIO` removed; Report 3 4.11.12, BR-32); Section 7.2 heartbeat `actuatorOk` (firmware 2.4.15), with which the backend resolves an `ACTUATOR_FAULT` at once (BR-16); telemetry ingestion resolves `SENSOR_FAULT` and `RS485_BUS_FAILURE` at the first stored live sample carrying all six readings, the 10-min check of `alertEscalation` staying as a fallback; `recoveryCheck` verifies their Work Orders on the readings, not on `resolved_at` (Report 3 4.11.12, BR-16) |
 | 2.7.11 | 19/12/2026 | Section 5.2: a track counted at two rings counts once, in the direction of the session (Report 3 4.11.11, VISION-FR-018) |
 | 2.7.10 | 16/12/2026 | Section 7.2 `cmd` type `RELEARN_CURRENT` and `alert` `fault: NO_READING`; the fault diagram: a missing speaker card or module, unreadable current (firmware 2.4.13, Report 3 4.11.9, THREAT-FR-006, 014) |
 | 2.7.9 | 15/12/2026 | DF-13, DF-18 and Section 5.3: the escalation, the recovery check of BR-41 and the commissioning check of BR-47 run every 15 s (Report 3 4.11.7, NFR-15) |

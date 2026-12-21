@@ -1,6 +1,8 @@
 import { Alert } from '@/models/alert.model'
 import { Telemetry } from '@/models/telemetry.model'
-import { ingestDeviceAlert, resolveRecoveredSensorAlerts } from '@/services/alert.service'
+import { ingestDeviceAlert, resolveRecoveredSensorAlerts, resolveSensorAlertsOnFullSample } from '@/services/alert.service'
+import { ingestTelemetry } from '@/services/telemetry.service'
+import type { TelemetryPayload } from '@/types'
 import * as workOrderService from '@/services/workOrder.service'
 import { RECOVERY_VERIFY_MS } from '@/services/workOrder.service'
 import { seedOwnerFarm as seed, useTestDb } from '../helpers/ownerFarm'
@@ -105,5 +107,35 @@ describe('cảnh báo cảm biến và bus RS485 tự đóng khi số đo trở 
 
     expect(await ingestDeviceAlert({ deviceId: ctx.node.device_id, type: 'RS485_BUS_FAILURE', message: 'lỗi bus' })).not.toBeNull()
     expect(await Alert.countDocuments({ type: 'RS485_BUS_FAILURE' })).toBe(2)
+  })
+})
+
+describe('cảnh báo cảm biến đóng ngay ở mẫu sống đầu tiên có đủ số đo', () => {
+  const live = (deviceId: string, at: number, values: Record<string, number>) => ingestTelemetry({
+    deviceId, timestamp: at, ...values, relay_states: { misting: false, speaker: false, ventilation: false }, control_mode: 'AUTO',
+  } as TelemetryPayload, at)
+
+  it('SENSOR_FAULT đóng ở mẫu sống đầu tiên đủ sáu số đo, không cần chờ 10 phút', async () => {
+    const ctx = await raise('SENSOR_FAULT')
+    await live(ctx.node.device_id, ctx.since + 2000, FULL)
+    const stored = (await Alert.findById(ctx.alert._id).lean())!
+    expect(stored.status).toBe('RESOLVED')
+    expect(stored.acknowledgement_note).toBe('Cảm biến đã gửi số đo trở lại')
+  })
+
+  it('cảm biến được nêu tên có lại nhưng cảm biến hỏng sau đó vẫn thiếu thì còn mở', async () => {
+    const ctx = await seed()
+    // CO2 hỏng trước; NH3 hỏng sau, firmware không báo thêm vì cờ lỗi đã bật
+    const alert = (await ingestDeviceAlert({ deviceId: ctx.node.device_id, type: 'SENSOR_FAULT', message: 'CO2', sensors: ['co2'] }))!
+    const { nh3_ppm: _nh3, ...withoutNh3 } = FULL
+    const at = Date.now() + 2000
+    await live(ctx.node.device_id, at, withoutNh3)
+    expect((await Alert.findById(alert._id).lean())!.status).toBe('ACTIVE')
+  })
+
+  it('mẫu lấy trước lần ghi nhận cuối của cảnh báo không làm đóng', async () => {
+    const ctx = await raise('RS485_BUS_FAILURE')
+    expect(await resolveSensorAlertsOnFullSample(String(ctx.node._id), new Date(ctx.since - 1000))).toBe(0)
+    expect(await resolveSensorAlertsOnFullSample(String(ctx.node._id), new Date(ctx.since + 1000))).toBe(1)
   })
 })
