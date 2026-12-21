@@ -8,7 +8,6 @@ import swaggerUi from 'swagger-ui-express'
 import YAML from 'yaml'
 import fs from 'fs'
 import path from 'path'
-import { apiLimiter } from '@/middlewares/rateLimiter.middleware'
 import { errorHandler } from '@/middlewares/errorHandler.middleware'
 import { requestContext } from '@/middlewares/requestContext.middleware'
 import { liveSync } from '@/middlewares/liveSync.middleware'
@@ -49,7 +48,6 @@ if (trustProxy !== false) app.set('trust proxy', trustProxy)
 app.use(helmet())
 // credentials: cookie refreshToken cross-origin, nên không dùng được origin '*'
 app.use(cors({ origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173', credentials: true }))
-app.use(apiLimiter)
 
 // /internal/* mang khoá trong ?key=, không ghi vào log truy cập
 app.use(morgan('combined', { skip: isInternalRequest }))

@@ -150,8 +150,6 @@ jobs:
       JWT_REFRESH_SECRET: e2e-refresh-secret
       # Không có broker trong job: backend ghi lỗi MQTT và tự thử nối lại, API vẫn chạy
       MQTT_BROKER_URL: mqtt://localhost:1883
-      # Mọi lời gọi của test ra từ một IP: không để giới hạn 300 lần/phút làm hỏng test
-      RATE_LIMIT_MAX: '2000'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
