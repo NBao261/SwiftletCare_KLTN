@@ -676,6 +676,34 @@ export async function resolveAlertsForNode(nodeId: string, reason: string, type?
   return open.length
 }
 
+// Firmware từ 2.4.15 báo trong heartbeat tải nào đã được thấy chạy đúng lại (`actuatorOk`): đóng ngay lỗi của tải đó,
+// không chờ EPISODE_CLEAR_MS. Chỉ đóng đúng hướng lỗi đã có bằng chứng; vừa khởi động thì firmware chưa có bằng chứng
+// nên cảnh báo của tải còn hỏng không bị đóng nhầm. Không đọc được dòng thì không đóng gì của tải
+export async function resolveProvenActuatorFaults(nodeId: string, proof: unknown): Promise<number> {
+  if (!proof || typeof proof !== 'object') return 0
+  const { reading, misting, ventilation } = proof as Record<string, unknown>
+  if (reading !== true) return 0
+  const proven = (load: unknown, side: 'on' | 'off') =>
+    !!load && typeof load === 'object' && (load as Record<string, unknown>)[side] === true
+  const settled: Array<Record<string, string>> = [{ 'details.fault': 'NO_READING' }]
+  for (const [name, load] of [['misting', misting], ['ventilation', ventilation]] as const) {
+    if (proven(load, 'on')) settled.push({ 'details.load': name, 'details.fault': 'NO_CURRENT_WHILE_ON' })
+    if (proven(load, 'off')) settled.push({ 'details.load': name, 'details.fault': 'CURRENT_WHILE_OFF' })
+  }
+  const { modifiedCount } = await Alert.updateMany(
+    { node_id: nodeId, type: 'ACTUATOR_FAULT', status: { $in: OPEN_STATUSES }, $or: settled },
+    // Giữ ghi chú xác nhận nếu đã có
+    [{
+      $set: {
+        status: 'RESOLVED',
+        resolved_at: new Date(),
+        acknowledgement_note: { $ifNull: ['$acknowledgement_note', 'Bơm, quạt đã chạy đúng theo rơ-le'] },
+      },
+    }],
+  )
+  return modifiedCount
+}
+
 export async function resolveHouseAlerts(houseId: string, type: AlertType, reason: string): Promise<number> {
   const { modifiedCount } = await Alert.updateMany(
     { house_id: houseId, type, status: { $in: OPEN_STATUSES } },

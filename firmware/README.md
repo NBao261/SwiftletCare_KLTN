@@ -35,6 +35,10 @@
 > - bản `esp32dev` vẫn tìm được broker trên laptop qua `npm run mdns` và vẫn có ô broker; mạng Wi-Fi không tới được broker thì trang AP mở lại để đổi Wi-Fi;
 > - board còn chạy 2.0.0 với backend mới: hiện `UNKNOWN`, không có cảnh báo `CONFIG_MISMATCH`.
 >
+> **2.4.15 (đóng ngay cảnh báo bơm, quạt khi đã chạy đúng lại, THREAT-FR-014, BR-16) — chưa thử trên board.** Đã làm 21/12/2026: `ActuatorCurrentMonitor` giữ bằng chứng `verifiedOn`/`verifiedOff` (tải được thấy chạy đúng đủ 30 s khi BẬT / TẮT kể từ lúc khởi động, học lại hay lần lỗi gần nhất); heartbeat gửi `actuatorOk {reading, misting{on,off}, ventilation{on,off}}` khi board có mạch đo dòng, và backend đóng ngay `ACTUATOR_FAULT` của tải đó thay vì chờ 60 phút. `pio test -e native` (`test_actuator_current` 17/17, thêm TC-F06-08). Kiểm trên board:
+> - rút dây bơm khi relay bật: 30 s sau có `ACTUATOR_FAULT`; cắm lại, khoảng 30 s chạy đúng cộng một heartbeat thì cảnh báo trên web đã đóng;
+> - khởi động lại bo khi bơm vẫn hỏng: cảnh báo không đóng.
+>
 > **2.4.14 (bơm, quạt đang bật chỉ báo lỗi khi gần như không có dòng, BR-32, THREAT-FR-014) — chưa thử trên board.** Đã làm 21/12/2026: relay BẬT chỉ báo `ACTUATOR_FAULT` `NO_CURRENT_WHILE_ON` khi dòng dưới `MIN_LOAD_A` (0,03 A) đủ 30 s; bỏ phép so dưới 50 % mức đã học (`ON_MIN_RATIO`), vì dòng của mô-đun phun sương dao động theo tải mà vẫn đang chạy (staging 21/12: bơm 0,10–0,11 A vẫn bị báo). Relay TẮT vẫn so trên 20 % mức đã học; giờ chạy (BR-45, backend) vẫn tính theo 50 %. `pio test -e native` (`test_actuator_current` 14/14, thêm TC-F06-07). Kiểm trên board:
 > - bơm bật, dòng thấp hơn mức đã học nhưng vẫn có (khoảng 0,05–0,10 A): không có `ACTUATOR_FAULT`;
 > - rút dây tải khi relay bật: sau 30 s có một `ACTUATOR_FAULT` của đúng tải đó; cắm lại, 30 s sau lỗi hết.

@@ -151,6 +151,40 @@ void test_relearn_forgets_the_level_and_the_fault() {
   TEST_ASSERT_FLOAT_WITHIN(0.001f, 4.0f, s.m.normalA());
 }
 
+// TC-F06-08 — bằng chứng chạy đúng cho heartbeat: khởi động chưa có, đủ 30 s mới có, lỗi thì mất
+void test_running_right_is_proven_only_after_30_s_per_relay_state() {
+  Sim s = Sim::learned2A();  // như vừa khởi động với mức đã lưu
+  TEST_ASSERT_FALSE(s.m.verifiedOn());
+  TEST_ASSERT_FALSE(s.m.verifiedOff());
+  s.run(30, false, 0.0f);
+  TEST_ASSERT_TRUE(s.m.verifiedOff());
+  TEST_ASSERT_FALSE(s.m.verifiedOn());  // TẮT sạch dòng không chứng minh tải chạy được
+  s.run(31, true, 2.0f);
+  TEST_ASSERT_TRUE(s.m.verifiedOn());
+}
+
+void test_a_fault_withdraws_the_proof_until_the_load_runs_right_again() {
+  Sim s = Sim::learned2A();
+  s.run(31, true, 2.0f);
+  TEST_ASSERT_TRUE(s.m.verifiedOn());
+  s.run(31, true, 0.0f);
+  TEST_ASSERT_TRUE(s.m.fault() == Fault::NO_CURRENT_WHILE_ON);
+  TEST_ASSERT_FALSE(s.m.verifiedOn());
+  s.run(31, true, 2.0f);
+  TEST_ASSERT_TRUE(s.m.fault() == Fault::NONE);
+  TEST_ASSERT_TRUE(s.m.verifiedOn());
+}
+
+void test_learning_proves_the_load_runs_and_relearn_forgets_it() {
+  Sim s;
+  s.run(31, true, 2.0f);
+  TEST_ASSERT_TRUE(s.m.learned());
+  TEST_ASSERT_TRUE(s.m.verifiedOn());
+  s.m.relearn();
+  TEST_ASSERT_FALSE(s.m.verifiedOn());
+  TEST_ASSERT_FALSE(s.m.verifiedOff());
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_learns_the_normal_current_over_the_first_30_s_of_an_on_period);
@@ -167,5 +201,8 @@ int main(int, char **) {
   RUN_TEST(test_fault_clears_when_the_load_follows_its_relay_again_for_30_s);
   RUN_TEST(test_a_lost_current_reading_keeps_the_state);
   RUN_TEST(test_relearn_forgets_the_level_and_the_fault);
+  RUN_TEST(test_running_right_is_proven_only_after_30_s_per_relay_state);
+  RUN_TEST(test_a_fault_withdraws_the_proof_until_the_load_runs_right_again);
+  RUN_TEST(test_learning_proves_the_load_runs_and_relearn_forgets_it);
   return UNITY_END();
 }

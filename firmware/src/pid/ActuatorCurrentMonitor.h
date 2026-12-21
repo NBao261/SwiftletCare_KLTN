@@ -52,12 +52,20 @@ public:
   bool learned() const { return _normalA > 0; }
   float normalA() const { return _normalA; }
   Fault fault() const { return _fault; }
+  /**
+   * Đã thấy tải chạy đúng đủ HOLD_MS khi relay BẬT (có dòng) / khi relay TẮT (không dòng), kể từ lúc khởi động,
+   * học lại hay lần báo lỗi gần nhất. Heartbeat gửi hai cờ này để backend đóng ngay cảnh báo của tải đã chạy đúng
+   * lại (THREAT-FR-014); vừa khởi động thì chưa có bằng chứng nên cảnh báo cũ không bị đóng nhầm.
+   */
+  bool verifiedOn() const { return _verifiedOn; }
+  bool verifiedOff() const { return _verifiedOff; }
 
 private:
   void resetTimers();
 
   float _normalA = 0;
   Fault _fault = Fault::NONE;
+  bool _verifiedOn = false, _verifiedOff = false;
 
   // Học: tổng và số mẫu của lần BẬT hiện tại, tính từ lúc BẬT
   bool _learning = false;
