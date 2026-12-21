@@ -86,6 +86,7 @@ TC=[
 ('TC-F06-07','F-06','Current detector with learned normal current','Relay ON, current well below normal but not zero, 5 min each','Normal 2.0 A; measured 0.8 A, then 0.05 A','No `ACTUATOR_FAULT`',(P,'test_actuator_current','test_relay_on_with_a_low_but_real_current_is_not_a_fault')),
 ('TC-F06-08','F-06','Current detector after a restart with a saved level','Relay OFF without current 30 s, then ON with current 30 s; then a fault and a recovery','Normal 2.0 A','No proof at start; proof OFF after 30 s OFF, proof ON after 30 s ON; a fault withdraws it until the load runs right again',(P,'test_actuator_current','test_running_right_is_proven_only_after_30_s_per_relay_state')),
 ('TC-F06-09','F-06','Open `ACTUATOR_FAULT` of the pump (no current while ON) and of the fan (current while OFF)','Heartbeat `actuatorOk` with proof ON of the pump only, then with the current unreadable','—','The pump alert is resolved at that heartbeat, the fan alert stays open; nothing is resolved while the current is unreadable or the field is malformed',(J,I+'alertLifecycle.test.ts','heartbeat có bằng chứng tải chạy đúng lại thì đóng ngay cảnh báo của tải đó')),
+('TC-F06-10','F-06','Open `SENSOR_FAULT` naming the NH3 sensor; open `RS485_BUS_FAILURE`','Live telemetry with the NH3 reading back; a sample taken before the last occurrence; a sample still missing CO2','—','`SENSOR_FAULT` is resolved at that sample without waiting 10 min; the older sample and the sample missing a reading resolve nothing; `RS485_BUS_FAILURE` is resolved once all six readings are present',(J,I+'sensorAlertRecovery.test.ts','telemetry sống có lại số đo thì cảnh báo đóng ngay trong lúc nhận')),
 # F-07
 ('TC-F07-01','F-07','Open alert of a type for a zone and device','Ingest the same incident again','Same type, zone, device','No new alert; the open one is bumped (occurrence count)',
  (J,I+'deviceMqttContract.test.ts','folds a repeat into the open alert however old it is')),
@@ -341,7 +342,7 @@ VERIFIES={
 'TC-F03-01':'ENV-FR-006, 009','TC-F03-02':'ENV-FR-006','TC-F03-03':'ENV-FR-006, 020, 021',
 'TC-F04-01':'ENV-FR-014','TC-F04-02':'ENV-FR-004, 024','TC-F04-03':'ENV-FR-025, THREAT-FR-012',
 'TC-F05-01':'THREAT-FR-011','TC-F05-02':'THREAT-FR-011','TC-F05-03':'ALERT-FR-010',
-'TC-F06-01':'THREAT-FR-014','TC-F06-02':'THREAT-FR-014','TC-F06-03':'THREAT-FR-014','TC-F06-04':'THREAT-FR-014','TC-F06-05':'THREAT-FR-014','TC-F06-06':'THREAT-FR-006','TC-F06-07':'THREAT-FR-014','TC-F06-08':'THREAT-FR-014','TC-F06-09':'THREAT-FR-014',
+'TC-F06-01':'THREAT-FR-014','TC-F06-02':'THREAT-FR-014','TC-F06-03':'THREAT-FR-014','TC-F06-04':'THREAT-FR-014','TC-F06-05':'THREAT-FR-014','TC-F06-06':'THREAT-FR-006','TC-F06-07':'THREAT-FR-014','TC-F06-08':'THREAT-FR-014','TC-F06-09':'THREAT-FR-014','TC-F06-10':'THREAT-FR-013',
 'TC-F07-01':'ALERT-FR-008','TC-F07-02':'ALERT-FR-012','TC-F07-03':'ALERT-FR-009',
 'TC-F08-01':'ALERT-FR-013','TC-F08-02':'ALERT-FR-006, 013','TC-F08-03':'ALERT-FR-002',
 'TC-F09-01':'ALERT-FR-011','TC-F09-02':'ANALYTICS-FR-009','TC-F09-03':'ANALYTICS-FR-009',

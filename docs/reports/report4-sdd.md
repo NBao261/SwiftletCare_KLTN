@@ -2098,7 +2098,7 @@ The staging files are `deploy/docker-compose.staging.yml`, the Dockerfiles of th
 
 | Version | Date | Change |
 | --- | --- | --- |
-| 2.7.12 | 21/12/2026 | Section 4.5 table: the actuator current check of firmware 2.4.14 compares an ON load with `MIN_LOAD_A` only (`ON_MIN_RATIO` removed; Report 3 4.11.12, BR-32); Section 7.2 heartbeat `actuatorOk` (firmware 2.4.15), with which the backend resolves an `ACTUATOR_FAULT` at once (BR-16) |
+| 2.7.12 | 21/12/2026 | Section 4.5 table: the actuator current check of firmware 2.4.14 compares an ON load with `MIN_LOAD_A` only (`ON_MIN_RATIO` removed; Report 3 4.11.12, BR-32); Section 7.2 heartbeat `actuatorOk` (firmware 2.4.15), with which the backend resolves an `ACTUATOR_FAULT` at once (BR-16); telemetry ingestion resolves `SENSOR_FAULT` and `RS485_BUS_FAILURE` at the first stored live sample carrying the readings of the named sensors, the 10-min check of `alertEscalation` staying as a fallback (Report 3 4.11.12, BR-16) |
 | 2.7.11 | 19/12/2026 | Section 5.2: a track counted at two rings counts once, in the direction of the session (Report 3 4.11.11, VISION-FR-018) |
 | 2.7.10 | 16/12/2026 | Section 7.2 `cmd` type `RELEARN_CURRENT` and `alert` `fault: NO_READING`; the fault diagram: a missing speaker card or module, unreadable current (firmware 2.4.13, Report 3 4.11.9, THREAT-FR-006, 014) |
 | 2.7.9 | 15/12/2026 | DF-13, DF-18 and Section 5.3: the escalation, the recovery check of BR-41 and the commissioning check of BR-47 run every 15 s (Report 3 4.11.7, NFR-15) |

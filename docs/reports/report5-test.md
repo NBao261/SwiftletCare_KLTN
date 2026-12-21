@@ -35,7 +35,7 @@ This report is the test plan and the test cases of SwiftletCare for Defense 1.1.
 | Main workflows (end-to-end) | 8 | 1 | 8 |
 | State transitions of main entities | 76 | 1 | 76 |
 | Committed NFRs | 7 | 1 | 7 |
-| **Total** | | | **181** |
+| **Total** | | | **182** |
 
 ## 2. Test Strategy
 
@@ -154,6 +154,7 @@ Requirements covered by each mandatory feature:
 | TC-F06-07 | F-06 | THREAT-FR-014 | Current detector with learned normal current | Relay ON, current well below normal but not zero, 5 min each | Normal 2.0 A; measured 0.8 A, then 0.05 A | No `ACTUATOR_FAULT` | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_relay_on_with_a_low_but_real_current_is_not_a_fault` | Not run on the tag |
 | TC-F06-08 | F-06 | THREAT-FR-014 | Current detector after a restart with a saved level | Relay OFF without current 30 s, then ON with current 30 s; then a fault and a recovery | Normal 2.0 A | No proof at start; proof OFF after 30 s OFF, proof ON after 30 s ON; a fault withdraws it until the load runs right again | Auto (CI) – firmware `pio test -e native` `test_actuator_current` › `test_running_right_is_proven_only_after_30_s_per_relay_state` | Not run on the tag |
 | TC-F06-09 | F-06 | THREAT-FR-014 | Open `ACTUATOR_FAULT` of the pump (no current while ON) and of the fan (current while OFF) | Heartbeat `actuatorOk` with proof ON of the pump only, then with the current unreadable | — | The pump alert is resolved at that heartbeat, the fan alert stays open; nothing is resolved while the current is unreadable or the field is malformed | Auto (CI) – backend Jest `tests/integration/alertLifecycle.test.ts` › “heartbeat có bằng chứng tải chạy đúng lại thì đóng ngay cảnh báo của tải đó” | Not run on the tag |
+| TC-F06-10 | F-06 | THREAT-FR-013 | Open `SENSOR_FAULT` naming the NH3 sensor; open `RS485_BUS_FAILURE` | Live telemetry with the NH3 reading back; a sample taken before the last occurrence; a sample still missing CO2 | — | `SENSOR_FAULT` is resolved at that sample without waiting 10 min; the older sample and the sample missing a reading resolve nothing; `RS485_BUS_FAILURE` is resolved once all six readings are present | Auto (CI) – backend Jest `tests/integration/sensorAlertRecovery.test.ts` › “telemetry sống có lại số đo thì cảnh báo đóng ngay trong lúc nhận” | Not run on the tag |
 | TC-F07-01 | F-07 | ALERT-FR-008 | Open alert of a type for a zone and device | Ingest the same incident again | Same type, zone, device | No new alert; the open one is bumped (occurrence count) | Auto (CI) – backend Jest `tests/integration/deviceMqttContract.test.ts` › “folds a repeat into the open alert however old it is” | Not run on the tag |
 | TC-F07-02 | F-07 | ALERT-FR-012 | Zone with `humidity_min` = 80 | Ingest humidity 75 % for 9 min, then for 10 min | 1 reading per second | No alert after 9 min; after 10 min one `THRESHOLD_BREACH` with metric, observed value, threshold, direction and start time | Auto (CI) – backend Jest `tests/integration/thresholdBreach.test.ts` › “9 phút không có cảnh báo, 10 phút có 1 cảnh báo mang chi tiết” | Not run on the tag |
 | TC-F07-03 | F-07 | ALERT-FR-009 | Open alert; Domain Expert signed in | PUT acknowledge as the expert | Note text | 403; status unchanged | Auto (CI) – backend Jest `tests/integration/domainExpert.test.ts` › “không xác nhận (acknowledge) cảnh báo” | Not run on the tag |
@@ -379,7 +380,7 @@ Generated from the "Requirements verified" column of Section 4.1, the NFR cases 
 | THREAT-FR-010 | — (traced only) | TC-WF-03 |
 | THREAT-FR-011 | TC-F05-01, TC-F05-02 | TC-WF-02 |
 | THREAT-FR-012 | TC-F04-03 | TC-WF-02 |
-| THREAT-FR-013 | TC-F02-03 | TC-WF-02 |
+| THREAT-FR-013 | TC-F02-03, TC-F06-10 | TC-WF-02 |
 | THREAT-FR-014 | TC-F06-01, TC-F06-02, TC-F06-03, TC-F06-04, TC-F06-05, TC-F06-07, TC-F06-08, TC-F06-09 | TC-WF-02 |
 | ALERT-FR-010 | TC-F05-03 | TC-WF-04 |
 | ALERT-FR-001 | — (traced only) | TC-WF-02 |
@@ -546,7 +547,7 @@ Results come only from the CI run on the tag `review-2` (commit `7d5e643b`, 04/1
 
 | Test cases | Automated, test written | Automated, to be written | Manual | Passed on the tag |
 | --- | --- | --- | --- | --- |
-| 181 | 162 (89 %) | 0 (automated in total: 162, 89 %) | 19 | — (no run on the tag yet) |
+| 182 | 163 (89 %) | 0 (automated in total: 163, 89 %) | 19 | — (no run on the tag yet) |
 
 Committed test cases that are not automated yet are written in Iteration 2 together with the feature they test (Project Tracking, Section 6).
 

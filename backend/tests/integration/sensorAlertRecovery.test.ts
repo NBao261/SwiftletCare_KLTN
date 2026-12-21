@@ -1,6 +1,7 @@
 import { Alert } from '@/models/alert.model'
 import { Telemetry } from '@/models/telemetry.model'
-import { ingestDeviceAlert, resolveRecoveredSensorAlerts } from '@/services/alert.service'
+import { ingestDeviceAlert, resolveRecoveredSensorAlerts, resolveSensorAlertsWithReadings } from '@/services/alert.service'
+import { ingestTelemetry } from '@/services/telemetry.service'
 import * as workOrderService from '@/services/workOrder.service'
 import { RECOVERY_VERIFY_MS } from '@/services/workOrder.service'
 import { seedOwnerFarm as seed, useTestDb } from '../helpers/ownerFarm'
@@ -105,5 +106,45 @@ describe('cảnh báo cảm biến và bus RS485 tự đóng khi số đo trở 
 
     expect(await ingestDeviceAlert({ deviceId: ctx.node.device_id, type: 'RS485_BUS_FAILURE', message: 'lỗi bus' })).not.toBeNull()
     expect(await Alert.countDocuments({ type: 'RS485_BUS_FAILURE' })).toBe(2)
+  })
+})
+
+describe('cảnh báo cảm biến đóng ngay ở mẫu sống đầu tiên có lại số đo', () => {
+  const ALL = Object.keys(FULL)
+
+  it('SENSOR_FAULT đóng khi các cảm biến nó nêu tên có số đo, không cần chờ 10 phút', async () => {
+    const ctx = await seed()
+    const alert = (await ingestDeviceAlert({ deviceId: ctx.node.device_id, type: 'SENSOR_FAULT', message: 'NH3', sensors: ['nh3'] }))!
+    const { temperature: _t, ...withoutTemp } = FULL
+    // Thiếu nhiệt độ nhưng nhiệt độ không bị báo lỗi: vẫn đóng
+    expect(await resolveSensorAlertsWithReadings(String(ctx.node._id), Object.keys(withoutTemp), new Date(Date.now() + 1000))).toBe(1)
+    const stored = (await Alert.findById(alert._id).lean())!
+    expect(stored.status).toBe('RESOLVED')
+    expect(stored.acknowledgement_note).toBe('Cảm biến đã gửi số đo trở lại')
+  })
+
+  it('cảm biến bị báo lỗi vẫn thiếu số đo thì còn mở', async () => {
+    const ctx = await seed()
+    await ingestDeviceAlert({ deviceId: ctx.node.device_id, type: 'SENSOR_FAULT', message: 'NH3', sensors: ['nh3'] })
+    expect(await resolveSensorAlertsWithReadings(String(ctx.node._id), ALL.filter(f => f !== 'nh3_ppm'), new Date(Date.now() + 1000))).toBe(0)
+  })
+
+  it('mẫu lấy trước lần ghi nhận cuối của cảnh báo không làm đóng', async () => {
+    const ctx = await raise('RS485_BUS_FAILURE')
+    expect(await resolveSensorAlertsWithReadings(String(ctx.node._id), ALL, new Date(ctx.since - 1000))).toBe(0)
+  })
+
+  it('RS485_BUS_FAILURE cần đủ cả sáu số đo', async () => {
+    const ctx = await raise('RS485_BUS_FAILURE')
+    const later = new Date(ctx.since + 1000)
+    expect(await resolveSensorAlertsWithReadings(String(ctx.node._id), ALL.filter(f => f !== 'co2_ppm'), later)).toBe(0)
+    expect(await resolveSensorAlertsWithReadings(String(ctx.node._id), ALL, later)).toBe(1)
+  })
+
+  it('telemetry sống có lại số đo thì cảnh báo đóng ngay trong lúc nhận', async () => {
+    const ctx = await raise('RS485_BUS_FAILURE')
+    const now = ctx.since + 2000
+    await ingestTelemetry({ deviceId: ctx.node.device_id, timestamp: now, ...FULL, relay_states: { misting: false, speaker: false, ventilation: false }, control_mode: 'AUTO' }, now)
+    expect((await Alert.findById(ctx.alert._id).lean())!.status).toBe('RESOLVED')
   })
 })
