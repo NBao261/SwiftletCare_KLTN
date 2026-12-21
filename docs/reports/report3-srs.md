@@ -8,7 +8,7 @@
 | Course | SEP490 – Capstone Project, FA26 |
 | Team | Nguyễn Chí Bảo (Leader), Trần Minh Kiệt, Nguyễn Vũ Len, Nguyễn Thị Yến Nhi, Thái Minh Tuấn |
 | Supervisor | Nguyễn Văn Chiến, Trương Long |
-| Document version | 4.11.12 (Review 2, final scope) |
+| Document version | 4.11.13 (Review 2, final scope) |
 | Date | 19/12/2026 |
 | Scope baseline | Registration form – final version v3 with Record of Changes (BM03 1.3), `docs/reports/registration-v3.md` |
 | Repository | `https://github.com/NBao261/SwiftletCare_KLTN/tree/review-2` |
@@ -763,9 +763,7 @@ Values picked by the team so that the system can run. None comes from swiftlet-f
 | Firmware rollout | pauses at the first failed controller | A broken image does not reach the controllers still waiting, mostly the offline ones (FARM-FR-013b); a build is tested in the development environment, never on a farm; chosen by the team (A-4) |
 | Configuration mismatch | 3 heartbeats | `CONFIG_MISMATCH` (ENV-FR-027, BR-24) |
 | Device not connected after registration | 15 min | Registrant told to check Wi-Fi (FARM-FR-012, BR-27) |
-| API rate limit (signed in) | 300 requests/min per account | The overview page calls the API per zone |
 | Sign-in and password-reset limit | 10 wrong attempts / 15 min per IP | NFR-10 |
-| Token refresh limit | 30/min per IP | Refresh still works when the API quota is used up |
 | Account deletion reminder | once, 7 days before the 30-day deadline | AUTH-FR-012 |
 | Repeat of an unacknowledged alert | once, 15 min after it was raised (CRITICAL, HIGH); 1 h for `NODE_OFFLINE` | The owner is told again when nobody reacted (ALERT-FR-015) |
 | Service limits of the pump and the fan | 500 h (pump) and 2 000 h (fan) of ON time, 100 000 switchings each, since the last service | `MAINTENANCE_DUE` (ALERT-FR-016); to be replaced by the makers' figures of the installed pump, fan and relay |
@@ -1279,6 +1277,7 @@ Report 5 maps the committed items of the Design Brief to test cases: the mandato
 
 | Version | Date | Change |
 | --- | --- | --- |
+| 4.11.13 | 21/12/2026 | Section 4.5: no request limit on the API of a signed-in account or on token refresh, only on wrong sign-ins and password-reset e-mails (NFR-10 c): a screen reloads several lists at once whenever data change, and a per-account limit stopped people in the middle of their work |
 | 4.11.12 | 21/12/2026 | BR-32, THREAT-FR-014, Section 4.5: with the relay ON, `ACTUATOR_FAULT` is raised only when the load draws almost no current (below the minimum load current, 0.03 A) for 30 s, no longer when it draws less than 50 % of its learned level: the current of a working load varies with what it drives (nozzles, water), and that is not a fault (firmware 2.4.14); BR-16, THREAT-FR-014: the controller reports in its heartbeat which load it has seen follow its relay again for the BR-32 time since its start or its last fault, and the backend resolves that load's `ACTUATOR_FAULT` at that heartbeat instead of after 60 min without a new occurrence (firmware 2.4.15; a restart is no proof, so the alert of a load still broken stays open); BR-16: `SENSOR_FAULT` and `RS485_BUS_FAILURE` are resolved by the first live sample that carries every sensor reading, no longer only after `recovery_verify_min`, so a sensor that answers again is shown without a fault at once; their Work Order is still verified on the readings over `recovery_verify_min`, even once the alert is resolved (BR-41) |
 | 4.11.11 | 19/12/2026 | Section 4.5, counting rings per camera, and BR-12: one track counted at two rings counts once, in the direction of the session, so its opposite direction is not stored (VISION-FR-018) |
 | 4.11.10 | 17/12/2026 | Section 4.5: the device check of a controller refreshes every 30 s while open (FARM-FR-006) |

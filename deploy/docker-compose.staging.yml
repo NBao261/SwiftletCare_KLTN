@@ -94,8 +94,6 @@ services:
       APP_PUBLIC_URL: https://${DOMAIN}
       # Đứng sau một Nginx: đọc IP người dùng từ X-Forwarded-For để giới hạn tần suất đúng người
       TRUST_PROXY: "1"
-      # Cả hội đồng có thể ra Internet chung một IP (docs/bird-counting-plan.md §15.3)
-      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
       OTA_ALLOWED_HOSTS: ${OTA_ALLOWED_HOSTS:-}
       # Bộ điều khiển tải firmware của đợt cập nhật qua chính tên miền này (chứng chỉ Let's Encrypt của staging-cert.sh)
       OTA_DOWNLOAD_BASE_URL: https://${DOMAIN}/api

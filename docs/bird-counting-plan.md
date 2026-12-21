@@ -1913,11 +1913,9 @@ JWT_REFRESH_SECRET=<chuỗi ngẫu nhiên dài khác>
 STREAM_TOKEN_SECRET=<chuỗi ngẫu nhiên dài khác>
 STREAM_AUTH_KEY=<giống deploy/.env>
 STREAM_PUBLISH_SECRET=<chuỗi ngẫu nhiên dài khác>
-RATE_LIMIT_MAX=300
 ```
 
-- `TRUST_PROXY=1`: backend đứng sau Caddy; không đặt thì mọi người dùng bị tính chung một IP khi giới hạn tần suất.
-- `RATE_LIMIT_MAX=300`: cả hội đồng có thể ra Internet bằng chung một IP; mức mặc định 100 request/phút dễ bị chạm.
+- `TRUST_PROXY=1`: backend đứng sau Caddy; không đặt thì mọi người dùng bị tính chung một IP khi giới hạn đăng nhập sai.
 - Tạo chuỗi ngẫu nhiên: `openssl rand -hex 32`.
 
 Thêm vào `.gitignore`: `deploy/.env`, `deploy/backend.env`.

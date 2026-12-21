@@ -51,7 +51,6 @@ npm start -- --houses 20 --zones 6 --cameras 1
 
 Cùng một lượt chạy ở cỡ A-7. Trước khi đo:
 
-- Nâng tạm `RATE_LIMIT_MAX` của staging (ví dụ `1000000`), vì mọi người dùng giả của k6 và bộ giả lập ra từ một IP. Trả về `300` sau khi đo.
 - Seed không tạo Administrator: tạo một tài khoản `ADMIN` trên staging trước.
 - Staging thử trên máy dùng chứng chỉ tự ký: `NODE_EXTRA_CA_CERTS=<file fullchain.pem>` để Node tin chứng chỉ đó, cho cả API lẫn MQTT TLS. Không tắt kiểm tra TLS.
 

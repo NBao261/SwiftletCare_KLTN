@@ -1,11 +1,10 @@
 ﻿import { Request, Response } from 'express'
 import rateLimit, { type Options } from 'express-rate-limit'
-import jwt from 'jsonwebtoken'
-import type { JwtAccessPayload } from '@/types'
 import logger from '@/utils/logger.util'
 import { loggablePath } from '@/utils/requestLog.util'
 
-// API đếm theo tài khoản; login/reset đếm theo IP; refresh có suất riêng để không bị đá ra
+// Chỉ chặn dò mật khẩu và spam thư, đếm theo IP. API đã đăng nhập không giới hạn: web tải lại nhiều thứ một lúc mỗi khi
+// dữ liệu đổi, giới hạn theo tài khoản làm người dùng bị chặn giữa chừng
 
 const MINUTE_MS = 60_000
 
@@ -33,43 +32,6 @@ function handleLimitReached(req: Request, res: Response, _next: unknown, options
 
 const common = { standardHeaders: true, legacyHeaders: true, handler: handleLimitReached } as const
 
-// Chỉ giải mã token, không tra DB; token lỗi thì đếm theo IP
-function userOrIpKey(req: Request): string {
-  const header = req.headers.authorization
-  if (header?.startsWith('Bearer ')) {
-    try {
-      const payload = jwt.verify(header.slice(7), process.env.JWT_ACCESS_SECRET!) as JwtAccessPayload
-      if (payload.sub) return `user:${payload.sub}`
-    } catch {
-      // rơi xuống đếm theo IP
-    }
-  }
-  return `ip:${req.ip}`
-}
-
-const OWN_LIMITER_PATHS = new Set([
-  '/auth/login',
-  '/auth/forgot-password', '/auth/reset-password', '/auth/refresh',
-])
-
-function isExemptFromApiLimit(req: Request): boolean {
-  const path = req.path
-  return path === '/health'
-    || path.startsWith('/files/')
-    || path.startsWith('/api-docs')
-    // Mọi thiết bị gọi từ 1 IP, chặn là mất kết nối hết; đã có khoá riêng
-    || path.startsWith('/internal/')
-    || OWN_LIMITER_PATHS.has(path)
-}
-
-export const apiLimiter = rateLimit({
-  ...common,
-  windowMs: envNumber('RATE_LIMIT_WINDOW_MS', MINUTE_MS),
-  limit: envNumber('RATE_LIMIT_MAX', 300),
-  keyGenerator: userOrIpKey,
-  skip: isExemptFromApiLimit,
-})
-
 const authWindowMs = envNumber('AUTH_RATE_LIMIT_WINDOW_MS', 15 * MINUTE_MS)
 const authLimit = envNumber('AUTH_RATE_LIMIT_MAX', 10)
 
@@ -86,10 +48,4 @@ export const passwordResetLimiter = rateLimit({
   ...common,
   windowMs: authWindowMs,
   limit: authLimit,
-})
-
-export const refreshLimiter = rateLimit({
-  ...common,
-  windowMs: MINUTE_MS,
-  limit: envNumber('REFRESH_RATE_LIMIT_MAX', 30),
 })

@@ -2,7 +2,7 @@
 import { body } from 'express-validator'
 import * as authController from '@/controllers/auth.controller'
 import { authenticate } from '@/middlewares/auth.middleware'
-import { loginLimiter, passwordResetLimiter, refreshLimiter } from '@/middlewares/rateLimiter.middleware'
+import { loginLimiter, passwordResetLimiter } from '@/middlewares/rateLimiter.middleware'
 import { validate } from '@/middlewares/validate.middleware'
 import { RESET_CODE_PATTERN, emailField, loginPasswordField, newPasswordField } from '@/utils/inputRules.util'
 
@@ -18,7 +18,7 @@ router.post(
   authController.login,
 )
 
-router.post('/refresh', refreshLimiter, authController.refresh)
+router.post('/refresh', authController.refresh)
 
 // Dùng được khi giữ mật khẩu tạm; loginLimiter chống dò mật khẩu hiện tại
 router.put(
