@@ -938,6 +938,8 @@ const UNVERIFIABLE_RECOVERY: AlertType[] = ['ACTUATOR_FAULT', 'SPEAKER_FAILURE',
 // Cảm biến đọc lỗi thì telemetry bỏ trống trường đó
 const RS485_FIELDS = ['temperature', 'humidity', 'light_lux', 'nh3_ppm', 'co2_ppm', 'sound_db'] as const
 
+const SENSOR_ALERT_TYPES: AlertType[] = ['SENSOR_FAULT', 'RS485_BUS_FAILURE']
+
 type VerifiedAlert = Pick<IAlert, 'type' | 'status' | 'resolved_at' | 'last_seen_at' | 'node_id' | 'zone_id'>
 
 // null = chưa đóng. THRESHOLD_BREACH tự đóng sau 5 phút nên tính từ last_seen_at
@@ -972,6 +974,11 @@ async function verificationOf(
   }
   // Cảnh báo đóng vì thiết bị rời chỗ, số đo sau đó cũng không còn của chỗ hỏng
   if (wo.device_left || UNVERIFIABLE_RECOVERY.includes(alert.type)) return 'UNVERIFIABLE'
+  // Cảnh báo cảm biến đóng ở mẫu đầu tiên có lại số đo, nên phiếu tự kiểm 10 phút số đo liền
+  if (SENSOR_ALERT_TYPES.includes(alert.type)) {
+    if (!alert.node_id) return null
+    return await sensorReadingsRecovered(alert.node_id, doneAt) ? 'RECOVERED' : null
+  }
   const elapsedSince = (from: Date) => now.getTime() - from.getTime() >= RECOVERY_VERIFY_MS
   const since = resolvedSince(alert)
   if (since) return elapsedSince(since > doneAt ? since : doneAt) ? 'RECOVERED' : null
@@ -984,21 +991,18 @@ async function verificationOf(
       const dry = { $or: [{ humidity: { $lt: humidityMin } }, { humidity: { $exists: false } }] }
       return await telemetryStaysRecovered(alert.node_id, doneAt, dry) ? 'RECOVERED' : null
     }
-    case 'SENSOR_FAULT':
-    case 'RS485_BUS_FAILURE': {
-      if (!alert.node_id) return null
-      return await sensorReadingsRecovered(alert.node_id, doneAt) ? 'RECOVERED' : null
-    }
     default:
       return null
   }
 }
 
 // Mở tay hay chuyên gia mở trên cảnh báo đã đóng từ trước thì vẫn chờ người làm. Thiết bị rời chỗ thì chủ nhà yến quyết
-function selfRecovered(wo: IWorkOrder, alert: VerifiedAlert, now: Date): boolean {
+async function selfRecovered(wo: IWorkOrder, alert: VerifiedAlert, now: Date): Promise<boolean> {
   if (wo.device_left) return false
   const since = resolvedSince(alert)
-  return !!since && since > wo.opened_at && now.getTime() - since.getTime() >= RECOVERY_VERIFY_MS
+  if (!since || since <= wo.opened_at) return false
+  if (SENSOR_ALERT_TYPES.includes(alert.type)) return !!alert.node_id && sensorReadingsRecovered(alert.node_id, since)
+  return now.getTime() - since.getTime() >= RECOVERY_VERIFY_MS
 }
 
 export async function verifyWorkOrders(now = new Date()): Promise<{ verified: number; selfRecovered: number; escalated: number }> {
@@ -1027,7 +1031,7 @@ export async function verifyWorkOrders(now = new Date()): Promise<{ verified: nu
           await notifyOwnersAwaitingApproval(updated, true)
           result.verified++
         }
-      } else if (selfRecovered(wo, alert, now)) {
+      } else if (await selfRecovered(wo, alert, now)) {
         await transition(wo, ['OPEN'], 'CLOSED', { closed_at: now, result: 'SELF_RECOVERED' }, undefined,
           'Cảnh báo tự phục hồi trước khi bắt đầu làm (OPS-FR-003)')
         result.selfRecovered++

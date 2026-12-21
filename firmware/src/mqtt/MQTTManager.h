@@ -36,6 +36,9 @@ bool publishHeartbeat();
 // BR-32, BR-45 — dòng bình thường đã học của tải (0 = bơm phun sương, 1 = quạt), gửi trong heartbeat để
 // backend đếm giờ chạy theo dòng; 0 = chưa học, không gửi
 void setActuatorBaseline(int load, float normalA);
+// THREAT-FR-014: bằng chứng bơm (0), quạt (1) chạy đúng khi BẬT / TẮT, gửi trong heartbeat `actuatorOk`.
+// measured = board có mạch đo dòng (không có thì heartbeat không gửi gì); reading = lần đọc dòng gần nhất được
+void setActuatorProof(bool measured, bool reading, const bool provenOn[2], const bool provenOff[2]);
 bool publishRelayState(const RelayState &relay);
 // Vào hàng đợi NVS, gửi QoS 1, xoá khi có PUBACK. resetReason: chỉ cho UNEXPECTED_RESTART
 // (THREAT-FR-012) — POWER_ON | WATCHDOG | BROWNOUT | CRASH

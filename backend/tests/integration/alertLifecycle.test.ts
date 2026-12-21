@@ -8,7 +8,7 @@ import { User } from '@/models/user.model'
 import { Farm } from '@/models/farm.model'
 import { SensorNode } from '@/models/device.model'
 import { House, Zone } from '@/models/houseZone.model'
-import { EPISODE_CLEAR_MS, createAlert, ingestDeviceAlert, resolveStaleEpisodeAlerts } from '@/services/alert.service'
+import { EPISODE_CLEAR_MS, createAlert, ingestDeviceAlert, resolveProvenActuatorFaults, resolveStaleEpisodeAlerts } from '@/services/alert.service'
 import { seedOwnerFarm as seed, useTestDb } from '../helpers/ownerFarm'
 
 jest.mock('@/mqtt/mqtt.client', () => ({ publishDeviceCommand: jest.fn().mockReturnValue(true), publishDeviceConfig: jest.fn().mockReturnValue(true) }))
@@ -132,6 +132,38 @@ describe('ACTUATOR_FAULT — tải không theo relay (THREAT-FR-014, BR-32)', ()
     expect(await resolveStaleEpisodeAlerts()).toBe(0)
     expect(await resolveStaleEpisodeAlerts(new Date(Date.now() + EPISODE_CLEAR_MS + 60_000))).toBe(1)
     expect((await Alert.findOne({ type: 'ACTUATOR_FAULT' }).lean())!.status).toBe('RESOLVED')
+  })
+
+  // TC-F06-09 — firmware 2.4.15 báo trong heartbeat tải đã chạy đúng lại: đóng ngay, đúng tải và đúng hướng lỗi
+  it('heartbeat có bằng chứng tải chạy đúng lại thì đóng ngay cảnh báo của tải đó, không chờ 60 phút', async () => {
+    const { node } = await seed()
+    await fault(node.device_id, { load: 'misting', fault: 'NO_CURRENT_WHILE_ON' })
+    await fault(node.device_id, { load: 'ventilation', fault: 'CURRENT_WHILE_OFF' })
+    const nodeId = String(node._id)
+    const status = async (load: string) => (await Alert.findOne({ type: 'ACTUATOR_FAULT', 'details.load': load }).lean())!.status
+    // Bằng chứng TẮT của bơm không chứng minh bơm chạy được; quạt chưa có bằng chứng gì
+    expect(await resolveProvenActuatorFaults(nodeId, {
+      reading: true, misting: { on: false, off: true }, ventilation: { on: true, off: false },
+    })).toBe(0)
+    expect(await resolveProvenActuatorFaults(nodeId, {
+      reading: true, misting: { on: true, off: true }, ventilation: { on: false, off: false },
+    })).toBe(1)
+    expect(await status('misting')).toBe('RESOLVED')
+    expect(await status('ventilation')).toBe('ACTIVE')
+  })
+
+  it('không đọc được dòng hay heartbeat của firmware cũ thì không đóng gì; đọc lại được thì đóng NO_READING', async () => {
+    const { node } = await seed()
+    await fault(node.device_id, { load: 'misting', fault: 'NO_CURRENT_WHILE_ON' })
+    await fault(node.device_id, { fault: 'NO_READING' })
+    const nodeId = String(node._id)
+    const proof = { misting: { on: true, off: true }, ventilation: { on: true, off: true } }
+    expect(await resolveProvenActuatorFaults(nodeId, { ...proof, reading: false })).toBe(0)
+    expect(await resolveProvenActuatorFaults(nodeId, undefined)).toBe(0)
+    expect(await resolveProvenActuatorFaults(nodeId, 'ok')).toBe(0)
+    expect(await resolveProvenActuatorFaults(nodeId, { reading: true })).toBe(1)
+    expect((await Alert.findOne({ 'details.fault': 'NO_READING' }).lean())!.status).toBe('RESOLVED')
+    expect((await Alert.findOne({ 'details.load': 'misting' }).lean())!.status).toBe('ACTIVE')
   })
 })
 
