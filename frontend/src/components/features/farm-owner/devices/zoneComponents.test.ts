@@ -133,15 +133,16 @@ describe('buildZoneComponents', () => {
     expect(statusOf(groups(undefined), 'speaker', 'a')?.status).toBe('off');
   });
 
-  it('marks the pump as faulty while a MISTING_INEFFECTIVE alert is open', () => {
+  it('does not mark the pump as faulty for an open MISTING_INEFFECTIVE alert: it is not a fault of the device', () => {
     const misting = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
     const groups = buildZoneComponents([node('a', 'ONLINE')], check([misting], [], [alert('a', 'MISTING_INEFFECTIVE')]));
-    expect(statusOf(groups, 'misting', 'a')?.status).toBe('fault');
+    expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
   });
 
   it('ignores an alert the expert dismissed', () => {
     const misting = detail('a', 'ONLINE', { relay_states: { misting: true, speaker: false, ventilation: false } });
-    const groups = buildZoneComponents([node('a', 'ONLINE')], check([misting], [], [alert('a', 'MISTING_INEFFECTIVE', 'DISMISSED')]));
+    const dismissed = { ...alert('a', 'ACTUATOR_FAULT', 'DISMISSED'), details: { load: 'misting' as const, fault: 'NO_CURRENT_WHILE_ON' as const } };
+    const groups = buildZoneComponents([node('a', 'ONLINE')], check([misting], [], [dismissed]));
     expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
   });
 
@@ -151,9 +152,9 @@ describe('buildZoneComponents', () => {
     const groups = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [fanFault]));
     expect(statusOf(groups, 'ventilation', 'a')).toMatchObject({ status: 'fault', currentFault: true });
     expect(statusOf(groups, 'misting', 'a')?.status).toBe('on');
-    // Phun sương không hiệu quả là lỗi của bơm nhưng không phải lỗi dòng điện
+    // Phun sương không hiệu quả không phải lỗi của bơm: bơm vẫn chỉ đang bật
     const dry = buildZoneComponents([node('a', 'ONLINE')], check([both], [], [alert('a', 'MISTING_INEFFECTIVE')]));
-    expect(statusOf(dry, 'misting', 'a')).toMatchObject({ status: 'fault' });
+    expect(statusOf(dry, 'misting', 'a')).toMatchObject({ status: 'on' });
     expect(statusOf(dry, 'misting', 'a')?.currentFault).toBeUndefined();
   });
 
