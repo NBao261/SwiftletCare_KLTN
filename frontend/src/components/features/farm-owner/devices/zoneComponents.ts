@@ -123,8 +123,8 @@ function componentStatus(kind: ComponentKind, node: DeviceItem, check: DeviceChe
     const isFresh = reading !== undefined && check.checkedAt - new Date(reading.timestamp).getTime() <= READING_FRESH_MS;
     const measured = typeof current === 'number' && isFresh ? { value: current, readingAt: reading.timestamp } : {};
     const currentFault = alertTypes.has(`ACTUATOR_FAULT:${kind}`);
+    // Chỉ lỗi của chính thiết bị; phun sương không làm tăng độ ẩm (hết nước, tắc béc, cảm biến xa béc) nằm ở mục cảnh báo
     if (currentFault) return { ...item, ...measured, status: 'fault', currentFault };
-    if (kind === 'misting' && alertTypes.has('MISTING_INEFFECTIVE')) return { ...item, ...measured, status: 'fault' };
     return { ...item, ...measured, status: relays?.[kind] ? 'on' : 'off' };
   }
 
