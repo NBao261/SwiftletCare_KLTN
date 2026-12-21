@@ -61,9 +61,10 @@ const RELATIVE_STEPS: Array<[Intl.RelativeTimeFormatUnit, number]> = [
   ['second', 60], ['minute', 60], ['hour', 24], ['day', 7], ['week', 4.35], ['month', 12], ['year', Infinity],
 ]
 
-// "5 phút trước", "hôm qua"...: tính theo đồng hồ máy người dùng
+// "5 phút trước", "hôm qua"...: tính theo đồng hồ máy người dùng. Máy chậm hơn máy chủ vài giây thì mốc vừa ghi
+// nằm ở tương lai: ghi "bây giờ" thay vì "sau 3 giây nữa"
 export function formatRelativeTime(iso: string, now = Date.now()) {
-  let value = (new Date(iso).getTime() - now) / 1000
+  let value = Math.min(0, (new Date(iso).getTime() - now) / 1000)
   for (const [unit, size] of RELATIVE_STEPS) {
     // Tạo theo ngôn ngữ đang chọn (VI/EN) mỗi lần gọi: không cache 1 locale cố định
     if (Math.abs(value) < size) return new Intl.RelativeTimeFormat(intlLocale(), { numeric: 'auto' }).format(Math.round(value), unit)

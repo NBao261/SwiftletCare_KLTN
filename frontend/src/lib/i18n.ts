@@ -23,11 +23,11 @@ export function translate<K extends string>(
 
 const relativeFormatters: Partial<Record<Lang, Intl.RelativeTimeFormat>> = {}
 
-// "30 giây trước" / "30 seconds ago": chọn đơn vị lớn nhất còn ≥ 1
+// "30 giây trước" / "30 seconds ago": chọn đơn vị lớn nhất còn ≥ 1. Mốc ở tương lai (đồng hồ máy chậm hơn máy chủ) là "bây giờ"
 export function formatRelative(iso: string | undefined, lang: Lang, now = Date.now()): string {
   if (!iso) return NO_VALUE
   const relativeFormatter = (relativeFormatters[lang] ??= new Intl.RelativeTimeFormat(LOCALE[lang], { numeric: 'auto' }))
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000)
+  const seconds = Math.min(0, Math.round((new Date(iso).getTime() - now) / 1000))
   const abs = Math.abs(seconds)
   if (abs < 60) return relativeFormatter.format(seconds, 'second')
   if (abs < 3600) return relativeFormatter.format(Math.round(seconds / 60), 'minute')

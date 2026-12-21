@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { formatRelativeTime, formatDuration, lastPage, alertSensorText, localizeAlertTitle, localizeWorkOrderTitle, versionLabel, vnDayLabel } from '@/lib/helpers'
+import { formatRelative } from '@/lib/i18n'
 
 describe('formatRelativeTime', () => {
   const now = Date.parse('2026-09-22T12:00:00Z')
   it('picks the largest fitting unit', () => {
     expect(formatRelativeTime('2026-09-22T11:55:00Z', now)).toBe('5 phút trước')
     expect(formatRelativeTime('2026-09-22T09:00:00Z', now)).toBe('3 giờ trước')
+  })
+
+  it('mốc vài giây sau đồng hồ máy (máy chậm hơn máy chủ) là "bây giờ", không phải "sau … nữa"', () => {
+    expect(formatRelativeTime('2026-09-22T12:00:03Z', now)).toBe('bây giờ')
   })
 })
 
@@ -80,5 +85,14 @@ describe('vnDayLabel', () => {
     const now = new Date('2026-12-11T00:44:00Z')
     expect(vnDayLabel('2026-12-10T13:15:00Z', now)).toBe('Hôm qua')
     expect(vnDayLabel('2026-12-10T17:00:00Z', now)).toBe('Hôm nay')
+  })
+})
+
+describe('formatRelative', () => {
+  const now = Date.parse('2026-09-22T12:00:00Z')
+  it('mốc ở tương lai vì đồng hồ máy chậm là "bây giờ"; mốc đã qua giữ "… trước"', () => {
+    expect(formatRelative('2026-09-22T12:00:03Z', 'vi', now)).toBe('bây giờ')
+    expect(formatRelative('2026-09-22T12:00:03Z', 'en', now)).toBe('now')
+    expect(formatRelative('2026-09-22T11:59:30Z', 'vi', now)).toBe('30 giây trước')
   })
 })
